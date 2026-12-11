@@ -1,6 +1,6 @@
 # Uminion Website: Architecture and Maintenance Guide
 
-Last updated: 2026-10-18. Start here before changing the website. Keep this README updated alongside changes to navigation, features, APIs, database structure, loading behavior, or deployment. This guide covers the public application and ordinary development workflow.
+Last updated: 2026-12-10. Start here before changing the website. Keep this README updated alongside changes to navigation, features, APIs, database structure, loading behavior, or deployment. This guide covers the public application and ordinary development workflow.
 
 This is the single maintained project guide. [README-ARCHIVE.md](README-ARCHIVE.md) combines the superseded setup and lag guides and is marked OUTDATED throughout its historical sections. Dependency/vendor READMEs are not project instructions and must not be consolidated or deleted. Privileged account tiers, restricted-tool procedures and credentials are deliberately outside both guides.
 
@@ -28,7 +28,12 @@ This is the single maintained project guide. [README-ARCHIVE.md](README-ARCHIVE.
 - [10. Navigation and route tracing](#10-navigation-and-route-tracing)
 - [11. Patching, rebuilding and safe delivery](#11-patching-rebuilding-and-safe-delivery)
 - [12. Troubleshooting and acceptance checklist](#12-troubleshooting-and-acceptance-checklist)
+- [13. Change log](#13-change-log)
+  - [13.000 ⚠ Open warnings (keep until fixed)](#13000-open-warnings-keep-until-fixed)
+- [14. Hostinger VPS explanation (by Salem)](#14-hostinger-vps-explanation-by-salem)
+- [15. VPS architecture (by Salem)](#15-vps-architecture-by-salem)
 - [Outdated archive](README-ARCHIVE.md)
+- [Quests to Tackle on Before 3rd Birthday](Quests-To-Tackle-On-Before-3rd-Birthday.md) (prioritized to-do list, not a guide)
 
 ## 1. System overview
 
@@ -679,3 +684,684 @@ Acceptance after a mobile change:
 7. Record build/test/type-check results and remaining limits. Real production transfers of 25/50 GiB, deployment and production acceptance are separate work; small/metadata boundary fixtures are not equivalent evidence.
 
 Keep this guide current after changes. Only [README-ARCHIVE.md](README-ARCHIVE.md) owns outdated setup/experiment history; do not create competing current guides.
+
+## 13. Change log
+
+**Section 13 belongs to the work of StorytellingSalem (Union Secretary of the Uminion Union and Head Developer) and Claude, which started on 2026-12-10.** Each change gets the next number (13.001, 13.002, 13.003, …), oldest first, so the history reads in order and nothing gets lost. Sections 14 and 15 are Salem's explanations of the Hostinger VPS and its architecture. A future human or AI working on their own starts the next free section (16, then 17, …) and numbers its entries the same way (16.001, …).
+
+Every entry records what changed, which files, how it was verified, and **how to undo it**. Claude also keeps a shorter running log in [CLAUDE.md](CLAUDE.md). Planned work lives in [Quests to Tackle on Before 3rd Birthday](Quests-To-Tackle-On-Before-3rd-Birthday.md), not here.
+
+### 13.000 Open warnings (keep until fixed)
+
+> ⚠ **Read these before changing anything.** Each warning stays here until its quest is done. Then that quest's section 13 entry removes it.
+>
+> **1. Nothing in the code tells "preview" from "production" (fix: Quest 40).**
+> - The app code is identical everywhere. It always uses "whatever database and folders Docker gives me". Even the preview's API runs with `NODE_ENV: production`.
+> - What keeps your test clicks away from real member data:
+>   - **Different computers.** Real data lives in Docker volumes on the Hostinger VPS. The preview runs on a developer's PC, so it can't reach the VPS volumes at all.
+>   - **Which Compose file is used.**
+>     - [local-preview/launch.ps1](local-preview/launch.ps1) always runs `docker compose -f docker-compose.preview.yml`. That gives the preview its own `preview_*` volumes (its uHub database starts from [uhub-api/seed/database.sqlite](uhub-api/seed), which has 0 users), its own MariaDB, no `/root/private-includes` mount, no `uminionnet` network, and loopback-only port 4002.
+>     - [scripts/deploy-vps.sh](scripts/deploy-vps.sh) (run by GitHub Actions on the VPS) always runs `docker compose -f docker-compose.yml`, which is the real volumes.
+>   - [local-preview/db.Conn.Ver01.php](local-preview/db.Conn.Ver01.php) sets `$conn = null`, so the legacy PHP login connects to nothing.
+> - **Risks:**
+>   - Running the preview file *on the VPS*, or the production file with the real volumes on a PC, or a Docker "context" that points at the VPS, would not be blocked by anything in the code.
+>   - Preview volumes are reused between launches, so old local test accounts may still exist there.
+> - Details: [Launch the live browser / local preview](#launch-the-live-browser--local-preview).
+>
+> **2. Million-Pixel gives every user 1,000 free PixelTickets (fix: Quest 17).**
+> - `ensureInventory()` in [million-pixel.ts](uhub-api/server/million-pixel.ts) creates 1,000 tickets for any logged-in user who opens Million-Pixel.
+> - Today only user ID 1 can spend tickets (`userId !== 1 → 403`), so the others can't use them yet. **Never remove that gate before Quest 17 is done**, or every account instantly gets 1,000 spendable tickets.
+>
+> **3. On the VPS, never run a plain `docker compose down` for uminionclassicv001 (fix: Quest 41).**
+> - The production WordPress container keeps `/var/www/html` in an **anonymous** Docker volume. The repo's [docker-compose.yml](docker-compose.yml) gives it no named volume, and the `wordpress` base image declares one, so Docker creates an unnamed one. That volume holds WordPress core, the restored **WooCommerce plugin**, the restored **Astra parent theme** and `wp-content/uploads`.
+> - What happens on each command:
+>   - **`docker compose up -d`** (used by the automatic deploy, [scripts/deploy-vps.sh](scripts/deploy-vps.sh)) recreates the container and **keeps** that anonymous volume. Safe.
+>   - **`docker compose down`, then `up`** creates a **new, empty** anonymous volume. WordPress would come back without WooCommerce, Astra or media files: same database, but a broken site. The old volume would be left dangling, and a later `docker volume prune` would delete it permanently. Section 15's manual "rebuild test" starts with `docker compose down`, so don't use it until Quest 41 is done.
+> - The child theme and uHub bundle are re-copied into `/var/www/html` from the image on every start ([scripts/start-wordpress.sh](scripts/start-wordpress.sh)), so those survive either way.
+
+### 13.001 (2026-12-10): uHub Log In / Sign Up re-enabled
+
+**Why:** the stable-version rollback (commit `b988c095`, "v3.0X.X … re-connecting-to a stable version") had deliberately disabled the uHub login and signup buttons. The backend auth routes (`/api/auth/login`, `/api/auth/signup`) were never changed and kept working.
+
+**What changed:** exactly the frontend lines `b988c095` changed, reversed:
+
+| File | Change |
+|---|---|
+| [App.tsx](includes/uhub/src/App.tsx) | Removed `AUTH_FLOW_DISABLED`. `handleOpenAuthModal` opens `AuthModal` again, and the modal renders whenever `authModal.isOpen`. |
+| [MainUhubFeatureV001ForMyProfileModal.tsx](includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx) | Mobile header (search `uhub-mobile-inline-auth`) and desktop header (search `AccountStatusButton showLogout`): **Log In** / **Sign Up** call `onOpenAuthModal('login')` / `onOpenAuthModal('signup')` again, instead of being `disabled` no-ops. |
+| [includes/uhub/dist](includes/uhub/dist) | Rebuilt `uhub.js` / `uhub.css` with `npm.cmd run build`. |
+
+No API, database or Docker change. No migration.
+
+**Verification:** the rebuilt bundle no longer contains the disabled Log In button and does contain the login/signup modal openers. In the local preview (http://localhost:4002/), the served `uhub.js` is byte-identical to the build, and `POST /api/auth/login` with wrong credentials returns 401 as expected. 20 of 21 targeted tests passed (`mobile-dashboard`, `profile-editor`). `startup-api.test.mjs` could not start its fixture API locally because the local `uhub-api/node_modules` lacks `sanitize-html`, an environment gap unrelated to this frontend change. Check it in the local preview, then in production after merge.
+
+**How to undo:** revert this change's commit, or reapply the original disabling edit, which spans commits `b988c095` and `8a1facb9` (`git diff b988c095^ 8a1facb9 -- includes/uhub/src | git apply`), then rebuild `includes/uhub` and commit `dist/`.
+
+**Known issues not changed here (listed in the Quests file):**
+- Signup grants admin roles by username.
+- `AuthModal` reads `data.message`, but the API returns `{ error }`, so failures show "An error occurred."
+- Signup email and phone are sent but not saved.
+
+**Local build note:** `includes/uhub/node_modules` was missing `leaflet`, so `npm.cmd ci` was run. Because `node_modules` is tracked in git, that rewrote ~15,000 tracked files (mostly line endings). They were restored with `git checkout -- includes/uhub/node_modules`; only the four files above changed.
+
+### 13.002 (2026-12-10): AI working notes and quest list added
+
+- Added [CLAUDE.md](CLAUDE.md), which Claude Code loads automatically each session: an architecture summary, the rules that cause breakage, Salem's decisions and a running change log.
+- Added [Quests-To-Tackle-On-Before-3rd-Birthday.md](Quests-To-Tackle-On-Before-3rd-Birthday.md), the prioritized work list.
+- Added this section 13 and its link in the table of contents.
+- Documentation only. Undo by deleting the two files and this section.
+
+### 13.003 (2026-12-10): Quest list upgraded; section 13 numbering
+
+- **Quests file** (now 38 quests), with source tags such as `(1-J)` and `(2-B)` linking each item to Salem's request:
+  - New lag quests: **3** (UnionNews#14 images and store products load at a convenient time), **4** (map which server serves `uminion.com` before choosing caches), **5** (free caching for the VPS app) and **11** (LiteSpeed and Hostinger CDN on the WordPress side, after recovery). These are based on Hostinger Kodee's cache report.
+  - New quests: **17** (Million-Pixel gives no free PixelTickets; tickets only by verified purchase) and **19** (Astra 4.14.0 update, after recovery, tested in preview first).
+  - Quest 15: Salem decided to also rename the internal `Page001` identifiers.
+  - Quest 16: notes that WooCommerce may live on the Business Web Hosting WordPress.
+  - Quest 20: backups now also come before any cache or theme change.
+  - Quest 36: turn on the Hostinger CDN WAF.
+- **This section:** entries renumbered as 13.001, 13.002, … (see the rule at the top of section 13).
+- **Local environment only, no repo change:** the old `uminionswebsite` Docker stack from `F:\testing002` was holding port 4002, so it was **stopped, not removed**. Its containers use `restart: always`, so restarting Docker Desktop brings them back. Stop them again with `docker compose -p uminionswebsite stop` before launching this preview.
+- Documentation only. Undo with `git checkout` of the previous versions of these files.
+
+### 13.004 (2026-12-10): "Read first" warnings, lag-tracking quest, preview-guard quest
+
+- **README:** added "⚠ Read first: open warnings" above the table of contents. It explains how preview and production are actually kept apart (different computers and different Compose files, not code) and warns about Million-Pixel's free tickets. Each warning names the quest that fixes it, and stays until that quest's entry removes it.
+- **Quests file:**
+  - **Quest 39** (now at the very top): a live lag-tracking session in the preview, with tracking code set up beforehand.
+  - **Quest 40** (top of Part 3): make the code itself refuse to mix preview and production.
+  - Quest 17 marked dangerous, with the rule that the user-1 gate stays until it's done.
+  - New rule: quest numbers are permanent IDs, and position in the file is the priority. New quests take the next unused number, so references in this log never go stale.
+- Documentation only. Undo by deleting the warnings block, its table-of-contents line and Quests 39/40, and reverting the Quest 17 text.
+
+### 13.005 (2026-12-10): Open warnings moved into section 13
+
+- At Salem's request, the warnings block moved from the top of the README into section 13 as **13.000 Open warnings**. It sits first in the section, so anyone reading section 13 sees it before the entries. The table of contents links to it under "13. Change log".
+- References updated in the Quests file and CLAUDE.md. Documentation only. Undo by moving the block back above the table of contents.
+
+### 13.006 (2026-12-10): Section 14 added: Salem's VPS explanation
+
+- Added [section 14](#14-hostinger-vps-explanation-by-salem), Salem's "Uminion VPS Docker Documentation" (dated 2026-12-10). Salem's wording is unchanged; it was only formatted as Markdown. A link was added to the table of contents, and the section 13 intro now says later contributors start at section 15.
+- The Quests file now cites section 14 in Quest 4 (which server serves uminion.com), Quest 16 (where WooCommerce lives) and Quest 27 (credential rotation order).
+- Documentation only. Undo by deleting section 14 and its table-of-contents line.
+
+### 13.007 (2026-12-11): Section 15 added: Salem's VPS architecture
+
+- Added [section 15](#15-vps-architecture-by-salem), Salem's "Uminion VPS Architecture README". Salem's wording is unchanged; it was only formatted as Markdown. The one exception is a clearly labelled note from Claude under the rebuild sequence that points to warning #3. A table-of-contents link was added, and later contributors now start at section 16.
+- **Claude cross-checked section 15 against the repo.** Findings:
+  - **Matches:** the WordPress mounts from `/root/private-includes`, the `memebox-sqlite-web` service, the `/app/data` volumes, and the `uminionnet` network all match [docker-compose.yml](docker-compose.yml). (Correction to something Claude said in chat on 2026-12-10: `memebox-sqlite-web` *is* in the repo's Compose file.)
+  - **New risk:** WordPress files live in an anonymous volume, so a plain `docker compose down` loses WooCommerce/Astra files. Added warning #3 in 13.000 and Quest 41.
+  - **Difference:** the repo's Compose file still has placeholder values (`secret001`–`secret004`), while section 15 says it should use `${VARIABLE}` references. So the server's copy has uncommitted edits, which the deploy script stashes and reapplies on every deploy. Added to Quest 27.
+  - **Difference:** section 15 calls `uhub-api/data/database.sqlite` live data. But the uHub API reads the `uminionclassicv001_uhub_data` volume at `/app/data`, and the image doesn't copy that working-tree file. It's also tracked in git, as is `pantry-api/data/database.sqlite`, despite `.gitignore`. Added to Quest 21.
+  - **To confirm:** section 15 says "Astra is the intended active theme". The uHub front page lives in the **child** theme `astra-child`, so WordPress's `stylesheet` option should be `astra-child` and `template` should be `astra`. Added to Quest 19.
+  - **Live bug:** with page001–page005 retired in nginx, every remaining `page001.uminion.com` link (UnionNews#14/UnionRadio#15 logos, default carousel cart links) now points to a retired address. Added to Quest 15.
+- **Other Quests updated:** 4 (nginx config location), 5 (nginx caching lives in `/etc/nginx/sites-available/uminion`), 20 (the recovery backup set as the template for automatic backups) and 36 (port 4002 reachable directly by IP).
+- Documentation only. Undo by deleting section 15, its table-of-contents line, warning #3, Quest 41 and the Quest notes marked "(section 15)".
+
+---
+
+## 14. Hostinger VPS explanation (by Salem)
+
+> Written by StorytellingSalem (Union Secretary of the Uminion Union and Head Developer). This is the authoritative description of the live Hostinger VPS: read it before touching Docker, volumes, nginx or credentials on the server. Salem owns this section.
+
+**UMINION VPS DOCKER DOCUMENTATION**
+Document date: 2026-12-10
+
+### Purpose
+
+This document describes the protected Docker applications, their data, storage and relationships on this VPS after the recovery and cleanup work.
+
+### Protected applications
+
+#### 1. uminionclassicv001
+
+This is the primary version 3 application stack serving uminion.com.
+
+Known containers:
+
+- `uminionclassicv001-wordpress-1`
+  WordPress and WooCommerce website container. It reads the WordPress files and connects to the shared MySQL container for the uminiondb database.
+- `uminionclassicv001-uhub-api-1`
+  uHub API container. It serves the uHub application API and reads the active uHub data volume mounted inside the container at `/app/data`.
+- `uminionclassicv001-memebox-sqlite-web-1`
+  Memebox web/database interface service. It works with the active uHub data volume and the Memebox database.
+- `uminionclassicv001-uhub-sqlite-web-1`
+  SQLite web interface for uHub SQLite data. It is an administration/inspection interface, not the public WordPress site.
+- `uminionclassicv001-sqlite-web-1`
+  SQLite web interface associated with the version 3 application data.
+- `uminionclassicv001-pantry-api-1`
+  Pantry API. It reads the Pantry SQLite database from the Pantry data volume.
+
+Important recovered live data:
+
+- Pantry database: 5,705 records
+- Memebox: 81 posts, 85 images, 3 comments, 2 favorites, 2 post votes and 1 comment vote
+- Union News 14: 214 broadcast records and 215 image files
+- Shared version 3 users and uHub product data
+
+Important active volumes:
+
+- `uminionclassicv001_uhub_data`
+  Active uHub data. It contains the active memebox.sqlite, the general database.sqlite, user/product data and broadcast-images.
+  - The active Memebox database is: `/var/lib/docker/volumes/uminionclassicv001_uhub_data/_data/memebox.sqlite`
+  - The general uHub database is: `/var/lib/docker/volumes/uminionclassicv001_uhub_data/_data/database.sqlite`
+  - Union News 14 image files are under: `/var/lib/docker/volumes/uminionclassicv001_uhub_data/_data/broadcast-images/`
+- `uminionclassicv001_pantry_data`
+  Active Pantry data volume. The live Pantry SQLite database is: `/var/lib/docker/volumes/uminionclassicv001_pantry_data/_data/database.sqlite`
+- `uminionclassicv001_wordpress_html`
+  WordPress application files and uploads volume used by the version 3 WordPress container.
+
+### WordPress and WooCommerce
+
+The WordPress container connects to the shared MySQL container. The WordPress database is named uminiondb.
+The database contains WordPress, WooCommerce products, product variations, product metadata, pages, posts and settings.
+
+At the time of this documentation:
+
+- WooCommerce products: 144
+- Product variations: 72
+
+The current WordPress files are stored in the protected WordPress volume above.
+
+#### 2. Shared MySQL
+
+Container:
+
+- `container_uminionmysql`
+
+Role:
+
+- MySQL database server used by WordPress/WooCommerce and other application databases on this VPS.
+- It contains the uminiondb WordPress/WooCommerce database.
+- It also contains other databases that may be used by the application stack.
+
+Protected volume:
+
+- `uminionmysql_db_data`
+
+Do not remove or recreate this container or volume without updating every dependent application first.
+
+#### 3. phpMyAdmin
+
+Container:
+
+- `uminionmysql-phpmyadmin-1`
+
+Role:
+
+- Web administration interface for MySQL.
+- It is not the database itself. The database remains in `container_uminionmysql` and `uminionmysql_db_data`.
+- It may be stopped without deleting the MySQL data, but it is intentionally being kept.
+
+#### 4. WeBuild
+
+Project/container:
+
+- `webuildwebsitesandappsdotcomversion002-app-1`
+
+Role:
+
+- Separate protected application.
+- It must remain functioning independently of uminionclassicv001.
+- Its current application files are stored through its project configuration and bind-mounted paths, rather than being treated as version 3 recovery data.
+
+### Protected host directory
+
+- `/root/private-includes`
+
+This directory is important and must not be deleted, renamed or included in broad cleanup commands.
+
+### Nginx
+
+- Main configuration reviewed: `/etc/nginx/sites-available/uminion`
+- uminion.com and www.uminion.com remain active.
+- page004.uminion.com and page005.uminion.com were isolated to return HTTP 404 instead of serving the main WordPress site.
+- The old page001-page005 routes were retired/disabled as part of cleanup.
+
+### Removed retired projects
+
+The following retired Compose projects and their project resources were removed after recovery:
+
+- mainuhubfeaturev001
+- millionpixelwebsitev001
+- salemsrunforoffice2026v001
+
+Detached volumes associated with retired projects were also removed after the recovery data was saved externally.
+
+### Current safety rules
+
+Never use these casually:
+
+- `docker volume prune`
+- `docker system prune --volumes`
+- `docker compose down -v`
+- `docker builder prune`
+- `docker volume rm` on a protected volume
+
+The protected application data is in named volumes and bind-mounted directories. Containers can be recreated, but deleting the wrong volume deletes persistent data.
+
+### Docker image storage explanation
+
+The `docker system df` result showed:
+
+- Images total: 5.532 GB
+- Images reclaimable: 3.338 GB
+- Build cache: 571.4 MB reclaimable
+
+Reclaimable image space is image data Docker believes is not referenced by any active container. It is usually old image layers left by older builds or replaced images. It is separate from the protected volumes, databases and bind-mounted application files.
+
+Reclaimable does not mean that it is safe to delete blindly while more Docker changes are planned. It can be cleaned after credential rotation and after confirming the protected applications still start from their current Compose files.
+
+The build cache is temporary data used to speed future Docker builds. Clearing it does not delete named volumes, but future builds may take longer and download/rebuild layers again.
+
+### Credential rotation dependencies
+
+Credentials must be rotated in a controlled order:
+
+1. Inventory where the database user, database password and application secret are referenced.
+2. Create or confirm an external backup before changing anything.
+3. Create a new MySQL password or credential without deleting the old credential yet.
+4. Update the dependent WordPress and application environment/configuration files.
+5. Restart only the affected services.
+6. Test WordPress, WooCommerce, uHub, Memebox, Pantry and Union News 14.
+7. Remove the old credential only after all dependent services work.
+8. Rotate the version 3 application secret separately and test again.
+
+Do not paste passwords or secret values into chat, logs or shell history.
+
+*End of Salem's VPS document.*
+
+---
+
+## 15. VPS architecture (by Salem)
+
+> Written by StorytellingSalem (Union Secretary of the Uminion Union and Head Developer). It describes the current production deployment on the Hostinger VPS and works alongside [section 14](#14-hostinger-vps-explanation-by-salem). Salem owns this section. Claude's cross-checks against the repo, and the questions they raised, are in [13.007](#13007-2026-12-11-section-15-added-salems-vps-architecture) and [13.000](#13000-open-warnings-keep-until-fixed).
+
+**UMINION VPS ARCHITECTURE README**
+
+### Purpose
+
+This document describes the current Uminion deployment on the Hostinger VPS in a sanitized form. It intentionally contains no passwords, tokens, private keys, application secrets or credential values.
+
+Update this document after major architecture, database, Compose, volume or deployment changes.
+
+### Host
+
+- Provider: Hostinger VPS
+- VPS identifier: 1122265
+- Hostname: srv1122265.hstgr.cloud
+- Public IPv4: 72.61.7.100
+- Primary public site: https://uminion.com
+
+The VPS currently runs Docker Compose projects for:
+
+- uminionclassicv001, the primary application stack
+- uminionmysql, the shared MySQL service and phpMyAdmin
+- webuildwebsitesandappsdotcomversion002, a separate protected application
+
+The following retired Compose projects were removed after their required data was recovered:
+
+- mainuhubfeaturev001
+- millionpixelwebsitev001
+- salemsrunforoffice2026v001
+
+### Protected host directories
+
+- `/docker/uminionclassicv001`
+  Primary Compose project directory. Contains Compose definitions, application source and build configuration.
+- `/root/private-includes`
+  Protected bind-mounted application data. Do not delete, rename, prune or replace casually.
+- `/root/private-includes/includes`
+  Persistent custom PHP include files. This includes db.Conn.Ver01.php, which contains the custom PHP database connection used by the live WordPress application. The file must be updated through this persistent host path so a container recreation does not erase the change.
+- `/root/private-includes/uploads`, `/root/private-includes/uploadsSecondary`, `/root/private-includes/StoreProductsAndImagery`, `/root/private-includes/URTesting001`
+  Persistent bind-mounted application content, uploads, imagery and test data.
+- `/etc/nginx/sites-available/uminion`
+  Main Nginx configuration for the public routing layer.
+
+### Docker project: uminionclassicv001
+
+This is the primary Version 3 application stack.
+
+Compose project directory: `/docker/uminionclassicv001`
+
+Known services and containers:
+
+#### 1. WordPress
+
+Container: `uminionclassicv001-wordpress-1`
+
+Role:
+
+- Serves the WordPress website at uminion.com.
+- Provides the WordPress administrator area.
+- Hosts WooCommerce products and the Astra-based public WordPress experience.
+- Connects to the shared MySQL service using the WordPress database settings.
+
+Persistent storage:
+
+- An anonymous Docker volume mounted at `/var/www/html`.
+- `/root/private-includes/includes` mounted at `/var/www/html/includes`.
+- `/root/private-includes/includes` mounted at `/app/includes`.
+- `/root/private-includes/uploads` mounted at `/var/www/html/uploads`.
+- `/root/private-includes/uploadsSecondary` mounted at `/var/www/html/uploadsSecondary`.
+- `/root/private-includes/StoreProductsAndImagery` mounted at `/var/www/html/StoreProductsAndImagery`.
+- `/root/private-includes/URTesting001` mounted at `/var/www/html/URTesting001`.
+
+WordPress filesystem state recovered during this work:
+
+- WooCommerce plugin files restored into wp-content/plugins/woocommerce.
+- Astra theme files restored into wp-content/themes/astra.
+- Astra is the intended active theme.
+- WooCommerce is active and the existing product pages work.
+
+WordPress database state:
+
+- Database name: uminiondb
+- Table prefix: wp_
+- The database is hosted by the shared MySQL container.
+- WordPress administrator login credentials are separate from the MySQL application credentials.
+
+#### 2. uHub API
+
+Container: `uminionclassicv001-uhub-api-1`
+
+Role:
+
+- Serves the uHub application API.
+- Reads and writes the active uHub data under `/app/data`.
+- Supports application users, products, broadcasts and related Version 3 records.
+
+#### 3. Memebox SQLite web service
+
+Container: `uminionclassicv001-memebox-sqlite-web-1`
+
+Role:
+
+- Provides the Memebox web/database interface.
+- Uses the active uHub data volume.
+- The live Memebox database is memebox.sqlite, not merely the general database.sqlite.
+
+#### 4. uHub SQLite web service
+
+Container: `uminionclassicv001-uhub-sqlite-web-1`
+
+Role:
+
+- Administrative and inspection interface for uHub SQLite data.
+- It is separate from the public WordPress site.
+
+#### 5. General SQLite web service
+
+Container: `uminionclassicv001-sqlite-web-1`
+
+Role:
+
+- Administrative/inspection interface associated with the Version 3 SQLite data.
+
+#### 6. Pantry API
+
+Container: `uminionclassicv001-pantry-api-1`
+
+Role:
+
+- Serves Pantry functionality.
+- Reads the Pantry SQLite database from the Pantry data volume mounted at `/app/data`.
+
+### Active Version 3 Docker volumes
+
+- `uminionclassicv001_uhub_data`
+  Main uHub application data volume.
+
+  Important contents include:
+  - database.sqlite, the general uHub SQLite database
+  - memebox.sqlite, the live Memebox database
+  - broadcast-images/, Union News 14 image files
+  - uHub users, products, broadcasts and related application records
+
+  Verified recovery state:
+  - Memebox: 81 posts, 85 images, 3 comments, 2 favorites, post votes and comment votes
+  - Union News 14: 214 broadcast records and 215 image files
+  - uHub users and product data preserved
+
+- `uminionclassicv001_pantry_data`
+  Active Pantry data volume.
+
+  Verified recovery state:
+  - Pantry: 5,705 records
+
+- `uminionclassicv001_wordpress_html`
+  Named WordPress volume kept as protected application storage. The live WordPress container also uses an anonymous volume mounted at `/var/www/html`, so inspect the current container mounts before changing WordPress storage.
+
+### Shared MySQL project
+
+Container: `container_uminionmysql`
+
+Role:
+
+- Shared MySQL database server for the WordPress/WooCommerce installation and other database-backed application services.
+- Provides the uminiondb database used by WordPress and WooCommerce.
+
+Protected volume:
+
+- `uminionmysql_db_data`
+
+WordPress/WooCommerce state:
+
+- 144 WooCommerce products
+- 72 product variations
+- Product records, orders, users, settings and metadata are stored in MySQL, not in the WooCommerce plugin files.
+
+The MySQL container and its volume must remain protected. Do not recreate, remove or reset them without checking every dependent application.
+
+### phpMyAdmin
+
+Container: `uminionmysql-phpmyadmin-1`
+
+Role:
+
+- Web administration interface for the shared MySQL server.
+- It is not the database itself.
+- Removing phpMyAdmin would not automatically remove MySQL data, but this container is intentionally protected and should remain available.
+
+### WeBuild project
+
+Container: `webuildwebsitesandappsdotcomversion002-app-1`
+
+Role:
+
+- Separate protected application.
+- Must remain independent from uminionclassicv001 and the shared MySQL service unless its own Compose configuration says otherwise.
+- Preserve its project files, bind mounts and runtime behavior.
+
+### Database and file relationships
+
+Public request flow, simplified:
+
+```
+Visitor
+  -> Nginx routing
+  -> WordPress container for uminion.com
+  -> WordPress/WooCommerce files and mounted custom PHP files
+  -> shared MySQL container for uminiondb
+```
+
+Application API flow, simplified:
+
+```
+Application client
+  -> uHub API container
+  -> uminionclassicv001_uhub_data
+     -> database.sqlite
+     -> memebox.sqlite
+     -> broadcast-images/
+```
+
+Pantry flow, simplified:
+
+```
+Pantry client
+  -> Pantry API container
+  -> uminionclassicv001_pantry_data
+     -> Pantry database.sqlite
+```
+
+The custom PHP file under `/root/private-includes/includes` uses its own mysqli connection. It must use the same current application database credential as the MySQL account, but credential values are intentionally not documented here.
+
+### Credential architecture
+
+There are separate credential categories:
+
+1. **MySQL application credential**
+   Used by WordPress and custom PHP database connections to access uminiondb. Its actual value is not stored in this README.
+2. **WordPress administrator credential**
+   Used only for /wp-admin login. It is separate from the MySQL password.
+3. **Application signing secret**
+   Used by Version 3 application authentication/session logic. It was intentionally not changed during the cleanup documented here.
+4. **Docker Manager environment value**
+   Docker Manager has an Environment section separate from the YAML editor. The Compose YAML should reference the variable rather than contain its literal value.
+
+Current intended pattern:
+
+- Docker Manager Environment stores the actual runtime value.
+- `/docker/uminionclassicv001/.env` stores the terminal Compose value with root-only permissions and is ignored by Git.
+- docker-compose.yml contains a variable reference such as `WORDPRESS_DB_PASSWORD: ${WORDPRESS_DB_PASSWORD}`.
+
+Never put passwords, API keys, tokens or private keys into this README, Git commits, chat messages or public documentation.
+
+### Git and deployment model
+
+The Compose project is a Git working tree. Multiple contributors may push code changes.
+
+Important local files/data:
+
+- docker-compose.yml: tracked deployment configuration. It should contain variable references, not literal secrets.
+- .env: local root-only runtime values for terminal Compose commands. It is intentionally ignored by Git.
+- .gitignore: protects local environment files and deployment logs from Git tracking.
+- uhub-api/data/database.sqlite: live application data. Treat it as persistent data, not disposable source code.
+- .build.log: small Docker Manager deployment log. It records build/deployment output and is not application data.
+
+Before testing a new Git pull and rebuild:
+
+- Keep an external current-state backup.
+- Do not use `docker compose down -v`.
+- Do not use `git reset --hard`.
+- Confirm the local environment value remains available.
+- Preserve live SQLite data separately.
+- Use docker compose, not git compose.
+
+The intended rebuild test is:
+
+```
+docker compose down
+git stash
+git pull
+git stash pop
+docker compose build --no-cache
+docker compose up -d
+```
+
+The sequence causes temporary downtime. It must never include the -v option on docker compose down.
+
+> **Note added by Claude (13.007):** before running this sequence, read warning #3 in [13.000 Open warnings](#13000-open-warnings-keep-until-fixed). With WordPress on an *anonymous* volume, a plain `docker compose down` followed by `up` gives WordPress a new, empty `/var/www/html`. The automatic deploy ([scripts/deploy-vps.sh](scripts/deploy-vps.sh)) uses `up -d` without `down`, which keeps it.
+
+### Backups and recovery
+
+Current-state backups created during recovery included:
+
+- MySQL database dump
+- MySQL volume archive
+- WordPress volume archive
+- uHub data volume archive
+- Pantry data volume archive
+- /root/private-includes archive
+- Compose files and deployment inventory
+- SHA256 checksum verification
+
+Verified external backups were downloaded with WinSCP before the VPS copies were removed. Keep the external copies secure because they contain application data and private files.
+
+### Recovery work completed
+
+- Pantry data restored and verified at 5,705 records.
+- Memebox data restored and verified at 81 posts and 85 images, with related interaction records.
+- Union News 14 restored and verified at 214 records and 215 images.
+- Old duplicate Memebox rows in the unused general database were removed during the earlier cleanup.
+- Retired projects were removed only after recovery work: mainuhubfeaturev001, millionpixelwebsitev001, salemsrunforoffice2026v001.
+- Retired detached Docker volumes were removed.
+- page001 through page005 legacy routes were retired from Nginx; page004 and page005 intentionally return HTTP 404.
+- uminion.com remained operational.
+- WooCommerce plugin files and Astra theme files were restored into the live WordPress filesystem.
+- Astra was made active and WooCommerce was activated.
+- 144 WooCommerce products and 72 variations were preserved and verified.
+- The database application credential was rotated and aligned across the relevant runtime configuration and custom PHP connection.
+
+### Current resource baseline
+
+After backup cleanup and retired-resource cleanup, the VPS showed approximately:
+
+- Root filesystem: 96 GB total, 28 GB used, 69 GB available, 29% used
+- Docker images: approximately 5.532 GB total, with approximately 3.338 GB reclaimable
+- Docker containers: 9 active, approximately 75 MB
+- Docker local volumes: approximately 1.272 GB
+- Docker build cache: approximately 571 MB reclaimable
+
+The reclaimable image layers and build cache are separate from persistent application volumes. Clean them only after the Git rebuild and service verification are complete.
+
+### Safe operating rules
+
+Never run casually:
+
+- `docker compose down -v`
+- `docker volume prune`
+- `docker system prune --volumes`
+- `docker system prune`
+- `docker builder prune` before the deployment test is complete
+- `git reset --hard`
+- `rm -rf` on /root/private-includes
+- `rm -rf` on Docker volume mountpoints
+
+Before deleting a container or volume:
+
+- Confirm whether it belongs to a protected project.
+- Check its mounts and dependencies.
+- Preserve any required data externally.
+- Prefer removing only an exact named target.
+
+After any rebuild or deployment, verify:
+
+- Protected containers are running.
+- uminion.com loads.
+- WordPress admin works with the WordPress admin credential.
+- Astra is active.
+- WooCommerce is active.
+- A product page loads.
+- Pantry works.
+- Memebox works.
+- Union News 14 works.
+- MySQL and phpMyAdmin remain available.
+- The application data counts remain consistent.
+
+### Troubleshooting pointers
+
+If WordPress shows a database access error:
+
+- Check the effective WordPress database environment value without printing it.
+- Check the MySQL application account without displaying passwords.
+- Check `/root/private-includes/includes/db.Conn.Ver01.php` because the custom PHP connection is separate from the standard WordPress environment.
+
+If WooCommerce appears missing:
+
+- Check `wp-content/plugins/woocommerce/woocommerce.php` in the live WordPress filesystem.
+- Do not assume products are deleted. Product records are stored in MySQL.
+- Check the WooCommerce product count in uminiondb.
+
+If Astra appears missing:
+
+- Check `wp-content/themes/astra/style.css`.
+- Check WordPress options template and stylesheet.
+- Do not activate an unintended theme over the working site.
+
+If application records appear missing:
+
+- Check the correct active volume and database. Memebox uses memebox.sqlite; Pantry uses its own Pantry volume; Union News 14 images are stored under the uHub data volume.
+
+*End of Salem's VPS architecture document.*
