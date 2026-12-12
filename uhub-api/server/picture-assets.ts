@@ -105,7 +105,9 @@ export function installPictureAssets(app: Express) {
     if (!relative || !relative.endsWith('.webp')) return res.status(404).end();
     const file = path.join(uploadsDirectory(), ASSET_FOLDER, relative);
     if (fs.existsSync(file)) {
-      res.setHeader('Cache-Control', 'public, max-age=2592000');
+      // Quest 5 (2026-12-12): a WebP copy never changes under its name (new upload = new name), so keep it a year.
+      // Old value (out of date): 'public, max-age=2592000' (30 days).
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       return res.sendFile(file);
     }

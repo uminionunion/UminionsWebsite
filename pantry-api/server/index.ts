@@ -1,28 +1,6 @@
 // server/index.ts
 
-// DIAGNOSTIC: patch path-to-regexp.parse to log its input before it throws.
-// Place this before importing modules that might invoke path-to-regexp.
-try {
-  // Use require so this works both when compiled and during local dev
-  // (path-to-regexp may be CJS in node_modules).
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const p2r = require('path-to-regexp');
-  if (p2r && typeof p2r.parse === 'function') {
-    const origParse = p2r.parse;
-    p2r.parse = function (str: any, options: any) {
-      try {
-        // log up to 2000 chars so we capture long values without flooding logs
-        console.log('P2R PARSE INPUT >>>', String(str).slice(0, 2000));
-      } catch (e) {
-        console.log('P2R PARSE INPUT (failed to stringify)', e);
-      }
-      return origParse.call(this, str, options);
-    };
-    console.log('P2R parse patched for diagnostic logging');
-  }
-} catch (e) {
-  console.log('P2R patch failed (module may load later)', e);
-}
+// Quest 23 (2026-12-12): the diagnostic path-to-regexp parse patch and installMountLogging were removed (log noise only).
 
 import express from 'express';
 import dotenv from 'dotenv';
@@ -40,44 +18,6 @@ dotenv.config();
 
 const app = express();
 
-/**
- * DIAGNOSTIC: install mount logging to capture every app.use / app.METHOD call
- * and print a short stack so we can identify the caller when a bad mount value
- * is passed to express / path-to-regexp.
- */
-function installMountLogging(appInstance: Express) {
-  const origUse = appInstance.use.bind(appInstance);
-  (appInstance as any).use = function (...args: any[]) {
-    try {
-      const first = args[0];
-      const mountInfo = typeof first === 'string' ? first : (first && first.name) || typeof first;
-      console.log(`DEBUG MOUNT: app.use called with first arg = ${JSON.stringify(mountInfo)}`);
-      const stack = new Error().stack?.split('\n').slice(2, 8).join('\n') || '';
-      console.log('DEBUG MOUNT STACK:\n' + stack);
-    } catch (e) {
-      console.log('DEBUG MOUNT: failed to log mount args', e);
-    }
-    return origUse(...args);
-  };
-
-  const methodsToWrap = ['get', 'post', 'put', 'delete', 'patch', 'all'] as const;
-  for (const m of methodsToWrap) {
-    const orig = (appInstance as any)[m].bind(appInstance);
-    (appInstance as any)[m] = function (pathOrHandler: any, ...rest: any[]) {
-      try {
-        const info = typeof pathOrHandler === 'string' ? pathOrHandler : (pathOrHandler && pathOrHandler.name) || typeof pathOrHandler;
-        console.log(`DEBUG ROUTE: app.${m} called with first arg = ${JSON.stringify(info)}`);
-        const stack = new Error().stack?.split('\n').slice(2, 8).join('\n') || '';
-        console.log('DEBUG ROUTE STACK:\n' + stack);
-      } catch (e) {
-        console.log(`DEBUG ROUTE: failed to log for app.${m}`, e);
-      }
-      return orig(pathOrHandler, ...rest);
-    };
-  }
-}
-
-installMountLogging(app);
 
 // Body parsing middleware
 app.use(express.json());

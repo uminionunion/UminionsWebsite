@@ -76,6 +76,12 @@ const backgroundGradients = [
 
 const fontColors = ['#FFFFFF', '#E0E0E0', '#F5F5F5', '#B0BEC5', '#CFD8DC', '#ECEFF1', '#FFD180', '#C8E6C9', '#B3E5FC', '#D1C4E9'];
 
+// Quest 59: the last messages of each room seen in this visit, so reopening a chat shows them at once (memory only).
+const recentRoomMessages = new Map<string, { messages: Message[]; hasMore: boolean }>();
+const rememberRoomMessages = (room: string, messages: Message[], hasMore: boolean) => {
+  recentRoomMessages.set(room, { messages: messages.slice(-50), hasMore: hasMore || messages.length > 50 });
+};
+
 const MainUhubFeatureV001ForChatModal: React.FC<MainUhubFeatureV001ForChatModalProps> = (
    {
     isOpen,
@@ -122,56 +128,59 @@ const [newMessage, setNewMessage] = useState('');
      setCurrentBg(backgroundColor);
    }, [backgroundColor]);
 
-   useEffect(() => {
-    if (isOpen) {
-      setIsLoadingMessages(true);
-      setIsLoadingUsers(true);
-      const initializeSocket = async () => {
-        try {
-          // Verify authentication token exists in cookie
-          const authResponse = await fetch('/api/auth/me', { credentials: 'include' });
-          const isLoggedIn = authResponse.ok;
-          console.log('[CHAT] Auth check:', isLoggedIn ? 'Logged in' : 'Not logged in');
+  // Quest 59 (2026-12-12): chat messages appear fast when a chat is opened.
+  // ~~Before: every open/tab switch waited for /api/auth/me, then opened a brand-new connection, then joined.~~ (out of date)
+  // Now: ONE connection per open chat window (no auth wait; the login cookie travels with it), rooms are switched on that
+  // connection, each room's last messages are remembered so reopening shows them at once, and an empty room stops the spinner.
+  const roomRef = useRef(roomName);
+  roomRef.current = roomName;
 
-          // Connect with credentials - cookies are sent automatically with withCredentials: true
-          socketRef.current = io(
-            process.env.NODE_ENV === 'production' 
-              ? window.location.origin 
-              : 'http://localhost:3001',
-            {
-              withCredentials: true,  // This sends cookies automatically
-              reconnection: true,
-              reconnectionDelay: 1000,
-              reconnectionDelayMax: 5000,
-              reconnectionAttempts: 5,
-              // Quest 42 (2026-12-12): start with polling, then upgrade to a live WebSocket when the server path allows it
-              transports: ['polling', 'websocket'], // (was polling-only in production, which kept a request open all the time)
-              // upgrade: process.env.NODE_ENV !== 'production', (out of date, 2026-12-12: this switched the WebSocket upgrade OFF in every real build, so chat stayed on polling; Quest 42)
-            }
-          );
+  useEffect(() => {
+    if (!isOpen) return;
+    // Old version (out of date, Quest 59): const authResponse = await fetch('/api/auth/me', ...) ran before connecting, only for a log line.
+    const socket = io(
+      process.env.NODE_ENV === 'production'
+        ? window.location.origin
+        : 'http://localhost:3001',
+      {
+        withCredentials: true,  // This sends cookies automatically
+        reconnection: true,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 5000,
+        reconnectionAttempts: 5,
+        // Quest 42 (2026-12-12): start with polling, then upgrade to a live WebSocket when the server path allows it
+        transports: ['polling', 'websocket'], // (was polling-only in production, which kept a request open all the time)
+        // upgrade: process.env.NODE_ENV !== 'production', (out of date, 2026-12-12: this switched the WebSocket upgrade OFF in every real build, so chat stayed on polling; Quest 42)
+      }
+    );
+    socketRef.current = socket;
 
-          socketRef.current.on('connect', () => {
-            console.log('[CHAT] Connected to socket server');
-            setIsLoadingMessages(true);
-            setIsLoadingUsers(true);
-            socketRef.current?.emit('joinRoom', roomName);
-          });
+    // Joins the room on screen; also runs again after a reconnect.
+    socket.on('connect', () => {
+      console.log('[CHAT] Connected to socket server');
+      socket.emit('joinRoom', roomRef.current);
+    });
 
-          socketRef.current.on('loadMessages', (payload: Message[] | { messages: Message[]; hasMore: boolean }) => {
-            const loadedMessages = Array.isArray(payload) ? payload : payload.messages;
-            setMessages(loadedMessages);
-            if (loadedMessages.length > 0) setIsLoadingMessages(false);
-            setHasMoreMessages(!Array.isArray(payload) && payload.hasMore);
-          });
+    socket.on('loadMessages', (payload: Message[] | { room?: string; messages: Message[]; hasMore: boolean }) => {
+      const room = !Array.isArray(payload) && payload.room ? payload.room : roomRef.current;
+      if (room !== roomRef.current) return; // an answer for a room we already left
+      const loadedMessages = Array.isArray(payload) ? payload : payload.messages;
+      const hasMore = !Array.isArray(payload) && payload.hasMore;
+      rememberRoomMessages(room, loadedMessages, hasMore);
+      setMessages(loadedMessages);
+      setIsLoadingMessages(false); // also when the room has no messages yet today (Quest 59; the spinner used to stay forever)
+      setHasMoreMessages(hasMore);
+    });
 
-          socketRef.current.on('loadedPreviousMessages', (payload: { messages: Message[]; hasMore: boolean }) => {
+          socket.on('loadedPreviousMessages', (payload: { messages: Message[]; hasMore: boolean }) => {
             setMessages((current) => [...payload.messages, ...current]);
             setHasMoreMessages(payload.hasMore);
             setIsLoadingPreviousMessages(false);
           });
 
-          socketRef.current.on('receiveMessage', (message: Message) => {
+          socket.on('receiveMessage', (message: Message) => {
   setMessages((prevMessages) => [...prevMessages, message]);
+  rememberRoomMessages(roomRef.current, (recentRoomMessages.get(roomRef.current)?.messages || []).concat(message), recentRoomMessages.get(roomRef.current)?.hasMore ?? false);
   setIsLoadingMessages(false);
   
   // Emit event to parent that chatroom has new messages
@@ -183,48 +192,62 @@ const [newMessage, setNewMessage] = useState('');
   }
 });
 
-socketRef.current.on('updateUserList', (userList: User[]) => {
+socket.on('updateUserList', (userList: User[]) => {
   setUsers(userList);
   if (userList.length > 0) setIsLoadingUsers(false);
 });
 
-socketRef.current.on('messagesCleared', () => {
+socket.on('messagesCleared', () => {
+  recentRoomMessages.delete(roomRef.current);
   setMessages([]);
   setShowArchive(false);
   setArchiveOffset(0);
   console.log('[CHAT] Messages cleared at midnight');
 });
 
-socketRef.current.on('loadedArchivedMessages', (batch: ArchivedBatch) => {
+socket.on('loadedArchivedMessages', (batch: ArchivedBatch) => {
   setArchivedMessages(batch.messages);
   setHasMoreArchives(batch.hasMore);
   setArchiveOffset(batch.offset);
   setIsLoadingArchive(false);
 });
 
-socketRef.current.on('error', (error: any) => {
+socket.on('error', (error: any) => {
   console.error('[CHAT] Socket error:', error);
 });
 
 // LISTEN FOR UNREAD NOTIFICATIONS (so other users see the green circle)
-socketRef.current.on('chatroomUnreadNotification', (notification: { room: string; hasUnread: boolean }) => {
+socket.on('chatroomUnreadNotification', (notification: { room: string; hasUnread: boolean }) => {
   console.log('[CHAT] Received unread notification for room:', notification.room);
   // This event is listened to by the parent profile modal, not used here
 });
 
           
-        } catch (error) {
-          console.error('Error initializing socket:', error);
-        }
-      };
 
-      initializeSocket();
+    return () => {
+      socket.emit('leaveRoom', roomRef.current);
+      socket.disconnect();
+      if (socketRef.current === socket) socketRef.current = null;
+    };
+  }, [isOpen]);
 
-      return () => {
-        socketRef.current?.emit('leaveRoom', roomName);
-        socketRef.current?.disconnect();
-      };
+  // Switching rooms (tabs) reuses the open connection. Remembered messages show at once; the fresh ones replace them.
+  useEffect(() => {
+    if (!isOpen) return;
+    const remembered = recentRoomMessages.get(roomName);
+    if (remembered) {
+      setMessages(remembered.messages);
+      setHasMoreMessages(remembered.hasMore);
+      setIsLoadingMessages(false);
+    } else {
+      setIsLoadingMessages(true);
     }
+    setIsLoadingUsers(true);
+    const socket = socketRef.current;
+    if (socket?.connected) socket.emit('joinRoom', roomName);
+    return () => {
+      if (socketRef.current?.connected) socketRef.current.emit('leaveRoom', roomName);
+    };
   }, [isOpen, roomName]);
 
  useEffect(() => {
@@ -236,12 +259,12 @@ socketRef.current.on('chatroomUnreadNotification', (notification: { room: string
      alert('You must be logged in to access this chatroom.');
      return;
    }
-   socketRef.current?.emit('leaveRoom', roomName);
+   // Quest 59: leaving/joining and the loading state are handled by the room effect (remembered messages show at once).
+   const nextRoom = `${pageName}-chatroom-${index + 1}`;
    setActiveTab(index);
-   setMessages([]);
+   setMessages(recentRoomMessages.get(nextRoom)?.messages || []);
+   setIsLoadingMessages(!recentRoomMessages.has(nextRoom)); // no "No messages yet" flash before the new room answers
    setUsers([]);
-   setIsLoadingMessages(true);
-   setIsLoadingUsers(true);
    setPassword('');
    if (index !== 2) {
      setIsUnlocked(false);
@@ -556,7 +579,11 @@ const formatMessageTime = (isoString: string): string => {
     )}
     {!showArchive && (
   <>
-    {isLoadingMessages && <div role="status" aria-label="Loading chat messages" className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin" /></div>}
+    {/* Quest 59: skeleton rows instead of a spinner; an empty room says so instead of loading forever. */}
+    {isLoadingMessages && <div role="status" aria-label="Loading chat messages" className="space-y-3 py-2">
+      {[0, 1, 2, 3].map(row => <div key={row} className="flex items-center gap-2"><span className="uhub-skeleton h-4 w-20 rounded" /><span className="uhub-skeleton h-4 flex-1 rounded" /></div>)}
+    </div>}
+    {!isLoadingMessages && messages.length === 0 && <div className="py-4 text-center text-sm text-white/55">No messages yet today. Say hi!</div>}
     {hasMoreMessages && <Button className="mb-2 w-full bg-white/5 text-white/55 hover:bg-white/10 hover:text-white" onClick={loadPreviousMessages} disabled={isLoadingPreviousMessages}>{isLoadingPreviousMessages ? 'Loading...' : 'View More?'}</Button>}
         {messages.map((msg) => (
   <div key={msg.id}>

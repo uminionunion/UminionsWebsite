@@ -218,7 +218,9 @@ test.skip('product thumbnails clear old URLs, show loading/failure and retry wit
 });
 
 test('all store row/detail and cart controls retain handlers with explicit scoped colors', async () => {
-  const main = await readFile(new URL('features/profile/MainUhubFeatureV001ForMyProfileModal.tsx', root), 'utf8');
+  // Quest 25 (2026-12-12): the stores window moved to QuadrantsModal.tsx, so the hub checks read both files.
+  const main = await readFile(new URL('features/profile/MainUhubFeatureV001ForMyProfileModal.tsx', root), 'utf8')
+    + await readFile(new URL('features/profile/QuadrantsModal.tsx', root), 'utf8');
   assert.ok(!main.includes('setProductImageQueueActive'));
   const css = await readFile(new URL('index.css', root), 'utf8');
   assert.match(css, /\.uhub-root button\.uhub-store-action \{[^}]*background-color: transparent;[^}]*color: #fff;/);
@@ -243,7 +245,8 @@ test('all store row/detail and cart controls retain handlers with explicit scope
 });
 
 test('opening mountain browser loads and renders Everything from the supplied product list, including errors and purchase actions', async () => {
-  const source = await readFile(new URL('features/profile/MainUhubFeatureV001ForMyProfileModal.tsx', root), 'utf8');
+  // Quest 25 (2026-12-12): QuadrantsModal lives in its own file now. ~~read from the hub file~~ (out of date)
+  const source = await readFile(new URL('features/profile/QuadrantsModal.tsx', root), 'utf8');
   const ast = ts.createSourceFile('hub.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let initializer;
   const tags = new Set();
@@ -313,7 +316,9 @@ test('opening mountain browser loads and renders Everything from the supplied pr
   assert.equal(failedList.props.onRetry, props.loadEverythingProducts);
   const closed = render({ ...props, isOpen: false });
   assert.equal(closed, null);
-  assert.ok(source.includes('everythingProducts={everythingProducts}'));
+  // Quest 25: the hub (not the stores window file) passes the fetched products in.
+  const hubSource = await readFile(new URL('features/profile/MainUhubFeatureV001ForMyProfileModal.tsx', root), 'utf8');
+  assert.ok(hubSource.includes('everythingProducts={everythingProducts}'));
 });
 
 test('Everything renders a thumbnail per product and white cart/search controls without plus or pretend cart state', async () => {

@@ -10,7 +10,8 @@ we make, update the "Change log" and any section below that the change affects.*
   (~13k lines: legacy PHP login, CSS, legacy UnionRadio JS calling `includes/*.php`). Production mounts
   `/root/private-includes` over `includes/`, so the live PHP endpoints are NOT necessarily the repo copies.
 - uHub = React/Vite app in `includes/uhub` mounted into `#emojiLineForGitHubQuest34onFrontPage001`.
-  Almost all UI lives in `src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx` (~6k lines).
+  Almost all UI lives in `src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx` (~5k lines); the stores window is
+  `QuadrantsModal.tsx` (13.031). Pantry + UmiMatch maps load from `dist/chunks/` only when opened (13.032).
   The MemeBox is a SEPARATE React root (`TheMemeBoxRenderer.tsx`); auth is a module-level store (`hooks/useAuth.tsx`).
 - uHub API = Express 5 + Kysely + Socket.IO in `uhub-api` (port 4001). SQLite: `database.sqlite` (accounts/most data),
   `memebox.sqlite`, `usersAddedProfileAndCoverImages.sqlite`; media under `DATA_DIRECTORY/uploads`.
@@ -22,12 +23,11 @@ we make, update the "Change log" and any section below that the change affects.*
 
 - **Frontend `dist/` is committed and is what ships.** After editing `includes/uhub/src` (or pantry components
   used by uHub) run `npm.cmd run build` in `includes/uhub` and commit `dist/`. Docker does not run Vite.
-- **`node_modules` is tracked in git** (despite `.gitignore`). `npm ci` rewrites thousands of tracked files
-  (mostly line endings). After installing, `git checkout -- <pkg>/node_modules` to drop that churn; the
-  newly added ignored packages remain. Local `includes/uhub/node_modules` needed `npm ci` (leaflet was missing);
+- **`node_modules` is no longer tracked** (13.033, Quest 21; it used to be, and `npm ci` rewrote thousands of files).
+  `dist/chunks/` IS committed with `dist/`. Local `includes/uhub/node_modules` needed `npm ci` (leaflet was missing);
   local `uhub-api/node_modules` lacks `sanitize-html` (breaks `startup-api.test.mjs` locally).
-- Edit `MainUhubFeatureV001…` files. `MainHubUpgradeV001ForMyProfileModal`, `…SisterUnionRoutes`, `MyStoreView`,
-  `MyStoreAddProductForm`, `MyStoreProductSection` are unused.
+- Edit `MainUhubFeatureV001…` files. The five unused components were deleted (13.029); `MainHubUpgradeV001ForChatModal` is unused.
+- One login check: `uhub-api/server/auth-middleware.ts` (`authenticate`, `readTokenUser`, `JWT_SECRET`) (13.029).
 - 10,000 buttons: page→slot map `hardCodedCustomButtonPages` + `additional-hard-coded-custom-button-pages.ts`;
   all clicks go through `activateCustomButton()`. Center view = `centerView` + `broadcastView`.
 - Roles: `is_high_high_high_admin` (top: main store, Admin Hub, UnionNews#14 images) > `is_high_high_admin`
@@ -42,7 +42,7 @@ we make, update the "Change log" and any section below that the change affects.*
   in priority order (lag → stores/WooCommerce → reliability → security last).** Do one quest at a time, and only
   after Salem gives the go-ahead. Quest numbers are permanent IDs; file order = priority. Done in preview: 39, 44, 1, 50 (code),
   2, 8, 45, 46, 6, 7, 9; partly 3, 10, 13, 14, 42 (13.011–13.024; final lag batch = 13.024). Pictures: no queues, skeletons while loading
-  (README section 7). Next: Salem checks the preview and pushes, then Quest 47 when the
+  (README section 7). Lag work called done for the birthday (13.027). Batch 1 done in preview (13.028–13.034). Next: Salem checks + pushes, then Quest 47 when the
   uHub uploads folder arrives. **Pictures architecture: README section 5 "Uploads and pictures"** (files not base64; WebP on screen,
   original on click; originals in `DATA_DIRECTORY/originals`; `/data` serves picture folders only). UnionRadio is PAUSED until
   Quest 48 (`UNIONRADIO_PAUSED` / `UNION_RADIO_PAUSED`). `db.Conn.Ver01.php` stays in the private folder until Quest 49. Security starts with Quest 51 (/data follow-up); firewall (36) is last.
@@ -77,6 +77,17 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
+- 13.037 2026-12-12 — Quest 18 moved to Optional Extras (Salem).
+- 13.036 2026-12-12 — Quest 25 step 2: Million-Pixel → `MillionPixelView.tsx`, Snake (+ its state) → `SnakeGame.tsx`, both lazy-loaded.
+- 13.035 2026-12-12 — Read-only production checks: HTTP/2 on, nginx gzips uhub.js, WebSocket handshake 101 (Quest 42 nginx step not needed).
+- 13.034 2026-12-12 — Quests file: 13 + 14 called done; 20/41/19 → top of Optional Extras, 11 → its end; Quest 54 tracking ideas.
+- 13.033 2026-12-12 — Quest 21 (part): 42,038 `node_modules` files untracked (`git rm --cached`); tracked DBs left for a VPS check.
+- 13.032 2026-12-12 — Quest 12 (part): Pantry/UmiMatch maps lazy-loaded into `dist/chunks/`; `uhub.js` 1.29 → 0.91 MB.
+- 13.031 2026-12-12 — Quest 25 step 1: stores window → `QuadrantsModal.tsx`; `ALL_STORES`/`Product` → `stores-data.ts`.
+- 13.030 2026-12-12 — Quest 5 code side (year-long cache for WebP copies, versioned bundle, chunks; 7 days broadcast pictures); Quest 10 favicons.
+- 13.029 2026-12-12 — Quests 22/23/24: five unused files deleted, debug patches removed, one login check + secret reader.
+- 13.028 2026-12-12 — Quest 59: chat shows newest 10 of today fast (one connection, remembered rooms, empty room no longer spins).
+- 13.027 2026-12-12 — Lag work called done for the birthday (Salem); new Quest 59 (chat shows newest messages fast) is NEXT after the push.
 - 13.026 2026-12-12 — Lag session 5: stores window 654 ms → 79–109 ms (batched 31-store load, page-change transitions, Everything list in steps).
 - 13.025 2026-12-12 — Standalone pantry bundle rebuilt; Quests Part 5 "Optional Extras" (56–58, after security); emoji cache note in Quest 5.
 - 13.024 2026-12-12 — Final lag batch: no picture queues (stores load all at once), skeletons instead of loading text, pantry fetched
