@@ -9,40 +9,9 @@ import App from './App';
 // Import the main CSS file for global styles.
 import './index.css';
 
-declare global {
-  interface Window {
-    __uhubFirstLoadRefreshScheduled?: boolean;
-  }
-}
-
-function scheduleFirstLoadRefresh() {
-  if (window.__uhubFirstLoadRefreshScheduled) return;
-  window.__uhubFirstLoadRefreshScheduled = true;
-  const key = 'uhub:first-load-refresh:v1';
-  try {
-    const navigation = window.performance.getEntriesByType('navigation')[0];
-    if (navigation && 'type' in navigation && navigation.type === 'reload') {
-      window.sessionStorage.setItem(key, 'completed');
-      return;
-    }
-    if (window.sessionStorage.getItem(key)) return;
-    window.sessionStorage.setItem(key, 'scheduled');
-    window.setTimeout(() => {
-      try {
-        if (window.sessionStorage.getItem(key) !== 'scheduled') return;
-        window.sessionStorage.setItem(key, 'completed');
-      } catch (error) {
-        console.error('[STARTUP] Unable to complete the one-time refresh marker; refresh cancelled to avoid a reload loop.', error);
-        return;
-      }
-      window.location.reload();
-    }, 6000);
-  } catch (error) {
-    console.error('[STARTUP] Unable to persist the one-time refresh marker; refresh not scheduled to avoid a reload loop.', error);
-  }
-}
-
-scheduleFirstLoadRefresh();
+// Quest 1 (README 13.013, 2026-12-12): the one-time forced page reload 6 seconds after a tab's first visit
+// (scheduleFirstLoadRefresh) was removed. It was meant to give the cache room to breathe, but it made every
+// first visit download the whole site twice. The old code is in git history before this change.
 
 // Mount into page001's dedicated placeholder div (falls back to '#root' for local dev).
 const mountPoint = document.getElementById('emojiLineForGitHubQuest34onFrontPage001') || document.getElementById('root');

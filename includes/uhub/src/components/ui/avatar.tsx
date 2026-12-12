@@ -5,7 +5,7 @@ import * as React from "react"
 import * as AvatarPrimitive from "@radix-ui/react-avatar"
 
 import { cn } from "@/lib/utils"
-import { IMAGE_LOAD_PRIORITY, preloadQueuedImage } from "@/lib/image-load-queue"
+import { IMAGE_LOAD_PRIORITY } from "@/lib/image-load-queue"
 
 const Avatar = React.forwardRef<
   React.ElementRef<typeof AvatarPrimitive.Root>,
@@ -30,33 +30,13 @@ type AvatarImageProps = React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Im
 const AvatarImage = React.forwardRef<
   React.ElementRef<typeof AvatarPrimitive.Image>,
   AvatarImageProps
->(({ className, src, queuePriority = IMAGE_LOAD_PRIORITY.critical, bypassQueue = false, ...props }, ref) => {
-  const [queuedSrc, setQueuedSrc] = React.useState<string>();
-
-  React.useEffect(() => {
-    let active = true;
-    setQueuedSrc(undefined);
-    if (typeof src !== "string" || !src) return () => { active = false; };
-    if (bypassQueue || src.startsWith('/api/uploads/user-photos/')) {
-      setQueuedSrc(src);
-      return () => { active = false; };
-    }
-
-    preloadQueuedImage(src, queuePriority)
-      .then(() => {
-        if (active) setQueuedSrc(src);
-      })
-      .catch(() => {
-        // Keep the Radix fallback visible if a profile image cannot be loaded.
-      });
-
-    return () => { active = false; };
-  }, [queuePriority, src, bypassQueue]);
-
+>(({ className, src, queuePriority: _queuePriority = IMAGE_LOAD_PRIORITY.critical, bypassQueue: _bypassQueue = false, ...props }, ref) => {
+  // Final lag batch (2026-12-12): Radix loads the picture itself and keeps the fallback until it arrives.
+  // Out of date: waiting for a slot in the shared image queue first.
   return (
   <AvatarPrimitive.Image
       ref={ref}
-      src={queuedSrc}
+      src={typeof src === "string" && src ? src : undefined}
       className={cn("aspect-square h-full w-full", className)}
       {...props}
   />

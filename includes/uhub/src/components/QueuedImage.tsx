@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { IMAGE_LOAD_PRIORITY, preloadQueuedImage } from '../lib/image-load-queue';
+import React, { useEffect, useState } from 'react';
+import { IMAGE_LOAD_PRIORITY } from '../lib/image-load-queue';
 
 type QueuedImageProps = Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'> & {
   src: string;
@@ -11,59 +11,47 @@ type QueuedImageProps = Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'> &
   onQueueError?: (error: Error) => void;
 };
 
+// Final lag batch (2026-12-12): the picture is drawn at once and the browser loads it directly; a loading skeleton
+// shows behind it until it arrives. Out of date: waiting for a slot in the 4-at-a-time image queue before drawing
+// anything. The old props stay so callers don't change; queuePriority 'critical' asks the browser for high priority.
 const QueuedImage: React.FC<QueuedImageProps> = ({
   src,
-  queueExempt = false,
+  queueExempt: _queueExempt,
   queuePriority = IMAGE_LOAD_PRIORITY.normal,
   fallbackSrc,
-  retainInCache = false,
-  keepPreviousWhileLoading = false,
+  retainInCache: _retainInCache,
+  keepPreviousWhileLoading: _keepPrevious,
   onQueueError,
   className,
+  onLoad,
+  onError,
   ...imageProps
 }) => {
-  const [readySrc, setReadySrc] = useState<string | null>(null);
-  const [hasLoadError, setHasLoadError] = useState(false);
-  const requestVersion = useRef(0);
-  const onQueueErrorRef = useRef(onQueueError);
-  const isExempt = queueExempt || className?.split(/\s+/).includes('image-queue-exempt');
-  onQueueErrorRef.current = onQueueError;
+  const [currentSrc, setCurrentSrc] = useState(src);
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    const currentVersion = ++requestVersion.current;
-    if (!keepPreviousWhileLoading) setReadySrc(null);
-    setHasLoadError(false);
+  useEffect(() => { setCurrentSrc(src); setLoaded(false); setFailed(false); }, [src]);
 
-    if (isExempt) {
-      setReadySrc(src);
-      return;
-    }
-
-    preloadQueuedImage(src, queuePriority, retainInCache)
-      .then(() => {
-        if (requestVersion.current === currentVersion) setReadySrc(src);
-      })
-      .catch(async (error: Error) => {
-        if (requestVersion.current !== currentVersion) return;
-        if (fallbackSrc && fallbackSrc !== src) {
-          try {
-            await preloadQueuedImage(fallbackSrc, queuePriority);
-            if (requestVersion.current === currentVersion) setReadySrc(fallbackSrc);
-            return;
-          } catch {
-            // Report the original error when both the requested image and its fallback fail.
-          }
-        }
-        setHasLoadError(true);
-        onQueueErrorRef.current?.(error);
-      });
-  }, [fallbackSrc, isExempt, keepPreviousWhileLoading, queuePriority, retainInCache, src]);
-
-  if (readySrc) return <img {...imageProps} className={className} src={readySrc} />;
-  if (hasLoadError) {
+  if (failed) {
     return <div className={className} role="img" aria-label={imageProps.alt || 'Image unavailable'} title="Image unavailable" />;
   }
-  return null;
+  return (
+    <img
+      {...imageProps}
+      className={loaded ? className : `${className || ''} uhub-skeleton`}
+      src={currentSrc}
+      decoding="async"
+      {...({ fetchpriority: queuePriority === IMAGE_LOAD_PRIORITY.critical ? 'high' : 'auto' } as Record<string, string>)}
+      onLoad={event => { setLoaded(true); onLoad?.(event); }}
+      onError={event => {
+        if (fallbackSrc && currentSrc !== fallbackSrc) { setCurrentSrc(fallbackSrc); return; }
+        setFailed(true);
+        onError?.(event);
+        onQueueError?.(new Error(`Failed to load image: ${currentSrc}`));
+      }}
+    />
+  );
 };
 
 export default QueuedImage;

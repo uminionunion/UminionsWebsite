@@ -54,8 +54,13 @@ services:
       PORT: 4001
       DATA_DIRECTORY: /app/data
       JWT_SECRET: local-preview-only-not-for-production
+      # Quest 39: preview-only lag tracker (never set in docker-compose.yml).
+      UMINION_LAGTRACE: "1"
+      LAGTRACE_FILE: /app/lag-trace/lag-trace.jsonl
     volumes:
       - preview_uhub_data:/app/data
+      # Lag log lands on the developer's PC: local-preview/lag-trace-logs/lag-trace.jsonl
+      - ./local-preview/lag-trace-logs:/app/lag-trace
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:4001/api/chat/rooms-with-messages"]
       interval: 5s

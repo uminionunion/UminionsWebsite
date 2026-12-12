@@ -136,7 +136,7 @@ export default function ProfilePhotoEditor({ userId, purpose, currentImageUrl, o
       </div>
       <div className={`grid items-center gap-5 ${file ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'}`}>
         <figure className="flex flex-col items-center gap-2">
-          <img src={currentImageUrl || (purpose === 'profile' ? '/defaultUminionUassets/defaultUminionUbadge.png' : '/defaultUminionUassets/defaultUminionUbanneriArt06,505.19.jpg')}
+          <img src={currentImageUrl || (purpose === 'profile' ? '/defaultUminionUassets/defaultUminionUbadge.webp' : '/defaultUminionUassets/defaultUminionUbanneriArt06,505.19.jpg')}
             alt={`Current ${label.toLowerCase()}`} className={`h-40 w-full bg-gray-900 object-contain ${purpose === 'profile' ? 'max-w-40 rounded-full' : 'rounded-lg'}`} />
           <figcaption className="text-sm text-gray-300">Present {label}</figcaption>
         </figure>

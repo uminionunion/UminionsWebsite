@@ -69,6 +69,8 @@ test('multipart media persists URLs, enforces limits, rolls back, serves ranges 
       jsonwebtoken: await import('jsonwebtoken'), './auth-middleware.js': auth,
       fs: await import('node:fs'), path: await import('node:path'), crypto: await import('node:crypto'),
       './meme-upload.js': upload,
+      // Quest 45 (13.017): small WebP copies are made in the background; the tests only need the helpers to exist.
+      './picture-assets.js': { pictureAssetUrl: url => url, queuePictureAsset() {}, removePictureAsset() {} },
       './media-sanitizer.js': {
         InvalidMediaError: class extends Error {},
         sanitizeUploadedMedia: async source => source,

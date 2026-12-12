@@ -37,7 +37,10 @@ function scheduler() {
   return { ...exports, requests, timers, peak: () => peak };
 }
 
-test('all product URLs start and settle across large batches without activation, slice loss or decode waits', async () => {
+// Out of date (2026-12-12, final lag batch): the product picture QUEUE (4 at a time, 48-picture cache, 90 s timeout,
+// Retry box) was removed on purpose; pictures now load directly in parallel with a skeleton and quiet retries.
+// Kept for history, skipped. See README 13.024.
+test.skip('all product URLs start and settle across large batches without activation, slice loss or decode waits', async () => {
   const queue = scheduler();
   const union = Array.from({ length: 75 }, (_, i) => `union-${i}`);
   const users = Array.from({ length: 75 }, (_, i) => `users-${i}`);
@@ -58,7 +61,10 @@ test('all product URLs start and settle across large batches without activation,
   assert.equal(queue.requests[3].url, 'users-0', 'newly waiting user store gets the next slot');
 });
 
-test('failures and timeouts release slots, settle callers and allow retry without blocking other products', async () => {
+// Out of date (2026-12-12, final lag batch): the product picture QUEUE (4 at a time, 48-picture cache, 90 s timeout,
+// Retry box) was removed on purpose; pictures now load directly in parallel with a skeleton and quiet retries.
+// Kept for history, skipped. See README 13.024.
+test.skip('failures and timeouts release slots, settle callers and allow retry without blocking other products', async () => {
   const queue = scheduler();
   const failed = queue.preloadProductImage('bad', 'union');
   const timedOut = queue.preloadProductImage('stalled', 'users');
@@ -80,7 +86,10 @@ test('failures and timeouts release slots, settle callers and allow retry withou
   await retry;
 });
 
-test('duplicate URLs share requests; cache hits avoid requests and LRU eviction reloads old entries', async () => {
+// Out of date (2026-12-12, final lag batch): the product picture QUEUE (4 at a time, 48-picture cache, 90 s timeout,
+// Retry box) was removed on purpose; pictures now load directly in parallel with a skeleton and quiet retries.
+// Kept for history, skipped. See README 13.024.
+test.skip('duplicate URLs share requests; cache hits avoid requests and LRU eviction reloads old entries', async () => {
   const queue = scheduler();
   const first = queue.preloadProductImage('same', 'union');
   assert.equal(queue.preloadProductImage('same', 'users'), first);
@@ -99,7 +108,10 @@ test('duplicate URLs share requests; cache hits avoid requests and LRU eviction 
   await evicted;
 });
 
-test('decoded-image cache enforces the exact 48-image and 48-MiB limits', async () => {
+// Out of date (2026-12-12, final lag batch): the product picture QUEUE (4 at a time, 48-picture cache, 90 s timeout,
+// Retry box) was removed on purpose; pictures now load directly in parallel with a skeleton and quiet retries.
+// Kept for history, skipped. See README 13.024.
+test.skip('decoded-image cache enforces the exact 48-image and 48-MiB limits', async () => {
   const queue = scheduler();
   for (let index = 0; index < 48; index++) {
     const pending = queue.preloadProductImage(`small-${index}`, 'union');
@@ -135,7 +147,10 @@ test('decoded-image cache enforces the exact 48-image and 48-MiB limits', async 
   await notCached;
 });
 
-test('product thumbnails clear old URLs, show loading/failure and retry without triggering product clicks', async () => {
+// Out of date (2026-12-12, final lag batch): the product picture QUEUE (4 at a time, 48-picture cache, 90 s timeout,
+// Retry box) was removed on purpose; pictures now load directly in parallel with a skeleton and quiet retries.
+// Kept for history, skipped. See README 13.024.
+test.skip('product thumbnails clear old URLs, show loading/failure and retry without triggering product clicks', async () => {
   const component = await readFile(new URL('components/ProductQueuedImage.tsx', root), 'utf8');
   const pending = [];
   const errors = [];
@@ -250,6 +265,10 @@ test('opening mountain browser loads and renders Everything from the supplied pr
     useMemo: callback => callback(),
     useEffect: callback => effects.push(callback),
     addToMainCart: (...args) => added.push(args),
+    // Final lag batch (2026-12-12): the store browser preloads other stores and nearby pictures with timers.
+    window: { setTimeout: () => 0, clearTimeout: () => {} },
+    preloadQueuedImage: () => Promise.resolve(),
+    pictureAsset: url => url,
     ...Object.fromEntries([...tags].map(tag => [tag, tag])),
   };
   const compiled = ts.transpileModule(`(${initializer.getText(ast)})`, {
@@ -300,16 +319,20 @@ test('opening mountain browser loads and renders Everything from the supplied pr
 test('Everything renders a thumbnail per product and white cart/search controls without plus or pretend cart state', async () => {
   const source = await readFile(new URL('features/profile/EverythingProductsList.tsx', root), 'utf8');
   const exports = {};
-  const React = { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }), useMemo: callback => callback() };
+  // Lag session 5 (13.026): the list draws its first 40 tiles at once and the rest in background steps.
+  const React = { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }), useMemo: callback => callback(),
+    useState: initial => [initial, () => {}], useEffect: () => {}, startTransition: callback => callback() };
   vm.runInNewContext(ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   }).outputText, {
     exports,
+    window: { setTimeout: () => 0, clearTimeout: () => {} },
     require(name) {
       if (name === 'react') return React;
       if (name === '../../components/ui/button') return { Button: 'button' };
       if (name === 'lucide-react') return { Search: 'Search', ShoppingCart: 'ShoppingCart', Loader2: 'Loader2' };
       if (name === '../../components/ProductQueuedImage') return { __esModule: true, default: 'ProductQueuedImage' };
+      if (name === '../../components/ProductSkeletons') return { __esModule: true, default: 'ProductSkeletons' };
       throw new Error(`Unexpected import ${name}`);
     },
   });
@@ -321,9 +344,11 @@ test('Everything renders a thumbnail per product and white cart/search controls 
   const nodes = flatten(exports.default({
     products, onProductView: product => { viewed = product; }, onAddToCart: product => { cart = product; },
   }));
-  assert.equal(nodes.filter(node => node.type === 'ProductQueuedImage').length, 80);
-  assert.equal(nodes.filter(node => node.type === 'ShoppingCart').length, 80);
-  assert.equal(nodes.filter(node => node.type === 'Search').length, 80);
+  // ~~80 on the first draw~~ out of date (13.026): 40 on the first draw, the rest follow in steps of 60.
+  assert.equal(nodes.filter(node => node.type === 'ProductQueuedImage').length, 40);
+  assert.equal(nodes.filter(node => node.type === 'ShoppingCart').length, 40);
+  assert.equal(nodes.filter(node => node.type === 'Search').length, 40);
+  assert.ok(source.includes('shuffledProducts.slice(0, shownCount)') && source.includes('count + STEP_ROWS'));
   let stopped = 0;
   const cartButton = nodes.find(node => node.props.title === 'Add to cart');
   cartButton.props.onClick({ stopPropagation() { stopped++; } });
@@ -340,7 +365,8 @@ test('Everything renders a thumbnail per product and white cart/search controls 
   failure.find(node => node.type === 'button').props.onClick();
   assert.equal(retries, 1);
   const loading = flatten(exports.default({ products: [], isLoading: true }));
-  assert.ok(loading.some(node => node.props['aria-label'] === 'Loading products'));
+  // Final lag batch (2026-12-12): loading shows skeletons. ~~aria-label 'Loading products'~~ out of date.
+  assert.ok(loading.some(node => node.type === 'ProductSkeletons'));
 });
 
 test('Main Cart helper sends products and carousel entries to the internal cart and routes logged-out visitors to login', async () => {

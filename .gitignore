@@ -7,3 +7,6 @@ uhub-api/data/*.sqlite
 uhub-api/data/*.sqlite-shm
 uhub-api/data/*.sqlite-wal
 .env.migration
+
+# Quest 39: local preview lag logs (may contain local URLs; never commit)
+local-preview/lag-trace-logs/

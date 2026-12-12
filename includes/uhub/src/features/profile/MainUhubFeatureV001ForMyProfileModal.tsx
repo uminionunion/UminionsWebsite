@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, useSyncExternalStore, startTransition } from 'react';
 import { Button } from '../../components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '../../components/ui/avatar';
 import { Users, Megaphone, Code, Settings, Facebook, Youtube, Twitch, Instagram, Github, MessageSquare, ShoppingCart, Eye, ChevronLeft, ChevronRight, Plus, Minus, Search, Play, X, Mountain, Home, ChevronDown, ChevronUp, Trash2, Anvil, Pencil, Loader2 } from 'lucide-react';
@@ -17,11 +17,12 @@ import AdminProductsList from './AdminProductsList';
 import EverythingProductsList from './EverythingProductsList';
 import QueuedImage from '../../components/QueuedImage';
 import ProductQueuedImage from '../../components/ProductQueuedImage';
-import { IMAGE_LOAD_PRIORITY, retainQueuedImages } from '../../lib/image-load-queue';
+import ProductSkeletons from '../../components/ProductSkeletons';
+import { IMAGE_LOAD_PRIORITY, preloadQueuedImage, retainQueuedImages } from '../../lib/image-load-queue';
 import { useQueuedImageSlot } from '../../lib/carousel-rotation-queue';
 import { useSiteWideMute } from '../../lib/media-sound';
 import { Volume2, VolumeX, MoreHorizontal, Radio, BookOpen, TreePalm, Skull, ShipWheel, Ship, Star, KeyRound, Wrench, Projector, Image as ImageIcon, SkipForward, SkipBack, Heart } from 'lucide-react';
-import { enqueueProductImageBatch } from '../../lib/product-image-cache';
+// Quest 3: enqueueProductImageBatch (bulk preload of every product picture) is no longer used here.
 import { addToMainCart, isCartPriceLabel, LOGIN_REQUEST_EVENT, MAIN_CART_OPEN_EVENT } from '../../lib/internal-cart';
 import MainCartView from './MainCartView';
 import ProductSearchDropdown from './ProductSearchDropdown';
@@ -39,6 +40,7 @@ import { pantryApiUrl } from '@/lib/api';
 import ProfilePhotoEditor, { ProfilePhotoSuccessToast, type ProfilePhotoPurpose } from './ProfilePhotoEditor';
 import { PROFILE_PHOTOS_CHANGED_EVENT, type ProfilePhotosChangedDetail } from '../../lib/profile-photo-events';
 import UmiMatchLocationMap from './UmiMatchLocationMap';
+import { pictureAsset } from '../../lib/picture-assets';
 import 'leaflet/dist/leaflet.css';
 
 
@@ -285,7 +287,7 @@ const ProductBox = ({ product, onMagnify, onAddToCart }) => {
                     </Button>
                 )}
             </div>
-            <div className="h-full bg-cover bg-center cursor-pointer" style={{ backgroundImage: `url('${product.image_url}')` }} onClick={handleImageClick}></div>
+            <div className="h-full bg-cover bg-center cursor-pointer" style={{ backgroundImage: `url('${pictureAsset(product.image_url)}')` }} onClick={handleImageClick}></div>
             <div className="absolute bottom-1 left-1 z-10 text-xs font-bold bg-black bg-opacity-50 text-white px-1 rounded">
                 {product.location ? (
                     <span>{product.location}</span>
@@ -315,6 +317,16 @@ const SiteWideMuteButton = ({ small = false }: { small?: boolean }) => {
     {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
   </Button>;
 };
+
+// UnionRadio PAUSED (Quest 50, 2026-12-12; reopen in Quest 48). Set to false to bring the player back
+// (also set window.UNIONRADIO_PAUSED = false in front-page.php), then rebuild includes/uhub.
+const UNION_RADIO_PAUSED = true;
+const UnionRadioPausedNotice = () => (
+  <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-2 p-6 text-center text-white">
+    <h3 className="text-xl font-bold">UnionRadio#15</h3>
+    <p>UnionRadio is paused while we upgrade it. Uploads and playback are turned off for now.</p>
+  </div>
+);
 
 const UnionRadioPlayer = () => {
   const { muted } = useSiteWideMute();
@@ -479,7 +491,7 @@ const UnionRadioPlayer = () => {
       <button type="button" className={compact ? 'text-[10px] text-green-400' : 'text-xs text-green-400'} onClick={() => vote(episode.id, 'upvote')}>+{episode.upvotes || 0}</button>
       <button type="button" className={compact ? 'text-[10px] text-red-400' : 'text-xs text-red-400'} onClick={() => vote(episode.id, 'downvote')}>-{episode.downvotes || 0}</button>
       <Button variant="ghost" size="icon" className={compact ? 'h-5 w-5' : 'h-7 w-7'} onClick={() => openComments(episode)} title={`View comments for ${episode.name}`}>
-        <QueuedImage src="/EmojisForUminionWebsite/GreenEmoji004CommentOrChat.png" alt="Comments" className="h-4 w-4" />
+        <QueuedImage src="/EmojisForUminionWebsite/GreenEmoji004CommentOrChat.webp" alt="Comments" className="h-4 w-4" />
       </Button>
     </div>
   );
@@ -545,7 +557,7 @@ const UnionRadioPlayer = () => {
               <span className="min-w-0 flex-1 truncate">{episode.name}</span>
               <button type="button" className="text-green-400" onClick={() => vote(episode.id, 'upvote')}>+{episode.upvotes || 0}</button>
               <button type="button" className="text-red-400" onClick={() => vote(episode.id, 'downvote')}>-{episode.downvotes || 0}</button>
-              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openComments(episode)} title={`View comments for ${episode.name}`}><QueuedImage src="/EmojisForUminionWebsite/GreenEmoji004CommentOrChat.png" alt="Comments" className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openComments(episode)} title={`View comments for ${episode.name}`}><QueuedImage src="/EmojisForUminionWebsite/GreenEmoji004CommentOrChat.webp" alt="Comments" className="h-4 w-4" /></Button>
             </div>
           )) : <p className="text-xs text-muted-foreground">Nothing has finished playing yet.</p>}
         </div>
@@ -604,23 +616,26 @@ const UnionRadioPlayer = () => {
   );
 };
 
+// Final lag batch (2026-12-12): the pantry list is fetched once per visit and shared, the moment Find-a-Pantry opens.
+// Out of date: waiting 3 seconds before asking, and fetching the 1.6 MB list again every time the view reopened.
+let sharedPantryList: Promise<any[]> | null = null;
+const loadPantryList = () => {
+  if (!sharedPantryList) {
+    sharedPantryList = fetch('/pantry-api/api/pantries')
+      .then((response) => response.ok ? response.json() : [])
+      .then((items) => Array.isArray(items) ? items.filter((item) => item.deleted === 0) : [])
+      .catch(() => { sharedPantryList = null; return []; });
+  }
+  return sharedPantryList;
+};
+
 const PantryFinderBroadcastView = () => {
   const [pantries, setPantries] = useState<any[]>([]);
 
-  // Leaky-bucket loading: the view renders first, then the pantry data is requested 3 seconds later.
-  // This component only exists while Find-a-Pantry#13 is open, so closing it cancels the request and frees the data.
   useEffect(() => {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      fetch('/pantry-api/api/pantries', { signal: controller.signal })
-        .then((response) => response.ok ? response.json() : [])
-        .then((items) => setPantries(Array.isArray(items) ? items.filter((item) => item.deleted === 0) : []))
-        .catch((error) => { if (error?.name !== 'AbortError') setPantries([]); });
-    }, 3000);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
+    let active = true;
+    loadPantryList().then((items) => { if (active) setPantries(items); });
+    return () => { active = false; };
   }, []);
 
   const addPantry = async (pantry: any) => {
@@ -628,6 +643,7 @@ const PantryFinderBroadcastView = () => {
     if (!response.ok) return null;
     const created = await response.json();
     setPantries((items) => [...items, created]);
+    if (sharedPantryList) sharedPantryList = sharedPantryList.then((items) => [...items, created]);
     return created;
   };
 
@@ -767,7 +783,7 @@ const UmiMatchView = ({ onExit }: { onExit: () => void }) => {
                 currentCard.profile?.image5,
               ].filter(Boolean) as string[];
               
-              const displayImg = imgs.length > 0 ? imgs[currentImageIndex % imgs.length] : currentCard.profile_image_url || '/defaultUminionUassets/defaultUminionUbadge.png';
+              const displayImg = imgs.length > 0 ? imgs[currentImageIndex % imgs.length] : currentCard.profile_image_url || '/defaultUminionUassets/defaultUminionUbadge.webp';
               
               return (
                 <>
@@ -807,7 +823,7 @@ const UmiMatchView = ({ onExit }: { onExit: () => void }) => {
         <p className="text-muted-foreground">That's enough people in your area for now.</p>
       )}
     </div>}
-    {screen === 'matches' && <div className="space-y-2">{matches.length ? matches.map(match => <div key={match.id} className="flex w-full items-center gap-3 rounded border p-2 text-left hover:bg-gray-900 group"><button className="flex-1 flex items-center gap-3" onClick={() => openMessages(match)}><QueuedImage src={match.profile?.priority_image || match.profile?.image1 || match.profile_image_url || '/defaultUminionUassets/defaultUminionUbadge.png'} alt="" className="h-12 w-12 rounded object-cover" /><span>{match.username}</span></button><Button size="sm" variant="destructive" className="opacity-0 group-hover:opacity-100 transition" onClick={() => unmatch(match.id)}>Unmatch</Button></div>) : <p className="text-muted-foreground">No matches yet.</p>}</div>}
+    {screen === 'matches' && <div className="space-y-2">{matches.length ? matches.map(match => <div key={match.id} className="flex w-full items-center gap-3 rounded border p-2 text-left hover:bg-gray-900 group"><button className="flex-1 flex items-center gap-3" onClick={() => openMessages(match)}><QueuedImage src={match.profile?.priority_image || match.profile?.image1 || match.profile_image_url || '/defaultUminionUassets/defaultUminionUbadge.webp'} alt="" className="h-12 w-12 rounded object-cover" /><span>{match.username}</span></button><Button size="sm" variant="destructive" className="opacity-0 group-hover:opacity-100 transition" onClick={() => unmatch(match.id)}>Unmatch</Button></div>) : <p className="text-muted-foreground">No matches yet.</p>}</div>}
     {screen === 'messages' && <div className="space-y-3"><div className="flex justify-between items-center"><Button size="sm" variant="outline" onClick={() => setScreen('matches')}>Back</Button><Button size="sm" variant="destructive" onClick={() => unmatch(messageUser?.id)}>Unmatch</Button></div><h3 className="font-bold">{messageUser?.username}</h3><div className="h-64 overflow-y-auto rounded border p-2">{messages.map(message => <div key={message.id} className={`mb-2 ${message.sender_id === user.id ? 'text-right' : 'text-left'}`}><span className="inline-block rounded bg-gray-800 px-2 py-1 text-sm">{message.content}</span></div>)}</div><div className="flex gap-2"><input value={messageText} onChange={event => setMessageText(event.target.value)} onKeyDown={event => event.key === 'Enter' && sendMessage()} className="flex-1 rounded border bg-gray-900 p-2" placeholder="Type a message..." /><Button onClick={sendMessage}>Send</Button></div></div>}
     {screen === 'settings' && <form onSubmit={saveProfile} className="grid gap-3 text-white">
       <textarea name="bio" defaultValue={profile.bio || ''} maxLength={1000} style={{ color: 'white', backgroundColor: '#111827' }} className="min-h-24 rounded border bg-gray-900 p-2 placeholder:text-gray-500" placeholder="Bio" />
@@ -988,7 +1004,7 @@ const RotatingUnionEventCard = () => {
     <button type="button" className="uhub-event-arrow left" onClick={(event) => { event.stopPropagation(); setIndex(value => (value - 1 + items.length) % items.length); }}>‹</button>
     {imageVisible && <QueuedImage
       key={activeItem.image_url}
-      src={activeItem.image_url}
+      src={pictureAsset(activeItem.image_url)} data-original={activeItem.image_url}
       alt={activeItem.title || 'uHome-Hub upper carousel image'}
       queuePriority={IMAGE_LOAD_PRIORITY.carousel}
     />}
@@ -1034,7 +1050,7 @@ const ManagedProductCarousel = ({ slot }: { slot: ManagedCarouselSlot }) => {
     <button type="button" className="uhub-mini-carousel-arrow left" onClick={() => setIndex(value => (value - 1 + items.length) % items.length)}>‹</button>
     {imageVisible && <QueuedImage
       key={item.image_url}
-      src={item.image_url}
+      src={pictureAsset(item.image_url)} data-original={item.image_url}
       alt={item.title || 'Carousel image'}
       queuePriority={IMAGE_LOAD_PRIORITY.carousel}
     />}
@@ -1088,7 +1104,8 @@ const ManagedCoverImageSlot = ({ userCoverUrl, opacity, fallbackToDefault, onBut
   const buttonNumber = slide.button_number;
   const image = <QueuedImage
     key={slide.image_url}
-    src={slide.image_url}
+    src={pictureAsset(slide.image_url)}
+    data-original={slide.image_url}
     alt="uHub cover"
     className={`absolute inset-0 h-full w-full ${userCoverUrl && slide.image_url === userCoverUrl ? 'object-contain' : 'object-cover'}`}
     style={{ opacity }}
@@ -1108,7 +1125,7 @@ const AnchorRotator = () => {
   const slide = slides[index] || slides[0];
   if (!slide) return <div className="relative h-full w-full" />;
   return <div className="relative h-full w-full">
-    {imageVisible && <QueuedImage key={slide.image_url} src={slide.image_url} alt={slide.title || 'Uminion anchor artwork'} className="h-full w-full object-contain" queuePriority={IMAGE_LOAD_PRIORITY.critical} retainInCache />}
+    {imageVisible && <QueuedImage key={slide.image_url} src={pictureAsset(slide.image_url)} data-original={slide.image_url} alt={slide.title || 'Uminion anchor artwork'} className="h-full w-full object-contain" queuePriority={IMAGE_LOAD_PRIORITY.critical} retainInCache />}
     {slide.title ? <p className="absolute inset-x-0 bottom-0 bg-black/60 px-1 py-0.5 text-center text-xs text-white">{slide.title}</p> : null}
   </div>;
 };
@@ -1831,7 +1848,7 @@ const BroadcastView = ({
     setIsBroadcastCarouselCollapsed(false);
   };
 
-  if (broadcastView === 'UnionRadio#15') return <UnionRadioPlayer />;
+  if (broadcastView === 'UnionRadio#15') return UNION_RADIO_PAUSED ? <UnionRadioPausedNotice /> : <UnionRadioPlayer />;
   if (broadcastView === 'Find-a-Pantry#13') return <PantryFinderBroadcastView />;
   if (broadcastView === 'Beta-Button-10,011') return <BetaButtonView />;
   if (broadcastView === 'UmiMatch#22') return <UmiMatchView onExit={onExitUmiMatch} />;
@@ -2003,7 +2020,7 @@ if (isMobile) {
                   title="Upload meme"
                   onClick={(event) => { event.stopPropagation(); document.dispatchEvent(new Event('uhub-memebox-upload')); }}
                 >
-                  <img src="/EmojisForUminionWebsite/GreenEmoji010UploadIcon.png" width="24" alt="" className="exclude-zoom" />
+                  <img src="/EmojisForUminionWebsite/GreenEmoji010UploadIcon.webp" width="24" alt="" className="exclude-zoom" />
                 </Button>
                 <h4 className="font-semibold whitespace-pre-line text-center text-sm flex-1">{broadcast.subtitle}</h4>
               </div>
@@ -2132,6 +2149,7 @@ interface QuadrantsModalProps {
   allProductsForAdmin?: Product[];
   everythingProducts?: Product[];
   loadStoreProducts: (storeId: number) => void;
+  prefetchAllStoreProducts?: () => void;
   loadingStoreIds: Set<number>;
   storeProductErrors: Record<number, string>;
   loadEverythingProducts: () => void;
@@ -2167,6 +2185,7 @@ const QuadrantsModal: React.FC<QuadrantsModalProps> = ({
   setAddProductModalOpen,
   everythingProducts = [],
   loadStoreProducts,
+  prefetchAllStoreProducts,
   loadingStoreIds,
   storeProductErrors,
   loadEverythingProducts,
@@ -2231,6 +2250,34 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
     }
   }, [currentPage, isOpen, loadStoreProducts, loadEverythingProducts, storePages]);
 
+  // Final lag batch (2026-12-12, Salem: "stores must take priority ... they must all load"):
+  // the page on screen loads first (above); right after, every store's product list (small JSON) loads in the
+  // background, and the next and previous pages' pictures are fetched too, so paging shows products at once.
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = window.setTimeout(() => {
+      // Lag session 5 (13.026): one batched background load instead of 31 separate ones (each redrew the hub 3–4 times).
+      if (prefetchAllStoreProducts) prefetchAllStoreProducts();
+      else for (let storeNumber = 0; storeNumber <= 30; storeNumber++) loadStoreProducts(storeNumber);
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, loadStoreProducts, prefetchAllStoreProducts]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = window.setTimeout(() => {
+      [currentPage, currentPage - 2].forEach(pageIndex => {
+        (storePages[pageIndex] || []).forEach(store => {
+          if (!store) return;
+          (storeProducts[store.number] || []).forEach(product => {
+            if (product.image_url) void preloadQueuedImage(pictureAsset(product.image_url)).catch(() => undefined);
+          });
+        });
+      });
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, currentPage, storePages, storeProducts]);
+
   // Check if user is logged in (to be able see the 'add product' button; yes?' -12:18am on 2/3/26
   const canAddProducts = !!user;
 
@@ -2246,7 +2293,7 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
 <div className="uhub-store-browser-navigation flex justify-between items-center mt-6">
           <Button
   variant="outline"
-  onClick={() => setCurrentPage(prev => prev === 1 ? totalPages : prev - 1)}
+  onClick={() => startTransition(() => setCurrentPage(prev => prev === 1 ? totalPages : prev - 1))}
   disabled={false}
 >
   <ChevronLeft className="h-4 w-4 mr-2" /> Previous
@@ -2254,7 +2301,7 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
           <span className="text-sm font-semibold">Page {currentPage} of {totalPages}</span>
           <Button
   variant="outline"
-  onClick={() => setCurrentPage(prev => prev === totalPages ? 1 : prev + 1)}
+  onClick={() => startTransition(() => setCurrentPage(prev => prev === totalPages ? 1 : prev + 1))}
   disabled={false}
 >
   Next <ChevronRight className="h-4 w-4 ml-2" />
@@ -2419,7 +2466,7 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
   <div className="w-6 h-6 rounded flex-shrink-0 bg-gray-700 overflow-hidden flex items-center justify-center">
     {uStore.badge_url ? (
       <QueuedImage
-        src={uStore.badge_url}
+        src={pictureAsset(uStore.badge_url)} data-original={uStore.badge_url}
         alt={`${uStore.name} badge`}
         className="w-full h-full object-cover cursor-pointer hover:opacity-80 transition"
         onClick={(e) => {
@@ -2445,7 +2492,7 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
   {/* uBanner (right) - Takes remaining space */}
   <div className="h-6 rounded flex-grow ml-auto overflow-hidden flex items-center justify-center bg-gray-700" style={{ minWidth: '80px', maxWidth: '150px' }}>
     <QueuedImage
-      src={uStore.banner_url || "/defaultUminionUassets/defaultUminionUbanneriArt06,505.19.jpg"}
+      src={pictureAsset(uStore.banner_url) || "/defaultUminionUassets/defaultUminionUbanneriArt06,505.19.jpg"} data-original={uStore.banner_url || undefined}
       alt={`${uStore.name} banner`}
       className="w-full h-full object-cover cursor-pointer hover:opacity-80 transition"
       fallbackSrc="/defaultUminionUassets/defaultUminionUbanneriArt06,505.19.jpg"
@@ -2483,7 +2530,7 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
                                       >
                                         {product.image_url && (
                                           <img
-                                            src={product.image_url}
+                                            src={pictureAsset(product.image_url)} data-original={product.image_url}
                                             alt={product.name}
                                             className="w-5 h-5 rounded object-cover flex-shrink-0"
                                           />
@@ -2582,7 +2629,7 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
                         <div className="w-12 h-12 flex-shrink-0 rounded border border-gray-700 overflow-hidden">
                           {p.image_url ? (
                             <img 
-                              src={p.image_url} 
+                              src={pictureAsset(p.image_url)} data-original={p.image_url} 
                               alt={p.name} 
                               className="w-full h-full object-cover"
                             />
@@ -2674,7 +2721,7 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
                         <div className="w-12 h-12 flex-shrink-0 rounded border border-gray-700 overflow-hidden">
                           {p.image_url ? (
                             <img 
-                              src={p.image_url} 
+                              src={pictureAsset(p.image_url)} data-original={p.image_url} 
                               alt={p.name} 
                               className="w-full h-full object-cover"
                             />
@@ -2806,7 +2853,7 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
           <div className="w-6 h-6 rounded flex-shrink-0 bg-gray-700 overflow-hidden flex items-center justify-center">
             {store.badge_url ? (
               <QueuedImage
-                src={store.badge_url}
+                src={pictureAsset(store.badge_url)} data-original={store.badge_url}
                 alt={`${store.name} badge`}
                 className="w-full h-full object-cover cursor-pointer hover:opacity-80 transition"
                 onClick={(e) => {
@@ -2832,7 +2879,7 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
           {/* uBanner (right) - Takes remaining space */}
           <div className="h-6 rounded flex-grow ml-auto overflow-hidden flex items-center justify-center bg-gray-700" style={{ minWidth: '80px', maxWidth: '150px' }}>
             <QueuedImage
-              src={store.banner_url || "/defaultUminionUassets/defaultUminionUbanneriArt06,505.19.jpg"}
+              src={pictureAsset(store.banner_url) || "/defaultUminionUassets/defaultUminionUbanneriArt06,505.19.jpg"} data-original={store.banner_url || undefined}
               alt={`${store.name} banner`}
               className="w-full h-full object-cover cursor-pointer hover:opacity-80 transition"
               fallbackSrc="/defaultUminionUassets/defaultUminionUbanneriArt06,505.19.jpg"
@@ -2855,8 +2902,8 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
         {/* Store Products Grid */}
         <div className="store-products-scrollable flex-1 overflow-y-auto mb-3" style={{ maxHeight: '380px' }}>
           <div className="grid grid-cols-2 gap-2">
-            {loadingStoreIds.has(store.number) ? (
-              <div className="col-span-2 text-center text-muted-foreground py-4 text-sm">Loading products...</div>
+            {loadingStoreIds.has(store.number) || storeProducts[store.number] === undefined ? (
+              <ProductSkeletons layout="tiles" count={6} />
             ) : storeProductErrors[store.number] ? (
               <div className="col-span-2 text-center text-red-400 py-4 text-sm">
                 <p>Products could not be loaded.</p>
@@ -2933,7 +2980,7 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+              onClick={() => startTransition(() => setCurrentPage(prev => Math.max(1, prev - 1)))}
               disabled={currentPage === 1}
               className="text-xs"
             >
@@ -2943,7 +2990,7 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setCurrentPage(prev => Math.min(10, prev + 1))}
+              onClick={() => startTransition(() => setCurrentPage(prev => Math.min(10, prev + 1)))}
               disabled={currentPage === 10}
               className="text-xs"
             >
@@ -2989,7 +3036,7 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
               <div className="w-6 h-6 rounded flex-shrink-0 bg-gray-700 overflow-hidden flex items-center justify-center">
                 {userStore.badge_url ? (
                   <QueuedImage
-                    src={userStore.badge_url}
+                    src={pictureAsset(userStore.badge_url)} data-original={userStore.badge_url}
                     alt={`${userStore.name} badge`}
                     className="w-full h-full object-cover cursor-pointer hover:opacity-80 transition"
                     onClick={(e) => {
@@ -3015,7 +3062,7 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
               {/* uBanner (right) - Takes remaining space */}
               <div className="h-6 rounded flex-grow ml-auto overflow-hidden flex items-center justify-center bg-gray-700" style={{ minWidth: '80px', maxWidth: '150px' }}>
                 <QueuedImage
-                  src={userStore.banner_url || "/defaultUminionUassets/defaultUminionUbanneriArt06,505.19.jpg"}
+                  src={pictureAsset(userStore.banner_url) || "/defaultUminionUassets/defaultUminionUbanneriArt06,505.19.jpg"} data-original={userStore.banner_url || undefined}
                   alt={`${userStore.name} banner`}
                   className="w-full h-full object-cover cursor-pointer hover:opacity-80 transition"
                   fallbackSrc="/defaultUminionUassets/defaultUminionUbanneriArt06,505.19.jpg"
@@ -3063,7 +3110,7 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
     key={product.id}
     className="border rounded-md p-2 relative h-24 group hover:border-orange-400 transition cursor-pointer"
     style={{
-      backgroundImage: product.image_url ? `url('${product.image_url}')` : 'linear-gradient(to bottom, #2a2a2a, #1a1a1a)',
+      backgroundImage: product.image_url ? `url('${pictureAsset(product.image_url)}')` : 'linear-gradient(to bottom, #2a2a2a, #1a1a1a)',
       backgroundSize: 'cover',
       backgroundPosition: 'center'
     }}
@@ -3219,7 +3266,7 @@ const HomeModal = ({ isOpen, onClose, userProducts = [], user = null }: { isOpen
                   >
                     {p.image_url && (
                       <img 
-                        src={p.image_url} 
+                        src={pictureAsset(p.image_url)} data-original={p.image_url} 
                         alt={p.name}
                         className="w-8 h-8 rounded object-cover flex-shrink-0"
                       />
@@ -3328,6 +3375,104 @@ const HomeModal = ({ isOpen, onClose, userProducts = [], user = null }: { isOpen
 };
 
 
+// Quest 46 (2026-12-12): scrolling the 10,000 Customizable-Buttons panel used to set hub state for every page passed,
+// which redrew the whole hub (230-436 ms frames). Now the scroll position goes into this tiny store and only the
+// 16-button grid (CustomButtonGridHost) redraws while scrolling; the hub learns the page 200 ms after scrolling stops.
+type CustomButtonPageStore = { get: () => number; set: (page: number) => void; subscribe: (listener: () => void) => () => void };
+function createCustomButtonPageStore(initial: number): CustomButtonPageStore {
+  let page = initial;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => page,
+    set: (next: number) => { if (next === page) return; page = next; listeners.forEach(listener => listener()); },
+    subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  };
+}
+// Bottom promo carousel (final lag batch, 2026-12-12): its own small component so a switch every 5 seconds redraws
+// only this banner instead of the whole hub. Same look and behavior as before (hover pauses, arrows pause 60 s).
+const BottomPromoCarousel = React.memo(({ items: bottomPromoItems, isOpen, onButtonRef }: { items: ManagedCarouselItem[]; isOpen: boolean; onButtonRef: React.MutableRefObject<(number: number) => void> }) => {
+  const [isPromoHovered, setIsPromoHovered] = useState(false);
+  const [isPromoAutoplayPaused, setIsPromoAutoplayPaused] = useState(false);
+  const [promoIndex, setPromoIndex] = useState(0);
+  useEffect(() => setPromoIndex(0), [bottomPromoItems]);
+  const promoCount = bottomPromoItems.length;
+  const activeBottomPromo = bottomPromoItems[promoIndex];
+  const activeBottomPromoStyle = captionStyleToCss(parseCaptionStyle(activeBottomPromo?.description));
+  const promoPauseTimeoutRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  // Retired 10/16/26: the 7000ms promo interval; the bottom promo rotates with the carousel hook.
+  const promoImageVisible = useQueuedImageSlot({
+    carouselId: 'bottom-promo',
+    urls: bottomPromoItems.map(item => item.image_url || ''),
+    index: promoIndex,
+    setIndex: setPromoIndex,
+    paused: !isOpen || isPromoHovered || isPromoAutoplayPaused,
+  });
+
+  useEffect(() => () => {
+    if (promoPauseTimeoutRef.current !== null) {
+      window.clearTimeout(promoPauseTimeoutRef.current);
+    }
+  }, []);
+
+  const navigatePromo = (direction: 'left' | 'right') => {
+    if (!promoCount) return;
+    setPromoIndex(index => (index + (direction === 'right' ? 1 : -1) + promoCount) % promoCount);
+    setIsPromoAutoplayPaused(true);
+    if (promoPauseTimeoutRef.current !== null) {
+      window.clearTimeout(promoPauseTimeoutRef.current);
+    }
+    promoPauseTimeoutRef.current = window.setTimeout(() => {
+      promoPauseTimeoutRef.current = null;
+      setIsPromoAutoplayPaused(false);
+    }, 60_000);
+  };
+
+  return (
+            <div
+      id="MainUhubFeatureV001ForMyProfileSettingsBottomCenterSection"
+      className="relative w-[60%] p-1 md:p-2 flex items-center justify-center overflow-hidden"
+      onMouseEnter={() => setIsPromoHovered(true)}
+      onMouseLeave={() => setIsPromoHovered(false)}
+    >
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        aria-label="Previous promotion"
+        className="absolute left-[11px] z-10 h-7 w-7 border-gray-700 bg-black text-white hover:bg-gray-700 hover:text-white"
+        onClick={() => navigatePromo('left')}
+      >
+        <ChevronLeft className="h-4 w-4" />
+      </Button>
+      {activeBottomPromo ? (
+        <div className="flex h-[100px] w-full items-center justify-center gap-2 px-9">
+          {promoImageVisible && activeBottomPromo.image_url && (activeBottomPromo.button_number
+            ? <button type="button" className={`uhub-banner-action relative h-[100px] ${activeBottomPromo.title ? 'max-w-[50%]' : 'w-full max-w-none'}`} aria-label={`Open button ${activeBottomPromo.button_number}`} onClick={() => { if (activeBottomPromo.button_number != null) onButtonRef.current(activeBottomPromo.button_number); }}><QueuedImage key={activeBottomPromo.image_url} src={pictureAsset(activeBottomPromo.image_url)} data-original={activeBottomPromo.image_url} alt={activeBottomPromo.title || 'Promotion'} className={activeBottomPromo.title ? 'h-[100px] max-w-full rounded object-cover' : 'h-[100px] w-full max-w-none rounded object-cover'} queuePriority={IMAGE_LOAD_PRIORITY.critical} retainInCache /></button>
+            : <QueuedImage key={activeBottomPromo.image_url} src={pictureAsset(activeBottomPromo.image_url)} data-original={activeBottomPromo.image_url} alt={activeBottomPromo.title || 'Promotion'} className={activeBottomPromo.title ? 'h-[100px] max-w-[50%] rounded object-cover' : 'h-[100px] w-full max-w-none rounded object-cover'} queuePriority={IMAGE_LOAD_PRIORITY.critical} retainInCache />)}
+          {activeBottomPromo.title && (activeBottomPromo.website
+            ? <a href={activeBottomPromo.website} target="_blank" rel="noopener noreferrer" className="text-center text-orange-400 hover:underline text-xs md:text-sm" style={activeBottomPromoStyle}>{activeBottomPromo.title}</a>
+            : <span className="text-center text-white text-xs md:text-sm" style={activeBottomPromoStyle}>{activeBottomPromo.title}</span>)}
+        </div>
+      ) : null}
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        aria-label="Next promotion"
+        className="absolute right-[11px] z-10 h-7 w-7 border-gray-700 bg-black text-white hover:bg-gray-700 hover:text-white"
+        onClick={() => navigatePromo('right')}
+      >
+        <ChevronRight className="h-4 w-4" />
+      </Button>
+    </div>
+  );
+});
+
+const CustomButtonGridHost = ({ store, renderRef }: { store: CustomButtonPageStore; renderRef: React.MutableRefObject<(page: number) => React.ReactNode> }) => {
+  const page = useSyncExternalStore(store.subscribe, store.get, store.get);
+  return <>{renderRef.current(page)}</>;
+};
+
 const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyProfileModalProps> = ({ isOpen, onClose, onOpenAuthModal, onBadgeZoom, mobileWorldFeedDraft, onMobileWorldFeedDraftChange: setMobileWorldFeedDraft }) => {
   const { user, logout } = useAuth();
   const isMobile = useMobileViewport();
@@ -3429,7 +3574,13 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   };
   const customButtonPageScrollRef = useRef<HTMLDivElement>(null);
   const customButtonScrollDrivenRef = useRef(false);
+  const customButtonPageStore = useMemo(() => createCustomButtonPageStore(1), []);
+  const customButtonScrollCommitRef = useRef<number | null>(null);
+  const renderCustomButtonGridRef = useRef<(page: number) => React.ReactNode>(() => null);
   const customButtonPageHeight = isMobile ? 320 : 140;
+
+  useEffect(() => { customButtonPageStore.set(customizableButtonPage); }, [customizableButtonPage, customButtonPageStore]);
+  useEffect(() => () => { if (customButtonScrollCommitRef.current) window.clearTimeout(customButtonScrollCommitRef.current); }, []);
 
   useEffect(() => {
     if (isMobile && customButtonScrollDrivenRef.current) {
@@ -3458,16 +3609,10 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   const [pendingFriendRequests, setPendingFriendRequests] = useState([]);
   const [socialPageLeft, setSocialPageLeft] = useState(0);
   const [socialPageRight, setSocialPageRight] = useState(0);
-  const [isPromoHovered, setIsPromoHovered] = useState(false);
-  const [isPromoAutoplayPaused, setIsPromoAutoplayPaused] = useState(false);
-  const [promoIndex, setPromoIndex] = useState(0);
+  // Final lag batch (2026-12-12): the bottom promo's index, hover and pause state live in BottomPromoCarousel, so its
+  // 5-second switches redraw only the banner, not this whole hub (Quest 13).
   const { items: bottomPromoItems } = useManagedCarouselItems('bottom');
-  useEffect(() => setPromoIndex(0), [bottomPromoItems]);
   const mobileBottomBannerItems = useMemo(() => bottomPromoItems.filter(item => item.image_url), [bottomPromoItems]);
-  const promoCount = bottomPromoItems.length;
-  const activeBottomPromo = bottomPromoItems[promoIndex];
-  const activeBottomPromoStyle = captionStyleToCss(parseCaptionStyle(activeBottomPromo?.description));
-  const promoPauseTimeoutRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
   const [leftWidthMobile, setLeftWidthMobile] = useState(25);
   const [centerWidthMobile, setCenterWidthMobile] = useState(50);
   const [rightWidthMobile, setRightWidthMobile] = useState(25);
@@ -3502,6 +3647,13 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   // const [everythingProducts, setEverythingProducts] = useState<Product[]>([]);
   const [allProductsForAdmin, setAllProductsForAdmin] = useState<Product[]>([]);
   const [everythingProducts, setEverythingProducts] = useState<Product[]>([]);
+  // Final lag batch (2026-12-12, Quest 13): shuffled ONCE per product list. Out of date: shuffling all ~433 products on
+  // every hub redraw, which made each click move every product tile.
+  const shuffledEverythingProducts = useMemo(() => {
+    const shuffled = [...everythingProducts];
+    for (let i = shuffled.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+    return shuffled;
+  }, [everythingProducts]);
   const [isLoadingEverythingProducts, setIsLoadingEverythingProducts] = useState(false);
   const [everythingProductsError, setEverythingProductsError] = useState('');
   const inFlightEverythingLoad = useRef(false);
@@ -3543,8 +3695,7 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
       if (!Array.isArray(data)) throw new Error('The server returned an invalid product list.');
       setStoreProducts(previous => ({ ...previous, [storeId]: data as Product[] }));
       if (storeId === 0) setMainStoreProducts(data as Product[]);
-      if (storeId === 0) void enqueueProductImageBatch((data as Product[]).map(product => product.image_url || ''), 'union')
-        .catch(error => console.error('[PRODUCT IMAGES] Union Store preload failed:', error));
+      // Quest 3: product pictures are no longer all preloaded here; each thumbnail loads when it is close to the screen.
       loadedStoreIds.current.add(storeId);
     } catch (error) {
       setStoreProductErrors(previous => ({
@@ -3561,6 +3712,42 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
     }
   }, []);
 
+  // Lag session 5 (13.026): background load of every store's product list in ONE state update (in a transition),
+  // with no loading/error state changes, so the hub redraws once instead of ~120 times. A store whose list failed
+  // here falls back to the normal loader above, which shows its Retry message.
+  const prefetchAllStoreProducts = useCallback(async () => {
+    const ids: number[] = [];
+    for (let storeId = 0; storeId <= 30; storeId++) {
+      if (loadedStoreIds.current.has(storeId) || inFlightStoreLoads.current.has(storeId)) continue;
+      inFlightStoreLoads.current.add(storeId);
+      ids.push(storeId);
+    }
+    if (ids.length === 0) return;
+    const results = await Promise.all(ids.map(storeId =>
+      fetch(`/api/products/store/${storeId}`)
+        .then(response => (response.ok ? response.json() : null))
+        .catch(() => null)));
+    const fresh: Record<number, Product[]> = {};
+    const failed: number[] = [];
+    ids.forEach((storeId, index) => {
+      inFlightStoreLoads.current.delete(storeId);
+      const data: unknown = results[index];
+      if (Array.isArray(data)) {
+        fresh[storeId] = data as Product[];
+        loadedStoreIds.current.add(storeId);
+      } else {
+        failed.push(storeId);
+      }
+    });
+    if (Object.keys(fresh).length > 0) {
+      startTransition(() => {
+        setStoreProducts(previous => ({ ...previous, ...fresh }));
+        if (fresh[0]) setMainStoreProducts(fresh[0]);
+      });
+    }
+    failed.forEach(storeId => { void loadStoreProducts(storeId); });
+  }, [loadStoreProducts]);
+
   const loadEverythingProducts = useCallback(async () => {
     if (hasLoadedEverything.current || inFlightEverythingLoad.current) return;
 
@@ -3573,8 +3760,7 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
       const data: unknown = await response.json();
       if (!Array.isArray(data)) throw new Error('The server returned an invalid product list.');
       setEverythingProducts(data as Product[]);
-      void enqueueProductImageBatch((data as Product[]).map(product => product.image_url || ''), 'users')
-        .catch(error => console.error('[PRODUCT IMAGES] Users Stores preload failed:', error));
+      // Quest 3: no bulk preload of every product picture; thumbnails load when close to the screen.
       hasLoadedEverything.current = true;
     } catch (error) {
       setEverythingProductsError(error instanceof Error ? error.message : 'Unknown error');
@@ -3585,7 +3771,7 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   }, []);
 
   const broadcasts = {
-      'UnionNews#14': { memeBoxId: 'TheReactMemeImplementationConnection001', title: 'UnionNews#14 & GGEMMMS#25', creator: 'GGEMMMS#25', subtitle: 'Got Memes? Share Memes:', logo: 'https://page001.uminion.com/wp-content/uploads/2025/12/iArt06505.15-Made-on-NC-JPEG.png', extraImages: ['https://page001.uminion.com/StoreProductsAndImagery/TapestryVersion001.png', 'https://page001.uminion.com/StoreProductsAndImagery/Tshirtbatchversion001.png', 'https://page001.uminion.com/StoreProductsAndImagery/UkraineLogo001.png'], description: 'Welcome to the Uminion Union! We have Rallies every 24th of the month, stores built by unionFolk, chats, news, voting, teaching ppl how to code (for free) & we even offer an ad-free- meme section below!', website: 'https://github.com/uminionunion/UminionsWebsite/discussions/13' },
+      'UnionNews#14': { memeBoxId: 'TheReactMemeImplementationConnection001', title: 'UnionNews#14 & GGEMMMS#25', creator: 'GGEMMMS#25', subtitle: 'Got Memes? Share Memes:', logo: 'https://page001.uminion.com/wp-content/uploads/2025/12/iArt06505.15-Made-on-NC-JPEG.png', extraImages: ['/includesUserPictures/Tshirtbatchversion001.webp', '/includesUserPictures/Tshirtbatchversion001.webp', '/includesUserPictures/UkraineLogo001.webp'], description: 'Welcome to the Uminion Union! We have Rallies every 24th of the month, stores built by unionFolk, chats, news, voting, teaching ppl how to code (for free) & we even offer an ad-free- meme section below!', website: 'https://github.com/uminionunion/UminionsWebsite/discussions/13' },
       'UnionRadio#15': { title: 'Broadcasts- UnionRadio#15', creator: 'StorytellingSalem', subtitle: 'Under Construction- Union Radio #15.', logo: 'https://page001.uminion.com/wp-content/uploads/2025/12/iArt06505.16-Made-on-NC-JPEG.png', extraImages: [], description: 'Union Radio #15 is presently underConstruction; & is expected to be live again, along with when we launch v3!', website: 'https://uminion.com' },
       'Find-a-Pantry#13': { title: 'Find-a-Pantry#13', creator: 'Uminion Union', subtitle: 'Find and add community resources.', logo: '', extraImages: [], description: 'Find-a-Pantry', website: 'https://uminion.com' },
       'UmiMatch#22': { title: 'UmiMatch#22', creator: 'Uminion Union', subtitle: 'Meet union folk.', logo: '', extraImages: [], description: 'UmiMatch', website: 'https://uminion.com' },
@@ -4125,8 +4311,9 @@ useEffect(() => {
         reconnectionDelay: 1000,
         reconnectionDelayMax: 5000,
         reconnectionAttempts: 5,
-        transports: process.env.NODE_ENV === 'production' ? ['polling'] : ['websocket', 'polling'],
-        upgrade: process.env.NODE_ENV !== 'production',
+        // Quest 42 (2026-12-12): start with polling, then upgrade to a live WebSocket when the server path allows it
+        transports: ['polling', 'websocket'], // (was polling-only in production, which kept a request open all the time)
+        // upgrade: process.env.NODE_ENV !== 'production', (out of date, 2026-12-12: this switched the WebSocket upgrade OFF in every real build, so chat stayed on polling; Quest 42)
       }
     );
 
@@ -4495,13 +4682,13 @@ const resetRightSection = () => {
     `}</style>
     {everythingProducts.length > 0 ? (
       <div className="grid grid-cols-2 gap-2">
-        {getRandomizedProducts(everythingProducts).map((product) => (
+        {shuffledEverythingProducts.map((product) => (
           <div
             key={product.id}
             className="border rounded-md p-2 relative h-24 group hover:border-orange-400 transition cursor-pointer"
             style={{ background: 'linear-gradient(to bottom, #2a2a2a, #1a1a1a)' }}
           >
-            {product.image_url && <ProductQueuedImage src={product.image_url} queue="users" alt="" className="absolute inset-0 h-full w-full object-cover" />}
+            {product.image_url && <ProductQueuedImage src={product.image_url} queue="users" lazy alt="" className="absolute inset-0 h-full w-full object-cover" />}
             {/* Clickable Overlay */}
             <div 
               className="absolute inset-0 bg-black bg-opacity-40 rounded-md cursor-pointer"
@@ -4562,8 +4749,8 @@ const resetRightSection = () => {
       </Button>
     </div>
     <div className="flex-1 overflow-y-auto space-y-2 mb-4">
-      {loadingStoreIds.has(centerRightView.number) ? (
-        <div className="text-center text-muted-foreground py-4">Loading products...</div>
+      {loadingStoreIds.has(centerRightView.number) || storeProducts[centerRightView.number] === undefined ? (
+        <ProductSkeletons layout="rows" count={6} />
       ) : storeProductErrors[centerRightView.number] ? (
         <div className="text-center text-red-400 py-4">
           <p>Products could not be loaded.</p>
@@ -4580,11 +4767,7 @@ const resetRightSection = () => {
             }}
           >
             {p.image_url && (
-              <img 
-                src={p.image_url} 
-                alt={p.name}
-                className="w-8 h-8 rounded object-cover flex-shrink-0"
-              />
+              <ProductQueuedImage src={p.image_url} alt={p.name} className="w-8 h-8 rounded object-cover flex-shrink-0" />
             )}
             <div className="flex-1 min-w-0">
               <p className="font-semibold truncate">{p.name}</p>
@@ -4619,7 +4802,7 @@ const resetRightSection = () => {
           </div>
         ))
       ) : (
-        <div className="text-center text-muted-foreground py-4">No products available</div>
+        <div className="text-center text-muted-foreground py-4">No products yet</div>
       )}
     </div>
     <div className="border-t pt-2 mt-auto" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
@@ -5038,33 +5221,7 @@ const handleEditProfileImageClick = (e: React.MouseEvent) => {
     setSocialPageRight(0);
   }, [isMobile]);
 
-  // Retired 10/16/26: the 7000ms promo interval; the bottom promo now rotates through the carousel scheduler.
-  const promoImageVisible = useQueuedImageSlot({
-    carouselId: 'bottom-promo',
-    urls: bottomPromoItems.map(item => item.image_url || ''),
-    index: promoIndex,
-    setIndex: setPromoIndex,
-    paused: !isOpen || isPromoHovered || isPromoAutoplayPaused,
-  });
-
-  useEffect(() => () => {
-    if (promoPauseTimeoutRef.current !== null) {
-      window.clearTimeout(promoPauseTimeoutRef.current);
-    }
-  }, []);
-
-  const navigatePromo = (direction: 'left' | 'right') => {
-    if (!promoCount) return;
-    setPromoIndex(index => (index + (direction === 'right' ? 1 : -1) + promoCount) % promoCount);
-    setIsPromoAutoplayPaused(true);
-    if (promoPauseTimeoutRef.current !== null) {
-      window.clearTimeout(promoPauseTimeoutRef.current);
-    }
-    promoPauseTimeoutRef.current = window.setTimeout(() => {
-      promoPauseTimeoutRef.current = null;
-      setIsPromoAutoplayPaused(false);
-    }, 60_000);
-  };
+  // The bottom promo's rotation and arrows moved into BottomPromoCarousel (final lag batch, 2026-12-12).
 
   // Helper function to shuffle array (randomize products)
 const getRandomizedProducts = (products: Product[]): Product[] => {
@@ -5146,6 +5303,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
     }));
     if (page === 1 && ![3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].includes(buttonNumber)) setIsQuadrantsModalOpen(true);
   };
+  const activateBannerButtonRef = useRef<(number: number) => void>(() => undefined);
   const activateBannerButton = (number: number) => {
     if (!Number.isInteger(number) || number < 1 || number > 10000) {
       console.error('[CAROUSELS] Invalid associated button:', number);
@@ -5158,110 +5316,13 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
       if (center && container) container.scrollTop += center.getBoundingClientRect().top - container.getBoundingClientRect().top;
     });
   };
+  activateBannerButtonRef.current = activateBannerButton;
 
   if (!isOpen) return null;
 
-  return (
-    <>
-      <div data-mobile-section={mobileSection} data-mobile-trial="branchExpansion001" className={`uhub-dashboard ${areProfileSurfacesOpaque ? 'uhub-profile-surfaces' : 'uhub-profile-surfaces uhub-transparent-mode'} text-foreground w-full h-full flex flex-col relative`} style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
-        {unreadStatusError && <p role="alert" className="border-b border-red-700 bg-black px-4 py-2 pr-14 text-sm text-red-400">{unreadStatusError} Message indicators may be out of date.</p>}
-        <Button variant="ghost" size="icon" className="hidden md:flex absolute top-4 right-4 z-50 h-8 w-8 p-1 text-white hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff', border: '0', boxShadow: 'none' }} onClick={onClose}>
-          <X className="h-5 w-5" />
-          <span className="sr-only">Close</span>
-        </Button>
-        {isMobile && (
-          <header className="uhub-mobile-identity">
-            <div className="uhub-mobile-account-row">
-              <button type="button" onClick={handleProfileImageClick} aria-label={user ? 'Open my profile' : 'Log in to your account'} className="uhub-mobile-avatar-button">
-                <Avatar className="h-12 w-12 border-2 border-orange-400">
-                  <AvatarImage src={user?.profile_image_url || '/defaultUminionUassets/defaultUminionUbadge.png'} alt="" className="object-contain" queuePriority={IMAGE_LOAD_PRIORITY.critical} />
-                  <AvatarFallback>U</AvatarFallback>
-                </Avatar>
-              </button>
-              <button type="button" className="uhub-mobile-brand" aria-label="Uminion Union - About Us" onClick={() => setMobileAboutOpen(true)}>Uminion Union</button>
-              {user ? <div className="uhub-mobile-username truncate text-xs text-gray-200">{user.username}</div> : <div className="uhub-mobile-inline-auth">
-                  <Button type="button" size="sm" onClick={() => onOpenAuthModal('login')}>Log In</Button>
-                  <Button type="button" size="sm" className="bg-orange-400 text-black hover:bg-orange-500" onClick={() => onOpenAuthModal('signup')}>Sign Up</Button>
-                </div>}
-              <SiteWideMuteButton />
-              {user && <div className="uhub-mobile-login-status"><AccountStatusButton showLogout={showLogout} onClick={() => { if (showLogout) void logout(); else setShowLogout(true); }} /></div>}
-            </div>
-            {user && <div className="uhub-mobile-account-actions">
-              {user ? <>
-                <Button type="button" variant="outline" size="sm" onClick={() => setPhotoEditorPurpose('profile')}>Edit picture</Button>
-                <Button type="button" variant="outline" size="sm" onClick={() => setPhotoEditorPurpose('cover')}>Change cover</Button>
-              </> : null}
-            </div>}
-            <nav className="uhub-mobile-primary-actions" aria-label="Mobile shortcuts">
-              <Button type="button" variant="outline" disabled={!user} onClick={() => setIsHomeModalOpen(true)}><Home /><span>Profile</span></Button>
-              <Button type="button" variant="outline" aria-current={mobileSection === 'hub' ? 'page' : undefined} onClick={() => setMobileSection('hub')}><MessageSquare /><span>uHome-Hub</span>{unreadChatrooms.size > 0 && <span className="uhub-mobile-unread" aria-label="Unread chats" />}</Button>
-              <Button type="button" variant="outline" onClick={handleMicrophoneButtonClick}><Radio /><span>UnionRadio</span></Button>
-              {showTopAnvilFeature
-                ? <Button id="uhub-mobile-coming-soon-top" type="button" variant="outline" title="UmiMatch" style={{ backgroundColor: '#dc2626', borderColor: '#dc2626', color: '#ffffff' }} onClick={() => activateBannerButton(3)}><Heart fill="currentColor" /><span>UmiMatch</span></Button>
-                : <Button id="uhub-mobile-coming-soon-top" type="button" variant="outline" disabled><Anvil /><span>Coming Soon</span></Button>}
-              <Button type="button" variant="outline" aria-current={mobileSection === 'features' ? 'page' : undefined} onClick={() => setMobileSection('features')}><img src="/uhub/dist/mobile-custom-buttons-logo.png" alt="" className="uhub-custom-buttons-logo exclude-zoom" /><span>10,000</span></Button>
-            </nav>
-            <div className="uhub-mobile-cover">
-              <CoverImageRotator userCoverUrl={user?.cover_photo_url || null} opacity={1} fallbackToDefault onButtonClick={activateBannerButton} appendedItems={mobileBottomBannerItems} />
-            </div>
-          </header>
-        )}
-         {/* Top Section */}
-         <div className="uhub-dashboard-header md:flex md:flex-row hidden md:p-4 md:border-b md:gap-2" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
-           <div className="uhub-mobile-more-intro md:hidden">
-             <h2 className="text-xl font-bold">Your 10,000 Customizable-Buttons:</h2>
-             <a href={broadcasts['UnionNews#14'].website} target="_blank" rel="noopener noreferrer" className="text-sm text-orange-400 underline">Learn how to code (in less than 5min) for Free—over at our GitHub here</a>
-             <div className="uhub-mobile-page-controls">
-               <Button type="button" variant="outline" size="icon" aria-label="Previous feature page" disabled={customizableButtonPage === 1} onClick={() => setCustomizableButtonPage(page => Math.max(1, page - 1))}><ChevronLeft className="h-5 w-5" /></Button>
-               <label>Page <input aria-label="Feature page" type="number" inputMode="numeric" min={1} max={715} value={customizableButtonPage} onChange={event => { const page = Number(event.target.value); if (Number.isInteger(page) && page >= 1 && page <= 715) setCustomizableButtonPage(page); }} /> of 715</label>
-               <Button type="button" variant="outline" size="icon" aria-label="Next feature page" disabled={customizableButtonPage === 715} onClick={() => setCustomizableButtonPage(page => Math.min(715, page + 1))}><ChevronRight className="h-5 w-5" /></Button>
-             </div>
-           </div>
-           <div id="MainUhubFeatureV001ForMyProfileSettingsTopLeftSection" className={`md:w-1/5 grid grid-cols-4 md:grid-cols-2 grid-rows-1 gap-2 md:pr-4 ${isAdmin ? 'uhub-top-left-admin md:grid-rows-3 md:gap-1' : 'md:grid-rows-2'}`} style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
-             <Button variant="outline" className="flex flex-col h-full items-center justify-center text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white" style={{ color: '#ffffff', backgroundColor: 'transparent' }} title="Broadcast" onClick={() => setCenterView('broadcasts')}><Megaphone className="h-4 w-4 mb-1" /> Broadcast</Button>
-             <Button variant="outline" className="flex flex-col h-full items-center justify-center text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white" style={{ color: '#ffffff', backgroundColor: 'transparent' }} title="HikingToAllStores" onClick={() => setIsQuadrantsModalOpen(true)}>
-               <Mountain className="h-4 w-4 mb-1" /> Stores
-             </Button>
-             <Button variant="outline" className="flex flex-col h-full items-center justify-center text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white" style={{ color: '#ffffff', backgroundColor: 'transparent' }} onClick={handleMicrophoneButtonClick} title="Microphone" aria-label="Microphone">
-               <span className="text-2xl leading-none">{areFeatureIconsActive.microphone ? '✌︎' : '🎙'}</span>
-               <span className="text-xs leading-none">UnionRadio</span>
-             </Button>
-             <Button variant="outline" className="flex flex-col h-full items-center justify-center text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white" style={{ color: '#ffffff', backgroundColor: 'transparent' }} title="Home" onClick={() => {
-               if (!user) {
-                 alert("You must be logged in to use this feature.");
-                 return;
-               }
-               setIsHomeModalOpen(true);
-             }} disabled={!user}><Home className="h-4 w-4 mb-1" /> Home</Button>
-             {isAdmin && <>
-               <AdminHubButton className="flex h-full min-h-0 flex-col gap-0 px-1 py-0 text-xs" onClick={() => setIsAdminHubOpen(true)} />
-               <Button id="uhub-admin-coming-soon" type="button" variant="outline" className="flex flex-col h-full min-h-0 items-center justify-center gap-0 px-1 py-0 text-xs text-white bg-transparent border-gray-700" style={{ color: '#ffffff', backgroundColor: 'transparent' }} title="Admin Coming Soon" disabled><Anvil className="h-4 w-4" /> Admin Coming Soon</Button>
-             </>}
-           </div>
-           <div id="MainUhubFeatureV001ForMyProfileSettingsTopMiddleSection" className="md:w-2/5 h-32 md:h-40 bg-cover bg-center rounded-md relative overflow-hidden" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent', backgroundImage: 'none' }}>
-             {!isMobile && <CoverImageRotator userCoverUrl={user?.cover_photo_url || null} opacity={areProfileSurfacesOpaque ? 1 : 0.5} onButtonClick={activateBannerButton} />}
-             {user && <Button className="absolute bottom-2 right-2" size="sm" onClick={() => setPhotoEditorPurpose('cover')}>Change Cover</Button>}
-           </div>
-
-            {/* 8-Button Grid - SMALLER BUTTONS - HIDDEN ON MOBILE */}
-<div className="uhub-feature-pages hidden md:flex md:w-1/4 justify-center items-center md:pl-4" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
-  <div
-    ref={customButtonPageScrollRef}
-    onScroll={(event) => {
-      const scrollPage = Math.round(event.currentTarget.scrollTop / customButtonPageHeight) + 1;
-      if (isMobile && scrollPage !== customizableButtonPage) customButtonScrollDrivenRef.current = true;
-      setCustomizableButtonPage(Math.max(1, Math.min(715, scrollPage)));
-    }}
-    className="w-fit overflow-y-auto overflow-x-hidden"
-    style={{
-      maxHeight: `${customButtonPageHeight}px`,
-      scrollSnapType: isMobile ? 'none' : 'y mandatory',
-      scrollbarColor: '#6b7280 transparent',
-      scrollbarWidth: 'auto',
-    }}
-    aria-label="Custom button pages"
-  >
-    <div style={{ height: `${customButtonPageHeight * 715}px`, position: 'relative' }}>
+  // Quest 46: the 16-button grid, drawn by CustomButtonGridHost. Its parameter shadows the hub's
+  // customizableButtonPage so the grid always shows the page being scrolled to.
+  renderCustomButtonGridRef.current = (customizableButtonPage: number) => (
   <div className="grid grid-cols-4 gap-1 w-fit" style={{ position: 'sticky', top: 0, scrollSnapAlign: 'start' }}>
     {customizableButtonPage === 1 && <>
     <Button
@@ -5419,6 +5480,116 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
       )
     ))}
   </div>
+  );
+
+  return (
+    <>
+      <div data-mobile-section={mobileSection} data-mobile-trial="branchExpansion001" className={`uhub-dashboard ${areProfileSurfacesOpaque ? 'uhub-profile-surfaces' : 'uhub-profile-surfaces uhub-transparent-mode'} text-foreground w-full h-full flex flex-col relative`} style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
+        {unreadStatusError && <p role="alert" className="border-b border-red-700 bg-black px-4 py-2 pr-14 text-sm text-red-400">{unreadStatusError} Message indicators may be out of date.</p>}
+        <Button variant="ghost" size="icon" className="hidden md:flex absolute top-4 right-4 z-50 h-8 w-8 p-1 text-white hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff', border: '0', boxShadow: 'none' }} onClick={onClose}>
+          <X className="h-5 w-5" />
+          <span className="sr-only">Close</span>
+        </Button>
+        {isMobile && (
+          <header className="uhub-mobile-identity">
+            <div className="uhub-mobile-account-row">
+              <button type="button" onClick={handleProfileImageClick} aria-label={user ? 'Open my profile' : 'Log in to your account'} className="uhub-mobile-avatar-button">
+                <Avatar className="h-12 w-12 border-2 border-orange-400">
+                  <AvatarImage src={user?.profile_image_url || '/defaultUminionUassets/defaultUminionUbadge.webp'} alt="" className="object-contain" queuePriority={IMAGE_LOAD_PRIORITY.critical} />
+                  <AvatarFallback>U</AvatarFallback>
+                </Avatar>
+              </button>
+              <button type="button" className="uhub-mobile-brand" aria-label="Uminion Union - About Us" onClick={() => setMobileAboutOpen(true)}>Uminion Union</button>
+              {user ? <div className="uhub-mobile-username truncate text-xs text-gray-200">{user.username}</div> : <div className="uhub-mobile-inline-auth">
+                  <Button type="button" size="sm" onClick={() => onOpenAuthModal('login')}>Log In</Button>
+                  <Button type="button" size="sm" className="bg-orange-400 text-black hover:bg-orange-500" onClick={() => onOpenAuthModal('signup')}>Sign Up</Button>
+                </div>}
+              <SiteWideMuteButton />
+              {user && <div className="uhub-mobile-login-status"><AccountStatusButton showLogout={showLogout} onClick={() => { if (showLogout) void logout(); else setShowLogout(true); }} /></div>}
+            </div>
+            {user && <div className="uhub-mobile-account-actions">
+              {user ? <>
+                <Button type="button" variant="outline" size="sm" onClick={() => setPhotoEditorPurpose('profile')}>Edit picture</Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => setPhotoEditorPurpose('cover')}>Change cover</Button>
+              </> : null}
+            </div>}
+            <nav className="uhub-mobile-primary-actions" aria-label="Mobile shortcuts">
+              <Button type="button" variant="outline" disabled={!user} onClick={() => setIsHomeModalOpen(true)}><Home /><span>Profile</span></Button>
+              <Button type="button" variant="outline" aria-current={mobileSection === 'hub' ? 'page' : undefined} onClick={() => setMobileSection('hub')}><MessageSquare /><span>uHome-Hub</span>{unreadChatrooms.size > 0 && <span className="uhub-mobile-unread" aria-label="Unread chats" />}</Button>
+              <Button type="button" variant="outline" onClick={handleMicrophoneButtonClick}><Radio /><span>UnionRadio</span></Button>
+              {showTopAnvilFeature
+                ? <Button id="uhub-mobile-coming-soon-top" type="button" variant="outline" title="UmiMatch" style={{ backgroundColor: '#dc2626', borderColor: '#dc2626', color: '#ffffff' }} onClick={() => activateBannerButton(3)}><Heart fill="currentColor" /><span>UmiMatch</span></Button>
+                : <Button id="uhub-mobile-coming-soon-top" type="button" variant="outline" disabled><Anvil /><span>Coming Soon</span></Button>}
+              <Button type="button" variant="outline" aria-current={mobileSection === 'features' ? 'page' : undefined} onClick={() => setMobileSection('features')}><img src="/uhub/dist/mobile-custom-buttons-logo.png" alt="" className="uhub-custom-buttons-logo exclude-zoom" /><span>10,000</span></Button>
+            </nav>
+            <div className="uhub-mobile-cover">
+              <CoverImageRotator userCoverUrl={user?.cover_photo_url || null} opacity={1} fallbackToDefault onButtonClick={activateBannerButton} appendedItems={mobileBottomBannerItems} />
+            </div>
+          </header>
+        )}
+         {/* Top Section */}
+         <div className="uhub-dashboard-header md:flex md:flex-row hidden md:p-4 md:border-b md:gap-2" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
+           <div className="uhub-mobile-more-intro md:hidden">
+             <h2 className="text-xl font-bold">Your 10,000 Customizable-Buttons:</h2>
+             <a href={broadcasts['UnionNews#14'].website} target="_blank" rel="noopener noreferrer" className="text-sm text-orange-400 underline">Learn how to code (in less than 5min) for Free—over at our GitHub here</a>
+             <div className="uhub-mobile-page-controls">
+               <Button type="button" variant="outline" size="icon" aria-label="Previous feature page" disabled={customizableButtonPage === 1} onClick={() => setCustomizableButtonPage(page => Math.max(1, page - 1))}><ChevronLeft className="h-5 w-5" /></Button>
+               <label>Page <input aria-label="Feature page" type="number" inputMode="numeric" min={1} max={715} value={customizableButtonPage} onChange={event => { const page = Number(event.target.value); if (Number.isInteger(page) && page >= 1 && page <= 715) setCustomizableButtonPage(page); }} /> of 715</label>
+               <Button type="button" variant="outline" size="icon" aria-label="Next feature page" disabled={customizableButtonPage === 715} onClick={() => setCustomizableButtonPage(page => Math.min(715, page + 1))}><ChevronRight className="h-5 w-5" /></Button>
+             </div>
+           </div>
+           <div id="MainUhubFeatureV001ForMyProfileSettingsTopLeftSection" className={`md:w-1/5 grid grid-cols-4 md:grid-cols-2 grid-rows-1 gap-2 md:pr-4 ${isAdmin ? 'uhub-top-left-admin md:grid-rows-3 md:gap-1' : 'md:grid-rows-2'}`} style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
+             <Button variant="outline" className="flex flex-col h-full items-center justify-center text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white" style={{ color: '#ffffff', backgroundColor: 'transparent' }} title="Broadcast" onClick={() => setCenterView('broadcasts')}><Megaphone className="h-4 w-4 mb-1" /> Broadcast</Button>
+             <Button variant="outline" className="flex flex-col h-full items-center justify-center text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white" style={{ color: '#ffffff', backgroundColor: 'transparent' }} title="HikingToAllStores" onClick={() => setIsQuadrantsModalOpen(true)}>
+               <Mountain className="h-4 w-4 mb-1" /> Stores
+             </Button>
+             <Button variant="outline" className="flex flex-col h-full items-center justify-center text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white" style={{ color: '#ffffff', backgroundColor: 'transparent' }} onClick={handleMicrophoneButtonClick} title="Microphone" aria-label="Microphone">
+               <span className="text-2xl leading-none">{areFeatureIconsActive.microphone ? '✌︎' : '🎙'}</span>
+               <span className="text-xs leading-none">UnionRadio</span>
+             </Button>
+             <Button variant="outline" className="flex flex-col h-full items-center justify-center text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white" style={{ color: '#ffffff', backgroundColor: 'transparent' }} title="Home" onClick={() => {
+               if (!user) {
+                 alert("You must be logged in to use this feature.");
+                 return;
+               }
+               setIsHomeModalOpen(true);
+             }} disabled={!user}><Home className="h-4 w-4 mb-1" /> Home</Button>
+             {isAdmin && <>
+               <AdminHubButton className="flex h-full min-h-0 flex-col gap-0 px-1 py-0 text-xs" onClick={() => setIsAdminHubOpen(true)} />
+               <Button id="uhub-admin-coming-soon" type="button" variant="outline" className="flex flex-col h-full min-h-0 items-center justify-center gap-0 px-1 py-0 text-xs text-white bg-transparent border-gray-700" style={{ color: '#ffffff', backgroundColor: 'transparent' }} title="Admin Coming Soon" disabled><Anvil className="h-4 w-4" /> Admin Coming Soon</Button>
+             </>}
+           </div>
+           <div id="MainUhubFeatureV001ForMyProfileSettingsTopMiddleSection" className="md:w-2/5 h-32 md:h-40 bg-cover bg-center rounded-md relative overflow-hidden" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent', backgroundImage: 'none' }}>
+             {!isMobile && <CoverImageRotator userCoverUrl={user?.cover_photo_url || null} opacity={areProfileSurfacesOpaque ? 1 : 0.5} onButtonClick={activateBannerButton} />}
+             {user && <Button className="absolute bottom-2 right-2" size="sm" onClick={() => setPhotoEditorPurpose('cover')}>Change Cover</Button>}
+           </div>
+
+            {/* 8-Button Grid - SMALLER BUTTONS - HIDDEN ON MOBILE */}
+<div className="uhub-feature-pages hidden md:flex md:w-1/4 justify-center items-center md:pl-4" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
+  <div
+    ref={customButtonPageScrollRef}
+    onScroll={(event) => {
+      // Quest 46: while scrolling, only the 16-button grid redraws (store); the hub gets the page once scrolling stops.
+      const scrollPage = Math.max(1, Math.min(715, Math.round(event.currentTarget.scrollTop / customButtonPageHeight) + 1));
+      customButtonPageStore.set(scrollPage);
+      if (customButtonScrollCommitRef.current) window.clearTimeout(customButtonScrollCommitRef.current);
+      customButtonScrollCommitRef.current = window.setTimeout(() => {
+        customButtonScrollCommitRef.current = null;
+        if (isMobile && scrollPage !== customizableButtonPage) customButtonScrollDrivenRef.current = true;
+        setCustomizableButtonPage(scrollPage);
+      }, 200);
+    }}
+    className="w-fit overflow-y-auto overflow-x-hidden"
+    style={{
+      maxHeight: `${customButtonPageHeight}px`,
+      scrollSnapType: isMobile ? 'none' : 'y mandatory',
+      scrollbarColor: '#6b7280 transparent',
+      scrollbarWidth: 'auto',
+    }}
+    aria-label="Custom button pages"
+  >
+    <div style={{ height: `${customButtonPageHeight * 715}px`, position: 'relative' }}>
+  <CustomButtonGridHost store={customButtonPageStore} renderRef={renderCustomButtonGridRef} />
     </div>
   </div>
 </div>
@@ -5428,7 +5599,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
   <div onClick={handleProfileImageClick} className="cursor-pointer relative group">
     <Avatar className="h-24 w-24 md:h-32 md:w-32 border-2 border-orange-400 group-hover:border-orange-600 transition">
       <AvatarImage
-        src={user?.profile_image_url || "/defaultUminionUassets/defaultUminionUbadge.png"}
+        src={user?.profile_image_url || "/defaultUminionUassets/defaultUminionUbadge.webp"}
         alt="Profile"
         className="object-contain"
         style={{ opacity: areProfileSurfacesOpaque ? 1 : 0.5 }}
@@ -5598,43 +5769,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
               </div>
               <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }} onClick={() => handleSocialNavLeft('right')}><ChevronRight className="h-4 w-4" /></Button>
             </div>
-            <div
-              id="MainUhubFeatureV001ForMyProfileSettingsBottomCenterSection"
-              className="relative w-[60%] p-1 md:p-2 flex items-center justify-center overflow-hidden"
-              onMouseEnter={() => setIsPromoHovered(true)}
-              onMouseLeave={() => setIsPromoHovered(false)}
-            >
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Previous promotion"
-                className="absolute left-[11px] z-10 h-7 w-7 border-gray-700 bg-black text-white hover:bg-gray-700 hover:text-white"
-                onClick={() => navigatePromo('left')}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              {activeBottomPromo ? (
-                <div className="flex h-[100px] w-full items-center justify-center gap-2 px-9">
-                  {promoImageVisible && activeBottomPromo.image_url && (activeBottomPromo.button_number
-                    ? <button type="button" className={`uhub-banner-action relative h-[100px] ${activeBottomPromo.title ? 'max-w-[50%]' : 'w-full max-w-none'}`} aria-label={`Open button ${activeBottomPromo.button_number}`} onClick={() => { if (activeBottomPromo.button_number != null) activateBannerButton(activeBottomPromo.button_number); }}><QueuedImage key={activeBottomPromo.image_url} src={activeBottomPromo.image_url} alt={activeBottomPromo.title || 'Promotion'} className={activeBottomPromo.title ? 'h-[100px] max-w-full rounded object-cover' : 'h-[100px] w-full max-w-none rounded object-cover'} queuePriority={IMAGE_LOAD_PRIORITY.critical} retainInCache /></button>
-                    : <QueuedImage key={activeBottomPromo.image_url} src={activeBottomPromo.image_url} alt={activeBottomPromo.title || 'Promotion'} className={activeBottomPromo.title ? 'h-[100px] max-w-[50%] rounded object-cover' : 'h-[100px] w-full max-w-none rounded object-cover'} queuePriority={IMAGE_LOAD_PRIORITY.critical} retainInCache />)}
-                  {activeBottomPromo.title && (activeBottomPromo.website
-                    ? <a href={activeBottomPromo.website} target="_blank" rel="noopener noreferrer" className="text-center text-orange-400 hover:underline text-xs md:text-sm" style={activeBottomPromoStyle}>{activeBottomPromo.title}</a>
-                    : <span className="text-center text-white text-xs md:text-sm" style={activeBottomPromoStyle}>{activeBottomPromo.title}</span>)}
-                </div>
-              ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Next promotion"
-                className="absolute right-[11px] z-10 h-7 w-7 border-gray-700 bg-black text-white hover:bg-gray-700 hover:text-white"
-                onClick={() => navigatePromo('right')}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
+            <BottomPromoCarousel items={bottomPromoItems} isOpen={isOpen} onButtonRef={activateBannerButtonRef} />
             <div id="MainUhubFeatureV001ForMyProfileSettingsBottomRightSection" className="w-[20%] p-1 md:p-2 border-l flex items-center">
                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }} onClick={() => handleSocialNavRight('left')}><ChevronLeft className="h-4 w-4" /></Button>
               <div className="flex-grow hidden md:grid grid-cols-3 gap-0.5 md:gap-2 place-items-center">
@@ -5899,6 +6034,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
   allProductsForAdmin={allProductsForAdmin}
   everythingProducts={everythingProducts}
   loadStoreProducts={loadStoreProducts}
+  prefetchAllStoreProducts={prefetchAllStoreProducts}
   loadingStoreIds={loadingStoreIds}
   storeProductErrors={storeProductErrors}
   loadEverythingProducts={loadEverythingProducts}

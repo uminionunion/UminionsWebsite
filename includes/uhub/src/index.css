@@ -1562,3 +1562,21 @@
     border-color: #22c55e;
   }
 }
+
+/* Loading skeletons (final lag batch, 2026-12-12): a soft moving shine on a dark block while a picture or product
+   is on its way. Uses only background-position (cheap for the browser). Also used under <img> until it loads. */
+.uhub-skeleton {
+  background-color: #1f2937;
+  background-image: linear-gradient(90deg, #1f2937 0%, #374151 50%, #1f2937 100%);
+  background-size: 200% 100%;
+  animation: uhub-skeleton-shine 1.4s ease-in-out infinite;
+  color: transparent;
+}
+img.uhub-skeleton { font-size: 0; }
+@keyframes uhub-skeleton-shine {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .uhub-skeleton { animation: none; }
+}

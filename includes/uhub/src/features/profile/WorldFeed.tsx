@@ -105,7 +105,8 @@ const WorldFeed: React.FC<WorldFeedProps> = ({ refreshKey }) => {
         )}
         {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
         {isLoading ? (
-          <p className="text-center text-sm text-muted-foreground">Loading World Feed...</p>
+          // Final lag batch (2026-12-12): loading skeletons instead of "Loading World Feed...".
+          <div className="space-y-2">{[0, 1, 2, 3].map(i => <div key={i} role="status" aria-label="Loading post" className="rounded border border-gray-700 p-2 space-y-2"><span className="uhub-skeleton block h-3 w-1/3 rounded" /><span className="uhub-skeleton block h-3 w-full rounded" /><span className="uhub-skeleton block h-3 w-2/3 rounded" /></div>)}</div>
         ) : posts.length === 0 && !error ? (
           <p className="text-center text-sm text-muted-foreground">No posts yet.</p>
         ) : posts.map(post => (

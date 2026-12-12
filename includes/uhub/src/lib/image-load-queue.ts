@@ -1,6 +1,14 @@
-const MAX_CONCURRENT_IMAGE_LOADS = 4;
-const MAX_CACHED_IMAGES = 40;
-const MAX_CACHED_IMAGE_BYTES = 48 * 1024 * 1024;
+// Image loading helper (rewritten 2026-12-12, final lag batch).
+//
+// Out of date: this file used to be a QUEUE that let only 4 pictures load at a time and preloaded every carousel picture
+// up front. That helped when pictures were tens of megabytes; now every picture on screen is a small WebP copy
+// (README section 5 "Uploads and pictures"), and the queue itself made pictures wait in line (Salem's lag check 4).
+//
+// Now: the browser loads pictures directly and in parallel. The exported names stay the same so older callers keep working.
+// - preloadQueuedImage(src): starts loading at once (no waiting line) and remembers the result, so the same picture
+//   is never downloaded twice in one visit.
+// - retainQueuedImages(): no longer preloads anything up front (carousels load only their next picture).
+// - IMAGE_LOAD_PRIORITY: kept for old callers; 'critical' maps to the browser's high fetch priority.
 
 export const IMAGE_LOAD_PRIORITY = {
   critical: 0,
@@ -8,127 +16,34 @@ export const IMAGE_LOAD_PRIORITY = {
   normal: 2,
 } as const;
 
-interface QueuedImageRequest {
-  src: string;
-  priority: number;
-  sequence: number;
-  resolve: (image: HTMLImageElement) => void;
-  reject: (error: Error) => void;
-}
+const MAX_REMEMBERED = 300;
+const loaded = new Map<string, Promise<HTMLImageElement>>();
 
-const queue: QueuedImageRequest[] = [];
-const queuedRequests = new Map<string, QueuedImageRequest>();
-const imagePromises = new Map<string, Promise<HTMLImageElement>>();
-const decodedImageCache = new Map<string, { image: HTMLImageElement; bytes: number }>();
-const retainedImages = new Map<string, number>();
-let activeLoads = 0;
-let decodedCacheBytes = 0;
-let nextRequestSequence = 0;
-let queueScheduled = false;
-
-export function retainQueuedImages(sources: string[]): () => void {
-  const uniqueSources = [...new Set(sources.filter(Boolean))];
-  uniqueSources.forEach(src => retainedImages.set(src, (retainedImages.get(src) || 0) + 1));
-  void Promise.allSettled(uniqueSources.map(src => preloadQueuedImage(src, IMAGE_LOAD_PRIORITY.carousel)));
-  return () => {
-    uniqueSources.forEach(src => {
-      const count = retainedImages.get(src) || 0;
-      if (count <= 1) retainedImages.delete(src);
-      else retainedImages.set(src, count - 1);
-    });
-    trimDecodedCache();
-  };
-}
-
-function trimDecodedCache() {
-  while (decodedImageCache.size > MAX_CACHED_IMAGES || decodedCacheBytes > MAX_CACHED_IMAGE_BYTES) {
-    const oldestSrc = [...decodedImageCache.keys()].find(src => !retainedImages.has(src));
-    if (!oldestSrc) return;
-    const cachedImage = decodedImageCache.get(oldestSrc);
-    if (cachedImage) decodedCacheBytes -= cachedImage.bytes;
-    decodedImageCache.delete(oldestSrc);
-    imagePromises.delete(oldestSrc);
-  }
-}
-
-function processQueue() {
-  while (activeLoads < MAX_CONCURRENT_IMAGE_LOADS && queue.length > 0) {
-    queue.sort((a, b) => a.priority - b.priority || a.sequence - b.sequence);
-    const request = queue.shift();
-    if (!request) return;
-    queuedRequests.delete(request.src);
-
-    activeLoads += 1;
-    const image = new Image();
-    image.decoding = 'async';
-    image.onload = () => {
-      image.decode().catch(() => undefined).then(() => {
-        const imageBytes = image.naturalWidth * image.naturalHeight * 4;
-        if (imageBytes <= MAX_CACHED_IMAGE_BYTES) {
-          const previous = decodedImageCache.get(request.src);
-          if (previous) decodedCacheBytes -= previous.bytes;
-          decodedImageCache.set(request.src, { image, bytes: imageBytes });
-          decodedCacheBytes += imageBytes;
-          trimDecodedCache();
-        } else {
-          imagePromises.delete(request.src);
-        }
-        request.resolve(image);
-      }).finally(() => {
-        activeLoads -= 1;
-        processQueue();
-      });
-    };
-    image.onerror = () => {
-      imagePromises.delete(request.src);
-      request.reject(new Error(`Failed to load image: ${request.src}`));
-      activeLoads -= 1;
-      processQueue();
-    };
-    image.src = request.src;
-  }
-}
-
-function scheduleQueueProcessing() {
-  if (queueScheduled) return;
-  queueScheduled = true;
-  queueMicrotask(() => {
-    queueScheduled = false;
-    processQueue();
-  });
+export function retainQueuedImages(_sources: string[]): () => void {
+  return () => undefined;
 }
 
 export function preloadQueuedImage(
   src: string,
   priority: number = IMAGE_LOAD_PRIORITY.normal,
-  retain = false,
+  _retain = false,
 ): Promise<HTMLImageElement> {
   if (!src) return Promise.reject(new Error('An image URL is required.'));
-  if (retain) retainedImages.set(src, Math.max(1, retainedImages.get(src) || 0));
-
-  const cachedImage = decodedImageCache.get(src);
-  if (cachedImage) {
-    decodedImageCache.delete(src);
-    decodedImageCache.set(src, cachedImage);
-    return Promise.resolve(cachedImage.image);
-  }
-
-  const existingPromise = imagePromises.get(src);
-  if (existingPromise) {
-    const queuedRequest = queuedRequests.get(src);
-    if (queuedRequest && priority < queuedRequest.priority) {
-      queuedRequest.priority = priority;
-      scheduleQueueProcessing();
-    }
-    return existingPromise;
-  }
+  const existing = loaded.get(src);
+  if (existing) return existing;
 
   const promise = new Promise<HTMLImageElement>((resolve, reject) => {
-    const request = { src, priority, sequence: nextRequestSequence++, resolve, reject };
-    queue.push(request);
-    queuedRequests.set(src, request);
-    scheduleQueueProcessing();
+    const image = new Image();
+    image.decoding = 'async';
+    if (priority === IMAGE_LOAD_PRIORITY.critical) (image as HTMLImageElement & { fetchPriority?: string }).fetchPriority = 'high';
+    image.onload = () => resolve(image);
+    image.onerror = () => {
+      loaded.delete(src); // a failed picture may be tried again later
+      reject(new Error(`Failed to load image: ${src}`));
+    };
+    image.src = src;
   });
-  imagePromises.set(src, promise);
+  loaded.set(src, promise);
+  if (loaded.size > MAX_REMEMBERED) loaded.delete(loaded.keys().next().value as string);
   return promise;
 }

@@ -144,8 +144,9 @@ const [newMessage, setNewMessage] = useState('');
               reconnectionDelay: 1000,
               reconnectionDelayMax: 5000,
               reconnectionAttempts: 5,
-              transports: process.env.NODE_ENV === 'production' ? ['polling'] : ['websocket', 'polling'],
-              upgrade: process.env.NODE_ENV !== 'production',
+              // Quest 42 (2026-12-12): start with polling, then upgrade to a live WebSocket when the server path allows it
+              transports: ['polling', 'websocket'], // (was polling-only in production, which kept a request open all the time)
+              // upgrade: process.env.NODE_ENV !== 'production', (out of date, 2026-12-12: this switched the WebSocket upgrade OFF in every real build, so chat stayed on polling; Quest 42)
             }
           );
 

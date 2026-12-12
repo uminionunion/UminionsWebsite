@@ -1,3 +1,4 @@
+import { pictureAsset } from '../../lib/picture-assets';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Dialog,
@@ -313,7 +314,7 @@ const MainUhubFeatureV001ForUserProfileModal: React.FC<MainUhubFeatureV001ForUse
     className="cursor-pointer relative group"
   >
     <Avatar className="h-32 w-32 group-hover:opacity-80 transition">
-      <AvatarImage src={profileUrl || '/defaultUminionUassets/defaultUminionUbadge.png'} alt={user.username} className="object-contain" bypassQueue />
+      <AvatarImage src={profileUrl || '/defaultUminionUassets/defaultUminionUbadge.webp'} alt={user.username} className="object-contain" bypassQueue />
       <AvatarFallback>{user.username.charAt(0).toUpperCase()}</AvatarFallback>
     </Avatar>
   </div>
@@ -344,7 +345,7 @@ const MainUhubFeatureV001ForUserProfileModal: React.FC<MainUhubFeatureV001ForUse
                         ) : (
                           uStore.badge_url ? (
                             <img
-                              src={uStore.badge_url}
+                              src={pictureAsset(uStore.badge_url)} data-original={uStore.badge_url}
                               alt={`${uStore.name} badge`}
                               className="w-6 h-6 rounded object-cover flex-shrink-0 cursor-pointer hover:opacity-80 transition"
                               onClick={() => {
@@ -375,7 +376,7 @@ const MainUhubFeatureV001ForUserProfileModal: React.FC<MainUhubFeatureV001ForUse
 ) : (
   uStore.banner_url ? (
     <img
-      src={uStore.banner_url}
+      src={pictureAsset(uStore.banner_url)} data-original={uStore.banner_url || undefined}
       alt={`${uStore.name} banner`}
       className="h-6 rounded object-cover flex-grow ml-auto cursor-pointer hover:opacity-80 transition"
       style={{ minWidth: '80px', maxWidth: '150px' }}
