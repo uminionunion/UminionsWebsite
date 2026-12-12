@@ -16,6 +16,8 @@ export default function TheMemeBoxImplementation001({ postSource = "all", embedd
   // =====================================================
 
   const [allPosts, setAllPosts] = useState([]);
+  // Final lag batch (2026-12-12): until the first batch arrives, a loading skeleton shows instead of "No posts available".
+  const [feedLoaded, setFeedLoaded] = useState(false);
   const [currentPostIndex, setCurrentPostIndex] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [uploadedImages, setUploadedImages] = useState([]);
@@ -39,6 +41,7 @@ export default function TheMemeBoxImplementation001({ postSource = "all", embedd
   const [isMemeBoxHovered, setIsMemeBoxHovered] = useState(false);
   const autoplayFreshPosts = useRef(new Set());
   const filteredPostsRef = useRef([]);
+  const allPostsRef = useRef([]);
   const currentPostIndexRef = useRef(0);
   const favoriteClickTimer = useRef(null);
 
@@ -81,9 +84,9 @@ export default function TheMemeBoxImplementation001({ postSource = "all", embedd
 
 // Initial emojis (try to use these first)
 const EMOJIS = { 
-  UPVOTE_INITIAL: <img src="/EmojisForUminionWebsite/GreenEmoji002ThumbsUp.png" width="24" />,     // Fallback: 👍
-  DOWNVOTE_INITIAL: <img src="/EmojisForUminionWebsite/GreenEmoji003ThumbsDown.png" width="24" />,   // Fallback: 👎
-  COMMENT_INITIAL: <img src="/EmojisForUminionWebsite/GreenEmoji004CommentOrChat.png" width="24" />,     // Fallback: 💬
+  UPVOTE_INITIAL: <img src="/EmojisForUminionWebsite/GreenEmoji002ThumbsUp.webp" width="24" />,     // Fallback: 👍
+  DOWNVOTE_INITIAL: <img src="/EmojisForUminionWebsite/GreenEmoji003ThumbsDown.webp" width="24" />,   // Fallback: 👎
+  COMMENT_INITIAL: <img src="/EmojisForUminionWebsite/GreenEmoji004CommentOrChat.webp" width="24" />,     // Fallback: 💬
 
   // Fallback emojis (will appear if initial doesn't render) ((((Note from Salem: Fallback function presently not working (i believe, at least, not by actually falling back. anywho; keep that in mind -1:01pm on 3/5/26)
   UPVOTE_FALLBACK: "👍",
@@ -238,94 +241,72 @@ const EMOJIS = {
   // INITIALIZATION - FETCH POSTS FROM DATABASE
   // =====================================================
 
+  // =====================================================
+  // FEED (Quest 2, 2026-12-12): small batches, comments on demand
+  // =====================================================
+  // Each MemeBox asks for 10 viral + 10 user posts (only the user feed when postSource is "user-submitted").
+  // Pictures arrive as small WebP addresses (post.images) plus the originals (post.originalImages) for the zoom view.
+  // Comments are loaded only when the comments panel opens (post.commentCount shows the number until then).
+  // When every post has been shown, loadMorePosts() fetches another batch the MemeBox doesn't have yet.
+  const formatFeedPost = (post) => ({
+    id: post.id,
+    title: post.title,
+    description: post.description,
+    images: post.images && post.images.length ? post.images : [samplePosts[0].images[0]],
+    originalImages: post.original_images || post.images || [],
+    upvotes: post.upvotes || 0,
+    downvotes: post.downvotes || 0,
+    userVote: null,
+    timestamp: new Date(post.created_at),
+    comments: [],
+    commentCount: post.comment_count || 0,
+    commentsLoaded: false,
+    isFavorited: post.isFavorited || false,
+  });
+
+  const fetchFeedBatch = useCallback(async (excludeIds = []) => {
+    const exclude = excludeIds.length ? `&exclude=${excludeIds.join(",")}` : "";
+    const feeds = postSource === "user-submitted" ? ["user-submitted"] : ["viral", "user-submitted"];
+    const responses = await Promise.all(feeds.map((feed) =>
+      fetch(`/api/memes/posts/${feed}?limit=10${exclude}`, { credentials: "include" })
+        .then((response) => (response.ok ? response.json() : []))
+        .catch(() => [])));
+    const seen = new Set(excludeIds);
+    const posts = [];
+    for (const post of responses.flat()) {
+      if (seen.has(post.id)) continue;
+      seen.add(post.id);
+      posts.push(formatFeedPost(post));
+    }
+    return posts;
+  }, [postSource]);
+
+  const loadingMorePostsRef = useRef(false);
+  const loadMorePosts = useCallback(async () => {
+    if (loadingMorePostsRef.current) return 0;
+    loadingMorePostsRef.current = true;
+    try {
+      const currentIds = filteredPostsRef.current.concat(allPostsRef.current).map((post) => post.id).filter((id) => Number.isInteger(id));
+      const more = await fetchFeedBatch([...new Set(currentIds)]);
+      if (more.length) setAllPosts((previous) => previous.concat(more.filter((post) => !previous.some((existing) => existing.id === post.id))));
+      return more.length;
+    } finally {
+      loadingMorePostsRef.current = false;
+    }
+  }, [fetchFeedBatch]);
+
   useEffect(() => {
-   const fetchPostsFromDatabase = async () => {
-     try {
-       // TURN ON WHEN YOU NEED TO DEBUG: each mounted MemeBox fetches these post feeds.
-       // console.log("[MEMEBOX] Fetching posts from database...");
-
-       const [viralRes, userSubmittedRes] = await Promise.all([
-         fetch("/api/memes/posts/viral", { credentials: "include" }),  // ✅ ADD credentials
-         fetch("/api/memes/posts/user-submitted", { credentials: "include" }),  // ✅ ADD credentials
-       ]);
-
-       const viralPosts = viralRes.ok ? await viralRes.json() : [];
-       const userSubmittedPosts = userSubmittedRes.ok
-         ? await userSubmittedRes.json()
-         : [];
-
-       // TURN ON WHEN YOU NEED TO DEBUG: report how many posts each MemeBox fetch receives.
-       // console.log("[MEMEBOX] ✅ Fetched", viralPosts.length, "viral posts");
-       // console.log("[MEMEBOX] ✅ Fetched", userSubmittedPosts.length, "user posts");
-
-       const allDbPosts = postSource === "user-submitted"
-         ? userSubmittedPosts
-         : [...viralPosts, ...userSubmittedPosts];
-
-       if (allDbPosts.length > 0) {
-         // ✅ FIXED: Fetch comments for each post during initial load
-         const formattedPosts = await Promise.all(
-           allDbPosts.map(async (post) => {
-             let comments = [];
-             try {
-               const commentRes = await fetch(`/api/memes/posts/${post.id}/comments`, {
-                 credentials: "include",
-               });
-               if (commentRes.ok) {
-                 const rawComments = await commentRes.json();
-               comments = rawComments.map((comment) => ({
-  id: comment.id,
-  username: comment.username || "Anonymous",
-  title: comment.title,
-  description: comment.description,
-  image: comment.image_url,
-  upvotes: comment.upvotes || 0,
-  downvotes: comment.downvotes || 0,
-  userVote: comment.userVote || null,
-  timestamp: new Date(comment.created_at),
-  hidden: false,
-  is_deleted: comment.is_deleted || 0, // ✅ ADD THIS
-}));
-               }
-             } catch (err) {
-               // TURN ON WHEN YOU NEED TO DEBUG: identify post comment requests that fail.
-               // console.log("[MEMEBOX] Error fetching comments for post", post.id);
-             }
-
-             return {
-               id: post.id,
-               title: post.title,
-               description: post.description,
-               images: post.images || [samplePosts[0].images[0]],
-               upvotes: post.upvotes || 0,
-               downvotes: post.downvotes || 0,
-               userVote: null,
-               timestamp: new Date(post.created_at),
-               comments: comments, // ✅ FIXED: Load comments from database
-               isFavorited: post.isFavorited || false,
-             };
-           })
-         );
-
-         setAllPosts(formattedPosts);
-       } else if (postSource === "all") {
-         // TURN ON WHEN YOU NEED TO DEBUG: identify when sample posts replace an empty feed.
-         // console.log("[MEMEBOX] No posts in database, using sample posts");
-         setAllPosts(samplePosts);
-       } else {
-         // TURN ON WHEN YOU NEED TO DEBUG: identify an empty user-submitted feed.
-         // console.log("[MEMEBOX] No user-submitted posts available");
-         setAllPosts(userSubmittedSamplePosts);
-       }
-     } catch (error) {
-       // TURN ON WHEN YOU NEED TO DEBUG: report failed MemeBox feed requests.
-       // console.error("[MEMEBOX] Error fetching posts:", error);
-      setAllPosts(postSource === "all" ? samplePosts : userSubmittedSamplePosts);
-     }
-   };
-
-   fetchPostsFromDatabase();
- }, [postSource]);
+    let active = true;
+    fetchFeedBatch().then((posts) => {
+      if (!active) return;
+      if (posts.length > 0) setAllPosts(posts);
+      else setAllPosts(postSource === "all" ? samplePosts : userSubmittedSamplePosts);
+      setFeedLoaded(true);
+    }).catch(() => {
+      if (active) { setAllPosts(postSource === "all" ? samplePosts : userSubmittedSamplePosts); setFeedLoaded(true); }
+    });
+    return () => { active = false; };
+  }, [fetchFeedBatch]);
 
 
   
@@ -335,8 +316,15 @@ const EMOJIS = {
   // =====================================================
 
   const showNextPost = useCallback(() => {
+    if (currentPostIndexRef.current >= allPosts.length - 1) {
+      // Quest 2: at the last post, fetch a batch of different posts; wrap to the start if there are none.
+      loadMorePosts().then((added) => {
+        setCurrentPostIndex((prev) => (added > 0 ? prev + 1 : 0));
+      });
+      return;
+    }
     setCurrentPostIndex((prev) => (prev + 1) % allPosts.length);
-  }, [allPosts.length]);
+  }, [allPosts.length, loadMorePosts]);
 
   const showPreviousPost = useCallback(() => {
     setCurrentPostIndex((prev) => (prev === 0 ? allPosts.length - 1 : prev - 1));
@@ -360,6 +348,7 @@ return comments.map((comment) => ({
   title: comment.title,
   description: comment.description,
   image: comment.image_url,
+  imageOriginal: comment.original_image_url || comment.image_url, // Quest 8: click opens the original
   upvotes: comment.upvotes || 0,
   downvotes: comment.downvotes || 0,
   userVote: comment.userVote || null, // ✅ NEW: Get from server instead of null
@@ -746,7 +735,19 @@ const handleDeletePost = useCallback(async () => {
     setCommentImageData(null);
   };
 
-  const openViewCommentsDialog = () => setIsViewCommentsDialogOpen(true);
+  // Quest 2: comments load only when the comments panel opens.
+  const ensureCommentsLoaded = async (post) => {
+    if (!post || post.commentsLoaded || !Number.isInteger(post.id)) return;
+    const comments = await fetchCommentsForPost(post.id);
+    setAllPosts((previous) => previous.map((entry) => (entry.id === post.id
+      ? { ...entry, comments, commentsLoaded: true, commentCount: comments.length }
+      : entry)));
+  };
+  const openViewCommentsDialog = () => {
+    setIsViewCommentsDialogOpen(true);
+    void ensureCommentsLoaded(displayPost);
+  };
+  const commentCountOf = (post) => (post ? (post.commentsLoaded ? post.comments.length : (post.commentCount ?? post.comments.length)) : 0);
   const closeViewCommentsDialog = () => setIsViewCommentsDialogOpen(false);
 
   const showFavoritesGrid = () => setIsFavoritesGridOpen(true);
@@ -1001,6 +1002,7 @@ const submitComment = async () => {
     
     const updatedPosts = [...allPosts];
     updatedPosts[currentPostIndex].comments = freshComments;
+    updatedPosts[currentPostIndex].commentsLoaded = true;
     setAllPosts(updatedPosts);
     closeCommentDialog();
   } catch (error) {
@@ -1105,8 +1107,9 @@ const submitComment = async () => {
 
   useEffect(() => {
     filteredPostsRef.current = filteredPosts;
+    allPostsRef.current = allPosts;
     currentPostIndexRef.current = currentPostIndex;
-  }, [filteredPosts, currentPostIndex]);
+  }, [filteredPosts, allPosts, currentPostIndex]);
 
   useEffect(() => {
     autoplayFreshPosts.current.clear();
@@ -1167,6 +1170,7 @@ const submitComment = async () => {
           setCurrentPostIndex(nextIndex);
         } else {
           autoplayFreshPosts.current.clear();
+          void loadMorePosts(); // Quest 2: every post was shown; bring in different ones for the next rounds.
           const nextIndex = Math.floor(Math.random() * latestPosts.length);
           currentPostIndexRef.current = nextIndex;
           setCurrentPostIndex(nextIndex);
@@ -1630,19 +1634,19 @@ const renderNavbar = () => {
       }}
     >
       <button style={{ ...styles.navArrowButton, flex: 1, minWidth: 0 }} onClick={(event) => { event.stopPropagation(); showPreviousPost(); }}>
-        <img src="/EmojisForUminionWebsite/GreenEmoji013ArrowPreviousPagePost.png" width="24" />
+        <img src="/EmojisForUminionWebsite/GreenEmoji013ArrowPreviousPagePost.webp" width="24" />
         Prev
       </button>
 
       {!isMultiColumnLayout && (
         <button style={{ ...styles.navButton, flex: 1, minWidth: 0 }} onClick={(event) => { event.stopPropagation(); handlePageNavigation(); }}>
-          <img src="/EmojisForUminionWebsite/GreenEmoji007UserPost.png" width="24" />
+          <img src="/EmojisForUminionWebsite/GreenEmoji007UserPost.webp" width="24" />
           {getPageTitle()}
         </button>
       )}
 
       <button style={{ ...styles.navButton, flex: 1, minWidth: 0 }} onClick={(event) => { event.stopPropagation(); showNextPost(); }}>
-        <img src="/EmojisForUminionWebsite/GreenEmoji012ArrowNextPagePost.png" width="24" />
+        <img src="/EmojisForUminionWebsite/GreenEmoji012ArrowNextPagePost.webp" width="24" />
         Next
       </button>
 
@@ -1660,7 +1664,7 @@ const renderNavbar = () => {
         <div style={styles.navigationButtons}>
           <button style={styles.navButton} onClick={(event) => { event.stopPropagation(); showPreviousPost(); }}>
             <img
-              src="/EmojisForUminionWebsite/GreenEmoji013ArrowPreviousPagePost.png"
+              src="/EmojisForUminionWebsite/GreenEmoji013ArrowPreviousPagePost.webp"
               width="24"
               style={{ marginBottom: 4 }}
             />
@@ -1670,7 +1674,7 @@ const renderNavbar = () => {
           {!isMultiColumnLayout && (
             <button style={styles.navButton} onClick={(event) => { event.stopPropagation(); handlePageNavigation(); }}>
               <img
-                src="/EmojisForUminionWebsite/GreenEmoji007UserPost.png"
+                src="/EmojisForUminionWebsite/GreenEmoji007UserPost.webp"
                 width="24"
                 style={{ marginBottom: 4 }}
               />
@@ -1680,7 +1684,7 @@ const renderNavbar = () => {
 
           <button style={styles.navButton} onClick={(event) => { event.stopPropagation(); showNextPost(); }}>
             <img
-              src="/EmojisForUminionWebsite/GreenEmoji012ArrowNextPagePost.png"
+              src="/EmojisForUminionWebsite/GreenEmoji012ArrowNextPagePost.webp"
               width="24"
               style={{ marginBottom: 4 }}
             />
@@ -1704,7 +1708,9 @@ const renderNavbar = () => {
     if (!displayPost) {
       return (
         <div className="meme-post-viewer" style={styles.postViewerContainer}>
-          <div className="meme-empty-state" style={styles.emptyState}>No posts available</div>
+          {feedLoaded
+            ? <div className="meme-empty-state" style={styles.emptyState}>No posts available</div>
+            : <div role="status" aria-label="Loading posts" className="uhub-skeleton" style={{ height: "100%", minHeight: "240px", borderRadius: "8px" }} />}
         </div>
       );
     }
@@ -1796,19 +1802,19 @@ const renderNavbar = () => {
         tabIndex={0}
       >
         <div style={{ ...styles.voteNumber, pointerEvents: "none" }}>
-          <img src="/EmojisForUminionWebsite/GreenEmoji001ThumbsUpFavorites.png" width="24" style={{ verticalAlign: "middle" }} />
+          <img src="/EmojisForUminionWebsite/GreenEmoji001ThumbsUpFavorites.webp" width="24" style={{ verticalAlign: "middle" }} />
         </div>
         <div className="meme-vote-label-fit" style={{ ...styles.voteLabel, ...(displayPost.isFavorited ? { color: "#00ff00" } : {}) }}>Favorites</div>
       </div>
       <div className="meme-vote-item" style={{ ...styles.voteCount, cursor: "pointer" }} onClick={(event) => { event.stopPropagation(); openViewCommentsDialog(); }} role="button" tabIndex={0}>
         <div style={{ ...styles.voteNumber, pointerEvents: "none" }}> 
-          {EMOJIS.COMMENT_INITIAL} {displayPost.comments.length}
+          {EMOJIS.COMMENT_INITIAL} {commentCountOf(displayPost)}
         </div>
         <div className="meme-vote-label-fit" style={styles.voteLabel}>Comments</div>
       </div>
       <div className="meme-vote-item" style={{ ...styles.voteCount, cursor: "pointer" }} onClick={(event) => { event.stopPropagation(); handlePageNavigation(); }} role="button" tabIndex={0}>
         <div style={{ ...styles.voteNumber, pointerEvents: "none" }}>
-          <img src="/EmojisForUminionWebsite/GreenEmoji007UserPost.png" width="24" style={{ verticalAlign: "middle" }} />
+          <img src="/EmojisForUminionWebsite/GreenEmoji007UserPost.webp" width="24" style={{ verticalAlign: "middle" }} />
         </div>
         <div className="meme-vote-label-fit" style={styles.voteLabel}>{getPageTitle()}</div>
       </div>
@@ -1817,7 +1823,7 @@ const renderNavbar = () => {
     <>
       <div className="meme-vote-item" style={{ ...styles.voteCount, cursor: "pointer" }} onClick={(event) => { event.stopPropagation(); openViewCommentsDialog(); }} role="button" tabIndex={0}>
         <div style={{ ...styles.voteNumber, pointerEvents: "none" }}> 
-          {EMOJIS.COMMENT_INITIAL} {displayPost.comments.length}
+          {EMOJIS.COMMENT_INITIAL} {commentCountOf(displayPost)}
         </div>
         <div className="meme-vote-label-fit" style={styles.voteLabel}>Comments</div>
       </div>
@@ -1830,7 +1836,7 @@ const renderNavbar = () => {
         tabIndex={0}
       >
         <div style={{ ...styles.voteNumber, pointerEvents: "none" }}>
-          <img src="/EmojisForUminionWebsite/GreenEmoji001ThumbsUpFavorites.png" width="24" style={{ verticalAlign: "middle" }} />
+          <img src="/EmojisForUminionWebsite/GreenEmoji001ThumbsUpFavorites.webp" width="24" style={{ verticalAlign: "middle" }} />
         </div>
         <div className="meme-vote-label-fit" style={{ ...styles.voteLabel, ...(displayPost.isFavorited ? { color: "#00ff00" } : {}) }}>Favorites</div>
       </div>
@@ -1875,7 +1881,7 @@ const renderNavbar = () => {
                   <source src={media} />
                 </video>
               ) : (
-                <img src={media} alt={`zoom-${idx}`} style={styles.zoomImage} />
+                <img src={(displayPost.originalImages && displayPost.originalImages[idx]) || media} alt={`zoom-${idx}`} style={styles.zoomImage} />
               )}
               {isVideoFile(media) && <button type="button" aria-label={memeMuted ? "Unmute MemeBox" : "Mute MemeBox"} aria-pressed={!memeMuted} onClick={e => { e.stopPropagation(); setMemeMuted(!memeMuted); }} style={{ position: "absolute", bottom: 44, right: 8, background: "#000b", color: "#fff", borderRadius: 6, padding: 6 }}>{memeMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}</button>}
             </div>
@@ -1885,10 +1891,10 @@ const renderNavbar = () => {
         {/* ✅ FIXED: Navigation buttons for posts only, not images */}
         <div style={styles.zoomControls}>
           <button style={styles.zoomButton_control} onClick={zoomPreviousPost}>
-            <img src="/EmojisForUminionWebsite/GreenEmoji013ArrowPreviousPagePost.png" width="24" /> Prev Post
+            <img src="/EmojisForUminionWebsite/GreenEmoji013ArrowPreviousPagePost.webp" width="24" /> Prev Post
           </button>
           <button style={styles.zoomButton_control} onClick={zoomNextPost}>
-            <img src="/EmojisForUminionWebsite/GreenEmoji012ArrowNextPagePost.png" width="24" /> Next Post
+            <img src="/EmojisForUminionWebsite/GreenEmoji012ArrowNextPagePost.webp" width="24" /> Next Post
           </button>
           <button style={styles.zoomButton_control} onClick={closeZoomModal}>
             ✕ Close
@@ -2075,7 +2081,7 @@ const renderViewCommentsDialog = () => {
     <div style={styles.overlay} onClick={closeViewCommentsDialog}>
       <div style={styles.dialog} onClick={(e) => e.stopPropagation()}>
         <div style={styles.dialogHeader}>
-          <h2 style={{ margin: 0, fontSize: "20px" }}>💬 Comments ({displayPost?.comments.length || 0})</h2>
+          <h2 style={{ margin: 0, fontSize: "20px" }}>💬 Comments ({commentCountOf(displayPost)})</h2>
           <button style={styles.closeButton} onClick={closeViewCommentsDialog}>✕</button>
         </div>
 
@@ -2157,7 +2163,7 @@ const renderViewCommentsDialog = () => {
       marginBottom: "8px",
       cursor: "pointer",
     }}
-    onClick={() => openCommentImageZoom(comment.image)}
+    onClick={() => openCommentImageZoom(comment.imageOriginal || comment.image)}
   />
 )}
                 {/* Comment description - or deleted message */}
@@ -2240,7 +2246,7 @@ const renderViewCommentsDialog = () => {
             ))
           ) : (
             <div style={{ textAlign: "center", color: "#999999", padding: "20px" }}>
-              No comments yet. Be the first to comment!
+              {displayPost && !displayPost.commentsLoaded && commentCountOf(displayPost) > 0 ? "Loading comments…" : "No comments yet. Be the first to comment!"}
             </div>
           )}
         </div>
@@ -2589,19 +2595,19 @@ const renderUserProfileModal = () => {
       <div className="meme-desktop-navbar">{renderNavbar()}</div>
       <div className="meme-mobile-shell">
         {embedded && <div className="meme-mobile-rail meme-mobile-rail-left">
-          <button type="button" aria-label="Previous meme" onClick={showPreviousPost}><img src="/EmojisForUminionWebsite/GreenEmoji013ArrowPreviousPagePost.png" alt="" /><span>Prev</span></button>
-          <button type="button" aria-label="Upload meme" onClick={openUploadDialog}><img src="/EmojisForUminionWebsite/GreenEmoji010UploadIcon.png" alt="" /><span>Upload</span></button>
+          <button type="button" aria-label="Previous meme" onClick={showPreviousPost}><img src="/EmojisForUminionWebsite/GreenEmoji013ArrowPreviousPagePost.webp" alt="" /><span>Prev</span></button>
+          <button type="button" aria-label="Upload meme" onClick={openUploadDialog}><img src="/EmojisForUminionWebsite/GreenEmoji010UploadIcon.webp" alt="" /><span>Upload</span></button>
           <div className="meme-mobile-rail-spacer" />
           <button type="button" aria-label="Upvote meme" disabled={!displayPost} onClick={handleUpvote}><span>{EMOJIS.UPVOTE_INITIAL}</span><span>Upvote {displayPost?.upvotes ?? 0}</span></button>
-          <button type="button" aria-label="Meme comments" disabled={!displayPost} onClick={openViewCommentsDialog}><span>{EMOJIS.COMMENT_INITIAL}</span><span>Comment {displayPost?.comments.length ?? 0}</span></button>
+          <button type="button" aria-label="Meme comments" disabled={!displayPost} onClick={openViewCommentsDialog}><span>{EMOJIS.COMMENT_INITIAL}</span><span>Comment {commentCountOf(displayPost)}</span></button>
         </div>}
         {renderPostViewer()}
         {embedded && <div className="meme-mobile-rail meme-mobile-rail-right">
-          <button type="button" aria-label="Next meme" onClick={showNextPost}><img src="/EmojisForUminionWebsite/GreenEmoji012ArrowNextPagePost.png" alt="" /><span>Next</span></button>
-          <button type="button" aria-label="Meme user posts" onClick={handlePageNavigation}><img src="/EmojisForUminionWebsite/GreenEmoji007UserPost.png" alt="" /><span>{getPageTitle()}</span></button>
+          <button type="button" aria-label="Next meme" onClick={showNextPost}><img src="/EmojisForUminionWebsite/GreenEmoji012ArrowNextPagePost.webp" alt="" /><span>Next</span></button>
+          <button type="button" aria-label="Meme user posts" onClick={handlePageNavigation}><img src="/EmojisForUminionWebsite/GreenEmoji007UserPost.webp" alt="" /><span>{getPageTitle()}</span></button>
           <div className="meme-mobile-rail-spacer" />
           <button type="button" aria-label="Downvote meme" disabled={!displayPost} onClick={handleDownvote}><span>{EMOJIS.DOWNVOTE_INITIAL}</span><span>Downvote {displayPost?.downvotes ?? 0}</span></button>
-          <button type="button" aria-label="Meme favorites" aria-pressed={!!displayPost?.isFavorited} disabled={!displayPost} onClick={handleFavoriteButtonClick} onDoubleClick={handleFavoriteButtonDoubleClick}><img src="/EmojisForUminionWebsite/GreenEmoji001ThumbsUpFavorites.png" alt="" /><span>Favorites</span></button>
+          <button type="button" aria-label="Meme favorites" aria-pressed={!!displayPost?.isFavorited} disabled={!displayPost} onClick={handleFavoriteButtonClick} onDoubleClick={handleFavoriteButtonDoubleClick}><img src="/EmojisForUminionWebsite/GreenEmoji001ThumbsUpFavorites.webp" alt="" /><span>Favorites</span></button>
         </div>}
       </div>
       {renderZoomModal()}

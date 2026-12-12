@@ -16,6 +16,9 @@ import umiMatchRouter from './umimatch.js';
 import millionPixelRouter from './million-pixel.js';
 import userPhotosRouter from './user-photos.js';
 import { validateRequestInput } from './input-validation.js';
+import os from 'os';
+import { installLagTrace } from './lag-trace.js';
+import { backfillPictureAssets } from './picture-assets.js';
 
 dotenv.config();
 
@@ -32,6 +35,8 @@ declare global {
 }
 
 const app = express();
+// Quest 39: preview-only lag tracker. Does nothing unless UMINION_LAGTRACE=1 (set only in docker-compose.preview.yml).
+installLagTrace(app);
 const server = http.createServer(app);
 // Large streaming uploads may take longer than Node's default five-minute deadline.
 server.requestTimeout = 0;
@@ -113,6 +118,10 @@ app.use(express.urlencoded({ limit: "50gb", extended: true }));
 app.use(cookieParser());
 const defaultUpload = fileUpload({
   createParentPath: true,
+  // Quest 9 (2026-12-12): write uploads to temporary files instead of holding whole files in memory
+  // (a big upload used to sit in the API's memory and slow everything down). Every route saves them with file.mv().
+  useTempFiles: true,
+  tempFileDir: path.join(os.tmpdir(), 'uhub-uploads'),
   limits: { fileSize: 50 * 1024 * 1024 * 1024 }, // 50GB
 });
 app.use((req, res, next) => {
@@ -670,9 +679,19 @@ export async function startServer(port: number | string) {
       console.log('Production static path resolved to:', publicPath);
 
       app.use(express.static(publicPath, { index: false }));
-      app.use('/data', express.static(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), {
+      // Quest 50: original pictures (opened on click) never change once stored, so browsers may keep them for 30 days.
+      app.use('/data/originals', express.static(path.join(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), 'originals'), {
+        maxAge: '30d',
         setHeaders: response => { response.setHeader('X-Content-Type-Options', 'nosniff'); },
       }));
+      // /data serves ONLY these picture folders (2026-12-12). It used to serve the whole data folder, databases included.
+      // Never add a folder here that holds databases, backups or anything private.
+      for (const folder of ['broadcast-images', 'profile-images', 'uploads']) {
+        app.use(`/data/${folder}`, express.static(path.join(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), folder), {
+          setHeaders: response => { response.setHeader('X-Content-Type-Options', 'nosniff'); },
+        }));
+      }
+      app.use('/data', (_req, res) => { res.status(404).end(); });
 
       app.get(/.*/, (req, res, next) => {
         if (req.path.startsWith('/api/')) return next();
@@ -692,6 +711,8 @@ export async function startServer(port: number | string) {
 
     server.listen(port, () => {
       console.log(`API Server running on port ${port}`);
+      // Quests 8 + 45: make missing WebP copies of older uploaded pictures, one at a time, in the background.
+      setTimeout(backfillPictureAssets, 5000);
     });
   } catch (err) {
     console.error('Failed to start server:', err);

@@ -276,18 +276,19 @@ const today = new Date();
 const eventDate = new Date(today.getFullYear(), today.getMonth() + (today.getDate() >= 25 ? 1 : 0), 24);
 const defaults = {
   'left-top': [
-    { image_url: '/includes/Uminionad001.png', title: `Next Union Event: ${eventDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })} 9am to 9pm` },
-    { image_url: '/includes/WYSad001.png', title: 'AD - Sponsored By: WhatsYorStory.com', website: 'https://WhatsYorStory.com' },
-    { image_url: '/includes/Uminionad001.png', title: `Next Union Event: ${eventDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} (9am to 9pm)` },
-    { image_url: '/includes/WYSad001.png', title: 'AD - Sponsored By: WhatsYorStory.com', website: 'https://WhatsYorStory.com' },
+    { image_url: '/includesUserPictures/Uminionad001.webp', title: `Next Union Event: ${eventDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })} 9am to 9pm` },
+    { image_url: '/includesUserPictures/WYSad001.webp', title: 'AD - Sponsored By: WhatsYorStory.com', website: 'https://WhatsYorStory.com' },
+    { image_url: '/includesUserPictures/Uminionad001.webp', title: `Next Union Event: ${eventDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} (9am to 9pm)` },
+    { image_url: '/includesUserPictures/WYSad001.webp', title: 'AD - Sponsored By: WhatsYorStory.com', website: 'https://WhatsYorStory.com' },
   ],
   left: [
-    { image_url: '/StoreProductsAndImagery/UkraineLogo001.png', title: 'Ukraine Poster', price: 'u24.gov.ua', website: 'https://u24.gov.ua' },
-    { image_url: '/StoreProductsAndImagery/TapestryVersion001.png', title: 'BYO Tapestry', price: '$1,499.95 BYO Tapestry', website: 'https://page001.uminion.com/cart/?add-to-cart=UStoreButton005.001AAAAA' },
-    { image_url: '/StoreProductsAndImagery/Tshirtbatchversion001.png', title: 'Union Shirts' },
+    { image_url: '/includesUserPictures/UkraineLogo001.webp', title: 'Ukraine Poster', price: 'u24.gov.ua', website: 'https://u24.gov.ua' },
+    // Quest 50 (2026-12-12): the tapestry is retired; the T-shirt shows in its place (two T-shirts is fine).
+    { image_url: '/includesUserPictures/Tshirtbatchversion001.webp', title: 'Union Shirts' },
+    { image_url: '/includesUserPictures/Tshirtbatchversion001.webp', title: 'Union Shirts' },
   ],
   right: [14, 15, 16].map((number, index) => ({
-    image_url: `/StoreProductsAndImagery/UminionLogo0${number}.00.2024Classic.png`,
+    image_url: `/includesUserPictures/UminionLogo0${number}.00.2024Classic.webp`,
     title: `Sister Union #${number}: ${['Union News', 'Union Radio', 'Union Drive'][index]} - 2024 Classic`,
     price: '$69.95',
     website: `https://page001.uminion.com/cart/?add-to-cart=UStoreButton005.0${26 + index}.01A`,
@@ -314,6 +315,95 @@ db.transaction(() => {
   }
 })();
 console.log('[init-data] Editable carousel defaults imported (existing collections preserved).');
+
+// Quest 44 (README 13.012): saved links to the giant originals in /StoreProductsAndImagery (40-378 MB PNGs)
+// now point at the small web versions in /includesUserPictures (shipped with the site from the repo).
+// Runs once (marker), touches only rows still pointing at a /StoreProductsAndImagery/*.png address
+// (including the retired page001.uminion.com host), and never deletes anything. The originals stay on the server.
+db.transaction(() => {
+  const marker = 'web-pictures-v1';
+  if (db.prepare('SELECT slot FROM UhubCarouselDefaultsImported WHERE slot = ?').get(marker)) return;
+  const oldAddress = /^(?:https?:\/\/(?:www\.|page001\.)?uminion\.com)?\/StoreProductsAndImagery\/([^/?#]+)\.png$/i;
+  let changed = 0;
+  for (const table of ['UhubManagedCarouselItems', 'MainHubUpgradeV001ForBroadcasts']) {
+    const exists = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
+    if (!exists) continue;
+    const rows = db.prepare(`SELECT id, image_url FROM "${table}" WHERE image_url LIKE '%/StoreProductsAndImagery/%'`).all();
+    const update = db.prepare(`UPDATE "${table}" SET image_url = ? WHERE id = ?`);
+    for (const row of rows) {
+      const match = oldAddress.exec(String(row.image_url).trim());
+      if (!match) continue;
+      update.run(`/includesUserPictures/${match[1]}.webp`, row.id);
+      changed += 1;
+    }
+  }
+  db.prepare('INSERT INTO UhubCarouselDefaultsImported (slot) VALUES (?)').run(marker);
+  console.log(`[init-data] Web pictures: ${changed} saved image link(s) moved to /includesUserPictures.`);
+})();
+
+// Quest 50 (2026-12-12): saved links to the old private-folder pictures under /includes/ move to their small WebP
+// copies in /includesUserPictures, and the retired tapestry becomes the T-shirt. Runs once (marker), never deletes rows.
+db.transaction(() => {
+  const marker = 'web-pictures-v2-includes-tapestry';
+  if (db.prepare('SELECT slot FROM UhubCarouselDefaultsImported WHERE slot = ?').get(marker)) return;
+  const oldIncludes = /^(?:https?:\/\/(?:www\.|page001\.)?uminion\.com)?\/includes\/([^/?#]+)\.(?:png|gif|jpe?g)$/i;
+  const tshirt = '/includesUserPictures/Tshirtbatchversion001.webp';
+  let moved = 0;
+  let retired = 0;
+  for (const table of ['UhubManagedCarouselItems', 'MainHubUpgradeV001ForBroadcasts']) {
+    const exists = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
+    if (!exists) continue;
+    const update = db.prepare(`UPDATE "${table}" SET image_url = ? WHERE id = ?`);
+    for (const row of db.prepare(`SELECT id, image_url FROM "${table}" WHERE image_url LIKE '%/includes/%'`).all()) {
+      const match = oldIncludes.exec(String(row.image_url).trim());
+      if (!match) continue;
+      update.run(`/includesUserPictures/${match[1]}.webp`, row.id);
+      moved += 1;
+    }
+    for (const row of db.prepare(`SELECT id FROM "${table}" WHERE image_url LIKE '%TapestryVersion001%'`).all()) {
+      update.run(tshirt, row.id);
+      retired += 1;
+    }
+  }
+  const tapestryCarouselItems = db.prepare("UPDATE UhubManagedCarouselItems SET title = 'Union Shirts', price = NULL, website = NULL WHERE image_url = ? AND title LIKE '%Tapestry%'").run(tshirt);
+  db.prepare('INSERT INTO UhubCarouselDefaultsImported (slot) VALUES (?)').run(marker);
+  console.log(`[init-data] Web pictures v2: ${moved} /includes link(s) moved, ${retired} tapestry picture(s) replaced by the T-shirt (${tapestryCarouselItems.changes} carousel title(s) updated).`);
+})();
+
+// Quest 50: catalog of the ORIGINAL pictures that open on click. The files live in DATA_DIRECTORY/originals/<folder>/
+// (filled by scripts/make-original-pictures.cjs, never in git); catalog.json there is imported on every start.
+// Pictures are files, never stored inside the database: big files in SQLite would slow every query down.
+db.exec(`CREATE TABLE IF NOT EXISTS UhubPictureOriginals (
+  web_path TEXT PRIMARY KEY,
+  original_path TEXT NOT NULL,
+  legacy_path TEXT,
+  bytes INTEGER,
+  width INTEGER,
+  height INTEGER,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+)`);
+{
+  const catalogPath = path.join(dataDir, 'originals', 'catalog.json');
+  if (fs.existsSync(catalogPath)) {
+    try {
+      const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
+      const upsert = db.prepare(`INSERT INTO UhubPictureOriginals (web_path, original_path, legacy_path, bytes, width, height, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(web_path) DO UPDATE SET original_path = excluded.original_path, legacy_path = excluded.legacy_path,
+          bytes = excluded.bytes, width = excluded.width, height = excluded.height, updated_at = CURRENT_TIMESTAMP`);
+      db.transaction(() => {
+        for (const [webPath, entry] of Object.entries(catalog)) {
+          upsert.run(webPath, entry.original, entry.legacy || null, entry.bytes || null, entry.width || null, entry.height || null);
+        }
+      })();
+      console.log(`[init-data] Picture originals: ${Object.keys(catalog).length} catalogued from ${catalogPath}.`);
+    } catch (error) {
+      console.error('[init-data] Picture originals catalog could not be read:', error.message);
+    }
+  } else {
+    console.log('[init-data] Picture originals: no catalog yet (clicks use the old picture locations until scripts/make-original-pictures.cjs runs).');
+  }
+}
 
 db.transaction(() => {
   const marker = 'banner-button-links-v1';
@@ -419,4 +509,71 @@ db.exec(`
 `);
 console.log('[init-data] MillionPixel tables verified.');
 
+// Quest 7 (2026-12-12): chat reads messages by room (and newest first); without an index every read scanned the whole table.
+{
+  const hasMessages = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'messages'").get();
+  if (hasMessages) db.exec('CREATE INDEX IF NOT EXISTS idx_messages_room_timestamp ON messages(room, timestamp)');
+}
+
 db.close();
+
+// Quest 8 (2026-12-12): MemeBox pictures move OUT of the database into files.
+// Old posts stored each picture as a "data:image/...;base64,..." text inside MemeImplementation001Images (27 MB for
+// 85 pictures), so every feed request read and sent all of it (26 MB, 35-96 s). Each one becomes a file in
+// DATA_DIRECTORY/uploads/memes/<uuid>.<ext>, the row keeps only its /api/uploads/memes/... address, and the
+// uHub API makes the small WebP copies (server/picture-assets.ts). Comment pictures get the same treatment.
+// Runs once (marker). A full backup of memebox.sqlite is written first to DATA_DIRECTORY/backups/.
+// Undo: stop the API, copy the backup back over memebox.sqlite (README 13.016).
+{
+  const memePath = path.join(dataDir, 'memebox.sqlite');
+  if (fs.existsSync(memePath)) {
+    const { randomUUID } = require('crypto');
+    const meme = new Database(memePath);
+    try {
+      meme.exec('CREATE TABLE IF NOT EXISTS UhubDataMigrations (name TEXT PRIMARY KEY, ran_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
+      const marker = 'meme-pictures-to-files-v1';
+      if (!meme.prepare('SELECT name FROM UhubDataMigrations WHERE name = ?').get(marker)) {
+        const pending = (table) => {
+          const exists = meme.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
+          return exists ? meme.prepare(`SELECT COUNT(*) AS n FROM "${table}" WHERE image_url LIKE 'data:image/%'`).get().n : 0;
+        };
+        const total = pending('MemeImplementation001Images') + pending('MemeImplementation001Comments');
+        if (total > 0) {
+          const backupDir = path.join(dataDir, 'backups');
+          fs.mkdirSync(backupDir, { recursive: true });
+          const backupPath = path.join(backupDir, `memebox.before-quest8-${new Date().toISOString().replace(/[:.]/g, '-')}.sqlite`);
+          meme.prepare('VACUUM INTO ?').run(backupPath);
+          console.log(`[init-data] MemeBox backup written before moving pictures to files: ${backupPath}`);
+        }
+        const memesDir = path.join(dataDir, 'uploads', 'memes');
+        fs.mkdirSync(memesDir, { recursive: true });
+        const extensionFor = { jpeg: 'jpg', jpg: 'jpg', png: 'png', gif: 'gif', webp: 'webp' };
+        let moved = 0;
+        let skipped = 0;
+        for (const table of ['MemeImplementation001Images', 'MemeImplementation001Comments']) {
+          const exists = meme.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
+          if (!exists) continue;
+          const ids = meme.prepare(`SELECT id FROM "${table}" WHERE image_url LIKE 'data:image/%'`).all().map(row => row.id);
+          const read = meme.prepare(`SELECT image_url FROM "${table}" WHERE id = ?`);
+          const update = meme.prepare(`UPDATE "${table}" SET image_url = ? WHERE id = ?`);
+          for (const id of ids) {
+            const value = String(read.get(id).image_url);
+            const match = /^data:image\/(jpeg|jpg|png|gif|webp);base64,([\s\S]+)$/i.exec(value);
+            if (!match) { skipped += 1; continue; }
+            const bytes = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
+            if (!bytes.length) { skipped += 1; continue; }
+            const fileName = `${randomUUID()}.${extensionFor[match[1].toLowerCase()]}`;
+            fs.writeFileSync(path.join(memesDir, fileName), bytes);
+            update.run(`/api/uploads/memes/${fileName}`, id);
+            moved += 1;
+          }
+        }
+        meme.prepare('INSERT INTO UhubDataMigrations (name) VALUES (?)').run(marker);
+        if (moved) meme.exec('VACUUM');
+        console.log(`[init-data] MemeBox pictures: ${moved} moved from the database into files${skipped ? `, ${skipped} left as they were (not a readable picture)` : ''}.`);
+      }
+    } finally {
+      meme.close();
+    }
+  }
+}

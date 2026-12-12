@@ -17,6 +17,7 @@ This is the single maintained project guide. [README-ARCHIVE.md](README-ARCHIVE.
   - [Chat loading indicators](#chat-loading-indicators)
 - [8. Build, deployment and validation](#8-build-deployment-and-validation)
   - [Launch the live browser / local preview](#launch-the-live-browser--local-preview)
+  - [Lag tracker (local preview only)](#lag-tracker-local-preview-only-quest-39)
   - [Meme uploads and sound](#meme-uploads-and-independent-sound)
   - [Profile, cover and Photo Library](#profile-cover-and-photo-library-lifecycle)
   - [Input protection and sanitation](#input-protection-and-upload-sanitization)
@@ -188,11 +189,39 @@ Both Node services resolve `DATA_DIRECTORY`, falling back to a local `data` dire
 - `memebox.sqlite`: all MemeBox posts, media records, comments, votes and favorites. [meme-db.ts](uhub-api/server/meme-db.ts) migrates all `MemeImplementation001*` tables out of the main database, preserving IDs, relationships, indexes and sequences. The migration is transactional and marked complete so deleted content is not resurrected on restart. Account identities stay in the main database; MemeBox reads live account data for attribution. [social-posts.ts](uhub-api/server/social-posts.ts) also reads MemeBox feed/favorite data through the dedicated connection.
 - `usersAddedProfileAndCoverImages.sqlite`: photo-library records, captions, original upload purpose, current profile/cover selections and migration bookkeeping, owned by [user-photos-db.ts](uhub-api/server/user-photos-db.ts). Existing nondefault user image URLs and historical files matching the old `profile-USERID-TIMESTAMP` naming convention are imported once. Defaults are excluded. Deleted entries remain deleted on restart. Legacy history is preserved even if it already exceeds the new 100-photo cap; no new uploads are allowed until there is room.
 
-Image/video bytes are stored as files, not enormous SQL blobs: new MemeBox media uses `uploads/memes`; new profile/cover/library media uses `uploads/user-photos`. Legacy MemeBox base64 records remain readable in the separate MemeBox database. Legacy profile files remain readable at their original URLs. The main `users.profile_image_url` and `users.cover_photo_url` fields retain only compatibility URL references so existing account, chat and store displays continue to work; library records, captions and selection ownership live in the photo database. Selection/reference updates share one attached-database transaction.
+Image/video bytes are stored as files, not enormous SQL blobs: new MemeBox media uses `uploads/memes`; new profile/cover/library media uses `uploads/user-photos`. **Out of date (13.016, 2026-12-12: the base64 pictures were moved into files):** ~~Legacy MemeBox base64 records remain readable in the separate MemeBox database.~~ Legacy profile files remain readable at their original URLs. The main `users.profile_image_url` and `users.cover_photo_url` fields retain only compatibility URL references so existing account, chat and store displays continue to work; library records, captions and selection ownership live in the photo database. Selection/reference updates share one attached-database transaction.
 
 Uploaded media is runtime data too; [static-serve.ts](uhub-api/server/static-serve.ts) and the upload routes determine its served URLs. `/data` and `/api/uploads` both honor `DATA_DIRECTORY`. Back up **all three uHub SQLite files and their media together**, in addition to the separate pantry database. Do not restore only one side of a migration.
 
 Never commit database files, credentials, session tokens, or production uploads. Back up each live database and media directory before migrations. Do not remove named volumes during normal deployment. UI changes must not silently change API response shapes or bypass server-side checks.
+
+### Uploads and pictures: how they are stored (read before adding any picture feature)
+
+Decided by Salem on 2026-12-12 during the lag quests (README 13.015–13.017). **Follow it for every new picture feature, or the lag comes back.**
+
+1. **Pictures are files, never stored inside a database.** No base64 `data:image/...` text in SQLite. Big rows made every query slow
+   (the old 26 MB MemeBox feed). Save the file under `DATA_DIRECTORY/uploads/<folder>/` and store only its `/api/uploads/...` address.
+2. **On screen = small WebP; on click = the true original.** Every uploaded picture gets a small WebP copy (max 1200 px, quality 80):
+   - original: `DATA_DIRECTORY/uploads/<path>`, served at `/api/uploads/<path>`;
+   - copy: `DATA_DIRECTORY/uploads/pictureAssets/<path>.webp`, served at `/api/uploads/pictureAssets/<path>.webp`.
+   Server: [picture-assets.ts](uhub-api/server/picture-assets.ts) (`queuePictureAsset()` after a successful upload, `pictureAssetUrl()` in
+   API responses, a one-time backfill at start-up). Frontend: [picture-assets.ts](includes/uhub/src/lib/picture-assets.ts) `pictureAsset(url)`
+   for `src`, and put the original in `data-original` (or the component's zoom view) so a click opens it. Until a copy exists its address
+   redirects to the original, so nothing breaks. Profile/cover photos (`uploads/user-photos/`) are left out because they can be replaced
+   under the same name.
+3. **Site pictures** (banners, placards, ads, store art) live in git as small WebP in [includesUserPictures/](includesUserPictures)
+   (made with [make-web-pictures.cjs](scripts/make-web-pictures.cjs)). Their **originals** live in the uHub data volume under
+   `DATA_DIRECTORY/originals/<folder>/` (served at `/data/originals/...`), stored as **lossless WebP** (every pixel checked identical) or as the
+   unchanged file, made with [make-original-pictures.cjs](scripts/make-original-pictures.cjs). `originals/catalog.json` lists them and is imported into
+   the `UhubPictureOriginals` table on every start. The front page's click handler looks pictures up in that catalog.
+4. **Nothing new goes into `/root/private-includes`.** That folder is being closed down (Quest 50; Quest 43 for the rest).
+5. ~~**Load pictures when they are about to be seen**, not all at once (see `ProductQueuedImage`), and never preload a whole store.~~ *(out of date: 13.024)*
+   **Current (13.024):** no picture queues. A store page shows all its products at once; only very long lists (the 433-product Everything list) load
+   pictures lazily. While a picture loads, or after it fails, show a **skeleton**, never a "loading" text or an error box (section 7). Pictures must be
+   small WebP so loading everything at once stays fast (aim: each picture in 0.33–0.50 s or faster).
+6. **`/data` serves only picture folders** (`broadcast-images`, `profile-images`, `uploads`, `originals`). Never add a folder that holds
+   databases, backups or anything private (13.021).
+7. Back up the whole uHub data volume (databases + `uploads/` + `originals/`) together. With WAL mode (13.020) a database's `-wal` file belongs to it.
 
 ## 6. Pantry Finder and its SQL data
 
@@ -200,7 +229,9 @@ There are two entry paths:
 - Standalone: [pantry main.tsx](includes/pantry-finder/src/main.tsx) -> [App.tsx](includes/pantry-finder/src/App.tsx) -> [landing-page.tsx](includes/pantry-finder/src/pages/landing/landing-page.tsx).
 - Embedded in uHub: `PantryFinderBroadcastView` in the main hub imports [TheFoodPantryFeature](includes/pantry-finder/src/pages/pantry-feature/the-food-pantry-feature.tsx) directly.
 
-The embedded view requests `/pantry-api/api/pantries` three seconds after opening. Closing it clears the timer and aborts the request. The server returns the collection in one response; the browser filters it and reveals 50 matching records at a time, every three seconds. This is **render batching**, not SQL pagination or 50-row network requests. Changing country/state/category restarts the visible batch. The standalone entry has a separate fetch lifecycle; do not assume the embedded delay applies there.
+~~The embedded view requests `/pantry-api/api/pantries` three seconds after opening. Closing it clears the timer and aborts the request. The server returns the collection in one response; the browser filters it and reveals 50 matching records at a time, every three seconds. This is **render batching**, not SQL pagination or 50-row network requests. Changing country/state/category restarts the visible batch. The standalone entry has a separate fetch lifecycle; do not assume the embedded delay applies there.~~ *(out of date: 13.024)*
+
+**Current (13.024):** the embedded view fetches `/pantry-api/api/pantries` once per page visit, straight away (no 3 s wait), and shares that list with every later opening (`loadPantryList()` in the main hub; a newly added pantry is appended). Apache gzips the answer (1.6 MB → 211 KB, [apache-pantry-proxy.conf](apache-pantry-proxy.conf)). All matching pins appear at once: [map.tsx](includes/pantry-finder/src/pages/home/map.tsx) draws pantry pins on one shared canvas (`PantryMarkersLayer`, `CanvasPin`) instead of thousands of separate map markers. Clicking a pin works as before: it changes colour and opens the same details box with "View Details". Politicians and candidates still use normal markers.
 
 Data comes from the pantry service's SQLite database, not from a static pantry list. [pantry-api/server/index.ts](pantry-api/server/index.ts) defines pantry CRUD, politician/candidate and geocoding routes. [db.ts](pantry-api/server/db.ts) maps SQL tables; [types.ts](pantry-api/server/types.ts) defines server contracts. Startup [init-db.cjs](pantry-api/scripts/init-db.cjs) initializes schema; [backfill-pantry-locations.cjs](pantry-api/scripts/backfill-pantry-locations.cjs) maintains location metadata.
 
@@ -217,27 +248,37 @@ Running for Office is disabled, its filter options are commented out, and its au
 
 ## 7. Loading and performance: preserve these boundaries
 
-- [image-load-queue.ts](includes/uhub/src/lib/image-load-queue.ts): general queued media, 4 concurrent loads, decoded-image cache targets of 40 images / 48 MiB. Retained images can exceed eviction targets because they are protected. [QueuedImage.tsx](includes/uhub/src/components/QueuedImage.tsx) integrates it with React.
-- [product-image-cache.ts](includes/uhub/src/lib/product-image-cache.ts): separate product media cache, 3 concurrent loads, 48 images / 48 MiB. Union/users queues alternate individual requests and continuously drain asynchronously, including regional stores and standalone product lists. There are no timed slices, no-progress discards or selected-store activation gate. A stalled image times out after 30 seconds, reports an error and releases its slot so later images still load; failed URLs can be retried. Duplicate URLs share an in-flight request and cached entries use LRU eviction.
-- [ProductQueuedImage.tsx](includes/uhub/src/components/ProductQueuedImage.tsx): product image display. Do not route product media or MemeBox media through the general queue indiscriminately.
+**Current (13.024, final lag batch):** pictures no longer wait in any queue. The browser loads them itself; the old 4-at-a-time and 3-at-a-time queues made the stores fail Salem's test ("they must all load").
+- [image-load-queue.ts](includes/uhub/src/lib/image-load-queue.ts) keeps its names for the callers but has no queue: `preloadQueuedImage()` loads at once (high priority when critical) and remembers up to 300 loaded pictures; `retainQueuedImages()` does nothing.
+- [product-image-cache.ts](includes/uhub/src/lib/product-image-cache.ts) is a thin wrapper over it.
+- [ProductQueuedImage.tsx](includes/uhub/src/components/ProductQueuedImage.tsx): draws the `<img>` at once with a skeleton shine until it loads. Store pages load **eagerly** (all products at once); the long Everything list (433 products) passes `lazy`. A failed photo keeps its skeleton and retries by itself after 3 s, 10 s, 30 s and 90 s (alternating the WebP copy and the original). No Retry button.
+- [QueuedImage.tsx](includes/uhub/src/components/QueuedImage.tsx) and the avatar draw their `<img>` straight away with the skeleton class.
+- **Skeletons, never "loading" text:** [ProductSkeletons.tsx](includes/uhub/src/components/ProductSkeletons.tsx) (`tiles` / `rows`) in the store pages, the right-hand store column and the Everything list; skeleton cards in World Feed and the MemeBox. The shine is `.uhub-skeleton` in [index.css](includes/uhub/src/index.css) (off for reduced motion). "No products yet" / "No posts available" show only after the answer really came back empty.
+- **Store prefetch:** 0.4 s after the mountain store window opens, every store's product list loads in the background; 1.2 s after a page change, the next and previous pages' pictures preload. Since 13.026 the background load is one batch (`prefetchAllStoreProducts()`, one state update), page changes run as interruptible transitions, and the Everything list draws 40 tiles first and the rest in steps of 60.
+- [carousel-rotation-queue.ts](includes/uhub/src/lib/carousel-rotation-queue.ts): no shared scheduler and no `flushSync`. Each carousel has its own timer (first change after 5–10 s, then every 5 s), skips while hovered or while the tab is hidden, preloads the next WebP (up to 4 s) and switches with `startTransition`. `useQueuedImageSlot` keeps its signature.
+- The bottom promo carousel is its own memoized component (`BottomPromoCarousel`), so its rotation doesn't redraw the hub.
 
-Store thumbnail correction (2026-10-21): the previous scheduler could discard unfinished batches while their image promises remained unresolved, and paused queued thumbnails outside UnionSAM#20/the store browser. Testing01 used direct browser images, so it did not have these queue gates. Product requests now continue independently, without waiting for every image to finish before displaying successful thumbnails. Loading thumbnails reserve their space; failures are logged and show a clickable Retry instead of silently disappearing. Changing a product URL clears the previous thumbnail. The queue does not modify stored image URLs or migrate product records; missing/invalid server files still require repair.
+- ~~[image-load-queue.ts](includes/uhub/src/lib/image-load-queue.ts): general queued media, 4 concurrent loads, decoded-image cache targets of 40 images / 48 MiB. Retained images can exceed eviction targets because they are protected. [QueuedImage.tsx](includes/uhub/src/components/QueuedImage.tsx) integrates it with React.~~ *(out of date: 13.024)*
+- ~~[product-image-cache.ts](includes/uhub/src/lib/product-image-cache.ts): separate product media cache, 3 concurrent loads, 48 images / 48 MiB. Union/users queues alternate individual requests and continuously drain asynchronously, including regional stores and standalone product lists. There are no timed slices, no-progress discards or selected-store activation gate. A stalled image times out after 30 seconds, reports an error and releases its slot so later images still load; failed URLs can be retried. Duplicate URLs share an in-flight request and cached entries use LRU eviction.~~ *(out of date: 13.024)*
+- ~~[ProductQueuedImage.tsx](includes/uhub/src/components/ProductQueuedImage.tsx): product image display. Do not route product media or MemeBox media through the general queue indiscriminately.~~ *(out of date: 13.024)*
+
+~~Store thumbnail correction (2026-10-21): the previous scheduler could discard unfinished batches while their image promises remained unresolved, and paused queued thumbnails outside UnionSAM#20/the store browser. Testing01 used direct browser images, so it did not have these queue gates. Product requests now continue independently, without waiting for every image to finish before displaying successful thumbnails. Loading thumbnails reserve their space; failures are logged and show a clickable Retry instead of silently disappearing. Changing a product URL clears the previous thumbnail. The queue does not modify stored image URLs or migrate product records; missing/invalid server files still require repair.~~ *(out of date: 13.024)*
 
 Store icon controls (eye/search/cart, both in UnionSAM#20 and the mountain store browser) use transparent backgrounds, white SVGs/text, explicit sizing and transparent hover colors. Scoped rules prevent theme-inherited white squares. The Everything list uses a cart SVG instead of a plus and keeps its shuffled order stable across unrelated renders. Eye/search buttons still open product details; the full product-detail modal retains its orange labeled Add to Cart button.
 
 Mountain/Everything follow-up (2026-10-21): the quadrants modal received fetched products as `everythingProducts` but passed its unused, default-empty `allProducts` prop to Everything. This meant no product thumbnail components or requests were created there, even after the API had finished. Everything now renders directly from `everythingProducts`; the unused alias is removed. Opening mountain page 1 requests both main-store and Everything metadata. Metadata failures display an explicit error and Retry. The existing asynchronous thumbnail queue is unchanged by this wiring fix. The cart icon opens a saved purchase URL, or the existing SKU/cart link; products without either open details so visitors can choose their purchase/contact option. It no longer just logs a fake cart success or toggles a pretend in-cart state.
 
-Regression coverage is in [product-images.test.mjs](uhub-api/tests/product-images.test.mjs): 150-image queue drain, fairness/concurrency, failed/stalled requests, retries, deduplication, exact cache limits, URL changes, unmount cleanup and action styles, plus actual QuadrantsModal rendering with supplied Everything products, mountain-open loads, metadata errors/retry and purchase callbacks. The prior isolated image fixture proved the shared thumbnail component but did not test this parent-to-child data connection; do not treat that earlier check as verification of the mountain browser. Rebuilt assets must be deployed; no API/database migration is needed. Missing production media files are not repaired by frontend wiring.
+~~Regression coverage is in [product-images.test.mjs](uhub-api/tests/product-images.test.mjs): 150-image queue drain, fairness/concurrency, failed/stalled requests, retries, deduplication, exact cache limits, URL changes, unmount cleanup and action styles, plus actual QuadrantsModal rendering with supplied Everything products, mountain-open loads, metadata errors/retry and purchase callbacks. The prior isolated image fixture proved the shared thumbnail component but did not test this parent-to-child data connection; do not treat that earlier check as verification of the mountain browser. Rebuilt assets must be deployed; no API/database migration is needed. Missing production media files are not repaired by frontend wiring.~~ *(out of date: 13.024)*
 
 Follow-up verification: 22 targeted product/mobile tests passed. A real Edge fixture using the actual source-derived QuadrantsModal, actual Everything list, thumbnail queue and built CSS passed at 390px and 1200px. Clicking the mountain entry triggered metadata loading, an intentional metadata failure displayed Retry, and retry requested/displayed all 24 synthetic Everything images in under one second on localhost. Eye/search/cart computed styles were transparent with white SVGs, detail clicks worked, and cart icons replaced plus icons. Those localhost timings are not a production latency guarantee.
-- [carousel-rotation-queue.ts](includes/uhub/src/lib/carousel-rotation-queue.ts): `useQueuedImageSlot` registers a single-image placeholder at each former auto-changing carousel location (top-left, bottom-left, right, center, each cover, bottom promo). One browser scheduler chooses a different saved entry (cover's second entry for its first change, random afterward; the mobile cover, which also carries the bottom entries, goes in saved order instead), removes the current image from the DOM, requests the replacement through the existing cache path, and fills that same placeholder. It then waits five seconds before the next location. There is no slide track, multi-image rotation, or independent autoplay clock. Manual arrows still select an entry.
-- The scheduler retains each location's image URLs and requests the chosen image through the image cache. **Current implementation caveat:** it races that request against four seconds and selects the replacement even on timeout/failure; it does not guarantee a ready image or skip a slow image. The old image is removed first; the slot stays blank until `QueuedImage` has its replacement. These slots no longer use `keepPreviousWhileLoading`; keyed image elements also remove the old image on manual changes. Captions, links, saved collections, management tools, hover pauses and cache limits are preserved. Do not describe this as guaranteed network-free display or a proven fix for long-running lag.
-- Registration order determines the visit order; instance IDs distinguish multiple covers. Hover state is consulted on a visit. Obsolete per-carousel interval and next-slide options have been removed. The manually paged broadcast gallery is separate from these queue-controlled image locations.
+- ~~[carousel-rotation-queue.ts](includes/uhub/src/lib/carousel-rotation-queue.ts): `useQueuedImageSlot` registers a single-image placeholder at each former auto-changing carousel location (top-left, bottom-left, right, center, each cover, bottom promo). One browser scheduler chooses a different saved entry (cover's second entry for its first change, random afterward; the mobile cover, which also carries the bottom entries, goes in saved order instead), removes the current image from the DOM, requests the replacement through the existing cache path, and fills that same placeholder. It then waits five seconds before the next location. There is no slide track, multi-image rotation, or independent autoplay clock. Manual arrows still select an entry.~~ *(out of date: 13.024)*
+- ~~The scheduler retains each location's image URLs and requests the chosen image through the image cache. **Current implementation caveat:** it races that request against four seconds and selects the replacement even on timeout/failure; it does not guarantee a ready image or skip a slow image. The old image is removed first; the slot stays blank until `QueuedImage` has its replacement. These slots no longer use `keepPreviousWhileLoading`; keyed image elements also remove the old image on manual changes. Captions, links, saved collections, management tools, hover pauses and cache limits are preserved. Do not describe this as guaranteed network-free display or a proven fix for long-running lag.~~ *(out of date: 13.024)*
+- ~~Registration order determines the visit order; instance IDs distinguish multiple covers. Hover state is consulted on a visit. Obsolete per-carousel interval and next-slide options have been removed. The manually paged broadcast gallery is separate from these queue-controlled image locations.~~ *(out of date: 13.024)*
 - Carousel metadata is fetched on mount and relevant update events, not on every rotation. No carousel socket is currently implemented; chat Socket.IO is separate.
 - Startup all-store request fan-out stays disabled. MemeBox 1 mounts normally; the extra boxes mount on expansion.
 - UnionRadio uses the next scheduled time and a single timer, plus `uhub:episodes-changed` and focus refreshes. Retired WordPress video scheduling and old interval pollers must not be casually re-enabled.
 
-User testing found major lag improvements with caches and serialized rotations; occasional transition hitches remain. This is not a measured browser performance profile. Image fetching, decoding, React rendering and paint remain distinct possible costs. Change one performance variable at a time and test on slow connections.
+~~User testing found major lag improvements with caches and serialized rotations; occasional transition hitches remain. This is not a measured browser performance profile. Image fetching, decoding, React rendering and paint remain distinct possible costs. Change one performance variable at a time and test on slow connections.~~ *(out of date: 13.024)*
 
 ### Chat loading indicators
 
@@ -337,6 +378,51 @@ docker compose -f docker-compose.preview.yml stop
 ```
 
 Never use `down -v` unless explicitly intending to erase these local databases/uploads. Do not change production Compose or run migration commands to start this preview. Production takeover remains documented separately in [MIGRATION.md](MIGRATION.md).
+
+### Lag tracker (local preview only, Quest 39)
+
+The preview has a built-in lag tracker. Production never runs it: the production [Dockerfile](Dockerfile) and [docker-compose.yml](docker-compose.yml) don't include any of it.
+
+**Turn it on:** open **http://localhost:4002/?lagtrace=1**. In VS Code: Ctrl+Shift+P → "Simple Browser: Show" → paste that address. A cookie remembers the setting; **?lagtrace=0** turns it off. A small meter appears in the bottom-left corner (click it to shrink or expand). Its border is **green** when smooth, **yellow** for some lag and **red** for lagging. It shows:
+- frames per second;
+- freezes in the last 10 s (moments the page couldn't respond to clicks);
+- requests still waiting;
+- requests finished in the last 5 s;
+- memory in use;
+- JavaScript errors.
+
+**Read the data** (from the repository root, in a VS Code terminal):
+
+```powershell
+node local-preview/lag-watch.mjs            # live: prints each lag event as it happens (Ctrl+C stops)
+node local-preview/lag-watch.mjs --report   # ranked "lag culprits" summary of everything recorded
+node local-preview/lag-watch.mjs --report --last   # summary of the most recent page load only
+node local-preview/lag-watch.mjs --clear    # archive the current log and start a fresh measurement
+```
+
+**How to read the report:**
+
+| Report part | What it tells you |
+|---|---|
+| PAGE LOADS | One row per page load: when the first paint, uHub and MemeBox appeared, how many requests and MB, total freeze time, and whether it was a reload. |
+| WORST FREEZES | The longest moments the page couldn't respond, and which requests finished just before. A freeze usually means the browser was processing what had just arrived. |
+| MOST REPEATED REQUESTS | Request floods: the same kind of request fired many times. |
+| HEAVIEST DOWNLOADS / SLOWEST SINGLE REQUESTS | What costs the most data and time. |
+| SLOW API ROUTES / SLOW SQL QUERIES / API FREEZES | The server side: routes over 200 ms, queries over 20 ms, and moments the whole API was frozen. |
+
+**How it works:**
+
+| Part | File | Notes |
+|---|---|---|
+| Browser tracker and meter | [local-preview/lag-trace/lag-trace.js](local-preview/lag-trace/lag-trace.js) | Records freezes (long tasks), slow frames with the script that caused them and what started it (Chromium "long animation frames"), clicks, frame gaps, every request, waiting fetch/XHR, memory, key moments and errors. Posts them to `/api/dev/lag-trace` every 2 s. |
+| Loader | [local-preview/mu-plugins/uminion-lag-trace.php](local-preview/mu-plugins/uminion-lag-trace.php) | WordPress must-use plugin, copied only by [Dockerfile.preview](Dockerfile.preview). Adds the script at the top of `<head>` when `?lagtrace=1` or its cookie is set. |
+| Server tracker | [uhub-api/server/lag-trace.ts](uhub-api/server/lag-trace.ts) | Active only when `UMINION_LAGTRACE=1`, which only [docker-compose.preview.yml](docker-compose.preview.yml) sets. Records event-loop freezes, routes over 200 ms, SQLite queries over 20 ms, and the browser's reports. With the variable unset, it adds no route, timer or file, and the database logging stays exactly as before. |
+| Log file | `local-preview/lag-trace-logs/lag-trace.jsonl` | Bind-mounted from the preview's uHub API container onto the PC. Ignored by git. |
+| Reader | [local-preview/lag-watch.mjs](local-preview/lag-watch.mjs) | Live view and ranked report. No dependencies. |
+
+**Limits:**
+- The preview's database starts nearly empty, so data-heavy lag (MemeBox posts, many products) looks smaller here than in production.
+- VS Code's Simple Browser works, but desktop Chrome or Edge gives fuller DevTools if needed.
 
 ### Linux Docker build isolation and production retesting
 
@@ -474,11 +560,11 @@ Both banners invoke the same dispatcher as the numbered feature buttons, resolvi
 
 Validation: `npm.cmd run build` in the API and frontend, then `node --test tests/banner-actions.test.mjs tests/startup-api.test.mjs tests/mobile-dashboard.test.mjs tests/startup-refresh.test.mjs` in the API. These cover fresh/old-schema migration, custom-entry preservation, repeated startup/deletion, actual multipart save/reorder/unlink/auth checks, source-derived shared actions and editors, first cover selection followed by random rotation, the 160px top and 100px bottom rows, the mobile top-then-bottom sequential cover queue, mobile MemeBox replacement/random restore, and existing mobile/refresh behavior (27 tests). Whole-frontend type-checking still has documented unrelated legacy errors; the production Vite build is separate.
 
-[main.tsx](includes/uhub/src/main.tsx) schedules one full-page reload after 6000 ms on the first application load per tab session. A window-level guard prevents duplicate startup executions from scheduling multiple timers. The existing `uhub:first-load-refresh:v1` session marker is set to `scheduled` before scheduling and to `completed` before reloading; the callback checks its marker so it cannot reload twice. A document whose navigation type is already `reload` never schedules another timer, even if the session marker is missing. Existing session markers remain compatible and are not reset by an upgrade.
+**Out of date (13.013, 2026-12-12: the forced reload was removed in Quest 1):** ~~[main.tsx](includes/uhub/src/main.tsx) schedules one full-page reload after 6000 ms on the first application load per tab session. A window-level guard prevents duplicate startup executions from scheduling multiple timers. The existing `uhub:first-load-refresh:v1` session marker is set to `scheduled` before scheduling and to `completed` before reloading; the callback checks its marker so it cannot reload twice. A document whose navigation type is already `reload` never schedules another timer, even if the session marker is missing. Existing session markers remain compatible and are not reset by an upgrade.~~
 
-The timer does not wait for login or image loading. If session storage is unavailable at scheduling or completion, it logs an error and cancels the automatic refresh rather than risking a loop. No visible countdown is added. `node --test tests/startup-refresh.test.mjs tests/broadcast-carousel.test.mjs tests/mobile-dashboard.test.mjs` from `uhub-api` verifies exactly one 6000ms timer/reload, duplicate startup/callback handling, reload-navigation suppression, retained session markers, blocked storage and the simple fitted image viewer (21 tests).
+**Out of date (13.013, 2026-12-12: the forced reload was removed in Quest 1):** ~~The timer does not wait for login or image loading. If session storage is unavailable at scheduling or completion, it logs an error and cancels the automatic refresh rather than risking a loop. No visible countdown is added. `node --test tests/startup-refresh.test.mjs tests/broadcast-carousel.test.mjs tests/mobile-dashboard.test.mjs` from `uhub-api` verifies exactly one 6000ms timer/reload, duplicate startup/callback handling, reload-navigation suppression, retained session markers, blocked storage and the simple fitted image viewer (21 tests).~~
 
-Validation: all 21 checks passed, the scheduler and simplified image viewer passed targeted strict type-checks, and the rebuilt preview was tested in a fresh actual Edge session. Over 22 seconds there were exactly two main-frame navigations: the initial visit and one automatic reload. A subsequent manual reload with its session marker removed caused no extra automatic reload during the next 10 seconds.
+**Partly out of date (13.013):** the reload checks in this paragraph no longer apply because the reload was removed. Validation: all 21 checks passed, the scheduler and simplified image viewer passed targeted strict type-checks, and the rebuilt preview was tested in a fresh actual Edge session. Over 22 seconds there were exactly two main-frame navigations: the initial visit and one automatic reload. A subsequent manual reload with its session marker removed caused no extra automatic reload during the next 10 seconds.
 
 ### Admin Hub
 
@@ -693,6 +779,9 @@ Every entry records what changed, which files, how it was verified, and **how to
 
 ### 13.000 Open warnings (keep until fixed)
 
+> **#4 (found 2026-12-12, fixed in code in 13.021, live until Salem pushes):** the uHub API's `/data` address served more than the picture
+> folders. After the push, confirm that only pictures load under `/data/` (13.021 says how). Remove this warning once confirmed in production. Follow-up layers: Quest 51.
+
 > ⚠ **Read these before changing anything.** Each warning stays here until its quest is done. Then that quest's section 13 entry removes it.
 >
 > **1. Nothing in the code tells "preview" from "production" (fix: Quest 40).**
@@ -733,7 +822,7 @@ Every entry records what changed, which files, how it was verified, and **how to
 
 No API, database or Docker change. No migration.
 
-**Verification:** the rebuilt bundle no longer contains the disabled Log In button and does contain the login/signup modal openers. In the local preview (http://localhost:4002/), the served `uhub.js` is byte-identical to the build, and `POST /api/auth/login` with wrong credentials returns 401 as expected. 20 of 21 targeted tests passed (`mobile-dashboard`, `profile-editor`). `startup-api.test.mjs` could not start its fixture API locally because the local `uhub-api/node_modules` lacks `sanitize-html`, an environment gap unrelated to this frontend change. Check it in the local preview, then in production after merge.
+**Verification:** the rebuilt bundle no longer contains the disabled Log In button and does contain the login/signup modal openers. In the local preview (http://localhost:4002/), the served `uhub.js` is byte-identical to the build, and `POST /api/auth/login` with wrong credentials returns 401 as expected. 20 of 21 targeted tests passed (`mobile-dashboard`, `profile-editor`). `startup-api.test.mjs` could not start its fixture API locally because the local `uhub-api/node_modules` lacks `sanitize-html`, an environment gap unrelated to this frontend change. Checked in the local preview; Salem pushed it and confirmed Log In / Sign Up work in production on 2026-12-11.
 
 **How to undo:** revert this change's commit, or reapply the original disabling edit, which spans commits `b988c095` and `8a1facb9` (`git diff b988c095^ 8a1facb9 -- includes/uhub/src | git apply`), then rebuild `includes/uhub` and commit `dist/`.
 
@@ -797,6 +886,389 @@ No API, database or Docker change. No migration.
   - **Live bug:** with page001–page005 retired in nginx, every remaining `page001.uminion.com` link (UnionNews#14/UnionRadio#15 logos, default carousel cart links) now points to a retired address. Added to Quest 15.
 - **Other Quests updated:** 4 (nginx config location), 5 (nginx caching lives in `/etc/nginx/sites-available/uminion`), 20 (the recovery backup set as the template for automatic backups) and 36 (port 4002 reachable directly by IP).
 - Documentation only. Undo by deleting section 15, its table-of-contents line, warning #3, Quest 41 and the Quest notes marked "(section 15)".
+
+### 13.008 (2026-12-11): Quest 39 (part 1): preview-only lag tracker built
+
+**Why:** Salem wants to watch the lag live and bend it down. Every later lag fix gets measured with this tool. The guide is [Lag tracker (local preview only, Quest 39)](#lag-tracker-local-preview-only-quest-39).
+
+**What changed:**
+
+| File | Change |
+|---|---|
+| [uhub-api/server/lag-trace.ts](uhub-api/server/lag-trace.ts) (new) | Server tracker and the `/api/dev/lag-trace` endpoint. Does nothing unless `UMINION_LAGTRACE=1`. |
+| [uhub-api/server/index.ts](uhub-api/server/index.ts) | One import and one `installLagTrace(app)` call right after `express()`. |
+| [uhub-api/server/db.ts](uhub-api/server/db.ts), [meme-db.ts](uhub-api/server/meme-db.ts) | The Kysely `log` option goes through `kyselyLogOption()`. With the variable unset it returns exactly the previous values (`['query', 'error']` and none), so production logging is unchanged. |
+| [local-preview/lag-trace/lag-trace.js](local-preview/lag-trace/lag-trace.js) (new) | Browser tracker and on-screen meter. |
+| [local-preview/mu-plugins/uminion-lag-trace.php](local-preview/mu-plugins/uminion-lag-trace.php) (new) | Loads the tracker with `?lagtrace=1`. |
+| [local-preview/lag-watch.mjs](local-preview/lag-watch.mjs) (new) | Live reader and ranked report. |
+| [docker-compose.preview.yml](docker-compose.preview.yml), [Dockerfile.preview](Dockerfile.preview) | Preview-only switches, log bind mount, and copying the plugin and script. |
+| [.gitignore](.gitignore) | Ignores `local-preview/lag-trace-logs/`. |
+
+The production [Dockerfile](Dockerfile) and [docker-compose.yml](docker-compose.yml) are **unchanged**. No frontend bundle change and no database change. The tracked `uhub-api/dist/` was not rebuilt: both Docker images compile the API from source (`npm run build`), so it doesn't affect what ships.
+
+**Verification (local preview):**
+- `/api/dev/lag-trace/status` reports enabled.
+- Without `?lagtrace=1` the page contains no tracker. With it, the script is added and the cookie is set.
+- A 25-second hidden Edge test run produced 167 browser events plus server events, and the report printed correctly.
+- `tsc` builds inside the preview image. Local `tsc` shows only the known missing local packages (`sanitize-html`, `sharp`).
+
+**First smoke-test numbers** (headless Edge, near-empty preview data; not the official baseline, which comes from the live session with Salem):
+
+| | First visit (load #1) | After the forced reload (load #2) |
+|---|---|---|
+| First paint | 1.7 s | 0.5 s |
+| uHub shown | 2.2 s | 0.6 s |
+| MemeBox shown | 5.6 s | 3.6 s |
+| Requests / data | 63 / 4.4 MB | 73 / 2.9 MB |
+| Freezes | 3, worst 292 ms | none |
+| Peak requests waiting | 16 | 15 |
+
+- **The forced reload is visible:** the first visit is left after 8.5 s and reloaded (Quest 1).
+- **Images:** `defaultUminionUbadge.png` alone is 1.1 MB. (**Correction, 13.010:** the `/StoreProductsAndImagery` and `/includes` timings here were preview artifacts. Those folders didn't exist in the preview, so each "image" was a WordPress redirect plus error page.)
+- **API froze for up to 483 ms** right after startup.
+
+**How to undo:** delete the four new files and `local-preview/lag-trace-logs/`. Revert the small edits in `index.ts`, `db.ts`, `meme-db.ts`, `docker-compose.preview.yml`, `Dockerfile.preview` and `.gitignore`, then relaunch the preview.
+
+**Session 1 with Salem (about 4 minutes of clicking in VS Code's Simple Browser):**
+- 2 page loads; the second was the forced reload (Quest 1).
+- After the reload: 26 freezes totalling 2.8 s during interaction, with frames per second dropping as low as 7.
+- 45 Socket.IO long-poll requests. The uHub build forces `transports: ['polling']` in production, so chat never uses a live WebSocket and permanently ties up a browser request slot (new lag culprit).
+- 9 repeated loads of each MemeBox feed, and 32 store-product requests. (The 44 store "PNGs" were missing-file error pages in the preview; see 13.010.)
+- The API froze for up to 924 ms in the first 15 s after it started.
+
+The freezes couldn't yet be matched to their cause. So the tracker now also records **clicks** and **slow frames with the responsible script**, and the report shows both. The raw log is kept locally as `local-preview/lag-trace-logs/session-1-salem-2026-12-11.jsonl`.
+
+**Still to do for Quest 39:** a second short session with the upgraded tracker, then saving the ranked "lag culprits" baseline.
+
+### 13.010 (2026-12-11): Production data copy loaded into the LOCAL preview (development only, never committed)
+
+**Why:** with the preview's nearly empty database, the biggest lag sources didn't show up. Salem provided a production data copy **for development only**, with the rule that none of it may end up in git or affect production.
+
+**Where it went:** only into the preview's Docker volumes on Salem's PC. **Nothing was copied into the repository folder**, so `git status` shows none of it and a push can't include it. The source folder stays outside the repo (in Salem's Documents). All 10 SHA256 checksums were verified before loading.
+
+| Data | Loaded into (preview only) |
+|---|---|
+| `uhub-database.sqlite`, `memebox.sqlite` | volume `uminion-preview_preview_uhub_data` as `database.sqlite`, `memebox.sqlite` |
+| `uhub-media.tar.gz` (215 UnionNews#14 images) | same volume, `broadcast-images/` |
+| `pantry.sqlite` | volume `uminion-preview_preview_pantry_data` as `database.sqlite` |
+| Store imagery (93 files, 2.0 GB), `uploads` (52), `uploadsSecondary` (empty), `URTesting001` (75) | volume `uminion-preview_preview_wordpress_files`, at the same paths production mounts them |
+| `uminiondb.sql` (WordPress/WooCommerce MySQL) | **Not loaded.** The uHub front page doesn't use it, and loading it would replace the preview's WordPress setup (theme, plugins) for little lag value. |
+
+**Checked:** 81 MemeBox posts, 85 images, 3 comments, 214 UnionNews#14 records and 5,705 pantries, matching README sections 14–15. Also 22 users and 443 products.
+
+**Still missing in the preview:** the `/includes/*.png` images. They live only in the server's private folder (`/root/private-includes/includes`), which wasn't part of this copy.
+
+**Big first finding:** `GET /api/memes/posts/viral` returns **26.8 MB and takes about 10 s**, because old MemeBox images are stored as base64 text inside the database (Quests 2 and 8). `/user-submitted` returns 0.67 MB.
+
+**Before loading,** the preview's own test data was saved to volumes `uminion-preview-backup_uhub_data_before_proddata` and `uminion-preview-backup_pantry_data_before_proddata`.
+
+**How to remove it after the lag work (restore the preview's test data):**
+
+```powershell
+docker compose -f docker-compose.preview.yml stop uhub-api pantry-api wordpress
+docker run --rm -v uminion-preview-backup_uhub_data_before_proddata:/from:ro -v uminion-preview_preview_uhub_data:/to alpine sh -c "rm -rf /to/* && cp -a /from/. /to/"
+docker run --rm -v uminion-preview-backup_pantry_data_before_proddata:/from:ro -v uminion-preview_preview_pantry_data:/to alpine sh -c "rm -rf /to/* && cp -a /from/. /to/"
+docker run --rm -v uminion-preview_preview_wordpress_files:/w alpine rm -rf /w/StoreProductsAndImagery /w/uploads /w/uploadsSecondary /w/URTesting001
+docker compose -f docker-compose.preview.yml up -d --wait
+```
+
+Then delete the two backup volumes with `docker volume rm` (exact names only, never `prune`), and archive or delete `local-preview/lag-trace-logs/` (ignored by git).
+
+### 13.011 (2026-12-12): Quest 39 done: lag baseline with production data (session 2)
+
+**Session:** Salem used the preview with production data for about 16 minutes in VS Code's Simple Browser: logged in, uploaded an image to the MemeBox, posted in chat, and clicked through stores, UnionNews#14 and more. The raw log is kept locally as `local-preview/lag-trace-logs/session-2-salem-2026-12-12.jsonl` (ignored by git).
+
+**Headline numbers (page load #3):**
+
+| Measure | Value |
+|---|---|
+| First paint / uHub shown / MemeBox shown | 6.2 s / 6.8 s / 10.2 s |
+| Everything loaded | **489 s** |
+| Requests / data downloaded | 1,468 / **780 MB** |
+| Page freezes | 1,642, totalling **400 s**; worst **32 s** |
+| Frames per second | down to **1** |
+| Requests waiting at once | up to **91** |
+| API frozen (event loop) | worst **57.7 s**; 202 of 417 two-second windows had a freeze over 100 ms |
+
+**Ranked lag culprits:**
+
+| # | Culprit | Evidence | Fix (quest) |
+|---|---|---|---|
+| 1 | **Giant images in `/StoreProductsAndImagery`** | `TapestryVersion001.png` is **378 MB** and loaded 3 times. About 40 `UminionLogo…Classic.png` files are **~40 MB each**. 31 requests = **1.5 GB**. Decoding them caused most of the 168 s of "style/layout/paint" freezes. Used by the legacy front page (`initialImage…` carousels and the placard rotations in [front-page.php](wp-content/themes/astra-child/front-page.php)). | **Quest 44** (new) |
+| 2 | **All ~440 store product images load at once, 2–4 times each** | 923 `/api/uploads/*` requests (436 distinct files, mostly CSS backgrounds), averaging about 11 s each. | Quests 3, 10 |
+| 3 | **MemeBox** | `/api/memes/posts/viral` returns 26.8 MB and took up to **113 s** on the server. One image query per post (93 times, 25.6 s total). 103 comment requests averaging 18 s. One meme upload is a **68.7 MB** PNG. `POST /api/memes/posts` took 46 s. | Quests 2, 8, 9 |
+| 4 | **Legacy front-page timers** | One legacy `setInterval` caused a single **14.8 s** render (placard rotations swapping ~40 MB PNGs every 3–9 s). | Quests 14, 44 |
+| 5 | **Whole-hub redraws** | React's scheduler (`MessagePort.onmessage`) 42 s; hub click handler 28 s; store "Add to cart" timer code 16 s; animation-event handlers 3 s. | Quest 13 |
+| 6 | **API frozen while serving** | Huge JSON responses and synchronous SQLite reads of base64 images block the whole Node process. | Quests 7, 8 |
+| 7 | **Chat polling** | 223 Socket.IO polling requests. | Quest 42 |
+| 8 | **Forced reload** | Page load #3 was a reload. | Quest 1 |
+
+**Side effects seen:**
+- **Pantry didn't show.** The browser cancelled `/pantry-api/api/pantries` (AbortError) because the connection was jammed by the giant downloads. The endpoint itself is fine: 1.6 MB, 5,705 pantries, 0.7 s when tested alone.
+- The `/includes/*.png` images are still missing in the preview (13.010).
+
+**Tracker's own cost:** about 10 s of the 400 s (meter, frame counter, DOM count every 2 s). Small, but it can be trimmed. One 31 s freeze is attributed to the tracker's observer callback only because that callback ran in the same frame as an image decode.
+
+**Quest 39 is done:** the tracker works, production never loads it, and this baseline is the "before" measurement for every lag fix.
+
+### 13.012 (2026-12-12): Quest 44: small WebP web versions of the store images (batch L1)
+
+**Why:** culprit #1 in 13.011. The front page loaded print-resolution originals from `/StoreProductsAndImagery`: a 378 MB tapestry and about 40 logos of ~40 MB each, about 1.5 GB per visit.
+
+**What changed:**
+
+| File | Change |
+|---|---|
+| [scripts/make-web-pictures.cjs](scripts/make-web-pictures.cjs) (new) | Reusable converter: reads a folder of originals (never changes them) and writes `<name>.webp` (max 1600 px wide, quality 80) plus `originals.json` (web name → original URL). Re-runnable; skips images already converted. When two originals share a name (`A.png` and `A.JPG`), the `.png` keeps `A.webp` and the other becomes `A-jpg.webp`. |
+| [includesUserPictures/](includesUserPictures) (new, **committed to git**) | The web versions of all store images, plus `originals.json`. Served at `/includesUserPictures/…`. Kept outside `includes/` because production covers `/includes` with the private server folder. |
+| [Dockerfile](Dockerfile), [Dockerfile.preview](Dockerfile.preview) | One `COPY ./includesUserPictures …` line each, the same way the emojis ship. |
+| [front-page.php](wp-content/themes/astra-child/front-page.php) | All 90 `/StoreProductsAndImagery/*.png` references (48 images: banners, legacy carousels, the 20 placards and their rotation lists) now use `/includesUserPictures/*.webp`. The 12 `<img>` tags also carry `data-original="/StoreProductsAndImagery/…png"`, and the existing click-to-zoom shows **the real original** (`img.dataset.original`). That's Salem's rule: shown small, original on click. |
+| [MainUhubFeatureV001ForMyProfileModal.tsx](includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx) | The 3 UnionNews#14 extra images used dead `https://page001.uminion.com/StoreProductsAndImagery/*.png` links and now use `/includesUserPictures/*.webp` (also part of Quest 15). |
+| [init-data.cjs](uhub-api/scripts/init-data.cjs) | The 4 default carousel images use the web versions. A **one-time database update** (marker `web-pictures-v1`) changes saved `image_url` values in `UhubManagedCarouselItems` and `MainHubUpgradeV001ForBroadcasts` that still point at `/StoreProductsAndImagery/<name>.png` (including the `page001` host) to `/includesUserPictures/<name>.webp`. In the production copy that's 6 carousel rows and 1 broadcast row. Nothing is deleted. |
+| [includes/uhub/dist](includes/uhub/dist) | Rebuilt. |
+
+**Production:** nothing has to be done on the VPS. The web versions ship with the push, and the database update runs when the uHub API starts. **The originals stay untouched** in `/root/private-includes/StoreProductsAndImagery`, so click-to-original keeps working.
+
+**How to undo:**
+- Revert this change's commit.
+- If the database update already ran, set the rows back with `UPDATE UhubManagedCarouselItems SET image_url = REPLACE(REPLACE(image_url, '/includesUserPictures/', '/StoreProductsAndImagery/'), '.webp', '.png') WHERE image_url LIKE '/includesUserPictures/%';` (the same for `MainHubUpgradeV001ForBroadcasts`), and delete the `web-pictures-v1` row from `UhubCarouselDefaultsImported`.
+
+### 13.013 (2026-12-12): Quest 1: forced first-visit reload removed (batch L1)
+
+**Why:** `scheduleFirstLoadRefresh()` in [main.tsx](includes/uhub/src/main.tsx) reloaded the whole page 6 s after a tab's first visit, so every first visit downloaded everything twice. Both lag sessions recorded it (13.008, 13.011).
+
+**What changed:**
+- **[main.tsx](includes/uhub/src/main.tsx):** the function and its call were removed, with a comment left in their place explaining what was there.
+- **[uhub-api/tests/startup-refresh.test.mjs](uhub-api/tests/startup-refresh.test.mjs):** a new active test checks the reload stays gone. The original tests are **kept in the file, marked OUT OF DATE** and no longer running, per Salem's rule: mark it out of date, don't delete.
+- **README section 9** ("Saved image collections and startup refresh"): the two reload paragraphs are **struck through and labelled "Out of date"**.
+- `includes/uhub/dist` rebuilt (shared with 13.012).
+
+**Verification:** the new test passes. The rebuilt bundle no longer contains `first-load-refresh`.
+
+**Batch L1 measured result (13.012 + 13.013 together, local preview with production data, 2026-12-12):** checked by Claude with a
+scripted 2-minute session (`node local-preview/lag-autoclick.mjs 120`: hidden Edge, scrolls the page, clicks a zoomable banner,
+then clicks 22 uHub buttons). Before = 13.011 (Salem's 16-minute session).
+
+| Measure | Before (13.011) | After (L1) |
+|---|---|---|
+| Page loads | 3 (one was the forced reload) | **1** (no reload) |
+| Data downloaded | 780 MB | **43.8 MB** (26.2 MB of it is the MemeBox feed, Quest 2) |
+| Store pictures | 31 requests, about 1.5 GB | 14 requests, **1.8 MB** |
+| Worst page freeze | 32 s | **2.3 s** |
+| Everything loaded | 489 s | **10.3 s** |
+| Pantry list | cancelled (network jammed) | **loads** (1.6 MB) |
+| Click-to-original | n/a | Banner shows `/includesUserPictures/Banner001.webp`; clicking opens `/StoreProductsAndImagery/Banner001.png` |
+
+The served page has no `src="/StoreProductsAndImagery…"` left, the API log shows "Web pictures: 7 saved image link(s) moved", and the 93
+originals (2,021 MB) became 13.8 MB of web versions.
+
+**Still laggy (next batches):** the MemeBox viral feed (26.2 MB, 35.6 s on the server; Quests 2 + 8), 82 comment requests (Quest 2),
+uHub redraws (`MessagePort.onmessage` and the hub click handler, worst frames about 2–2.8 s; Quest 13), Socket.IO polling (29 polls; Quest 42),
+the per-post image query (32 times, 3.8 s; Quest 7), and the API event loop still freezing up to 7.2 s while serving the feed.
+
+**How to undo:** revert this change's commit (restores the function, the old tests and the README paragraphs), then rebuild `includes/uhub`.
+
+### 13.014 (2026-12-12): Lag session 3 (after batch L1): findings, Quests 46 and 47
+
+Documentation only. Salem used the preview (logged in, stores, UnionNews#14, chat, MemeBoxes 2–6, 10,000-button scroll) for about 7 minutes after batch L1.
+
+| Measure | 13.011 (before L1) | Session 3 (after L1) |
+|---|---|---|
+| Data downloaded | 780 MB | 312 MB, of which **236 MB is the MemeBox feed** (9 × 26.2 MB) |
+| Worst page freeze | 32 s | 4.6 s |
+| Page loads | 3 | 1 |
+| API worst freeze | 57.7 s | 29.8 s (while building the MemeBox feed) |
+
+**Findings:**
+- **MemeBox (Quests 2, 8, 7):** MemeBox 1 and MemeBoxes 2–6 each fetch the whole feed and then one `/comments` request per post: 9 feed downloads,
+  498 comment requests, and 191 per-post image queries (33.5 s) on the server. Until the feed arrives the MemeBox shows "No posts available".
+- **Store pictures in the preview (new Quest 47):** the production data copy didn't include the uHub `uploads/` folder, so all 440 product images 404 in
+  the preview ("Retry" boxes, empty squares in the Union Store column). Production has them. The 30 s image timeout can still show "Retry" in production
+  when the network is jammed (Quest 3).
+- **10,000-button scroll (new Quest 46):** every page scrolled past redraws the whole hub; 230–436 ms frames while scrolling.
+- Also seen: legacy placard ads re-downloaded 25 times (Quest 14), 60 chat polls (Quest 42), a 70 MB meme PNG (Quest 45).
+
+**Undo:** delete this entry, Quests 46 and 47, and the "Session 3" notes in the Quests file.
+
+### 13.015 (2026-12-12): Quest 50 part 1: pictures off the private server folder; tapestry retired; UnionRadio paused; Quests 48–50
+
+**Why:** Salem's go-ahead of 2026-12-12 (message 6). Production served `includes/WYSad001.png` at **59.7 MB** and `includes/Uminionad001.png` at
+**38.4 MB** (checked on uminion.com); the uHub's top carousel re-requested them (245 times across the lag sessions).
+
+**What changed:**
+
+| File | Change |
+|---|---|
+| [includesUserPictures/](includesUserPictures) | +34 small WebP copies of the `/includes` pictures (199 MB → 23.2 MB; the two ads are now 330 KB and 148 KB). The 12 UnionRadio GIFs became animated WebP (only a little smaller, but UnionRadio is paused). The retired tapestry's two WebP files were removed. |
+| [make-web-pictures.cjs](scripts/make-web-pictures.cjs) | Animated GIFs stay animated. |
+| [make-original-pictures.cjs](scripts/make-original-pictures.cjs) (new) | Fills the originals store (`DATA_DIRECTORY/originals/<folder>/`): PNG/GIF as lossless WebP with **every pixel compared to the original** (if anything differs, the original file is kept unchanged), JPG copied unchanged, retired names skipped, `catalog.json` written. |
+| [front-page.php](wp-content/themes/astra-child/front-page.php) | 42 `/includes/*.png|gif` links → `/includesUserPictures/*.webp`. Click-to-original now tries the originals store (catalog) first, then the old location (`data-original`), so it works before and after the store is filled. The tapestry placards show the T-shirt; the two tapestry buy buttons are hidden. A **UnionRadio pause switch** (`window.UNIONRADIO_PAUSED = true`, at the top of `<head>`) blocks the legacy upload forms/record buttons/upload endpoints, answers the schedule endpoints with empty lists, and stops legacy page audio/video from playing (media inside the uHub and MemeBox are not affected). |
+| [MainUhubFeatureV001ForMyProfileModal.tsx](includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx) | `UNION_RADIO_PAUSED = true`: the UnionRadio#15 view shows a "paused while we upgrade it" notice instead of the player. The tapestry extra image → T-shirt. |
+| [init-data.cjs](uhub-api/scripts/init-data.cjs) | Default carousel: T-shirt instead of the tapestry. One-time update `web-pictures-v2-includes-tapestry` (saved `/includes/*` links → WebP, tapestry → T-shirt). New table `UhubPictureOriginals`, filled from `originals/catalog.json` on every start. |
+| [index.ts](uhub-api/server/index.ts) | `/data/originals` served with 30-day browser caching. |
+| Quests file | Quests 48 (UnionRadio overhaul, paused), 49 (first security quest: `db.Conn.Ver01.php` stays in the private folder until then), 50 (this). |
+
+**To turn UnionRadio back on (Quest 48):** set `window.UNIONRADIO_PAUSED = false` in front-page.php and `UNION_RADIO_PAUSED = false` in the hub file, rebuild `includes/uhub`.
+
+**Salem's VPS step after pushing (fills the originals store from the private folder; reads it only, changes nothing there):**
+1. Check the names: `docker volume ls | grep uhub_data` (expect `uminionclassicv001_uhub_data`) and `docker images | grep uhub-api` (the built API image).
+2. From the repo checkout on the VPS, run once per folder (replace `<uhub-api image>` with the name from step 1):
+   ```
+   docker run --rm --name uminion-originals --cpus 1 -e NODE_PATH=/app/node_modules \
+     -v /root/private-includes/StoreProductsAndImagery:/src:ro -v uminionclassicv001_uhub_data:/app/data -v "$PWD/scripts:/scripts:ro" \
+     <uhub-api image> node /scripts/make-original-pictures.cjs /src /app/data StoreProductsAndImagery TapestryVersion001
+   docker run --rm --name uminion-originals --cpus 1 -e NODE_PATH=/app/node_modules \
+     -v /root/private-includes/includes:/src:ro -v uminionclassicv001_uhub_data:/app/data -v "$PWD/scripts:/scripts:ro" \
+     <uhub-api image> node /scripts/make-original-pictures.cjs /src /app/data includes
+   ```
+   (It only picks up picture files; the PHP files, `db.Conn.Ver01.php` included, are never read or copied.) **It takes hours** (each 40 MB logo is
+   converted and then checked pixel by pixel, about 3–4 minutes). `--cpus 1` keeps the live site responsive; run it at a quiet time. To stop it:
+   `docker stop uminion-originals` (re-running continues where it stopped). Run only one at a time. Until it finishes, clicks use the old location.
+3. `docker compose restart uhub-api` (imports the catalog), then click a banner and a placard on uminion.com: the zoom should load from `/data/originals/…`.
+4. Only after that, Salem may delete the pictures from `/root/private-includes` (`StoreProductsAndImagery/` and the `.png/.gif/.jpg` files in the private `includes/`). Keep the PHP files and `db.Conn.Ver01.php` (Quests 48, 49).
+
+**Pictures to refresh later ("update with a fresher look"):** none are required. Every original fits the store. The tapestry (20,450 px, too big for WebP) is retired.
+
+**Undo:** revert the commit (restores links, tapestry, UnionRadio). The originals store and the catalog table can stay (unused) or be deleted from the volume.
+
+### 13.016 (2026-12-12): Quests 2 + 8: MemeBox feed in small batches; pictures moved out of the database
+
+**Before (13.014):** each MemeBox downloaded 26.2 MB (all pictures as base64 text) in 35–96 s, then one comments request per post (498 in one visit).
+
+**What changed:**
+- **[init-data.cjs](uhub-api/scripts/init-data.cjs), one-time `meme-pictures-to-files-v1`:** writes a full backup to `DATA_DIRECTORY/backups/memebox.before-quest8-<time>.sqlite`,
+  then moves every base64 picture (posts and comments) into `uploads/memes/<uuid>.<ext>` and keeps only the address. Preview: **86 pictures moved**.
+- **[memes.ts](uhub-api/server/memes.ts):** `/viral` and `/user-submitted` return **10 posts** by default (max 20; `?exclude=` for the next batch), read with
+  one query each for pictures, authors, favourites and comment counts (was one per post). Pictures come as WebP (`images`) plus `original_images`.
+  Comment votes are read in one query. New comment pictures are saved as files. Deleting a post also deletes its WebP copies.
+- **[TheMemeBoxImplementation001.jsx](includes/uhub/src/features/profile/TheMemeBoxImplementation001.jsx):** loads one batch (only the user feed for user-submitted
+  MemeBoxes); comments load when the comments panel opens (the count shows until then); when every post was shown it fetches a different batch;
+  the zoom view and comment pictures open the originals. MemeBoxes 2–6 still load only when opened (they already did).
+- **Measured in the preview:** `/api/memes/posts/viral?limit=10` = **3.9 KB in 0.3 s** (was 26.2 MB, 35–96 s).
+
+**Undo:** revert the commit, then stop the API and copy the backup over `memebox.sqlite` (the moved picture files can stay).
+
+### 13.017 (2026-12-12): Quests 3 + 10 + 45: product photos load when needed, as small WebP copies
+
+- **[picture-assets.ts](uhub-api/server/picture-assets.ts) (new):** WebP copies for every uploaded picture (see "Uploads and pictures" in section 5), made after uploads and once for older uploads at start-up; uploads served with 7-day caching.
+- **[ProductQueuedImage.tsx](includes/uhub/src/components/ProductQueuedImage.tsx):** shows the WebP copy, starts loading only when the thumbnail is within 400 px of the screen, retries once by itself, gives up only after 90 s (was 30 s), and clicking opens the original.
+- **Hub:** the bulk preloads of every store product picture were removed; 5 product `<img>` tags and 2 background pictures use the WebP copy.
+- **Quest 47 is still open:** the uHub `uploads/` folder (440 product photos) wasn't among the folders received, so in the preview the product photos still 404. Production has them.
+
+**Undo:** revert the commit; the `uploads/pictureAssets/` folder can be deleted.
+
+### 13.018 (2026-12-12): Quest 46: scrolling the 10,000 buttons no longer redraws the whole hub
+
+The scroll position goes into a tiny store; only the 16-button grid (`CustomButtonGridHost`) redraws while scrolling, and the hub learns the page 200 ms after scrolling stops. Every button still uses the same click code.
+**Undo:** revert the commit.
+
+### 13.019 (2026-12-12): Quests 14 + 42: no repeat picture downloads; chat may use a live WebSocket
+
+- [apache-uhub-proxy.conf](apache-uhub-proxy.conf): `/includesUserPictures/`, `/EmojisForUminionWebsite/`, `/defaultUminionUassets/` get `Cache-Control: public, max-age=604800` (7 days), so placard and carousel rotations stop re-downloading. Both Dockerfiles enable Apache `headers`.
+- Chat (hub + chat modal): `transports: ['polling', 'websocket']`. It starts with polling and upgrades to a WebSocket when the server path allows, instead of polling forever. If nginx doesn't pass WebSocket upgrades, it simply stays on polling (Quest 42 follow-up).
+**Undo:** revert the commit.
+
+### 13.020 (2026-12-12): Quests 6 + 7 + 9: lighter server
+
+- **Quest 6:** the main database logs errors only (was every query).
+- **Quest 7:** both SQLite connections use WAL, `synchronous = NORMAL` and a 5 s busy wait; index `idx_messages_room_timestamp` for chat.
+- **Quest 9:** general uploads go to temporary files instead of memory (`useTempFiles`); every route already saves them with `file.mv()`.
+**Undo:** revert the commit (WAL files merge back automatically).
+
+### 13.021 (2026-12-12): `/data` serves only picture folders (security fix found during the lag work)
+
+While building the originals store, Claude found that `/data` served the whole uHub data folder. It now serves only `broadcast-images`, `profile-images`, `uploads` and `originals`; everything else under `/data` answers 404.
+**After the push, Salem checks:** a UnionNews#14 picture still loads, and `/data/` followed by anything that isn't one of those four folders answers 404. Then remove warning #4 in 13.000.
+**Undo:** revert the commit (not recommended).
+
+### 13.022 (2026-12-12): Quests file: Quest 47 moved to the stores part; new security Quest 51
+
+- **Quest 47** (bring in the uHub `uploads/` folder with the 440 store product photos) moved from Part 1 (lag) to Part 2, right after Quest 16 (WooCommerce), at Salem's request, so it isn't confused with the lag quests. It now carries a note on how to handle the pictures without bringing the lag back (README section 5 rules).
+- **New Quest 51** (Part 4, right after Quest 49): the follow-up to 13.021. Check after the push, decide on follow-up for members, and add the extra layers (web-server rule, separate database folder, backups outside served folders). Notes that a firewall can't solve this one.
+- Warning #4 in 13.000 now points to Quest 51.
+- **Undo:** move the Quest 47 block back before Quest 2 and delete the Quest 51 block. Docs only.
+
+### 13.023 (2026-12-12): Security part reordered; Quests 52, 53, 54 added (Salem)
+
+- **Quest 51** is now the **top of security**: confirm the `/data` fix after the push, then decide on downloads before the fix, changing the sign-in secret, password changes and telling members. Its extra layers moved into their own quests.
+- **New Quest 52:** recheck `/data` and find and close every other opening like it (served folders, public API answers, ports), plus a web-server rule refusing database and backup files.
+- **New Quest 53:** move the databases into their own never-served folder in the volume.
+- **Quest 49** now comes right after 51–53 (its "first security quest" line is struck through as out of date). **Quest 36 (firewall)** moved to the end of security.
+- **New Quest 54** (right before security): all logs in one place, kept 7 days then deleted automatically, turned into analytics; first alert is chat falling back from WebSocket to polling, logged only when it happens.
+- **Undo:** docs only; move the blocks back (51 after 49, 36 after 35) and delete 52, 53 and 54.
+
+### 13.024 (2026-12-12): Final lag batch: stores load all at once, skeletons, every pantry pin at once, no picture queues
+
+Salem's go-ahead (items A–J). Measured by Claude in the local preview with the production data copy (13.010), at Salem's 627 px window and on desktop.
+
+| Measure | Before (session 4, Salem clicking) | After (scripted session, same preview) |
+|---|---|---|
+| Freezes | 1105, 248 s in total, worst 777 ms | 11–12, about 1.45 s in total, worst 242–274 ms, every one right after a click |
+| Busy while idle | 95–100 % for about 4 min after the stores window | 0 ms in the idle windows |
+| Chat requests (Socket.IO) | 55 long-polls | 3 (it upgrades to a WebSocket: verified) |
+| Pantry list | 1.6 MB, fetched twice, 3 s wait, 50 pins every 3 s | 211 KB gzip, fetched once; first open 0.39 s, USA 0.20 s, Mexico 0.13 s, Canada 0.11 s, California 0.07 s |
+| uHub opens | 3 s countdown | 1.5 s countdown; uHub on screen 1.3–2.4 s, MemeBox 3.0–4.1 s |
+
+The two sessions aren't identical (one was Salem's clicking, the other a script), but both exercise the stores, pantry and idle time. Desktop, 40 random hub clicks: worst 281 ms (mostly "View product details").
+
+- **Stores (A, H):** picture queues removed (README section 7). Store pages load every product at once, show skeletons while loading, and retry failed photos by themselves. All 31 store product lists load in the background 0.4 s after the store window opens; the next and previous pages' pictures preload. The Everything list no longer reshuffles 433 products on every redraw.
+- **Skeletons (C):** [ProductSkeletons.tsx](includes/uhub/src/components/ProductSkeletons.tsx) (new) in the store pages, the right-hand store column and the Everything list; skeletons in World Feed and the MemeBox instead of "loading" text. "No products available" became "No products yet", shown only when a store really has none.
+- **Pantry (B):** no 3 s wait, list fetched once and shared, gzip in [apache-pantry-proxy.conf](apache-pantry-proxy.conf), the 50-every-3-s reveal removed, pins drawn on one canvas so the whole USA appears at once. Pin clicks behave as before (no new popups).
+- **Countdown (D):** [App.tsx](includes/uhub/src/App.tsx) counts 3-2-1 every 0.5 s (1.5 s in total).
+- **Chat (E):** the `upgrade: false` line that kept production on polling is struck out in both chat files; checked in the preview (3 requests). **Production still needs the nginx WebSocket headers** (Quest 42).
+- **Carousels (H):** the shared rotation timer and `flushSync` are gone; each carousel has its own timer and switches with `startTransition`. The bottom promo carousel is its own component.
+- **Pictures:** carousel, cover, store badge and banner pictures use their WebP copies (`pictureAsset()`), original on click. New WebP files in [includes/uhub/public](includes/uhub/public): `UminionAnchor.webp` (521 → 64 KB), `defaultUminionUbadge.webp` (1083 → 21 KB), 13 emojis (41–393 KB → 4–12 KB each). `pictureAsset()` also maps `/data/uploads/...` (frontend and server). [front-page.php](wp-content/themes/astra-child/front-page.php): `loading="lazy" decoding="async"` on 47 legacy `<img>` tags.
+- **Tests:** [product-images.test.mjs](uhub-api/tests/product-images.test.mjs) skips the 5 queue tests (struck out as out of date); [banner-actions.test.mjs](uhub-api/tests/banner-actions.test.mjs) checks the new carousel timers and that `flushSync` is gone; small stub fixes in `mobile-dashboard`, `meme-database` and `meme-media` tests (left over from 13.016). Passing: product-images 4 (5 skipped), banner-actions 14, mobile-dashboard 14, broadcast-carousel 8, photo-library-lifecycle 1, meme-media 5, meme-database 6 (in a container). Failing for environment reasons only: `startup-api` (local `sanitize-html` missing), `user-photos` and `testing01-migration` (local `sharp` / container `ffmpeg-static` missing).
+- **Slow pictures to replace in production (G, over 0.33 s in session 4):** listed in Quest 5's "Slow pictures" note.
+- **Still open (not counted done):** the first page-layout frame of the WordPress page (774 ms); "View product details" clicks up to about 0.28 s (Quest 13); one 1.3 MB bundle (Quest 12); product photos can't be measured until Quest 47; API compression for the rest of the API (new security Quest 55).
+
+**Undo:** revert the commit. Delete the new `.webp` files in `includes/uhub/public` and `includes/uhub/dist` (`UminionAnchor.webp`, `defaultUminionUassets/defaultUminionUbadge.webp`, `EmojisForUminionWebsite/*.webp`) and `ProductSkeletons.tsx`. Rebuild `dist/`.
+
+### 13.025 (2026-12-12): Standalone pantry bundle rebuilt; Optional Extras part (Quests 56–58); emoji cache reminder
+
+- `includes/pantry-finder/dist/pantry-finder.js` rebuilt, so the standalone pantry page (shipped by the Dockerfile) carries the 13.024 pantry changes too. The uHub bundle (`includes/uhub/dist`) was already rebuilt in 13.024.
+- Quests file: new **Part 5: Optional Extras** after security (the very last quest became Part 6): Quest 56 (decide whether to replace `sanitize-html`, `sharp`, `ffmpeg-static` for a matching developer/production setup), Quest 57 (read up on development environments for contributors), and under **Efficiency Upgrades** Quest 58 (replace the slow pictures). Quest 5 got an emoji cache reminder.
+- **Undo:** `git checkout` the old `pantry-finder.js`; delete Part 5 and the emoji note from the Quests file. Docs otherwise.
+
+### 13.026 (2026-12-12): Lag session 5 (Salem clicking) and the fixes it led to
+
+**Session 5** (Salem, 627 px, about 3.8 min, production data copy): first paint 1.4 s, uHub 1.6 s, MemeBox 3.3 s; 225 small freezes, 19.5 s in total.
+Where the time went:
+- **Opening the stores window: 654 ms**, then "Previous"/"Next" 557 ms and 303 ms, and the page stayed about 10 % busy while the window was open, even without clicks. Causes: each of the 31 background store loads made 3–4 separate state updates (about 120 hub redraws), and the Everything list drew all 433 tiles at once.
+- **Fast repeated clicks** ("Next Post" about 20 times, "›" about 25 times): about 70 ms per click, expected work for each click.
+- **525 ms and 277 ms:** the window crossed 767 px wide, which switches uHub between its mobile and desktop layouts (resizing or zooming; rare for visitors).
+- "Custom 5" 351 ms (Quest 13). Pantry: Find a Pantry 221 ms, USA 201 ms, Canada/Mexico 114–132 ms, states under 100 ms.
+- 1,006 product-picture requests that fail only in the preview (photos missing, Quest 47); slow pictures otherwise as in Quest 58.
+
+**Fixes:**
+- Main hub: `prefetchAllStoreProducts()` loads all 31 store lists together and stores them in one update (in a transition); a store that fails falls back to the normal loader with its Retry message.
+- Store page buttons (4) change pages with `startTransition`, so a click never waits for the whole page to draw.
+- [EverythingProductsList.tsx](includes/uhub/src/features/profile/EverythingProductsList.tsx): first 40 tiles at once, the rest in steps of 60 in the background. The test now expects 40 on the first draw (old 80 struck out as out of date).
+
+**After** (Claude's scripted session, same preview, run twice): stores window opens in **79–109 ms** (was 654), nothing slow while it stays open; whole session **9–11 freezes, 1.1–1.3 s in total, worst 0.20–0.25 s** (the Find a Pantry click). First paint 2.3 s on the confirming run (5.5 s on the first run, straight after the container restart).
+Tests: product-images 4 pass (5 skipped), banner-actions 14, mobile-dashboard 14, broadcast-carousel 8. `dist/` rebuilt.
+
+**Undo:** revert the commit and rebuild `dist/`.
+
+### 13.009 (2026-12-11): Quest 4 done: uminion.com is served by the VPS
+
+Read-only checks from the developer's PC (DNS lookups and response headers; nothing was changed):
+
+| Check | Result |
+|---|---|
+| `uminion.com`, `www.uminion.com` DNS | Both resolve to **72.61.7.100**, the VPS (README section 15). Nameservers are Hostinger's (`dns-parking.com`). |
+| Who answers | `Server: nginx/1.24.0 (Ubuntu)`; the API answers with `X-Powered-By: Express`. **No LiteSpeed headers** anywhere. |
+| Redirect | `https://uminion.com/` returns **301 → `https://www.uminion.com/`**. |
+| `uhub.js` | Served by the VPS, 1,302,412 bytes, the same as the committed bundle. It has an ETag but **no `Cache-Control`** (Quest 5). |
+| Front page | Sets `PHPSESSID` on every visit, with `Cache-Control: no-store` (Quest 11: full-page caching is blocked today). |
+| `page001.uminion.com` | Resolves to **different Hostinger servers** (92.112.198.156, 77.37.76.23, and IPv6 `2a02:4780:…`), most likely the Business Web Hosting plan. **Its SSL certificate has expired**, so every page001 link fails in browsers (Quest 15). |
+
+**Conclusion:**
+- The live site, the uHub API and WooCommerce all run on the VPS stack `uminionclassicv001`.
+- The Business Web Hosting plan's LiteSpeed and Hostinger CDN settings **don't affect uminion.com**. That plan appears to serve only the old `page001` subdomain.
+- Quest 11 is mostly moot for the live site. VPS-side caching (Quest 5) is what matters.
+
+Documentation only. Undo by deleting this entry and the Quest notes marked "(13.009)".
 
 ---
 

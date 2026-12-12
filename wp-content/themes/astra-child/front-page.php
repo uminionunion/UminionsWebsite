@@ -81,6 +81,58 @@ if(isset($_POST["submit2"])) { // Check if the login form was submitted.
     <html lang="en">
     <head>
         <meta charset="UTF-8">
+        <script>
+        // ===== UnionRadio PAUSED (Quest 50, 2026-12-12; to be reopened in Quest 48) =====
+        // Salem: UnionRadio "is not ready for prime time"; it must not upload, play or cause lag until Quest 48.
+        // TO TURN UNIONRADIO BACK ON: set UNIONRADIO_PAUSED to false (here, and UNION_RADIO_PAUSED in the uHub
+        // MainUhubFeatureV001ForMyProfileModal.tsx), rebuild includes/uhub, and test.
+        window.UNIONRADIO_PAUSED = true;
+        (function () {
+            if (!window.UNIONRADIO_PAUSED) return;
+            var note = 'UnionRadio is paused while we upgrade it. Uploads and playback are turned off for now.';
+            // 1. Uploads and recording: the legacy forms, record buttons and upload endpoints do nothing.
+            var uploadEndpoint = /includes\/(submitMp3|uploadRecordedAudio|videosubmit|VideoSubmit)\.php/i;
+            var scheduleEndpoint = /includes\/(getScheduledVideos|getUpcomingVideos|getScheduledMp3s|AudioScheduledTimeBackUp|checkAudioPlayed|updateAudio\w*|updateVideo\w*|updateSkippedAudio|fetchFiles)\.php/i;
+            var realFetch = window.fetch.bind(window);
+            window.fetch = function (input, init) {
+                var url = typeof input === 'string' ? input : (input && input.url) || '';
+                if (uploadEndpoint.test(url)) {
+                    return Promise.resolve(new Response(JSON.stringify({ status: 'error', message: note }), { status: 503, headers: { 'Content-Type': 'application/json' } }));
+                }
+                if (scheduleEndpoint.test(url)) {
+                    return Promise.resolve(new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } }));
+                }
+                return realFetch(input, init);
+            };
+            var realOpen = XMLHttpRequest.prototype.open;
+            XMLHttpRequest.prototype.open = function (method, url) {
+                if (uploadEndpoint.test(String(url)) || scheduleEndpoint.test(String(url))) { this.__unionRadioPaused = true; }
+                return realOpen.apply(this, arguments);
+            };
+            var realSend = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.send = function () {
+                if (this.__unionRadioPaused) return;
+                return realSend.apply(this, arguments);
+            };
+            document.addEventListener('submit', function (event) {
+                var form = event.target;
+                if (form && (form.id === 'mp3Form' || form.id === 'videoForm')) {
+                    event.preventDefault(); event.stopImmediatePropagation(); alert(note);
+                }
+            }, true);
+            document.addEventListener('click', function (event) {
+                var target = event.target && event.target.closest && event.target.closest('#recordButton, #recordButton02, #mp3Form button, #mp3Form input[type="submit"], #videoForm button, #videoForm input[type="submit"]');
+                if (target) { event.preventDefault(); event.stopImmediatePropagation(); alert(note); }
+            }, true);
+            // 2. Playback: legacy page audio/video (UnionRadio) won't start. Media inside the uHub and the MemeBox is not affected.
+            var realPlay = HTMLMediaElement.prototype.play;
+            HTMLMediaElement.prototype.play = function () {
+                var inReactApp = this.closest && this.closest('#emojiLineForGitHubQuest34onFrontPage001, #TheReactMemeImplementationConnection001, #root');
+                if (!inReactApp && this.id !== 'preview') { return Promise.resolve(); }
+                return realPlay.apply(this, arguments);
+            };
+        })();
+        </script>
          <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
         <title>Uminion Radio</title>
 
@@ -2050,7 +2102,7 @@ button {
   display: inline-block;
   width: 65px;              /* fixed size so images fit nicely */
   height: 40px;
-  background: url("/includes/PotentialShareLogo008.01WITHsignature.png") center/cover no-repeat;
+  background: url("/includesUserPictures/PotentialShareLogo008.01WITHsignature.webp") center/cover no-repeat;
   border: none;
   cursor: pointer;
   position: relative;
@@ -2309,7 +2361,7 @@ button {
                             <div class="MainStoreContainer00002 MainStoreContainer00100002">
                                 <!-- Top part of the first placard -->
                                 <div class="TopStoreContainer00002 TopStoreContainer001A00002">
-                                    <img src="/includes/Uminionad001.png" alt="Image 1" style="width: 100%; height: 100%; object-fit: cover;">
+                                    <img loading="lazy" decoding="async" src="/includesUserPictures/Uminionad001.webp" alt="Image 1" style="width: 100%; height: 100%; object-fit: cover;">
                                 </div>
                                 <!-- Bottom part of the first placard -->
                                 <div class="BottomStoreContainer00002 BottomStoreContainer001B00002">
@@ -2335,7 +2387,7 @@ button {
                             <div class="MainStoreContainer00002 MainStoreContainer00200002">
                                 <!-- Top part of the second placard -->
                                 <div class="TopStoreContainer00002 TopStoreContainer002A00002">
-                                    <img src="/includes/WYSad001.png" alt="Image 2" style="width: 100%; height: 100%; object-fit: cover;">
+                                    <img loading="lazy" decoding="async" src="/includesUserPictures/WYSad001.webp" alt="Image 2" style="width: 100%; height: 100%; object-fit: cover;">
                                 </div>
                                 <!-- Bottom part of the second placard -->
                                 <div class="BottomStoreContainer00002 BottomStoreContainer002B00002">
@@ -2359,7 +2411,7 @@ button {
                             <div class="MainStoreContainer00002 MainStoreContainer00300002">
                                 <!-- Top part of the third placard -->
                                 <div class="TopStoreContainer00002 TopStoreContainer003A00002">
-                                    <img src="/includes/Uminionad001.png" alt="Image 3" style="width: 100%; height: 100%; object-fit: cover;">
+                                    <img loading="lazy" decoding="async" src="/includesUserPictures/Uminionad001.webp" alt="Image 3" style="width: 100%; height: 100%; object-fit: cover;">
                                 </div>
                                 <!-- Bottom part of the third placard -->
                                 <div class="BottomStoreContainer00002 BottomStoreContainer003B00002">
@@ -2385,7 +2437,7 @@ button {
                             <div class="MainStoreContainer00002 MainStoreContainer00400002">
                                 <!-- Top part of the fourth placard -->
                                 <div class="TopStoreContainer00002 TopStoreContainer004A00002">
-                                    <img src="/includes/WYSad001.png" alt="Image 4" style="width: 100%; height: 100%; object-fit: cover;">
+                                    <img loading="lazy" decoding="async" src="/includesUserPictures/WYSad001.webp" alt="Image 4" style="width: 100%; height: 100%; object-fit: cover;">
                                 </div>
                                 <!-- Bottom part of the fourth placard -->
                                 <div class="BottomStoreContainer00002 BottomStoreContainer004B00002">
@@ -2461,7 +2513,7 @@ button {
 
                 <!-- Image that acts as a record button -->
                 <div class="header-left-bottom-container" id="headerLeftBottomContainer">
-                    <img id="recordButton" class="exclude-zoom" src="/includes/UnionRadioLogoVersion003ForUnionRadioWebsite.png" alt="Union Radio Version 001" style="max-width: 200px; max-height: 200px; background-position: center;">
+                    <img loading="lazy" decoding="async" id="recordButton" class="exclude-zoom" src="/includesUserPictures/UnionRadioLogoVersion003ForUnionRadioWebsite.webp" alt="Union Radio Version 001" style="max-width: 200px; max-height: 200px; background-position: center;">
                 </div>
 
                 <!-- Section remaining below the image -->
@@ -2538,7 +2590,7 @@ button {
 
     <div class="containerForBannersABOVEandBELOWThe3BillboardPlacardThang" style="display: flex; flex-direction: column;">            
         <div class="innerDivAbovePlacard" style="position: absolute; top: -150px !important; left: 50%; transform: translateX(-50%);">
-            <img src="/StoreProductsAndImagery/Banner001.png" id="BannerAtTopOfPage" alt="Banner Image" style="max-height: 190px;">
+            <img loading="lazy" decoding="async" src="/includesUserPictures/Banner001.webp" data-original="/StoreProductsAndImagery/Banner001.png" id="BannerAtTopOfPage" alt="Banner Image" style="max-height: 190px;">
         </div>
 
             
@@ -2554,8 +2606,8 @@ button {
                 <div class="placard0000002">
                         <div class="MainStoreContainer0000002 MainStoreContainer0010000002" style="width: 100%; position: absolute; transform: rotateY(0deg) translateZ(150px);">
                             <div class="TopStoreContainer0000002 TopStoreContainer001A0000002" style="width: 100%; height: 100%;">
-                                <img id="initialImage0000002" src="/StoreProductsAndImagery/UkraineLogo001.png" alt="Image 1" style="width: 100%; height: 100%; object-fit: cover;">
-                                <img id="singleImage0000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="initialImage0000002" src="/includesUserPictures/UkraineLogo001.webp" data-original="/StoreProductsAndImagery/UkraineLogo001.png" alt="Image 1" style="width: 100%; height: 100%; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="singleImage0000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
                             </div>
                             <div class="BottomStoreContainer0000002 BottomStoreContainer001B0000002" style="position: absolute; right: -9px !important; bottom: 85px !important; height: 18% !important; display: grid; grid-template-rows: 1fr 0px !important; grid-template-columns: repeat(4, 1fr); gap: 0 !important; row-gap: 5px !important;">
                                 <!-- Row 1 -->
@@ -2616,8 +2668,8 @@ button {
                     <div class="placard0000002">
                         <div class="MainStoreContainer0000002 MainStoreContainer0020000002" style="width: 100%; position: absolute; transform: rotateY(0deg) translateZ(150px);">
                             <div class="TopStoreContainer0000002 TopStoreContainer002A0000002" style="width: 100%; height: 100%;">
-                                <img id="initialImage0000002" src="/StoreProductsAndImagery/TapestryVersion001.png" class="exclude-zoom" alt="Image 2" style="width: 100%; height: 100%; object-fit: cover;">
-                                <img id="singleImage0000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
+                                <!-- Quest 50 (2026-12-12): the tapestry is retired; the T-shirt shows in its place. --><img loading="lazy" decoding="async" id="initialImage0000002" src="/includesUserPictures/Tshirtbatchversion001.webp" data-original="/StoreProductsAndImagery/Tshirtbatchversion001.png" alt="Image 2" style="width: 100%; height: 100%; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="singleImage0000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
                             </div>
                             <div class="BottomStoreContainer0000002 BottomStoreContainer002B0000002" style="position: absolute; right: -9px !important; bottom: 85px !important; height: 18% !important; display: grid; grid-template-rows: 1fr 0px !important; grid-template-columns: repeat(4, 1fr); gap: 0 !important; row-gap: 5px !important;">
                                 <!-- Row 1 -->
@@ -2642,7 +2694,7 @@ button {
                                 </div>
                                 -->
                                 <div class="RightBottomStoreContainer0000002 RightBottomStoreContainer0020000002" style="grid-row: 2; grid-column: 3; flex: 0 0 9%; display: flex; transform: scale(0.8) !important; margin-left: 75px !important; position: relative; top: 65px;">
-                                    <button id="UStoreButton005.001AAAAA" data-sku="UStoreButton005.001AAAAA"  style="display: flex; align-items: center; justify-content: center; width: 100%; min-height: 45px; min-width: 205px; padding: 0.5em; box-sizing: border-box; transform: scale(0.70) !important; background-color: #007BFF !important; color: white !important; border-radius: 5px;">
+                                    <!-- Quest 50 (2026-12-12): tapestry retired, its buy button is hidden. --><button id="UStoreButton005.001AAAAA" data-sku="UStoreButton005.001AAAAA" hidden style="display: none; align-items: center; justify-content: center; width: 100%; min-height: 45px; min-width: 205px; padding: 0.5em; box-sizing: border-box; transform: scale(0.70) !important; background-color: #007BFF !important; color: white !important; border-radius: 5px;">
                                         +$1,499.95 BYO Tapestry &#128722;
                                     </button>
                                 </div>
@@ -2683,8 +2735,8 @@ button {
                     <div class="placard0000002">
                         <div class="MainStoreContainer0000002 MainStoreContainer0030000002" style="width: 100%; position: absolute; transform: rotateY(0deg) translateZ(150px);">
                             <div class="TopStoreContainer0000002 TopStoreContainer003A0000002" style="width: 100%; height: 100%;">
-                                <img id="initialImage0000002" src="/StoreProductsAndImagery/UminionUversion001.png" alt="Image 3" style="width: 100%; height: 100%; object-fit: cover;">
-                                <img id="singleImage0000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="initialImage0000002" src="/includesUserPictures/UminionUversion001.webp" data-original="/StoreProductsAndImagery/UminionUversion001.png" alt="Image 3" style="width: 100%; height: 100%; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="singleImage0000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
                             </div>
                             <div class="BottomStoreContainer0000002 BottomStoreContainer003B0000002" style="position: absolute; right: -9px !important; bottom: 85px !important; height: 18% !important; display: grid; grid-template-rows: 1fr 0px !important; grid-template-columns: repeat(4, 1fr); gap: 0 !important; row-gap: 5px !important;">
                                 <!-- Row 1 -->
@@ -2753,8 +2805,8 @@ button {
                     <div class="placard0000002">
                         <div class="MainStoreContainer0000002 MainStoreContainer0040000002" style="width: 100%; position: absolute; transform: rotateY(0deg) translateZ(150px);">
                             <div class="TopStoreContainer0000002 TopStoreContainer004A0000002" style="width: 100%; height: 100%;">
-                                <img id="initialImage0040000002" src="/StoreProductsAndImagery/tshirtsversion002.png" alt="Image 4" style="width: 100%; height: 100%; object-fit: cover;">
-                                <img id="singleImage0040000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="initialImage0040000002" src="/includesUserPictures/tshirtsversion002.webp" data-original="/StoreProductsAndImagery/tshirtsversion002.png" alt="Image 4" style="width: 100%; height: 100%; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="singleImage0040000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
                             </div>
                             <div class="BottomStoreContainer0000002 BottomStoreContainer004B0000002" style="position: absolute; right: -9px !important; bottom: 85px !important; height: 18% !important; display: grid; grid-template-rows: 1fr 0px !important; grid-template-columns: repeat(4, 1fr); gap: 0 !important; row-gap: 5px !important;">
                                 <!-- Row 1 -->
@@ -2884,8 +2936,8 @@ button {
                     <div class="placard0000002">
                         <div class="MainStoreContainer0000002 MainStoreContainer0050000002" style="width: 100%; position: absolute; transform: rotateY(0deg) translateZ(150px);">
                             <div class="TopStoreContainer0000002 TopStoreContainer005A0000002" style="width: 100%; height: 100%;">
-                                <img id="initialImage0050000002" src="/StoreProductsAndImagery/UminionCardVersion001.png" alt="Image 5" style="width: 100%; height: 100%; object-fit: cover;">
-                                <img id="singleImage0050000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="initialImage0050000002" src="/includesUserPictures/UminionCardVersion001.webp" data-original="/StoreProductsAndImagery/UminionCardVersion001.png" alt="Image 5" style="width: 100%; height: 100%; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="singleImage0050000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
                             </div>
                             <div class="BottomStoreContainer0000002 BottomStoreContainer005B0000002" style="position: absolute; right: -9px !important; bottom: 85px !important; height: 18% !important; display: grid; grid-template-rows: 1fr 0px !important; grid-template-columns: repeat(4, 1fr); gap: 0 !important; row-gap: 5px !important;">
                                 <!-- Row 1 -->
@@ -2951,8 +3003,8 @@ button {
                     <div class="placard0000002">
                         <div class="MainStoreContainer0000002 MainStoreContainer0060000002" style="width: 100%; position: absolute; transform: rotateY(0deg) translateZ(150px);">
                             <div class="TopStoreContainer0000002 TopStoreContainer006A0000002" style="width: 100%; height: 100%;">
-                                <img id="initialImage0060000002" src="/StoreProductsAndImagery/Tshirtbatchversion001.png" alt="Image 6" style="width: 100%; height: 100%; object-fit: cover;">
-                                <img id="singleImage0060000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="initialImage0060000002" src="/includesUserPictures/Tshirtbatchversion001.webp" data-original="/StoreProductsAndImagery/Tshirtbatchversion001.png" alt="Image 6" style="width: 100%; height: 100%; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="singleImage0060000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
                             </div>
                             <div class="BottomStoreContainer0000002 BottomStoreContainer006B0000002" style="position: absolute; right: -9px !important; bottom: 85px !important; height: 18% !important; display: grid; grid-template-rows: 1fr 0px !important; grid-template-columns: repeat(4, 1fr); gap: 0 !important; row-gap: 5px !important;">
                                 <!-- Row 1 -->
@@ -3011,8 +3063,8 @@ button {
                     <div class="placard0000002">
                         <div class="MainStoreContainer0000002 MainStoreContainer0070000002" style="width: 100%; position: absolute; transform: rotateY(0deg) translateZ(150px);">
                             <div class="TopStoreContainer0000002 TopStoreContainer007A0000002" style="width: 100%; height: 100%;">
-                                <img id="initialImage0070000002" src="/StoreProductsAndImagery/TapestryVersion001.png" class="exclude-zoom" alt="Image 7" style="width: 100%; height: 100%; object-fit: cover;">
-                                <img id="singleImage0070000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
+                                <!-- Quest 50 (2026-12-12): the tapestry is retired; the T-shirt shows in its place. --><img loading="lazy" decoding="async" id="initialImage0070000002" src="/includesUserPictures/Tshirtbatchversion001.webp" data-original="/StoreProductsAndImagery/Tshirtbatchversion001.png" alt="Image 7" style="width: 100%; height: 100%; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="singleImage0070000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
                             </div>
                             <div class="BottomStoreContainer0000002 BottomStoreContainer007B0000002" style="position: absolute; right: -9px !important; bottom: 85px !important; height: 18% !important; display: grid; grid-template-rows: 1fr 0px !important; grid-template-columns: repeat(4, 1fr); gap: 0 !important; row-gap: 5px !important;">
                                 <!-- Row 1 -->
@@ -3037,7 +3089,7 @@ button {
                                 </div>
                                 -->
                                 <div class="RightBottomStoreContainer0000002 RightBottomStoreContainer0070000002" style="grid-row: 2; grid-column: 3; flex: 0 0 9%; display: flex; transform: scale(0.8) !important; margin-left: 75px !important; position: relative; top: 65px;">
-                                    <button id="UStoreButton005.002AAAAA" data-sku="UStoreButton005.002AAAAA"  style="display: flex; align-items: center; justify-content: center; width: 100%; min-height: 45px; min-width: 205px; padding: 0.5em; box-sizing: border-box; transform: scale(0.70) !important; background-color: #007BFF !important; color: white !important; border-radius: 5px;">
+                                    <!-- Quest 50 (2026-12-12): tapestry retired, its buy button is hidden. --><button id="UStoreButton005.002AAAAA" data-sku="UStoreButton005.002AAAAA" hidden style="display: none; align-items: center; justify-content: center; width: 100%; min-height: 45px; min-width: 205px; padding: 0.5em; box-sizing: border-box; transform: scale(0.70) !important; background-color: #007BFF !important; color: white !important; border-radius: 5px;">
                                         +$1,995.95 BYOCT (Build Your Own Custom Tapestry) &#128722;
                                     </button>
                                 </div>
@@ -3079,8 +3131,8 @@ button {
                     <div class="placard0000002">
                         <div class="MainStoreContainer0000002 MainStoreContainer0080000002" style="width: 100%; position: absolute; transform: rotateY(0deg) translateZ(150px);">
                             <div class="TopStoreContainer0000002 TopStoreContainer008A0000002" style="width: 100%; height: 100%;">
-                                <img id="initialImage0080000002" src="/StoreProductsAndImagery/UminionLogo000.01.2025Classic.png" alt="Image 8" style="width: 100%; height: 100%; object-fit: cover;">
-                                <img id="singleImage0080000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="initialImage0080000002" src="/includesUserPictures/UminionLogo000.01.2025Classic.webp" data-original="/StoreProductsAndImagery/UminionLogo000.01.2025Classic.png" alt="Image 8" style="width: 100%; height: 100%; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="singleImage0080000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
                             </div>
                             <div class="BottomStoreContainer0000002 BottomStoreContainer008B0000002" style="position: absolute; right: -9px !important; bottom: 85px !important; height: 18% !important; display: grid; grid-template-rows: 1fr 0px !important; grid-template-columns: repeat(4, 1fr); gap: 0 !important; row-gap: 5px !important;">
                                 <!-- Row 1 -->
@@ -3154,8 +3206,8 @@ button {
                     <div class="placard0000002">
                         <div class="MainStoreContainer0000002 MainStoreContainer0090000002" style="width: 100%; position: absolute; transform: rotateY(0deg) translateZ(150px);">
                             <div class="TopStoreContainer0000002 TopStoreContainer009A0000002" style="width: 100%; height: 100%;">
-                                <img id="initialImage0090000002" src="/StoreProductsAndImagery/BraceletsVersion001.png" alt="Image 9" style="width: 100%; height: 100%; object-fit: cover;">
-                                <img id="singleImage0090000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="initialImage0090000002" src="/includesUserPictures/BraceletsVersion001.webp" data-original="/StoreProductsAndImagery/BraceletsVersion001.png" alt="Image 9" style="width: 100%; height: 100%; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="singleImage0090000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
                             </div>
                             <div class="BottomStoreContainer0000002 BottomStoreContainer009B0000002" style="position: absolute; right: -9px !important; bottom: 85px !important; height: 18% !important; display: grid; grid-template-rows: 1fr 0px !important; grid-template-columns: repeat(4, 1fr); gap: 0 !important; row-gap: 5px !important;">
                                 <!-- Row 1 -->
@@ -3217,8 +3269,8 @@ button {
                     <div class="placard0000002">
                         <div class="MainStoreContainer0000002 MainStoreContainer0100000002" style="width: 100%; position: absolute; transform: rotateY(0deg) translateZ(150px);">
                             <div class="TopStoreContainer0000002 TopStoreContainer010A0000002" style="width: 100%; height: 100%;">
-                                <img id="initialImage0100000002" src="/StoreProductsAndImagery/UminionUversion002.png" alt="Image 10" style="width: 100%; height: 100%; object-fit: cover;">
-                                <img id="singleImage0100000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="initialImage0100000002" src="/includesUserPictures/UminionUversion002.webp" data-original="/StoreProductsAndImagery/UminionUversion002.png" alt="Image 10" style="width: 100%; height: 100%; object-fit: cover;">
+                                <img loading="lazy" decoding="async" id="singleImage0100000002" src="" alt="Single Image" style="display: none; width: 100%; height: auto; object-fit: cover;">
                             </div>
                             <div class="BottomStoreContainer0000002 BottomStoreContainer010B0000002" style="position: absolute; right: -9px !important; bottom: 85px !important; height: 18% !important; display: grid; grid-template-rows: 1fr 0px !important; grid-template-columns: repeat(4, 1fr); gap: 0 !important; row-gap: 5px !important;">
                                 <!-- Row 1 -->
@@ -3294,7 +3346,7 @@ button {
 
 
             <div class="innerDivBelowPlacard" style="position: absolute; top: 340px !important; left: 50%; transform: translateX(-50%);">
-                <img src="/StoreProductsAndImagery/Banner002.png" id="BannerAtBottomOfPage" alt="Banner Image" style="max-height: 190px;">
+                <img loading="lazy" decoding="async" src="/includesUserPictures/Banner002.webp" data-original="/StoreProductsAndImagery/Banner002.png" id="BannerAtBottomOfPage" alt="Banner Image" style="max-height: 190px;">
             </div>
 
 
@@ -3397,7 +3449,7 @@ button {
 
                 <div id="headerRightContainerPre000" style="display: flex; flex-direction:column;">
                     <!-- Provided image to start and stop video recording -->
-                    <img id="recordButton02" class="exclude-zoom" src="/includes/UnionRadioLogoVersion002ForUnionRadioWebsite.png" alt="Recording Button">
+                    <img loading="lazy" decoding="async" id="recordButton02" class="exclude-zoom" src="/includesUserPictures/UnionRadioLogoVersion002ForUnionRadioWebsite.webp" alt="Recording Button">
                     
                     <!-- Form for uploading videos -->
                     <form id="videoForm" action="includes/videosubmit.php" method="post" enctype="multipart/form-data">
@@ -3651,9 +3703,9 @@ button {
 <div id="modalForModalSharingSocials" class="modalForModalSharingSocials">
   <div class="modalContentForModalSharingSocials">
     <span class="closeForModalSharingSocials" id="closeBtnForModalSharingSocials">&times;</span>
-    <img 
+    <img loading="lazy" decoding="async" 
       id="ModalTitleOfShareUtoSocials001" 
-      src="/includes/ShareToSocialsBanner002.01.png" 
+      src="/includesUserPictures/ShareToSocialsBanner002.01.webp" 
       alt="Share To Socials" 
       style="max-width: 100%; height: auto; margin-bottom: 20px;"
     >
@@ -3920,7 +3972,7 @@ button {
         Terms of Service & Privacy Policy
     </a>
 
-    <img id="bugReportImage" src="/includes/ReportABugImage001.png" alt="Report a Bug" class="footer-image-for-bug exclude-zoom" style="width: 50px; height: 50px; cursor: pointer;">
+    <img loading="lazy" decoding="async" id="bugReportImage" src="/includesUserPictures/ReportABugImage001.webp" alt="Report a Bug" class="footer-image-for-bug exclude-zoom" style="width: 50px; height: 50px; cursor: pointer;">
 </div>
 
 <!-- Toast Container for Bug Image -->
@@ -3952,7 +4004,7 @@ button {
 
                         <div class="placard-container">
 
-                        <div class="placard" id="placard001" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo001.01.2025Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+                        <div class="placard" id="placard001" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo001.01.2025Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer001" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">                                
         <div class="TopStoreContainer TopStoreContainer001A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -3993,7 +4045,7 @@ button {
 
 
 
-                        <div class="placard" id="placard002" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo002.02.2025Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+                        <div class="placard" id="placard002" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo002.02.2025Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer002" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer002A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4034,7 +4086,7 @@ button {
 
 
 
-<div class="placard" id="placard003" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo003.01.2025Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+<div class="placard" id="placard003" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo003.01.2025Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer003" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer003A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4072,7 +4124,7 @@ button {
 </div>
 
 
-<div class="placard" id="placard004" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo004.01.2025Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+<div class="placard" id="placard004" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo004.01.2025Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer004" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer004A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4112,7 +4164,7 @@ button {
 
 
 
-<div class="placard" id="placard005" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo005.01.2025Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+<div class="placard" id="placard005" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo005.01.2025Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer005" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer005A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4151,7 +4203,7 @@ button {
 
 
 
-<div class="placard" id="placard006" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo006.01.2025Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+<div class="placard" id="placard006" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo006.01.2025Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer006" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer006A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4190,7 +4242,7 @@ button {
 
 
 
-<div class="placard" id="placard007" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo007.01.2025Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+<div class="placard" id="placard007" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo007.01.2025Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer007" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer007A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4230,7 +4282,7 @@ button {
 
 
                             
-<div class="placard" id="placard008" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo008.01.2025Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+<div class="placard" id="placard008" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo008.01.2025Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer008" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer008A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4268,7 +4320,7 @@ button {
 </div>
 
 
-<div class="placard" id="placard009" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo009.00.2024Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+<div class="placard" id="placard009" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo009.00.2024Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer009" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer009A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4307,7 +4359,7 @@ button {
 
 
 
-<div class="placard" id="placard010" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo010.00.2024Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+<div class="placard" id="placard010" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo010.00.2024Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer010" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer010A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4347,7 +4399,7 @@ button {
 
 
 
-<div class="placard" id="placard011" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo011.00.2024Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+<div class="placard" id="placard011" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo011.00.2024Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer011" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer011A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4386,7 +4438,7 @@ button {
 
 
 
-<div class="placard" id="placard012" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo012.00.2024Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+<div class="placard" id="placard012" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo012.00.2024Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer012" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer012A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4425,7 +4477,7 @@ button {
 
 
 
-                        <div class="placard" id="placard013" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo013.01.2025Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+                        <div class="placard" id="placard013" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo013.01.2025Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer013" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer013A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4463,7 +4515,7 @@ button {
 </div>
 
 
-<div class="placard" id="placard014" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo014.00.2024Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+<div class="placard" id="placard014" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo014.00.2024Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer014" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer014A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4503,7 +4555,7 @@ button {
 
 
 
-<div class="placard" id="placard015" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo015.00.2024Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+<div class="placard" id="placard015" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo015.00.2024Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer015" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer015A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4542,7 +4594,7 @@ button {
 
 
 
-<div class="placard" id="placard016" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo016.00.2024Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+<div class="placard" id="placard016" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo016.00.2024Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer016" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer016A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4581,7 +4633,7 @@ button {
 
 
 
-<div class="placard" id="placard017" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo017.00.2024Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+<div class="placard" id="placard017" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo017.00.2024Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer017" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer017A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4619,7 +4671,7 @@ button {
 </div>
 
 
-<div class="placard" id="placard018" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo018.00.2024Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+<div class="placard" id="placard018" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo018.00.2024Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer018" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer018A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4658,7 +4710,7 @@ button {
 
 
 
-                            <div class="placard" id="placard019" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo019.00.2024Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+                            <div class="placard" id="placard019" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo019.00.2024Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer019" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer019A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4697,7 +4749,7 @@ button {
 
 
 
-                        <div class="placard" id="placard020" style="max-width: 100%; background: url('/StoreProductsAndImagery/UminionLogo000.01.2025Classic.png') no-repeat center center; background-size: cover; padding: 5px;">
+                        <div class="placard" id="placard020" style="max-width: 100%; background: url('/includesUserPictures/UminionLogo000.01.2025Classic.webp') no-repeat center center; background-size: cover; padding: 5px;">
     <div class="MainStoreContainer MainStoreContainer020" style="max-width: 100%; height: 100vh; display: flex; flex-direction: column; position: relative;">
         <div class="TopStoreContainer TopStoreContainer020A" style="position: absolute; top: 0; left: 0; width: 100%; height: 60%;">
             <!-- Background image is set on the placard, so no image tag is needed here -->
@@ -4904,11 +4956,11 @@ let audioChunks = []; // Array to store audio chunks during recording
 let isMouseDown = false; // Flag to check if mouse button is pressed
 let gifIndex = 0; // Index to keep track of the current GIF in rotation
 const gifs = [ // Array of GIFs for recording animation
-    "/includes/UminionRadioGIFversion01.gif",
-    "/includes/UminionRadioGIFversion02.gif",
-    "/includes/UminionRadioGIFversion03.gif",
-    "/includes/UminionRadioGIFversion04.gif",
-    "/includes/UminionRadioGIFversion05.gif"
+    "/includesUserPictures/UminionRadioGIFversion01.webp",
+    "/includesUserPictures/UminionRadioGIFversion02.webp",
+    "/includesUserPictures/UminionRadioGIFversion03.webp",
+    "/includesUserPictures/UminionRadioGIFversion04.webp",
+    "/includesUserPictures/UminionRadioGIFversion05.webp"
 ];
 let currentChannel = 1; // Variable to keep track of the current channel
 let recentlyPlayed = []; // Array to keep track of recently played audios
@@ -5193,7 +5245,7 @@ if (removeAudioBtn) {
                             <span class="total-votes">(${audio.totalVotes} votes)</span>
                         </p>
                         ${audio.description ? `<p>${audio.description}</p>` : ""}
-                        ${audio.logoUrl ? `<img src="../uploads/${audio.logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""}
+                        ${audio.logoUrl ? `<img loading="lazy" decoding="async" src="../uploads/${audio.logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""}
                         <p>Played Time: ${playedTime}</p>
                         ${endTime ? `<p>Ended Time: ${endTime}</p>` : ""}
                         <audio src="../uploads/${audio.audioUrl}" controls></audio>
@@ -5249,7 +5301,7 @@ if (false) fetch('includes/getRecentArchive.php')
                         <p>ID: ${audio.id}</p>
                         <p>${audio.title ? audio.title : ''}</p>
                         ${audio.description ? `<p>${audio.description}</p>` : ""}
-                        ${audio.logoUrl ? `<img src="../uploads/${audio.logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""}
+                        ${audio.logoUrl ? `<img loading="lazy" decoding="async" src="../uploads/${audio.logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""}
                         <p>Scheduled Time: ${scheduledTime}</p>
                         <audio src="../uploads/${audio.audioUrl}" controls></audio>
                     </div>
@@ -5334,7 +5386,7 @@ if (false) fetch('includes/getRandomArchive.php')
                             ${audio.title ? audio.title : ''}
                         </p>
                         ${audio.description ? `<p>${audio.description}</p>` : ""}
-                        ${audio.logoUrl ? `<img src="../uploads/${audio.logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""}
+                        ${audio.logoUrl ? `<img loading="lazy" decoding="async" src="../uploads/${audio.logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""}
                         <p>Played Time: ${playedTime}</p>
                         ${endTime ? `<p>Ended Time: ${endTime}</p>` : ""}
                         <audio src="../uploads/${audio.audioUrl}" controls></audio>
@@ -5421,7 +5473,7 @@ if (false) fetch('includes/getHistoricalArchive.php')
                             ${audio.title ? audio.title : ''}
                         </p>
                         ${audio.description ? `<p>${audio.description}</p>` : ""}
-                        ${audio.logoUrl ? `<img src="../uploads/${audio.logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""}
+                        ${audio.logoUrl ? `<img loading="lazy" decoding="async" src="../uploads/${audio.logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""}
                         <p>Played Time: ${playedTime}</p>
                         ${endTime ? `<p>Ended Time: ${endTime}</p>` : ""}
                         <audio src="../uploads/${audio.audioUrl}" controls></audio>
@@ -5569,7 +5621,7 @@ async function handleRecordingStop() {
     // Select the record button image and reset its source
     const img = document.querySelector("#recordButton");
     if (img) {
-        img.src = '/includes/UnionRadioLogoVersion003ForUnionRadioWebsite.png';
+        img.src = '/includesUserPictures/UnionRadioLogoVersion003ForUnionRadioWebsite.webp';
     }
 }
 
@@ -5791,7 +5843,7 @@ function addMp3ToSchedule(audioId, audioUrl, mp3Title, mp3Description, playTime,
         <div>${new Date(playTime).toLocaleTimeString()} 
         <span style="font-weight:bold; background: linear-gradient(10deg, #f7ec9c, #ff8651);-webkit-background-clip: text; color: transparent;">${mp3Title ? `${mp3Title}` : ""}</span>
         ${mp3Description ? `${mp3Description}` : ""}
-        ${logoUrl ? `<p><img src="../uploads/${logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
+        ${logoUrl ? `<p><img loading="lazy" decoding="async" src="../uploads/${logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
     </div>
     `;
     dateSlot.appendChild(newEvent); // Append the new event to the date slot
@@ -5945,7 +5997,7 @@ function playMp3(audioId, mp3Title, audioUrl, mp3Description, logoUrl, nextIndex
     nowPlayingContainer.innerHTML = `
         <p>${mp3Title}</p> <!-- Display the MP3 title -->
         ${mp3Description ? `<p>${mp3Description}</p>` : ""} <!-- Display the MP3 description if available -->
-        ${logoUrl ? `<img src="${logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""} <!-- Display the logo if available -->
+        ${logoUrl ? `<img loading="lazy" decoding="async" src="${logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""} <!-- Display the logo if available -->
     `;
 
     const audioElement = new Audio(audioUrl); // Create a new audio element with the audio URL
@@ -6171,7 +6223,7 @@ function addRecentlyPlayed(audioId, mp3Title, mp3Description, logoUrl, audioUrl)
             <button class="downvote" onclick="voteDown(${mp3.id}, this)">⬇️</button> <!-- Downvote button -->
             <p>${mp3.title}</p> <!-- Display the MP3 title -->
             ${mp3.description ? `<p>${mp3.description}</p>` : ""} <!-- Display the MP3 description if available -->
-            ${mp3.logoUrl ? `<img src="${mp3.logoUrl}" alt="Logo" style="max-width: 50px; max-height: 50px; object-fit: contain;">` : ""} <!-- Display the logo if available -->
+            ${mp3.logoUrl ? `<img loading="lazy" decoding="async" src="${mp3.logoUrl}" alt="Logo" style="max-width: 50px; max-height: 50px; object-fit: contain;">` : ""} <!-- Display the logo if available -->
         </div>
     `).join(''); // Join the HTML strings and set it as the innerHTML of the container
 }
@@ -6660,7 +6712,7 @@ const reorderIntervalId = setInterval(() => {
                     <div>${new Date(entry.playTime).toLocaleTimeString()} 
                     <span style="cursor: pointer;" onclick="playMedia('${entry.audioUrl}', '${entry.videoUrl}')">►</span> <span style="font-weight:bold; background: linear-gradient(10deg, #f7ec9c, #ff8651);-webkit-background-clip: text; color: transparent;">${entry.title ? `${entry.title}` : ""}</span>
                     ${entry.description ? `${entry.description}` : ""}
-                    ${entry.logoUrl ? `<p id="logo-${entry.id}"><img src="../uploads/${entry.logoUrl}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
+                    ${entry.logoUrl ? `<p id="logo-${entry.id}"><img loading="lazy" decoding="async" src="../uploads/${entry.logoUrl}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
                     
                         
                         umiumiumiID: ${entry.id} //Quest:> Let me know if you see this umiumiumi show up somewhere/ (bonus points for 'and how it showed up where it showed up' thank you! -Salem) [[[umiumiumi is our 'controlledBug' its here to help us find the code when we see it on the real world. if you see umiumiumi; this is what caused it; so you know what to do with it -2:25pm on 10/14/25]]]
@@ -6672,7 +6724,7 @@ const reorderIntervalId = setInterval(() => {
                 // Add loading GIF if the logo file exists and image hasn't been loaded
                 if (entry.logoUrl && !loadedImages[entry.id]) {
                     const logoContainer = document.getElementById(`logo-${entry.id}`);
-                    logoContainer.innerHTML = '<img src="/includes/UminionRadioGIFversion06.gif" alt="Loading..." style="width: 100px; height: 100px;">';
+                    logoContainer.innerHTML = '<img loading="lazy" decoding="async" src="/includesUserPictures/UminionRadioGIFversion06.webp" alt="Loading..." style="width: 100px; height: 100px;">';
                     checkAndUpdateLogo(entry.id, entry.logoUrl, 0); // Check and update the logo
                 }
             });
@@ -6776,7 +6828,7 @@ const reorderIntervalId = setInterval(() => {
         ${entry.title ? `${entry.title}` : ""}
       </span>
       ${entry.description ? `${entry.description}` : ""}
-      ${entry.logoUrl ? `<p id="logo-${entry.id}"><img src="../uploads/${entry.logoUrl}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
+      ${entry.logoUrl ? `<p id="logo-${entry.id}"><img loading="lazy" decoding="async" src="../uploads/${entry.logoUrl}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
       
       ID: ${entry.id}
     </div>
@@ -6801,7 +6853,7 @@ const reorderIntervalId = setInterval(() => {
     // Add loading GIF if the logo file exists and image hasn't been loaded
     if (entry.logoUrl && !loadedImages[entry.id]) {
         const logoContainer = document.getElementById(`logo-${entry.id}`);
-        logoContainer.innerHTML = '<img src="/includes/UminionRadioGIFversion06.gif" alt="Loading..." style="width: 100px; height: 100px;">';
+        logoContainer.innerHTML = '<img loading="lazy" decoding="async" src="/includesUserPictures/UminionRadioGIFversion06.webp" alt="Loading..." style="width: 100px; height: 100px;">';
         checkAndUpdateLogo(entry.id, entry.logoUrl, 0); // Check and update the logo
     }
 });
@@ -6891,7 +6943,7 @@ function addMp3ToSchedule(id, url, title, description, playTime, logoUrl, audioU
             <div>${new Date(playTime).toLocaleTimeString()} 
             <span style="cursor: pointer;" onclick="playMedia('${audioUrl}', '${videoUrl}')">►</span> <span style="font-weight:bold; background: linear-gradient(10deg, #f7ec9c, #ff8651);-webkit-background-clip: text; color: transparent;">${title ? `${title}` : ""}</span>
             ${description ? `${description}` : ""}
-            ${logoUrl ? `<p id="logo-${id}"><img src="../uploads/${logoUrl}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
+            ${logoUrl ? `<p id="logo-${id}"><img loading="lazy" decoding="async" src="../uploads/${logoUrl}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
             
                 
                 ID: ${id}
@@ -6903,7 +6955,7 @@ function addMp3ToSchedule(id, url, title, description, playTime, logoUrl, audioU
         // Add loading GIF if the logo file exists and image hasn't been loaded
         if (logoUrl && !loadedImages[id]) {
             const logoContainer = document.getElementById(`logo-${id}`);
-            logoContainer.innerHTML = '<img src="/includes/UminionRadioGIFversion06.gif" alt="Loading..." style="width: 100px; height: 100px;">';
+            logoContainer.innerHTML = '<img loading="lazy" decoding="async" src="/includesUserPictures/UminionRadioGIFversion06.webp" alt="Loading..." style="width: 100px; height: 100px;">';
             checkAndUpdateLogo(id, logoUrl, 0); // Check and update the logo
         }
     }
@@ -7167,7 +7219,7 @@ function addMp3ToArchive(audioId, mp3Title, mp3Description, logoUrl, audioUrl) {
             <p>ID: ${audioId}</p> <!-- Adding the audio ID to the archive -->
             <p>${mp3Title}</p> <!-- Adding the MP3 title to the archive -->
             ${mp3Description ? `<p>${mp3Description}</p>` : ""} <!-- Adding the MP3 description if available -->
-            ${logoUrl ? `<img src="../uploads/${logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""} <!-- Adding the logo if available -->
+            ${logoUrl ? `<img loading="lazy" decoding="async" src="../uploads/${logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""} <!-- Adding the logo if available -->
             <audio src="../uploads/${audioUrl}" controls></audio> <!-- Adding the audio player with the MP3 URL -->
         </div>
     `;
@@ -7483,8 +7535,8 @@ let videoSchedule = []; // Initialize empty array for scheduled video entries
 let recentlyPlayed002 = []; // Array to store recently played videos
 let gifInterval; // Variable to store the GIF interval
 const gifs002 = [ // Array of GIFs for recording animation
-    "/includes/UminionVideoGIFversion01.gif",
-    "/includes/UminionVideoGIFversion02.gif"
+    "/includesUserPictures/UminionVideoGIFversion01.webp",
+    "/includesUserPictures/UminionVideoGIFversion02.webp"
 ];
 
 const BASE_PATH = '../uploads/'; // Base path for uploads
@@ -7640,7 +7692,7 @@ function updateCalendarEntries() {
                     <div>${new Date(existingEntry.scheduledTime).toLocaleTimeString()} 
                     <span style="font-weight:bold; background: linear-gradient(10deg, #f7ec9c, #ff8651);-webkit-background-clip: text; color: transparent;">${existingEntry.title ? `${existingEntry.title}` : ""}</span>
                     ${existingEntry.description ? `${existingEntry.description}` : ""}
-                    ${existingEntry.logoFile ? `<p id="logo-${existingEntry.id}"><img src="../uploads/${existingEntry.logoFile}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
+                    ${existingEntry.logoFile ? `<p id="logo-${existingEntry.id}"><img loading="lazy" decoding="async" src="../uploads/${existingEntry.logoFile}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
                 </div>
                 `; // Set the inner HTML for the event div
                 dayDiv.appendChild(existingEvent); // Append the event div to the day div
@@ -8640,7 +8692,7 @@ async function stopRecording() {
     await new Promise(resolve => setTimeout(resolve, 100)); // Ensure media stream is fully stopped
 
     // Reset the image back to the original
-    document.getElementById('recordButton02').src = '/includes/UnionRadioLogoVersion002ForUnionRadioWebsite.png';
+    document.getElementById('recordButton02').src = '/includesUserPictures/UnionRadioLogoVersion002ForUnionRadioWebsite.webp';
 
     // Hide control buttons
     document.getElementById('pauseButton').style.display = 'none'; // Hide the pause button
@@ -8709,7 +8761,7 @@ function playNextGif() {
 // Function to stop GIF and revert to the original image
 function stopGif() {
     clearInterval(gifInterval); // Clear the GIF interval
-    document.getElementById('recordButton02').src = '/includes/UnionRadioLogoVersion002ForUnionRadioWebsite.png'; // Revert to the original image
+    document.getElementById('recordButton02').src = '/includesUserPictures/UnionRadioLogoVersion002ForUnionRadioWebsite.webp'; // Revert to the original image
 }
 
 
@@ -9662,7 +9714,7 @@ function addVideoToCalendar(videoId, videoTitle, videoDescription, videoLogo, pl
         <div>${new Date(playTime).toLocaleTimeString()} 
         <span style="font-weight:bold; background: linear-gradient(10deg, #f7ec9c, #ff8651);-webkit-background-clip: text; color: transparent;">${videoTitle ? `${videoTitle}` : ""}</span>
         ${videoDescription ? `${videoDescription}` : ""}
-        ${videoLogo ? `<p id="logo-${videoId}"><img src="../uploads/${videoLogo}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
+        ${videoLogo ? `<p id="logo-${videoId}"><img loading="lazy" decoding="async" src="../uploads/${videoLogo}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
     </div>
     `; // Set the inner HTML for the event, including the play time, title, description, and logo if available
     dateSlot.appendChild(newEvent); // Append the new event to the date slot
@@ -10414,13 +10466,49 @@ document.body.appendChild(modalOverlay); // Append the modal overlay to the docu
 // ********NotDOMed**************Part 34
 
 
+// Quest 50: click-to-original. The on-screen picture shows at once, then the original replaces it.
+// Order tried: picture store (/data/originals/, from catalog.json) -> data-original (old location) -> the picture itself.
+let uminionPictureCatalog = null;
+function loadUminionPictureCatalog() {
+    if (!uminionPictureCatalog) {
+        uminionPictureCatalog = fetch('/data/originals/catalog.json', { cache: 'no-cache' })
+            .then(function (response) { return response.ok ? response.json() : {}; })
+            .catch(function () { return {}; });
+    }
+    return uminionPictureCatalog;
+}
+function showOriginalPicture(img) {
+    const shown = img.currentSrc || img.src;
+    const shownPath = new URL(shown, location.href).pathname;
+    const candidates = [];
+    modalImg.onerror = null;
+    modalImg.src = shown;
+    loadUminionPictureCatalog().then(function (catalog) {
+        const entry = catalog[shownPath];
+        if (entry && entry.original) candidates.push(entry.original);
+        if (img.dataset.original) candidates.push(img.dataset.original);
+        const tryNext = function () {
+            const next = candidates.shift();
+            if (!next || !modalOverlay.classList.contains('visible')) { modalImg.onerror = null; return; }
+            const loader = new Image();
+            loader.onload = function () { if (modalOverlay.classList.contains('visible')) modalImg.src = next; };
+            loader.onerror = tryNext;
+            loader.src = next;
+        };
+        tryNext();
+    });
+}
+
 // Function to handle image click and zoom for all images
 function handleImageClickAndZoom() {
     document.addEventListener('click', function(event) { // Add a click event listener to the document
         if (event.target.tagName === 'IMG' && !event.target.classList.contains('exclude-zoom') && !modalOverlay.classList.contains('visible')) {
             // Check if the clicked element is an image, doesn't have the 'exclude-zoom' class, and the modal is not already visible
             const img = event.target; // Get the clicked image
-            modalImg.src = img.src; // Set the source of the modal image to the clicked image's source
+            // Quest 44 + 50: pages show small web versions (/includesUserPictures/*.webp); clicking opens the TRUE original.
+            // Originals live in the uHub data volume (/data/originals/..., listed in /data/originals/catalog.json).
+            // Until that store is filled on a server, the old location in data-original is used instead.
+            showOriginalPicture(img);
             modalImg.dataset.zoomLevel = 1; // Initialize the zoom level for the modal image
 
             modalImg.style.maxWidth = '600px'; // Set the maximum width of the modal image
@@ -10504,8 +10592,8 @@ document.querySelectorAll('.right-arrow').forEach(arrow => {
 // this stuff is for Placard 001: *****************************************
 
     var imagesForPlacard001 = [
-    '/StoreProductsAndImagery/UminionLogo001.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo001.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo001.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo001.00.2024Classic.webp'
 ];
 var textsForPlacard001 = [
     'Sister Union #1 of 9: <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2025 Classic',
@@ -10547,10 +10635,10 @@ function changeImageForPlacard001(direction) {
 // this stuff is for Placard 002: *****************************************
 
 var imagesForPlacard002 = [
-    '/StoreProductsAndImagery/UminionLogo002.02.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo002.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo002.03.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo002.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo002.02.2025Classic.webp',
+    '/includesUserPictures/UminionLogo002.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo002.03.2025Classic.webp',
+    '/includesUserPictures/UminionLogo002.00.2024Classic.webp'
 ];
 var textsForPlacard002 = [
     'Sister Union #2 of 9: <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2025 Classic',
@@ -10601,9 +10689,9 @@ function changeImageForPlacard002(direction) {
 
 
     var imagesForPlacard003 = [
-    '/StoreProductsAndImagery/UminionLogo003.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo003.02.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo003.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo003.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo003.02.2025Classic.webp',
+    '/includesUserPictures/UminionLogo003.00.2024Classic.webp'
 ];
 var textsForPlacard003 = [
     'Sister Union #3 of 9: <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2025 Classic',
@@ -10651,8 +10739,8 @@ function changeImageForPlacard003(direction) {
 // this stuff is for Placard 004: *****************************************
     
     var imagesForPlacard004 = [
-    '/StoreProductsAndImagery/UminionLogo004.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo004.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo004.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo004.00.2024Classic.webp'
 ];
 var textsForPlacard004 = [
     'Sister Union #4 of 9: <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2025 Classic',
@@ -10697,8 +10785,8 @@ function changeImageForPlacard004(direction) {
 
 
     var imagesForPlacard005 = [
-    '/StoreProductsAndImagery/UminionLogo005.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo005.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo005.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo005.00.2024Classic.webp'
 ];
 var textsForPlacard005 = [
     'Sister Union #5 of 9: <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2025 Classic',
@@ -10740,9 +10828,9 @@ function changeImageForPlacard005(direction) {
 // this stuff is for Placard 006: *****************************************
 
     var imagesForPlacard006 = [
-    '/StoreProductsAndImagery/UminionLogo006.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo006.02.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo006.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo006.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo006.02.2025Classic.webp',
+    '/includesUserPictures/UminionLogo006.00.2024Classic.webp'
 ];
 var textsForPlacard006 = [
     'Sister Union #6 of 9: <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2025 Classic',
@@ -10786,11 +10874,11 @@ function changeImageForPlacard006(direction) {
 
 // this stuff is for Placard 007: *****************************************
 var imagesForPlacard007 = [
-    '/StoreProductsAndImagery/UminionLogo007.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo007.02.2025A1.png',
-    '/StoreProductsAndImagery/UminionLogo007.03.2025A2.png',
-    '/StoreProductsAndImagery/UminionLogo007.04.2025A3.png',
-    '/StoreProductsAndImagery/UminionLogo007.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo007.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo007.02.2025A1.webp',
+    '/includesUserPictures/UminionLogo007.03.2025A2.webp',
+    '/includesUserPictures/UminionLogo007.04.2025A3.webp',
+    '/includesUserPictures/UminionLogo007.00.2024Classic.webp'
 ];
 var textsForPlacard007 = [
     'Sister Union #7 of 9: <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2025 Classic',
@@ -10843,9 +10931,9 @@ function changeImageForPlacard007(direction) {
 
 
     var imagesForPlacard008 = [
-    '/StoreProductsAndImagery/UminionLogo008.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo008.02.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo008.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo008.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo008.02.2025Classic.webp',
+    '/includesUserPictures/UminionLogo008.00.2024Classic.webp'
 ];
 var textsForPlacard008 = [
     'Sister Union #8 of 9: <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2025 Classic',
@@ -10890,9 +10978,9 @@ function changeImageForPlacard008(direction) {
     // this stuff is for Placard 009: *****************************************
 
 var imagesForPlacard009 = [
-    '/StoreProductsAndImagery/UminionLogo009.00.2024Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo009.00.2024Classic.webp',
+    '/includesUserPictures/UminionLogo000.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo000.00.2024Classic.webp'
 ];
 var textsForPlacard009 = [
     'Sister Union #9 of 9: <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2024 Classic',
@@ -10937,9 +11025,9 @@ function changeImageForPlacard009(direction) {
 // this stuff is for Placard 010: *****************************************
 
     var imagesForPlacard010 = [
-    '/StoreProductsAndImagery/UminionLogo010.00.2024Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo010.00.2024Classic.webp',
+    '/includesUserPictures/UminionLogo000.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo000.00.2024Classic.webp'
 ];
 var textsForPlacard010 = [
     'Sister Union #10: <br>"Union Hall" <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-2024 Classic',
@@ -10984,9 +11072,9 @@ function changeImageForPlacard010(direction) {
 // this stuff is for Placard 011: *****************************************
     
     var imagesForPlacard011 = [
-    '/StoreProductsAndImagery/UminionLogo011.00.2024Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo011.00.2024Classic.webp',
+    '/includesUserPictures/UminionLogo000.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo000.00.2024Classic.webp'
 ];
 var textsForPlacard011 = [
     'Sister Union #11: <br>"Union Waterfall" <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-2024 Classic',
@@ -11033,9 +11121,9 @@ function changeImageForPlacard011(direction) {
 
 
     var imagesForPlacard012 = [
-    '/StoreProductsAndImagery/UminionLogo012.00.2024Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo012.00.2024Classic.webp',
+    '/includesUserPictures/UminionLogo000.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo000.00.2024Classic.webp'
 ];
 var textsForPlacard012 = [
     'Sister Union #12: <br>"Union Event" <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-2024 Classic',
@@ -11079,8 +11167,8 @@ function changeImageForPlacard012(direction) {
 
 // this stuff is for Placard 013: *****************************************
 var imagesForPlacard013 = [
-    '/StoreProductsAndImagery/UminionLogo013.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo013.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo013.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo013.00.2024Classic.webp'
 ];
 var textsForPlacard013 = [
     'Sister Union #13: <br>"Union Support" <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-2025 Classic',
@@ -11122,9 +11210,9 @@ function changeImageForPlacard013(direction) {
 // this stuff is for Placard 014: *****************************************
 
     var imagesForPlacard014 = [
-    '/StoreProductsAndImagery/UminionLogo014.00.2024Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo014.00.2024Classic.webp',
+    '/includesUserPictures/UminionLogo000.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo000.00.2024Classic.webp'
 ];
 var textsForPlacard014 = [
     'Sister Union #14: <br>"Union News" <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-2024 Classic',
@@ -11169,9 +11257,9 @@ function changeImageForPlacard014(direction) {
 // this stuff is for Placard 015: *****************************************
 
     var imagesForPlacard015 = [
-    '/StoreProductsAndImagery/UminionLogo015.00.2024Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo015.00.2024Classic.webp',
+    '/includesUserPictures/UminionLogo000.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo000.00.2024Classic.webp'
 ];
 var textsForPlacard015 = [
     'Sister Union #15: <br>"Union Radio" <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-2024 Classic',
@@ -11216,9 +11304,9 @@ function changeImageForPlacard015(direction) {
     // this stuff is for Placard 016: *****************************************
 
     var imagesForPlacard016 = [
-    '/StoreProductsAndImagery/UminionLogo016.00.2024Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo016.00.2024Classic.webp',
+    '/includesUserPictures/UminionLogo000.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo000.00.2024Classic.webp'
 ];
 var textsForPlacard016 = [
     'Sister Union #16: <br>"Union Drive" <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-2024 Classic',
@@ -11261,9 +11349,9 @@ function changeImageForPlacard016(direction) {
 // this stuff is for Placard 017: *****************************************
 
     var imagesForPlacard017 = [
-    '/StoreProductsAndImagery/UminionLogo017.00.2024Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo017.00.2024Classic.webp',
+    '/includesUserPictures/UminionLogo000.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo000.00.2024Classic.webp'
 ];
 var textsForPlacard017 = [
     'Sister Union #17: <br>"Union Archive & Education" -2024 Classic',
@@ -11307,9 +11395,9 @@ function changeImageForPlacard017(direction) {
 // this stuff is for Placard 018: *****************************************
 
     var imagesForPlacard018 = [
-    '/StoreProductsAndImagery/UminionLogo018.00.2024Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo018.00.2024Classic.webp',
+    '/includesUserPictures/UminionLogo000.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo000.00.2024Classic.webp'
 ];
 var textsForPlacard018 = [
     'Sister Union #18: <br>"Union Tech" <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-2024 Classic',
@@ -11353,9 +11441,9 @@ function changeImageForPlacard018(direction) {
 // this stuff is for Placard 019: *****************************************
 
 var imagesForPlacard019 = [
-    '/StoreProductsAndImagery/UminionLogo019.00.2024Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo019.00.2024Classic.webp',
+    '/includesUserPictures/UminionLogo000.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo000.00.2024Classic.webp'
 ];
 var textsForPlacard019 = [
     'Sister Union #19: <br>"Union Politic" <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-2024 Classic',
@@ -11399,8 +11487,8 @@ function changeImageForPlacard019(direction) {
 // this stuff is for Placard 020: *****************************************
     
 var imagesForPlacard020 = [
-    '/StoreProductsAndImagery/UminionLogo000.01.2025Classic.png',
-    '/StoreProductsAndImagery/UminionLogo000.00.2024Classic.png'
+    '/includesUserPictures/UminionLogo000.01.2025Classic.webp',
+    '/includesUserPictures/UminionLogo000.00.2024Classic.webp'
 ];
 var textsForPlacard020 = [
     'Sister Union #00: <br>"Union HQ" <br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-2025 Classic',
@@ -11882,7 +11970,7 @@ function checkAndUpdateLogo(videoId, logoFile, retryCount = 0) {
             }
         };
         // Display loading GIF
-        logoContainer.innerHTML = '<img src="/includes/UminionRadioGIFversion06.gif" alt="Loading..." style="width: 100px; height: 100px;">';
+        logoContainer.innerHTML = '<img loading="lazy" decoding="async" src="/includesUserPictures/UminionRadioGIFversion06.webp" alt="Loading..." style="width: 100px; height: 100px;">';
     }
 }
 
@@ -12009,7 +12097,7 @@ function playAudio(audio) {
                         <button class="downvote" onclick="voteDown(${audio.id}, this)">⬇️</button>
                     </div>
                     <audio src="${audioSrc}" controls style="max-width: 150px;"></audio>
-                    ${audio.audio_logo_url || audio.video_logo_url ? `<img src="uploads/${audio.audio_logo_url || audio.video_logo_url}" alt="Logo" style="max-width: 100px; max-height: 100px; margin-left: 10px;">` : ""}
+                    ${audio.audio_logo_url || audio.video_logo_url ? `<img loading="lazy" decoding="async" src="uploads/${audio.audio_logo_url || audio.video_logo_url}" alt="Logo" style="max-width: 100px; max-height: 100px; margin-left: 10px;">` : ""}
                 </div>
             </div>
         </div>
@@ -12786,21 +12874,21 @@ window.onclick = (event) => {
 
 // List of possible background images
 const shareButtonImages = [
-  "/includes/PotentialShareLogo001.01WITHsignature.png",
-  "/includes/PotentialShareLogo002.01WITHsignature.png",
-  "/includes/PotentialShareLogo003.01WITHsignature.png",
-  "/includes/PotentialShareLogo004.01WITHsignature.png",
-  "/includes/PotentialShareLogo005.01WITHsignature.png",
-  "/includes/PotentialShareLogo006.01WITHsignature.png",
-  "/includes/PotentialShareLogo007.01WITHsignature.png",
-  "/includes/PotentialShareLogo008.01WITHsignature.png",
-  "/includes/PotentialShareLogo009.01WITHsignature.png",
-  "/includes/PotentialShareLogo010.01WITHsignature.png",
-  "/includes/PotentialShareLogo011.01WITHsignature.png",
-  "/includes/PotentialShareLogo012.01WITHsignature.png",
-  "/includes/PotentialShareLogo013.01WITHsignature.png",
-  "/includes/PotentialShareLogo014.01WITHsignature.png",
-  "/includes/PotentialShareLogo015.01WITHsignature.png"
+  "/includesUserPictures/PotentialShareLogo001.01WITHsignature.webp",
+  "/includesUserPictures/PotentialShareLogo002.01WITHsignature.webp",
+  "/includesUserPictures/PotentialShareLogo003.01WITHsignature.webp",
+  "/includesUserPictures/PotentialShareLogo004.01WITHsignature.webp",
+  "/includesUserPictures/PotentialShareLogo005.01WITHsignature.webp",
+  "/includesUserPictures/PotentialShareLogo006.01WITHsignature.webp",
+  "/includesUserPictures/PotentialShareLogo007.01WITHsignature.webp",
+  "/includesUserPictures/PotentialShareLogo008.01WITHsignature.webp",
+  "/includesUserPictures/PotentialShareLogo009.01WITHsignature.webp",
+  "/includesUserPictures/PotentialShareLogo010.01WITHsignature.webp",
+  "/includesUserPictures/PotentialShareLogo011.01WITHsignature.webp",
+  "/includesUserPictures/PotentialShareLogo012.01WITHsignature.webp",
+  "/includesUserPictures/PotentialShareLogo013.01WITHsignature.webp",
+  "/includesUserPictures/PotentialShareLogo014.01WITHsignature.webp",
+  "/includesUserPictures/PotentialShareLogo015.01WITHsignature.webp"
 ];
 
 // Helper: pick a random image

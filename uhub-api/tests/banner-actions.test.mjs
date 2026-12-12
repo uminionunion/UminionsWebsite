@@ -107,7 +107,10 @@ test('ads invoke the actual shared button dispatcher independently of the visibl
   assert.equal(errors.length, 4);
   assert.ok(source.includes('onClick={() => activateCustomButton(buttonNumber)}'));
   assert.equal((source.match(/onButtonClick=\{activateBannerButton\}/g) || []).length, 2, 'Both cover layouts use the same action');
-  assert.ok(source.includes('activateBannerButton(activeBottomPromo.button_number)'));
+  // Final lag batch (2026-12-12): the bottom promo is its own component and calls the same dispatcher through a ref.
+  // ~~activateBannerButton(activeBottomPromo.button_number)~~ out of date.
+  assert.ok(source.includes('onButtonRef.current(activeBottomPromo.button_number)'));
+  assert.ok(source.includes('activateBannerButtonRef.current = activateBannerButton;'));
 });
 
 test('cover starts with the personal cover, then the pantry image opens button 5', () => {
@@ -117,7 +120,7 @@ test('cover starts with the personal cover, then the pantry image opens button 5
     ...h, React, defaultCoverImageUrl: '/default.jpg',
     useManagedCarouselItems: () => ({ items }),
     useQueuedImageSlot: options => { registered.push(options); return true; },
-    QueuedImage: 'image', IMAGE_LOAD_PRIORITY: { critical: 0 },
+    QueuedImage: 'image', IMAGE_LOAD_PRIORITY: { critical: 0 }, pictureAsset: url => url,
   });
   const props = { userCoverUrl: '/personal.jpg', opacity: 1, fallbackToDefault: false, onButtonClick: number => clicks.push(number) };
   let result = h.render(() => render(props));
@@ -155,7 +158,7 @@ test('mobile cover appends bottom banner images after the top entries and plays 
     ...h, React, defaultCoverImageUrl: '/default.jpg',
     useManagedCarouselItems: () => ({ items }),
     useQueuedImageSlot: options => { registered.push(options); return true; },
-    QueuedImage: 'image', IMAGE_LOAD_PRIORITY: { critical: 0 },
+    QueuedImage: 'image', IMAGE_LOAD_PRIORITY: { critical: 0 }, pictureAsset: url => url,
   });
   const props = { userCoverUrl: null, opacity: 1, fallbackToDefault: true, onButtonClick: number => clicks.push(number), appendedItems: bottom };
   h.render(() => render(props));
@@ -173,25 +176,31 @@ test('mobile cover appends bottom banner images after the top entries and plays 
   assert.ok(source.includes('{!isMobile && <CoverImageRotator userCoverUrl={user?.cover_photo_url || null} opacity={areProfileSurfacesOpaque ? 1 : 0.5} onButtonClick={activateBannerButton} />}'));
 });
 
+// Final lag batch (2026-12-12): the rotation hook was rewritten (own timer per carousel, random start offset, no flushSync
+// hide/show, startTransition switch). These two tests check the same intentions against the new hook.
+function rotationContext(h, timers, extra = {}) {
+  return {
+    exports: {},
+    require: name => name === 'react' ? { ...h, startTransition: callback => callback() }
+      : name === './picture-assets' ? { pictureAsset: url => url }
+      : { IMAGE_LOAD_PRIORITY: { carousel: 1 }, preloadQueuedImage: extra.preload || (async () => {}) },
+    window: { setTimeout: (callback, delay) => { timers.push({ callback, delay }); return timers.length; }, clearTimeout: () => {} },
+    document: { hidden: false },
+    Math: Object.assign(Object.create(Math), { random: () => 0.99 }),
+  };
+}
+const nextStep = timers => { const timer = timers.filter(entry => entry.delay >= 5000).at(-1); timers.splice(timers.indexOf(timer), 1); return timer; };
+
 test('sequential rotation walks top then bottom entries and loops', async () => {
   const rotationSource = await readFile(new URL('../../includes/uhub/src/lib/carousel-rotation-queue.ts', import.meta.url), 'utf8');
   const h = hooks(), timers = [], moves = [];
-  const exports = {};
-  compile(rotationSource, {
-    exports, require: name => name === 'react' ? { ...h, useState: initial => [initial, () => {}] }
-      : name === 'react-dom' ? { flushSync: callback => callback() } : {
-        IMAGE_LOAD_PRIORITY: { carousel: 1 }, retainQueuedImages: () => () => {}, preloadQueuedImage: async () => {},
-      },
-    window: { setTimeout: (callback, delay) => { timers.push({ callback, delay }); return timers.length; } },
-    Math: Object.assign(Object.create(Math), { random: () => 0.99 }),
-  });
+  const context = rotationContext(h, timers);
+  compile(rotationSource, context);
   let index = 0;
   const options = { carouselId: 'cover', urls: ['/t1.jpg', '/t2.jpg', '/b1.jpg'], firstNextIndex: 1, sequential: true, setIndex: next => { moves.push(next); index = next; } };
   for (let step = 0; step < 4; step++) {
-    h.render(() => exports.useQueuedImageSlot({ ...options, index }));
-    const timer = timers.find(entry => entry.delay === 5000);
-    timers.splice(timers.indexOf(timer), 1);
-    await timer.callback();
+    h.render(() => context.exports.useQueuedImageSlot({ ...options, index }));
+    await nextStep(timers).callback();
   }
   assert.deepEqual(moves, [1, 2, 0, 1]);
 });
@@ -249,40 +258,29 @@ test('Up and Down editors persist, change and clear optional button associations
 
 test('shared rotation prioritizes the first cover change once, then resumes random choices at unchanged timing', async () => {
   const rotationSource = await readFile(new URL('../../includes/uhub/src/lib/carousel-rotation-queue.ts', import.meta.url), 'utf8');
-  const h = hooks(), timers = [], loads = [], visibility = [], moves = [];
+  const h = hooks(), timers = [], loads = [], moves = [];
   let latest;
-  const exports = {};
-  const context = {
-    exports, require: name => name === 'react' ? { ...h, useState: initial => [initial, value => visibility.push(value)] }
-      : name === 'react-dom' ? { flushSync: callback => callback() } : {
-        IMAGE_LOAD_PRIORITY: { carousel: 1 }, retainQueuedImages: () => () => {}, preloadQueuedImage: async src => loads.push(src),
-      },
-    window: { setTimeout: (callback, delay) => { timers.push({ callback, delay }); return timers.length; } },
-    Math: Object.assign(Object.create(Math), { random: () => 0.99 }),
-  };
+  const context = rotationContext(h, timers, { preload: async src => loads.push(src) });
   compile(rotationSource, context);
   const options = { carouselId: 'cover', urls: ['/cover.jpg', '/blue.jpg', '/other.jpg'], index: 0,
     firstNextIndex: 1, setIndex: index => { moves.push(index); latest = index; } };
-  h.render(() => exports.useQueuedImageSlot(options));
-  assert.equal(timers[0].delay, 5000);
-  await timers.shift().callback();
+  const visible = h.render(() => context.exports.useQueuedImageSlot(options));
+  assert.equal(visible, true, 'The picture is never hidden between switches any more');
+  assert.ok(timers[0].delay >= 5000 && timers[0].delay < 10000, 'First switch after 5 s plus a random offset');
+  await nextStep(timers).callback();
   assert.deepEqual(moves, [1]);
   assert.deepEqual(loads, ['/blue.jpg']);
-  h.render(() => exports.useQueuedImageSlot({ ...options, index: latest }));
-  const next = timers.find(timer => timer.delay === 5000);
-  timers.splice(timers.indexOf(next), 1);
-  await next.callback();
+  h.render(() => context.exports.useQueuedImageSlot({ ...options, index: latest }));
+  await nextStep(timers).callback();
   assert.deepEqual(moves, [1, 2], 'Second change is random, not pinned to the pantry');
-  assert.deepEqual(visibility, [false, true, false, true]);
-  h.render(() => exports.useQueuedImageSlot({ ...options, index: latest, paused: true }));
-  const pausedVisit = timers.find(timer => timer.delay === 5000);
-  timers.splice(timers.indexOf(pausedVisit), 1);
-  await pausedVisit.callback();
+  h.render(() => context.exports.useQueuedImageSlot({ ...options, index: latest, paused: true }));
+  await nextStep(timers).callback();
   assert.deepEqual(moves, [1, 2], 'Paused carousels still skip their normal scheduled visit');
-  h.render(() => exports.useQueuedImageSlot({ ...options, index: 0, urls: ['/new.jpg', '/new-blue.jpg'] }));
-  await timers.find(timer => timer.delay === 5000).callback();
+  h.render(() => context.exports.useQueuedImageSlot({ ...options, index: 0, urls: ['/new.jpg', '/new-blue.jpg'] }));
+  await nextStep(timers).callback();
   assert.equal(loads.at(-1), '/new-blue.jpg', 'A new saved image collection gets its own first transition');
-  assert.ok(timers.every(timer => [4000, 5000].includes(timer.delay)));
+  assert.ok(timers.every(timer => timer.delay === 4000 || (timer.delay >= 5000 && timer.delay < 10000)));
+  assert.ok(!rotationSource.includes('flushSync('), 'No forced synchronous redraws');
 });
 
 test('mobile cover overlay lets taps reach linked banner images', async () => {

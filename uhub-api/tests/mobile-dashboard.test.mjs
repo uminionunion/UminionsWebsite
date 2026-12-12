@@ -361,6 +361,8 @@ test('MemeBox side rails reuse existing handlers in the requested order, includi
   const render = compile(`function rails(displayPost) { return (${shell.getText(memeTree)}); }; rails`, {
     ...globals, embedded: true, EMOJIS: {}, getPageTitle: () => 'User Posts',
     renderPostViewer: () => 'existing-media-viewer',
+    // MemeBox batch (13.016): comment counts come from commentCountOf (comments now load on demand).
+    commentCountOf: post => (post ? (post.commentsLoaded ? post.comments.length : (post.commentCount ?? post.comments.length)) : 0),
     React: { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }) },
   });
   const output = render({ upvotes: 2, downvotes: 1, comments: [], isFavorited: true });

@@ -105,7 +105,7 @@ useEffect(() => {
         }
         return prev - 1;
       });
-    }, 1000);
+    }, 500); // Final lag batch (2026-12-12, Salem): uHub opens after 1.5 s (3 ticks of 0.5 s). Out of date: 1000 ms ticks = 3 s.
   };
 
   const handleOpenModalManually = () => {
@@ -153,7 +153,7 @@ useEffect(() => {
 
   const bodyAvatarImage = (
     <QueuedImage
-      src={user?.profile_image_url || "/defaultUminionUassets/defaultUminionUbadge.png"}
+      src={user?.profile_image_url || "/defaultUminionUassets/defaultUminionUbadge.webp"}
       alt=""
       className="uhub-body-avatar-image exclude-zoom object-contain"
       style={{ objectFit: 'contain' }}
@@ -176,7 +176,7 @@ useEffect(() => {
       <div onClick={handleProfileImageClick} className="relative cursor-pointer group uhub-launcher-avatar">
         <Avatar className="h-[60px] w-[60px] border-2 border-orange-400 group-hover:border-orange-600 transition">
           <AvatarImage
-            src={user?.profile_image_url || "/defaultUminionUassets/defaultUminionUbadge.png"}
+            src={user?.profile_image_url || "/defaultUminionUassets/defaultUminionUbadge.webp"}
             alt="Profile"
             className="object-contain"
             queuePriority={IMAGE_LOAD_PRIORITY.critical}

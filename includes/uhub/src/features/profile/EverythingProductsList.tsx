@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState, startTransition } from 'react';
 import { Button } from '../../components/ui/button';
-import { Search, ShoppingCart, Loader2 } from 'lucide-react';
+import { Search, ShoppingCart } from 'lucide-react';
 import ProductQueuedImage from '../../components/ProductQueuedImage';
+import ProductSkeletons from '../../components/ProductSkeletons';
 
 interface Product {
   id: number;
@@ -24,6 +25,9 @@ interface EverythingProductsListProps {
   onRetry?: () => void;
 }
 
+const FIRST_ROWS = 40;
+const STEP_ROWS = 60;
+
 const EverythingProductsList: React.FC<EverythingProductsListProps> = ({ 
   products = [], 
   isLoading,
@@ -33,9 +37,19 @@ const EverythingProductsList: React.FC<EverythingProductsListProps> = ({
   onRetry
 }) => {
   const shuffledProducts = useMemo(() => [...products].sort(() => Math.random() - 0.5), [products]);
+  // Lag session 5 (13.026): drawing all 433 tiles at once froze the page ~0.65 s when the stores window opened.
+  // The first 40 (more than fill the box) draw at once; the rest follow in steps of 60 as interruptible background work.
+  const [shownCount, setShownCount] = useState(FIRST_ROWS);
+  useEffect(() => { setShownCount(FIRST_ROWS); }, [shuffledProducts]);
+  useEffect(() => {
+    if (shownCount >= shuffledProducts.length) return;
+    const timer = window.setTimeout(() => startTransition(() => setShownCount(count => count + STEP_ROWS)), 50);
+    return () => window.clearTimeout(timer);
+  }, [shownCount, shuffledProducts.length]);
 
   if (isLoading) {
-    return <div className="flex items-center justify-center gap-2 py-4 text-muted-foreground" role="status" aria-label="Loading products"><Loader2 className="h-4 w-4 animate-spin" />Loading products...</div>;
+    // Final lag batch (2026-12-12): loading skeletons instead of "Loading products...".
+    return <div className="space-y-2"><ProductSkeletons layout="rows" count={8} /></div>;
   }
 
   if (error) {
@@ -52,7 +66,7 @@ const EverythingProductsList: React.FC<EverythingProductsListProps> = ({
   return (
     <div className="everything-store-scrollable" style={{ maxHeight: '500px', overflow: 'hidden', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
       <div className="grid grid-cols-2 gap-3">
-        {shuffledProducts.map((product) => (
+        {shuffledProducts.slice(0, shownCount).map((product) => (
           <div 
              key={product.id}
              className="border rounded-md p-2 cursor-pointer hover:border-orange-400 transition flex flex-col h-32 relative overflow-hidden"
@@ -62,7 +76,7 @@ const EverythingProductsList: React.FC<EverythingProductsListProps> = ({
              onClick={() => onProductView(product)}
              title="Click to view product details"
            >
-            {product.image_url && <ProductQueuedImage src={product.image_url} queue="users" alt="" className="absolute inset-0 h-full w-full object-cover" />}
+            {product.image_url && <ProductQueuedImage src={product.image_url} queue="users" lazy alt="" className="absolute inset-0 h-full w-full object-cover" />}
             {/* Overlay for better text visibility */}
             <div className="absolute inset-0 bg-black bg-opacity-40"></div>
 

@@ -44,29 +44,14 @@ export function TheFoodPantryFeature({ pantries, addPantry }: TheFoodPantryFeatu
     fetch(pantryApiUrl('/api/candidates')).then(res => res.ok ? res.json() : []).then(data => setCandidates(Array.isArray(data) ? data : [])).catch(console.error);
   };
 
-  const filteredPantries = pantries.filter(p => {
+  // Final lag batch (2026-12-12, Salem): when a country or state is picked, every matching pantry shows at once.
+  // Out of date: the "leaky bucket" that added 50 pins every 3 seconds (USA took about 2.5 minutes to finish).
+  const filteredPantries = React.useMemo(() => pantries.filter(p => {
     if (!selectedCountry) return false;
     if (p.country !== selectedCountry) return false;
     if (selectedState && p.state !== selectedState) return false;
     return selectedCategories.includes(p.type);
-  });
-
-  // Leaky bucket: show 50 matching pantries, then 50 more every 3 seconds until all are on the map.
-  // Changing a filter restarts the flow with only the matching pantries.
-  const FLOW_BATCH = 50;
-  const FLOW_INTERVAL_MS = 3000;
-  const [visibleCount, setVisibleCount] = React.useState(0);
-  const filterKey = `${selectedCountry}|${selectedState}|${selectedCategories.join(',')}`;
-
-  React.useEffect(() => {
-    setVisibleCount(pantries.length ? FLOW_BATCH : 0);
-  }, [filterKey, pantries.length]);
-
-  React.useEffect(() => {
-    if (visibleCount === 0 || visibleCount >= filteredPantries.length) return;
-    const timer = window.setTimeout(() => setVisibleCount(count => count + FLOW_BATCH), FLOW_INTERVAL_MS);
-    return () => window.clearTimeout(timer);
-  }, [visibleCount, filteredPantries.length]);
+  }), [pantries, selectedCountry, selectedState, selectedCategories]);
   
   const filteredPoliticians = selectedCategories.includes('politicians')
     ? politicians.filter(p => {
@@ -144,7 +129,7 @@ export function TheFoodPantryFeature({ pantries, addPantry }: TheFoodPantryFeatu
       <div className={cn('grid min-h-0', activeView === 'find' ? 'grid-cols-1' : 'grid-cols-[66%_34%]')}>
       <div className="h-full min-h-[360px] overflow-hidden">
         <PantryMap
-          pantries={filteredPantries.slice(0, visibleCount)}
+          pantries={filteredPantries}
           politicians={filteredPoliticians}
           candidates={filteredCandidates}
           onViewDetails={handleViewDetails}

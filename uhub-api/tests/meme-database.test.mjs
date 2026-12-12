@@ -23,7 +23,8 @@ async function loadDatabaseModule() {
   }).outputText;
   const module = new vm.SourceTextModule(compiled, { context });
   await module.link(async specifier => {
-    const values = await import(specifier);
+    // Lag tracker (13.008): preview-only query logging; the tests run without it.
+    const values = specifier === './lag-trace.js' ? { kyselyLogOption: (_database, previous) => previous } : await import(specifier);
     return new vm.SyntheticModule(Object.keys(values), function () {
       for (const [name, value] of Object.entries(values)) this.setExport(name, value);
     }, { context });
@@ -63,6 +64,8 @@ async function loadMemeRouter(memeDb, fileSystem) {
       await sanitizer.evaluate();
       values = sanitizer.namespace;
     }
+    // Quest 45 (13.017): small WebP copies are made in the background; the tests only need the helpers to exist.
+    else if (specifier === './picture-assets.js') values = { pictureAssetUrl: url => url, queuePictureAsset() {}, removePictureAsset() {} };
     else if (specifier === './input-validation.js') values = {
       validateInput: value => typeof value !== 'string' || !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value),
     };
@@ -276,8 +279,11 @@ test('MemeBox routes join live main users and validate captions/comments after m
         });
         assert.equal(response.status, 201);
         const saved = await response.json();
-        const encoded = saved.image_url.split(',')[1];
-        const metadata = await sharp(Buffer.from(encoded, 'base64')).metadata();
+        // MemeBox batch (13.016): comment pictures are saved as files, not inline base64.
+        // ~~saved.image_url.split(',')[1] decoded from base64~~ out of date.
+        const original = saved.original_image_url || saved.image_url;
+        assert.match(original, /^\/api\/uploads\/memes\/[\w-]+\.(png|jpe?g|gif)$/);
+        const metadata = await sharp(path.join(directory, 'uploads', original.replace(/^\/api\/uploads\//, ''))).metadata();
         assert.equal(metadata.format, format);
         assert.equal(metadata.width, 2);
         assert.equal(metadata.height, 3);
