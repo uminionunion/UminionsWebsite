@@ -10,9 +10,22 @@ const STATIC_WEBP = new Set([
   '/uhub/dist/UminionAnchor.png',
 ]);
 
+// README 13.038 (2026-12-12): site pictures (/includesUserPictures, /EmojisForUminionWebsite, /defaultUminionUassets) get
+// ?v=<fingerprint> made at build time (vite.config.js), so a picture replaced under the same name is never shown stale.
+const SITE_PICTURE = /^\/(?:includesUserPictures|EmojisForUminionWebsite|defaultUminionUassets)\//;
+const SITE_PICTURE_VERSIONS: Record<string, string> = typeof __SITE_PICTURE_VERSIONS__ === 'undefined' ? {} : __SITE_PICTURE_VERSIONS__;
+
+export function sitePicture(url: string): string {
+  const bare = url.split('?')[0];
+  const version = SITE_PICTURE.test(bare) ? SITE_PICTURE_VERSIONS[bare] : undefined;
+  return version ? `${bare}?v=${version}` : url;
+}
+
 export function pictureAsset(url: string | null | undefined): string {
   if (!url) return url || '';
-  if (STATIC_WEBP.has(url)) return url.replace(/\.png$/, '.webp');
+  const bare = url.split('?')[0];
+  if (STATIC_WEBP.has(bare)) return sitePicture(bare.replace(/\.png$/, '.webp'));
+  if (SITE_PICTURE.test(bare)) return sitePicture(url);
   // /data/uploads/<path> is the same folder (store badges and banners use it), so it gets the same copy (2026-12-12).
   const match = /^\/(?:api|data)\/uploads\/(.+)$/.exec(url.split('?')[0]);
   if (!match || match[1].startsWith('pictureAssets/') || match[1].startsWith('user-photos/') || !PICTURE.test(match[1])) return url;

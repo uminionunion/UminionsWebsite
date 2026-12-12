@@ -23,6 +23,8 @@ The prioritized work list for the Uminion Union website (**uminion.com**), most 
 **Lag work called done for the birthday (Salem, 2026-12-12, after lag session 5 / README 13.026).** The quests below that are still `[~]` or `[ ]`
 stay open with their leftovers noted; they're follow-ups, not blockers.
 
+**Moved out of Part 1 (Salem, 2026-12-12, README 13.038):** Quest 5 → Part 2 (all caching with WooCommerce); Quests 50, 47 and 10 → Optional Extras (10 last). Quest 3 done.
+
 ### [x] Quest 59: Chat messages appear fast when a chat is opened (added 2026-12-12)
 - **What (Salem):** opening one of the chats took a very long time before its messages showed. Show at least **the most recent 10 messages of that day**
   straight away, then load everything else.
@@ -104,19 +106,6 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **DONE in the local preview (13.013, batch L1):** the lag tracker recorded exactly 1 page load. Plan step 3 changed per Salem:
   the old test and README paragraph were kept, struck through and labelled "out of date" instead of deleted. Production follows Salem's push.
 
-### [~] Quest 50: Move every picture off the private server folder (2026-12-12, 6-A/B/G)
-- **What:** pictures served from `/root/private-includes` (`/StoreProductsAndImagery`, `/includes/*.png|gif`) are huge and live outside git and backups.
-  Production serves `includes/WYSad001.png` at **59.7 MB** and `includes/Uminionad001.png` at **38.4 MB**, re-downloaded by the placard rotations.
-- **Salem's decisions (2026-12-12):**
-  - On screen: small WebP from `includesUserPictures/` (in git).
-  - On click: the **true original**, never lower quality. Originals move into the uHub data volume (`/data/originals/…`): PNG/GIF as **lossless WebP**
-    (pixel-identical), JPG kept as JPG. A catalog table lists them.
-  - The tapestry (`TapestryVersion001`, 20,450 px) is retired: removed from rotations, the T-shirt shows in its place.
-  - Anything UnionRadio that causes lag is **paused** until Quest 48 (uploads disabled, autoplay off); the site must not break.
-  - After production is confirmed, Salem deletes the pictures from `/root/private-includes`. `db.Conn.Ver01.php` and the PHP stay (Quests 48, 49).
-- **Done when:** no page picture comes from `/root/private-includes`, clicks open originals from `/data/originals/`, and Salem has deleted the old copies.
-- **Code done in the local preview (13.015):** WebP on screen, lossless originals store with click fallback, tapestry retired, UnionRadio paused. **Waiting for:** Salem's push, the VPS step in 13.015, then deleting the pictures from `/root/private-includes`.
-
 ### [x] Quest 2: Stop the MemeBox request flood (1-K)
 - **What:** each MemeBox loads up to **100** viral posts plus all user posts, then fires **one comments request per post, all at once**. "MemeBoxes 2–6" repeat this. That's hundreds of simultaneous requests, which jam the browser's ~6-per-site queue for images, login and chat.
 - **Salem's direction:**
@@ -162,7 +151,13 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   the whole scripted session made only **3** Socket.IO requests, so the WebSocket upgrade works. **Still to do with Salem:** add the `Upgrade` /
   `Connection` headers for `/socket.io/` to the VPS nginx (step 3 above), then confirm in production. Quest 54 adds the fallback alert.
 - **Production check (2026-12-12, read-only, 13.035):** a WebSocket handshake to `https://www.uminion.com/socket.io/` answers **101 Switching Protocols**, so the VPS nginx already passes WebSockets (step 3 is not needed). Left: confirm in a browser that chat stays on one WebSocket in production.
-### [~] Quest 3: UnionNews#14 images and store products load at a convenient time (2-B)
+- **Login bug found by Salem in production (2026-12-12), fixed in 13.038:** the Log In form never appeared and the console showed two `/api/auth/me`
+  calls and `NotFoundError: removeChild`. Cause: since Quest 12 (13.032) the split-off chunks imported `../uhub.js` **without** `?ver=`, while WordPress loads
+  `uhub.js?ver=…`. The browser treated them as two different files and **ran the whole uHub twice** (two React apps fighting over one spot on the page)
+  when the first chunk loaded (the Pantry warm-up about 6 s in). That was also the "launches twice" Salem saw. Now `uhub.js` is a tiny loader and
+  nothing imports it, plus a guard so the uHub can never start twice. **Left:** after the push, log in on uminion.com and open a chat, then this quest is done.
+
+### [x] Quest 3: UnionNews#14 images and store products load at a convenient time (2-B)
 - **What:** the UnionNews#14 two-per-page carousel images and the store product thumbnails (UnionSAM#20, Stores #01–#30, the mountain browser) should appear when they're useful **without competing with everything else at startup**.
 - **Session 2 (13.011):** **923** `/api/uploads/*` image requests for **436 distinct** product images, mostly CSS `background-image`. So all ~440 store product images load at once, 2–4 times each, averaging about 11 s each while the connection was jammed. The Pantry list request was cancelled (AbortError) because the connection was saturated; the endpoint itself returns 5,705 pantries (1.6 MB) in 0.7 s.
 - **Ideas:** show product images only for the store that's open or on screen; use thumbnails (Quest 10); stop re-creating the background-image elements on every redraw, which causes the repeats; give the Pantry list a shorter payload or a map-area query.
@@ -186,6 +181,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   photos retry by themselves (3 s, 10 s, 30 s, 90 s), and all store product lists load in the background when the store window opens.
   In the preview the stores no longer freeze the page (worst 0.27 s, right after a click). **Not counted done:** the real product photos can only be
   measured once Quest 47 brings in the `uploads/` folder.
+- **DONE (Salem, 2026-12-12, README 13.038):** checked on uminion.com: the store pictures load fast, with the real product photos. Quest 47 (the preview copy of the photos) no longer blocks it.
 
 ### [x] Quest 45: Every uploaded image gets an automatic small WebP copy; the original loads only on click (5-B)
 - **Salem's direction (2026-12-12):**
@@ -227,43 +223,6 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   - Astra 4.14.0: update available.
   - All of these are free on the plan.
 
-### [~] Quest 5: Caching for the VPS app: uHub bundle, uploads, media and public API reads (2-C)
-- **What:** Hostinger's cache tools don't cover the Docker apps, so the VPS has to send good caching instructions itself. All free.
-- **Plan:**
-  - **Uploaded media** (`/data/...`, `/api/uploads/...`): file names are already unique per upload, so send `Cache-Control: public, max-age=31536000, immutable` from Express static. Keep `no-store` where it's deliberate (the photo library).
-  - **`/uhub/dist/uhub.js` and `.css`:** already cache-busted with `?ver=<file time>` in `front-page.php`, so they can be cached long-term too. (13.009: production currently sends an ETag but **no `Cache-Control`**.)
-  - **Public reads that rarely change** (`/api/carousels/:slot/items`, `/api/broadcasts/union-news-14/images`, `/api/products/store/:id`, `/api/uhome-hub-buttons`, site pages): send `ETag` plus a short `max-age`, and optionally a small in-memory cache that admin edits clear.
-  - **Host nginx on the VPS** (in front of port 4002; config `/etc/nginx/sites-available/uminion`, per section 15): enable gzip/brotli and `proxy_cache` for static media. Back up the config file first, and test with `nginx -t` before reloading.
-  - **Optional, needs Salem's approval (not in Kodee's list):** a free Cloudflare plan in front of the VPS as its CDN, if Hostinger's CDN can't front the VPS.
-- **Never:** run `docker prune` or delete volumes to "refresh" anything (Kodee agrees).
-- **Cache ideas from the final lag batch (13.024, Salem: "if theres cache ideas; you write them in the quests"):**
-  - **Preload the pantry list while the Pantry view is closed:** after the page has settled (idle time), fetch `/pantry-api/api/pantries` into the shared
-    list (`loadPantryList()`), so opening Pantry is instant. Send it with `ETag` + a short `max-age` so repeat visits cost nothing.
-  - **Skeletons ready before pictures:** keep the skeleton CSS in the first CSS the page loads (not behind the bundle), so skeletons show from the very
-    first frame, then pictures replace them.
-  - **Store product lists:** cache `/api/products/store/:n` (`ETag`, short `max-age`, cleared on admin edits) and keep the 31 lists in the browser
-    (sessionStorage) so a second visit shows the stores without asking the server.
-  - **Picture caching:** WebP copies under `/api/uploads/pictureAssets/` never change under the same name, so they can be `immutable` for a year.
-  - **Emojis (Salem's reminder, 2026-12-12):** add the emoji pictures (`/EmojisForUminionWebsite/*.webp`, also under `/uhub/dist/`) to the cache
-    plan. They're small WebP since 13.024 and Apache already sends them a 7-day cache (13.019); decide on a longer, `immutable` cache and preload
-    the few used on every page.
-  - **HTTP/2 on the VPS nginx:** browsers allow only 6 connections per site over HTTP/1.1, so pictures queue behind each other. HTTP/2 removes that
-    limit (check `listen 443 ssl http2;`, back up the config, `nginx -t`, reload).
-- **Slow pictures to replace in production (Salem, item G: over 0.33 s is slow; measured in session 4):**
-  - Store pictures (missing in the preview, so not measurable here; check in production): `/data/uploads/store-images/4-banner-1771887057668.jpg`,
-    `3-banner-1771437963208.jpg`, `3-badge-1771469210690.jpg`, `4-badge-1771887052337.jpg`.
-  - UnionNews#14: `/data/broadcast-images/union-news-14-1784299009676.jpg` (555 KB, 0.40 s) and `union-news-14-1784299024337.jpg` (283 KB, 0.39 s).
-    New uploads get WebP copies automatically; replacing these two with smaller pictures helps the first page.
-  - `includesUserPictures` WebPs at 0.34–0.58 s, slow mainly because many loaded at once (HTTP/2 above fixes most of it): UnionRadioLogoVersion002
-    (313 KB, the biggest), WYSad001 (330 KB), ReportABugImage001, ShareToSocialsBanner002.01, UminionUversion002, Banner002, BraceletsVersion001,
-    UminionCardVersion001, UminionLogo000.01.2025Classic, UnionRadioLogoVersion003, tshirtsversion002, Banner001, UminionUversion001,
-    UkraineLogo001, Tshirtbatchversion001, Uminionad001. Ones over 150 KB are worth re-saving smaller.
-  - Fixed in 13.024: `UminionAnchor.png`, `defaultUminionUbadge.png` and the emoji PNGs (now small WebP).
-- **Code side done (13.030):** WebP copies (`/api/uploads/pictureAssets/`) cached a year (`immutable`); UnionNews#14 pictures (`/data/broadcast-images/`)
-  7 days; `uhub.js` / `uhub.css` a year when loaded with `?ver=` (every deploy changes the address), otherwise checked each time; split-off chunks a year.
-  Public API answers already carry ETags, so unchanged answers come back as a tiny "not modified". **Left (needs Salem, VPS):** the nginx part
-  (gzip/brotli, HTTP/2, optional `proxy_cache`) and the emoji reminder above.
-- **Production check (2026-12-12, read-only, 13.035):** nginx already serves **HTTP/2** and **gzips `uhub.js`**; the 7-day picture cache (13.019) is live. JSON API answers are not compressed (small; Quest 55). So the nginx part shrinks to optional `proxy_cache` and JSON compression.
 ### [x] Quest 6: Stop logging every database query (1-M)
 - **What:** `log: ['query', 'error']` in [db.ts](uhub-api/server/db.ts) writes every SQL query to the console. Many routes add more `console.log` lines; products logs whole request bodies.
 - **Plan:** log only errors in production. Allow query logging only when a `DEBUG` env var is set. Trim the noisy route logs.
@@ -297,17 +256,6 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Session 2 (13.011):** a single MemeBox upload took 46 s, and a stored meme image is 68.7 MB. Add a sensible upload size cap and server-side resizing (pairs with Quest 2).
 - **DONE (13.020):** general uploads use temporary files instead of memory.
 
-### [~] Quest 10: Serve smaller images (1-R)
-- **What:** product and carousel images are served at full size.
-- **Plan:** generate thumbnails with `sharp`, like the Photo Library already does ([user-photos.ts](uhub-api/server/user-photos.ts)). Pairs with Quests 3 and 5.
-- **Measured (smoke test and session 1):**
-  - `defaultUminionUbadge.png` is **1.1 MB** on its own.
-  - **Correction:** the `/StoreProductsAndImagery` and `/includes` "image" numbers from those runs were **preview artifacts**. Those folders didn't exist in the preview, so each "image" was a WordPress redirect plus error page, taking 1–6 s. Re-measure with production imagery loaded (13.010). `/includes` images live only in the server's private folder, so they're still missing in the preview.
-- **Mostly done (13.012, 13.015, 13.017):** site pictures are small WebP; uploads get WebP copies. Measure product photos after Quest 47.
-- **Final lag batch (13.024):** `UminionAnchor` (521 → 64 KB), `defaultUminionUbadge` (1083 → 21 KB) and 13 emojis (up to 393 KB → 4–12 KB) are WebP now;
-  carousel, cover, badge and banner pictures use their WebP copies. **Still big but unused:** `uhub/dist` favicon.ico, android-chrome and apple-touch
-  PNGs (1.1 MB each). Nothing loads them today; shrink them before anything starts using them. Product photos: measure after Quest 47.
-- **Favicons done (13.030):** the five icon files (each the same 1.1 MB file, a 1600×1700 picture) are now real icons at their sizes: 3 KB to 77 KB.
 ### [~] Quest 12: Split the 1.3 MB bundle (1-P)
 - **What:** `uhub.js` is a single 1.3 MB file.
 - **Plan:** load Pantry/Leaflet, UmiMatch, Million-Pixel, the Snake game and the MemeBox only when they're opened (`React.lazy` / dynamic `import()`).
@@ -321,6 +269,10 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   stays in `uhub.css`. **Left:** Million-Pixel and Snake live inside the hub file itself, so they can only be split after they move into their own
   files (Quest 25). The deploy byte-check still compares only `uhub.js` (fine: the chunks ship in the same `dist/` folder).
 - **Million-Pixel and Snake split off too (13.036):** each loads from `dist/chunks/` only when opened (small: 3 KB and 5 KB). `uhub.js` now 0.90 MB (260 KB compressed). Left: nothing big that is opened rarely; the MemeBox shows on every page load, so splitting it wouldn't help.
+- **Fix (13.038):** the 13.032 split made the chunks import `../uhub.js` without `?ver=`, so the uHub ran twice in production (Quest 42 note).
+  `uhub.js` is now a ~0.1 KB loader; the app itself is `dist/chunks/main-<hash>.js`, and the Admin Hub (Quest 25) is its own chunk too. The deploy
+  byte-check still compares `uhub.js` (it changes whenever the main chunk's name changes, so it still proves a fresh deploy).
+
 ### [x] Quest 13: Stop whole-dashboard re-renders (1-Q)
 - **What:** the main hub component has 148 pieces of state. The mobile 6.7 s and 7.6 s slot timers (`useAlternatingFeatureSlot`) re-render the entire dashboard on every tick.
 - **Plan:** move those timers, and any other ticking state, into small components of their own.
@@ -380,6 +332,17 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **More urgent than it looks (section 15):** nginx has **retired page001–page005** (page004/page005 return 404). So every `page001.uminion.com` link still in code or in the database probably points at a dead address **right now**: the UnionNews#14 / UnionRadio#15 logos and extra images, and the default carousel cart links. Salem may want to move this quest up.
 - **(13.009) Confirmed broken:** `page001.uminion.com` points to the Business Web Hosting servers, and its **SSL certificate has expired**, so browsers refuse those links. Also, `uminion.com` 301-redirects to `www.uminion.com`. Decide whether cart links should use `https://www.uminion.com/cart?...` directly to skip the redirect (same site either way).
 - **Check first:** images now loaded from `page001.uminion.com/wp-content/...` and `/StoreProductsAndImagery/...` must exist at the same paths on `uminion.com`.
+- **Recount for Salem's double-check (2026-12-12, README 13.038; nothing changed yet):**
+  - **Links to `page001.uminion.com` in code:** [MainUhubFeatureV001ForMyProfileModal.tsx](includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx)
+    `broadcasts` object (2 pictures `iArt06505.15/16-Made-on-NC-JPEG.png`); [init-data.cjs](uhub-api/scripts/init-data.cjs) default carousel links
+    (`/cart/?add-to-cart=UStoreButton005.026–028.01A` and `/product/official-uminion-union-card/`); [host-pantry-form.tsx](includes/pantry-finder/src/pages/home/host-pantry-form.tsx)
+    poster link. `init-data.cjs` also *recognises* the old host in two picture migrations (keep that until the database is cleaned).
+  - **Internal names:** `emojiLineForGitHubQuest34onFrontPage001` (front-page.php ×3 incl. CSS, main.tsx, index.html, local-preview lag scripts);
+    `CustomButtonsPage001sNextPageButton` (main hub ×4, mobile-dashboard test ×2); "FrontPage001"/"page001" comments (App.tsx, main.tsx);
+    the BetaButton label "Page001" and a "page001" comment in front-page.php.
+  - **Tests and docs:** startup-api and product-images tests (cart-link fixtures), README, CLAUDE.md, this file. Old lag-trace logs in `local-preview/` (not in git) also mention it.
+  - **Database (can only be listed on production, with Salem):** saved carousel links from the defaults above, member product `payment_url` values, and any
+    other saved text containing `page001` (one search query per table, read-only, before the clean-up).
 
 ### [ ] Quest 16: Connect stores #01–#30 and the Main Cart to WooCommerce (1-B, 1-D)
 - **Current state:**
@@ -399,23 +362,30 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   6. **Member payouts:** decide on a marketplace plugin (Dokan, WCFM) or Stripe Connect **before** step 5.
   7. **Canonical domain:** `uminion.com` (decided).
 - **Dependency:** Quest 20 (backups and redundancy) must be in place before real purchases go live.
-
-### [ ] Quest 47: Bring in the uHub `uploads/` folder (440 store product photos) (session 3; moved to Part 2 on 2026-12-12)
-- **Moved out of the lag part (Salem, 2026-12-12)** so it doesn't get mixed up with the lag quests. It is store work and belongs with WooCommerce (Quest 16).
-- **What:** the preview's production data copy (13.010) has the uHub databases and the UnionNews#14 images, but **not** the uHub `uploads/` folder. So in the preview
-  every store product image (about 440 links like `/api/uploads/1768292104589-S01A.png`) shows "Retry" or an empty square. This is a preview gap, not a bug:
-  the same files load on uminion.com. The folder lives on the VPS at `/var/lib/docker/volumes/uminionclassicv001_uhub_data/_data/uploads`.
-- **Salem does (on the VPS, read-only):** archive that folder into a tar.gz (without changing it) and put it next to the other development-data files.
-  Claude extracts it into the preview volume only (never into git), like 13.010.
-- **How to handle the pictures so they don't bring the lag back (what the lag quests built; README section 5 "Uploads and pictures"):**
-  - Pictures are **files**, never base64 inside a database row.
-  - Every upload gets a small WebP copy automatically (`uhub-api/server/picture-assets.ts`): new uploads at once, older files by the start-up backfill.
-    After the folder is extracted, restart uhub-api and the backfill makes the copies. Don't make them by hand.
-  - On screen, show `pictureAsset(url)` (the small WebP) with `data-original={url}`. Clicking opens the untouched original. Never show the full file in a list.
-  - Product lists use `ProductQueuedImage`: a picture loads only when it comes near the screen. Never preload a whole store's pictures at once.
-  - When products move to WooCommerce (Quest 16), use WordPress's own smaller image sizes (thumbnail/medium) in lists, and the full image only on click.
-  - Measure with the lag tracker (`?lagtrace=1`) before and after, as in Quest 39.
-- **Done when:** the Stores pages and the Union Store column show their pictures in the preview, and a lag-tracker run shows no big picture downloads.
+- **Ideas for Salem to choose from (2026-12-12, README 13.038; free plugins only; nothing built):**
+  - **What exists today (keep and upgrade it):** products live in uHub's database with name, description, price, pictures and a WooCommerce **SKU**
+    field already in the product forms (`MainUhubFeatureV001ForAddProductModal/EditProductModal`); each has a seller (`seller_id`) and a store (#01–#30 or
+    a user store). The Main Cart (`internal-cart.ts`, `MainCartView.tsx`, `/api/products/cart`) already holds union **and** user items for a logged-in
+    member, with quantities and "saved for later"; only its Checkout button is switched off. WooCommerce runs on the same domain (VPS WordPress).
+  - **Idea A, recommended: "uHub bridge" (no extra plugin).** When a member saves a product, uhub-api creates/updates the matching WooCommerce product
+    through WooCommerce's built-in REST API (name, description, price, SKU, picture, plus `seller_id` and store as hidden product data). Checkout happens
+    **inside the uHub** in a side panel next to the product, using WooCommerce's built-in **Store API** (`/wp-json/wc/store/v1/cart` and `/checkout`), so
+    nobody leaves the page; the Main Cart is copied into the WooCommerce cart by SKU at that moment. Payment through the free WooCommerce Stripe or
+    PayPal Payments plugin. The Union receives all money. A signed "order paid" webhook tells uhub-api, which records what is owed to each seller; the
+    seller marks "shipped" (with tracking); admin 1 presses **Release payment** in the Admin Hub, and the payout is sent (by hand at first: PayPal/bank).
+  - **Idea B: a free marketplace plugin** (Dokan Lite, WCFM Marketplace free, or MultiVendorX free). User stores become "vendors"; the plugins keep a
+    per-seller balance and a **withdrawal request that the admin approves**, which matches the middleman idea out of the box. Downsides: sellers'
+    products must still be synced from the uHub forms (as in A), the plugins add their own dashboards and pages, and automatic split payouts are often
+    paid add-ons (check each plugin's free list first).
+  - **Idea C: quickest start.** Keep the uHub cart, and open WooCommerce's own checkout page in a pop-over window (an iframe on the same domain) after
+    adding the items by SKU. Works fast, looks less built-in; good as step 1 of A.
+  - **Idea D: free side-cart / direct-checkout plugins** (for example "Side Cart for WooCommerce" or "Direct Checkout for WooCommerce") for the legacy
+    WordPress pages. They don't reach inside the React uHub, so they only help the old front-page buttons.
+  - **Idea E: Stripe Connect (later).** Lets the money go to sellers automatically after the admin's release, with Stripe doing the seller identity
+    checks. Usually needs a paid plugin or our own code with Stripe's API; worth it once volume grows.
+  - **Important before real money:** holding buyers' money for other sellers can count as acting as a payment middleman (money-transmission rules,
+    taxes, seller tax forms). Payment companies' marketplace products (PayPal/Stripe marketplace features) handle much of this; check with an
+    accountant or lawyer before launch. Backups (Quest 20) must be running first.
 
 ### [ ] Quest 17: ⚠ DANGEROUS. Million-Pixel: no free PixelTickets; tickets only by purchase (2-I, 3-B)
 - **Why it's dangerous:** PixelTickets will be sold, so free tickets are free money. Every account that opens Million-Pixel already gets 1,000 saved in the database. The only thing stopping them being spent today is the user-1 gate. **Rule until this quest is done: never remove the `userId !== 1` gate.** This is also listed in README 13.000 Open warnings.
@@ -431,6 +401,85 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   - Tickets are credited only by a verified payment webhook (WooCommerce "order paid" for a PixelTicket product, or Stripe), recorded so each order credits exactly once.
   - Remove the user-1-only gate when purchasing works.
 - **Depends on:** Quest 16 (webhooks) and Quest 27 (keys in env).
+- **Salem's decision (2026-12-12):** Quest 17 is done **with the WooCommerce batch**, later. Don't do the "0 tickets" part on its own now.
+- **The goal, in depth (from reading every Million-Pixel file: [million-pixel.ts](uhub-api/server/million-pixel.ts),
+  [MillionPixelView.tsx](includes/uhub/src/features/profile/MillionPixelView.tsx), the three tables in `init-data.cjs`, center view `Million-Pixel#23`):**
+  - **What it is:** one shared 1,000 × 1,000 canvas (a million pixels), opened as center view `Million-Pixel#23` (the palm-tree button: button 4 on page 1 of the
+    10,000 buttons; on phones it shows in place of the MemeBox). Members pick a pixel, pick a colour, and pay **PixelTickets** to paint it.
+  - **Rising price, limited changes:** each pixel can be changed **at most 10 times**; each change costs double the last: 1, 2, 4, 8, 16, 32, 64, 128,
+    256, 512 tickets (1,023 tickets for a pixel's whole life). Early pixels are cheap; fought-over pixels get expensive.
+  - **History:** every change is saved (`MillionPixelHistory`). The buttons **1–10** show the canvas as it looked at each round of changes (every pixel's
+    1st colour, 2nd colour, …); **Live** shows today's colours. So the canvas is also a record of how it grew.
+  - **How tickets are bought (the part this quest builds):** PixelTickets are **WooCommerce products** (for example packs of 10 / 100 / 1,000 tickets,
+    each with its own SKU), bought in the same combined cart and checkout as everything else (Quest 16). When WooCommerce reports the order as paid
+    (a signed webhook), uhub-api adds the tickets to the buyer's balance (`MillionPixelUserTickets`), and writes the order and line number into a new
+    purchases table so **each order credits exactly once**, even if the webhook arrives twice. Refunds take the tickets back (or flag the account if
+    they were already spent: Salem decides).
+  - **Which account gets the tickets:** the checkout started from the uHub sends the uHub user id with the order (hidden order data), so tickets never
+    depend on guessing by email.
+  - **Free tickets end:** new balances start at **0**. The 1,000 free tickets already saved for accounts that opened Million-Pixel: count them in
+    production, then Salem decides (reset to 0 with a backup, or keep as a launch gift). Only then remove the `userId !== 1` gate.
+  - **Seen in the code, to fix in the same batch:** `GET /api/million-pixel/pixels` sends every painted pixel in one answer (at a million pixels that's
+    tens of MB; send a picture of the canvas or tiles instead); the change route has no rate limit; the pixel panel doesn't show the next price; the
+    "Log in" state shows no Buy button yet (add one that opens the PixelTicket products).
+  - **Analytics:** tickets bought, tickets spent, pixels painted per day (Quest 54).
+- **Done when:** buying a ticket pack in test payment mode credits the right account once, painting spends it, refunds behave as decided, no account
+  gets free tickets, and the user-1 gate is removed.
+
+### [~] Quest 5: Caching for the VPS app: uHub bundle, uploads, media and public API reads (2-C)
+- **What:** Hostinger's cache tools don't cover the Docker apps, so the VPS has to send good caching instructions itself. All free.
+- **Plan:**
+  - **Uploaded media** (`/data/...`, `/api/uploads/...`): file names are already unique per upload, so send `Cache-Control: public, max-age=31536000, immutable` from Express static. Keep `no-store` where it's deliberate (the photo library).
+  - **`/uhub/dist/uhub.js` and `.css`:** already cache-busted with `?ver=<file time>` in `front-page.php`, so they can be cached long-term too. (13.009: production currently sends an ETag but **no `Cache-Control`**.)
+  - **Public reads that rarely change** (`/api/carousels/:slot/items`, `/api/broadcasts/union-news-14/images`, `/api/products/store/:id`, `/api/uhome-hub-buttons`, site pages): send `ETag` plus a short `max-age`, and optionally a small in-memory cache that admin edits clear.
+  - **Host nginx on the VPS** (in front of port 4002; config `/etc/nginx/sites-available/uminion`, per section 15): enable gzip/brotli and `proxy_cache` for static media. Back up the config file first, and test with `nginx -t` before reloading.
+  - **Optional, needs Salem's approval (not in Kodee's list):** a free Cloudflare plan in front of the VPS as its CDN, if Hostinger's CDN can't front the VPS.
+- **Never:** run `docker prune` or delete volumes to "refresh" anything (Kodee agrees).
+- **Cache ideas from the final lag batch (13.024, Salem: "if theres cache ideas; you write them in the quests"):**
+  - **Preload the pantry list while the Pantry view is closed:** after the page has settled (idle time), fetch `/pantry-api/api/pantries` into the shared
+    list (`loadPantryList()`), so opening Pantry is instant. Send it with `ETag` + a short `max-age` so repeat visits cost nothing.
+  - **Skeletons ready before pictures:** keep the skeleton CSS in the first CSS the page loads (not behind the bundle), so skeletons show from the very
+    first frame, then pictures replace them.
+  - **Store product lists:** cache `/api/products/store/:n` (`ETag`, short `max-age`, cleared on admin edits) and keep the 31 lists in the browser
+    (sessionStorage) so a second visit shows the stores without asking the server.
+  - **Picture caching:** WebP copies under `/api/uploads/pictureAssets/` never change under the same name, so they can be `immutable` for a year.
+  - **Emojis (Salem's reminder, 2026-12-12):** add the emoji pictures (`/EmojisForUminionWebsite/*.webp`, also under `/uhub/dist/`) to the cache
+    plan. They're small WebP since 13.024 and Apache already sends them a 7-day cache (13.019); decide on a longer, `immutable` cache and preload
+    the few used on every page.
+  - **HTTP/2 on the VPS nginx:** browsers allow only 6 connections per site over HTTP/1.1, so pictures queue behind each other. HTTP/2 removes that
+    limit (check `listen 443 ssl http2;`, back up the config, `nginx -t`, reload).
+- **Slow pictures to replace in production (Salem, item G: over 0.33 s is slow; measured in session 4):**
+  - Store pictures (missing in the preview, so not measurable here; check in production): `/data/uploads/store-images/4-banner-1771887057668.jpg`,
+    `3-banner-1771437963208.jpg`, `3-badge-1771469210690.jpg`, `4-badge-1771887052337.jpg`.
+  - UnionNews#14: `/data/broadcast-images/union-news-14-1784299009676.jpg` (555 KB, 0.40 s) and `union-news-14-1784299024337.jpg` (283 KB, 0.39 s).
+    New uploads get WebP copies automatically; replacing these two with smaller pictures helps the first page.
+  - `includesUserPictures` WebPs at 0.34–0.58 s, slow mainly because many loaded at once (HTTP/2 above fixes most of it): UnionRadioLogoVersion002
+    (313 KB, the biggest), WYSad001 (330 KB), ReportABugImage001, ShareToSocialsBanner002.01, UminionUversion002, Banner002, BraceletsVersion001,
+    UminionCardVersion001, UminionLogo000.01.2025Classic, UnionRadioLogoVersion003, tshirtsversion002, Banner001, UminionUversion001,
+    UkraineLogo001, Tshirtbatchversion001, Uminionad001. Ones over 150 KB are worth re-saving smaller.
+  - Fixed in 13.024: `UminionAnchor.png`, `defaultUminionUbadge.png` and the emoji PNGs (now small WebP).
+- **Code side done (13.030):** WebP copies (`/api/uploads/pictureAssets/`) cached a year (`immutable`); UnionNews#14 pictures (`/data/broadcast-images/`)
+  7 days; `uhub.js` / `uhub.css` a year when loaded with `?ver=` (every deploy changes the address), otherwise checked each time; split-off chunks a year.
+  Public API answers already carry ETags, so unchanged answers come back as a tiny "not modified". **Left (needs Salem, VPS):** the nginx part
+  (gzip/brotli, HTTP/2, optional `proxy_cache`) and the emoji reminder above.
+- **Production check (2026-12-12, read-only, 13.035):** nginx already serves **HTTP/2** and **gzips `uhub.js`**; the 7-day picture cache (13.019) is live. JSON API answers are not compressed (small; Quest 55). So the nginx part shrinks to optional `proxy_cache` and JSON compression.
+- **Moved to Part 2 (stores, cart, WooCommerce) by Salem (2026-12-12, README 13.038)**, together with every caching quest (Quest 11 too).
+
+### [ ] Quest 11: WordPress-side caching with LiteSpeed and Hostinger CDN (2-C)
+- **(13.009) Mostly moot:** Quest 4 showed uminion.com is served by the VPS, not the LiteSpeed hosting plan. The LiteSpeed/Hostinger-CDN parts only matter if the site ever moves there. The `session_start()` point below still applies to any future page caching on the VPS.
+- **Wait until:** Quest 4 is done **and** the current WooCommerce/content recovery is finished. Kodee advises keeping the server cache off during recovery, so stale pages don't confuse the checks.
+- **Plan** (only the parts Quest 4 shows actually serve `uminion.com`):
+  - **LiteSpeed Cache** (keep it as the *only* WordPress cache plugin):
+    - Cache pages for visitors who aren't logged in.
+    - Turn on browser cache for static files.
+    - Keep WooCommerce cart, checkout and my-account uncached (its defaults).
+    - **Exclude `/uhub/dist/` from LiteSpeed's CSS/JS combine and minify**; Vite already minifies it, and combining can break the module script.
+  - **Hostinger server-side cache:** turn it on after recovery, with the same cart/checkout/account exclusions.
+  - **Hostinger CDN** (free): use it for images, CSS, JS and fonts. Keep image optimization and WebP on. Leave CDN CSS/JS minify **off** for the same reason as above.
+  - **Watch out:** [functions.php](wp-content/themes/astra-child/functions.php) calls `session_start()` on every request, and `front-page.php` shows login state from `$_SESSION`. A session cookie on every visit can stop full-page caching from working, or show one visitor's page to another. Decide whether the legacy PHP session can be limited to the pages that need it (ties in with Quest 38).
+  - **Add to the deploy checklist:** after a WordPress-side change, purge LiteSpeed → flush the Hostinger CDN → hard refresh / private window. The VPS app is checked directly through its API instead.
+- ~~**Moved to Optional Extras by Salem (2026-12-12), at the end).**~~ (out of date)
+- **Moved to Part 2 with Quest 5 (Salem, 2026-12-12, README 13.038):** all caching quests now sit with the WooCommerce work.
 
 ---
 
@@ -446,13 +495,6 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   - Document how to reset only the preview's data (never production's), and add tests.
 - **Done when:** each mismatch has been tried in the preview and was refused, and the README warning #1 is removed in this quest's change-log entry.
 
-### [~] Quest 21: Stop committing `node_modules` (1-DD, 1-I)
-- **What:** about 42,000 `node_modules` files are tracked even though `.gitignore` excludes them. Any `npm ci` rewrites about 15,000 of them, mostly line endings, which happened on 2026-12-10. The tracked copies are also incomplete: locally, `includes/uhub` was missing `leaflet`, and `uhub-api` is missing `sanitize-html`.
-- **Plan:** `git rm -r --cached` every `node_modules` folder and commit. The Dockerfiles already run `npm ci`. Coordinate with Quest 18.
-- **Also (section 15):** `uhub-api/data/database.sqlite` and `pantry-api/data/database.sqlite` are tracked in git even though `.gitignore` excludes them. The running APIs read their Docker volumes (`/app/data`), not these files. Section 15 calls the server's working-tree copy "live data", so first check on the VPS whether anything uses it. Then stop tracking both with `git rm --cached`. **Careful:** this keeps the files on the PC where it's run, but when the VPS pulls that commit, git **deletes** them from the server's working tree. So copy the server's files somewhere safe first, and put them back after the deploy if anything uses them. After that, a future push can never overwrite them. The same deletion happens to `node_modules` on the server, which is fine because the Dockerfiles run `npm ci`.
-- **`node_modules` part done (13.033):** all four `node_modules` folders (42,038 files) are untracked (`git rm -r --cached`); the files stay on disk and
-  `.gitignore` keeps them out. Docker builds ignore them and run `npm ci`; the GitHub check uses only Node's built-ins. When the VPS pulls this, git removes
-  its working-tree `node_modules` too, which is fine. **Left (needs Salem on the VPS):** the two tracked databases, per the "Also" note above.
 ### [x] Quest 22: Delete the five unused components (1-EE)
 `MainHubUpgradeV001ForMyProfileModal.tsx`, `MainHubUpgradeV001ForSisterUnionRoutes.tsx`, `MyStoreView.tsx`, `MyStoreAddProductForm.tsx`, `MyStoreProductSection.tsx`. Re-check for importers first, delete them, rebuild, and run the tests.
 - **Done (13.029):** the five files are deleted. `MainHubUpgradeV001ForChatModal.tsx` was only used by one of them and is now unused too (left for Salem to decide).
@@ -468,6 +510,11 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Plan:** move one feature per change out of the 6,070-line hub into its own file (UnionRadio, Admin Hub, the stores browser `QuadrantsModal`, Snake), testing after each move. Do the same later for the legacy `front-page.php` script.
 - **First step done (13.031):** the stores window (`QuadrantsModal`, ~1,070 lines) moved to [QuadrantsModal.tsx](includes/uhub/src/features/profile/QuadrantsModal.tsx); the store list and `Product` type to [stores-data.ts](includes/uhub/src/features/profile/stores-data.ts). Next candidates: Million-Pixel, Snake (this also lets Quest 12 split them off), UnionRadio, Admin Hub.
 - **Second step done (13.036):** Million-Pixel → [MillionPixelView.tsx](includes/uhub/src/features/profile/MillionPixelView.tsx) and the Snake game (with all its state) → [SnakeGame.tsx](includes/uhub/src/features/profile/SnakeGame.tsx). Snake's 150 ms game tick used to redraw the whole hub while playing; now it redraws only its own window. Next candidates: UnionRadio, Admin Hub.
+- **Third step done (13.038, Salem approved the Admin Hub only):** the Admin Hub window and the two editors only it opens (30BKG and the L/C/R/Up/Down
+  carousel editor) → [AdminHub.tsx](includes/uhub/src/features/profile/AdminHub.tsx), with the small shared types/helpers in
+  [admin-hub-shared.ts](includes/uhub/src/features/profile/admin-hub-shared.ts). It loads only when a high-high-high admin opens it (15 KB chunk).
+  ~~Next candidates: UnionRadio, Admin Hub.~~ (out of date) **The UnionRadio split moved into Quest 48 (Salem, 2026-12-12).** No other candidates are planned.
+
 ---
 
 ### [ ] Quest 48: UnionRadio overhaul (before security; 6-D/H)
@@ -477,43 +524,10 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Status:** **paused during the lag work** (Quest 50): uploads disabled and autoplay off, with notes in the code on how to turn them back on.
 - **Salem's copies:** `includes`, `uploads`, `URTesting001` folders and zips on Salem's desktop are the safe copy while the quests run.
 - **To decide here:** the permanent home of the audio (git folder vs. server volume), and whether the MP4s are used.
+- **Includes the UnionRadio split (moved here from Quest 25 by Salem, 2026-12-12):** move the uHub's `UnionRadioPlayer` (and its paused notice) out of
+  `MainUhubFeatureV001ForMyProfileModal.tsx` into its own file, the same way as the stores window, Million-Pixel, Snake and the Admin Hub
+  (move unchanged, test, then load it only when opened). Do it as part of this overhaul, not before.
 
-### [ ] Quest 54: One place for all logs, kept 7 days, turned into analytics (before security; added 2026-12-12)
-- **What (Salem):** gather the logs of everything (uhub-api, pantry-api, WordPress/Apache, nginx, deploys) into one area we can look at, and turn them into
-  analytics for traffic and other purposes. **Not during the lag work.**
-- **Keep for 7 days, then delete automatically** (log rotation), so logs never fill the disk.
-- **First alert to build: chat falling back from WebSocket to polling.** Only when it happens, record the time, the visitor's browser, whether
-  the WebSocket was refused or dropped, the error message and the reason Socket.IO gives. (Chat tries WebSocket first since 13.019 and quietly
-  falls back to polling, so without this log nobody would notice.)
-- **Never log** passwords, tokens or other secrets; keep personal details to what the analytics really need.
-- **Done when:** one place shows all logs, old logs delete themselves after 7 days, and the WebSocket-fallback log works.
-- **What to track (Claude's ideas, 2026-12-12, for Salem to pick from):**
-  - **Visitors and traffic:** page views, unique visitors per day (counted without keeping full IP addresses), where they came from (referrers, social
-    links), phone vs desktop and screen width (the 767 px layout switch), browser, rough country/region, time of day, returning visitors.
-  - **Speed (what the lag tracker measured, but for real visitors):** first paint, uHub shown, MemeBox shown, freezes per visit, slow pictures (over
-    0.33 s), missing pictures (404), chunk-load failures, slow API routes (over 200 ms), slow database queries (over 20 ms), server event-loop freezes.
-  - **Stores and money (most important):** store window opens, views per store (01–30, user stores, the main Union Store), product views, searches,
-    add-to-cart clicks, Main Cart opens, checkout clicks to WooCommerce, finished orders and failed payments (once Quest 16/17 webhooks exist), and the
-    funnel between them (view → cart → checkout → paid).
-  - **Million-Pixel:** tickets bought and used, pixels placed (after Quest 17).
-  - **Pantry:** Find a Pantry opens, country/state picks, pin clicks, "View Details" clicks, new pantry submissions, geocoding failures.
-  - **MemeBox:** posts viewed, upvotes, comments opened and written, uploads (count, type, size), upload failures.
-  - **Chat:** rooms opened, time until the first messages show (Quest 59 target 0.33–0.50 s), messages sent per room (counts only, never contents),
-    logged-in vs anonymous share, WebSocket-to-polling fallbacks (the first alert above), reconnects, the midnight archive runs.
-  - **Accounts:** sign-ups, log-ins, failed log-ins (also a security signal, Quest 29), account deletions, profile/cover photo changes, friend requests.
-  - **UmiMatch:** profiles created, matches, location-map use.
-  - **UnionNews#14 and broadcasts:** carousel paging, pictures opened in full (originals), broadcasts created.
-  - **UnionRadio (after Quest 48):** plays, listening time, uploads.
-  - **The 10,000 buttons:** which page/slot buttons are clicked most, which center views are opened.
-  - **Admin audit log:** who changed products, stores, carousels, UnionNews#14 pictures or admin settings, and when.
-  - **Server health:** errors per route (4xx/5xx), health checks, container restarts, each deploy's result (including the bundle byte check), disk
-    space, database and `-wal` sizes, backup results (Quest 20), memory use.
-  - **Web server (nginx/Apache):** status codes, bots vs people, the most-hit missing addresses, attempts on private paths like `/data` or
-    `wp-login.php` (security signals for Quests 51–52).
-  - **WordPress/WooCommerce:** PHP errors, plugin errors, order events.
-  - **Browser errors:** script errors and failed requests, with the page and the click before them.
-- **Decisions for Salem:** which of these to keep; raw logs 7 days as decided, but should daily **totals** (no personal details) be kept longer for
-  trends?; where to look at them (a simple page in the Admin Hub, or a ready-made free tool on the VPS).
 ## Part 4: Security (last, by Salem's choice)
 
 ### [ ] Quest 51: ⚠ TOP OF SECURITY. Follow-up to the `/data` database leak (found 2026-12-12)
@@ -548,6 +562,27 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Careful:** back up first; move with the API stopped; update `db.ts`, `meme-db.ts`, `init-data.cjs`, the sqlite-web services and README sections 4, 14 and 15;
   test in the preview first. Never `down -v` (README 13.000 warning #3).
 - **Done when:** the databases live in their own folder in production, the site works, and no web route can reach them.
+
+### [~] Quest 21: Stop committing `node_modules` (1-DD, 1-I)
+- **What:** about 42,000 `node_modules` files are tracked even though `.gitignore` excludes them. Any `npm ci` rewrites about 15,000 of them, mostly line endings, which happened on 2026-12-10. The tracked copies are also incomplete: locally, `includes/uhub` was missing `leaflet`, and `uhub-api` is missing `sanitize-html`.
+- **Plan:** `git rm -r --cached` every `node_modules` folder and commit. The Dockerfiles already run `npm ci`. Coordinate with Quest 18.
+- **Also (section 15):** `uhub-api/data/database.sqlite` and `pantry-api/data/database.sqlite` are tracked in git even though `.gitignore` excludes them. The running APIs read their Docker volumes (`/app/data`), not these files. Section 15 calls the server's working-tree copy "live data", so first check on the VPS whether anything uses it. Then stop tracking both with `git rm --cached`. **Careful:** this keeps the files on the PC where it's run, but when the VPS pulls that commit, git **deletes** them from the server's working tree. So copy the server's files somewhere safe first, and put them back after the deploy if anything uses them. After that, a future push can never overwrite them. The same deletion happens to `node_modules` on the server, which is fine because the Dockerfiles run `npm ci`.
+- **`node_modules` part done (13.033):** all four `node_modules` folders (42,038 files) are untracked (`git rm -r --cached`); the files stay on disk and
+  `.gitignore` keeps them out. Docker builds ignore them and run `npm ci`; the GitHub check uses only Node's built-ins. When the VPS pulls this, git removes
+  its working-tree `node_modules` too, which is fine. **Left (needs Salem on the VPS):** the two tracked databases, per the "Also" note above.
+- **Moved into Security by Salem (2026-12-12, README 13.038).**
+- **VPS check done by Salem (2026-12-12):**
+  - No container uses the repo's `uhub-api/data` or `pantry-api/data` folders. The APIs use the named volumes `uminionclassicv001_uhub_data` and
+    `uminionclassicv001_pantry_data`, so the repo-folder databases are unused leftovers.
+  - Git history (checked by Claude, table names and row counts only): only **small early copies** were ever committed, each once in Aug 2026:
+    `uhub-api/data/database.sqlite` 45 KB (all tables empty), `uhub-api/seed/database.sqlite` 86 KB (users table empty, 5 sample products; the seed is used
+    by `init-data.cjs` for a brand-new install, so it stays tracked), `pantry-api/data/database.sqlite` 61 KB (535 politicians, 3 candidates).
+    **No accounts or passwords are in the public history.** The 27.6 MB `database.sqlite` on the VPS was never committed: it is a change that exists only on
+    the VPS (which is why `git stash` picked it up).
+  - **Proposed steps (waiting for Salem's OK):** (1) on the VPS, copy both repo-folder databases (and the untracked `memebox.sqlite`) to a dated backup folder
+    outside the repo; (2) Claude runs `git rm --cached uhub-api/data/database.sqlite pantry-api/data/database.sqlite`; (3) Salem pushes; on the VPS pull,
+    git deletes the two working-tree copies (nothing uses them), the untracked `memebox.sqlite` stays. Because the VPS copy has local changes, the pull may
+    need the same `git stash` steps as before; the backup in step 1 makes that safe.
 
 ### [ ] Quest 49: Move the database connection settings off the private server folder (~~FIRST security quest~~ out of date: right after Quests 51–53; 6-E)
 - **What:** `db.Conn.Ver01.php` (in `/root/private-includes`, never in git because the repo is public) holds the legacy PHP database connection.
@@ -664,6 +699,44 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Plan:** in the `validate` job, run `npm ci` and `npm run build` for `includes/uhub` and `includes/pantry-finder`, then fail if `git diff --exit-code -- '*/dist'` finds differences. Run the full `uhub-api` test suite there too.
 - **Moved to Optional Extras by Salem (2026-12-12):** "our code is working fine now with the bundles and i dont want this to mess it up."
 
+### [ ] Quest 54: One place for all logs, kept 7 days, turned into analytics (~~before security~~ out of date: moved to Optional Extras, top 10; added 2026-12-12)
+- **What (Salem):** gather the logs of everything (uhub-api, pantry-api, WordPress/Apache, nginx, deploys) into one area we can look at, and turn them into
+  analytics for traffic and other purposes. **Not during the lag work.**
+- **Keep for 7 days, then delete automatically** (log rotation), so logs never fill the disk.
+- **First alert to build: chat falling back from WebSocket to polling.** Only when it happens, record the time, the visitor's browser, whether
+  the WebSocket was refused or dropped, the error message and the reason Socket.IO gives. (Chat tries WebSocket first since 13.019 and quietly
+  falls back to polling, so without this log nobody would notice.)
+- **Never log** passwords, tokens or other secrets; keep personal details to what the analytics really need.
+- **Done when:** one place shows all logs, old logs delete themselves after 7 days, and the WebSocket-fallback log works.
+- **What to track (Claude's ideas, 2026-12-12, for Salem to pick from):**
+  - **Visitors and traffic:** page views, unique visitors per day (counted without keeping full IP addresses), where they came from (referrers, social
+    links), phone vs desktop and screen width (the 767 px layout switch), browser, rough country/region, time of day, returning visitors.
+  - **Speed (what the lag tracker measured, but for real visitors):** first paint, uHub shown, MemeBox shown, freezes per visit, slow pictures (over
+    0.33 s), missing pictures (404), chunk-load failures, slow API routes (over 200 ms), slow database queries (over 20 ms), server event-loop freezes.
+  - **Stores and money (most important):** store window opens, views per store (01–30, user stores, the main Union Store), product views, searches,
+    add-to-cart clicks, Main Cart opens, checkout clicks to WooCommerce, finished orders and failed payments (once Quest 16/17 webhooks exist), and the
+    funnel between them (view → cart → checkout → paid).
+  - **Million-Pixel:** tickets bought and used, pixels placed (after Quest 17).
+  - **Pantry:** Find a Pantry opens, country/state picks, pin clicks, "View Details" clicks, new pantry submissions, geocoding failures.
+  - **MemeBox:** posts viewed, upvotes, comments opened and written, uploads (count, type, size), upload failures.
+  - **Chat:** rooms opened, time until the first messages show (Quest 59 target 0.33–0.50 s), messages sent per room (counts only, never contents),
+    logged-in vs anonymous share, WebSocket-to-polling fallbacks (the first alert above), reconnects, the midnight archive runs.
+  - **Accounts:** sign-ups, log-ins, failed log-ins (also a security signal, Quest 29), account deletions, profile/cover photo changes, friend requests.
+  - **UmiMatch:** profiles created, matches, location-map use.
+  - **UnionNews#14 and broadcasts:** carousel paging, pictures opened in full (originals), broadcasts created.
+  - **UnionRadio (after Quest 48):** plays, listening time, uploads.
+  - **The 10,000 buttons:** which page/slot buttons are clicked most, which center views are opened.
+  - **Admin audit log:** who changed products, stores, carousels, UnionNews#14 pictures or admin settings, and when.
+  - **Server health:** errors per route (4xx/5xx), health checks, container restarts, each deploy's result (including the bundle byte check), disk
+    space, database and `-wal` sizes, backup results (Quest 20), memory use.
+  - **Web server (nginx/Apache):** status codes, bots vs people, the most-hit missing addresses, attempts on private paths like `/data` or
+    `wp-login.php` (security signals for Quests 51–52).
+  - **WordPress/WooCommerce:** PHP errors, plugin errors, order events.
+  - **Browser errors:** script errors and failed requests, with the page and the click before them.
+- **Decisions for Salem:** which of these to keep; raw logs 7 days as decided, but should daily **totals** (no personal details) be kept longer for
+  trends?; where to look at them (a simple page in the Admin Hub, or a ready-made free tool on the VPS).
+- **Moved into the top 10 of Optional Extras by Salem (2026-12-12, README 13.038).**
+
 ### [ ] Quest 56: Decide whether to replace `sanitize-html`, `sharp` and `ffmpeg-static` (consistent developer and production setup)
 - **Why:** these three packages behave differently on a developer's Windows computer than on the VPS. `sharp` and `ffmpeg-static` download a
   different program for each operating system, and `sanitize-html` is missing from the local `uhub-api/node_modules`. So some tests
@@ -690,20 +763,50 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Tips:** re-save pictures over 150 KB smaller; HTTP/2 (Quest 5) removes most of the "many at once" delay.
 - **Done when:** each of these loads in 0.50 s or less in production.
 
-### [ ] Quest 11: WordPress-side caching with LiteSpeed and Hostinger CDN (2-C)
-- **(13.009) Mostly moot:** Quest 4 showed uminion.com is served by the VPS, not the LiteSpeed hosting plan. The LiteSpeed/Hostinger-CDN parts only matter if the site ever moves there. The `session_start()` point below still applies to any future page caching on the VPS.
-- **Wait until:** Quest 4 is done **and** the current WooCommerce/content recovery is finished. Kodee advises keeping the server cache off during recovery, so stale pages don't confuse the checks.
-- **Plan** (only the parts Quest 4 shows actually serve `uminion.com`):
-  - **LiteSpeed Cache** (keep it as the *only* WordPress cache plugin):
-    - Cache pages for visitors who aren't logged in.
-    - Turn on browser cache for static files.
-    - Keep WooCommerce cart, checkout and my-account uncached (its defaults).
-    - **Exclude `/uhub/dist/` from LiteSpeed's CSS/JS combine and minify**; Vite already minifies it, and combining can break the module script.
-  - **Hostinger server-side cache:** turn it on after recovery, with the same cart/checkout/account exclusions.
-  - **Hostinger CDN** (free): use it for images, CSS, JS and fonts. Keep image optimization and WebP on. Leave CDN CSS/JS minify **off** for the same reason as above.
-  - **Watch out:** [functions.php](wp-content/themes/astra-child/functions.php) calls `session_start()` on every request, and `front-page.php` shows login state from `$_SESSION`. A session cookie on every visit can stop full-page caching from working, or show one visitor's page to another. Decide whether the legacy PHP session can be limited to the pages that need it (ties in with Quest 38).
-  - **Add to the deploy checklist:** after a WordPress-side change, purge LiteSpeed → flush the Hostinger CDN → hard refresh / private window. The VPS app is checked directly through its API instead.
-- **Moved to Optional Extras by Salem (2026-12-12), at the end).**
+### [~] Quest 50: Move every picture off the private server folder (2026-12-12, 6-A/B/G)
+- **What:** pictures served from `/root/private-includes` (`/StoreProductsAndImagery`, `/includes/*.png|gif`) are huge and live outside git and backups.
+  Production serves `includes/WYSad001.png` at **59.7 MB** and `includes/Uminionad001.png` at **38.4 MB**, re-downloaded by the placard rotations.
+- **Salem's decisions (2026-12-12):**
+  - On screen: small WebP from `includesUserPictures/` (in git).
+  - On click: the **true original**, never lower quality. Originals move into the uHub data volume (`/data/originals/…`): PNG/GIF as **lossless WebP**
+    (pixel-identical), JPG kept as JPG. A catalog table lists them.
+  - The tapestry (`TapestryVersion001`, 20,450 px) is retired: removed from rotations, the T-shirt shows in its place.
+  - Anything UnionRadio that causes lag is **paused** until Quest 48 (uploads disabled, autoplay off); the site must not break.
+  - After production is confirmed, Salem deletes the pictures from `/root/private-includes`. `db.Conn.Ver01.php` and the PHP stay (Quests 48, 49).
+- **Done when:** no page picture comes from `/root/private-includes`, clicks open originals from `/data/originals/`, and Salem has deleted the old copies.
+- **Code done in the local preview (13.015):** WebP on screen, lossless originals store with click fallback, tapestry retired, UnionRadio paused. **Waiting for:** Salem's push, the VPS step in 13.015, then deleting the pictures from `/root/private-includes`.
+- **Moved to Optional Extras by Salem (2026-12-12, README 13.038).** The code is done (13.015); what's left is Salem's VPS step and deleting the old copies, with no rush.
+
+### [ ] Quest 47: Bring in the uHub `uploads/` folder (440 store product photos) (session 3; moved to Part 2 on 2026-12-12)
+- **Moved out of the lag part (Salem, 2026-12-12)** so it doesn't get mixed up with the lag quests. It is store work and belongs with WooCommerce (Quest 16).
+- **What:** the preview's production data copy (13.010) has the uHub databases and the UnionNews#14 images, but **not** the uHub `uploads/` folder. So in the preview
+  every store product image (about 440 links like `/api/uploads/1768292104589-S01A.png`) shows "Retry" or an empty square. This is a preview gap, not a bug:
+  the same files load on uminion.com. The folder lives on the VPS at `/var/lib/docker/volumes/uminionclassicv001_uhub_data/_data/uploads`.
+- **Salem does (on the VPS, read-only):** archive that folder into a tar.gz (without changing it) and put it next to the other development-data files.
+  Claude extracts it into the preview volume only (never into git), like 13.010.
+- **How to handle the pictures so they don't bring the lag back (what the lag quests built; README section 5 "Uploads and pictures"):**
+  - Pictures are **files**, never base64 inside a database row.
+  - Every upload gets a small WebP copy automatically (`uhub-api/server/picture-assets.ts`): new uploads at once, older files by the start-up backfill.
+    After the folder is extracted, restart uhub-api and the backfill makes the copies. Don't make them by hand.
+  - On screen, show `pictureAsset(url)` (the small WebP) with `data-original={url}`. Clicking opens the untouched original. Never show the full file in a list.
+  - Product lists use `ProductQueuedImage`: a picture loads only when it comes near the screen. Never preload a whole store's pictures at once.
+  - When products move to WooCommerce (Quest 16), use WordPress's own smaller image sizes (thumbnail/medium) in lists, and the full image only on click.
+  - Measure with the lag tracker (`?lagtrace=1`) before and after, as in Quest 39.
+- **Done when:** the Stores pages and the Union Store column show their pictures in the preview, and a lag-tracker run shows no big picture downloads.
+- **Moved to Optional Extras, near the end next to Quest 10, by Salem (2026-12-12, README 13.038).** Production already shows the real photos (Quest 3 done), so this only matters for preview checks.
+
+### [~] Quest 10: Serve smaller images (1-R)
+- **What:** product and carousel images are served at full size.
+- **Plan:** generate thumbnails with `sharp`, like the Photo Library already does ([user-photos.ts](uhub-api/server/user-photos.ts)). Pairs with Quests 3 and 5.
+- **Measured (smoke test and session 1):**
+  - `defaultUminionUbadge.png` is **1.1 MB** on its own.
+  - **Correction:** the `/StoreProductsAndImagery` and `/includes` "image" numbers from those runs were **preview artifacts**. Those folders didn't exist in the preview, so each "image" was a WordPress redirect plus error page, taking 1–6 s. Re-measure with production imagery loaded (13.010). `/includes` images live only in the server's private folder, so they're still missing in the preview.
+- **Mostly done (13.012, 13.015, 13.017):** site pictures are small WebP; uploads get WebP copies. Measure product photos after Quest 47.
+- **Final lag batch (13.024):** `UminionAnchor` (521 → 64 KB), `defaultUminionUbadge` (1083 → 21 KB) and 13 emojis (up to 393 KB → 4–12 KB) are WebP now;
+  carousel, cover, badge and banner pictures use their WebP copies. **Still big but unused:** `uhub/dist` favicon.ico, android-chrome and apple-touch
+  PNGs (1.1 MB each). Nothing loads them today; shrink them before anything starts using them. Product photos: measure after Quest 47.
+- **Favicons done (13.030):** the five icon files (each the same 1.1 MB file, a 1600×1700 picture) are now real icons at their sizes: 3 KB to 77 KB.
+- **Moved to the very end of Optional Extras by Salem (2026-12-12, README 13.038):** an optimization quest for after the birthday.
 
 ## Part 6: The very last quest (after security)
 

@@ -11,7 +11,10 @@ we make, update the "Change log" and any section below that the change affects.*
   `/root/private-includes` over `includes/`, so the live PHP endpoints are NOT necessarily the repo copies.
 - uHub = React/Vite app in `includes/uhub` mounted into `#emojiLineForGitHubQuest34onFrontPage001`.
   Almost all UI lives in `src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx` (~5k lines); the stores window is
-  `QuadrantsModal.tsx` (13.031). Pantry + UmiMatch maps load from `dist/chunks/` only when opened (13.032).
+  `QuadrantsModal.tsx` (13.031). Pantry + UmiMatch maps load from `dist/chunks/` only when opened (13.032); Million-Pixel,
+  Snake (13.036) and the Admin Hub (`AdminHub.tsx`, 13.038) too. **`dist/uhub.js` is only a loader for `chunks/main-<hash>.js`;
+  nothing may import `uhub.js`** (WordPress adds `?ver=`, so importing it ran the uHub twice and broke Log In, 13.038).
+  Site-picture addresses get `?v=<fingerprint>` automatically (vite.config.js plugin, `sitePicture()`, front-page.php `ob_start`, 13.038).
   The MemeBox is a SEPARATE React root (`TheMemeBoxRenderer.tsx`); auth is a module-level store (`hooks/useAuth.tsx`).
 - uHub API = Express 5 + Kysely + Socket.IO in `uhub-api` (port 4001). SQLite: `database.sqlite` (accounts/most data),
   `memebox.sqlite`, `usersAddedProfileAndCoverImages.sqlite`; media under `DATA_DIRECTORY/uploads`.
@@ -26,7 +29,9 @@ we make, update the "Change log" and any section below that the change affects.*
 - **`node_modules` is no longer tracked** (13.033, Quest 21; it used to be, and `npm ci` rewrote thousands of files).
   `dist/chunks/` IS committed with `dist/`. Local `includes/uhub/node_modules` needed `npm ci` (leaflet was missing);
   local `uhub-api/node_modules` lacks `sanitize-html` (breaks `startup-api.test.mjs` locally).
-- Edit `MainUhubFeatureV001…` files. The five unused components were deleted (13.029); `MainHubUpgradeV001ForChatModal` is unused.
+- Edit `MainUhubFeatureV001…` files. The five unused components were deleted (13.029). The six old `MainHubUpgradeV001For…` files
+  (AddProductModal, FriendsView, ProductDetailModal, SettingsView, UserProfileModal, ChatModal) are unused, rechecked 2026-12-12 with a
+  dated comment in each; Salem keeps them (don't delete).
 - One login check: `uhub-api/server/auth-middleware.ts` (`authenticate`, `readTokenUser`, `JWT_SECRET`) (13.029).
 - 10,000 buttons: page→slot map `hardCodedCustomButtonPages` + `additional-hard-coded-custom-button-pages.ts`;
   all clicks go through `activateCustomButton()`. Center view = `centerView` + `broadcastView`.
@@ -42,8 +47,8 @@ we make, update the "Change log" and any section below that the change affects.*
   in priority order (lag → stores/WooCommerce → reliability → security last).** Do one quest at a time, and only
   after Salem gives the go-ahead. Quest numbers are permanent IDs; file order = priority. Done in preview: 39, 44, 1, 50 (code),
   2, 8, 45, 46, 6, 7, 9; partly 3, 10, 13, 14, 42 (13.011–13.024; final lag batch = 13.024). Pictures: no queues, skeletons while loading
-  (README section 7). Lag work called done for the birthday (13.027). Batch 1 done in preview (13.028–13.034). Next: Salem checks + pushes, then Quest 47 when the
-  uHub uploads folder arrives. **Pictures architecture: README section 5 "Uploads and pictures"** (files not base64; WebP on screen,
+  (README section 7). Lag work called done for the birthday (13.027). Batch 1 pushed by Salem. 13.038 (login/double-start fix) needs a push ASAP.
+  Quest 3 done (Salem, production). Caching quests 5 + 11 are in Part 2 (WooCommerce); 47, 50, 10 in Optional Extras; 21 in Security. **Pictures architecture: README section 5 "Uploads and pictures"** (files not base64; WebP on screen,
   original on click; originals in `DATA_DIRECTORY/originals`; `/data` serves picture folders only). UnionRadio is PAUSED until
   Quest 48 (`UNIONRADIO_PAUSED` / `UNION_RADIO_PAUSED`). `db.Conn.Ver01.php` stays in the private folder until Quest 49. Security starts with Quest 51 (/data follow-up); firewall (36) is last.
 - README 13.000 "Open warnings" (first in section 13) lists open dangers (no code-level preview/production guard → Quest 40;
@@ -76,6 +81,9 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 13.038 2026-12-12 — uHub ran twice in prod (chunks imported `uhub.js` w/o `?ver`) → loader entry `boot.ts` + boot guard; site pictures get `?v=`;
+  Admin Hub → `AdminHub.tsx` (lazy); six old files rechecked + commented; quest moves (3 done; 5/11 → Part 2; 50/47/10 → Extras; 21 → Security; 54 → Extras top 10).
 
 - 13.037 2026-12-12 — Quest 18 moved to Optional Extras (Salem).
 - 13.036 2026-12-12 — Quest 25 step 2: Million-Pixel → `MillionPixelView.tsx`, Snake (+ its state) → `SnakeGame.tsx`, both lazy-loaded.

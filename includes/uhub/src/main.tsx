@@ -29,10 +29,16 @@ mountPoint.style.setProperty('min-height', '0', 'important');
 mountPoint.style.setProperty('margin', '0', 'important');
 mountPoint.style.setProperty('background', 'transparent', 'important');
 
-const root = ReactDOM.createRoot(mountPoint);
+// README 13.038 (2026-12-12): never start the uHub twice on one page, even if the bundle gets loaded twice.
+const bootWindow = window as Window & { __UHUB_BOOTED__?: boolean };
 
-root.render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+if (!bootWindow.__UHUB_BOOTED__) {
+  bootWindow.__UHUB_BOOTED__ = true;
+  const root = ReactDOM.createRoot(mountPoint);
+
+  root.render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
+}

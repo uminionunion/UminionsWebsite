@@ -345,7 +345,7 @@ Run from the relevant package directory (PowerShell on Windows can use `npm.cmd`
 
 | Changed source | Command / output |
 |---|---|
-| uHub, or pantry components imported into uHub | In `includes\uhub`: `npm.cmd run build` -> `dist\uhub.js`, `dist\uhub.css` |
+| uHub, or pantry components imported into uHub | In `includes\uhub`: `npm.cmd run build` -> `dist\uhub.js` (since 13.038 a ~0.1 KB loader), `dist\uhub.css`, `dist\chunks\*.js` (the app is `chunks\main-<hash>.js`; commit the whole `dist\`). **Nothing may import `uhub.js`** (WordPress loads it as `uhub.js?ver=…`, a different address; importing it runs the uHub twice). |
 | Standalone pantry | In `includes\pantry-finder`: `npm.cmd run build` -> `dist` |
 | uHub API | In `uhub-api`: `npm.cmd run build` -> `dist`; use `npx.cmd tsc --project tsconfig.server.json --noEmit` for an unmasked type check |
 | Pantry API | In `pantry-api`: `npm.cmd run build` -> `dist` |
@@ -781,6 +781,10 @@ Keep this guide current after changes. Only [README-ARCHIVE.md](README-ARCHIVE.m
 Every entry records what changed, which files, how it was verified, and **how to undo it**. Claude also keeps a shorter running log in [CLAUDE.md](CLAUDE.md). Planned work lives in [Quests to Tackle on Before 3rd Birthday](Quests-To-Tackle-On-Before-3rd-Birthday.md), not here.
 
 ### 13.000 Open warnings (keep until fixed)
+
+> **#5 (found by Salem 2026-12-12, fixed in code in 13.038, live until Salem pushes):** on uminion.com the uHub starts **twice** about 6 s after
+> the page opens, which breaks **Log In** (the form never appears; console shows `removeChild` errors). Push 13.038, then log in on uminion.com
+> and open a chat (Quest 42). Remove this warning once confirmed.
 
 > **#4 (found 2026-12-12, fixed in code in 13.021, live until Salem pushes):** the uHub API's `/data` address served more than the picture
 > folders. After the push, confirm that only pictures load under `/data/` (13.021 says how). Remove this warning once confirmed in production. Follow-up layers: Quest 51.
@@ -1327,6 +1331,55 @@ Tests: product-images 4 pass (5 skipped), banner-actions 14, mobile-dashboard 14
 
 - Salem: "our code is working fine now with the bundles and i dont want this to mess it up." Quest 18 now sits in Part 5, before Quest 56.
 - **Undo:** docs only.
+
+### 13.038 (2026-12-12): Login/double-start fix, versioned site pictures, Admin Hub split, old files rechecked, quest moves
+
+**1. The uHub started twice in production (broke Log In) — fixed.**
+- **What Salem saw:** Log In failed before the form appeared; console: two `GET /api/auth/me 401` (one from `uhub.js?ver=…`, one from plain
+  `uhub.js`), `Blocked aria-hidden… button.uhub-launcher-uhub`, and `NotFoundError: Failed to execute 'removeChild' on 'Node'`.
+- **Cause (caused by 13.032, Quest 12):** the split-off chunks imported `../uhub.js` without `?ver=`. WordPress loads `uhub.js?ver=…`; to the
+  browser those are two different files, so when the first chunk loaded (the Pantry warm-up ~6 s in) the whole uHub ran a second time. Two React apps
+  on one mount fought over the page → `removeChild` errors, Log In broken, "launches twice".
+- **Fix:**
+  - [boot.ts](includes/uhub/src/boot.ts) is the new entry (`index.html` points at it): `uhub.js` is now only `import('./chunks/main-<hash>.js')`.
+  - [vite.config.js](includes/uhub/vite.config.js): Vite's small loading helper gets its own chunk (`chunks/vite-loader-<hash>.js`), so no chunk
+    imports `uhub.js` at all (checked in `dist/`).
+  - [main.tsx](includes/uhub/src/main.tsx): a guard (`window.__UHUB_BOOTED__`) so the uHub can never start twice, even if the bundle is loaded twice.
+  - [App.tsx](includes/uhub/src/App.tsx): `releaseLauncherFocus()` lets go of the footer launcher's focus before the hub dialog opens (the aria-hidden warning).
+- **The other console lines are harmless:** `[Intervention] Images loaded lazily…` is the browser explaining `loading="lazy"`; `401` on
+  `/api/auth/me` just means "not logged in" for a visitor.
+- **Checked in the preview (Edge, scripted):** one `/api/auth/me`, `uhub.js` loaded once, the Pantry chunk loads at ~6 s **without** a second start, no
+  exceptions, one launcher, Log In opens the password form.
+
+**2. Site pictures get automatic version tags (Salem's option 2).**
+- Every address to `/includesUserPictures/`, `/EmojisForUminionWebsite/`, `/defaultUminionUassets/` gets `?v=<fingerprint>`. Replace a picture under the
+  same name and its address changes, so the 7-day cache (13.019) can never show the old one. Unchanged pictures keep their address and cache.
+  - uHub: [vite.config.js](includes/uhub/vite.config.js) fingerprints each file's bytes at build time and adds `?v=` to complete addresses in the code;
+    [picture-assets.ts](includes/uhub/src/lib/picture-assets.ts) `sitePicture()` / `pictureAsset()` add it to addresses that come from the database;
+    [site-picture-versions.d.ts](includes/uhub/src/site-picture-versions.d.ts) declares the list. The default-cover comparison in the hub now ignores `?v=`.
+  - Front page: [front-page.php](wp-content/themes/astra-child/front-page.php) rewrites those addresses as the page is sent (`ob_start`), with
+    `?v=` from each file's date + size (the container copy keeps file dates).
+- **Checked:** all 128 picture addresses in the served page and all 42–43 site pictures on screen in the uHub carry `?v=`; a tagged address answers 200 with the 7-day cache.
+
+**3. Quest 25: Admin Hub split (Salem approved the Admin Hub only).** [AdminHub.tsx](includes/uhub/src/features/profile/AdminHub.tsx) = Admin Hub window
++ 30BKG editor + carousel editor, moved unchanged and loaded only when admin 1 opens it (15 KB chunk; main chunk 916 → 901 KB). Shared types/helpers →
+[admin-hub-shared.ts](includes/uhub/src/features/profile/admin-hub-shared.ts). The "T" welcome button stays in the hub and is handed in (`welcomeButton`).
+The carousel editor now mounts only while open (its upper/lower-left choice resets each time it opens). `banner-actions.test.mjs` reads both files.
+
+**4. Old `MainHubUpgradeV001…` files rechecked, kept.** AddProductModal, FriendsView, ProductDetailModal, SettingsView, UserProfileModal, ChatModal:
+no imports (whole repo), no dynamic/folder imports, none of their text in `dist/`. Each got a dated "RECHECKED 2026-12-12 … NO" comment naming the
+file the site really uses. Not deleted (Salem).
+
+**5. Quests file (Salem's moves):** 3 done; 5 + 11 → Part 2 (caching with WooCommerce); 50, 47, 10 → Optional Extras (10 last); 21 → Security (with
+the VPS database findings); 54 → Optional Extras top 10; UnionRadio split 25 → 48; notes on 12 and 42; Quest 15 recount; Quest 16 ideas; Quest 17 goal in depth.
+
+- **Tests:** banner-actions 14/14, broadcast-carousel 8/8, mobile-dashboard 14/14, product-images 4/4, meme-media 5/5, deploy-vps 10/10 and the rest pass
+  on Windows except the known local gaps (startup-api: `sanitize-html`; user-photos: ffmpeg; testing01-migration: `sharp`; meme-database: a Windows
+  file lock while deleting its temp folder). Type check: no new errors.
+- **Undo:** (1) delete `src/boot.ts`, point `index.html` back at `/src/main.tsx`, remove `manualChunks` and the guard/`releaseLauncherFocus` — but then the
+  double start returns; (2) remove the plugin + `define` in `vite.config.js`, `sitePicture` in `picture-assets.ts`, the `.d.ts`, and the `ob_start`
+  block in `front-page.php`; (3) paste `AdminHub.tsx` and `admin-hub-shared.ts` back into the hub, drop the two `React.lazy` lines; (4) remove the six
+  comments; rebuild `dist/` after any of these. Quests file: the copy before this change is reproducible from git.
 
 ### 13.009 (2026-12-11): Quest 4 done: uminion.com is served by the VPS
 

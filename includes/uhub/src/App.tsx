@@ -92,6 +92,13 @@ useEffect(() => {
     };
   }, [autoLaunch]);
 
+  // README 13.038 (2026-12-12): the dialog hides everything behind it from screen readers (aria-hidden). If the footer
+  // launcher button still has keyboard focus, the browser warns "Blocked aria-hidden…". Let go of that focus first.
+  const releaseLauncherFocus = () => {
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused.closest('.uhub-launcher-uhub')) focused.blur();
+  };
+
   const handleAutoLaunch = () => {
     if (timerRef.current) clearInterval(timerRef.current);
     setCountdown(3);
@@ -99,6 +106,7 @@ useEffect(() => {
       setCountdown(prev => {
         if (prev === null || prev <= 1) {
           if(timerRef.current) clearInterval(timerRef.current);
+          releaseLauncherFocus();
           setProfileModalOpen(true);
           setCountdown(null);
           return null;
@@ -113,6 +121,7 @@ useEffect(() => {
       clearInterval(timerRef.current);
       setCountdown(null);
     }
+    releaseLauncherFocus();
     setProfileModalOpen(true);
   };
 
