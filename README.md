@@ -141,7 +141,8 @@ Paths below are under [includes/uhub/src](includes/uhub/src), unless a backend i
 | Login/signup and session state | [features/auth](includes/uhub/src/features/auth), [hooks/useAuth.tsx](includes/uhub/src/hooks/useAuth.tsx); backend [auth.ts](uhub-api/server/auth.ts) |
 | Own/other profile, settings, friends | Active `MainUhubFeatureV001For...` components in [features/profile](includes/uhub/src/features/profile); backend [friends.ts](uhub-api/server/friends.ts) |
 | Profile/cover editor and Photo Library | [ProfilePhotoEditor.tsx](includes/uhub/src/features/profile/ProfilePhotoEditor.tsx), [UserPhotoLibrary.tsx](includes/uhub/src/features/profile/UserPhotoLibrary.tsx), [MainUhubFeatureV001ForUserProfileModal.tsx](includes/uhub/src/features/profile/MainUhubFeatureV001ForUserProfileModal.tsx); backend [user-photos.ts](uhub-api/server/user-photos.ts) |
-| My Store, product forms/detail | [MyStoreView.tsx](includes/uhub/src/features/profile/MyStoreView.tsx), [MyStoreProductSection.tsx](includes/uhub/src/features/profile/MyStoreProductSection.tsx), related product modal components |
+| My Store, product forms/detail | ~~[MyStoreView.tsx](includes/uhub/src/features/profile/MyStoreView.tsx), [MyStoreProductSection.tsx](includes/uhub/src/features/profile/MyStoreProductSection.tsx), related product modal components~~ *(out of date: deleted in 13.029, Quest 22)*; related product modal components |
+| Stores window (HikingToAllStores / mountain browser) | [QuadrantsModal.tsx](includes/uhub/src/features/profile/QuadrantsModal.tsx), store list and `Product` type in [stores-data.ts](includes/uhub/src/features/profile/stores-data.ts) (13.031, Quest 25) |
 | Everything / Users' Stores / quadrants | [EverythingProductsList.tsx](includes/uhub/src/features/profile/EverythingProductsList.tsx), [UserStoresQuadrantView.tsx](includes/uhub/src/features/profile/UserStoresQuadrantView.tsx), main hub; backend [products.ts](uhub-api/server/products.ts) |
 | World Feed / post rendering | [WorldFeed.tsx](includes/uhub/src/features/profile/WorldFeed.tsx), [FeedEntryCard.tsx](includes/uhub/src/features/profile/FeedEntryCard.tsx), [hooks/usePaginatedFeed.ts](includes/uhub/src/hooks/usePaginatedFeed.ts); backend [social-posts.ts](uhub-api/server/social-posts.ts) |
 | MemeBoxes | [TheMemeBoxRenderer.tsx](includes/uhub/src/TheMemeBoxRenderer.tsx), [TheMemeBoxImplementation001.jsx](includes/uhub/src/features/profile/TheMemeBoxImplementation001.jsx); backend [memes.ts](uhub-api/server/memes.ts) |
@@ -282,7 +283,9 @@ Follow-up verification: 22 targeted product/mobile tests passed. A real Edge fix
 
 ### Chat loading indicators
 
-[MainUhubFeatureV001ForChatModal.tsx](includes/uhub/src/features/uminion/MainUhubFeatureV001ForChatModal.tsx) has independent username and message spinners. Opening a room, switching tabs, or reconnecting starts both. A nonempty `updateUserList` clears only the username spinner; nonempty `loadMessages` or a received message clears only the message spinner. Empty responses do not dismiss them. Existing error handling, archive behavior and socket transport are unchanged; no new error UI or timeout was added.
+~~[MainUhubFeatureV001ForChatModal.tsx](includes/uhub/src/features/uminion/MainUhubFeatureV001ForChatModal.tsx) has independent username and message spinners. Opening a room, switching tabs, or reconnecting starts both. A nonempty `updateUserList` clears only the username spinner; nonempty `loadMessages` or a received message clears only the message spinner. Empty responses do not dismiss them. Existing error handling, archive behavior and socket transport are unchanged; no new error UI or timeout was added.~~ *(out of date: 13.028)*
+
+**Current (13.028, Quest 59):** opening a chat keeps one connection for as long as the chat window is open (no login check first; the login cookie travels with it). Switching rooms reuses it. The server answers `joinRoom` with the newest 10 of today (`FIRST_MESSAGES` in [chat.ts](uhub-api/server/chat.ts)) plus the room name, and "View More?" loads older ones. While waiting, skeleton rows show; an empty room shows "No messages yet today. Say hi!" instead of spinning. Each room's last messages are remembered for the visit (memory only), so reopening shows them at once and the fresh answer replaces them. The username spinner is unchanged.
 
 ## 8. Build, deployment and validation
 
@@ -660,8 +663,8 @@ Requests for other members' entries return 403. Banners and website-label carous
 
 Still unused/legacy:
 
-- `ProductBox` in the dashboard file and `MyStoreProductSection.tsx` are not displayed.
-- `MainHubUpgradeV001ForProductDetailModal.tsx` and `MainHubUpgradeV001ForMyProfileModal.tsx` (which link to `uminion.com/cart`) are not mounted.
+- `ProductBox` in the dashboard file ~~and `MyStoreProductSection.tsx`~~ *(deleted, 13.029)* are not displayed.
+- `MainHubUpgradeV001ForProductDetailModal.tsx` ~~and `MainHubUpgradeV001ForMyProfileModal.tsx`~~ *(deleted, 13.029)* (which link to `uminion.com/cart`) are not mounted. `MainHubUpgradeV001ForChatModal.tsx` is unused too since 13.029.
 - The 34 theme buttons above are untouched.
 
 Validation: `npm.cmd run build` in the API and frontend, then `node --test tests/banner-actions.test.mjs tests/startup-api.test.mjs tests/mobile-dashboard.test.mjs tests/startup-refresh.test.mjs tests/product-images.test.mjs` from `uhub-api` (**36 tests passed**). These cover the API (logged-out 401s, validation, banner and website-label rejection, product and carousel adds, save/move back, re-add, cross-user 403s, delete) and the source wiring. The logged-in desktop and mobile flows, and the logged-out login prompts were checked in Edge against the preview with a temporary account, which was deleted afterwards.
@@ -1249,6 +1252,81 @@ Where the time went:
 Tests: product-images 4 pass (5 skipped), banner-actions 14, mobile-dashboard 14, broadcast-carousel 8. `dist/` rebuilt.
 
 **Undo:** revert the commit and rebuild `dist/`.
+
+### 13.027 (2026-12-12): Lag work called done for the birthday; Quest 59 (fast chat messages) added
+
+- Salem agreed (2026-12-12) to call the lag work done for the birthday. Open lag quests keep their leftovers (Quests 3, 5, 10–14, 42, 50) as follow-ups.
+- **New Quest 59** (top of the list, next after the push is checked): chat messages appear fast when a chat is opened, at least the newest 10 of that day first.
+- **Undo:** docs only; delete the note and the Quest 59 block.
+
+### 13.028 (2026-12-12): Quest 59: chat messages appear fast when a chat is opened
+
+- **Why it was slow:** opening a chat waited for a login check, then opened a brand-new connection, then the server ran the midnight check, counted every message in the room and sent only the newest 3. And when a room had no messages yet that day, the spinner never stopped until someone posted.
+- [MainUhubFeatureV001ForChatModal.tsx](includes/uhub/src/features/uminion/MainUhubFeatureV001ForChatModal.tsx): one connection per open chat window, no login check first, rooms switch on the same connection, each room's last messages remembered for the visit, skeleton rows while loading, "No messages yet today. Say hi!" for an empty room, and answers for a room already left are ignored.
+- [chat.ts](uhub-api/server/chat.ts): `joinRoom` sends the newest 10 of today (`FIRST_MESSAGES`), asking the database for 11 to know whether "View More?" is needed (no more counting the whole room), and includes the room name.
+- **Measured (preview, 627 px):** first open 0.14–0.33 s, reopen 0.04–0.09 s, empty room 0.12–0.14 s, switching rooms about 0.03 s.
+- **Undo:** revert both files and rebuild `dist/`.
+
+### 13.029 (2026-12-12): Quests 22, 23, 24: unused files deleted, debug patches removed, one login check
+
+- **Quest 22:** deleted `MainHubUpgradeV001ForMyProfileModal.tsx`, `MainHubUpgradeV001ForSisterUnionRoutes.tsx`, `MyStoreView.tsx`, `MyStoreAddProductForm.tsx`, `MyStoreProductSection.tsx` (nothing imported them). `MainHubUpgradeV001ForChatModal.tsx` was only used by the first one; it's now unused but kept until Salem decides.
+- **Quest 23:** removed `sanitizeStringRoute`, `patchMethodOn` and the Router prototype patching from [uhub-api/server/index.ts](uhub-api/server/index.ts), and the path-to-regexp parse patch and `installMountLogging` from [pantry-api/server/index.ts](pantry-api/server/index.ts). Every route uses a plain written path, so behaviour is unchanged; the pantry API's startup log is much shorter.
+- **Quest 24:** [auth-middleware.ts](uhub-api/server/auth-middleware.ts) is the one login check and the one place that reads the sign-in secret (`JWT_SECRET`, `readTokenUser`). `index.ts` (its own copy removed), `memes.ts`, `auth.ts` and `chat.ts` use it. 401 answers now carry both `message` and `error` so every caller keeps working. Test stub added in `meme-database.test.mjs`.
+- **Tests (container, with the server packages):** startup-api, meme-database, testing01-migration, meme-media, profile-editor and the rest pass. `deploy-vps` passes on Windows (the container has no `bash`/`git`); `user-photos` still needs `ffmpeg-static` in the container (unchanged).
+- **Undo:** restore the five files from git; revert the three server files and the test.
+
+### 13.030 (2026-12-12): Quest 5 (code side) cache headers; Quest 10 small favicons
+
+- [picture-assets.ts](uhub-api/server/picture-assets.ts): WebP copies `public, max-age=31536000, immutable` (was 30 days). A copy never changes under its name.
+- [index.ts](uhub-api/server/index.ts): `/data/broadcast-images/` 7 days (timestamped names). Profile pictures keep the default because they can be replaced.
+- [apache-uhub-proxy.conf](apache-uhub-proxy.conf): `uhub.js` / `uhub.css` a year when loaded with `?ver=` (the front page always does, and every deploy changes it), otherwise `no-cache`; `/uhub/dist/chunks/` a year (13.032). Checked in the preview with `apachectl -t` and `curl -I`.
+- **Quest 10:** `favicon.ico`, `favicon.svg`, `apple-touch-icon.png`, `android-chrome-192x192.png`, `android-chrome-512x512.png` in `includes/uhub/public` and `dist` were all the same 1.1 MB file. They're now real icons at their sizes (3 KB, 6 KB, 16 KB, 18 KB, 77 KB), made from the same picture with `sharp`.
+- **Undo:** revert the three files; restore the old icons from git.
+
+### 13.031 (2026-12-12): Quest 25 first step: the stores window has its own file
+
+- The stores window (`QuadrantsModal`, ~1,070 lines) moved unchanged from the hub file to [QuadrantsModal.tsx](includes/uhub/src/features/profile/QuadrantsModal.tsx); `ALL_STORES` and the `Product` type to [stores-data.ts](includes/uhub/src/features/profile/stores-data.ts), imported by both. No new type errors. Two checks in `product-images.test.mjs` now read the new file.
+- **Undo:** paste the block back into the hub file and revert the test.
+
+### 13.032 (2026-12-12): Quest 12 (part): the map stack loads only when opened
+
+- [vite.config.js](includes/uhub/vite.config.js): split chunks go to `dist/chunks/[name]-[hash].js`; all CSS stays in the one `uhub.css` (`cssCodeSplit: false`); `modulePreload: false`, so chunks are fetched relative to `uhub.js`.
+- Hub: the Pantry finder and the UmiMatch location map load with `React.lazy` (a skeleton shows meanwhile). The Pantry part is fetched quietly ~6 s after the page settles, so opening Pantry stays instant.
+- **Result:** `uhub.js` 1.29 MB → 0.91 MB (262 KB compressed); two chunks (156 KB and 227 KB) load only when needed. Pantry in the preview: first open 0.40 s, USA 0.30 s, Mexico 0.23 s, Canada 0.13 s, California 0.10 s.
+- **Shipping:** `dist/chunks/` must be committed with `dist/` (the start-up script copies the whole folder). The deploy byte check still compares `uhub.js` only.
+- **Undo:** revert `vite.config.js` and the two hub imports, rebuild `dist/`.
+
+### 13.033 (2026-12-12): Quest 21 (part): `node_modules` no longer tracked
+
+- `git rm -r --cached` on `includes/pantry-finder/node_modules`, `includes/uhub/node_modules`, `uhub-api/node_modules`, `pantry-api/node_modules` (42,038 files). The files stay on disk and `.gitignore` keeps them out. Docker builds ignore them and run `npm ci`; the GitHub check uses only Node's built-ins.
+- **On the VPS:** pulling this removes the working-tree `node_modules` folders. That's fine; the images install their own.
+- **Not done (needs Salem on the VPS first):** untracking `uhub-api/data/database.sqlite` and `pantry-api/data/database.sqlite` (see Quest 21).
+- **Undo:** `git add -f` the folders back (not recommended).
+
+### 13.034 (2026-12-12): Quests file: Salem's decisions after the push
+
+- Quests 13 and 14 called done by Salem; 59, 22, 23, 24 done; 5, 12, 21, 25 partly done.
+- Quests 20, 41, 19 moved to the top of **Part 5: Optional Extras** (20 first), and Quest 11 to its end.
+- Quest 54 got a full list of what could be tracked across the site, plus the decisions Salem needs to make.
+- **Undo:** docs only.
+
+### 13.035 (2026-12-12): Production checks (read-only) for Quests 5 and 42
+
+- `openssl s_client -alpn h2` shows production speaks **HTTP/2**; `uhub.js` and the pantry list come back **gzip**-compressed; `/includesUserPictures/` carries the 7-day cache; JSON API answers aren't compressed.
+- A WebSocket handshake to `/socket.io/` answers **101 Switching Protocols**: the VPS nginx already passes chat WebSockets.
+- **Undo:** docs only.
+
+### 13.036 (2026-12-12): Quest 25 step 2 + Quest 12: Million-Pixel and Snake in their own files, loaded when opened
+
+- [MillionPixelView.tsx](includes/uhub/src/features/profile/MillionPixelView.tsx): Million-Pixel#23 moved unchanged; the hub loads it with `React.lazy` (skeleton meanwhile). Still only open to user 1 until Quest 17.
+- [SnakeGame.tsx](includes/uhub/src/features/profile/SnakeGame.tsx): the uHub Arcade Snake game (button 18, page 2 of the button grid) with all of its state. The hub keeps only the open/close switch (`isSnakeModalOpen`, `closeSnakeGame`). The game mounts only while open, so closing resets it as before, and its 150 ms tick no longer redraws the whole hub.
+- **Checked in the preview:** Snake opens, starts, the snake moves (3 cells in 0.6 s) and closes. Million-Pixel builds and type-checks (it can't be opened anonymously). `uhub.js` 0.90 MB; tests pass.
+- **Undo:** paste both back into the hub file, remove the two `React.lazy` lines, rebuild `dist/`.
+
+### 13.037 (2026-12-12): Quest 18 moved to Optional Extras (Salem)
+
+- Salem: "our code is working fine now with the bundles and i dont want this to mess it up." Quest 18 now sits in Part 5, before Quest 56.
+- **Undo:** docs only.
 
 ### 13.009 (2026-12-11): Quest 4 done: uminion.com is served by the VPS
 

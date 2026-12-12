@@ -7,7 +7,7 @@ import cookieParser from 'cookie-parser';
 import fileUpload from 'express-fileupload';
 import path from 'path';
 import fs from 'fs';
-import jwt from 'jsonwebtoken';
+import { authenticate } from './auth-middleware.js';
 import { db, insertUnionNewsImage } from './db.js';
 import memesRouter from './memes.js';
 import socialPostsRouter from './social-posts.js';
@@ -49,61 +49,8 @@ const io = new SocketIOServer(server, {
   },
 });
 
-function sanitizeStringRoute(s: unknown): string {
-  if (!s || typeof s !== 'string') return String(s ?? '/');
-  const t = s.trim();
-  if (t.startsWith('http://') || t.startsWith('https://') || t.includes('://')) {
-    try {
-      return new URL(t).pathname || '/';
-    } catch {
-      return '/';
-    }
-  }
-  return t || '/';
-}
-
-function warnIfUrlAndStack(s: string) {
-  if (process.env.DEBUG_ROUTE_SANITIZE !== 'true') return;
-  if (!s) return;
-  const looksLikeUrl = s.includes('://') || s.includes('git.new') || s.startsWith('http');
-  if (!looksLikeUrl) return;
-  console.error('DEBUG: sanitizing route mount that looks like URL:', s);
-  console.error(new Error().stack?.split('\n').slice(2, 8).join('\n'));
-}
-
-function patchMethodOn(target: any, methodName: string) {
-  if (!target || typeof target[methodName] !== 'function') return;
-  const orig = target[methodName];
-  target[methodName] = function (arg1: any, ...rest: any[]) {
-    try {
-      const shouldDebug = process.env.DEBUG_ROUTE_SANITIZE === 'true';
-      if (shouldDebug && typeof arg1 === 'string') {
-        console.error(`DEBUG-ROUTE: registering via ${methodName} value=`, arg1);
-        console.error(new Error().stack?.split('\n').slice(2, 10).join('\n'));
-      }
-    } catch (_) {}
-
-    const first = typeof arg1 === 'string'
-      ? ((): string => {
-          warnIfUrlAndStack(arg1);
-          try {
-            return sanitizeStringRoute(arg1);
-          } catch {
-            return '/';
-          }
-        })()
-      : arg1;
-
-    return orig.apply(this, [first, ...rest]);
-  };
-}
-
-['use', 'get', 'post', 'put', 'delete', 'all'].forEach((m) => patchMethodOn(app, m));
-
-const RouterProto = (Router as any)?.prototype;
-if (RouterProto) {
-  ['use', 'get', 'post', 'put', 'delete', 'all'].forEach((m) => patchMethodOn(RouterProto, m));
-}
+// Quest 23 (2026-12-12): the production debug patches (sanitizeStringRoute, patchMethodOn and the Router prototype
+// patching) were removed. Every route is registered with a plain written path, so they never changed anything.
 
 
 
@@ -139,21 +86,8 @@ const [{ setupStaticServing }, authMod, friendsMod, { setupChat }, productsMod] 
 ]);
 
 
-// Middleware for authentication
-const authMiddleware = (req: Request, res: Response, next: Function) => {
-  const token = req.cookies?.token;
-  if (!token) {
-    res.status(401).json({ error: 'Not authenticated' });
-    return;
-  }
-  try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET || 'your-super-secret-key') as any;
-    req.user = payload;
-    next();
-  } catch (error) {
-    res.status(401).json({ error: 'Invalid token' });
-  }
-};
+// Quest 24 (2026-12-12): ~~a second copy of the login check lived here~~ (out of date); it is the shared one now.
+const authMiddleware = authenticate;
 
 app.post('/api/upload', authMiddleware, async (req: Request, res: Response) => {
   try {
@@ -688,6 +622,9 @@ export async function startServer(port: number | string) {
       // Never add a folder here that holds databases, backups or anything private.
       for (const folder of ['broadcast-images', 'profile-images', 'uploads']) {
         app.use(`/data/${folder}`, express.static(path.join(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), folder), {
+          // Quest 5 (2026-12-12): UnionNews#14 pictures get a unique timestamped name, so browsers may keep them 7 days.
+          // Profile pictures can be replaced, so they keep the default (browser checks again each time).
+          ...(folder === 'broadcast-images' ? { maxAge: '7d' } : {}),
           setHeaders: response => { response.setHeader('X-Content-Type-Options', 'nosniff'); },
         }));
       }

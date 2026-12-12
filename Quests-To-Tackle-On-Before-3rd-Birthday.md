@@ -20,8 +20,27 @@ The prioritized work list for the Uminion Union website (**uminion.com**), most 
 
 ## Part 1: Lag
 
-> **Ground rule for every lag quest (1-S):** before changing anything, record about 10 seconds in Chrome DevTools (Performance tab plus the Network waterfall) on a throttled connection ("Fast 4G" or "Slow 4G"). Do the same after the change. Fix **one thing at a time** and re-measure. Save the before/after numbers in that quest's change-log entry. Once Quest 39 is done, its lag tracker does this measuring.
+**Lag work called done for the birthday (Salem, 2026-12-12, after lag session 5 / README 13.026).** The quests below that are still `[~]` or `[ ]`
+stay open with their leftovers noted; they're follow-ups, not blockers.
 
+### [x] Quest 59: Chat messages appear fast when a chat is opened (added 2026-12-12)
+- **What (Salem):** opening one of the chats took a very long time before its messages showed. Show at least **the most recent 10 messages of that day**
+  straight away, then load everything else.
+- **What happens today (found 2026-12-12):** opening a chat runs these steps one after another before anything shows:
+  1. a `/api/auth/me` check;
+  2. a brand-new Socket.IO connection for that chat (handshake, polling, then the WebSocket upgrade);
+  3. `joinRoom`, where the server first runs the midnight archive check (`checkAndArchiveIfNeeded`, a database read) and only then
+  4. loads the messages: just the newest **3**, plus a count of every message in the room.
+- **Ideas:** answer the newest 10 of today first (one indexed query; index `idx_messages_room_timestamp` exists since 13.020) before the archive check
+  and the count; reuse one chat connection instead of a new one per open/tab; start the auth check and the connection at the same time; show
+  skeleton message rows while waiting; keep the last messages of each room in the browser so reopening is instant; load older messages after.
+- **Done when:** the newest messages show within 0.33–0.50 s of clicking a chat (measured with the lag tracker), and older ones still load.
+
+> **Ground rule for every lag quest (1-S):** before changing anything, record about 10 seconds in Chrome DevTools (Performance tab plus the Network waterfall) on a throttled connection ("Fast 4G" or "Slow 4G"). Do the same after the change. Fix **one thing at a time** and re-measure. Save the before/after numbers in that quest's change-log entry. Once Quest 39 is done, its lag tracker does this measuring.
+- **Done (13.028):** one chat connection per open chat window (no login check first), rooms switch on that connection, the newest **10** of today come
+  first (no counting the whole room), each room's last messages are remembered for reopening, skeleton rows while loading, and an empty room says
+  "No messages yet today. Say hi!" (it used to spin forever until someone posted). Preview: first open 0.14–0.33 s, reopen 0.04–0.09 s, empty room
+  0.12–0.14 s, switching rooms about 0.03 s.
 ### [x] Quest 39: Live lag-tracking session in the preview, Salem and Claude together (3-D) ← START HERE
 - **Goal:** watch the lag *as it happens*, find exactly what causes it, and bend it down to near nothing, one cause at a time (Quests 1–14).
 - **Set up beforehand (Claude writes it; preview only, never loaded for production visitors):**
@@ -142,7 +161,7 @@ The prioritized work list for the Uminion Union website (**uminion.com**), most 
 - **Final lag batch (13.024):** the `upgrade: false` line that kept the production build on polling is struck out in both chat files. In the preview
   the whole scripted session made only **3** Socket.IO requests, so the WebSocket upgrade works. **Still to do with Salem:** add the `Upgrade` /
   `Connection` headers for `/socket.io/` to the VPS nginx (step 3 above), then confirm in production. Quest 54 adds the fallback alert.
-
+- **Production check (2026-12-12, read-only, 13.035):** a WebSocket handshake to `https://www.uminion.com/socket.io/` answers **101 Switching Protocols**, so the VPS nginx already passes WebSockets (step 3 is not needed). Left: confirm in a browser that chat stays on one WebSocket in production.
 ### [~] Quest 3: UnionNews#14 images and store products load at a convenient time (2-B)
 - **What:** the UnionNews#14 two-per-page carousel images and the store product thumbnails (UnionSAM#20, Stores #01–#30, the mountain browser) should appear when they're useful **without competing with everything else at startup**.
 - **Session 2 (13.011):** **923** `/api/uploads/*` image requests for **436 distinct** product images, mostly CSS `background-image`. So all ~440 store product images load at once, 2–4 times each, averaging about 11 s each while the connection was jammed. The Pantry list request was cancelled (AbortError) because the connection was saturated; the endpoint itself returns 5,705 pantries (1.6 MB) in 0.7 s.
@@ -208,7 +227,7 @@ The prioritized work list for the Uminion Union website (**uminion.com**), most 
   - Astra 4.14.0: update available.
   - All of these are free on the plan.
 
-### [ ] Quest 5: Caching for the VPS app: uHub bundle, uploads, media and public API reads (2-C)
+### [~] Quest 5: Caching for the VPS app: uHub bundle, uploads, media and public API reads (2-C)
 - **What:** Hostinger's cache tools don't cover the Docker apps, so the VPS has to send good caching instructions itself. All free.
 - **Plan:**
   - **Uploaded media** (`/data/...`, `/api/uploads/...`): file names are already unique per upload, so send `Cache-Control: public, max-age=31536000, immutable` from Express static. Keep `no-store` where it's deliberate (the photo library).
@@ -240,7 +259,11 @@ The prioritized work list for the Uminion Union website (**uminion.com**), most 
     UminionCardVersion001, UminionLogo000.01.2025Classic, UnionRadioLogoVersion003, tshirtsversion002, Banner001, UminionUversion001,
     UkraineLogo001, Tshirtbatchversion001, Uminionad001. Ones over 150 KB are worth re-saving smaller.
   - Fixed in 13.024: `UminionAnchor.png`, `defaultUminionUbadge.png` and the emoji PNGs (now small WebP).
-
+- **Code side done (13.030):** WebP copies (`/api/uploads/pictureAssets/`) cached a year (`immutable`); UnionNews#14 pictures (`/data/broadcast-images/`)
+  7 days; `uhub.js` / `uhub.css` a year when loaded with `?ver=` (every deploy changes the address), otherwise checked each time; split-off chunks a year.
+  Public API answers already carry ETags, so unchanged answers come back as a tiny "not modified". **Left (needs Salem, VPS):** the nginx part
+  (gzip/brotli, HTTP/2, optional `proxy_cache`) and the emoji reminder above.
+- **Production check (2026-12-12, read-only, 13.035):** nginx already serves **HTTP/2** and **gzips `uhub.js`**; the 7-day picture cache (13.019) is live. JSON API answers are not compressed (small; Quest 55). So the nginx part shrinks to optional `proxy_cache` and JSON compression.
 ### [x] Quest 6: Stop logging every database query (1-M)
 - **What:** `log: ['query', 'error']` in [db.ts](uhub-api/server/db.ts) writes every SQL query to the console. Many routes add more `console.log` lines; products logs whole request bodies.
 - **Plan:** log only errors in production. Allow query logging only when a `DEBUG` env var is set. Trim the noisy route logs.
@@ -284,22 +307,8 @@ The prioritized work list for the Uminion Union website (**uminion.com**), most 
 - **Final lag batch (13.024):** `UminionAnchor` (521 → 64 KB), `defaultUminionUbadge` (1083 → 21 KB) and 13 emojis (up to 393 KB → 4–12 KB) are WebP now;
   carousel, cover, badge and banner pictures use their WebP copies. **Still big but unused:** `uhub/dist` favicon.ico, android-chrome and apple-touch
   PNGs (1.1 MB each). Nothing loads them today; shrink them before anything starts using them. Product photos: measure after Quest 47.
-
-### [ ] Quest 11: WordPress-side caching with LiteSpeed and Hostinger CDN (2-C)
-- **(13.009) Mostly moot:** Quest 4 showed uminion.com is served by the VPS, not the LiteSpeed hosting plan. The LiteSpeed/Hostinger-CDN parts only matter if the site ever moves there. The `session_start()` point below still applies to any future page caching on the VPS.
-- **Wait until:** Quest 4 is done **and** the current WooCommerce/content recovery is finished. Kodee advises keeping the server cache off during recovery, so stale pages don't confuse the checks.
-- **Plan** (only the parts Quest 4 shows actually serve `uminion.com`):
-  - **LiteSpeed Cache** (keep it as the *only* WordPress cache plugin):
-    - Cache pages for visitors who aren't logged in.
-    - Turn on browser cache for static files.
-    - Keep WooCommerce cart, checkout and my-account uncached (its defaults).
-    - **Exclude `/uhub/dist/` from LiteSpeed's CSS/JS combine and minify**; Vite already minifies it, and combining can break the module script.
-  - **Hostinger server-side cache:** turn it on after recovery, with the same cart/checkout/account exclusions.
-  - **Hostinger CDN** (free): use it for images, CSS, JS and fonts. Keep image optimization and WebP on. Leave CDN CSS/JS minify **off** for the same reason as above.
-  - **Watch out:** [functions.php](wp-content/themes/astra-child/functions.php) calls `session_start()` on every request, and `front-page.php` shows login state from `$_SESSION`. A session cookie on every visit can stop full-page caching from working, or show one visitor's page to another. Decide whether the legacy PHP session can be limited to the pages that need it (ties in with Quest 38).
-  - **Add to the deploy checklist:** after a WordPress-side change, purge LiteSpeed → flush the Hostinger CDN → hard refresh / private window. The VPS app is checked directly through its API instead.
-
-### [ ] Quest 12: Split the 1.3 MB bundle (1-P)
+- **Favicons done (13.030):** the five icon files (each the same 1.1 MB file, a 1600×1700 picture) are now real icons at their sizes: 3 KB to 77 KB.
+### [~] Quest 12: Split the 1.3 MB bundle (1-P)
 - **What:** `uhub.js` is a single 1.3 MB file.
 - **Plan:** load Pantry/Leaflet, UmiMatch, Million-Pixel, the Snake game and the MemeBox only when they're opened (`React.lazy` / dynamic `import()`).
 - **Watch out:**
@@ -307,8 +316,12 @@ The prioritized work list for the Uminion Union website (**uminion.com**), most 
   - The extra chunk files must ship in the WordPress image.
   - The deploy byte-check in `scripts/deploy-vps.sh` only compares `uhub.js`.
 - **Final lag batch (13.024):** still one 1.3 MB file. After the lag batch it's the biggest remaining start-up cost besides the 774 ms first layout (Quest 14).
-
-### [~] Quest 13: Stop whole-dashboard re-renders (1-Q)
+- **Partly done (13.032):** the map stack (Leaflet) is split off: the Pantry finder and the UmiMatch location map load from `dist/chunks/` only when
+  opened (Pantry is also fetched quietly ~6 s after the page settles, so it stays instant). `uhub.js` 1.29 MB → 0.91 MB (262 KB compressed). All CSS
+  stays in `uhub.css`. **Left:** Million-Pixel and Snake live inside the hub file itself, so they can only be split after they move into their own
+  files (Quest 25). The deploy byte-check still compares only `uhub.js` (fine: the chunks ship in the same `dist/` folder).
+- **Million-Pixel and Snake split off too (13.036):** each loads from `dist/chunks/` only when opened (small: 3 KB and 5 KB). `uhub.js` now 0.90 MB (260 KB compressed). Left: nothing big that is opened rarely; the MemeBox shows on every page load, so splitting it wouldn't help.
+### [x] Quest 13: Stop whole-dashboard re-renders (1-Q)
 - **What:** the main hub component has 148 pieces of state. The mobile 6.7 s and 7.6 s slot timers (`useAlternatingFeatureSlot`) re-render the entire dashboard on every tick.
 - **Plan:** move those timers, and any other ticking state, into small components of their own.
 - **Measured (session 1):** after the page loaded, clicking around caused **26 freezes totalling 2.8 s** (worst 359 ms), with frames per second dropping to **7**. No downloads finished just before them, so they're the page's own JavaScript redrawing. The tracker now records which script and which click caused each slow frame.
@@ -322,7 +335,7 @@ The prioritized work list for the Uminion Union website (**uminion.com**), most 
   Users Stores grid holds 3,897 of the front page's 5,450 elements. Next: move the product-details modal and the store grids into their own components.
 - **Lag session 5 (13.026):** opening the stores window 654 ms → 79–109 ms (one batched store load, page changes as transitions, Everything list
   drawn in steps). **Left:** "Custom 5" 351 ms; switching between mobile and desktop layout (window crossing 767 px) 525 ms; Find a Pantry about 0.2 s.
-
+- **Called done by Salem (2026-12-12):** the leftovers ("Custom 5" 0.35 s, the mobile/desktop layout switch 0.5 s, "View product details") are fine as they are.
 ### [x] Quest 46: Scrolling the 10,000 Customizable-Buttons redraws the whole hub (session 3)
 - **What:** Salem's last action in session 3 was scrolling the top-right 10,000-button panel with its scroll bar. The tracker recorded a run of **230–436 ms frames**
   (about 3–4 frames per second instead of 60) for the whole scroll, all from React's scheduler.
@@ -334,7 +347,7 @@ The prioritized work list for the Uminion Union website (**uminion.com**), most 
 - **Done when:** scrolling the panel stays near 60 fps in the tracker, and every button still does what it does today.
 - **DONE in the local preview (13.018):** only the 16-button grid redraws while scrolling; the hub gets the page 200 ms after scrolling stops.
 
-### [~] Quest 14: Legacy front-page timers (not yet discussed)
+### [x] Quest 14: Legacy front-page timers (not yet discussed)
 - **What:** the old script in [front-page.php](wp-content/themes/astra-child/front-page.php) still runs placard rotations every 3 s, 4.5 s and 9 s, a GIF rotation every 5 s, and schedule retry/reorder loops alongside uHub.
 - **Plan:** decide which legacy sections are still visible, and turn off the rest.
 - **Session 2 (13.011):** one legacy `setInterval` (the page's inline script) caused a single **14.8 s** render. The placard rotations (`showNextPlacard…` every 3 s, 4.5 s and 9 s) swap ~40 MB PNGs, so each swap means decoding a giant image. Quest 44 shrinks the images; this quest also stops the hidden rotations.
@@ -342,7 +355,7 @@ The prioritized work list for the Uminion Union website (**uminion.com**), most 
 - **Partly done (13.015, 13.019):** the pictures the timers swap are small WebP now and browsers keep them 7 days, so rotations stop re-downloading. The legacy timers themselves still run (decide later which sections are still visible).
 - **Final lag batch (13.024):** 47 legacy `<img>` tags in `front-page.php` got `loading="lazy" decoding="async"`. **Left:** the WordPress page's first
   layout frame takes about **774 ms** (the big inline CSS and markup of `front-page.php`), and the legacy timers still run.
-
+- **Called done by Salem (2026-12-12):** "everythings working wonderfully lag wise." The legacy timers stay as they are.
 ---
 
 ## Part 2: Stores, cart, WooCommerce and Million-Pixel
@@ -423,17 +436,6 @@ The prioritized work list for the Uminion Union website (**uminion.com**), most 
 
 ## Part 3: Reliability, deploys and code health
 
-### [ ] Quest 41: Give production WordPress a named volume (section 15)
-- **What:** production WordPress keeps `/var/www/html` (WordPress core, the WooCommerce plugin, the Astra parent theme, `wp-content/uploads`) in an **anonymous** Docker volume. `docker compose up -d` keeps it, but `docker compose down` followed by `up` starts WordPress on a new empty volume. See README 13.000 warning #3. That may be how WooCommerce and Astra files went missing before the recovery, though that isn't confirmed.
-- **Plan (on the VPS, with Salem, during a quiet window):**
-  1. Take a full backup (Quest 20 set).
-  2. `docker inspect uminionclassicv001-wordpress-1` to record the current anonymous volume's name.
-  3. Copy its contents into a named volume. Use `uminionclassicv001_wordpress_html`, or a new one, after checking what that named volume currently holds.
-  4. Add `wordpress_html:/var/www/html` to [docker-compose.yml](docker-compose.yml) and declare it under `volumes:`.
-  5. Deploy, then run section 15's "verify after any rebuild" list.
-  6. Only after everything works, and after a waiting period, consider removing the old anonymous volume. Never by `prune`.
-- **Done when:** WordPress uses a named volume, `docker compose down` then `up` keeps WooCommerce, Astra and media, and warning #3 is removed in this quest's change-log entry.
-
 ### [ ] Quest 40: Make the code itself refuse to mix preview and production (3-A)
 - **What:** nothing in the code knows whether it's the preview or production. The safety today comes only from separate computers and from which Compose file is run (see README 13.000 Open warnings). One wrong command could point test code at real data, or the reverse, and nothing would stop it.
 - **Plan:**
@@ -444,47 +446,28 @@ The prioritized work list for the Uminion Union website (**uminion.com**), most 
   - Document how to reset only the preview's data (never production's), and add tests.
 - **Done when:** each mismatch has been tried in the preview and was refused, and the README warning #1 is removed in this quest's change-log entry.
 
-### [ ] Quest 18: CI rebuilds the frontend and fails if `dist/` is stale (1-BB)
-- **What:** [deploy.yml](.github/workflows/deploy.yml) ships whatever `dist/` was committed. The history shows "previous commit didn't have updated bundle".
-- **Plan:** in the `validate` job, run `npm ci` and `npm run build` for `includes/uhub` and `includes/pantry-finder`, then fail if `git diff --exit-code -- '*/dist'` finds differences. Run the full `uhub-api` test suite there too.
-
-### [ ] Quest 19: Astra parent theme update (from Kodee's report)
-- **What:** Astra 4.14.0 has an update available.
-- **Plan:** don't update during recovery. Afterwards, take a backup (Quest 20), update in the local preview first, check the child theme still looks and behaves the same, then update production.
-- **Confirm the active theme first (section 15):** section 15 says "Astra is the intended active theme". The uHub front page ([front-page.php](wp-content/themes/astra-child/front-page.php)) is in the **child** theme, so the WordPress options should read `stylesheet = astra-child` and `template = astra`. If `stylesheet` were `astra`, the uHub front page wouldn't load at all.
-- The Astra parent files sit in WordPress's anonymous volume, so do Quest 41 before this one.
-
-### [ ] Quest 20: Automatic backups and a database redundancy plan (1-CC)
-- **What:** nothing backs up the databases automatically. Salem's priority: never lose data, **especially when users buy items**.
-- **Plan:**
-  - Before each deploy, take consistent SQLite backups (the SQLite backup API, not a file copy) of all three uHub databases, the pantry database and the upload folders.
-  - Add daily scheduled backups with a retention policy.
-  - Keep an **off-server copy**.
-  - Back up the WordPress MySQL database (WooCommerce orders).
-  - **Practise a restore.**
-  - Consider continuous replication (for example Litestream).
-  - Take a backup before any cache change or theme update (Kodee's advice).
-  - **Template (section 15):** the recovery backup set already covers what's needed: MySQL dump, MySQL volume, WordPress volume, uHub data volume, Pantry data volume, `/root/private-includes`, Compose files and inventory, plus SHA256 checksums. Automate that set on a schedule and keep copies off the server. Today the only copies are the external WinSCP downloads.
-
-### [ ] Quest 21: Stop committing `node_modules` (1-DD, 1-I)
+### [~] Quest 21: Stop committing `node_modules` (1-DD, 1-I)
 - **What:** about 42,000 `node_modules` files are tracked even though `.gitignore` excludes them. Any `npm ci` rewrites about 15,000 of them, mostly line endings, which happened on 2026-12-10. The tracked copies are also incomplete: locally, `includes/uhub` was missing `leaflet`, and `uhub-api` is missing `sanitize-html`.
 - **Plan:** `git rm -r --cached` every `node_modules` folder and commit. The Dockerfiles already run `npm ci`. Coordinate with Quest 18.
 - **Also (section 15):** `uhub-api/data/database.sqlite` and `pantry-api/data/database.sqlite` are tracked in git even though `.gitignore` excludes them. The running APIs read their Docker volumes (`/app/data`), not these files. Section 15 calls the server's working-tree copy "live data", so first check on the VPS whether anything uses it. Then stop tracking both with `git rm --cached`. **Careful:** this keeps the files on the PC where it's run, but when the VPS pulls that commit, git **deletes** them from the server's working tree. So copy the server's files somewhere safe first, and put them back after the deploy if anything uses them. After that, a future push can never overwrite them. The same deletion happens to `node_modules` on the server, which is fine because the Dockerfiles run `npm ci`.
-
-### [ ] Quest 22: Delete the five unused components (1-EE)
+- **`node_modules` part done (13.033):** all four `node_modules` folders (42,038 files) are untracked (`git rm -r --cached`); the files stay on disk and
+  `.gitignore` keeps them out. Docker builds ignore them and run `npm ci`; the GitHub check uses only Node's built-ins. When the VPS pulls this, git removes
+  its working-tree `node_modules` too, which is fine. **Left (needs Salem on the VPS):** the two tracked databases, per the "Also" note above.
+### [x] Quest 22: Delete the five unused components (1-EE)
 `MainHubUpgradeV001ForMyProfileModal.tsx`, `MainHubUpgradeV001ForSisterUnionRoutes.tsx`, `MyStoreView.tsx`, `MyStoreAddProductForm.tsx`, `MyStoreProductSection.tsx`. Re-check for importers first, delete them, rebuild, and run the tests.
-
-### [ ] Quest 23: Remove the production debug patches (1-FF)
+- **Done (13.029):** the five files are deleted. `MainHubUpgradeV001ForChatModal.tsx` was only used by one of them and is now unused too (left for Salem to decide).
+### [x] Quest 23: Remove the production debug patches (1-FF)
 - In [uhub-api/server/index.ts](uhub-api/server/index.ts): `sanitizeStringRoute`, `patchMethodOn` and the Router prototype patching.
 - In [pantry-api/server/index.ts](pantry-api/server/index.ts): the path-to-regexp `parse` patch and `installMountLogging`.
-
-### [ ] Quest 24: One authentication middleware (1-GG)
+- **Done (13.029):** removed from both servers. Every route is registered with a plain written path, so the patches never changed anything; the pantry ones only wrote log lines.
+### [x] Quest 24: One authentication middleware (1-GG)
 `server/index.ts` defines its own `authMiddleware`, which duplicates `authenticate` in [auth-middleware.ts](uhub-api/server/auth-middleware.ts), and several modules read `JWT_SECRET` separately. Keep one middleware and one place that reads the secret.
-
-### [ ] Quest 25: Gradually split the giant files (1-HH)
+- **Done (13.029):** `auth-middleware.ts` is the one login check (`authenticate`, `authenticateOptional`, `readTokenUser`) and the one place that reads the sign-in secret. `index.ts`, `memes.ts`, `auth.ts` and `chat.ts` use it. 401 answers carry both `message` and `error`. The weak fallback secret is left for the security quests.
+### [~] Quest 25: Gradually split the giant files (1-HH)
 - **Rule:** don't rewrite.
 - **Plan:** move one feature per change out of the 6,070-line hub into its own file (UnionRadio, Admin Hub, the stores browser `QuadrantsModal`, Snake), testing after each move. Do the same later for the legacy `front-page.php` script.
-
+- **First step done (13.031):** the stores window (`QuadrantsModal`, ~1,070 lines) moved to [QuadrantsModal.tsx](includes/uhub/src/features/profile/QuadrantsModal.tsx); the store list and `Product` type to [stores-data.ts](includes/uhub/src/features/profile/stores-data.ts). Next candidates: Million-Pixel, Snake (this also lets Quest 12 split them off), UnionRadio, Admin Hub.
+- **Second step done (13.036):** Million-Pixel → [MillionPixelView.tsx](includes/uhub/src/features/profile/MillionPixelView.tsx) and the Snake game (with all its state) → [SnakeGame.tsx](includes/uhub/src/features/profile/SnakeGame.tsx). Snake's 150 ms game tick used to redraw the whole hub while playing; now it redraws only its own window. Next candidates: UnionRadio, Admin Hub.
 ---
 
 ### [ ] Quest 48: UnionRadio overhaul (before security; 6-D/H)
@@ -504,7 +487,33 @@ The prioritized work list for the Uminion Union website (**uminion.com**), most 
   falls back to polling, so without this log nobody would notice.)
 - **Never log** passwords, tokens or other secrets; keep personal details to what the analytics really need.
 - **Done when:** one place shows all logs, old logs delete themselves after 7 days, and the WebSocket-fallback log works.
-
+- **What to track (Claude's ideas, 2026-12-12, for Salem to pick from):**
+  - **Visitors and traffic:** page views, unique visitors per day (counted without keeping full IP addresses), where they came from (referrers, social
+    links), phone vs desktop and screen width (the 767 px layout switch), browser, rough country/region, time of day, returning visitors.
+  - **Speed (what the lag tracker measured, but for real visitors):** first paint, uHub shown, MemeBox shown, freezes per visit, slow pictures (over
+    0.33 s), missing pictures (404), chunk-load failures, slow API routes (over 200 ms), slow database queries (over 20 ms), server event-loop freezes.
+  - **Stores and money (most important):** store window opens, views per store (01–30, user stores, the main Union Store), product views, searches,
+    add-to-cart clicks, Main Cart opens, checkout clicks to WooCommerce, finished orders and failed payments (once Quest 16/17 webhooks exist), and the
+    funnel between them (view → cart → checkout → paid).
+  - **Million-Pixel:** tickets bought and used, pixels placed (after Quest 17).
+  - **Pantry:** Find a Pantry opens, country/state picks, pin clicks, "View Details" clicks, new pantry submissions, geocoding failures.
+  - **MemeBox:** posts viewed, upvotes, comments opened and written, uploads (count, type, size), upload failures.
+  - **Chat:** rooms opened, time until the first messages show (Quest 59 target 0.33–0.50 s), messages sent per room (counts only, never contents),
+    logged-in vs anonymous share, WebSocket-to-polling fallbacks (the first alert above), reconnects, the midnight archive runs.
+  - **Accounts:** sign-ups, log-ins, failed log-ins (also a security signal, Quest 29), account deletions, profile/cover photo changes, friend requests.
+  - **UmiMatch:** profiles created, matches, location-map use.
+  - **UnionNews#14 and broadcasts:** carousel paging, pictures opened in full (originals), broadcasts created.
+  - **UnionRadio (after Quest 48):** plays, listening time, uploads.
+  - **The 10,000 buttons:** which page/slot buttons are clicked most, which center views are opened.
+  - **Admin audit log:** who changed products, stores, carousels, UnionNews#14 pictures or admin settings, and when.
+  - **Server health:** errors per route (4xx/5xx), health checks, container restarts, each deploy's result (including the bundle byte check), disk
+    space, database and `-wal` sizes, backup results (Quest 20), memory use.
+  - **Web server (nginx/Apache):** status codes, bots vs people, the most-hit missing addresses, attempts on private paths like `/data` or
+    `wp-login.php` (security signals for Quests 51–52).
+  - **WordPress/WooCommerce:** PHP errors, plugin errors, order events.
+  - **Browser errors:** script errors and failed requests, with the page and the click before them.
+- **Decisions for Salem:** which of these to keep; raw logs 7 days as decided, but should daily **totals** (no personal details) be kept longer for
+  trends?; where to look at them (a simple page in the Admin Hub, or a ready-made free tool on the VPS).
 ## Part 4: Security (last, by Salem's choice)
 
 ### [ ] Quest 51: ⚠ TOP OF SECURITY. Follow-up to the `/data` database leak (found 2026-12-12)
@@ -618,6 +627,43 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
 
 Added by Salem on 2026-12-12. These are "second or third look" quests: read up, decide, and only then change anything.
 
+### [ ] Quest 20: Automatic backups and a database redundancy plan (1-CC)
+- **What:** nothing backs up the databases automatically. Salem's priority: never lose data, **especially when users buy items**.
+- **Plan:**
+  - Before each deploy, take consistent SQLite backups (the SQLite backup API, not a file copy) of all three uHub databases, the pantry database and the upload folders.
+  - Add daily scheduled backups with a retention policy.
+  - Keep an **off-server copy**.
+  - Back up the WordPress MySQL database (WooCommerce orders).
+  - **Practise a restore.**
+  - Consider continuous replication (for example Litestream).
+  - Take a backup before any cache change or theme update (Kodee's advice).
+  - **Template (section 15):** the recovery backup set already covers what's needed: MySQL dump, MySQL volume, WordPress volume, uHub data volume, Pantry data volume, `/root/private-includes`, Compose files and inventory, plus SHA256 checksums. Automate that set on a schedule and keep copies off the server. Today the only copies are the external WinSCP downloads.
+- **Moved to Optional Extras by Salem (2026-12-12), first of the top three).**
+
+### [ ] Quest 41: Give production WordPress a named volume (section 15)
+- **What:** production WordPress keeps `/var/www/html` (WordPress core, the WooCommerce plugin, the Astra parent theme, `wp-content/uploads`) in an **anonymous** Docker volume. `docker compose up -d` keeps it, but `docker compose down` followed by `up` starts WordPress on a new empty volume. See README 13.000 warning #3. That may be how WooCommerce and Astra files went missing before the recovery, though that isn't confirmed.
+- **Plan (on the VPS, with Salem, during a quiet window):**
+  1. Take a full backup (Quest 20 set).
+  2. `docker inspect uminionclassicv001-wordpress-1` to record the current anonymous volume's name.
+  3. Copy its contents into a named volume. Use `uminionclassicv001_wordpress_html`, or a new one, after checking what that named volume currently holds.
+  4. Add `wordpress_html:/var/www/html` to [docker-compose.yml](docker-compose.yml) and declare it under `volumes:`.
+  5. Deploy, then run section 15's "verify after any rebuild" list.
+  6. Only after everything works, and after a waiting period, consider removing the old anonymous volume. Never by `prune`.
+- **Done when:** WordPress uses a named volume, `docker compose down` then `up` keeps WooCommerce, Astra and media, and warning #3 is removed in this quest's change-log entry.
+- **Moved to Optional Extras by Salem (2026-12-12); right after Quest 20).**
+
+### [ ] Quest 19: Astra parent theme update (from Kodee's report)
+- **What:** Astra 4.14.0 has an update available.
+- **Plan:** don't update during recovery. Afterwards, take a backup (Quest 20), update in the local preview first, check the child theme still looks and behaves the same, then update production.
+- **Confirm the active theme first (section 15):** section 15 says "Astra is the intended active theme". The uHub front page ([front-page.php](wp-content/themes/astra-child/front-page.php)) is in the **child** theme, so the WordPress options should read `stylesheet = astra-child` and `template = astra`. If `stylesheet` were `astra`, the uHub front page wouldn't load at all.
+- The Astra parent files sit in WordPress's anonymous volume, so do Quest 41 before this one.
+- **Moved to Optional Extras by Salem (2026-12-12); right after Quest 41).**
+
+### [ ] Quest 18: CI rebuilds the frontend and fails if `dist/` is stale (1-BB)
+- **What:** [deploy.yml](.github/workflows/deploy.yml) ships whatever `dist/` was committed. The history shows "previous commit didn't have updated bundle".
+- **Plan:** in the `validate` job, run `npm ci` and `npm run build` for `includes/uhub` and `includes/pantry-finder`, then fail if `git diff --exit-code -- '*/dist'` finds differences. Run the full `uhub-api` test suite there too.
+- **Moved to Optional Extras by Salem (2026-12-12):** "our code is working fine now with the bundles and i dont want this to mess it up."
+
 ### [ ] Quest 56: Decide whether to replace `sanitize-html`, `sharp` and `ffmpeg-static` (consistent developer and production setup)
 - **Why:** these three packages behave differently on a developer's Windows computer than on the VPS. `sharp` and `ffmpeg-static` download a
   different program for each operating system, and `sanitize-html` is missing from the local `uhub-api/node_modules`. So some tests
@@ -643,6 +689,21 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
     WYSad001 (330 KB) and 14 smaller ones.
 - **Tips:** re-save pictures over 150 KB smaller; HTTP/2 (Quest 5) removes most of the "many at once" delay.
 - **Done when:** each of these loads in 0.50 s or less in production.
+
+### [ ] Quest 11: WordPress-side caching with LiteSpeed and Hostinger CDN (2-C)
+- **(13.009) Mostly moot:** Quest 4 showed uminion.com is served by the VPS, not the LiteSpeed hosting plan. The LiteSpeed/Hostinger-CDN parts only matter if the site ever moves there. The `session_start()` point below still applies to any future page caching on the VPS.
+- **Wait until:** Quest 4 is done **and** the current WooCommerce/content recovery is finished. Kodee advises keeping the server cache off during recovery, so stale pages don't confuse the checks.
+- **Plan** (only the parts Quest 4 shows actually serve `uminion.com`):
+  - **LiteSpeed Cache** (keep it as the *only* WordPress cache plugin):
+    - Cache pages for visitors who aren't logged in.
+    - Turn on browser cache for static files.
+    - Keep WooCommerce cart, checkout and my-account uncached (its defaults).
+    - **Exclude `/uhub/dist/` from LiteSpeed's CSS/JS combine and minify**; Vite already minifies it, and combining can break the module script.
+  - **Hostinger server-side cache:** turn it on after recovery, with the same cart/checkout/account exclusions.
+  - **Hostinger CDN** (free): use it for images, CSS, JS and fonts. Keep image optimization and WebP on. Leave CDN CSS/JS minify **off** for the same reason as above.
+  - **Watch out:** [functions.php](wp-content/themes/astra-child/functions.php) calls `session_start()` on every request, and `front-page.php` shows login state from `$_SESSION`. A session cookie on every visit can stop full-page caching from working, or show one visitor's page to another. Decide whether the legacy PHP session can be limited to the pages that need it (ties in with Quest 38).
+  - **Add to the deploy checklist:** after a WordPress-side change, purge LiteSpeed → flush the Hostinger CDN → hard refresh / private window. The VPS app is checked directly through its API instead.
+- **Moved to Optional Extras by Salem (2026-12-12), at the end).**
 
 ## Part 6: The very last quest (after security)
 

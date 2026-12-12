@@ -1,8 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { memeDb as db } from './meme-db.js';
 import { sql } from 'kysely';
-import jwt from 'jsonwebtoken';
-import { requireAuth } from './auth-middleware.js';
+import { requireAuth, readTokenUser } from './auth-middleware.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
@@ -78,14 +77,7 @@ const FEED_DEFAULT = 10;
 const FEED_MAX = 20;
 
 function readUserId(req: Request): number | null {
-  const token = req.cookies?.token;
-  if (!token) return null;
-  try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET || 'your-super-secret-key') as any;
-    return payload.userId ?? null;
-  } catch {
-    return null;
-  }
+  return readTokenUser(req.cookies?.token)?.userId ?? null; // Quest 24: shared login check
 }
 
 function readFeedQuery(req: Request) {
@@ -593,16 +585,7 @@ router.get('/api/memes/posts/:id/comments', async (req: Request, res: Response) 
     console.log('[MEME API] Fetching comments for post', id);
 
     // ✅ NEW: Extract userId from token if logged in
-    let userId: number | null = null;
-    const token = req.cookies?.token;
-    if (token) {
-      try {
-        const payload = jwt.verify(token, process.env.JWT_SECRET || 'your-super-secret-key') as any;
-        userId = payload.userId;
-      } catch {
-        // Invalid token, continue as anonymous
-      }
-    }
+    const userId: number | null = readTokenUser(req.cookies?.token)?.userId ?? null; // Quest 24: shared login check
 
     const comments = await db
   .selectFrom('MemeImplementation001Comments')

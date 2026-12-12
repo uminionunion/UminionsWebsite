@@ -45,6 +45,7 @@ async function loadMemeRouter(memeDb, fileSystem) {
     else if (specifier === 'fs' && fileSystem) values = fileSystem;
     else if (specifier === './auth-middleware.js') values = {
       requireAuth: (req, _res, next) => { req.user = { userId: 7 }; next(); },
+      readTokenUser: () => null, // Quest 24: memes.ts reads the visitor through the shared login check
     };
     else if (specifier === './meme-upload.js') values = {
       parseMemeUpload: (_req, _res, next) => next(), storeMemeUpload() {},
