@@ -4,7 +4,11 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-const source = await readFile(new URL('../../includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx', import.meta.url), 'utf8');
+// Quest 25 (README 13.038): the Admin Hub and its editors moved to AdminHub.tsx, so the checks read both files.
+const source = [
+  await readFile(new URL('../../includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx', import.meta.url), 'utf8'),
+  await readFile(new URL('../../includes/uhub/src/features/profile/AdminHub.tsx', import.meta.url), 'utf8'),
+].join('\n');
 const tree = ts.createSourceFile('hub.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function declaration(name) {
   let result;
@@ -297,7 +301,7 @@ test('30BKG admin button edits uHome-Hub titles and backgrounds', () => {
 
 test('Admin Hub holds every admin editor button and opens from the top-left quadrant', () => {
   const hub = declaration('AdminHubModal');
-  for (const label of ['>Add Images?</Button>', '>L</Button>', '>C</Button>', '>R</Button>', '>Up</Button>', '>Down</Button>', '<WelcomeTitleButton fallback={welcomeFallback} />', '<UHomeHubButtonsAdminButton />']) {
+  for (const label of ['>Add Images?</Button>', '>L</Button>', '>C</Button>', '>R</Button>', '>Up</Button>', '>Down</Button>', '{welcomeButton}', '<UHomeHubButtonsAdminButton />']) {
     assert.ok(hub.includes(label), `Admin Hub contains ${label}`);
   }
   for (const slot of ['left', 'center', 'right', 'cover', 'bottom']) assert.ok(hub.includes(`onOpenManagedCarouselAdmin('${slot}')`));
@@ -306,7 +310,7 @@ test('Admin Hub holds every admin editor button and opens from the top-left quad
   assert.match(source, /isAdmin \? 'uhub-top-left-admin md:grid-rows-3 md:gap-1' : 'md:grid-rows-2'/, 'Admins get a third quadrant row in the same height');
   assert.match(source, /\{isAdmin && <>\s*<AdminHubButton[^>]*onClick=\{\(\) => setIsAdminHubOpen\(true\)\} \/>\s*<Button id="uhub-admin-coming-soon"[^>]*disabled><Anvil[^>]*\/> Admin Coming Soon<\/Button>/);
   assert.ok(source.includes('<AdminHubButton className="text-xs h-8" onClick={onOpenAdminHub} />'), 'Mobile admins reach the Admin Hub from the front page');
-  assert.match(source, /\{user\?\.is_high_high_high_admin === 1 && isAdminHubOpen && \(\s*<AdminHubModal/);
+  assert.match(source, /\{user\?\.is_high_high_high_admin === 1 && isAdminHubOpen && \(\s*<React\.Suspense fallback=\{null\}>\s*<AdminHubModal\s*welcomeButton=\{<WelcomeTitleButton fallback=\{broadcasts\['UnionNews#14'\]\.description\} \/>\}/);
 });
 
 test('logged-out UmiMatch prompt is centered with the new wording', () => {

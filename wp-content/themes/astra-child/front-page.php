@@ -2,6 +2,29 @@
 // >didnt work?:> require 'includes/db.Conn.Ver01.php'; // This line of code includes the database connection script. ***BIG UPDATE ON THIS NOW THAT WE DOCKERIZING! instead of using: >>> require 'includes/db.Conn.Ver01.php'; <<< we now use:>>> require_once('/app/includes/db.Conn.Ver01.php'); <<< i believe. this is to make sure the dockercontainer hosting this code AND the DATABASE ON THE VPS is correctly connected. Which apparently now uses this connection:>>> 
 
 require_once('/app/includes/db.Conn.Ver01.php');
+
+// README 13.038 (2026-12-12): site pictures are cached for 7 days (13.019). So that a picture replaced under the same
+// name is never shown stale, every address to /includesUserPictures/, /EmojisForUminionWebsite/ and
+// /defaultUminionUassets/ on this page gets ?v=<file date + size>. Unchanged pictures keep the same address.
+if (!function_exists('uminion_site_picture_versions')) {
+    function uminion_site_picture_versions($html) {
+        static $versions = array();
+        return preg_replace_callback(
+            '#/(includesUserPictures|EmojisForUminionWebsite|defaultUminionUassets)/([^"\'\s)?<>\\\\]+)(\??)#',
+            function ($m) use (&$versions) {
+                if ($m[3] !== '') return $m[0]; // already has a ?query: leave it alone
+                $key = $m[1] . '/' . $m[2];
+                if (!array_key_exists($key, $versions)) {
+                    $file = rtrim(ABSPATH, '/') . '/' . $key;
+                    $versions[$key] = is_file($file) ? substr(md5(filemtime($file) . '-' . filesize($file)), 0, 10) : '';
+                }
+                return $versions[$key] === '' ? $m[0] : $m[0] . '?v=' . $versions[$key];
+            },
+            $html
+        );
+    }
+}
+ob_start('uminion_site_picture_versions');
 // if (!$conn) {
 //    die("Connection failed: " . mysqli_connect_error());
 //} else {

@@ -1,3 +1,8 @@
+// RECHECKED 2026-12-12 (README 13.038, Claude for Salem): is anything connected to this file? NO.
+// No file imports it (searched the whole repo: code, tests, PHP, docs), no dynamic or folder-wide import can reach it,
+// and none of its text is in the shipped bundle (includes/uhub/dist), so it is not part of the website.
+// The version the site really uses is MainUhubFeatureV001ForFriendsView.tsx.
+// Kept on purpose (Salem: do not delete). A future coder or AI can decide whether to archive it.
 
 // Update: As of this moment, this entire section may potentially be outdated/legacyCodeToMAYBEcompareWith. If this code is not outdated, please update this comment with what got used; or else it is on path to get deleted and/or archived in the future. - 5:27pm on 8/24/26
 import React, { useState, useEffect } from 'react';
