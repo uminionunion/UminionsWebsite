@@ -4,10 +4,12 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-// Quest 25 (README 13.038): the Admin Hub and its editors moved to AdminHub.tsx, so the checks read both files.
+// Quest 25 (README 13.038): the Admin Hub and its editors moved to AdminHub.tsx, so the checks read both files (and UmiMatchView.tsx, 13.040).
 const source = [
   await readFile(new URL('../../includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx', import.meta.url), 'utf8'),
   await readFile(new URL('../../includes/uhub/src/features/profile/AdminHub.tsx', import.meta.url), 'utf8'),
+  // Quest 62 (README 13.040): UmiMatch moved to its own folder.
+  await readFile(new URL('../../includes/uhub/src/features/umimatch/UmiMatchView.tsx', import.meta.url), 'utf8'),
 ].join('\n');
 const tree = ts.createSourceFile('hub.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function declaration(name) {

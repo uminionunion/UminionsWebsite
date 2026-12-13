@@ -12,7 +12,7 @@ we make, update the "Change log" and any section below that the change affects.*
 - uHub = React/Vite app in `includes/uhub` mounted into `#emojiLineForGitHubQuest34onFrontPage001`.
   Almost all UI lives in `src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx` (~5k lines); the stores window is
   `QuadrantsModal.tsx` (13.031). Pantry + UmiMatch maps load from `dist/chunks/` only when opened (13.032); Million-Pixel,
-  Snake (13.036) and the Admin Hub (`AdminHub.tsx`, 13.038) too. **`dist/uhub.js` is only a loader for `chunks/main-<hash>.js`;
+  Snake (13.036), the Admin Hub (`AdminHub.tsx`, 13.038) and UmiMatch (own folder `src/features/umimatch/`, README section 17, 13.040) too. **`dist/uhub.js` is only a loader for `chunks/main-<hash>.js`;
   nothing may import `uhub.js`** (WordPress adds `?ver=`, so importing it ran the uHub twice and broke Log In, 13.038).
   Site-picture addresses get `?v=<fingerprint>` automatically (vite.config.js plugin, `sitePicture()`, front-page.php `ob_start`, 13.038).
   The MemeBox is a SEPARATE React root (`TheMemeBoxRenderer.tsx`); auth is a module-level store (`hooks/useAuth.tsx`).
@@ -29,9 +29,8 @@ we make, update the "Change log" and any section below that the change affects.*
 - **`node_modules` is no longer tracked** (13.033, Quest 21; it used to be, and `npm ci` rewrote thousands of files).
   `dist/chunks/` IS committed with `dist/`. Local `includes/uhub/node_modules` needed `npm ci` (leaflet was missing);
   local `uhub-api/node_modules` lacks `sanitize-html` (breaks `startup-api.test.mjs` locally).
-- Edit `MainUhubFeatureV001…` files. The five unused components were deleted (13.029). The six old `MainHubUpgradeV001For…` files
-  (AddProductModal, FriendsView, ProductDetailModal, SettingsView, UserProfileModal, ChatModal) are unused, rechecked 2026-12-12 with a
-  dated comment in each; Salem keeps them (don't delete).
+- Edit `MainUhubFeatureV001…` files. The five unused components were deleted (13.029); the six old `MainHubUpgradeV001For…` files too (13.039).
+- Preview vs production: README section 16 "Preview vs production: how they are kept apart" (13.040; was in section 8). Only separate computers + Compose files keep them apart until Quest 40.
 - One login check: `uhub-api/server/auth-middleware.ts` (`authenticate`, `readTokenUser`, `JWT_SECRET`) (13.029).
 - 10,000 buttons: page→slot map `hardCodedCustomButtonPages` + `additional-hard-coded-custom-button-pages.ts`;
   all clicks go through `activateCustomButton()`. Center view = `centerView` + `broadcastView`.
@@ -47,8 +46,8 @@ we make, update the "Change log" and any section below that the change affects.*
   in priority order (lag → stores/WooCommerce → reliability → security last).** Do one quest at a time, and only
   after Salem gives the go-ahead. Quest numbers are permanent IDs; file order = priority. Done in preview: 39, 44, 1, 50 (code),
   2, 8, 45, 46, 6, 7, 9; partly 3, 10, 13, 14, 42 (13.011–13.024; final lag batch = 13.024). Pictures: no queues, skeletons while loading
-  (README section 7). Lag work called done for the birthday (13.027). Batch 1 pushed by Salem. 13.038 (login/double-start fix) needs a push ASAP.
-  Quest 3 done (Salem, production). Caching quests 5 + 11 are in Part 2 (WooCommerce); 47, 50, 10 in Optional Extras; 21 in Security. **Pictures architecture: README section 5 "Uploads and pictures"** (files not base64; WebP on screen,
+  (README section 7). Lag work called done for the birthday (13.027). Batch 1 pushed by Salem. 13.038 pushed (V3.4.04); Quest 42 done (Salem, production).
+  Quest 3 done (Salem, production). Quests 12 + 25 ticked (13.040). **UmiMatch done before UnionRadio (Quest 62, 13.040; also did 31–33):** next is UnionRadio (48), then WooCommerce, then security. Caching quests 5 + 11 are in Part 2 (WooCommerce); 47, 50, 10 in Optional Extras; 21 in Security. **Pictures architecture: README section 5 "Uploads and pictures"** (files not base64; WebP on screen,
   original on click; originals in `DATA_DIRECTORY/originals`; `/data` serves picture folders only). UnionRadio is PAUSED until
   Quest 48 (`UNIONRADIO_PAUSED` / `UNION_RADIO_PAUSED`). `db.Conn.Ver01.php` stays in the private folder until Quest 49. Security starts with Quest 51 (/data follow-up); firewall (36) is last.
 - README 13.000 "Open warnings" (first in section 13) lists open dangers (no code-level preview/production guard → Quest 40;
@@ -62,7 +61,7 @@ we make, update the "Change log" and any section below that the change affects.*
   payment webhook (Quest 17). There are no webhooks anywhere in the code yet.
 - **VPS map: README sections 14 + 15 (Salem's, authoritative).** Stack `uminionclassicv001` serves uminion.com incl.
   WordPress+WooCommerce (`uminiondb` in shared `container_uminionmysql`). Never prune volumes / `down -v`; never touch
-  `/root/private-includes`. Later contributors start at README section 16.
+  `/root/private-includes`. Later contributors start at README section 18 (16 = preview vs production, 17 = UmiMatch).
 - **Prod WordPress `/var/www/html` is an ANONYMOUS volume** (holds WooCommerce + Astra parent + uploads). `up -d` keeps it;
   `compose down` then `up` loses it → README 13.000 warning #3, Quest 41. deploy-vps.sh only uses `up -d` (safe).
 - **Preview currently holds a PRODUCTION DATA COPY** (README 13.010) for lag work. Never copy it into the repo; restore the
@@ -75,12 +74,17 @@ we make, update the "Change log" and any section below that the change affects.*
   `node local-preview/lag-watch.mjs` (live) or `--report` / `--report --last` / `--clear`. Server side is
   `uhub-api/server/lag-trace.ts`, active only with `UMINION_LAGTRACE=1` (preview compose). Measure before/after every lag fix.
 - Every change: add the next numbered entry to README.md section 13 (13.001, 13.002, …; section 13 = Salem + Claude,
-  sections 14–15 = Salem's VPS docs; later contributors use section 16, 17, …) with how to undo it, AND a line in the log below.
+  sections 14–15 = Salem's VPS docs; sections 16–17 = preview-vs-production and UmiMatch guides; later contributors use section 18, 19, …) with how to undo it, AND a line in the log below.
 - Salem pushes to GitHub after checking the local preview. Before launching the preview, stop the old
   `F:\testing002` stack (`docker compose -p uminionswebsite stop`; it has `restart: always` and holds port 4002).
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 13.040 2026-12-12 — Quest 62 UmiMatch overhaul (Settings save bug: missing columns; own lazy folder `features/umimatch/`; rounded location; Discover filters/undo;
+  match-only live messages; block/report; 18+ gate; photo checks); Quests 12/25/31–33 ticked; README section 16 (preview vs production) + 17 (UmiMatch); Quest 63 (privacy).
+
+- 13.039 2026-12-12 — Six old `MainHubUpgradeV001For…` files deleted (nothing connected); Quest 42 done, warning #5 removed; README preview-vs-production section; Quests 60 (security) + 61 (extras).
 
 - 13.038 2026-12-12 — uHub ran twice in prod (chunks imported `uhub.js` w/o `?ver`) → loader entry `boot.ts` + boot guard; site pictures get `?v=`;
   Admin Hub → `AdminHub.tsx` (lazy); six old files rechecked + commented; quest moves (3 done; 5/11 → Part 2; 50/47/10 → Extras; 21 → Security; 54 → Extras top 10).

@@ -1,5 +1,5 @@
 // server/index.ts
-import express, { Router } from 'express';
+import express from 'express';
 import dotenv from 'dotenv';
 import http from 'http';
 import { Server as SocketIOServer } from 'socket.io';
@@ -7,17 +7,22 @@ import cookieParser from 'cookie-parser';
 import fileUpload from 'express-fileupload';
 import path from 'path';
 import fs from 'fs';
-import jwt from 'jsonwebtoken';
+import { authenticate } from './auth-middleware.js';
 import { db, insertUnionNewsImage } from './db.js';
 import memesRouter from './memes.js';
 import socialPostsRouter from './social-posts.js';
 import broadcastsRouter from './broadcasts.js';
-import umiMatchRouter from './umimatch.js';
+import umiMatchRouter, { attachUmiMatchSockets } from './umimatch.js';
 import millionPixelRouter from './million-pixel.js';
 import userPhotosRouter from './user-photos.js';
 import { validateRequestInput } from './input-validation.js';
+import os from 'os';
+import { installLagTrace } from './lag-trace.js';
+import { backfillPictureAssets } from './picture-assets.js';
 dotenv.config();
 const app = express();
+// Quest 39: preview-only lag tracker. Does nothing unless UMINION_LAGTRACE=1 (set only in docker-compose.preview.yml).
+installLagTrace(app);
 const server = http.createServer(app);
 // Large streaming uploads may take longer than Node's default five-minute deadline.
 server.requestTimeout = 0;
@@ -29,63 +34,8 @@ const io = new SocketIOServer(server, {
         credentials: true,
     },
 });
-function sanitizeStringRoute(s) {
-    if (!s || typeof s !== 'string')
-        return String(s ?? '/');
-    const t = s.trim();
-    if (t.startsWith('http://') || t.startsWith('https://') || t.includes('://')) {
-        try {
-            return new URL(t).pathname || '/';
-        }
-        catch {
-            return '/';
-        }
-    }
-    return t || '/';
-}
-function warnIfUrlAndStack(s) {
-    if (process.env.DEBUG_ROUTE_SANITIZE !== 'true')
-        return;
-    if (!s)
-        return;
-    const looksLikeUrl = s.includes('://') || s.includes('git.new') || s.startsWith('http');
-    if (!looksLikeUrl)
-        return;
-    console.error('DEBUG: sanitizing route mount that looks like URL:', s);
-    console.error(new Error().stack?.split('\n').slice(2, 8).join('\n'));
-}
-function patchMethodOn(target, methodName) {
-    if (!target || typeof target[methodName] !== 'function')
-        return;
-    const orig = target[methodName];
-    target[methodName] = function (arg1, ...rest) {
-        try {
-            const shouldDebug = process.env.DEBUG_ROUTE_SANITIZE === 'true';
-            if (shouldDebug && typeof arg1 === 'string') {
-                console.error(`DEBUG-ROUTE: registering via ${methodName} value=`, arg1);
-                console.error(new Error().stack?.split('\n').slice(2, 10).join('\n'));
-            }
-        }
-        catch (_) { }
-        const first = typeof arg1 === 'string'
-            ? (() => {
-                warnIfUrlAndStack(arg1);
-                try {
-                    return sanitizeStringRoute(arg1);
-                }
-                catch {
-                    return '/';
-                }
-            })()
-            : arg1;
-        return orig.apply(this, [first, ...rest]);
-    };
-}
-['use', 'get', 'post', 'put', 'delete', 'all'].forEach((m) => patchMethodOn(app, m));
-const RouterProto = Router?.prototype;
-if (RouterProto) {
-    ['use', 'get', 'post', 'put', 'delete', 'all'].forEach((m) => patchMethodOn(RouterProto, m));
-}
+// Quest 23 (2026-12-12): the production debug patches (sanitizeStringRoute, patchMethodOn and the Router prototype
+// patching) were removed. Every route is registered with a plain written path, so they never changed anything.
 // Increase JSON payload limit for large image uploads (base64) HERE IS HOW TO UPGRADE HOW MUCH YOU ALLOW PPL TO UPLOAD IMAGES OR MP4S BYTES & SUCH!
 // Videos convert to base64 at ~1.33x size, so 50MB video = 66.5MB base64
 app.use(express.json({ limit: "50gb" }));
@@ -93,6 +43,10 @@ app.use(express.urlencoded({ limit: "50gb", extended: true }));
 app.use(cookieParser());
 const defaultUpload = fileUpload({
     createParentPath: true,
+    // Quest 9 (2026-12-12): write uploads to temporary files instead of holding whole files in memory
+    // (a big upload used to sit in the API's memory and slow everything down). Every route saves them with file.mv().
+    useTempFiles: true,
+    tempFileDir: path.join(os.tmpdir(), 'uhub-uploads'),
     limits: { fileSize: 50 * 1024 * 1024 * 1024 }, // 50GB
 });
 app.use((req, res, next) => {
@@ -108,22 +62,8 @@ const [{ setupStaticServing }, authMod, friendsMod, { setupChat }, productsMod] 
     import('./chat.js'),
     import('./products.js'),
 ]);
-// Middleware for authentication
-const authMiddleware = (req, res, next) => {
-    const token = req.cookies?.token;
-    if (!token) {
-        res.status(401).json({ error: 'Not authenticated' });
-        return;
-    }
-    try {
-        const payload = jwt.verify(token, process.env.JWT_SECRET || 'your-super-secret-key');
-        req.user = payload;
-        next();
-    }
-    catch (error) {
-        res.status(401).json({ error: 'Invalid token' });
-    }
-};
+// Quest 24 (2026-12-12): ~~a second copy of the login check lived here~~ (out of date); it is the shared one now.
+const authMiddleware = authenticate;
 app.post('/api/upload', authMiddleware, async (req, res) => {
     try {
         const uploadedFile = req.files?.file;
@@ -424,6 +364,8 @@ app.post('/api/broadcasts/union-news-14/images/:id/move-right', authMiddleware, 
 });
 // Initialize Socket.IO chat functionality
 setupChat(io);
+// Quest 62 (README 13.040): UmiMatch messages, matches and unmatches are pushed live over the same connection.
+attachUmiMatchSockets(io);
 function resolvePublicPath() {
     const candidates = [
         path.join(process.cwd(), 'dist', 'public'),
@@ -573,9 +515,22 @@ export async function startServer(port) {
             const publicPath = resolvePublicPath();
             console.log('Production static path resolved to:', publicPath);
             app.use(express.static(publicPath, { index: false }));
-            app.use('/data', express.static(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), {
+            // Quest 50: original pictures (opened on click) never change once stored, so browsers may keep them for 30 days.
+            app.use('/data/originals', express.static(path.join(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), 'originals'), {
+                maxAge: '30d',
                 setHeaders: response => { response.setHeader('X-Content-Type-Options', 'nosniff'); },
             }));
+            // /data serves ONLY these picture folders (2026-12-12). It used to serve the whole data folder, databases included.
+            // Never add a folder here that holds databases, backups or anything private.
+            for (const folder of ['broadcast-images', 'profile-images', 'uploads']) {
+                app.use(`/data/${folder}`, express.static(path.join(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), folder), {
+                    // Quest 5 (2026-12-12): UnionNews#14 pictures get a unique timestamped name, so browsers may keep them 7 days.
+                    // Profile pictures can be replaced, so they keep the default (browser checks again each time).
+                    ...(folder === 'broadcast-images' ? { maxAge: '7d' } : {}),
+                    setHeaders: response => { response.setHeader('X-Content-Type-Options', 'nosniff'); },
+                }));
+            }
+            app.use('/data', (_req, res) => { res.status(404).end(); });
             app.get(/.*/, (req, res, next) => {
                 if (req.path.startsWith('/api/'))
                     return next();
@@ -596,6 +551,8 @@ export async function startServer(port) {
         }
         server.listen(port, () => {
             console.log(`API Server running on port ${port}`);
+            // Quests 8 + 45: make missing WebP copies of older uploaded pictures, one at a time, in the background.
+            setTimeout(backfillPictureAssets, 5000);
         });
     }
     catch (err) {

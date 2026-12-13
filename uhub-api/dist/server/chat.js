@@ -1,7 +1,7 @@
 import { db } from './db.js';
 import jwt from 'jsonwebtoken';
 import { validateInput } from './input-validation.js';
-const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-key';
+import { JWT_SECRET } from './auth-middleware.js'; // Quest 24: one place reads the secret
 // ===============================================
 // TIMEZONE & ARCHIVING HELPER FUNCTIONS
 // ===============================================
@@ -175,6 +175,8 @@ async function checkAndArchiveIfNeeded(room) {
         return false;
     }
 }
+// Quest 59: how many of today's newest messages a chat shows the moment it opens.
+const FIRST_MESSAGES = 10;
 // Get base room name from full room name (removes -chatroom-X)
 function getBaseRoom(room) {
     return room.replace(/-chatroom-\d+$/, '');
@@ -260,14 +262,15 @@ export function setupChat(io) {
                 io.to(room).emit('messagesCleared');
             }
             try {
-                const [{ count }, messagesDesc] = await Promise.all([
-                    db.selectFrom('messages').select(db.fn.countAll().as('count')).where('room', '=', room).executeTakeFirstOrThrow(),
+                // Quest 59 (2026-12-12): the newest 10 of today (the table only holds today's messages; older days are archived),
+                // asking for 11 to know whether "View More?" is needed. ~~Newest 3 plus a count of the whole room~~ (out of date).
+                const [messagesDescWithExtra] = await Promise.all([
                     db
                         .selectFrom('messages')
                         .leftJoin('users', 'users.id', 'messages.user_id')
                         .where('room', '=', room)
                         .orderBy('messages.id', 'desc')
-                        .limit(3)
+                        .limit(FIRST_MESSAGES + 1)
                         .select([
                         'messages.id',
                         'messages.content',
@@ -278,7 +281,8 @@ export function setupChat(io) {
                     ])
                         .execute(),
                 ]);
-                const messages = messagesDesc.reverse();
+                const hasMore = messagesDescWithExtra.length > FIRST_MESSAGES;
+                const messages = messagesDescWithExtra.slice(0, FIRST_MESSAGES).reverse();
                 const formattedMessages = messages.map(msg => {
                     let displayUsername;
                     if (msg.is_anonymous || !msg.username) {
@@ -295,7 +299,7 @@ export function setupChat(io) {
                         timestamp: msg.timestamp,
                     };
                 });
-                socket.emit('loadMessages', { messages: formattedMessages, hasMore: Number(count) > 3 });
+                socket.emit('loadMessages', { room, messages: formattedMessages, hasMore });
             }
             catch (error) {
                 console.error(`Error loading messages for room ${room}:`, error);

@@ -440,7 +440,12 @@ db.exec(`
     image5 TEXT,
     is_enrolled INTEGER NOT NULL DEFAULT 0,
     deleted_at TEXT,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    priority_image TEXT DEFAULT 'image1',
+    area_lat REAL,
+    area_lng REAL,
+    adult_confirmed_at TEXT,
+    terms_accepted_at TEXT
   );
   CREATE TABLE IF NOT EXISTS UmiMatchSwipes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -455,7 +460,8 @@ db.exec(`
     sender_id INTEGER NOT NULL,
     receiver_id INTEGER NOT NULL,
     content TEXT NOT NULL,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    read_at TEXT
   );
   CREATE TABLE IF NOT EXISTS DeletedUmiMatchAccounts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -475,6 +481,38 @@ db.exec(`
 const umiMatchProfileColumns = db.prepare('PRAGMA table_info(UmiMatchProfiles)').all().map((c) => c.name);
 if (!umiMatchProfileColumns.includes('is_enrolled')) db.exec('ALTER TABLE UmiMatchProfiles ADD COLUMN is_enrolled INTEGER NOT NULL DEFAULT 0');
 if (!umiMatchProfileColumns.includes('deleted_at')) db.exec('ALTER TABLE UmiMatchProfiles ADD COLUMN deleted_at TEXT');
+// Quest 62 (2026-12-12, README 13.040): the code already read/wrote priority_image and lat/lng, but those columns never existed,
+// so saving UmiMatch Settings failed for everyone. Rough location only (area_lat/area_lng, snapped to ~1.7 miles; never exact).
+for (const [column, type] of [['priority_image', "TEXT DEFAULT 'image1'"], ['area_lat', 'REAL'], ['area_lng', 'REAL'],
+  ['adult_confirmed_at', 'TEXT'], ['terms_accepted_at', 'TEXT']]) {
+  if (!umiMatchProfileColumns.includes(column)) db.exec(`ALTER TABLE UmiMatchProfiles ADD COLUMN ${column} ${type}`);
+}
+const umiMatchMessageColumns = db.prepare('PRAGMA table_info(UmiMatchMessages)').all().map((c) => c.name);
+if (!umiMatchMessageColumns.includes('read_at')) db.exec('ALTER TABLE UmiMatchMessages ADD COLUMN read_at TEXT');
+db.exec(`
+  CREATE TABLE IF NOT EXISTS UmiMatchBlocks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    blocked_user_id INTEGER NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, blocked_user_id)
+  );
+  CREATE TABLE IF NOT EXISTS UmiMatchReports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    reporter_id INTEGER NOT NULL,
+    reported_user_id INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    details TEXT,
+    profile_json TEXT,
+    messages_json TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_umimatch_swipes_target ON UmiMatchSwipes(target_user_id, action);
+  CREATE INDEX IF NOT EXISTS idx_umimatch_messages_pair ON UmiMatchMessages(sender_id, receiver_id, id);
+  CREATE INDEX IF NOT EXISTS idx_umimatch_messages_unread ON UmiMatchMessages(receiver_id, read_at);
+  CREATE INDEX IF NOT EXISTS idx_umimatch_blocks_blocked ON UmiMatchBlocks(blocked_user_id);
+`);
 console.log('[init-data] UmiMatch tables verified.');
 
 db.exec(`

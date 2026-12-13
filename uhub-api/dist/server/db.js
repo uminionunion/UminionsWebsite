@@ -4,12 +4,18 @@ import path from 'path';
 import fs from 'fs';
 import { initializeMemeDatabase } from './meme-db.js';
 import { initializeUnionNewsArchive, addUnionNewsImage } from './union-news-archive.js';
+import { kyselyLogOption } from './lag-trace.js';
 const dataDir = process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data');
 if (!fs.existsSync(dataDir)) {
     fs.mkdirSync(dataDir, { recursive: true });
 }
 const dbPath = path.join(dataDir, 'database.sqlite');
 const sqliteDb = new Database(dbPath);
+// Quest 7 (2026-12-12): WAL lets reads continue while a write happens and makes writes cheaper;
+// synchronous=NORMAL is the recommended (still crash-safe) setting for WAL. busy_timeout waits instead of failing.
+sqliteDb.pragma('journal_mode = WAL');
+sqliteDb.pragma('synchronous = NORMAL');
+sqliteDb.pragma('busy_timeout = 5000');
 initializeMemeDatabase(sqliteDb, dbPath);
 initializeUnionNewsArchive(sqliteDb);
 export const insertUnionNewsImage = (image) => addUnionNewsImage(sqliteDb, image);
@@ -17,5 +23,7 @@ export const db = new Kysely({
     dialect: new SqliteDialect({
         database: sqliteDb,
     }),
-    log: ['query', 'error'],
+    // Quest 6 (2026-12-12): log only errors, not every query (printing each query slowed the API).
+    // The preview-only lag tracker (Quest 39) still records slow queries.
+    log: kyselyLogOption('database', ['error']),
 });

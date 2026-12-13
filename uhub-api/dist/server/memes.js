@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { memeDb as db } from './meme-db.js';
 import { sql } from 'kysely';
-import jwt from 'jsonwebtoken';
-import { requireAuth } from './auth-middleware.js';
+import { requireAuth, readTokenUser } from './auth-middleware.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import { parseMemeUpload, storeMemeUpload, MAX_MEME_FILES, MAX_MEME_FILE_SIZE, MEME_EXTENSIONS } from './meme-upload.js';
 import { InvalidMediaError, sanitizeUploadedMedia } from './media-sanitizer.js';
 import { validateInput } from './input-validation.js';
+import { pictureAssetUrl, queuePictureAsset, removePictureAsset } from './picture-assets.js';
 const router = Router();
 const validText = (value) => value == null || (typeof value === 'string' && validateInput(value));
 const validPostCaption = (title, description, titleOptional = false) => (titleOptional || (typeof title === 'string' && !!title.trim())) && validText(title) && validText(description);
@@ -27,8 +27,11 @@ async function sanitizeCommentImage(image) {
     try {
         const source = path.join(staging, 'source');
         const sanitized = await sanitizeUploadedMedia(source, `.${match[1] === 'jpeg' ? 'jpg' : match[1]}`, bytes);
-        const output = await fs.readFile(sanitized);
-        return `data:image/${match[1]};base64,${output.toString('base64')}`;
+        // Quest 8: comment pictures are saved as files (never as base64 text inside the database).
+        const fileName = `${randomUUID()}.${match[1] === 'jpeg' ? 'jpg' : match[1]}`;
+        await fs.copyFile(sanitized, path.join(directory, fileName));
+        queuePictureAsset(`memes/${fileName}`);
+        return `/api/uploads/memes/${fileName}`;
     }
     finally {
         await fs.rm(staging, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
@@ -56,125 +59,99 @@ async function deleteMemePost(postId, ownerId) {
             return;
         await fs.rm(path.join(directory, match[1]), { force: true })
             .catch(error => console.error('[MEME API] Deleted post media cleanup failed:', error));
+        await removePictureAsset(image_url);
     }));
     return true;
 }
 // ==========================================
 // POSTS ROUTES
 // ==========================================
+// ==========================================
+// FEED (Quest 2, 2026-12-12)
+// ==========================================
+// Each MemeBox asks for a small batch (10 posts by default, at most 20) instead of 100 posts with every picture inside.
+// Pictures come as small WebP addresses (images) plus the originals (original_images) for click-to-original.
+// Comments are NOT included (only comment_count); the MemeBox loads them when the comments panel opens.
+// When a MemeBox reaches the end of its batch it asks for another one, passing ?exclude=<ids it already has>,
+// so it keeps rotating through different posts. Every detail is read with one query per batch, never one per post.
+const FEED_DEFAULT = 10;
+const FEED_MAX = 20;
+function readUserId(req) {
+    return readTokenUser(req.cookies?.token)?.userId ?? null; // Quest 24: shared login check
+}
+function readFeedQuery(req) {
+    const limit = Math.min(FEED_MAX, Math.max(1, parseInt(String(req.query.limit || FEED_DEFAULT), 10) || FEED_DEFAULT));
+    const exclude = String(req.query.exclude || '')
+        .split(',')
+        .map((value) => parseInt(value, 10))
+        .filter((value) => Number.isInteger(value) && value > 0)
+        .slice(0, 500);
+    return { limit, exclude };
+}
+async function withPostDetails(posts, userId) {
+    if (!posts.length)
+        return [];
+    const ids = posts.map((post) => post.id);
+    const userIds = [...new Set(posts.map((post) => post.user_id))];
+    const [images, authors, favorites, counts] = await Promise.all([
+        db.selectFrom('MemeImplementation001Images').select(['post_id', 'image_url'])
+            .where('post_id', 'in', ids).orderBy('post_id').orderBy('display_order', 'asc').execute(),
+        db.withSchema('accounts').selectFrom('users').select(['id', 'username']).where('id', 'in', userIds).execute(),
+        userId
+            ? db.selectFrom('MemeImplementation001Favorites').select('post_id').where('user_id', '=', userId).where('post_id', 'in', ids).execute()
+            : Promise.resolve([]),
+        sql `SELECT c.post_id AS post_id, COUNT(*) AS n
+      FROM MemeImplementation001Comments c JOIN accounts.users u ON u.id = c.user_id
+      WHERE c.post_id IN (${sql.join(ids)}) GROUP BY c.post_id`.execute(db),
+    ]);
+    const imagesByPost = new Map();
+    for (const image of images) {
+        if (!imagesByPost.has(image.post_id))
+            imagesByPost.set(image.post_id, []);
+        imagesByPost.get(image.post_id).push(image.image_url);
+    }
+    const usernames = new Map(authors.map((author) => [author.id, author.username]));
+    const favoriteIds = new Set(favorites.map((favorite) => favorite.post_id));
+    const commentCounts = new Map(counts.rows.map((row) => [row.post_id, Number(row.n)]));
+    return posts.map((post) => {
+        const originals = imagesByPost.get(post.id) || [];
+        return {
+            ...post,
+            images: originals.map((url) => pictureAssetUrl(url)),
+            original_images: originals,
+            username: usernames.get(post.user_id) || 'Anonymous',
+            isFavorited: favoriteIds.has(post.id),
+            comment_count: commentCounts.get(post.id) || 0,
+        };
+    });
+}
 router.get('/api/memes/posts/viral', async (req, res) => {
     try {
-        console.log('[MEME API] Fetching viral posts (5+ upvotes)');
-        // ✅ NEW: Extract userId from token if logged in
-        let userId = null;
-        const token = req.cookies?.token;
-        if (token) {
-            try {
-                const payload = jwt.verify(token, process.env.JWT_SECRET || 'your-super-secret-key');
-                userId = payload.userId;
-            }
-            catch {
-                // Invalid token, continue as anonymous
-            }
-        }
-        const posts = await db
-            .selectFrom('MemeImplementation001Posts')
-            .selectAll()
-            .where('upvotes', '>=', 5)
-            .orderBy('created_at', 'desc')
-            .limit(100)
-            .execute();
-        // ✅ FIXED: Fetch images array for each post
-        const postsWithImages = await Promise.all(posts.map(async (post) => {
-            const images = await db
-                .selectFrom('MemeImplementation001Images')
-                .select('image_url')
-                .where('post_id', '=', post.id)
-                .orderBy('display_order', 'asc')
-                .execute();
-            // ✅ Fetch post author's username
-            const author = await db
-                .withSchema('accounts').selectFrom('users')
-                .select('username')
-                .where('id', '=', post.user_id)
-                .executeTakeFirst();
-            // ✅ Check if favorited by current user
-            let isFavorited = false;
-            if (userId) {
-                const favorite = await db
-                    .selectFrom('MemeImplementation001Favorites')
-                    .select('id')
-                    .where('post_id', '=', post.id)
-                    .where('user_id', '=', userId)
-                    .executeTakeFirst();
-                isFavorited = !!favorite;
-            }
-            return {
-                ...post,
-                images: images.map((img) => img.image_url),
-                username: author?.username || 'Anonymous', // ✅ ADD THIS
-                isFavorited,
-            };
-        }));
-        // Return with randomized order
-        const randomized = postsWithImages.sort(() => Math.random() - 0.5);
-        res.json(randomized);
+        const userId = readUserId(req);
+        const { limit, exclude } = readFeedQuery(req);
+        let query = db.selectFrom('MemeImplementation001Posts').selectAll().where('upvotes', '>=', 5);
+        if (exclude.length)
+            query = query.where('id', 'not in', exclude);
+        const posts = await query.orderBy(sql `random()`).limit(limit).execute();
+        res.json(await withPostDetails(posts, userId));
     }
     catch (error) {
         console.error('[MEME API] Error fetching viral posts:', error);
         res.status(500).json({ error: 'Failed to fetch posts' });
     }
 });
-// Get all posts for "User Submitted" page
 router.get('/api/memes/posts/user-submitted', async (req, res) => {
     try {
-        console.log('[MEME API] Fetching user-submitted posts (<5 upvotes)');
-        // ✅ NEW: Extract userId from token if logged in
-        let userId = null;
-        const token = req.cookies?.token;
-        if (token) {
-            try {
-                const payload = jwt.verify(token, process.env.JWT_SECRET || 'your-super-secret-key');
-                userId = payload.userId;
-            }
-            catch {
-                // Invalid token, continue as anonymous
-            }
-        }
-        const posts = await db
-            .selectFrom('MemeImplementation001Posts')
-            .selectAll()
+        const userId = readUserId(req);
+        const { limit, exclude } = readFeedQuery(req);
+        let query = db.selectFrom('MemeImplementation001Posts').selectAll()
             .where('upvotes', '<', 5)
-            .where('downvotes', '<', 10)
-            .orderBy('created_at', 'desc')
-            .limit(100)
-            .execute();
-        // ✅ FIXED: Fetch images array for each post
-        const postsWithImages = await Promise.all(posts.map(async (post) => {
-            const images = await db
-                .selectFrom('MemeImplementation001Images')
-                .select('image_url')
-                .where('post_id', '=', post.id)
-                .orderBy('display_order', 'asc')
-                .execute();
-            // ✅ NEW: Check if favorited
-            let isFavorited = false;
-            if (userId) {
-                const favorite = await db
-                    .selectFrom('MemeImplementation001Favorites')
-                    .select('id')
-                    .where('post_id', '=', post.id)
-                    .where('user_id', '=', userId)
-                    .executeTakeFirst();
-                isFavorited = !!favorite;
-            }
-            return {
-                ...post,
-                images: images.map((img) => img.image_url), // ✅ Array of URLs
-                isFavorited, // ✅ ADD THIS
-            };
-        }));
-        res.json(postsWithImages);
+            .where('downvotes', '<', 10);
+        if (exclude.length)
+            query = query.where('id', 'not in', exclude);
+        // First batch: the newest user posts (so a fresh upload shows up). Later batches rotate through the rest at random.
+        const posts = await (exclude.length ? query.orderBy(sql `random()`) : query.orderBy('created_at', 'desc')).limit(limit).execute();
+        res.json(await withPostDetails(posts, userId));
     }
     catch (error) {
         console.error('[MEME API] Error fetching user-submitted posts:', error);
@@ -203,18 +180,7 @@ router.get('/api/memes/posts/by-user/:userId', async (req, res) => {
             .limit(limit)
             .offset(offset)
             .execute();
-        const postsWithImages = await Promise.all(posts.map(async (post) => {
-            const images = await db
-                .selectFrom('MemeImplementation001Images')
-                .select('image_url')
-                .where('post_id', '=', post.id)
-                .orderBy('display_order', 'asc')
-                .execute();
-            return {
-                ...post,
-                images: images.map((img) => img.image_url),
-            };
-        }));
+        const postsWithImages = await withPostDetails(posts, readUserId(req));
         res.json({ posts: postsWithImages, total: Number(count) });
     }
     catch (error) {
@@ -241,7 +207,7 @@ router.get('/api/memes/posts/:id', async (req, res) => {
             .where('post_id', '=', post.id)
             .orderBy('display_order', 'asc')
             .execute();
-        res.json({ ...post, images });
+        res.json({ ...post, images: images.map((image) => ({ ...image, display_url: pictureAssetUrl(image.image_url) })) });
     }
     catch (error) {
         console.error('[MEME API] Error fetching post:', error);
@@ -316,6 +282,8 @@ router.post('/api/memes/posts', requireAuth, parseMemeUpload, async (req, res) =
             }
             return postId;
         });
+        for (const image of imagesToAdd)
+            queuePictureAsset(image);
         console.log('[MEME API] ✅ Post created with ID', postId, 'with', imagesToAdd.length, 'images', initialUpvotes > 0 ? `and ${initialUpvotes} bonus upvotes` : '');
         res.status(201).json({ id: postId, images: imagesToAdd, message: 'Post created' });
     }
@@ -569,17 +537,7 @@ router.get('/api/memes/posts/:id/comments', async (req, res) => {
         const { id } = req.params;
         console.log('[MEME API] Fetching comments for post', id);
         // ✅ NEW: Extract userId from token if logged in
-        let userId = null;
-        const token = req.cookies?.token;
-        if (token) {
-            try {
-                const payload = jwt.verify(token, process.env.JWT_SECRET || 'your-super-secret-key');
-                userId = payload.userId;
-            }
-            catch {
-                // Invalid token, continue as anonymous
-            }
-        }
+        const userId = readTokenUser(req.cookies?.token)?.userId ?? null; // Quest 24: shared login check
         const comments = await db
             .selectFrom('MemeImplementation001Comments')
             .innerJoin(sql `accounts.users`.as('users'), 'MemeImplementation001Comments.user_id', 'users.id')
@@ -600,24 +558,17 @@ router.get('/api/memes/posts/:id/comments', async (req, res) => {
             .orderBy('MemeImplementation001Comments.upvotes', 'desc')
             .orderBy('MemeImplementation001Comments.created_at', 'desc')
             .execute();
-        // ✅ NEW: Add userVote field for each comment if user is logged in
-        const commentsWithUserVote = await Promise.all(comments.map(async (comment) => {
-            let userVote = null;
-            if (userId) {
-                const vote = await db
-                    .selectFrom('MemeImplementation001CommentVotes')
-                    .select('vote_type')
-                    .where('comment_id', '=', comment.id)
-                    .where('user_id', '=', userId)
-                    .executeTakeFirst();
-                if (vote) {
-                    userVote = vote.vote_type;
-                }
-            }
-            return {
-                ...comment,
-                userVote,
-            };
+        // The viewer's votes on these comments, read with one query (not one per comment).
+        const votes = userId && comments.length
+            ? await db.selectFrom('MemeImplementation001CommentVotes').select(['comment_id', 'vote_type'])
+                .where('user_id', '=', userId).where('comment_id', 'in', comments.map((comment) => comment.id)).execute()
+            : [];
+        const voteByComment = new Map(votes.map((vote) => [vote.comment_id, vote.vote_type]));
+        const commentsWithUserVote = comments.map((comment) => ({
+            ...comment,
+            image_url: pictureAssetUrl(comment.image_url) ?? null,
+            original_image_url: comment.image_url,
+            userVote: voteByComment.get(comment.id) ?? null,
         }));
         res.json(commentsWithUserVote);
     }

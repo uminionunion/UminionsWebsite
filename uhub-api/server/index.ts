@@ -12,7 +12,7 @@ import { db, insertUnionNewsImage } from './db.js';
 import memesRouter from './memes.js';
 import socialPostsRouter from './social-posts.js';
 import broadcastsRouter from './broadcasts.js';
-import umiMatchRouter from './umimatch.js';
+import umiMatchRouter, { attachUmiMatchSockets } from './umimatch.js';
 import millionPixelRouter from './million-pixel.js';
 import userPhotosRouter from './user-photos.js';
 import { validateRequestInput } from './input-validation.js';
@@ -455,6 +455,8 @@ app.post('/api/broadcasts/union-news-14/images/:id/move-right', authMiddleware, 
 
 // Initialize Socket.IO chat functionality
 setupChat(io);
+// Quest 62 (README 13.040): UmiMatch messages, matches and unmatches are pushed live over the same connection.
+attachUmiMatchSockets(io);
 
 function resolvePublicPath(): string {
   const candidates = [
