@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { db } from './db.js';
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-key';
+import { JWT_SECRET } from './auth-middleware.js'; // Quest 24: one place reads the secret
 /**
  * POST /api/auth/signup
  * Create a new user account

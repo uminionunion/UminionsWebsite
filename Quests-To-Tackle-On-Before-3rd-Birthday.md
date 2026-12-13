@@ -136,7 +136,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   - Until the feed arrives (over 80 s in Claude's headless check), MemeBox 1 says "No posts available" and the World Feed says "No posts yet".
 - **DONE in the local preview (13.016):** 10 + 10 posts per batch, one query per batch, comments on demand, new batches when all were shown. Feed 26.2 MB / 35–96 s → **3.9 KB / 0.3 s**. Production after Salem's push.
 
-### [~] Quest 42: Live chat uses a real WebSocket instead of constant polling (lag session 1)
+### [x] Quest 42: Live chat uses a real WebSocket instead of constant polling (lag session 1)
 - **What:** the uHub build forces Socket.IO to `transports: ['polling']` in production, in [MainUhubFeatureV001ForMyProfileModal.tsx](includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx) (~line 4128) and [MainUhubFeatureV001ForChatModal.tsx](includes/uhub/src/features/uminion/MainUhubFeatureV001ForChatModal.tsx) (~line 147). So chat never holds one live connection. It keeps asking the server, with requests hanging open for up to 25 s each. Session 1 recorded **45 polling requests in 4 minutes**, and one of the browser's few request slots stays permanently busy, so images and API calls wait behind it.
 - **Plan:**
   1. Find out why polling was forced. Most likely the WebSocket upgrade didn't pass through nginx → Apache.
@@ -156,6 +156,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   `uhub.js?ver=…`. The browser treated them as two different files and **ran the whole uHub twice** (two React apps fighting over one spot on the page)
   when the first chunk loaded (the Pantry warm-up about 6 s in). That was also the "launches twice" Salem saw. Now `uhub.js` is a tiny loader and
   nothing imports it, plus a guard so the uHub can never start twice. **Left:** after the push, log in on uminion.com and open a chat, then this quest is done.
+- **DONE (Salem, 2026-12-12, README 13.039):** after the 13.038 push, Salem tested chat on uminion.com: "it works well… to the point of calling this particular quest complete."
 
 ### [x] Quest 3: UnionNews#14 images and store products load at a convenient time (2-B)
 - **What:** the UnionNews#14 two-per-page carousel images and the store product thumbnails (UnionSAM#20, Stores #01–#30, the mountain browser) should appear when they're useful **without competing with everything else at startup**.
@@ -256,7 +257,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Session 2 (13.011):** a single MemeBox upload took 46 s, and a stored meme image is 68.7 MB. Add a sensible upload size cap and server-side resizing (pairs with Quest 2).
 - **DONE (13.020):** general uploads use temporary files instead of memory.
 
-### [~] Quest 12: Split the 1.3 MB bundle (1-P)
+### [x] Quest 12: Split the 1.3 MB bundle (1-P)
 - **What:** `uhub.js` is a single 1.3 MB file.
 - **Plan:** load Pantry/Leaflet, UmiMatch, Million-Pixel, the Snake game and the MemeBox only when they're opened (`React.lazy` / dynamic `import()`).
 - **Watch out:**
@@ -272,6 +273,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Fix (13.038):** the 13.032 split made the chunks import `../uhub.js` without `?ver=`, so the uHub ran twice in production (Quest 42 note).
   `uhub.js` is now a ~0.1 KB loader; the app itself is `dist/chunks/main-<hash>.js`, and the Admin Hub (Quest 25) is its own chunk too. The deploy
   byte-check still compares `uhub.js` (it changes whenever the main chunk's name changes, so it still proves a fresh deploy).
+- **DONE (Salem, 2026-12-12, README 13.040):** everything big that opens rarely loads separately, and the double-start it caused is fixed and confirmed in production.
 
 ### [x] Quest 13: Stop whole-dashboard re-renders (1-Q)
 - **What:** the main hub component has 148 pieces of state. The mobile 6.7 s and 7.6 s slot timers (`useAlternatingFeatureSlot`) re-render the entire dashboard on every tick.
@@ -498,6 +500,8 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 ### [x] Quest 22: Delete the five unused components (1-EE)
 `MainHubUpgradeV001ForMyProfileModal.tsx`, `MainHubUpgradeV001ForSisterUnionRoutes.tsx`, `MyStoreView.tsx`, `MyStoreAddProductForm.tsx`, `MyStoreProductSection.tsx`. Re-check for importers first, delete them, rebuild, and run the tests.
 - **Done (13.029):** the five files are deleted. `MainHubUpgradeV001ForChatModal.tsx` was only used by one of them and is now unused too (left for Salem to decide).
+- **The six old `MainHubUpgradeV001For…` files were deleted too (Salem, 2026-12-12, README 13.039)** after a deep check found nothing connected.
+
 ### [x] Quest 23: Remove the production debug patches (1-FF)
 - In [uhub-api/server/index.ts](uhub-api/server/index.ts): `sanitizeStringRoute`, `patchMethodOn` and the Router prototype patching.
 - In [pantry-api/server/index.ts](pantry-api/server/index.ts): the path-to-regexp `parse` patch and `installMountLogging`.
@@ -505,7 +509,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 ### [x] Quest 24: One authentication middleware (1-GG)
 `server/index.ts` defines its own `authMiddleware`, which duplicates `authenticate` in [auth-middleware.ts](uhub-api/server/auth-middleware.ts), and several modules read `JWT_SECRET` separately. Keep one middleware and one place that reads the secret.
 - **Done (13.029):** `auth-middleware.ts` is the one login check (`authenticate`, `authenticateOptional`, `readTokenUser`) and the one place that reads the sign-in secret. `index.ts`, `memes.ts`, `auth.ts` and `chat.ts` use it. 401 answers carry both `message` and `error`. The weak fallback secret is left for the security quests.
-### [~] Quest 25: Gradually split the giant files (1-HH)
+### [x] Quest 25: Gradually split the giant files (1-HH)
 - **Rule:** don't rewrite.
 - **Plan:** move one feature per change out of the 6,070-line hub into its own file (UnionRadio, Admin Hub, the stores browser `QuadrantsModal`, Snake), testing after each move. Do the same later for the legacy `front-page.php` script.
 - **First step done (13.031):** the stores window (`QuadrantsModal`, ~1,070 lines) moved to [QuadrantsModal.tsx](includes/uhub/src/features/profile/QuadrantsModal.tsx); the store list and `Product` type to [stores-data.ts](includes/uhub/src/features/profile/stores-data.ts). Next candidates: Million-Pixel, Snake (this also lets Quest 12 split them off), UnionRadio, Admin Hub.
@@ -514,8 +518,28 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   carousel editor) → [AdminHub.tsx](includes/uhub/src/features/profile/AdminHub.tsx), with the small shared types/helpers in
   [admin-hub-shared.ts](includes/uhub/src/features/profile/admin-hub-shared.ts). It loads only when a high-high-high admin opens it (15 KB chunk).
   ~~Next candidates: UnionRadio, Admin Hub.~~ (out of date) **The UnionRadio split moved into Quest 48 (Salem, 2026-12-12).** No other candidates are planned.
+- **DONE (Salem, 2026-12-12, README 13.040):** the planned steps are done. The UnionRadio split is part of Quest 48 and the UmiMatch split is part of
+  Quest 62. Other parts that could move out later are listed in README 13.040 (deep dive of the hub file); each needs Salem's go-ahead.
 
 ---
+
+### [x] Quest 62: UmiMatch#22 overhaul (Salem, 2026-12-12; done in the preview, README 13.040 + README section 17)
+- **Why:** Salem asked for UmiMatch to be done before UnionRadio, with everything in one place for easy upkeep, using the deep-dive findings.
+- **Done (13.040):**
+  - **Bug fixed:** saving UmiMatch Settings failed for everyone in production (it wrote `priority_image`, and the map read `lat`/`lng`, columns that
+    never existed). `init-data.cjs` adds the missing columns on the next start; errors now show on screen instead of failing silently.
+  - **Own folder:** `includes/uhub/src/features/umimatch/` (window, Settings, map, shared helpers), loaded only when UmiMatch opens. ~270 lines left
+    the hub file (4,504 → 4,241). Server: [umimatch.ts](uhub-api/server/umimatch.ts) + [umimatch-rules.ts](uhub-api/server/umimatch-rules.ts).
+  - **Location done safely (Quest 32):** city + a spot rounded to ~1.7 miles; others see the city and a rounded distance; the map shows one circle per
+    city with a count. Pin pictures no longer load from GitHub/unpkg/cdnjs.
+  - **Discover (Quest 33):** mutual gender / interested-in, both people's distance, random order, 10 at a time, skipped people come back after 30 days,
+    "Undo last swipe" (10 minutes, not after messaging).
+  - **Messages (Quest 31):** only between matches; live over the existing Socket.IO connection; unread counts; a real "It's a Match!" screen.
+  - **Safety:** 18+ confirmation and short rules before signing up (wording in `umimatch-shared.ts`, Salem can change it); unmatch / block / report;
+    reports keep a copy of the chat and show in a Reports tab for top admins.
+  - **Photos (Quest 34, UmiMatch part):** checked to really be pictures, 20 MB max, small WebP copies, replaced/removed photos are deleted.
+  - **Checks:** 8 new tests (`uhub-api/tests/umimatch.test.mjs`), 30-step API walk-through and a browser check in the preview; all passed.
+- **Left for Salem:** check it in production after the push (sign up, Settings save, city, a photo). The rules wording is a first draft.
 
 ### [ ] Quest 48: UnionRadio overhaul (before security; 6-D/H)
 - **What:** everything UnionRadio: the legacy player and schedule in [front-page.php](wp-content/themes/astra-child/front-page.php), its PHP endpoints in
@@ -563,6 +587,20 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   test in the preview first. Never `down -v` (README 13.000 warning #3).
 - **Done when:** the databases live in their own folder in production, the site works, and no web route can reach them.
 
+### [ ] Quest 60: Stop tracking the two repo-folder databases, after a VPS backup (security, top 5; added 2026-12-12)
+- **Reminder for Salem (asked 2026-12-12):** the databases in the repo folders (`uhub-api/data/database.sqlite`, `pantry-api/data/database.sqlite`) are
+  unused leftovers: the apps read the Docker volumes. Clean them up during security so nobody mistakes them for live data.
+- **Salem's question to answer at that time:** "Can I run `git rm --cached` on `uhub-api/data/database.sqlite` and `pantry-api/data/database.sqlite`,
+  after you've backed up those files on the VPS?"
+- **Steps:**
+  1. **Salem, on the VPS:** copy both repo-folder databases and the untracked `uhub-api/data/memebox.sqlite` into a dated backup folder outside the repo.
+  2. **Claude:** `git rm --cached uhub-api/data/database.sqlite pantry-api/data/database.sqlite` (the files stay on disk; `.gitignore` already
+     excludes them). `uhub-api/seed/database.sqlite` stays tracked: a brand-new install needs it.
+  3. **Salem pushes.** On the VPS pull, git removes the two working-tree copies (nothing uses them); `memebox.sqlite` stays. The VPS copy of
+     `database.sqlite` has local changes, so the pull may need the same `git stash` steps as on 2026-12-12; step 1's backup makes that safe.
+- **Background:** Quest 21 (VPS findings: no accounts were ever in the public git history).
+- **Done when:** both files are untracked, the VPS deploy is healthy, and the backup copies exist.
+
 ### [~] Quest 21: Stop committing `node_modules` (1-DD, 1-I)
 - **What:** about 42,000 `node_modules` files are tracked even though `.gitignore` excludes them. Any `npm ci` rewrites about 15,000 of them, mostly line endings, which happened on 2026-12-10. The tracked copies are also incomplete: locally, `includes/uhub` was missing `leaflet`, and `uhub-api` is missing `sanitize-html`.
 - **Plan:** `git rm -r --cached` every `node_modules` folder and commit. The Dockerfiles already run `npm ci`. Coordinate with Quest 18.
@@ -579,7 +617,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
     by `init-data.cjs` for a brand-new install, so it stays tracked), `pantry-api/data/database.sqlite` 61 KB (535 politicians, 3 candidates).
     **No accounts or passwords are in the public history.** The 27.6 MB `database.sqlite` on the VPS was never committed: it is a change that exists only on
     the VPS (which is why `git stash` picked it up).
-  - **Proposed steps (waiting for Salem's OK):** (1) on the VPS, copy both repo-folder databases (and the untracked `memebox.sqlite`) to a dated backup folder
+  - ~~**Proposed steps (waiting for Salem's OK):**~~ (out of date: these steps are now **Quest 60**, right below Quest 53) (1) on the VPS, copy both repo-folder databases (and the untracked `memebox.sqlite`) to a dated backup folder
     outside the repo; (2) Claude runs `git rm --cached uhub-api/data/database.sqlite pantry-api/data/database.sqlite`; (3) Salem pushes; on the VPS pull,
     git deletes the two working-tree copies (nothing uses them), the untracked `memebox.sqlite` stays. Because the VPS copy has local changes, the pull may
     need the same `git stash` steps as before; the backup in step 1 makes that safe.
@@ -626,17 +664,21 @@ Neither login nor signup has any rate limit. Add per-IP and per-username limits.
 ### [ ] Quest 30: Make chat "anonymous" actually anonymous (1-U)
 In [chat.ts](uhub-api/server/chat.ts), when a logged-in user posts anonymously, the message is stored and shown as `Anonymous_<userId>`.
 
-### [ ] Quest 31: UmiMatch messaging requires a match (1-V)
+### [x] Quest 31: UmiMatch messaging requires a match (1-V)
+- **Done in Quest 62 (13.040, Salem moved UmiMatch ahead of security):** reading and sending messages both need a mutual like.
 `POST /api/umimatch/messages/:userId` in [umimatch.ts](uhub-api/server/umimatch.ts) doesn't check for a mutual like, contrary to [umimatch-goal.md](umimatch-goal.md).
 
-### [ ] Quest 32: UmiMatch map exposes exact locations (1-W)
+### [x] Quest 32: UmiMatch map exposes exact locations (1-W)
+- **Done in Quest 62 (13.040):** exact spots are never stored (rounded to ~1.7 miles); the map shows one circle per city with a count.
 `/api/umimatch/all-markers` returns the exact lat/lng of every enrolled user to any logged-in user. Round or blur them, or show approximate areas only.
 
-### [ ] Quest 33: UmiMatch Discover ignores distance and preferences (1-X)
+### [x] Quest 33: UmiMatch Discover ignores distance and preferences (1-X)
+- **Done in Quest 62 (13.040):** mutual gender / interested-in and both people's distance are applied.
 `/api/umimatch/discover` never applies `max_distance`, `gender` or `interested_in`.
 
 ### [ ] Quest 34: Product uploads: safe filenames and sanitizer (1-Y)
 [products.ts](uhub-api/server/products.ts) saves files as `${Date.now()}-${originalName}` and skips [media-sanitizer.ts](uhub-api/server/media-sanitizer.ts). The same applies to `/api/upload` and the UmiMatch image uploads.
+- **UmiMatch part done in Quest 62 (13.040):** photos are checked to really be pictures and get safe names. Products and `/api/upload` are still open.
 
 ### [ ] Quest 35: Restrict Socket.IO origins (1-Z)
 In production Socket.IO accepts connections from any website (`origin: true`). Allow only `https://uminion.com`.
@@ -646,6 +688,36 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
 
 ### [ ] Quest 38: Legacy PHP login: SQL injection and plaintext passwords
 [front-page.php](wp-content/themes/astra-child/front-page.php) lines ~10–60 put `$_POST` values directly into SQL and compare plaintext passwords. Use prepared statements and `password_hash`, or retire this legacy login. Related: the `session_start()` note in Quest 11.
+
+### [ ] Quest 63: Privacy policy: tell members what we store, in their browser and on our server (Salem, 2026-12-12; near the end of security)
+- **Why (Salem):** the site leaves things in visitors' browsers (cached pictures and more), so tell people plainly, enough to stay out of legal trouble,
+  without describing how our creations are built. Claude is not a lawyer: have the final text checked by someone qualified.
+- **Facts collected from the code (2026-12-12), to put in plain words:**
+  - **Browser cache:** site pictures are kept up to 7 days, small WebP copies of uploads up to a year, the uHub program files until a new version
+    (README 13.019, 13.030, 13.038). Nothing personal is in these.
+  - **Cookies:** `token` (stays signed in to the uHub, 7 days); `worldFeedVisitor` (a random number so visitors' World Feed likes/views count once,
+    1 year); WordPress / WooCommerce cookies (sign-in and cart); a PHP session cookie from the legacy front-page login.
+  - **Saved settings in the browser (localStorage):** `uHubAutoLaunch` (open the uHub automatically) and the sound on/off choice.
+  - **No tracking:** no Google Analytics, Facebook pixel or ad networks were found in the code. (Re-check before publishing; Quest 54 plans own logs.)
+  - **Other sites the browser contacts (they see the visitor's IP address):** OpenStreetMap map tiles (Pantry and UmiMatch maps) and its town-name lookup
+    (UmiMatch, gets the clicked map spot); raw.githubusercontent.com (pantry pins, TikTok/X icons); cdnjs.cloudflare.com (pantry pin shadow);
+    upload.wikimedia.org and 1000logos.net (logos on the legacy front page). Links to social sites load nothing until clicked.
+  - **What members give us:** username and password (uHub passwords are hashed; the legacy PHP login is not, Quest 38), profile and cover photos,
+    posts, MemeBox entries, chat messages (anonymous posts still store who wrote them, Quest 30), stores and products, Million-Pixel, broadcasts,
+    and for UmiMatch: photos, bio, gender, interest, city, a spot rounded to ~1.7 miles, likes/skips, messages, blocks, reports (with a chat copy),
+    and when they confirmed 18+.
+  - **Kept after deleting:** deleting an account keeps a full copy (`DeletedUserAccounts`); leaving UmiMatch keeps a copy (`DeletedUmiMatchAccounts`);
+    reports and blocks are kept.
+  - **Server logs:** the web servers record IP addresses and pages visited (how long: Quest 54).
+  - **Payments (once Quest 16/17 are done):** handled by WooCommerce and the payment company; link their privacy policy.
+- **Salem decides (approve / disapprove each):**
+  1. How long deleted-account copies are kept (today: forever).
+  2. Move the outside pictures (GitHub, cdnjs, Wikimedia, 1000logos) onto our own server, so visitors' browsers stop contacting those sites.
+  3. A cookie notice: only sign-in, cart and visitor-count cookies are used; whether a notice is needed depends on where visitors live (ask a lawyer).
+  4. A minimum age for the whole site (UmiMatch is already 18+).
+  5. A contact address for privacy questions and for "send me / delete my data" requests, and how those are handled.
+  6. Where it lives: a new "Privacy Policy" page next to the existing "Terms of Use & Service" page (Button 9999), linked from both sites.
+- **Done when:** Salem approved the text, it's published and linked, and the decisions above are written into README section 13.
 
 ### [ ] Quest 36: Firewalls so bots can't reach Docker services (1-AA, 2-C) ← LAST security quest (Salem, 2026-12-12)
 - **Plan:**
@@ -750,6 +822,15 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **What (Salem):** find out which kinds of environments exist (for example a dev container, running everything in Docker, pinned Node
   versions, a setup script) so others can work in exactly the same setup as production.
 - **Done when:** a short comparison with a recommendation is written in the README (section 16 or later, for contributors), and Salem has chosen one.
+
+### [ ] Quest 61: Run the four locally failing tests the production way, once (added 2026-12-12)
+- **Why (Salem: "so we dont have to keep bringing it up"):** on a Windows PC four `uhub-api` tests fail for reasons that are not the code:
+  `startup-api` (`sanitize-html` not installed locally), `user-photos` (ffmpeg), `testing01-migration` (`sharp`), and `meme-database` (Windows locks
+  a temporary database file while the test deletes its folder). The rest pass, and these four passed inside the Docker image earlier (13.024).
+- **Do:** run the whole test folder inside the same image production uses (the container method in 13.024: a throwaway `node_modules` volume, never
+  touching live data), record the result here, and if any test fails there, open a fix.
+- **Pairs with:** Quests 56 and 57 (same setup for every developer).
+- **Done when:** a full run in the production image is recorded here, and the local-only failures are written down as known so they stop coming up.
 
 ### Efficiency Upgrades
 

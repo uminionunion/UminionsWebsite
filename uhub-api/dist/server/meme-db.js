@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import { Kysely, SqliteDialect } from 'kysely';
+import { kyselyLogOption } from './lag-trace.js';
 import path from 'path';
 const migrationName = 'memebox-separated-v1';
 const quote = (name) => `"${name.replace(/"/g, '""')}"`;
@@ -141,8 +142,12 @@ export function initializeMemeDatabase(main, mainPath) {
       END;
     `);
         sqlite.pragma('foreign_keys = ON');
+        // Quest 7 (2026-12-12): WAL + NORMAL sync (crash-safe in WAL) + wait instead of failing when the file is busy.
+        sqlite.pragma('journal_mode = WAL');
+        sqlite.pragma('synchronous = NORMAL');
+        sqlite.pragma('busy_timeout = 5000');
         sqlite.prepare('ATTACH DATABASE ? AS accounts').run(mainPath);
-        memeDb = new Kysely({ dialect: new SqliteDialect({ database: sqlite }) });
+        memeDb = new Kysely({ dialect: new SqliteDialect({ database: sqlite }), log: kyselyLogOption('memebox') });
     }
     catch (error) {
         sqlite.close();

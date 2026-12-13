@@ -33,6 +33,8 @@ This is the single maintained project guide. [README-ARCHIVE.md](README-ARCHIVE.
   - [13.000 ⚠ Open warnings (keep until fixed)](#13000-open-warnings-keep-until-fixed)
 - [14. Hostinger VPS explanation (by Salem)](#14-hostinger-vps-explanation-by-salem)
 - [15. VPS architecture (by Salem)](#15-vps-architecture-by-salem)
+- [16. Preview vs production: how they are kept apart](#16-preview-vs-production-how-they-are-kept-apart)
+- [17. UmiMatch#22: how it works](#17-umimatch22-how-it-works)
 - [Outdated archive](README-ARCHIVE.md)
 - [Quests to Tackle on Before 3rd Birthday](Quests-To-Tackle-On-Before-3rd-Birthday.md) (prioritized to-do list, not a guide)
 
@@ -150,7 +152,7 @@ Paths below are under [includes/uhub/src](includes/uhub/src), unless a backend i
 | UnionRadio playback/calendar | `UnionRadioPlayer` in the main hub file; backend [broadcasts.ts](uhub-api/server/broadcasts.ts) |
 | Broadcast image gallery/zoom | [BroadcastCarousel.tsx](includes/uhub/src/features/profile/BroadcastCarousel.tsx), [BroadcastCarouselZoomModal.tsx](includes/uhub/src/features/profile/BroadcastCarouselZoomModal.tsx) |
 | Chat | [MainUhubFeatureV001ForChatModal.tsx](includes/uhub/src/features/uminion/MainUhubFeatureV001ForChatModal.tsx); backend [chat.ts](uhub-api/server/chat.ts) |
-| UmiMatch / Million-Pixel | Inline feature views in the main hub; backend [umimatch.ts](uhub-api/server/umimatch.ts), [million-pixel.ts](uhub-api/server/million-pixel.ts) |
+| UmiMatch / Million-Pixel | UmiMatch: its own folder [features/umimatch/](includes/uhub/src/features/umimatch/) (13.040, [section 17](#17-umimatch22-how-it-works)); Million-Pixel: [MillionPixelView.tsx](includes/uhub/src/features/profile/MillionPixelView.tsx). Both load when opened. Backend [umimatch.ts](uhub-api/server/umimatch.ts), [million-pixel.ts](uhub-api/server/million-pixel.ts) |
 | Reusable UI, style utilities | [components](includes/uhub/src/components), [lib/utils.ts](includes/uhub/src/lib/utils.ts), [index.css](includes/uhub/src/index.css) |
 
 Frontend state chooses what is visible; backend records provide persistent content. After finding a frontend request, follow its exact URL into the backend route instead of assuming a similarly named component owns the data.
@@ -381,6 +383,10 @@ docker compose -f docker-compose.preview.yml stop
 ```
 
 Never use `down -v` unless explicitly intending to erase these local databases/uploads. Do not change production Compose or run migration commands to start this preview. Production takeover remains documented separately in [MIGRATION.md](MIGRATION.md).
+
+### Preview vs production
+
+Moved to its own section on 2026-12-12 (README 13.040, Salem): [section 16, "Preview vs production: how they are kept apart"](#16-preview-vs-production-how-they-are-kept-apart). Read it before running anything.
 
 ### Lag tracker (local preview only, Quest 39)
 
@@ -664,7 +670,7 @@ Requests for other members' entries return 403. Banners and website-label carous
 Still unused/legacy:
 
 - `ProductBox` in the dashboard file ~~and `MyStoreProductSection.tsx`~~ *(deleted, 13.029)* are not displayed.
-- `MainHubUpgradeV001ForProductDetailModal.tsx` ~~and `MainHubUpgradeV001ForMyProfileModal.tsx`~~ *(deleted, 13.029)* (which link to `uminion.com/cart`) are not mounted. `MainHubUpgradeV001ForChatModal.tsx` is unused too since 13.029.
+- `MainHubUpgradeV001ForProductDetailModal.tsx` ~~and `MainHubUpgradeV001ForMyProfileModal.tsx`~~ *(deleted, 13.029)* (which link to `uminion.com/cart`) are not mounted. `MainHubUpgradeV001ForChatModal.tsx` is unused too since 13.029. *(All six old `MainHubUpgradeV001For…` files deleted 2026-12-12, 13.039.)*
 - The 34 theme buttons above are untouched.
 
 Validation: `npm.cmd run build` in the API and frontend, then `node --test tests/banner-actions.test.mjs tests/startup-api.test.mjs tests/mobile-dashboard.test.mjs tests/startup-refresh.test.mjs tests/product-images.test.mjs` from `uhub-api` (**36 tests passed**). These cover the API (logged-out 401s, validation, banner and website-label rejection, product and carousel adds, save/move back, re-add, cross-user 403s, delete) and the source wiring. The logged-in desktop and mobile flows, and the logged-out login prompts were checked in Edge against the preview with a temporary account, which was deleted afterwards.
@@ -677,7 +683,7 @@ Use these search terms within the [main hub](includes/uhub/src/features/profile/
 |---|---|
 | Selected center feature | `centerView`, `broadcastView`, `renderCenterContent`, `BroadcastView` |
 | Front page / radio / uploads | `UnionNews#14`, `UnionRadio#15`, `MyBroadcasts`, `UnionRadioPlayer` |
-| Embedded tools | `PantryFinderBroadcastView`, `UmiMatchView`, `MillionPixelView` |
+| Embedded tools | `PantryFinderBroadcastView`, `UmiMatchView` (a lazy import of [UmiMatchView.tsx](includes/uhub/src/features/umimatch/UmiMatchView.tsx) since 13.040), `MillionPixelView` |
 | Right store selection | `ALL_STORES`, `centerRightView`; UnionSAM#20 is the union/users-store surface, UnionPolitic#19 includes filtering |
 | Desktop layout widths | `leftWidthDesktop`, `centerWidthDesktop`, `rightWidthDesktop` and divider handlers |
 | Mobile routing | `useMobileViewport`, `mobileSection`, `mobileContentRef`, `mobileFooterOpen`; breakpoint changes must not violate hook ordering |
@@ -781,10 +787,6 @@ Keep this guide current after changes. Only [README-ARCHIVE.md](README-ARCHIVE.m
 Every entry records what changed, which files, how it was verified, and **how to undo it**. Claude also keeps a shorter running log in [CLAUDE.md](CLAUDE.md). Planned work lives in [Quests to Tackle on Before 3rd Birthday](Quests-To-Tackle-On-Before-3rd-Birthday.md), not here.
 
 ### 13.000 Open warnings (keep until fixed)
-
-> **#5 (found by Salem 2026-12-12, fixed in code in 13.038, live until Salem pushes):** on uminion.com the uHub starts **twice** about 6 s after
-> the page opens, which breaks **Log In** (the form never appears; console shows `removeChild` errors). Push 13.038, then log in on uminion.com
-> and open a chat (Quest 42). Remove this warning once confirmed.
 
 > **#4 (found 2026-12-12, fixed in code in 13.021, live until Salem pushes):** the uHub API's `/data` address served more than the picture
 > folders. After the push, confirm that only pictures load under `/data/` (13.021 says how). Remove this warning once confirmed in production. Follow-up layers: Quest 51.
@@ -1381,6 +1383,63 @@ the VPS database findings); 54 → Optional Extras top 10; UnionRadio split 25 �
   block in `front-page.php`; (3) paste `AdminHub.tsx` and `admin-hub-shared.ts` back into the hub, drop the two `React.lazy` lines; (4) remove the six
   comments; rebuild `dist/` after any of these. Quests file: the copy before this change is reproducible from git.
 
+### 13.039 (2026-12-12): Six old unused files deleted; Quest 42 done; preview-vs-production section; Quests 60–61
+
+- **Deleted on 2026-12-12 (Salem's decision):** `profile/MainHubUpgradeV001ForAddProductModal.tsx`, `…ForFriendsView.tsx`, `…ForProductDetailModal.tsx`,
+  `…ForSettingsView.tsx`, `…ForUserProfileModal.tsx` and `uminion/MainHubUpgradeV001ForChatModal.tsx`.
+  **Why:** the 13.038 deep check found nothing connected to them: no file imported them (the old ChatModal imported the old UserProfileModal, nothing
+  imported the ChatModal), no dynamic or folder-wide import could reach them, and none of their text was in the shipped bundle. They were early
+  versions; the site uses the `MainUhubFeatureV001For…` files of the same names. The UserProfileModal was a mock-up with buttons that did nothing.
+- **Effect:** the bundle's JavaScript is byte-identical; `uhub.css` lost a few styles only those files used; the type check lost two old errors from the
+  old ChatModal and gained none.
+- **Quest 42 done:** Salem tested chat on uminion.com after the 13.038 push and called it complete. Log In works, so **warning #5 is removed**.
+- **README:** new section "Preview vs production: how they are kept apart" (in section 8, after the local preview), including how Quest 40's lock will work.
+- **Quests file:** 42 ticked; new **Quest 60** (security, top 5: stop tracking the two repo-folder databases after a VPS backup); new **Quest 61**
+  (Optional Extras: run the four locally failing tests the production way).
+- **Undo:** `git checkout <commit before this change> -- <the six paths>` brings the files back (they are in git history); docs edits are plain text.
+
+### 13.040 (2026-12-12): Quest 62 UmiMatch overhaul; Quests 12 + 25 ticked; preview-vs-production became section 16; Quest 63 (privacy policy)
+
+**What changed and why (Salem: "We're gonna start with umiMatch now… lets make sure this is not part of the 4,500 code"):**
+
+- **UmiMatch Settings never saved in production.** The form always sent `priority_image`, and the map read `lat`/`lng`; none of those columns existed in
+  `UmiMatchProfiles`, so every save and every map load answered 500, and the page said nothing. [init-data.cjs](uhub-api/scripts/init-data.cjs) now adds
+  `priority_image`, `area_lat`, `area_lng`, `adult_confirmed_at`, `terms_accepted_at` (profiles) and `read_at` (messages), plus two new tables,
+  `UmiMatchBlocks` and `UmiMatchReports`, and four indexes. It runs on the next API start and is safe to run again; existing rows are kept.
+- **UmiMatch has its own folder**, [includes/uhub/src/features/umimatch/](includes/uhub/src/features/umimatch/), loaded only when UmiMatch opens
+  (3 chunks: window 19 KB, Settings 7 KB, map 156 KB). The old ~270-line `UmiMatchView` left the hub file (4,504 → 4,241 lines); the map file moved
+  from `features/profile/` (git keeps its history). The main app chunk got 12.6 KB smaller.
+- **Server rewritten** ([umimatch.ts](uhub-api/server/umimatch.ts), rules in [umimatch-rules.ts](uhub-api/server/umimatch-rules.ts)). The old version is in
+  git (commit 6353d179). Quests 31, 32 and 33 are done by this, and the UmiMatch part of Quest 34. Full description: [section 17](#17-umimatch22-how-it-works).
+- **Quests file:** Quest 62 added (ticked) before Quest 48; Quests 31–33 ticked; Quest 34 note; **Quests 12 and 25 ticked** (Salem: "if its considered
+  ticked, just tick it"); new **Quest 63** (privacy policy, with the facts collected from the code) placed right before the firewall quest (36).
+- **README:** "Preview vs production" moved out of section 8 into its own [section 16](#16-preview-vs-production-how-they-are-kept-apart) (Salem); section 8
+  keeps a pointer. New [section 17](#17-umimatch22-how-it-works) (UmiMatch). Later contributors now start at section 18.
+- **`uhub-api/dist` rebuilt.** It is only used by the tests on a PC (Docker builds its own copy, and `uhub-api/.dockerignore` leaves `dist` out). The committed
+  copy was behind the source since earlier quests (it lacked `lag-trace.js` and `picture-assets.js`); now it matches.
+- **Hub file deep dive** (Salem's item E; for later splits, each only with Salem's go-ahead). What the 4,241 lines are now:
+  - ~260 lines of imports, social links, `ProductBox`, `UnionPoliticCandidates`;
+  - `UnionRadioPlayer` + paused notice, ~300 lines (moves out in Quest 48);
+  - `SitePageModal` + `useSitePage` (About / Terms / Welcome pages), ~150 lines: **safe to move, and can load when opened**;
+  - `HomeModal` (the Profile "Home" window with the World Feed post box), ~185 lines: **safe to move, and can load when opened**;
+  - the saved-image carousels (`ManagedProductCarousel`, `ManagedCoverImageSlot`, `RotatingUnionEventCard`, `AnchorRotator`, `BottomPromoCarousel`),
+    ~250 lines: safe to move to one file for upkeep, but they show on every page load, so it doesn't make the page faster;
+  - `BroadcastView` (the center view switcher), ~450 lines: movable for upkeep only (always on screen);
+  - the main component `MainUhubFeatureV001ForMyProfileModal` itself, ~2,480 lines (state, the stores/products loading, Main Cart, mobile
+    layout, the 10,000 buttons, the big layout). Splitting it needs care, one piece at a time.
+
+**Checks:** API type check: no new errors (only the known missing `sharp`/`sanitize-html` on this PC). uHub type check: 26 errors before and after (all old).
+Tests: umimatch 8/8 (new), banner-actions 14/14, mobile-dashboard 14/14, broadcast-carousel 8/8, product-images 4/4, meme-media 5/5, deploy-vps 10/10.
+In the preview (production data copy): a 30-step API walk-through (sign-up gate, Settings save, city rounding, real/fake photo, first photo, remove photo,
+city markers, Discover filters, message refused before a match, skip + undo, match, live message over Socket.IO, unread, block/report, admin-only reports)
+and a headless browser check (sign-up gate, Settings save, map with city circles, Discover card with distance; no errors). Three throwaway test members
+(`uumitestA…`, `uumitestB…`, `uumitestC…`) exist only in the local preview copy, which gets restored from its backup anyway.
+
+**To undo:** restore the files from the commit before 13.040: `git checkout <commit> -- uhub-api/server/umimatch.ts uhub-api/server/index.ts
+uhub-api/server/db-types.ts uhub-api/scripts/init-data.cjs includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx
+includes/uhub/src/features/profile/UmiMatchLocationMap.tsx`, delete `includes/uhub/src/features/umimatch/`, `uhub-api/server/umimatch-rules.ts` and
+`uhub-api/tests/umimatch.test.mjs`, then rebuild `includes/uhub` and redeploy. The added columns and tables can stay (nothing else reads them).
+
 ### 13.009 (2026-12-11): Quest 4 done: uminion.com is served by the VPS
 
 Read-only checks from the developer's PC (DNS lookups and response headers; nothing was changed):
@@ -1968,3 +2027,93 @@ If application records appear missing:
 - Check the correct active volume and database. Memebox uses memebox.sqlite; Pantry uses its own Pantry volume; Union News 14 images are stored under the uHub data volume.
 
 *End of Salem's VPS architecture document.*
+
+## 16. Preview vs production: how they are kept apart
+
+**Read this before running anything.**
+
+
+*Added 2026-12-12 (README 13.039) at Salem's request, so future coders and AI agents understand the difference. Moved here from section 8 into its own section on 2026-12-12 (README 13.040).*
+
+**The two places:**
+
+| | Preview (local testing) | Production (the real uminion.com) |
+|---|---|---|
+| Where | A developer's own PC (Docker Desktop) | The Hostinger VPS (72.61.7.100, README sections 14–15) |
+| Started by | [local-preview/launch.ps1](local-preview/launch.ps1) → `docker-compose.preview.yml`, project `uminion-preview` | GitHub Actions → [scripts/deploy-vps.sh](scripts/deploy-vps.sh) → `docker-compose.yml`, project `uminionclassicv001` |
+| Address | `http://localhost:4002/` (only this PC can reach it) | `https://www.uminion.com/` (nginx → Apache WordPress → Express) |
+| Data | Its own `uminion-preview_*` Docker volumes; a fresh uHub database starts from `uhub-api/seed/database.sqlite` (0 users) | The real volumes (`uminionclassicv001_uhub_data`, `_pantry_data`, MySQL `uminiondb`), real members and orders |
+| Private folder | Not mounted; `local-preview/db.Conn.Ver01.php` connects to nothing | `/root/private-includes` mounted over `includes/` |
+
+**What keeps them apart today:** only (1) they run on **different computers**, so the preview can't reach the VPS volumes, and (2) **which Compose
+file is run**. Nothing in the code itself knows which one it is (README 13.000 warning #1). A wrong command (the preview file on the VPS, the production
+file on a PC, or a Docker "context" pointing at the VPS) would not be stopped by the code.
+
+**Exception to know about:** for the lag work the preview was loaded with a **copy of production data** (13.010). It stays only in the local preview
+volumes, is never committed, and is restored from the `uminion-preview-backup_*_before_proddata` volumes when Salem's checks are done.
+
+**Rules until Quest 40 is done:**
+- Run the preview only with `launch.ps1` / `docker-compose.preview.yml` on a PC; run production only through the deploy workflow on the VPS.
+- Check `docker context show` says a local context before any `docker compose` command on a PC.
+- Never copy production data into the repo; never point preview code at production volumes; never `down -v` or prune volumes on either side.
+- When unsure which one you're looking at: the preview's address is `localhost:4002`; production's is `www.uminion.com`.
+
+**The planned lock (Quest 40), and how it will be used once built:**
+- Each Compose file sets `UMINION_ENVIRONMENT` to `preview` or `production`. uhub-api and pantry-api refuse to start without it, print it when they
+  start, and report it in their health check (so `/api/health` tells you which one you're talking to).
+- On first start each data volume gets a small mark file (`.uminion-environment`). If a container's setting doesn't match its volume's mark, it refuses
+  to start: the preview can never open production data, and production can never open preview data.
+- The preview shows a visible **"PREVIEW – local test data"** banner on the page.
+- `launch.ps1` refuses to run if Docker points at a remote machine; `deploy-vps.sh` confirms it is starting `production`.
+- Resetting preview data will be documented step by step (never production's), with tests that try each mismatch and expect a refusal.
+- When Quest 40 is done, its section 13 entry removes warning #1 and updates this section from "planned" to "how it works".
+
+## 17. UmiMatch#22: how it works
+
+*Added 2026-12-12 (README 13.040, Quest 62). Keep this section current when UmiMatch changes.* Salem's original goals: [umimatch-goal.md](umimatch-goal.md)
+and [umimatch-ui-upgrade.md](umimatch-ui-upgrade.md).
+
+**Where it shows:** center view `UmiMatch#22`, opened by the heart button (page 1, button 3 of the 10,000 buttons), the bottom red umiMatch banner,
+and on phones the rotating UmiMatch button (there it takes the MemeBox's place). Logged-out visitors see "Log-in or SignUp to use UmiMatch".
+
+**Files (everything UmiMatch is in these):**
+
+| File | What it does |
+|---|---|
+| [features/umimatch/UmiMatchView.tsx](includes/uhub/src/features/umimatch/UmiMatchView.tsx) | The window: sign-up gate, Discover, Matches, Messages, "It's a Match!", report dialog, Reports tab (top admins). Lazy-loaded from the hub file. |
+| [features/umimatch/UmiMatchSettings.tsx](includes/uhub/src/features/umimatch/UmiMatchSettings.tsx) | Settings: photos, city, bio, gender, interested in, distance. |
+| [features/umimatch/UmiMatchLocationMap.tsx](includes/uhub/src/features/umimatch/UmiMatchLocationMap.tsx) | The city map (Leaflet + OpenStreetMap), loaded only when opened. |
+| [features/umimatch/umimatch-shared.ts](includes/uhub/src/features/umimatch/umimatch-shared.ts) | Types, the API helper, **the rules text shown at sign-up**, report reasons. |
+| [uhub-api/server/umimatch.ts](uhub-api/server/umimatch.ts) | All `/api/umimatch/*` routes and the live updates. |
+| [uhub-api/server/umimatch-rules.ts](uhub-api/server/umimatch-rules.ts) | Plain rules (location rounding, distance, who fits whom, photo order, Discover order); tested by [umimatch.test.mjs](uhub-api/tests/umimatch.test.mjs). |
+| [uhub-api/scripts/init-data.cjs](uhub-api/scripts/init-data.cjs) | Creates/upgrades the UmiMatch tables (search "UmiMatch"). |
+| [MainUhubFeatureV001ForSettingsView.tsx](includes/uhub/src/features/profile/MainUhubFeatureV001ForSettingsView.tsx) | "Remove my UmiMatch account" (uHub Settings window). |
+
+**Tables** (in `database.sqlite`): `UmiMatchProfiles` (one per member; photos `image1`–`image5` filled from 1 up, `priority_image` = which is shown
+first, `city`, `area_lat`/`area_lng` = rough spot, `adult_confirmed_at`, `terms_accepted_at`, `is_enrolled`, `deleted_at`), `UmiMatchSwipes` (like/skip,
+one per pair and direction), `UmiMatchMessages` (`read_at` for unread counts), `UmiMatchBlocks`, `UmiMatchReports` (with copies of the profile and chat),
+`DeletedUmiMatchAccounts` (copy kept when someone leaves).
+
+**Rules the code follows:**
+- **Signing up** needs "I am 18 or older" + "I agree to the rules" (`POST /api/umimatch/enroll`). Members from before 13.040 confirm once. Every other
+  UmiMatch route refuses members who haven't. Just looking (`GET /profile`) no longer creates a profile row.
+- **Location:** the browser sends the clicked spot; the server snaps it to the centre of a ~1.7-mile square before saving (snapping, not random noise,
+  so saving many times can't reveal the real spot). Others only ever get the city and a distance in whole miles, never "under 2 miles" closer.
+  The map shows one red circle per city with a member count; your own spot is the green dot. The town name comes from OpenStreetMap Nominatim.
+- **Discover** (`GET /discover`, 10 at a time; the page sends back the cards it still holds so they don't repeat): only signed-up members, never
+  yourself, blocked people (either way) or people you liked; skipped people come back after 30 days. Both people must fit each other's
+  "interested in" (empty or Everyone = anyone) and be within **both** people's distance; people without a city come after the nearby ones;
+  each group is shuffled. "Undo last swipe" works for 10 minutes and not once the two have messaged.
+- **Matches and messages:** a match is two likes. Messages can only be read or sent between matches. New messages, new matches and ended
+  matches are pushed live over Socket.IO: every signed-in connection joins the room `umimatch:<userId>` (`attachUmiMatchSockets` in umimatch.ts;
+  sign-in is checked by chat.ts's `io.use`). Opening a chat marks it read.
+- **Unmatch** deletes both likes and the chat. **Block** does the same and hides both people from each other for good (also after leaving and
+  re-joining). **Report** saves a copy of the profile and chat, then blocks. Top admins (`is_high_high_high_admin`) see reports in the Reports tab
+  and can mark them reviewed.
+- **Photos:** JPG/PNG/WebP/GIF only, checked by reading the file (not the name), 20 MB max, saved as `uploads/umimatch/<user>-<time>-<random>.<ext>`
+  with a small WebP copy (README section 5). A replaced or removed photo is deleted with its WebP copy; removing one moves the later ones down.
+  The "Show this first" choice appears only with 2+ photos.
+
+**Changing things safely:** the rules wording is `UMIMATCH_RULES` in umimatch-shared.ts; the 30-day skip, 10-minute undo, page size and maximum distance
+are constants at the top of umimatch-rules.ts. A new column goes in init-data.cjs (`ALTER TABLE … ADD COLUMN` behind a column check) **and**
+db-types.ts. After changing server code run `npm.cmd run build` and the tests in `uhub-api`; after changing the folder, rebuild `includes/uhub`.

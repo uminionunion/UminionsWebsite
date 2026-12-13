@@ -361,6 +361,31 @@ export interface UmiMatchProfiles {
   is_enrolled: Generated<Boolean>;
   deleted_at: string | null;
   created_at: Generated<string | null>;
+  // Quest 62 (README 13.040)
+  priority_image: Generated<string | null>;
+  area_lat: number | null;
+  area_lng: number | null;
+  adult_confirmed_at: string | null;
+  terms_accepted_at: string | null;
+}
+
+export interface UmiMatchBlocks {
+  id: Generated<number>;
+  user_id: number;
+  blocked_user_id: number;
+  created_at: Generated<string | null>;
+}
+
+export interface UmiMatchReports {
+  id: Generated<number>;
+  reporter_id: number;
+  reported_user_id: number;
+  reason: string;
+  details: string | null;
+  profile_json: string | null;
+  messages_json: string | null;
+  created_at: Generated<string | null>;
+  reviewed_at: string | null;
 }
 
 export interface UmiMatchSwipes {
@@ -377,6 +402,7 @@ export interface UmiMatchMessages {
   receiver_id: number;
   content: string;
   created_at: Generated<string | null>;
+  read_at: string | null;
 }
 
 export interface DeletedUmiMatchAccounts {
@@ -539,6 +565,8 @@ export interface DB {
   UmiMatchProfiles: UmiMatchProfiles;
   UmiMatchSwipes: UmiMatchSwipes;
   UmiMatchMessages: UmiMatchMessages;
+  UmiMatchBlocks: UmiMatchBlocks;
+  UmiMatchReports: UmiMatchReports;
   DeletedUmiMatchAccounts: DeletedUmiMatchAccounts;
   DeletedUserAccounts: DeletedUserAccounts;
   MillionPixels: MillionPixels;
