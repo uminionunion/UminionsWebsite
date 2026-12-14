@@ -5,6 +5,18 @@ import fs from 'fs';
 import path from 'path';
 import { sanitizeRichText } from './input-validation.js';
 const router = Router();
+// 13.041 (Salem: carousels must not lag when lots of people arrive at once): the six carousel lists (top-left, bottom-left,
+// UnionSAM#20 right, cover, centre anchor, bottom banner) are the same for every visitor, so the server keeps each list in
+// memory and browsers may reuse it for 60 seconds. ANY change made through this file (carousel editor, About/Terms/Welcome
+// pages, uHome-Hub buttons) empties the memory right away; the admin's own page asks again with cache: 'reload'.
+// The pictures themselves are cached by the browser already (WebP copies for a year, README section 5).
+const carouselListCache = new Map();
+export const clearCarouselListCache = () => carouselListCache.clear();
+router.use(['/api/carousels', '/api/site-pages', '/api/uhome-hub-buttons'], (req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD')
+        res.on('finish', clearCarouselListCache);
+    next();
+});
 // ==========================================
 // BROADCASTS & EPISODES (User-Created)
 // ==========================================
@@ -70,12 +82,17 @@ router.get('/api/carousels/:slot/items', async (req, res) => {
         const slot = normalizeSlot(req.params.slot);
         if (!slot)
             return res.status(400).json({ error: 'Invalid carousel slot' });
-        const items = await db
-            .selectFrom('UhubManagedCarouselItems')
-            .selectAll()
-            .where('slot', '=', slot)
-            .orderBy('display_order', 'asc')
-            .execute();
+        let items = carouselListCache.get(slot);
+        if (!items) {
+            items = await db
+                .selectFrom('UhubManagedCarouselItems')
+                .selectAll()
+                .where('slot', '=', slot)
+                .orderBy('display_order', 'asc')
+                .execute();
+            carouselListCache.set(slot, items);
+        }
+        res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
         res.json({ items });
     }
     catch (error) {

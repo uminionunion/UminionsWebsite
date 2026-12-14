@@ -8,7 +8,8 @@ import {
 } from '../../components/ui/dialog';
 import { Button } from '../../components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '../../components/ui/avatar';
-import { MessageSquare, Eye, Pencil, Trash2 } from 'lucide-react';
+import { Eye, Pencil, Trash2 } from 'lucide-react';
+import PersonActions from '../friends/PersonActions';
 import ShareProfileButton from './ShareProfileButton';
 import EditableUStoreBadgeBanner from './EditableUStoreBadgeBanner';
 import { usePaginatedFeed } from '../../hooks/usePaginatedFeed';
@@ -276,7 +277,8 @@ const MainUhubFeatureV001ForUserProfileModal: React.FC<MainUhubFeatureV001ForUse
               )}
               <Button variant="outline" className="w-full justify-start">Favorited Broadcasts</Button>
               <Button variant="outline" className="w-full justify-start">Created Chatrooms</Button>
-              <Button variant="secondary" className="w-full justify-start"><MessageSquare className="mr-2 h-4 w-4"/>Direct Message</Button>
+              {/* 13.044: ~~a Direct Message button that did nothing~~ (out of date). Add Friend / Direct Message / Block / Report for this person. */}
+              {!isOwnProfile && <PersonActions userId={user.id} username={user.username} onOpenedMessages={onClose} className="grid gap-1 rounded border border-gray-700 p-1" />}
               
               {/* NEW: Edit button (only for own profile) */}
               {isOwnProfile && !isEditMode && (

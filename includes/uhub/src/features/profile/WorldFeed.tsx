@@ -1,5 +1,12 @@
+// 13.044: a poster's name opens their buttons (View Profile · Add Friend · Direct Message · Block · Report this post);
+// posts from people this member blocked are hidden.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
+import { useAuth } from '../../hooks/useAuth';
+import PersonActions from '../friends/PersonActions';
+import { BLOCKS_CHANGED_EVENT } from '../friends/friends-api';
+import MainUhubFeatureV001ForUserProfileModal from './MainUhubFeatureV001ForUserProfileModal';
 
 interface WorldPost {
   id: number;
@@ -24,6 +31,17 @@ const WorldFeed: React.FC<WorldFeedProps> = ({ refreshKey }) => {
   const [error, setError] = useState('');
   const feedRef = useRef<HTMLDivElement>(null);
   const requestId = useRef(0);
+  const { user } = useAuth();
+  const [viewed, setViewed] = useState<{ id: number; username: string } | null>(null);
+  const [blockedIds, setBlockedIds] = useState<Set<number>>(new Set());
+  useEffect(() => {
+    if (!user) { setBlockedIds(new Set()); return; }
+    const load = () => fetch('/api/friends/blocked', { credentials: 'include' }).then(r => (r.ok ? r.json() : []))
+      .then((list: { id: number }[]) => setBlockedIds(new Set(list.map(b => b.id)))).catch(() => {});
+    void load();
+    window.addEventListener(BLOCKS_CHANGED_EVENT, load);
+    return () => window.removeEventListener(BLOCKS_CHANGED_EVENT, load);
+  }, [user]);
 
   const fetchPage = useCallback(async (cursor?: WorldPost) => {
     const params = new URLSearchParams({ limit: String(PAGE_SIZE) });
@@ -109,10 +127,18 @@ const WorldFeed: React.FC<WorldFeedProps> = ({ refreshKey }) => {
           <div className="space-y-2">{[0, 1, 2, 3].map(i => <div key={i} role="status" aria-label="Loading post" className="rounded border border-gray-700 p-2 space-y-2"><span className="uhub-skeleton block h-3 w-1/3 rounded" /><span className="uhub-skeleton block h-3 w-full rounded" /><span className="uhub-skeleton block h-3 w-2/3 rounded" /></div>)}</div>
         ) : posts.length === 0 && !error ? (
           <p className="text-center text-sm text-muted-foreground">No posts yet.</p>
-        ) : posts.map(post => (
+        ) : posts.filter(post => !blockedIds.has(post.userId)).map(post => (
           <article key={post.id} className="rounded border border-gray-700 bg-gray-900/50 p-2">
             <p className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
-              <span className="font-semibold text-cyan-400">{post.username}</span>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button type="button" className="border-0 bg-transparent p-0 font-semibold text-cyan-400 hover:underline">{post.username}</button>
+                </PopoverTrigger>
+                <PopoverContent className="w-56">
+                  <PersonActions userId={post.userId} username={post.username} onViewProfile={() => setViewed({ id: post.userId, username: post.username })}
+                    report={{ context: 'worldfeed', postId: post.id, what: `${post.username}: ${post.content}` }} />
+                </PopoverContent>
+              </Popover>
               {post.createdAt && (
                 <time className="text-gray-500" dateTime={post.createdAt}>
                   {new Date(post.createdAt).toLocaleString()}
@@ -123,6 +149,7 @@ const WorldFeed: React.FC<WorldFeedProps> = ({ refreshKey }) => {
           </article>
         ))}
       </div>
+      {viewed && <MainUhubFeatureV001ForUserProfileModal isOpen onClose={() => setViewed(null)} user={viewed} currentUser={user} />}
     </section>
   );
 };

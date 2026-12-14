@@ -24,6 +24,30 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
+// README 13.045 (Salem: "numbers for each Docker container"): this container's memory and CPU, read by uhub-api's site-health
+// sampler every 5 minutes (Traffic → Servers). Only answers calls from inside the Docker network: anything that came through
+// Apache/nginx carries X-Forwarded-For and is refused. Numbers only, never data.
+app.get('/api/internal/container', async (req, res) => {
+  if (req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || req.headers.forwarded) { res.status(404).end(); return; }
+  const read = (file: string) => { try { const t = fs.readFileSync(file, 'utf8').trim(); return t === 'max' ? null : Number(t.split(/\s+/)[0]); } catch { return null; } };
+  let cpuUsec: number | null = null;
+  try { cpuUsec = Number(/usage_usec\s+(\d+)/.exec(fs.readFileSync('/sys/fs/cgroup/cpu.stat', 'utf8'))?.[1]) || null; } catch { /* not cgroup v2 */ }
+  const memory = process.memoryUsage();
+  // 13.046: is the pantry database answering? (a count of pantries and how long it took; no rows are sent)
+  let database: { ok: boolean; ms: number; pantries?: number; bytes?: number; error?: string };
+  const started = Date.now();
+  try {
+    const row = await db.selectFrom('pantries').select(eb => eb.fn.countAll<number>().as('n')).executeTakeFirst();
+    const file = path.join(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), 'database.sqlite');
+    database = { ok: true, ms: Date.now() - started, pantries: Number(row?.n ?? 0), bytes: fs.existsSync(file) ? fs.statSync(file).size : undefined };
+  } catch (error) {
+    database = { ok: false, ms: Date.now() - started, error: String((error as Error).message || error).slice(0, 160) };
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ name: 'pantry-api', rss: memory.rss, heapUsed: memory.heapUsed, memoryUsed: read('/sys/fs/cgroup/memory.current'),
+    memoryLimit: read('/sys/fs/cgroup/memory.max'), cpuUsec, uptimeSeconds: Math.round(process.uptime()), at: Date.now(), database });
+});
+
 const candidateImageDirectory = path.join(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), 'candidate-images');
 fs.mkdirSync(candidateImageDirectory, { recursive: true });
 app.use('/candidate-images', express.static(candidateImageDirectory));

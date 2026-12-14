@@ -54,6 +54,8 @@ async function makeAsset(relativePath: string) {
     .webp({ quality: QUALITY, effort: 4 })
     .toFile(temp);
   await fs.promises.rename(temp, target);
+  // 13.045: the original was deleted while its copy was being made (a post deleted right after posting): don't leave the copy behind.
+  if (!fs.existsSync(source)) await fs.promises.rm(target, { force: true });
 }
 
 async function work() {

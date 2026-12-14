@@ -5,7 +5,7 @@ import { requireAuth, readTokenUser } from './auth-middleware.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
-import { parseMemeUpload, storeMemeUpload, MAX_MEME_FILES, MAX_MEME_FILE_SIZE, MEME_EXTENSIONS } from './meme-upload.js';
+import { parseMemeUpload, storeMemeUpload, memeFileLimit, MAX_MEME_FILE_SIZE, MEME_EXTENSIONS, UNLIMITED_MEME_USER_ID } from './meme-upload.js';
 import { InvalidMediaError, sanitizeUploadedMedia } from './media-sanitizer.js';
 import { validateInput } from './input-validation.js';
 import { pictureAssetUrl, queuePictureAsset, removePictureAsset } from './picture-assets.js';
@@ -225,6 +225,94 @@ router.get('/api/memes/posts/:id', async (req: Request, res: Response) => {
 
 
 
+/** One MemeBox post with its pictures, in one transaction. User 3's posts start with 6–12 bonus upvotes (as before). */
+async function insertPost(userId: number, title: string, description: string | null, images: string[]) {
+  const initialUpvotes = userId === 3 ? Math.floor(Math.random() * 7) + 6 : 0; // ✅ user_id=3 bonus: 6 to 12 initial upvotes
+  const postId = await db.transaction().execute(async trx => {
+    const postResult = await trx.insertInto('MemeImplementation001Posts')
+      .values({ user_id: userId, title, description, upvotes: initialUpvotes, downvotes: 0 })
+      .executeTakeFirstOrThrow();
+    const postId = Number(postResult.insertId);
+    for (let i = 0; i < images.length; i++) {
+      await trx.insertInto('MemeImplementation001Images')
+        .values({ post_id: postId, image_url: images[i], title: null, description: null, display_order: i })
+        .execute();
+    }
+    return postId;
+  });
+  for (const image of images) queuePictureAsset(image);
+  return postId;
+}
+
+// ==========================================
+// USER 3'S BIG UPLOADS (README 13.046)
+// ==========================================
+// Salem: "If user 3 adds more than 20 images per entry. Divide them up into posts of 20 images each with title of a period ... And no
+// description ... (waits 5min; then) goes up as one post". Everything is cleaned and stored first; the queue only holds the addresses,
+// so a restart loses nothing. At most one queued post goes up per 5 minutes (also after the API was down for a while).
+export const BIG_UPLOAD_CHUNK = 20;
+export const BIG_UPLOAD_GAP_MS = 5 * 60_000;
+const BIG_UPLOAD_TITLE = '.';
+
+async function queueBigUpload(userId: number, chunks: string[][]) {
+  return db.transaction().execute(async trx => {
+    const last = await trx.selectFrom('MemeBoxPostQueue').select(eb => eb.fn.max('publish_at').as('at')).where('post_id', 'is', null).where('error', 'is', null).executeTakeFirst();
+    const start = last?.at ? Math.max(Date.now(), Number(last.at) + BIG_UPLOAD_GAP_MS) : Date.now();
+    for (let i = 0; i < chunks.length; i++) {
+      await trx.insertInto('MemeBoxPostQueue').values({
+        user_id: userId, title: BIG_UPLOAD_TITLE, description: null, images: JSON.stringify(chunks[i]),
+        publish_at: start + i * BIG_UPLOAD_GAP_MS, post_id: null, published_at: null, error: null,
+      }).execute();
+    }
+    return start;
+  });
+}
+
+let publishing = false;
+const queueFailures = new Map<number, number>();
+/** Posts the next due queued post, if the last one went up at least 5 minutes ago. */
+export async function publishDueQueuedPost(now = Date.now()): Promise<{ postId: number; images: string[] } | null> {
+  if (publishing || !db) return null;
+  publishing = true;
+  let item: { id: number; user_id: number; title: string; description: string | null; images: string } | undefined;
+  try {
+    const last = await db.selectFrom('MemeBoxPostQueue').select(eb => eb.fn.max('published_at').as('at')).executeTakeFirst();
+    if (last?.at && now - Number(last.at) < BIG_UPLOAD_GAP_MS - 5_000) return null;
+    item = await db.selectFrom('MemeBoxPostQueue').select(['id', 'user_id', 'title', 'description', 'images'])
+      .where('post_id', 'is', null).where('error', 'is', null).where('publish_at', '<=', now + 5_000).orderBy('publish_at').orderBy('id').limit(1).executeTakeFirst();
+    if (!item) return null;
+    const directory = path.join(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), 'uploads', 'memes');
+    const wanted = JSON.parse(item.images) as string[];
+    const images: string[] = [];
+    for (const url of wanted) {
+      const name = /^\/api\/uploads\/memes\/([0-9a-f-]{36}\.(?:mp4|gif|jpe?g|png))$/.exec(url)?.[1];
+      if (name && await fs.stat(path.join(directory, name)).then(() => true, () => false)) images.push(url);
+    }
+    if (!images.length) {
+      await db.updateTable('MemeBoxPostQueue').set({ error: 'its files are gone', published_at: Date.now() }).where('id', '=', item.id).execute();
+      return null;
+    }
+    const postId = await insertPost(item.user_id, item.title, item.description, images);
+    await db.updateTable('MemeBoxPostQueue').set({ post_id: postId, published_at: Date.now() }).where('id', '=', item.id).execute();
+    console.log('[MEME API] Queued post', item.id, 'went up as post', postId, 'with', images.length, 'files');
+    return { postId, images };
+  } catch (error) {
+    if (item) {
+      const fails = (queueFailures.get(item.id) || 0) + 1;
+      queueFailures.set(item.id, fails);
+      if (fails >= 5) await db.updateTable('MemeBoxPostQueue').set({ error: String((error as Error).message || error).slice(0, 200) }).where('id', '=', item.id).execute().catch(() => undefined);
+    }
+    console.error('[MEME API] Queued post failed:', error);
+    return null;
+  } finally {
+    publishing = false;
+  }
+}
+/** Checks the queue every 20 seconds (index.ts starts it). */
+export function startMemePostQueue() {
+  setInterval(() => { void publishDueQueuedPost(); }, 20_000).unref();
+}
+
 // Create new post (with images)
 router.post('/api/memes/posts', requireAuth, parseMemeUpload, async (req: Request, res: Response) => {
   const savedPaths: string[] = [];
@@ -237,15 +325,16 @@ router.post('/api/memes/posts', requireAuth, parseMemeUpload, async (req: Reques
         ? 'A valid optional title and description are required'
         : 'A nonempty title and valid optional description are required' });
     }
-    if (!files.length || files.length > MAX_MEME_FILES) {
-      return res.status(400).json({ error: 'Select between 1 and 10 media entries using the media field' });
+    const fileLimit = memeFileLimit(userId); // README 13.045: no limit for user id 3
+    if (!files.length || files.length > fileLimit) {
+      return res.status(400).json({ error: fileLimit === Infinity ? 'Select at least one media entry using the media field' : `Select between 1 and ${fileLimit} media entries using the media field` });
     }
     for (const file of files) {
       if (file.size > MAX_MEME_FILE_SIZE) {
         return res.status(413).json({ error: 'Each media entry must be 50GB or smaller' });
       }
       if (!MEME_EXTENSIONS.has(path.extname(file.name).toLowerCase())) {
-        return res.status(400).json({ error: 'Supported media: MP4, GIF, JPG, JPEG and PNG' });
+        return res.status(400).json({ error: 'Supported media: MP4, MOV, GIF, JPG, JPEG and PNG' });
       }
     }
     const directory = path.join(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), 'uploads', 'memes');
@@ -254,57 +343,38 @@ router.post('/api/memes/posts', requireAuth, parseMemeUpload, async (req: Reques
     for (const file of files) {
       const extension = path.extname(file.name).toLowerCase();
       file.tempFilePath = await sanitizeUploadedMedia(file.tempFilePath, extension);
-      const filename = `${randomUUID()}${extension}`;
+      // A .mov is rewrapped as .mp4 by sanitizeUploadedMedia (README 13.045); everything else keeps its extension.
+      const filename = `${randomUUID()}${extension === '.mov' ? '.mp4' : extension}`;
       const destination = path.join(directory, filename);
       savedPaths.push(destination);
       await storeMemeUpload(file, destination);
       imagesToAdd.push(`/api/uploads/memes/${filename}`);
     }
 
-    // ✅ NEW: Calculate bonus upvotes for user_id=3
-    let initialUpvotes = 0;
-    if (userId === 3) {
-      // Random number between 6 and 12
-      initialUpvotes = Math.floor(Math.random() * 7) + 6;
-      console.log('[MEME API] ⭐ USER_ID=3 BONUS: Adding', initialUpvotes, 'initial upvotes to post');
+    // README 13.046 (Salem): user 3's photo dumps of more than 20 files are stored now, then posted 20 at a time as "." posts with no
+    // description, 5 minutes apart (MemeBoxPostQueue; the first one goes up straight away if nothing else is waiting).
+    if (userId === UNLIMITED_MEME_USER_ID && imagesToAdd.length > BIG_UPLOAD_CHUNK) {
+      const chunks: string[][] = [];
+      for (let i = 0; i < imagesToAdd.length; i += BIG_UPLOAD_CHUNK) chunks.push(imagesToAdd.slice(i, i + BIG_UPLOAD_CHUNK));
+      const firstAt = await queueBigUpload(userId, chunks);
+      savedPaths.length = 0; // the files now belong to the queue: never removed by the clean-up below
+      const first = await publishDueQueuedPost();
+      console.log('[MEME API] Big upload from user', userId, ':', imagesToAdd.length, 'files queued as', chunks.length, 'posts of up to', BIG_UPLOAD_CHUNK);
+      return res.status(202).json({
+        queued: chunks.length, files: imagesToAdd.length, firstAt, id: first?.postId ?? null, images: first?.images ?? [],
+        message: `Saved ${imagesToAdd.length} files. They go up as ${chunks.length} posts of up to ${BIG_UPLOAD_CHUNK}, 5 minutes apart.`,
+      });
     }
 
-    const postId = await db.transaction().execute(async trx => {
-      const postResult = await trx
-        .insertInto('MemeImplementation001Posts')
-        .values({
-          user_id: userId,
-          title: typeof title === 'string' ? title.trim() : '',
-          description: description || null,
-          upvotes: initialUpvotes,
-          downvotes: 0,
-        })
-        .executeTakeFirstOrThrow();
-      const postId = Number(postResult.insertId);
-      for (let i = 0; i < imagesToAdd.length; i++) {
-        await trx
-          .insertInto('MemeImplementation001Images')
-          .values({
-            post_id: postId,
-            image_url: imagesToAdd[i],
-            title: null,
-            description: null,
-            display_order: i,
-          })
-          .execute();
-      }
-      return postId;
-    });
-
-    for (const image of imagesToAdd) queuePictureAsset(image);
-    console.log('[MEME API] ✅ Post created with ID', postId, 'with', imagesToAdd.length, 'images', initialUpvotes > 0 ? `and ${initialUpvotes} bonus upvotes` : '');
+    const postId = await insertPost(userId, typeof title === 'string' ? title.trim() : '', description || null, imagesToAdd);
+    console.log('[MEME API] ✅ Post created with ID', postId, 'with', imagesToAdd.length, 'images');
     res.status(201).json({ id: postId, images: imagesToAdd, message: 'Post created' });
   } catch (error) {
     await Promise.all(savedPaths.map(filename => fs.rm(filename, { force: true })
       .catch(cleanupError => console.error('[MEME API] Failed upload cleanup:', cleanupError))));
     console.error('[MEME API] Error creating post:', error);
     if (error instanceof InvalidMediaError) {
-      return res.status(400).json({ error: 'Media must contain a valid MP4, GIF, JPG, JPEG or PNG file' });
+      return res.status(400).json({ error: 'Media must contain a valid MP4, MOV, GIF, JPG, JPEG or PNG file' });
     }
     res.status(500).json({ error: 'Failed to create post' });
   }

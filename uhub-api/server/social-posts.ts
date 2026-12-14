@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { db } from './db.js';
 import { memeDb } from './meme-db.js';
 import { authenticateOptional, requireAuth } from './auth-middleware.js';
+import { isTalkingBanned, TALKING_BANNED_TEXT } from './community.js';
 
 const router = Router();
 const DEFAULT_PRIVACY_SETTINGS = {
@@ -92,6 +93,7 @@ router.post('/api/social-posts', requireAuth, async (req: Request, res: Response
     if (content.trim().length > 1000) {
       return res.status(400).json({ error: 'Post content must be 1,000 characters or fewer' });
     }
+    if (await isTalkingBanned(userId)) return res.status(403).json({ error: TALKING_BANNED_TEXT }); // 13.044
 
     const result = await db
       .insertInto('SocialMediaPosts')
@@ -110,8 +112,9 @@ router.post('/api/social-posts', requireAuth, async (req: Request, res: Response
 router.get('/api/social-posts/by-user/:userId', authenticateOptional, async (req: Request, res: Response) => {
   try {
     const userId = parseRouteId(req.params.userId);
-    const offset = parseInt((req.query.offset as string) || '0', 10);
-    const limit = parseInt((req.query.limit as string) || '3', 10);
+    // 13.044: limit capped at 50 (any number used to be accepted, so one request could ask for everything).
+    const offset = Math.max(0, parseInt((req.query.offset as string) || '0', 10) || 0);
+    const limit = Math.min(50, Math.max(1, parseInt((req.query.limit as string) || '3', 10) || 3));
 
     if (!Number.isFinite(userId)) {
       return res.status(400).json({ error: 'Invalid userId' });
@@ -179,11 +182,13 @@ router.delete('/api/social-posts/:id', requireAuth, async (req: Request, res: Re
     const { id } = req.params;
     const userId = (req as any).user?.userId;
 
-    await db
+    const result = await db
       .deleteFrom('SocialMediaPosts')
       .where('id', '=', parseRouteId(id))
       .where('user_id', '=', userId)
-      .execute();
+      .executeTakeFirst();
+    // 13.044: ~~always answered "Post deleted", even for someone else's post (nothing was deleted)~~ (out of date)
+    if (!Number(result.numDeletedRows)) return res.status(404).json({ error: 'Post not found or not owned by you' });
 
     res.json({ message: 'Post deleted' });
   } catch (error) {
@@ -345,6 +350,9 @@ router.post('/api/social-posts/:id/comments', authenticateOptional, async (req: 
     if (typeof content !== 'string' || !content.trim()) {
       return res.status(400).json({ error: 'Comment content is required' });
     }
+    // 13.044: comments had no length limit; now the same 1,000 as posts. Talking-banned members can't comment.
+    if (content.trim().length > 1000) return res.status(400).json({ error: 'Comments must be 1,000 characters or fewer' });
+    if (userId && await isTalkingBanned(userId)) return res.status(403).json({ error: TALKING_BANNED_TEXT });
 
     const result = await db
       .insertInto('SocialMediaPostComments')

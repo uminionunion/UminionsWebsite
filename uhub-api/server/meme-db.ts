@@ -2,7 +2,9 @@ import Database from 'better-sqlite3';
 import { Kysely, SqliteDialect } from 'kysely';
 import type { DB } from './db-types.js';
 import { kyselyLogOption } from './lag-trace.js';
+import { monitorQueryLog } from './monitor-db.js';
 import path from 'path';
+import fs from 'fs';
 
 const migrationName = 'memebox-separated-v1';
 const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
@@ -125,6 +127,60 @@ export function migrateMemeDatabase(main: Database.Database, memePath: string) {
   }
 }
 
+/**
+ * README 13.045 (found by the big MemeBox upload test): some memebox.sqlite files (production's included, judging by the preview's
+ * copy) were made from a full copy of the old account database. Their MemeBox tables still say "user_id REFERENCES users(id)",
+ * which points at a stale `users` table INSIDE memebox.sqlite (22 people). With foreign keys on, every member who is not one
+ * of those 22 got "FOREIGN KEY constraint failed" when posting, commenting, voting or favoriting.
+ * This rebuilds only the MemeImplementation001* tables that still have such a reference, with SQLite's documented steps
+ * (new table without the user reference → copy every row → drop → rename), keeping ids, the next-id counter, indexes and triggers.
+ * A full copy of the file is written to DATA_DIRECTORY/backups first. Runs once: afterwards no table has the reference.
+ */
+export function dropStaleUserReferences(sqlite: Database.Database, memePath: string) {
+  const tables = (sqlite.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND substr(name, 1, 21) = 'MemeImplementation001'").all() as { name: string; sql: string }[])
+    .filter(table => (sqlite.prepare(`PRAGMA foreign_key_list(${quote(table.name)})`).all() as { table: string }[]).some(ref => ref.table.toLowerCase() === 'users'));
+  if (!tables.length) return [];
+  const backups = path.join(path.dirname(memePath), 'backups');
+  fs.mkdirSync(backups, { recursive: true });
+  const backupFile = path.join(backups, `memebox.before-13045-user-references-${new Date().toISOString().replace(/[:.]/g, '-')}.sqlite`);
+  sqlite.prepare('VACUUM INTO ?').run(backupFile);
+  const foreignKeys = sqlite.pragma('foreign_keys', { simple: true });
+  sqlite.pragma('foreign_keys = OFF');
+  sqlite.pragma('legacy_alter_table = ON'); // rename without rewriting/checking other tables' text (they keep their own references)
+  try {
+    sqlite.transaction(() => {
+      for (const table of tables) {
+        const extras = sqlite.prepare("SELECT sql FROM sqlite_master WHERE tbl_name = ? AND type IN ('index', 'trigger') AND sql IS NOT NULL").all(table.name) as { sql: string }[];
+        const sequence = sqlite.prepare("SELECT seq FROM sqlite_sequence WHERE name = ?").get(table.name) as { seq: number } | undefined;
+        const before = (sqlite.prepare(`SELECT COUNT(*) AS n FROM ${quote(table.name)}`).get() as { n: number }).n;
+        const temp = `${table.name}__13045`;
+        sqlite.exec(separateAccountReferences(table.sql).replace(
+          /^CREATE TABLE\s+(?:IF NOT EXISTS\s+)?(?:"[^"]+"|`[^`]+`|\[[^\]]+\]|[^\s(]+)/i, `CREATE TABLE ${quote(temp)}`));
+        if ((sqlite.prepare(`PRAGMA foreign_key_list(${quote(temp)})`).all() as { table: string }[]).some(ref => ref.table.toLowerCase() === 'users')) {
+          throw new Error(`Could not remove the users reference from ${table.name}`);
+        }
+        sqlite.exec(`INSERT INTO ${quote(temp)} SELECT * FROM ${quote(table.name)}`);
+        sqlite.exec(`DROP TABLE ${quote(table.name)}`);
+        sqlite.exec(`ALTER TABLE ${quote(temp)} RENAME TO ${quote(table.name)}`);
+        for (const extra of extras) sqlite.exec(extra.sql);
+        if (sequence) {
+          sqlite.prepare('DELETE FROM sqlite_sequence WHERE name = ?').run(table.name);
+          sqlite.prepare('INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)').run(table.name, sequence.seq);
+        }
+        const after = (sqlite.prepare(`SELECT COUNT(*) AS n FROM ${quote(table.name)}`).get() as { n: number }).n;
+        if (after !== before) throw new Error(`Row count changed in ${table.name} (${before} → ${after})`);
+      }
+      const broken = sqlite.prepare('PRAGMA foreign_key_check').all() as { table: string }[];
+      if (broken.some(row => row.table.startsWith('MemeImplementation001'))) throw new Error('MemeBox links broken after the rebuild');
+    }).immediate();
+  } finally {
+    sqlite.pragma('legacy_alter_table = OFF');
+    sqlite.pragma(`foreign_keys = ${foreignKeys ? 'ON' : 'OFF'}`);
+  }
+  console.log(`[MEMEBOX] Removed the stale users reference from ${tables.length} table(s): ${tables.map(t => t.name).join(', ')}. Backup: ${backupFile}`);
+  return tables.map(t => t.name);
+}
+
 export let memeDb: Kysely<DB>;
 
 export function initializeMemeDatabase(main: Database.Database, mainPath: string) {
@@ -138,6 +194,17 @@ export function initializeMemeDatabase(main: Database.Database, mainPath: string
     if (!columns.some(column => column.name === 'is_edited')) {
       sqlite.exec('ALTER TABLE MemeImplementation001Posts ADD COLUMN is_edited INTEGER NOT NULL DEFAULT 0');
     }
+    dropStaleUserReferences(sqlite, memePath); // 13.045: new members could not post/comment/vote (see the function)
+    // 13.046 (Salem): views per post per day (counts only, never who), and user 3's big uploads waiting to be posted 20 at a time.
+    sqlite.exec(`
+      CREATE TABLE IF NOT EXISTS MemeBoxPostViews (post_id INTEGER NOT NULL, day TEXT NOT NULL, views INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (post_id, day));
+      CREATE INDEX IF NOT EXISTS memebox_views_day ON MemeBoxPostViews(day);
+      CREATE TABLE IF NOT EXISTS MemeBoxPostQueue (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, title TEXT NOT NULL,
+        description TEXT, images TEXT NOT NULL, publish_at INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        post_id INTEGER, published_at INTEGER, error TEXT);
+      CREATE INDEX IF NOT EXISTS memebox_queue_due ON MemeBoxPostQueue(post_id, publish_at);
+    `);
     // Legacy volumes had no foreign keys: keep their schema/data, but still cascade future deletions.
     sqlite.exec(`
       CREATE TRIGGER IF NOT EXISTS memebox_delete_post AFTER DELETE ON MemeImplementation001Posts BEGIN
@@ -156,7 +223,7 @@ export function initializeMemeDatabase(main: Database.Database, mainPath: string
     sqlite.pragma('synchronous = NORMAL');
     sqlite.pragma('busy_timeout = 5000');
     sqlite.prepare('ATTACH DATABASE ? AS accounts').run(mainPath);
-    memeDb = new Kysely<DB>({ dialect: new SqliteDialect({ database: sqlite }), log: kyselyLogOption('memebox') });
+    memeDb = new Kysely<DB>({ dialect: new SqliteDialect({ database: sqlite }), log: monitorQueryLog('memebox', kyselyLogOption('memebox')) }); // 13.044: timed for site health
   } catch (error) {
     sqlite.close();
     throw error;

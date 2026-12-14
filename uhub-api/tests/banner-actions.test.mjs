@@ -6,7 +6,8 @@ import ts from 'typescript';
 
 // Quest 25 (README 13.038): the Admin Hub and its editors moved to AdminHub.tsx, so the checks read both files (and UmiMatchView.tsx, 13.040).
 const source = [
-  await readFile(new URL('../../includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx', import.meta.url), 'utf8'),
+  // 13.041: the hub file plus the files moved out of it (carousels, 10,000 buttons, BroadcastView, …).
+  await (await import('./hub-source.mjs')).hubSource(),
   await readFile(new URL('../../includes/uhub/src/features/profile/AdminHub.tsx', import.meta.url), 'utf8'),
   // Quest 62 (README 13.040): UmiMatch moved to its own folder.
   await readFile(new URL('../../includes/uhub/src/features/umimatch/UmiMatchView.tsx', import.meta.url), 'utf8'),
@@ -82,8 +83,13 @@ test('ads invoke the actual shared button dispatcher independently of the visibl
     setIsQuadrantsModalOpen: value => events.push(['quadrants', value]),
     aboutPage: { page: { enabled: false } }, termsPage: { page: { enabled: false } },
     window: { open: (...args) => events.push(['external', ...args]) }, console: { error: (...args) => errors.push(args) },
+    // 13.047: lib/ban-status.ts stand-ins (not banned unless a check below says so).
+    getBanState: () => banState, showBanNotice: text => events.push(['notice', text]), UMIMATCH_BAN_TEXT: 'banned from UmiMatch',
   };
-  const actions = compile(`${declaration('activateCustomButton')}${declaration('activateBannerButton')}({ button: activateCustomButton, banner: activateBannerButton })`, globals);
+  const banState = { umimatchBanned: false };
+  // 13.041: the button actions live in custom-buttons/custom-button-actions.ts (runCustomButton) and custom-button-pages.ts.
+  const helpers = ['CUSTOM_BUTTON_PAGE_COUNT', 'isPreviousPageButton', 'isNextPageButton', 'pageOfButton', 'runCustomButton'].map(declaration).join('');
+  const actions = compile(`${helpers}${declaration('activateCustomButton')}${declaration('activateBannerButton')}({ button: activateCustomButton, banner: activateBannerButton })`, globals);
   actions.banner(3);
   assert.deepEqual(events, [['mobile', 'front'], ['center', 'broadcasts'], ['broadcast', 'UmiMatch#22']]);
   assert.equal(flags.heart, true);
@@ -111,12 +117,21 @@ test('ads invoke the actual shared button dispatcher independently of the visibl
   assert.deepEqual(events[6], ['snake', true]);
   for (const invalid of [0, 10001, 1.5, '3']) actions.banner(invalid);
   assert.equal(errors.length, 4);
-  assert.ok(source.includes('onClick={() => activateCustomButton(buttonNumber)}'));
+  // ~~onClick={() => activateCustomButton(buttonNumber)}~~ out of date (13.041): the grid moved to CustomButtonGrid.tsx.
+  assert.ok(source.includes('onActivate={slot => activateCustomButton(slot)}'));
+  assert.ok(source.includes('onClick={() => p.onActivate(slot)}'));
   assert.equal((source.match(/onButtonClick=\{activateBannerButton\}/g) || []).length, 2, 'Both cover layouts use the same action');
   // Final lag batch (2026-12-12): the bottom promo is its own component and calls the same dispatcher through a ref.
   // ~~activateBannerButton(activeBottomPromo.button_number)~~ out of date.
   assert.ok(source.includes('onButtonRef.current(activeBottomPromo.button_number)'));
   assert.ok(source.includes('activateBannerButtonRef.current = activateBannerButton;'));
+  // 13.047 (Salem): a member removed from UmiMatch gets the notice instead of UmiMatch; the other features still open.
+  events.length = 0; Object.assign(flags, { heart: false, palm: false, lion: false });
+  banState.umimatchBanned = true;
+  actions.banner(3);
+  assert.deepEqual(events, [['notice', 'banned from UmiMatch']], 'UmiMatch does not open for a removed member');
+  actions.banner(5);
+  assert.equal(events.at(-1)[1], 'Find-a-Pantry#13', 'the rest of the uHub still works');
 });
 
 test('cover starts with the personal cover, then the pantry image opens button 5', () => {
@@ -310,7 +325,8 @@ test('Admin Hub holds every admin editor button and opens from the top-left quad
   assert.ok(hub.includes('uhub-admin-button-row flex min-w-0 flex-wrap'), 'Admin Hub buttons wrap on narrow screens');
   assert.ok(!/onOpenManagedCarouselAdmin\('left'\)/.test(declaration('BroadcastView')), 'Broadcast rows no longer carry the admin buttons');
   assert.match(source, /isAdmin \? 'uhub-top-left-admin md:grid-rows-3 md:gap-1' : 'md:grid-rows-2'/, 'Admins get a third quadrant row in the same height');
-  assert.match(source, /\{isAdmin && <>\s*<AdminHubButton[^>]*onClick=\{\(\) => setIsAdminHubOpen\(true\)\} \/>\s*<Button id="uhub-admin-coming-soon"[^>]*disabled><Anvil[^>]*\/> Admin Coming Soon<\/Button>/);
+  // ~~Admin Coming Soon (disabled) in the sixth slot~~ — out of date (13.042 round 2, Salem): the TrafficButton took that slot.
+  assert.match(source, /\{isAdmin && <>\s*<AdminHubButton[^>]*onClick=\{\(\) => setIsAdminHubOpen\(true\)\} \/>[\s\S]{0,200}<TrafficButton onClick=\{\(\) => setIsTrafficOpen\(true\)\} \/>/);
   assert.ok(source.includes('<AdminHubButton className="text-xs h-8" onClick={onOpenAdminHub} />'), 'Mobile admins reach the Admin Hub from the front page');
   assert.match(source, /\{user\?\.is_high_high_high_admin === 1 && isAdminHubOpen && \(\s*<React\.Suspense fallback=\{null\}>\s*<AdminHubModal\s*welcomeButton=\{<WelcomeTitleButton fallback=\{broadcasts\['UnionNews#14'\]\.description\} \/>\}/);
 });

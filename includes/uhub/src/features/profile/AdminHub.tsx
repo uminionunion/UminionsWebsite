@@ -1,8 +1,13 @@
 // README 13.038 (2026-12-12, Quest 25 — Admin Hub split): the Admin Hub window and the editors only it opens (the
 // uHome-Hub "30BKG" editor and the L/C/R/Up/Down carousel editor), moved unchanged out of MainUhubFeatureV001ForMyProfileModal.tsx.
 // It is loaded only when a high-high-high admin opens it, so other visitors never download it.
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { X } from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
+// 13.044: Reports (chat rooms, World Feed, direct messages, profiles) and the reactionEmojisButton (moved here from UmiMatch → Reports).
+const FriendReportsPanel = React.lazy(() => import('../friends/FriendReportsPanel'));
+const ReactionEmojisPanel = React.lazy(() => import('../umimatch/ReactionEmojisPanel'));
+const UMIMATCH_ADMIN_ID = 1; // the reaction-emoji upload is UmiMatch's admin (user id 1) only, as before
 import { Button } from '../../components/ui/button';
 import {
   getManagedCarouselLimit, isAcceptedCaptionUrl, normalizeCaptionUrl, parseCaptionStyle, UHOME_HUB_TITLE_MAX, uHomeHubButtonsChangedEvent,
@@ -117,7 +122,10 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
   onClose: () => void;
   onOpenUnionNews14Modal: () => void;
   onOpenManagedCarouselAdmin: (slot: ManagedCarouselAdminTarget) => void;
-}) => (
+}) => {
+  const { user } = useAuth();
+  const [panel, setPanel] = useState<'reports' | 'emojis' | null>(null);
+  return <>
   <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 p-4">
     <div role="dialog" aria-modal="true" aria-label="Admin Hub" className="uhub-admin-hub w-[92vw] max-w-xl rounded-md border bg-black p-4 text-white">
       <div className="mb-3 flex items-center justify-between">
@@ -133,10 +141,17 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
         <Button className="bg-purple-600 hover:bg-purple-700 text-white text-sm" onClick={() => onOpenManagedCarouselAdmin('bottom')}>Down</Button>
         {welcomeButton}
         <UHomeHubButtonsAdminButton />
+        <Button className="bg-red-700 hover:bg-red-800 text-white text-sm" onClick={() => setPanel('reports')}>Reports</Button>
+        {user?.id === UMIMATCH_ADMIN_ID && <Button className="bg-green-600 hover:bg-green-700 text-white text-sm" onClick={() => setPanel('emojis')}>reactionEmojisButton</Button>}
       </div>
     </div>
   </div>
-);
+  <Suspense fallback={null}>
+    {panel === 'reports' && <FriendReportsPanel onClose={() => setPanel(null)} />}
+    {panel === 'emojis' && <ReactionEmojisPanel onClose={() => setPanel(null)} />}
+  </Suspense>
+  </>;
+};
 
 export const ManagedCarouselAdminModal = ({ slot, onClose }: { slot: ManagedCarouselAdminTarget | null; onClose: () => void }) => {
   const [activeLeftSlot, setActiveLeftSlot] = useState<'left-top' | 'left'>('left');
@@ -155,7 +170,7 @@ export const ManagedCarouselAdminModal = ({ slot, onClose }: { slot: ManagedCaro
     setItems([]);
     setLoadError('');
     setIsLoading(true);
-    fetch(`/api/carousels/${activeSlot}/items`, { credentials: 'include' })
+    fetch(`/api/carousels/${activeSlot}/items`, { credentials: 'include', cache: 'no-store' }) // 13.041: the editor always sees the saved list
       .then(async response => {
         if (!response.ok) throw new Error(`Unable to load carousel (${response.status}).`);
         const data: { items?: ManagedCarouselItem[] } = await response.json();

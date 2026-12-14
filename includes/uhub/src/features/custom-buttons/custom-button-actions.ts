@@ -1,0 +1,114 @@
+import { getBanState, showBanNotice, UMIMATCH_BAN_TEXT } from '@/lib/ban-status';
+// What each of the 10,000 Customizable-Buttons DOES when clicked (13.041, moved out of MainUhubFeatureV001ForMyProfileModal.tsx;
+// README section 3). Every click goes through here: the grid buttons, the cover/bottom banners and adverts
+// (`activateBannerButton` in the hub file), so a button behaves the same wherever it is opened from.
+// The hub hands in the things a button may change (CustomButtonContext); nothing else is touched.
+// To give a button a job: add a branch below (check the page too, many numbers are only meant for one page), then its
+// look in ./CustomButtonGrid.tsx. Page/slot positions are in ./custom-button-pages.ts.
+import { CUSTOM_BUTTON_PAGE_COUNT, isNextPageButton, isPreviousPageButton } from './custom-button-pages';
+
+type Setter<T> = (value: T | ((current: T) => T)) => void;
+export type FeatureIcons = { heart: boolean; palm: boolean; lion: boolean; microphone: boolean; steeringWheel?: boolean; movie?: boolean; [key: string]: boolean | undefined };
+
+export interface CustomButtonContext {
+  user: { id: number; is_high_high_high_admin?: number } | null | undefined;
+  aboutEnabled: boolean;              // About Us page switched on (button 9998)
+  termsEnabled: boolean;              // Terms of Use & Service page switched on (button 9999)
+  areFeatureIconsActive: FeatureIcons;
+  setCustomizableButtonPage: (page: number) => void;
+  handleTopLeftButtonClick: (kind: 'friends' | 'settings') => void;
+  setIsButton18Active: Setter<boolean>;
+  setIsSnakeModalOpen: (open: boolean) => void;
+  setOpenSitePage: (page: 'about' | 'terms') => void;
+  setAreProfileSurfacesOpaque: Setter<boolean>;
+  setAreFeatureIconsActive: Setter<FeatureIcons>;
+  setMobileSection: (section: any) => void;
+  setCenterView: (view: string) => void;
+  setBroadcastView: Setter<string>;
+  setIsQuadrantsModalOpen: (open: boolean) => void;
+}
+
+/** Runs button `buttonNumber` as if it were clicked on button page `page`. */
+export const runCustomButton = (buttonNumber: number | string, page: number, ctx: CustomButtonContext) => {
+  const { user } = ctx;
+  if (typeof buttonNumber === 'string') {
+    if (isPreviousPageButton(buttonNumber)) ctx.setCustomizableButtonPage(Math.max(1, page - 1));
+    else if (isNextPageButton(buttonNumber)) ctx.setCustomizableButtonPage(Math.min(CUSTOM_BUTTON_PAGE_COUNT, page + 1));
+    return;
+  }
+  // Switched-off buttons: 6 (always), 4 (except user 1), About/Terms while their page is off (except top admins).
+  if ((page === 1 && (buttonNumber === 6 || (buttonNumber === 4 && user?.id !== 1))) ||
+    (page === 715 && ((buttonNumber === 9998 && !ctx.aboutEnabled) || (buttonNumber === 9999 && !ctx.termsEnabled)) && user?.is_high_high_high_admin !== 1)) return;
+  // 1 Friends, 7 Settings (members only)
+  if (page === 1 && (buttonNumber === 1 || buttonNumber === 7)) {
+    if (user) ctx.handleTopLeftButtonClick(buttonNumber === 1 ? 'friends' : 'settings');
+    return;
+  }
+  // 18 Snake
+  if (buttonNumber === 18) {
+    ctx.setIsButton18Active(current => {
+      ctx.setIsSnakeModalOpen(!current);
+      return !current;
+    });
+    return;
+  }
+  // Page 1 buttons that open another website in a new tab
+  const externalLinks: Record<number, string> = {
+    2: 'https://github.com/uminionunion/UminionsWebsite/discussions/13',
+    9: 'https://whatsYORstory.com',
+    10: 'https://www.facebook.com/share/g/1FMa6xWVmQ/',
+    11: 'https://www.facebook.com/share/g/1EfPw4uW8k/',
+    12: 'https://www.facebook.com/share/g/1PD9kge6ZL/',
+    13: 'https://github.com/uminionunion/UminionsWebsite/discussions/13',
+    14: 'https://github.com/uminionunion/UminionsWebsite',
+  };
+  if (page === 1 && externalLinks[buttonNumber]) {
+    window.open(externalLinks[buttonNumber], '_blank', 'noopener,noreferrer');
+    return;
+  }
+  // 9998 About Us, 9999 Terms of Use & Service (page 715)
+  if (page === 715 && (buttonNumber === 9998 || buttonNumber === 9999)) {
+    ctx.setOpenSitePage(buttonNumber === 9998 ? 'about' : 'terms');
+    return;
+  }
+  // 10000 the main Uminion website
+  if (page === 715 && buttonNumber === 10000) {
+    window.open('https://www.uminion.com', '_blank', 'noopener,noreferrer');
+    return;
+  }
+  // 8 see-through hub on/off
+  if (page === 1 && buttonNumber === 8) {
+    ctx.setAreProfileSurfacesOpaque(prev => !prev);
+    return;
+  }
+  // 3 UmiMatch#22, 4 Million-Pixel#23, 5 Find-a-Pantry#13: shown in the centre; clicking again goes back to UnionNews#14
+  if (page === 1 && [3, 4, 5].includes(buttonNumber)) {
+    // README 13.047 (Salem): a member removed from UmiMatch keeps the uHub, but UmiMatch shows the notice instead of opening.
+    if (buttonNumber === 3 && !ctx.areFeatureIconsActive.heart && getBanState().umimatchBanned) { showBanNotice(UMIMATCH_BAN_TEXT); return; }
+    const key = buttonNumber === 3 ? 'heart' : buttonNumber === 4 ? 'palm' : 'lion';
+    const nextState = !ctx.areFeatureIconsActive[key];
+    ctx.setMobileSection('front');
+    ctx.setAreFeatureIconsActive(prev => ({ ...prev, heart: false, palm: false, lion: false, microphone: false, [key]: nextState }));
+    ctx.setCenterView('broadcasts');
+    ctx.setBroadcastView(nextState ? buttonNumber === 3 ? 'UmiMatch#22' : buttonNumber === 4 ? 'Million-Pixel#23' : 'Find-a-Pantry#13' : 'UnionNews#14');
+    return;
+  }
+  // 10011 Beta Button (users 1 and 2 only)
+  if (page === 715 && buttonNumber === 10011 && (user?.id === 1 || user?.id === 2)) {
+    ctx.setMobileSection('front');
+    ctx.setCenterView('broadcasts');
+    ctx.setBroadcastView(current => current === 'Beta-Button-10,011' ? 'UnionNews#14' : 'Beta-Button-10,011');
+    return;
+  }
+  ctx.setAreFeatureIconsActive(prev => ({
+    ...prev,
+    heart: buttonNumber === 3 ? !prev.heart : prev.heart,
+    palm: buttonNumber === 4 ? !prev.palm : prev.palm,
+    lion: buttonNumber === 5 ? !prev.lion : prev.lion,
+    microphone: buttonNumber === 6 ? !prev.microphone : prev.microphone,
+    steeringWheel: buttonNumber === 7 ? !prev.steeringWheel : prev.steeringWheel,
+    movie: buttonNumber === 15 ? !prev.movie : prev.movie,
+  }));
+  // Any other page-1 button opens the stores window.
+  if (page === 1 && ![3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].includes(buttonNumber)) ctx.setIsQuadrantsModalOpen(true);
+};

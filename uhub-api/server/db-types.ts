@@ -98,6 +98,40 @@ export interface Reports {
   reason: string;
   images: string | null;
   created_at: Generated<string | null>;
+  // 13.044: where it was reported from, a copy of what was reported, and the admin's review
+  context: string | null;
+  evidence: string | null;
+  status: Generated<string>;
+  handled_by: number | null;
+  handled_at: string | null;
+}
+
+// 13.044: direct messages between friends
+export interface FriendMessages {
+  id: Generated<number>;
+  sender_id: number;
+  receiver_id: number;
+  content: string;
+  created_at: Generated<string | null>;
+  read_at: string | null;
+}
+
+// 13.044: "talking bans" set by the top admin from a report (no chat, DMs, friend requests, World Feed posts/comments)
+export interface CommunityBans {
+  id: Generated<number>;
+  user_id: number;
+  report_id: number | null;
+  banned_by: number | null;
+  created_at: Generated<string | null>;
+}
+
+export interface CommunityModerationLog {
+  id: Generated<number>;
+  report_id: number | null;
+  admin_id: number;
+  action: string;
+  target_user_id: number | null;
+  created_at: Generated<string | null>;
 }
 
 export interface UserChatrooms {
@@ -128,7 +162,10 @@ export interface Users {
   is_special_special_special_user: Boolean;
   is_blocked: Boolean;
   is_banned_from_chatrooms: Boolean;
+  is_permabanned?: Generated<number>; // 13.047: 1 = PermaBanned (uHub closed); set to 0 by hand to undo (site-bans.ts)
+  is_banned_from_umimatch?: Generated<number>; // 13.047: 1 = removed from UmiMatch
   is_new_user: Boolean;
+  signed_up_at?: string | null; // 13.045: sign-up time (UTC) for "came back after 1/7/30 days"; NULL for older accounts
 }
 
 export interface MainHubUpgradeV001ForProductTrash {
@@ -367,6 +404,125 @@ export interface UmiMatchProfiles {
   area_lng: number | null;
   adult_confirmed_at: string | null;
   terms_accepted_at: string | null;
+  // 13.041
+  notify_opt_in: Generated<number>;
+  notify_asked_at: string | null;
+  last_swipe_id: number | null;
+  last_ip: string | null;
+  // 13.042 (JSON text columns: prompts [{q,a}], photo_backs [5 strings], interest_tags [3 strings], intention_filter [..], search_shape [[lat,lng]..])
+  prompts: string | null;
+  voice_file: string | null;
+  voice_at: string | null;
+  photo_backs: string | null;
+  interest_tags: string | null;
+  intention: string | null;
+  intention_filter: string | null;
+  search_mode: Generated<string>;
+  search_shape: string | null;
+  region: string | null;
+  hide_town: Generated<number>;
+  hide_marker: Generated<number>;
+  onscreen_keys: Generated<number>;
+  undiscoverable: Generated<number>; // 13.050: 1 = taking a break (left out of Discover, map, new swipes)
+}
+
+// 13.042: who flipped which photo (the owner sees a count per photo in Settings).
+export interface UmiMatchPhotoFlips {
+  owner_id: number;
+  viewer_id: number;
+  photo_slot: string;
+  created_at: Generated<string | null>;
+}
+
+// 13.042: each Supah-Interested used (3 per 24 hours; changing it into a like doesn't give it back, Undo does).
+export interface UmiMatchSupahUses {
+  id: Generated<number>;
+  user_id: number;
+  target_user_id: number;
+  created_at: Generated<string | null>;
+}
+
+// 13.042: one reaction per member per message.
+export interface UmiMatchReactions {
+  message_id: number;
+  user_id: number;
+  emoji: string;
+  created_at: Generated<string | null>;
+}
+
+// 13.042: words that put a scam warning on a message (admin-editable).
+export interface UmiMatchScamWords {
+  id: Generated<number>;
+  word: string;
+  added_by: number | null;
+  created_at: Generated<string | null>;
+}
+
+// 13.042: one row per pair that has played; game_match = matched by both swiping down (chat opens after 90 s of play).
+export interface UmiMatchPairs {
+  user_low: number;
+  user_high: number;
+  game_match: Generated<number>;
+  play_seconds: Generated<number>;
+  last_move_at: string | null;
+  chat_unlocked_at: string | null;
+  art_done: Generated<number>; // 13.043: Make Art Together was played (once per match)
+}
+
+// 13.043: voice notes (one a day; sending one = a like). status: new | kept | deleted | reported. Kept at most 7 days
+// (reported ones until the admin closes the report). The file lives in DATA_DIRECTORY/umimatch-voice (no public address).
+export interface UmiMatchVoiceNotes {
+  id: Generated<number>;
+  sender_id: number;
+  receiver_id: number;
+  file: string | null;
+  status: Generated<string>;
+  heard_at: string | null;
+  report_id: number | null;
+  created_at: Generated<string | null>;
+}
+
+// 13.043: reaction emojis the UmiMatch admin uploaded (key = "c<id>"; hidden = no longer offered, old reactions still show).
+export interface UmiMatchCustomReactions {
+  id: Generated<number>;
+  label: string;
+  file: string;
+  hidden: Generated<number>;
+  added_by: number | null;
+  created_at: Generated<string | null>;
+}
+
+// 13.042: games between two matches (tic-tac-toe for now). state = JSON.
+export interface UmiMatchGames {
+  id: Generated<number>;
+  user_low: number;
+  user_high: number;
+  kind: string;
+  state: string;
+  turn_user_id: number | null;
+  status: Generated<string>;
+  winner_id: number | null;
+  created_at: Generated<string | null>;
+  updated_at: Generated<string | null>;
+}
+
+export interface UmiMatchBans {
+  id: Generated<number>;
+  user_id: number | null;
+  ip: string | null;
+  kind: 'removed' | 'permaban';
+  report_id: number | null;
+  banned_by: number;
+  created_at: Generated<string | null>;
+}
+
+export interface UmiMatchModerationLog {
+  id: Generated<number>;
+  report_id: number | null;
+  admin_id: number;
+  action: string;
+  target_user_id: number | null;
+  created_at: Generated<string | null>;
 }
 
 export interface UmiMatchBlocks {
@@ -386,14 +542,22 @@ export interface UmiMatchReports {
   messages_json: string | null;
   created_at: Generated<string | null>;
   reviewed_at: string | null;
+  // 13.041: open | archived | deleted | removed | permabanned; closed ones are packed (gzip) weekly
+  status: Generated<string>;
+  action_at: string | null;
+  packed: Buffer | null;
+  packed_at: string | null;
 }
 
 export interface UmiMatchSwipes {
   id: Generated<number>;
   user_id: number;
   target_user_id: number;
-  action: 'like' | 'skip';
+  action: 'like' | 'skip' | 'super' | 'game'; // 'super' = Supah-Interested (13.041); 'game' = game invite (13.042)
   created_at: Generated<string | null>;
+  note: string | null; // 13.042: a note sent with a like on one prompt answer
+  prompt_index: number | null;
+  photo_index: number | null; // 13.043: a like on one photo (index in their shown photo order), note in `note`
 }
 
 export interface UmiMatchMessages {
@@ -403,6 +567,7 @@ export interface UmiMatchMessages {
   content: string;
   created_at: Generated<string | null>;
   read_at: string | null;
+  scam_warning: Generated<number>; // 13.042
 }
 
 export interface DeletedUmiMatchAccounts {
@@ -412,6 +577,8 @@ export interface DeletedUmiMatchAccounts {
   swipes_json: string | null;
   messages_json: string | null;
   deleted_at: Generated<string | null>;
+  packed: Buffer | null; // 13.041 weekly packing
+  packed_at: string | null;
 }
 
 export interface DeletedUserAccounts {
@@ -504,6 +671,27 @@ export interface MemeImplementation001CommentVotes {
   created_at: Generated<string | null>;
 }
 
+// 13.046: views per post per day (memebox.sqlite; counts only).
+export interface MemeBoxPostViews {
+  post_id: number;
+  day: string;
+  views: Generated<number>;
+}
+
+// 13.046: user 3's uploads of more than 20 files, posted 20 at a time, 5 minutes apart (memebox.sqlite; memes.ts).
+export interface MemeBoxPostQueue {
+  id: Generated<number>;
+  user_id: number;
+  title: string;
+  description: string | null;
+  images: string; // JSON list of /api/uploads/memes/... addresses, already cleaned and stored
+  publish_at: number; // ms since 1970
+  created_at: Generated<string>;
+  post_id: number | null;
+  published_at: number | null;
+  error: string | null;
+}
+
 export interface MemeImplementation001Favorites {
   id: Generated<number>;
   post_id: number;
@@ -541,6 +729,9 @@ export interface DB {
   chatroom_unread_status: ChatroomUnreadStatus;
   messages: Messages;
   reports: Reports;
+  FriendMessages: FriendMessages;
+  CommunityBans: CommunityBans;
+  CommunityModerationLog: CommunityModerationLog;
   user_chatrooms: UserChatrooms;
   users: Users;
   user_stores: UserStores;
@@ -550,6 +741,8 @@ export interface DB {
   MemeImplementation001PostVotes: MemeImplementation001PostVotes;
   MemeImplementation001CommentVotes: MemeImplementation001CommentVotes;
   MemeImplementation001Favorites: MemeImplementation001Favorites;
+  MemeBoxPostViews: MemeBoxPostViews;
+  MemeBoxPostQueue: MemeBoxPostQueue;
   SocialMediaPosts: SocialMediaPosts;
   SocialMediaPostVotes: SocialMediaPostVotes;
   SocialMediaPostFavorites: SocialMediaPostFavorites;
@@ -568,6 +761,16 @@ export interface DB {
   UmiMatchBlocks: UmiMatchBlocks;
   UmiMatchReports: UmiMatchReports;
   DeletedUmiMatchAccounts: DeletedUmiMatchAccounts;
+  UmiMatchBans: UmiMatchBans;
+  UmiMatchModerationLog: UmiMatchModerationLog;
+  UmiMatchPhotoFlips: UmiMatchPhotoFlips;
+  UmiMatchReactions: UmiMatchReactions;
+  UmiMatchScamWords: UmiMatchScamWords;
+  UmiMatchPairs: UmiMatchPairs;
+  UmiMatchGames: UmiMatchGames;
+  UmiMatchSupahUses: UmiMatchSupahUses;
+  UmiMatchVoiceNotes: UmiMatchVoiceNotes;
+  UmiMatchCustomReactions: UmiMatchCustomReactions;
   DeletedUserAccounts: DeletedUserAccounts;
   MillionPixels: MillionPixels;
   MillionPixelHistory: MillionPixelHistory;

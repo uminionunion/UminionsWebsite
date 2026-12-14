@@ -34,6 +34,9 @@ function custom_page_code_exclusions() {
 }
 add_action( 'wp_head', 'custom_page_code_exclusions' );
 
+// 13.042 (Salem): page-hit counter + "TrafficButton" in the admin bar (administrators only). Details in the file.
+require_once get_stylesheet_directory() . '/inc/uminion-traffic.php';
+
 // Start session and generate CSRF token
 session_start();
 if (empty($_SESSION['csrf_token'])) {

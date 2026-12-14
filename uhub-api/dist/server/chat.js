@@ -2,6 +2,9 @@ import { db } from './db.js';
 import jwt from 'jsonwebtoken';
 import { validateInput } from './input-validation.js';
 import { JWT_SECRET } from './auth-middleware.js'; // Quest 24: one place reads the secret
+import { accountBans } from './site-bans.js';
+import { isTalkingBanned, TALKING_BANNED_TEXT } from './community.js';
+import { anonymousCode, chatRoomAccess, CHAT_MESSAGE_MAX } from './chat-rooms.js';
 // ===============================================
 // TIMEZONE & ARCHIVING HELPER FUNCTIONS
 // ===============================================
@@ -98,6 +101,11 @@ const roomTimezoneMap = {
     'SisterUnion030HousingAndHealthcare-chatroom-2': 'EST',
     'SisterUnion030HousingAndHealthcare-chatroom-3': 'EST',
 };
+// 13.044: which rooms the public chat may use, and the anonymous names: chat-rooms.ts (chatRoomAccess, anonymousCode).
+// 13.044: how many sockets are in each chatroom right now (numbers only), for the site-health Connections page.
+let presenceSource = {};
+export const chatPresence = () => Object.fromEntries(Object.entries(presenceSource)
+    .map(([room, sockets]) => [room, Object.keys(sockets).length]).filter(([, n]) => n > 0));
 // Convert timezone offset to hours
 function getTimezoneOffset(timezone) {
     const offsets = {
@@ -186,6 +194,7 @@ function getBaseRoom(room) {
 // ===============================================
 export function setupChat(io) {
     const usersInRooms = {};
+    presenceSource = usersInRooms; // 13.044: read (counts only) by the site-health Connections page
     // ✅ FIXED: Track anonymous IDs per socket (assigned at connection)
     const socketAnonIds = new Map();
     // ✅ FIXED: Track anonymous counters PER ROOM (resets when room is empty)
@@ -210,6 +219,9 @@ export function setupChat(io) {
         if (token) {
             try {
                 const payload = jwt.verify(token, JWT_SECRET);
+                // 13.047: a PermaBanned account gets no live connection at all.
+                if ((await accountBans(payload.userId)).permabanned)
+                    return next(new Error('permabanned'));
                 socket.user = payload;
                 console.log(`[CHAT] User authenticated via socket: ID=${payload.userId}, Username=${payload.username}`);
                 return next();
@@ -232,7 +244,17 @@ export function setupChat(io) {
             next(new Error('Invalid message fields'));
         });
         console.log('A user connected:', socket.id, 'as', socket.user?.username || 'Anonymous_PENDING');
+        // 13.044: refuse unknown rooms and logged-in-only rooms for guests (see chatRoomAccess).
+        const refused = (room) => {
+            const access = chatRoomAccess(room, !!socket.user);
+            if (access === 'ok')
+                return false;
+            socket.emit('error', { message: access === 'login' ? 'You must be logged in to use this chatroom.' : 'Unknown chatroom.' });
+            return true;
+        };
         socket.on('joinRoom', async (room) => {
+            if (refused(room))
+                return;
             socket.join(room);
             // ✅ FIXED: Assign anonymous ID when joining room (not at connection)
             let displayName;
@@ -306,7 +328,9 @@ export function setupChat(io) {
             }
         });
         socket.on('loadPreviousMessages', async (data) => {
-            const { room, beforeId } = data;
+            const { room, beforeId } = data || {};
+            if (refused(room))
+                return;
             try {
                 const messagesDesc = await db
                     .selectFrom('messages')
@@ -340,7 +364,9 @@ export function setupChat(io) {
         });
         // NEW: Load archived messages
         socket.on('loadArchivedMessages', async (data) => {
-            const { room, offset } = data;
+            const { room, offset } = data || {};
+            if (refused(room))
+                return;
             try {
                 // Get archived messages for this room, ordered by date descending (most recent first)
                 const archives = await db
@@ -382,7 +408,18 @@ export function setupChat(io) {
             }
         });
         socket.on('sendMessage', async (data) => {
-            const { room, content, isAnonymous } = data;
+            const { room, isAnonymous } = data || {};
+            if (refused(room))
+                return;
+            const content = typeof data?.content === 'string' ? data.content.trim() : '';
+            if (!content || content.length > CHAT_MESSAGE_MAX) {
+                socket.emit('error', { message: `Messages must be 1 to ${CHAT_MESSAGE_MAX} characters.` });
+                return;
+            }
+            if (socket.user && await isTalkingBanned(socket.user.userId)) {
+                socket.emit('error', { message: TALKING_BANNED_TEXT });
+                return;
+            }
             try {
                 let userId = null;
                 let anonymousUsername = null;
@@ -394,7 +431,9 @@ export function setupChat(io) {
                     if (isAnonymous) {
                         // They clicked "Post Anonymously?" - mark as anonymous
                         isAnon = 1;
-                        anonymousUsername = `Anonymous_${socket.user.userId}`;
+                        // 13.044: ~~`Anonymous_${userId}`~~ (out of date: it showed the account number, which can be traced back to the
+                        // person). Now a short code that stays the same for that person in that room for that day, and can't be reversed.
+                        anonymousUsername = `Anonymous_${anonymousCode(socket.user.userId, room)}`;
                     }
                     else {
                         // They did NOT click "Post Anonymously?" - post as themselves
@@ -486,6 +525,8 @@ export function setupChat(io) {
             }
         });
         socket.on('leaveRoom', (room) => {
+            if (chatRoomAccess(room, true) !== 'ok')
+                return; // 13.044: never leave the server's own private rooms
             socket.leave(room);
             // Get display name before cleanup
             let displayName = socket.user?.username || socketAnonIds.get(socket.id) || 'Anonymous';

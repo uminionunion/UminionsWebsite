@@ -10,7 +10,7 @@ we make, update the "Change log" and any section below that the change affects.*
   (~13k lines: legacy PHP login, CSS, legacy UnionRadio JS calling `includes/*.php`). Production mounts
   `/root/private-includes` over `includes/`, so the live PHP endpoints are NOT necessarily the repo copies.
 - uHub = React/Vite app in `includes/uhub` mounted into `#emojiLineForGitHubQuest34onFrontPage001`.
-  Almost all UI lives in `src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx` (~5k lines); the stores window is
+  The hub is `src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx` (~2.3k lines since 13.041; pieces in `features/hub/`, `features/custom-buttons/`, `features/unionradio/`, map in README section 4); the stores window is
   `QuadrantsModal.tsx` (13.031). Pantry + UmiMatch maps load from `dist/chunks/` only when opened (13.032); Million-Pixel,
   Snake (13.036), the Admin Hub (`AdminHub.tsx`, 13.038) and UmiMatch (own folder `src/features/umimatch/`, README section 17, 13.040) too. **`dist/uhub.js` is only a loader for `chunks/main-<hash>.js`;
   nothing may import `uhub.js`** (WordPress adds `?ver=`, so importing it ran the uHub twice and broke Log In, 13.038).
@@ -19,6 +19,17 @@ we make, update the "Change log" and any section below that the change affects.*
 - uHub API = Express 5 + Kysely + Socket.IO in `uhub-api` (port 4001). SQLite: `database.sqlite` (accounts/most data),
   `memebox.sqlite`, `usersAddedProfileAndCoverImages.sqlite`; media under `DATA_DIRECTORY/uploads`.
   Schema changes go in `scripts/init-data.cjs` (idempotent), not only `server/db-types.ts`.
+  Logs + site health (13.044): `server/monitor.ts` + `monitor-db.ts` → own `logs.sqlite` (raw 7 d, errors 90 d, monthly totals kept);
+  shown in the Traffic window's ~~11~~ 14 pages (`features/hub/TrafficModal.tsx` + `HealthPages.tsx`); browser side `lib/site-monitor.ts`.
+  13.045: `server/monitor-extras.ts` (members/funnel, alerts after 2 failed checks → WP emails admin, backups age, per-container numbers);
+  WP routes in `astra-child/inc/uminion-traffic.php` (`store-health`, inside-Docker-only `container` + `alert-mail`).
+  13.046: `db-health.ts` (databases + ports page; **schema guard**: `scripts/schema-list.cjs` turns `db-types.ts` into `schema-expected.ts`
+  at `prebuild`, compared with the real DBs on start + every 5 min; **after changing db-types.ts run `node scripts/schema-list.cjs`** and add the
+  column in init-data.cjs), `memebox-stats.ts`, `umimatch-stats.ts`. User 3's MemeBox uploads over 20 files → `MemeBoxPostQueue` (memes.ts).
+- Bans (13.047): `server/site-bans.ts` (`users.is_permabanned` / `is_banned_from_umimatch` 0/1, 30 s cache, `/api/ban-status`, refuses
+  PermaBanned requests + sockets); browser `lib/ban-status.ts` + `components/BanNotice.tsx` (black/orange notice). User 1 is never banned.
+- Friends/DMs/blocks/community reports (13.044): `server/friends.ts` + `community.ts` (talking ban), `features/friends/` (`PersonActions.tsx` =
+  the buttons behind every clicked name). Chat room allow-list: `server/chat-rooms.ts` (sockets may only join the 30 pages' rooms 1–7).
 - Pantry Finder: `includes/pantry-finder` (also imported directly into uHub) + `pantry-api` (port 4000, own SQLite).
 - Apache proxies `/api`, `/socket.io`, `/data` → uhub-api and `/pantry-api` → pantry-api.
 
@@ -28,12 +39,14 @@ we make, update the "Change log" and any section below that the change affects.*
   used by uHub) run `npm.cmd run build` in `includes/uhub` and commit `dist/`. Docker does not run Vite.
 - **`node_modules` is no longer tracked** (13.033, Quest 21; it used to be, and `npm ci` rewrote thousands of files).
   `dist/chunks/` IS committed with `dist/`. Local `includes/uhub/node_modules` needed `npm ci` (leaflet was missing);
-  local `uhub-api/node_modules` lacks `sanitize-html` (breaks `startup-api.test.mjs` locally).
+  ~~local `uhub-api/node_modules` lacks `sanitize-html`~~ (out of date, 13.047: `npm ci` there fixed it; sharp too).
 - Edit `MainUhubFeatureV001…` files. The five unused components were deleted (13.029); the six old `MainHubUpgradeV001For…` files too (13.039).
 - Preview vs production: README section 16 "Preview vs production: how they are kept apart" (13.040; was in section 8). Only separate computers + Compose files keep them apart until Quest 40.
+- **The "u" in front of every username is core to the site (Salem, 2026-12-14): never remove it.** Sign-up stores `'u' + username`
+  (`uhub-api/server/auth.ts`, `prefixedUsername`); keep it in every refactor, migration and test.
 - One login check: `uhub-api/server/auth-middleware.ts` (`authenticate`, `readTokenUser`, `JWT_SECRET`) (13.029).
-- 10,000 buttons: page→slot map `hardCodedCustomButtonPages` + `additional-hard-coded-custom-button-pages.ts`;
-  all clicks go through `activateCustomButton()`. Center view = `centerView` + `broadcastView`.
+- 10,000 buttons: `features/custom-buttons/` (pages = `custom-button-pages.ts` + `additional-hard-coded-custom-button-pages.ts`, actions =
+  `runCustomButton`, look = `CustomButtonGrid.tsx`); all clicks go through the hub's `activateCustomButton()` (README section 3). Center view = `centerView` + `broadcastView`.
 - Roles: `is_high_high_high_admin` (top: main store, Admin Hub, UnionNews#14 images) > `is_high_high_admin`
   (regional stores 1–30) > `is_high_admin`.
 - Deploy: push/merge to `main` → `.github/workflows/deploy.yml` → `scripts/deploy-vps.sh` on the Hostinger VPS
@@ -61,7 +74,8 @@ we make, update the "Change log" and any section below that the change affects.*
   payment webhook (Quest 17). There are no webhooks anywhere in the code yet.
 - **VPS map: README sections 14 + 15 (Salem's, authoritative).** Stack `uminionclassicv001` serves uminion.com incl.
   WordPress+WooCommerce (`uminiondb` in shared `container_uminionmysql`). Never prune volumes / `down -v`; never touch
-  `/root/private-includes`. Later contributors start at README section 18 (16 = preview vs production, 17 = UmiMatch).
+  `/root/private-includes`. Later contributors start at README section 18 (16 = preview vs production, 17 = UmiMatch,
+  19 = production logs review, 13.047).
 - **Prod WordPress `/var/www/html` is an ANONYMOUS volume** (holds WooCommerce + Astra parent + uploads). `up -d` keeps it;
   `compose down` then `up` loses it → README 13.000 warning #3, Quest 41. deploy-vps.sh only uses `up -d` (safe).
 - **Preview currently holds a PRODUCTION DATA COPY** (README 13.010) for lag work. Never copy it into the repo; restore the
@@ -80,6 +94,47 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 13.050 2026-12-14 — UmiMatch "Undiscoverable" switch (off by default; out of Discover/map/new swipes, matches + chats keep working);
+  UmiMatch switches readable (front-page `label` opacity leak); **all 600 preview throwaway accounts (ids 23–622) and their data/files removed**.
+
+- 13.049 2026-12-14 — Front-page big U centred in the visible window (`#uhub-body-avatar` max-width); page min-width 1275 px unchanged.
+
+- 13.048 2026-12-14 — UmiMatch map fog: grey mist → heat colours (hot red core, orange swirls, amber edge); "u" username prefix is core (rule).
+
+- 13.047 2026-12-14 — Bans as 0/1 switches on `users` (flip by hand in uhub-sqlite-web; PermaBan = whole site + black/orange notice, UmiMatch ban =
+  notice on the UmiMatch button); UmiMatch match list reads only the newest message per match + live list updates; heavy load test (API ~10 ms/request;
+  Apache prefork workers are the limit → Quest 88); `scripts/logs-review.cjs` + README section 19 (**when production logs are brought over, review
+  them and report what needs addressing**); local `npm ci` (sharp works, 101/0 tests); UnionRadio findings + Quests 78–82 (not built), 83–87;
+  Quest 73 → Part 2 "WooCommerce email". More preview throwaways `q47…`.
+
+- 13.046 2026-12-13 — Traffic pages 12 UmiMatch, 13 MemeBox (clicks, votes, views per post, 24 h–1 year; `MemeBoxPostViews`), 14 Databases + ports
+  (up/down, every port + where to change it); schema guard (68 tables / 468 columns checked on start + every 5 min, alert on a gap; init-data now
+  adds `users.phone_number` + 3 episode tables for old DBs); user 3 uploads >20 files → "." posts of 20, 5 min apart (`MemeBoxPostQueue`);
+  PermaBan never saves the admin's own address. Quests 73 (mail plugin), 74 (MemeBox upload cleaning), 75 (more alerts), 76 (>10 per post), 77 (sharp).
+
+- 13.045 2026-12-13 — MemeBox: new members could not post (stale `users` foreign key inside memebox.sqlite; repaired once on start after a backup,
+  `dropStaleUserReferences`); MOV accepted (stored as MP4); user 3 has no per-meme file limit; JPG/PNG/GIF/MOV + WebP-on-screen/original-on-click
+  checked, test posts deleted. Traffic pages 10 (members, funnel, come-backs) + 11 (WooCommerce, email), alerts (2 failures → email + red dot),
+  backup age, per-container numbers; `users.signed_up_at`. PermaBan stays ON. Optional Quest 72 (z-index ladder). More throwaways `t45…`.
+
+- 13.044 2026-12-13 — Big pre-prod test (API 154/154, browser 31/31, preview only); Friends rebuilt (requests, friends-only DMs, block, report,
+  Admin Hub → Reports with talking ban); chat sockets limited to real rooms (could join private rooms), anonymous names no longer show the account
+  number; popovers on top layer; PermaBan ON + Lift ban; reactionEmojisButton → Admin Hub; Traffic window 9 health pages + `logs.sqlite`;
+  Quests 70 (exposed keys) + 71 (row-level security). More preview throwaways `t44…`/`ut44u…`.
+
+- 13.043 2026-12-13 — UmiMatch round 4: night-lights map + fog (misty until swiped through; newcomers re-fog), photo likes (+note), voice notes
+  (1/day = a like; heard after matching; Keep/Delete/Report; 7 days), Make Art Together (random games only; once per match; `UmiMatchArt.tsx`),
+  admin-uploaded reaction emojis (reactionEmojisButton). No swipe sounds; no game picking (Salem). More preview throwaways `umi4…`.
+
+- 13.042 2026-12-13 — TrafficButton (uHub top-left quadrant, old "Admin Coming Soon" slot → `hub/TrafficModal.tsx`; WordPress counts in `astra-child/inc/uminion-traffic.php` and answers `/?rest_route=/uminion/v1/traffic` only after uhub-api confirms a high-high-high admin; counts only); UmiMatch round 3
+  (prompts + answer likes, voice, photo backs, interests, intention, game invites/matches + tic-tac-toe, reactions (README 17.1), scam shield +
+  scamMessagesButton, heat map/pulse/drawn area/hide town+marker, arrows, Supah 3/day, PermaBan OFF until Quest 66); MemeBox re-open fix; Quests 63/66–69.
+
+- 13.041 2026-12-13 — Hub split (custom-buttons/, hub/, unionradio/; Home + About/Terms windows lazy); carousel lists fetched once + 60 s server cache;
+  UmiMatch round 2 (never-signed-up rows deleted on start, one-step undo, Supah-Interested, swipe-only match screen, profile view, no read receipts,
+  notifications, user-1 Reports with archive/delete/removeUser/PermaBan + weekly packing); Quests 16/20/28/29/62/63 notes, new 64 (CSS) + 65 (push).
+  Throwaway accounts UmiTester01–20 exist in the LOCAL preview only — remind Salem to delete them (preview restore does it).
 
 - 13.040 2026-12-12 — Quest 62 UmiMatch overhaul (Settings save bug: missing columns; own lazy folder `features/umimatch/`; rounded location; Discover filters/undo;
   match-only live messages; block/report; 18+ gate; photo checks); Quests 12/25/31–33 ticked; README section 16 (preview vs production) + 17 (UmiMatch); Quest 63 (privacy).

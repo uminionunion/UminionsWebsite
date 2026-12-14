@@ -6,7 +6,11 @@ import path from 'path';
 import { validateInput } from './input-validation.js';
 export const MAX_MEME_FILE_SIZE = 50 * 1024 * 1024 * 1024;
 export const MAX_MEME_FILES = 10;
-export const MEME_EXTENSIONS = new Set(['.mp4', '.gif', '.jpg', '.jpeg', '.png']);
+// README 13.045: .mov (iPhone videos) is accepted and rewrapped as .mp4 by media-sanitizer.ts (no re-encoding).
+export const MEME_EXTENSIONS = new Set(['.mp4', '.mov', '.gif', '.jpg', '.jpeg', '.png']);
+// README 13.045 (Salem): user id 3 may put any number of pictures/videos in one meme (everyone else: MAX_MEME_FILES).
+export const UNLIMITED_MEME_USER_ID = 3;
+export const memeFileLimit = (userId) => (userId === UNLIMITED_MEME_USER_ID ? Infinity : MAX_MEME_FILES);
 export async function storeMemeUpload(file, destination) {
     try {
         await fs.rename(file.tempFilePath, destination);
@@ -146,9 +150,17 @@ export function createMediaUpload(options) {
         }
     };
 }
-export const parseMemeUpload = createMediaUpload({
+const parseLimitedMemeUpload = createMediaUpload({
     maxSize: MAX_MEME_FILE_SIZE,
     maxFiles: MAX_MEME_FILES,
     extensions: MEME_EXTENSIONS,
     fields: ['title', 'description'],
 });
+const parseUnlimitedMemeUpload = createMediaUpload({
+    maxSize: MAX_MEME_FILE_SIZE,
+    maxFiles: Infinity,
+    extensions: MEME_EXTENSIONS,
+    fields: ['title', 'description'],
+});
+/** Runs after requireAuth, so the signed-in id decides the file limit. */
+export const parseMemeUpload = (req, res, next) => (memeFileLimit(req.user?.userId) === Infinity ? parseUnlimitedMemeUpload : parseLimitedMemeUpload)(req, res, next);

@@ -1,0 +1,617 @@
+// WRITTEN BY scripts/schema-list.cjs (README 13.046): do not edit by hand. Run `node scripts/schema-list.cjs` after changing db-types.ts.
+// Every table and column the code expects, per database file. server/db-health.ts compares it with the real files.
+export const EXPECTED_SCHEMA = {
+    "database.sqlite": {
+        "ArchiveImagesForUnionNews14": [
+            "archived_at",
+            "image_id"
+        ],
+        "anonymous_counter": [
+            "count",
+            "id",
+            "last_reset_at",
+            "room"
+        ],
+        "blocked_users": [
+            "blocked_id",
+            "blocker_id",
+            "id"
+        ],
+        "friends": [
+            "id",
+            "status",
+            "user_id1",
+            "user_id2"
+        ],
+        "MainHubUpgradeV001ForBroadcasts": [
+            "click_url",
+            "created_at",
+            "description",
+            "display_order",
+            "id",
+            "image_url",
+            "name",
+            "user_id"
+        ],
+        "MainHubUpgradeV001ForCartItems": [
+            "id",
+            "product_id",
+            "quantity",
+            "user_id"
+        ],
+        "MainHubUpgradeV001ForEpisodeImages": [
+            "episode_id",
+            "id",
+            "image_url"
+        ],
+        "MainHubUpgradeV001ForEpisodes": [
+            "broadcast_id",
+            "cover_image_url",
+            "description",
+            "id",
+            "media_url",
+            "name",
+            "scheduled_at",
+            "subtitle"
+        ],
+        "MainHubUpgradeV001ForEpisodeTags": [
+            "episode_id",
+            "id",
+            "tag"
+        ],
+        "MainHubUpgradeV001ForProducts": [
+            "created_at",
+            "description",
+            "id",
+            "image_url",
+            "is_in_trash",
+            "name",
+            "payment_method",
+            "payment_url",
+            "price",
+            "sku_id",
+            "store_id",
+            "store_type",
+            "subtitle",
+            "url",
+            "user_id",
+            "user_store_id"
+        ],
+        "MainHubUpgradeV001ForProductTrash": [
+            "deleted_at",
+            "id",
+            "product_id",
+            "user_id"
+        ],
+        "MainHubUpgradeV001ForInternalCart": [
+            "added_at",
+            "carousel_item_id",
+            "id",
+            "item_image_url",
+            "item_name",
+            "item_price",
+            "item_sku",
+            "product_id",
+            "quantity",
+            "saved_for_later",
+            "user_id"
+        ],
+        "MainHubUpgradeV001ForLookingFor": [
+            "created_at",
+            "description",
+            "id",
+            "item_name",
+            "store_id",
+            "user_id"
+        ],
+        "MainHubUpgradeV001ForStores": [
+            "chatroom_id",
+            "created_at",
+            "description",
+            "id",
+            "store_name",
+            "store_number",
+            "store_type"
+        ],
+        "chat_message_archives": [
+            "archived_at",
+            "archived_messages",
+            "id",
+            "room"
+        ],
+        "chat_reset_schedule": [
+            "id",
+            "last_reset_at",
+            "room",
+            "timezone"
+        ],
+        "chatroom_unread_status": [
+            "chatroom_room_name",
+            "has_unread",
+            "id",
+            "user_id"
+        ],
+        "messages": [
+            "anonymous_username",
+            "content",
+            "id",
+            "is_anonymous",
+            "room",
+            "timestamp",
+            "user_id"
+        ],
+        "reports": [
+            "context",
+            "created_at",
+            "evidence",
+            "handled_at",
+            "handled_by",
+            "id",
+            "images",
+            "reason",
+            "reported_id",
+            "reporter_id",
+            "status"
+        ],
+        "FriendMessages": [
+            "content",
+            "created_at",
+            "id",
+            "read_at",
+            "receiver_id",
+            "sender_id"
+        ],
+        "CommunityBans": [
+            "banned_by",
+            "created_at",
+            "id",
+            "report_id",
+            "user_id"
+        ],
+        "CommunityModerationLog": [
+            "action",
+            "admin_id",
+            "created_at",
+            "id",
+            "report_id",
+            "target_user_id"
+        ],
+        "user_chatrooms": [
+            "allow_anonymous",
+            "background_color",
+            "created_at",
+            "creator_id",
+            "font_color",
+            "id",
+            "last_active_at",
+            "password",
+            "title"
+        ],
+        "users": [
+            "cover_photo_url",
+            "email",
+            "id",
+            "is_banned_from_chatrooms",
+            "is_banned_from_umimatch",
+            "is_blocked",
+            "is_high_admin",
+            "is_high_high_admin",
+            "is_high_high_high_admin",
+            "is_new_user",
+            "is_permabanned",
+            "is_special_special_special_user",
+            "is_special_special_user",
+            "is_special_user",
+            "password",
+            "phone_number",
+            "profile_image_url",
+            "signed_up_at",
+            "username"
+        ],
+        "user_stores": [
+            "badge_url",
+            "banner_url",
+            "created_at",
+            "description",
+            "id",
+            "name",
+            "subtitle",
+            "user_id"
+        ],
+        "SocialMediaPosts": [
+            "content",
+            "created_at",
+            "downvotes",
+            "id",
+            "is_edited",
+            "upvotes",
+            "user_id"
+        ],
+        "SocialMediaPostVotes": [
+            "created_at",
+            "id",
+            "post_id",
+            "user_id",
+            "vote_type"
+        ],
+        "SocialMediaPostFavorites": [
+            "created_at",
+            "id",
+            "post_id",
+            "user_id"
+        ],
+        "SocialMediaPostComments": [
+            "content",
+            "created_at",
+            "id",
+            "post_id",
+            "user_id"
+        ],
+        "UserPrivacySettings": [
+            "allow_anonymous_interactions",
+            "allow_anonymous_posts",
+            "allow_logged_in_friends_list",
+            "user_id"
+        ],
+        "SocialMediaPostAnonymousVotes": [
+            "created_at",
+            "id",
+            "post_id",
+            "visitor_id",
+            "vote_type"
+        ],
+        "UserBroadcasts": [
+            "created_at",
+            "id",
+            "name",
+            "user_id"
+        ],
+        "UserBroadcastEpisodes": [
+            "broadcast_id",
+            "cover_image_url",
+            "created_at",
+            "description",
+            "downvotes",
+            "id",
+            "is_edited",
+            "last_played_at",
+            "media_type",
+            "media_url",
+            "name",
+            "play_count",
+            "scheduled_at",
+            "tags",
+            "upvotes",
+            "user_id",
+            "website"
+        ],
+        "UserBroadcastEpisodePlays": [
+            "completed_at",
+            "episode_id",
+            "id"
+        ],
+        "UserBroadcastEpisodeMedia": [
+            "display_order",
+            "episode_id",
+            "id",
+            "media_type",
+            "media_url"
+        ],
+        "UserBroadcastEpisodeVotes": [
+            "created_at",
+            "episode_id",
+            "id",
+            "user_id",
+            "vote_type"
+        ],
+        "UhubManagedCarouselItems": [
+            "button_number",
+            "created_at",
+            "description",
+            "display_order",
+            "id",
+            "image_url",
+            "price",
+            "slot",
+            "title",
+            "website"
+        ],
+        "UmiMatchProfiles": [
+            "adult_confirmed_at",
+            "allow_anyone",
+            "area_lat",
+            "area_lng",
+            "bio",
+            "city",
+            "created_at",
+            "deleted_at",
+            "gender",
+            "hide_marker",
+            "hide_town",
+            "id",
+            "image1",
+            "image2",
+            "image3",
+            "image4",
+            "image5",
+            "intention",
+            "intention_filter",
+            "interest_tags",
+            "interested_in",
+            "is_enrolled",
+            "last_ip",
+            "last_swipe_id",
+            "max_distance",
+            "notify_asked_at",
+            "notify_opt_in",
+            "onscreen_keys",
+            "photo_backs",
+            "priority_image",
+            "prompts",
+            "region",
+            "search_mode",
+            "search_shape",
+            "terms_accepted_at",
+            "undiscoverable",
+            "user_id",
+            "voice_at",
+            "voice_file"
+        ],
+        "UmiMatchSwipes": [
+            "action",
+            "created_at",
+            "id",
+            "note",
+            "photo_index",
+            "prompt_index",
+            "target_user_id",
+            "user_id"
+        ],
+        "UmiMatchMessages": [
+            "content",
+            "created_at",
+            "id",
+            "read_at",
+            "receiver_id",
+            "scam_warning",
+            "sender_id"
+        ],
+        "UmiMatchBlocks": [
+            "blocked_user_id",
+            "created_at",
+            "id",
+            "user_id"
+        ],
+        "UmiMatchReports": [
+            "action_at",
+            "created_at",
+            "details",
+            "id",
+            "messages_json",
+            "packed",
+            "packed_at",
+            "profile_json",
+            "reason",
+            "reported_user_id",
+            "reporter_id",
+            "reviewed_at",
+            "status"
+        ],
+        "DeletedUmiMatchAccounts": [
+            "deleted_at",
+            "id",
+            "messages_json",
+            "packed",
+            "packed_at",
+            "profile_json",
+            "swipes_json",
+            "user_id"
+        ],
+        "UmiMatchBans": [
+            "banned_by",
+            "created_at",
+            "id",
+            "ip",
+            "kind",
+            "report_id",
+            "user_id"
+        ],
+        "UmiMatchModerationLog": [
+            "action",
+            "admin_id",
+            "created_at",
+            "id",
+            "report_id",
+            "target_user_id"
+        ],
+        "UmiMatchPhotoFlips": [
+            "created_at",
+            "owner_id",
+            "photo_slot",
+            "viewer_id"
+        ],
+        "UmiMatchReactions": [
+            "created_at",
+            "emoji",
+            "message_id",
+            "user_id"
+        ],
+        "UmiMatchScamWords": [
+            "added_by",
+            "created_at",
+            "id",
+            "word"
+        ],
+        "UmiMatchPairs": [
+            "art_done",
+            "chat_unlocked_at",
+            "game_match",
+            "last_move_at",
+            "play_seconds",
+            "user_high",
+            "user_low"
+        ],
+        "UmiMatchGames": [
+            "created_at",
+            "id",
+            "kind",
+            "state",
+            "status",
+            "turn_user_id",
+            "updated_at",
+            "user_high",
+            "user_low",
+            "winner_id"
+        ],
+        "UmiMatchSupahUses": [
+            "created_at",
+            "id",
+            "target_user_id",
+            "user_id"
+        ],
+        "UmiMatchVoiceNotes": [
+            "created_at",
+            "file",
+            "heard_at",
+            "id",
+            "receiver_id",
+            "report_id",
+            "sender_id",
+            "status"
+        ],
+        "UmiMatchCustomReactions": [
+            "added_by",
+            "created_at",
+            "file",
+            "hidden",
+            "id",
+            "label"
+        ],
+        "DeletedUserAccounts": [
+            "deleted_at",
+            "id",
+            "user_id",
+            "user_json"
+        ],
+        "MillionPixels": [
+            "change_count",
+            "color",
+            "created_at",
+            "id",
+            "last_changed_at",
+            "last_changed_by",
+            "next_cost_tickets",
+            "x",
+            "y"
+        ],
+        "MillionPixelHistory": [
+            "change_number",
+            "changed_at",
+            "changed_by_user_id",
+            "color",
+            "id",
+            "pixel_x",
+            "pixel_y"
+        ],
+        "MillionPixelUserTickets": [
+            "created_at",
+            "id",
+            "total_pixeltickets",
+            "user_id"
+        ],
+        "UserBroadcastEpisodeFavorites": [
+            "created_at",
+            "episode_id",
+            "id",
+            "user_id"
+        ],
+        "UserBroadcastEpisodeComments": [
+            "content",
+            "created_at",
+            "episode_id",
+            "id",
+            "user_id"
+        ]
+    },
+    "memebox.sqlite": {
+        "MemeImplementation001Posts": [
+            "created_at",
+            "description",
+            "downvotes",
+            "id",
+            "is_edited",
+            "title",
+            "upvotes",
+            "user_id"
+        ],
+        "MemeImplementation001Images": [
+            "created_at",
+            "description",
+            "display_order",
+            "id",
+            "image_url",
+            "post_id",
+            "title"
+        ],
+        "MemeImplementation001Comments": [
+            "created_at",
+            "description",
+            "downvotes",
+            "id",
+            "image_url",
+            "is_deleted",
+            "post_id",
+            "title",
+            "upvotes",
+            "user_id"
+        ],
+        "MemeImplementation001PostVotes": [
+            "created_at",
+            "id",
+            "post_id",
+            "user_id",
+            "vote_type"
+        ],
+        "MemeImplementation001CommentVotes": [
+            "comment_id",
+            "created_at",
+            "id",
+            "user_id",
+            "vote_type"
+        ],
+        "MemeImplementation001Favorites": [
+            "created_at",
+            "id",
+            "post_id",
+            "user_id"
+        ],
+        "MemeBoxPostViews": [
+            "day",
+            "post_id",
+            "views"
+        ],
+        "MemeBoxPostQueue": [
+            "created_at",
+            "description",
+            "error",
+            "id",
+            "images",
+            "post_id",
+            "publish_at",
+            "published_at",
+            "title",
+            "user_id"
+        ]
+    },
+    "usersAddedProfileAndCoverImages.sqlite": {
+        "photos": [
+            "caption",
+            "created_at",
+            "filename",
+            "id",
+            "purpose",
+            "url",
+            "user_id"
+        ]
+    }
+};
