@@ -33,6 +33,8 @@ const PopoverContent = React.forwardRef<
         className,
       )}
       {...props}
+      // README 13.044: windows (Dialog) sit at the top layer 2147483647, so a menu opened inside one (chat names) was hidden behind it.
+      style={{ zIndex: 2147483647, ...props.style }}
     />
   </PopoverPrimitive.Portal>
 ));

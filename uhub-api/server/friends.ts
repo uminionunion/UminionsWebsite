@@ -1,13 +1,71 @@
-
-import { Router } from 'express';
+// Friends, direct messages between friends, blocks and reports (outside UmiMatch). Mounted at /api/friends (index.ts).
+// README 13.044 (2026-12-13, Salem: "fix the non umimatch friends"). Before 13.044:
+//   ~~a request from the higher id to the lower id was not seen as a duplicate; Block removed only one direction of a
+//   friendship; nothing checked that the other person exists or had blocked you; Direct Message was "under construction";
+//   reports went into a table nobody could see.~~ (out of date)
+// Now: one friendship row per pair whichever way it was asked; blocked either way = no requests and no messages; direct
+// messages only between accepted friends (pushed live to the `friends:<id>` socket room, which only the server can join, see
+// chat.ts); reports keep a copy of what was reported and the top admin reviews them (Admin Hub → Reports).
+import { Router, Request, Response } from 'express';
+import type { Server as SocketIOServer } from 'socket.io';
+import { sql } from 'kysely';
 import { db } from './db.js';
 import { authenticate } from './auth-middleware.js';
+import { asUserId, eitherBlocked, forgetBan, isTalkingBanned, isTopAdmin, TALKING_BANNED_TEXT } from './community.js';
 
 const router = Router();
 
-// Get pending friend requests for the logged-in user
+export const DM_MAX_CHARS = 2000;
+export const DM_PER_MINUTE = 30;
+export const REPORTS_PER_DAY = 20;
+export const REPORT_REASON_MAX = 1000;
+export const REPORT_CONTEXTS = ['profile', 'chat', 'dm', 'worldfeed', 'comment'] as const;
+type ReportContext = typeof REPORT_CONTEXTS[number];
+
+// ---------- live pushes ----------
+let io: SocketIOServer | null = null;
+const friendRoom = (userId: number) => `friends:${userId}`;
+/** Sockets of signed-in people join their own private room; the chat code refuses any room the client names itself. */
+export function attachFriendSockets(server: SocketIOServer) {
+  io = server;
+  server.on('connection', socket => {
+    const userId = (socket as unknown as { user?: { userId?: number } }).user?.userId;
+    if (typeof userId === 'number') socket.join(friendRoom(userId));
+  });
+}
+const push = (userId: number, event: string, payload: unknown) => { io?.to(friendRoom(userId)).emit(event, payload); };
+
+// ---------- helpers ----------
+const fail = (res: Response, status: number, message: string) => res.status(status).json({ message, error: message });
+
+/** The one friendship row of two people, whichever of them asked. */
+const pairRow = (a: number, b: number) => db.selectFrom('friends').select(['id', 'user_id1', 'user_id2', 'status'])
+  .where(eb => eb.or([
+    eb.and([eb('user_id1', '=', a), eb('user_id2', '=', b)]),
+    eb.and([eb('user_id1', '=', b), eb('user_id2', '=', a)]),
+  ])).executeTakeFirst();
+
+const areFriends = async (a: number, b: number) => (await pairRow(a, b))?.status === 'accepted';
+
+const userExists = async (id: number) => !!(await db.selectFrom('users').select('id').where('id', '=', id).executeTakeFirst());
+
+const recentSends = new Map<number, number[]>();
+function tooFast(userId: number) {
+  const now = Date.now();
+  const list = (recentSends.get(userId) || []).filter(t => now - t < 60_000);
+  if (list.length >= DM_PER_MINUTE) { recentSends.set(userId, list); return true; }
+  list.push(now);
+  recentSends.set(userId, list);
+  if (recentSends.size > 5000) recentSends.clear();
+  return false;
+}
+
+const cleanText = (value: unknown, max: number) => typeof value === 'string' ? value.replace(/\r\n/g, '\n').trim().slice(0, max) : '';
+
+// ---------- requests ----------
+// Requests sent TO me (the existing Friends view reads these exact field names).
 router.get('/requests/pending', authenticate, async (req, res) => {
-  const userId = req.user.userId;
+  const userId = req.user!.userId;
   try {
     const requests = await db
       .selectFrom('friends')
@@ -19,216 +77,432 @@ router.get('/requests/pending', authenticate, async (req, res) => {
     res.json(requests);
   } catch (error) {
     console.error('Error fetching pending requests:', error);
-    res.status(500).json({ message: 'Internal server error' });
+    fail(res, 500, 'Internal server error');
   }
 });
 
-// Get accepted friends for the logged-in user
+// Requests I sent that are still waiting (13.044).
+router.get('/requests/sent', authenticate, async (req, res) => {
+  const userId = req.user!.userId;
+  try {
+    const requests = await db.selectFrom('friends').innerJoin('users', 'users.id', 'friends.user_id2')
+      .where('friends.user_id1', '=', userId).where('friends.status', '=', 'pending')
+      .select(['friends.id', 'friends.user_id2 as user_id', 'users.username', 'users.profile_image_url']).execute();
+    res.json(requests);
+  } catch (error) {
+    console.error('[FRIENDS] Failed to load sent requests:', error);
+    fail(res, 500, 'Internal server error');
+  }
+});
+
+// My accepted friends, with how many of their messages I have not read yet.
 router.get('/', authenticate, async (req, res) => {
-    const userId = req.user.userId;
-    try {
-        const friends = await db.selectFrom('friends')
-            .select(['user_id1', 'user_id2'])
-            .where('status', '=', 'accepted')
-            .where((eb) => eb.or([
-                eb('user_id1', '=', userId),
-                eb('user_id2', '=', userId)
-            ]))
-            .execute();
-
-        const friendIds = friends.map(f => f.user_id1 === userId ? f.user_id2 : f.user_id1);
-
-        if (friendIds.length === 0) {
-            res.json([]);
-            return;
-        }
-
-        const friendUsers = await db.selectFrom('users')
-            .where('id', 'in', friendIds)
-            .select(['id', 'username', 'profile_image_url'])
-            .execute();
-        
-        res.json(friendUsers);
-
-    } catch (error) {
-        console.error('Error fetching friends:', error);
-        res.status(500).json({ message: 'Internal server error' });
-    }
+  const userId = req.user!.userId;
+  try {
+    const friends = await db.selectFrom('friends').select(['user_id1', 'user_id2']).where('status', '=', 'accepted')
+      .where(eb => eb.or([eb('user_id1', '=', userId), eb('user_id2', '=', userId)])).execute();
+    const friendIds = friends.map(f => f.user_id1 === userId ? f.user_id2 : f.user_id1);
+    if (friendIds.length === 0) return res.json([]);
+    const [friendUsers, unread] = await Promise.all([
+      db.selectFrom('users').where('id', 'in', friendIds).select(['id', 'username', 'profile_image_url']).execute(),
+      db.selectFrom('FriendMessages').select(['sender_id', sql<number>`count(*)`.as('n')])
+        .where('receiver_id', '=', userId).where('read_at', 'is', null).where('sender_id', 'in', friendIds).groupBy('sender_id').execute(),
+    ]);
+    const unreadBy = new Map(unread.map(row => [row.sender_id, Number(row.n)]));
+    res.json(friendUsers.map(f => ({ ...f, unread: unreadBy.get(f.id) || 0 })));
+  } catch (error) {
+    console.error('Error fetching friends:', error);
+    fail(res, 500, 'Internal server error');
+  }
 });
 
+// Someone's friends list (respects their privacy setting).
 router.get('/user/:userId', authenticate, async (req, res) => {
-  const viewerId = req.user.userId;
-  const rawTargetId = req.params.userId;
-  const targetId = typeof rawTargetId === 'string' ? Number.parseInt(rawTargetId, 10) : Number.NaN;
-  if (!Number.isInteger(targetId) || targetId < 1) {
-    return res.status(400).json({ message: 'Invalid user ID.' });
-  }
+  const viewerId = req.user!.userId;
+  const targetId = asUserId(req.params.userId);
+  if (!targetId) return fail(res, 400, 'Invalid user ID.');
   try {
     if (viewerId !== targetId) {
-      const privacy = await db.selectFrom('UserPrivacySettings')
-        .select('allow_logged_in_friends_list')
-        .where('user_id', '=', targetId)
-        .executeTakeFirst();
-      if (privacy?.allow_logged_in_friends_list === 0) {
-        return res.status(403).json({ message: 'This user has chosen to keep their friends list private.' });
-      }
+      const privacy = await db.selectFrom('UserPrivacySettings').select('allow_logged_in_friends_list').where('user_id', '=', targetId).executeTakeFirst();
+      if (privacy?.allow_logged_in_friends_list === 0) return fail(res, 403, 'This user has chosen to keep their friends list private.');
     }
-
-    const friendships = await db.selectFrom('friends')
-      .select(['user_id1', 'user_id2'])
-      .where('status', '=', 'accepted')
-      .where((eb) => eb.or([eb('user_id1', '=', targetId), eb('user_id2', '=', targetId)]))
-      .execute();
-    const friendIds = friendships.map((friendship) => (
-      friendship.user_id1 === targetId ? friendship.user_id2 : friendship.user_id1
-    ));
+    const friendships = await db.selectFrom('friends').select(['user_id1', 'user_id2']).where('status', '=', 'accepted')
+      .where(eb => eb.or([eb('user_id1', '=', targetId), eb('user_id2', '=', targetId)])).execute();
+    const friendIds = friendships.map(f => (f.user_id1 === targetId ? f.user_id2 : f.user_id1));
     if (friendIds.length === 0) return res.json([]);
-
-    const friendUsers = await db.selectFrom('users')
-      .select(['id', 'username', 'profile_image_url'])
-      .where('id', 'in', friendIds)
-      .execute();
+    const friendUsers = await db.selectFrom('users').select(['id', 'username', 'profile_image_url']).where('id', 'in', friendIds).execute();
     return res.json(friendUsers);
   } catch (error) {
     console.error('[FRIENDS] Failed to fetch user friends list:', error);
-    return res.status(500).json({ message: 'Failed to fetch friends list.' });
+    return fail(res, 500, 'Failed to fetch friends list.');
   }
 });
 
-
-// Send a friend request
-router.post('/request', authenticate, async (req, res) => {
-  const { userId: userToRequestId } = req.body;
-  const requesterId = req.user.userId;
-
-  if (requesterId === userToRequestId) {
-    res.status(400).json({ message: "You can't send a friend request to yourself." });
-    return;
-  }
-
+// Where I stand with one person: none | sent | received | friends | blocked (I blocked them). Whether THEY blocked me is not told.
+router.get('/status/:userId', authenticate, async (req, res) => {
+  const me = req.user!.userId;
+  const other = asUserId(req.params.userId);
+  if (!other) return fail(res, 400, 'Invalid user ID.');
   try {
-    // Ensure user_id1 is always the smaller ID to prevent duplicate requests in different orders
-    const [user_id1, user_id2] = [requesterId, userToRequestId].sort((a, b) => a - b);
+    if (other === me) return res.json({ status: 'self' });
+    const blocked = await db.selectFrom('blocked_users').select('id').where('blocker_id', '=', me).where('blocked_id', '=', other).executeTakeFirst();
+    if (blocked) return res.json({ status: 'blocked' });
+    const row = await pairRow(me, other);
+    if (!row) return res.json({ status: 'none' });
+    if (row.status === 'accepted') return res.json({ status: 'friends', requestId: row.id });
+    return res.json({ status: row.user_id1 === me ? 'sent' : 'received', requestId: row.id });
+  } catch (error) {
+    console.error('[FRIENDS] Status failed:', error);
+    fail(res, 500, 'Internal server error');
+  }
+});
 
-    const existingRequest = await db.selectFrom('friends')
-      .where('user_id1', '=', user_id1)
-      .where('user_id2', '=', user_id2)
-      .executeTakeFirst();
-
-    if (existingRequest) {
-      res.status(409).json({ message: 'Friend request already exists or you are already friends.' });
-      return;
+// Send a friend request. If they already asked me, this accepts theirs.
+router.post('/request', authenticate, async (req, res) => {
+  const me = req.user!.userId;
+  const other = asUserId(req.body?.userId);
+  if (!other) return fail(res, 400, 'Invalid user ID.');
+  if (other === me) return fail(res, 400, "You can't send a friend request to yourself.");
+  try {
+    if (await isTalkingBanned(me)) return fail(res, 403, TALKING_BANNED_TEXT);
+    if (!(await userExists(other))) return fail(res, 404, 'That person was not found.');
+    // Blocked either way: the same answer as "not possible", so nobody learns they were blocked.
+    if (await eitherBlocked(me, other)) return fail(res, 403, 'A friend request is not possible with this person.');
+    const row = await pairRow(me, other);
+    if (row?.status === 'accepted') return fail(res, 409, 'You are already friends.');
+    if (row && row.user_id1 === me) return fail(res, 409, 'Friend request already sent.');
+    if (row) {
+      await db.updateTable('friends').set({ status: 'accepted' }).where('id', '=', row.id).execute();
+      push(other, 'friendsChanged', { kind: 'accepted', userId: me });
+      return res.status(200).json({ message: 'You both asked: you are friends now.', status: 'friends' });
     }
-
-    await db.insertInto('friends')
-      .values({
-        user_id1: requesterId,
-        user_id2: userToRequestId,
-        status: 'pending'
-      })
-      .execute();
-    res.status(201).json({ message: 'Friend request sent.' });
+    await db.insertInto('friends').values({ user_id1: me, user_id2: other, status: 'pending' }).execute();
+    push(other, 'friendsChanged', { kind: 'request', userId: me });
+    res.status(201).json({ message: 'Friend request sent.', status: 'sent' });
   } catch (error) {
     console.error('Error sending friend request:', error);
-    res.status(500).json({ message: 'Internal server error' });
+    fail(res, 500, 'Internal server error');
   }
 });
 
-// Accept a friend request
+// Accept a request sent to me.
 router.post('/accept', authenticate, async (req, res) => {
-  const { requestId } = req.body;
-  const userId = req.user.userId;
-
+  const me = req.user!.userId;
+  const requestId = asUserId(req.body?.requestId);
+  if (!requestId) return fail(res, 400, 'Unknown request.');
   try {
-    const result = await db.updateTable('friends')
-      .set({ status: 'accepted' })
-      .where('id', '=', requestId)
-      .where('user_id2', '=', userId) // Only the recipient can accept
-      .where('status', '=', 'pending')
-      .executeTakeFirst();
-
-    if (result.numUpdatedRows > 0) {
-      res.status(200).json({ message: 'Friend request accepted.' });
-    } else {
-      res.status(404).json({ message: 'Request not found or you are not authorized to accept it.' });
-    }
+    const row = await db.selectFrom('friends').select(['user_id1']).where('id', '=', requestId).where('user_id2', '=', me).where('status', '=', 'pending').executeTakeFirst();
+    if (!row) return fail(res, 404, 'Request not found or you are not authorized to accept it.');
+    await db.updateTable('friends').set({ status: 'accepted' }).where('id', '=', requestId).execute();
+    push(row.user_id1, 'friendsChanged', { kind: 'accepted', userId: me });
+    res.status(200).json({ message: 'Friend request accepted.' });
   } catch (error) {
     console.error('Error accepting friend request:', error);
-    res.status(500).json({ message: 'Internal server error' });
+    fail(res, 500, 'Internal server error');
   }
 });
 
-// Reject a friend request
+// Decline a request sent to me, or cancel one I sent. (Not for friendships: that is /remove.)
 router.post('/reject', authenticate, async (req, res) => {
-  const { requestId } = req.body;
-  const userId = req.user.userId;
-
+  const me = req.user!.userId;
+  const requestId = asUserId(req.body?.requestId);
+  if (!requestId) return fail(res, 400, 'Unknown request.');
   try {
-    const request = await db.selectFrom('friends').where('id', '=', requestId).select(['user_id1', 'user_id2']).executeTakeFirst();
-    if (!request || (request.user_id1 !== userId && request.user_id2 !== userId)) {
-        res.status(404).json({ message: 'Request not found or you are not part of it.' });
-        return;
-    }
-
-    const result = await db.deleteFrom('friends')
-      .where('id', '=', requestId)
-      .executeTakeFirst();
-
-    if (result.numDeletedRows > 0) {
-      res.status(200).json({ message: 'Friend request rejected.' });
-    } else {
-      res.status(404).json({ message: 'Request not found.' });
-    }
+    const row = await db.selectFrom('friends').select(['user_id1', 'user_id2', 'status']).where('id', '=', requestId).executeTakeFirst();
+    if (!row || row.status !== 'pending' || (row.user_id1 !== me && row.user_id2 !== me)) return fail(res, 404, 'Request not found or you are not part of it.');
+    await db.deleteFrom('friends').where('id', '=', requestId).execute();
+    push(row.user_id1 === me ? row.user_id2 : row.user_id1, 'friendsChanged', { kind: 'declined', userId: me });
+    res.status(200).json({ message: row.user_id1 === me ? 'Friend request cancelled.' : 'Friend request declined.' });
   } catch (error) {
     console.error('Error rejecting friend request:', error);
-    res.status(500).json({ message: 'Internal server error' });
+    fail(res, 500, 'Internal server error');
   }
 });
 
-// Block a user
-router.post('/block', authenticate, async (req, res) => {
-    const { userId: blockedId } = req.body;
-    const blockerId = req.user.userId;
-
-    try {
-        await db.insertInto('blocked_users')
-            .values({ blocker_id: blockerId, blocked_id: blockedId })
-            .onConflict((oc) => oc.doNothing())
-            .execute();
-        
-        // Also remove any friend connection
-        const [user_id1, user_id2] = [blockerId, blockedId].sort((a, b) => a - b);
-        await db.deleteFrom('friends')
-            .where('user_id1', '=', user_id1)
-            .where('user_id2', '=', user_id2)
-            .execute();
-
-        res.status(200).json({ message: 'User blocked.' });
-    } catch (error) {
-        console.error('Error blocking user:', error);
-        res.status(500).json({ message: 'Internal server error' });
-    }
+// Unfriend. The messages stay in the database but neither can read or send them while not friends.
+router.post('/remove', authenticate, async (req, res) => {
+  const me = req.user!.userId;
+  const other = asUserId(req.body?.userId);
+  if (!other) return fail(res, 400, 'Invalid user ID.');
+  try {
+    const row = await pairRow(me, other);
+    if (!row || row.status !== 'accepted') return fail(res, 404, 'You are not friends.');
+    await db.deleteFrom('friends').where('id', '=', row.id).execute();
+    push(other, 'friendsChanged', { kind: 'removed', userId: me });
+    res.json({ message: 'Removed from your friends.' });
+  } catch (error) {
+    console.error('[FRIENDS] Remove failed:', error);
+    fail(res, 500, 'Internal server error');
+  }
 });
 
-// Report a user
+// ---------- blocks ----------
+router.post('/block', authenticate, async (req, res) => {
+  const me = req.user!.userId;
+  const other = asUserId(req.body?.userId);
+  if (!other || other === me) return fail(res, 400, 'Invalid user ID.');
+  try {
+    if (!(await userExists(other))) return fail(res, 404, 'That person was not found.');
+    await db.insertInto('blocked_users').values({ blocker_id: me, blocked_id: other }).onConflict(oc => oc.doNothing()).execute();
+    // Any friendship or request goes, in either direction (before 13.044 only one direction was removed).
+    const row = await pairRow(me, other);
+    if (row) {
+      await db.deleteFrom('friends').where('id', '=', row.id).execute();
+      push(other, 'friendsChanged', { kind: 'removed', userId: me });
+    }
+    res.status(200).json({ message: 'User blocked.' });
+  } catch (error) {
+    console.error('Error blocking user:', error);
+    fail(res, 500, 'Internal server error');
+  }
+});
+
+router.post('/unblock', authenticate, async (req, res) => {
+  const me = req.user!.userId;
+  const other = asUserId(req.body?.userId);
+  if (!other) return fail(res, 400, 'Invalid user ID.');
+  try {
+    await db.deleteFrom('blocked_users').where('blocker_id', '=', me).where('blocked_id', '=', other).execute();
+    res.json({ message: 'Unblocked.' });
+  } catch (error) {
+    console.error('[FRIENDS] Unblock failed:', error);
+    fail(res, 500, 'Internal server error');
+  }
+});
+
+// People I blocked (only mine; used by the chat to hide their messages).
+router.get('/blocked', authenticate, async (req, res) => {
+  try {
+    const rows = await db.selectFrom('blocked_users').innerJoin('users', 'users.id', 'blocked_users.blocked_id')
+      .where('blocked_users.blocker_id', '=', req.user!.userId).select(['users.id', 'users.username']).execute();
+    res.json(rows);
+  } catch (error) {
+    console.error('[FRIENDS] Blocked list failed:', error);
+    fail(res, 500, 'Internal server error');
+  }
+});
+
+// ---------- direct messages (friends only) ----------
+router.get('/unread', authenticate, async (req, res) => {
+  try {
+    const row = await db.selectFrom('FriendMessages').select(sql<number>`count(*)`.as('n'))
+      .where('receiver_id', '=', req.user!.userId).where('read_at', 'is', null).executeTakeFirst();
+    res.json({ total: Number(row?.n || 0) });
+  } catch (error) {
+    console.error('[FRIENDS] Unread failed:', error);
+    fail(res, 500, 'Internal server error');
+  }
+});
+
+router.get('/messages/:userId', authenticate, async (req, res) => {
+  const me = req.user!.userId;
+  const other = asUserId(req.params.userId);
+  if (!other) return fail(res, 400, 'Invalid user ID.');
+  try {
+    if (!(await areFriends(me, other))) return fail(res, 403, 'You can only read messages with your friends.');
+    const before = asUserId(req.query.before);
+    let query = db.selectFrom('FriendMessages').select(['id', 'sender_id', 'content', 'created_at', 'read_at'])
+      .where(eb => eb.or([
+        eb.and([eb('sender_id', '=', me), eb('receiver_id', '=', other)]),
+        eb.and([eb('sender_id', '=', other), eb('receiver_id', '=', me)]),
+      ]));
+    if (before) query = query.where('id', '<', before);
+    const rows = await query.orderBy('id', 'desc').limit(51).execute();
+    res.json({ messages: rows.slice(0, 50).reverse(), hasMore: rows.length > 50 });
+  } catch (error) {
+    console.error('[FRIENDS] Messages failed:', error);
+    fail(res, 500, 'Internal server error');
+  }
+});
+
+router.post('/messages/:userId', authenticate, async (req, res) => {
+  const me = req.user!.userId;
+  const other = asUserId(req.params.userId);
+  if (!other || other === me) return fail(res, 400, 'Invalid user ID.');
+  const content = cleanText(req.body?.content, DM_MAX_CHARS + 1);
+  if (!content) return fail(res, 400, 'Write a message first.');
+  if (content.length > DM_MAX_CHARS) return fail(res, 400, `Messages can be up to ${DM_MAX_CHARS} characters.`);
+  try {
+    if (await isTalkingBanned(me)) return fail(res, 403, TALKING_BANNED_TEXT);
+    if (!(await areFriends(me, other)) || await eitherBlocked(me, other)) return fail(res, 403, 'You can only message your friends.');
+    if (tooFast(me)) return fail(res, 429, 'Slow down a little: too many messages in one minute.');
+    const row = await db.insertInto('FriendMessages').values({ sender_id: me, receiver_id: other, content })
+      .returning(['id', 'sender_id', 'content', 'created_at', 'read_at']).executeTakeFirstOrThrow();
+    push(other, 'friendMessage', { with: me, message: row });
+    res.status(201).json({ message: row });
+  } catch (error) {
+    console.error('[FRIENDS] Send failed:', error);
+    fail(res, 500, 'Internal server error');
+  }
+});
+
+router.post('/messages/:userId/read', authenticate, async (req, res) => {
+  const me = req.user!.userId;
+  const other = asUserId(req.params.userId);
+  if (!other) return fail(res, 400, 'Invalid user ID.');
+  try {
+    await db.updateTable('FriendMessages').set({ read_at: new Date().toISOString() })
+      .where('receiver_id', '=', me).where('sender_id', '=', other).where('read_at', 'is', null).execute();
+    res.json({ success: true });
+  } catch (error) {
+    console.error('[FRIENDS] Mark read failed:', error);
+    fail(res, 500, 'Internal server error');
+  }
+});
+
+// ---------- reports ----------
+// Body: { reportedId?, reason, context: profile|chat|dm|worldfeed|comment, messageId?, postId?, commentId?, alsoBlock? }
+// A copy of what was reported is kept in `evidence`, so the admin sees it even if it is deleted later.
+// For a chat message the server finds the writer itself (also for "Post Anonymously?" posts by signed-in members);
+// the reporter is never told who wrote an anonymous message.
 router.post('/report', authenticate, async (req, res) => {
-    const { reportedId, reason } = req.body;
-    const reporterId = req.user.userId;
+  const me = req.user!.userId;
+  const reason = cleanText(req.body?.reason, REPORT_REASON_MAX + 1);
+  const context = (REPORT_CONTEXTS as readonly string[]).includes(req.body?.context) ? req.body.context as ReportContext : 'profile';
+  if (!reason) return fail(res, 400, 'Please write why you are reporting.');
+  if (reason.length > REPORT_REASON_MAX) return fail(res, 400, `Please keep the reason under ${REPORT_REASON_MAX} characters.`);
+  try {
+    const today = await db.selectFrom('reports').select(sql<number>`count(*)`.as('n')).where('reporter_id', '=', me)
+      .where('created_at', '>', sql<string>`datetime('now', '-1 day')`).executeTakeFirst();
+    if (Number(today?.n || 0) >= REPORTS_PER_DAY) return fail(res, 429, 'You have sent a lot of reports today. Please try again tomorrow.');
 
-    if (!reportedId || !reason) {
-        res.status(400).json({ message: 'Reported user ID and reason are required.' });
-        return;
+    let reportedId = asUserId(req.body?.reportedId);
+    let evidence: Record<string, unknown> = {};
+    if (context === 'chat') {
+      const messageId = asUserId(req.body?.messageId);
+      const message = messageId ? await db.selectFrom('messages').select(['id', 'user_id', 'content', 'room', 'timestamp', 'is_anonymous', 'anonymous_username'])
+        .where('id', '=', messageId).executeTakeFirst() : undefined;
+      if (!message) return fail(res, 404, 'That chat message was not found (chat rooms are archived at midnight).');
+      reportedId = message.user_id ?? null;
+      evidence = { room: message.room, messageId: message.id, content: message.content, at: message.timestamp, shownAs: message.is_anonymous ? message.anonymous_username : null };
+    } else if (context === 'worldfeed') {
+      const postId = asUserId(req.body?.postId);
+      const post = postId ? await db.selectFrom('SocialMediaPosts').select(['id', 'user_id', 'content', 'created_at']).where('id', '=', postId).executeTakeFirst() : undefined;
+      if (!post) return fail(res, 404, 'That post was not found.');
+      reportedId = post.user_id;
+      evidence = { postId: post.id, content: post.content, at: post.created_at };
+    } else if (context === 'comment') {
+      const commentId = asUserId(req.body?.commentId);
+      const comment = commentId ? await db.selectFrom('SocialMediaPostComments').select(['id', 'post_id', 'user_id', 'content', 'created_at']).where('id', '=', commentId).executeTakeFirst() : undefined;
+      if (!comment) return fail(res, 404, 'That comment was not found.');
+      reportedId = comment.user_id ?? null;
+      evidence = { commentId: comment.id, postId: comment.post_id, content: comment.content, at: comment.created_at };
+    } else if (context === 'dm') {
+      if (!reportedId) return fail(res, 400, 'Who are you reporting?');
+      const rows = await db.selectFrom('FriendMessages').select(['sender_id', 'content', 'created_at'])
+        .where(eb => eb.or([
+          eb.and([eb('sender_id', '=', me), eb('receiver_id', '=', reportedId!)]),
+          eb.and([eb('sender_id', '=', reportedId!), eb('receiver_id', '=', me)]),
+        ])).orderBy('id', 'desc').limit(30).execute();
+      evidence = { messages: rows.reverse().map(r => ({ from: r.sender_id === me ? 'reporter' : 'reported', content: r.content, at: r.created_at })) };
     }
+    if (context === 'profile' && !reportedId) return fail(res, 400, 'Who are you reporting?');
+    if (reportedId === me) return fail(res, 400, "You can't report yourself.");
+    if (reportedId && !(await userExists(reportedId))) return fail(res, 404, 'That person was not found.');
 
-    try {
-        await db.insertInto('reports')
-            .values({ reporter_id: reporterId, reported_id: reportedId, reason })
-            .execute();
-        res.status(201).json({ message: 'User reported successfully.' });
-    } catch (error) {
-        console.error('Error reporting user:', error);
-        res.status(500).json({ message: 'Internal server error' });
+    const inserted = await db.insertInto('reports')
+      .values({ reporter_id: me, reported_id: reportedId, reason, images: null, context, evidence: JSON.stringify(evidence), status: 'open', handled_by: null, handled_at: null })
+      .returning('id').executeTakeFirstOrThrow();
+    if (req.body?.alsoBlock === true && reportedId) {
+      await db.insertInto('blocked_users').values({ blocker_id: me, blocked_id: reportedId }).onConflict(oc => oc.doNothing()).execute();
+      const row = await pairRow(me, reportedId);
+      if (row) await db.deleteFrom('friends').where('id', '=', row.id).execute();
     }
+    res.status(201).json({ message: 'Thank you. Your report was sent to the admin.', id: inserted.id });
+  } catch (error) {
+    console.error('Error reporting user:', error);
+    fail(res, 500, 'Internal server error');
+  }
+});
+
+// ---------- top admin: reports (Admin Hub → Reports) ----------
+// Buttons: Archive (closed, kept) · Delete (a "nothing report": hidden, kept in the database) · Remove what was reported
+// (deletes the chat message / World Feed post / comment) · Talking ban (no chat, DMs, friend requests, World Feed) · Lift ban.
+// Every click is written to CommunityModerationLog.
+const REPORT_STATUSES = ['open', 'archived', 'banned', 'deleted'] as const;
+
+async function requireTopAdmin(req: Request, res: Response): Promise<boolean> {
+  if (await isTopAdmin(req.user?.userId)) return true;
+  fail(res, 403, 'Only the top admin can see reports.');
+  return false;
+}
+
+router.get('/admin/reports', authenticate, async (req, res) => {
+  try {
+    if (!(await requireTopAdmin(req, res))) return;
+    const status = (REPORT_STATUSES as readonly string[]).includes(String(req.query.status)) ? String(req.query.status) : 'open';
+    const rows = await db.selectFrom('reports as r')
+      .leftJoin('users as a', 'a.id', 'r.reporter_id').leftJoin('users as b', 'b.id', 'r.reported_id')
+      .leftJoin('CommunityBans as ban', 'ban.user_id', 'r.reported_id')
+      .select(['r.id', 'r.reason', 'r.context', 'r.evidence', 'r.created_at', 'r.status', 'r.handled_at', 'r.reporter_id', 'r.reported_id',
+        'a.username as reporter', 'b.username as reported', 'ban.id as ban_id'])
+      .where(sql<string>`coalesce(r.status, 'open')`, '=', status).orderBy('r.id', 'desc').limit(100).execute();
+    const counts = await db.selectFrom('reports').select([sql<string>`coalesce(status, 'open')`.as('status'), sql<number>`count(*)`.as('n')])
+      .groupBy(sql`coalesce(status, 'open')`).execute();
+    res.json({
+      reports: rows.map(({ evidence, ban_id, ...row }) => {
+        let parsed: unknown = null;
+        try { parsed = evidence ? JSON.parse(evidence) : null; } catch { parsed = null; }
+        return { ...row, evidence: parsed, banned: !!ban_id };
+      }),
+      counts: Object.fromEntries(counts.map(c => [c.status, Number(c.n)])),
+    });
+  } catch (error) {
+    console.error('[FRIENDS] Admin reports failed:', error);
+    fail(res, 500, 'Failed to load reports');
+  }
+});
+
+const ADMIN_ACTIONS = ['archive', 'delete', 'removeContent', 'ban', 'unban', 'reopen'] as const;
+type AdminAction = typeof ADMIN_ACTIONS[number];
+
+router.post('/admin/reports/:id/action', authenticate, async (req, res) => {
+  try {
+    if (!(await requireTopAdmin(req, res))) return;
+    const adminId = req.user!.userId;
+    const id = asUserId(req.params.id);
+    const action = (ADMIN_ACTIONS as readonly string[]).includes(req.body?.action) ? req.body.action as AdminAction : null;
+    if (!id || !action) return fail(res, 400, 'Unknown report or button.');
+    const report = await db.selectFrom('reports').select(['id', 'reported_id', 'context', 'evidence']).where('id', '=', id).executeTakeFirst();
+    if (!report) return fail(res, 404, 'That report no longer exists.');
+    const target = report.reported_id;
+    let status: string | null = null;
+    let note = '';
+    if (action === 'archive') status = 'archived';
+    if (action === 'delete') status = 'deleted';
+    if (action === 'reopen') status = 'open';
+    if (action === 'ban') {
+      if (!target) return fail(res, 400, 'This report has no account to ban (it was a guest).');
+      if (await isTopAdmin(target)) return fail(res, 400, 'An admin account cannot be banned.');
+      await db.insertInto('CommunityBans').values({ user_id: target, report_id: id, banned_by: adminId }).onConflict(oc => oc.column('user_id').doNothing()).execute();
+      forgetBan(target);
+      status = 'banned';
+    }
+    if (action === 'unban') {
+      if (!target) return fail(res, 400, 'This report has no account.');
+      await db.deleteFrom('CommunityBans').where('user_id', '=', target).execute();
+      forgetBan(target);
+      status = 'archived';
+    }
+    if (action === 'removeContent') {
+      let evidence: Record<string, unknown> = {};
+      try { evidence = JSON.parse(report.evidence || '{}'); } catch { evidence = {}; }
+      const removedId = asUserId(evidence.messageId ?? evidence.postId ?? evidence.commentId);
+      if (report.context === 'chat' && removedId) await db.deleteFrom('messages').where('id', '=', removedId).execute();
+      else if (report.context === 'worldfeed' && removedId) {
+        await db.deleteFrom('SocialMediaPostComments').where('post_id', '=', removedId).execute();
+        await db.deleteFrom('SocialMediaPosts').where('id', '=', removedId).execute();
+      } else if (report.context === 'comment' && asUserId(evidence.commentId)) await db.deleteFrom('SocialMediaPostComments').where('id', '=', asUserId(evidence.commentId)!).execute();
+      else return fail(res, 400, 'Only a chat message, World Feed post or comment can be removed. (The report keeps its copy.)');
+      note = 'removed';
+    }
+    if (status) await db.updateTable('reports').set({ status, handled_by: adminId, handled_at: new Date().toISOString() }).where('id', '=', id).execute();
+    await db.insertInto('CommunityModerationLog').values({ report_id: id, admin_id: adminId, action, target_user_id: target }).execute();
+    res.json({ success: true, status, note });
+  } catch (error) {
+    console.error('[FRIENDS] Admin action failed:', error);
+    fail(res, 500, 'That button failed on our side. Please try again.');
+  }
 });
 
 export default router;

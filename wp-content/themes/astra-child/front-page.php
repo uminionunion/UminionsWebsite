@@ -528,6 +528,11 @@ if(isset($_POST["submit2"])) { // Check if the login form was submitted.
                 align-items: center;
                 justify-content: center;
                 min-height: 0;
+                /* 13.049 (Salem, 2026-12-14): the page is at least 1275px wide (body/header min-width), so on narrower windows
+                   (or 150% display scaling) the big U was centred on the whole 1275px and looked pushed right. Never wider than
+                   the window (minus this box's 28px on each side), so the U stays centred in what the visitor can see.
+                   Undo: delete the max-width line below. */
+                max-width: calc(100vw - 56px);
             }
             #uhub-body-avatar .uhub-body-avatar-image {
                 display: block;

@@ -14,12 +14,17 @@ import { IMAGE_LOAD_PRIORITY } from '@/lib/image-load-queue';
 import { Pencil } from 'lucide-react';
 import ProfilePhotoEditor, { ProfilePhotoSuccessToast } from './features/profile/ProfilePhotoEditor';
 import { PROFILE_PHOTOS_CHANGED_EVENT, type ProfilePhotosChangedDetail } from './lib/profile-photo-events';
+import { trackFunnel } from './lib/site-monitor';
+import BanNotice from './components/BanNotice';
+import { getBanState, PERMABAN_TEXT, refreshBanStatus, showBanNotice, useBanState } from './lib/ban-status';
 
 const MainUhubFeatureV001Layout = () => {
   const [isLoading, setIsLoading] = useState(true);
   const { user, isLoading: isAuthLoading } = useAuth();
   const [authModal, setAuthModal] = useState<{ isOpen: boolean; mode: 'login' | 'signup' }>({ isOpen: false, mode: 'login' });
   const [isProfileModalOpen, setProfileModalOpen] = useState(false);
+  // README 13.045: the sign-up funnel's "opened uHub" step (anonymous; counted once per visit per day by the server).
+  useEffect(() => { if (isProfileModalOpen) trackFunnel('opened uHub'); }, [isProfileModalOpen]);
   const [sharedProfileUser, setSharedProfileUser] = useState<any>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -31,6 +36,21 @@ const MainUhubFeatureV001Layout = () => {
   const [footerLauncher, setFooterLauncher] = useState<HTMLElement | null>(null);
   const [bodyAvatar, setBodyAvatar] = useState<HTMLElement | null>(null);
   const [mobileWorldFeedDraft, setMobileWorldFeedDraft] = useState('');
+  // README 13.047 (Salem): a PermaBanned visitor never gets the uHub. Every way of opening it goes through openHub(); if the
+  // answer arrives after it opened (page load), it closes again and the black-and-orange notice shows instead.
+  const banState = useBanState();
+  useEffect(() => { if (!isAuthLoading) void refreshBanStatus(); }, [user?.id, isAuthLoading]);
+  useEffect(() => {
+    if (!banState.permabanned) return;
+    setProfileModalOpen(false);
+    setAuthModal({ isOpen: false, mode: 'login' });
+    showBanNotice(PERMABAN_TEXT);
+  }, [banState.permabanned]);
+  const openHub = () => {
+    if (getBanState().permabanned) { showBanNotice(PERMABAN_TEXT); return false; }
+    setProfileModalOpen(true);
+    return true;
+  };
 
   useEffect(() => {
     const onPhotosChanged = (event: Event) => {
@@ -71,7 +91,7 @@ useEffect(() => {
       .then(res => res.json())
       .then(userData => {
         setSharedProfileUser(userData);
-        setProfileModalOpen(true);
+        openHub();
         // Remove the query param from URL
         window.history.replaceState({}, document.title, window.location.pathname);
       })
@@ -107,7 +127,7 @@ useEffect(() => {
         if (prev === null || prev <= 1) {
           if(timerRef.current) clearInterval(timerRef.current);
           releaseLauncherFocus();
-          setProfileModalOpen(true);
+          openHub();
           setCountdown(null);
           return null;
         }
@@ -122,7 +142,7 @@ useEffect(() => {
       setCountdown(null);
     }
     releaseLauncherFocus();
-    setProfileModalOpen(true);
+    openHub();
   };
 
   useEffect(() => {
@@ -136,6 +156,7 @@ useEffect(() => {
   }, []);
 
   const handleOpenAuthModal = (mode: 'login' | 'signup') => {
+    if (getBanState().permabanned) { showBanNotice(PERMABAN_TEXT); return; }
     setAuthModal({ isOpen: true, mode });
   };
 
@@ -145,7 +166,7 @@ useEffect(() => {
     } else {
       // Show own user profile (not my profile modal)
       setSharedProfileUser(user);
-      setProfileModalOpen(true);
+      openHub();
     }
   };
 
@@ -237,6 +258,8 @@ useEffect(() => {
           )}
         </div>
       )}
+
+      <BanNotice />
 
       {zoomedBadge && (
         <BadgeZoomToast

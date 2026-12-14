@@ -1,0 +1,206 @@
+// How the 10,000 Customizable-Buttons LOOK, and the scrolling panel that shows one page of 16 at a time (13.041, moved out of
+// MainUhubFeatureV001ForMyProfileModal.tsx; README section 3).
+//  - CustomButtonGrid: draws one page (icons, colours, titles, which buttons are switched off). Clicks go to `onActivate`,
+//    which is the hub's activateCustomButton -> ./custom-button-actions.ts.
+//  - useCustomButtonPager + CustomButtonPagesPanel: the scroll box. Quest 46 (2026-12-12): while scrolling, only the 16-button
+//    grid redraws (a tiny store, CustomButtonGridHost); the hub learns the page 200 ms after scrolling stops.
+import React, { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { Users, Code, Settings, Heart, TreePalm, Skull, ShipWheel, Ship, Star, BookOpen, KeyRound, Wrench, Projector, Image as ImageIcon, SkipForward, SkipBack } from 'lucide-react';
+import { Button } from '../../components/ui/button';
+import { CUSTOM_BUTTON_PAGE_COUNT, customButtonSlots, isNextPageButton, isPreviousPageButton, type CustomButtonSlot } from './custom-button-pages';
+import type { FeatureIcons } from './custom-button-actions';
+
+// ---------- the page store (Quest 46) ----------
+type CustomButtonPageStore = { get: () => number; set: (page: number) => void; subscribe: (listener: () => void) => () => void };
+function createCustomButtonPageStore(initial: number): CustomButtonPageStore {
+  let page = initial;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => page,
+    set: (next: number) => { if (next === page) return; page = next; listeners.forEach(listener => listener()); },
+    subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  };
+}
+
+const CustomButtonGridHost = ({ store, renderRef }: { store: CustomButtonPageStore; renderRef: React.MutableRefObject<(page: number) => React.ReactNode> }) => {
+  const page = useSyncExternalStore(store.subscribe, store.get, store.get);
+  return <>{renderRef.current(page)}</>;
+};
+
+// ---------- the scroll box ----------
+export function useCustomButtonPager({ page, setPage, isMobile, mobileSection }: { page: number; setPage: (page: number) => void; isMobile: boolean; mobileSection: string }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollDrivenRef = useRef(false);
+  const store = useMemo(() => createCustomButtonPageStore(1), []);
+  const commitRef = useRef<number | null>(null);
+  const renderRef = useRef<(page: number) => React.ReactNode>(() => null);
+  const pageHeight = isMobile ? 320 : 140;
+
+  useEffect(() => { store.set(page); }, [page, store]);
+  useEffect(() => () => { if (commitRef.current) window.clearTimeout(commitRef.current); }, []);
+  useEffect(() => {
+    if (isMobile && scrollDrivenRef.current) {
+      scrollDrivenRef.current = false;
+      return;
+    }
+    scrollRef.current?.scrollTo({ top: (page - 1) * pageHeight, behavior: isMobile ? 'auto' : 'smooth' });
+  }, [page, pageHeight, isMobile, mobileSection]);
+
+  const onScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const scrollPage = Math.max(1, Math.min(CUSTOM_BUTTON_PAGE_COUNT, Math.round(event.currentTarget.scrollTop / pageHeight) + 1));
+    store.set(scrollPage);
+    if (commitRef.current) window.clearTimeout(commitRef.current);
+    commitRef.current = window.setTimeout(() => {
+      commitRef.current = null;
+      if (isMobile && scrollPage !== page) scrollDrivenRef.current = true;
+      setPage(scrollPage);
+    }, 200);
+  };
+  return { scrollRef, store, renderRef, pageHeight, onScroll, isMobile };
+}
+
+export const CustomButtonPagesPanel = ({ pager }: { pager: ReturnType<typeof useCustomButtonPager> }) => (
+  <div
+    ref={pager.scrollRef}
+    onScroll={pager.onScroll}
+    className="w-fit overflow-y-auto overflow-x-hidden"
+    style={{
+      maxHeight: `${pager.pageHeight}px`,
+      scrollSnapType: pager.isMobile ? 'none' : 'y mandatory',
+      scrollbarColor: '#6b7280 transparent',
+      scrollbarWidth: 'auto',
+    }}
+    aria-label="Custom button pages"
+  >
+    <div style={{ height: `${pager.pageHeight * CUSTOM_BUTTON_PAGE_COUNT}px`, position: 'relative' }}>
+      <CustomButtonGridHost store={pager.store} renderRef={pager.renderRef} />
+    </div>
+  </div>
+);
+
+// ---------- one page of 16 buttons ----------
+// The About Us (9998) and Terms (9999) button picture.
+export const GroupIcon = ({ withChat = false }: { withChat?: boolean }) => (
+  <svg viewBox="0 0 32 32" className="h-5 w-6" fill="currentColor" aria-hidden="true">
+    {withChat && <path d="M9 1h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-6l-4 3v-3H9a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" />}
+    <circle cx="16" cy={withChat ? 16 : 10} r="3.6" />
+    <circle cx="7" cy={withChat ? 18 : 12} r="3" />
+    <circle cx="25" cy={withChat ? 18 : 12} r="3" />
+    <path d={withChat ? 'M9.5 30v-6a6.5 6.5 0 0 1 13 0v6z' : 'M9.5 28v-6a6.5 6.5 0 0 1 13 0v6z'} />
+    <path d={withChat ? 'M1 30v-4.5a4.5 4.5 0 0 1 7-3.7A8 8 0 0 0 7.500 30z' : 'M1 28v-4.500a4.500 4.500 0 0 1 7-3.700A8 8 0 0 0 7.500 28z'} />
+    <path d={withChat ? 'M31 30v-4.500a4.500 4.500 0 0 0-7-3.700A8 8 0 0 1 24.500 30z' : 'M31 28v-4.500a4.500 4.500 0 0 0-7-3.700A8 8 0 0 1 24.500 28z'} />
+  </svg>
+);
+
+export interface CustomButtonGridProps {
+  page: number;
+  user: { id: number; is_high_high_high_admin?: number } | null | undefined;
+  hasFriendRequests: boolean;
+  isButton18Active: boolean;
+  areFeatureIconsActive: FeatureIcons;
+  areProfileSurfacesOpaque: boolean;
+  aboutEnabled: boolean;
+  termsEnabled: boolean;
+  onTopLeft: (kind: 'friends' | 'settings') => void;
+  onActivate: (slot: number | string) => void;
+}
+
+const buttonClass = 'flex flex-col items-center justify-center h-8 w-12 gap-0 text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white';
+const plainStyle = { color: '#ffffff', backgroundColor: 'transparent' };
+
+function buttonTitle(page: number, slot: number | string) {
+  if (isPreviousPageButton(slot)) return 'Previous button page';
+  if (isNextPageButton(slot)) return 'Next button page';
+  if (page === 1 && slot === 8) return 'Toggle transparency';
+  return `Custom ${slot}`;
+}
+
+function buttonFace(page: number, slot: number | string, p: CustomButtonGridProps): React.ReactNode {
+  const icons = p.areFeatureIconsActive;
+  if (slot === 18) return p.isButton18Active ? '𓆗' : '𓆙';
+  if (page === 1) {
+    switch (slot) {
+      case 3: return <Heart fill={icons.heart ? 'currentColor' : 'none'} />;
+      case 4: return icons.palm ? <Skull /> : <TreePalm />;
+      case 5: return icons.lion ? '𓃮' : '𓃭';
+      case 6: return <ShipWheel />;
+      case 7: return icons.steeringWheel ? <Ship /> : <ShipWheel />;
+      case 8: return <Star fill={p.areProfileSurfacesOpaque ? 'none' : 'currentColor'} />;
+      case 9: return <BookOpen />;
+      case 10: return '🐃';
+      case 11: return '🦬';
+      case 12: return '🦣';
+      case 13: return <KeyRound />;
+      case 14: return <Wrench />;
+      case 15: return icons.movie ? <ImageIcon /> : <Projector />;
+    }
+  }
+  if (isPreviousPageButton(slot)) return <SkipBack />;
+  if (isNextPageButton(slot)) return <SkipForward />;
+  if (page === 715 && slot === 9998) return <GroupIcon />;
+  if (page === 715 && slot === 9999) return <GroupIcon withChat />;
+  if (page === 715 && slot === 10000) return '🐾';
+  return slot;
+}
+
+function isSwitchedOff(page: number, slot: number | string, p: CustomButtonGridProps) {
+  const { user } = p;
+  return (page === 715 && ((slot === 9998 && !p.aboutEnabled) || (slot === 9999 && !p.termsEnabled)) && user?.is_high_high_high_admin !== 1)
+    || (typeof slot === 'number' && slot >= 10001 && slot <= 10012 && !(page === 715 && slot === 10011 && (user?.id === 1 || user?.id === 2)))
+    || (page === 1 && ((slot === 4 && user?.id !== 1) || slot === 6));
+}
+
+export const CustomButtonGrid = (p: CustomButtonGridProps) => {
+  const { page, user, areFeatureIconsActive: icons } = p;
+  const slots: CustomButtonSlot[] = customButtonSlots(page);
+  return (
+    <div className="grid grid-cols-4 gap-1 w-fit" style={{ position: 'sticky', top: 0, scrollSnapAlign: 'start' }}>
+      {page === 1 && <>
+        <Button variant="outline" size="sm" className={buttonClass} style={plainStyle} onClick={() => p.onTopLeft('friends')} title="Friends" disabled={!user}>
+          {p.hasFriendRequests && <div className="absolute top-0 right-0 w-2 h-2 bg-orange-500 rounded-full" />}
+          <Users className="h-5 w-5" />
+          <span>Friends</span>
+        </Button>
+        <a href="https://github.com/uminionunion/UminionsWebsite/discussions/13" target="_blank" rel="noopener noreferrer" className="w-12 h-8">
+          <Button variant="outline" size="sm" className={buttonClass} style={plainStyle} title="Code">
+            <Code className="h-5 w-5" />
+            <span>Code</span>
+          </Button>
+        </a>
+      </>}
+      {slots.map(slot => (
+        slot === null ? (
+          <span key={`empty-custom-button-${page}`} className="h-8 w-12" />
+        ) : page === 1 && slot === 7 ? (
+          <Button key="settings" variant="outline" size="sm" className={buttonClass} style={plainStyle} onClick={() => p.onTopLeft('settings')} title="Settings" aria-label="Settings" disabled={!user}>
+            <Settings className="h-5 w-5" />
+          </Button>
+        ) : (
+          <Button
+            key={slot}
+            variant="outline"
+            size="sm"
+            className={`flex flex-col items-center justify-center h-8 w-12 gap-0 text-xs text-white border-gray-700 hover:bg-gray-700 hover:text-white ${page === 1 && [6, 15].includes(slot as number) ? 'opacity-50 cursor-not-allowed' : ''} ${page === 1 && slot === 4 && user?.id !== 1 ? 'opacity-50 cursor-not-allowed' : ''} ${typeof slot === 'number' && slot >= 10001 && slot <= 10012 ? 'text-[0.65rem] text-gray-500 opacity-50 cursor-not-allowed hover:bg-transparent' : ''}`}
+            style={{
+              color: '#ffffff',
+              backgroundColor: slot === 18 && p.isButton18Active ? '#22c55e'
+                : page === 1 && slot === 3 && icons.heart ? '#dc2626'
+                : page === 1 && slot === 4 && icons.palm ? '#facc15'
+                : page === 1 && slot === 5 ? '#2563eb'
+                : 'transparent',
+              borderColor: slot === 18 ? (p.isButton18Active ? '#22c55e' : '#374151') : undefined,
+              boxShadow: slot === 18 && p.isButton18Active ? '0 0 0 2px rgba(34, 197, 94, 0.45)' : 'none',
+            }}
+            onClick={() => p.onActivate(slot)}
+            disabled={isSwitchedOff(page, slot, p)}
+            title={buttonTitle(page, slot)}
+          >
+            <span className={page === 1 && [3, 4, 5, 6, 7, 8, 15, 16].includes(slot as number) ? 'text-[1.5625rem] leading-none' : 'text-xl leading-none'}>
+              {buttonFace(page, slot, p)}
+            </span>
+          </Button>
+        )
+      ))}
+    </div>
+  );
+};

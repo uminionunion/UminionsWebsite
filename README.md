@@ -35,6 +35,8 @@ This is the single maintained project guide. [README-ARCHIVE.md](README-ARCHIVE.
 - [15. VPS architecture (by Salem)](#15-vps-architecture-by-salem)
 - [16. Preview vs production: how they are kept apart](#16-preview-vs-production-how-they-are-kept-apart)
 - [17. UmiMatch#22: how it works](#17-umimatch22-how-it-works)
+  - [17.1 UmiMatch reactions and emojis: how to add more (grow this list)](#171-umimatch-reactions-and-emojis-how-to-add-more-grow-this-list)
+- [19. Bringing production logs into development, and reviewing them](#19-bringing-production-logs-into-development-and-reviewing-them)
 - [Outdated archive](README-ARCHIVE.md)
 - [Quests to Tackle on Before 3rd Birthday](Quests-To-Tackle-On-Before-3rd-Birthday.md) (prioritized to-do list, not a guide)
 
@@ -80,28 +82,62 @@ Important: similarly named `MainHubUpgradeV001...` and `MainUhubFeatureV001...` 
 ## 3. The 10,000 buttons: where and how to modify them
 
 The numbered button area is a hard-coded page/slot map, not 10,000 separate React files and not a SQL-generated menu.
+**Since 13.041 the buttons have their own folder,** [includes/uhub/src/features/custom-buttons/](includes/uhub/src/features/custom-buttons/) (Salem: so they can
+be looked after on their own). Before that they lived inside the hub file; that version is in git (commit e7e7415b).
 
-1. Open [MainUhubFeatureV001ForMyProfileModal.tsx](includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx).
-2. Find `hardCodedCustomButtonPages`: the page-to-slot lookup starts here and spreads `additionalHardCodedCustomButtonPages`.
-3. Open [additional-hard-coded-custom-button-pages.ts](includes/uhub/src/features/profile/additional-hard-coded-custom-button-pages.ts) for the extended lookup (starting at page 73).
-4. Find `customizableButtonPage` and `setCustomizableButtonPage`: they track the selected page.
-5. Follow the renderer's `buttonNumber` branches for labels, icons, styling and click behavior. A number's presence in the lookup does not necessarily mean it already has a dedicated feature.
+| File | What it holds |
+|---|---|
+| [custom-button-pages.ts](includes/uhub/src/features/custom-buttons/custom-button-pages.ts) | **Where** each button sits: pages 1–72 (`customButtonSlots(page)`), the page count (715), `pageOfButton(number)`. |
+| [additional-hard-coded-custom-button-pages.ts](includes/uhub/src/features/custom-buttons/additional-hard-coded-custom-button-pages.ts) | Pages 73–715. |
+| [custom-button-actions.ts](includes/uhub/src/features/custom-buttons/custom-button-actions.ts) | **What** a button does when clicked (`runCustomButton`): one branch per button, each commented. |
+| [CustomButtonGrid.tsx](includes/uhub/src/features/custom-buttons/CustomButtonGrid.tsx) | **How** a page looks (icons, colours, titles, switched-off buttons) and the scroll box (Quest 46: only the grid redraws while scrolling). |
 
-Lookup values are ordered arrays: numbers identify buttons; string values such as `CustomButtonsPage073sNextPageButton` identify page navigation; `null` represents an empty slot. Preserve slot order and navigation tokens. The current navigation clamps pages to 1 through 715; changing the range requires updating the lookup and navigation limits together.
+How they connect: the hub file ([MainUhubFeatureV001ForMyProfileModal.tsx](includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx))
+keeps the page number (`customizableButtonPage`) and the things buttons may change (which centre view shows, the stores window, Snake, About/Terms…).
+Its `activateCustomButton(number, page)` hands those to `runCustomButton`. **Every click goes through it:** the grid, the cover and bottom banners and
+adverts (`activateBannerButton`, which finds the page with `pageOfButton`), so a button behaves the same wherever it's opened from.
 
-The renderer handles previous/next string suffixes before feature-specific actions. Some actions are additionally gated by page number, so do not attach a new global number branch without checking that distinction.
+Lookup values are ordered arrays of 16 slots (4×4, left to right, top to bottom): numbers identify buttons; text such as `CustomButtonsPage073sNextPageButton`
+is a page arrow (only the `sPreviousPageButton` / `sNextPageButton` ending matters); `null` is an empty slot. Page 1 shows Friends and Code first, so its
+list has 14 entries. Pages are clamped to 1–715; changing the range means updating the lookup and `CUSTOM_BUTTON_PAGE_COUNT` together.
 
-Public examples on page 715: button 9998 opens About Us, 9999 opens Terms of Use & Service, and 10000 opens the main Uminion website. The informational modal implementation is in the main hub file.
+Many numbers are only meant for one page (the actions check the page too), so don't attach a new global number branch without checking that.
+
+Public examples on page 715: button 9998 opens About Us, 9999 opens Terms of Use & Service (both [features/hub/SitePageModal.tsx](includes/uhub/src/features/hub/SitePageModal.tsx)),
+and 10000 opens the main Uminion website.
 
 For a button change:
-- Locate its page and slot, then its renderer/click branches.
-- Update display and action together; preserve unrelated buttons and page controls.
-- If it opens a feature, follow the selected-view state through to that feature's rendering branch.
-- For persistence, add or reuse a backend route and database contract rather than storing records in the button lookup.
-- Check desktop/mobile layouts, pagination, keyboard access, and visitor/logged-in behavior.
-- Rebuild uHub and update this section if the navigation architecture changes.
+- Find its page and slot in custom-button-pages.ts, its action in custom-button-actions.ts and its look in CustomButtonGrid.tsx; change action and look together.
+- If it opens a feature, follow the centre view (`broadcastView`) into [features/hub/BroadcastView.tsx](includes/uhub/src/features/hub/BroadcastView.tsx).
+- For saved data, add or reuse a backend route and database table rather than storing records in the button lookup.
+- Check desktop/mobile, paging, keyboard access, and visitor/logged-in behaviour; run `banner-actions` and `mobile-dashboard` tests in `uhub-api`.
+- Rebuild uHub and update this section if the structure changes.
 
 ## 4. Feature-to-file map
+
+### How the hub file is split (13.041)
+
+The hub window starts in [MainUhubFeatureV001ForMyProfileModal.tsx](includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx) (~2,300 lines:
+the hub's state, stores/products loading, Main Cart, the desktop and mobile layouts). Pieces that can be looked after on their own live in their own files
+(Salem, 13.041); the hub file imports them. "Loads when opened" = a separate chunk in `dist/chunks/`, fetched the first time it is used.
+
+| File | What it is | How it connects |
+|---|---|---|
+| [features/custom-buttons/](includes/uhub/src/features/custom-buttons/) | The 10,000 Customizable-Buttons | Section 3. |
+| [features/hub/BroadcastView.tsx](includes/uhub/src/features/hub/BroadcastView.tsx) | The centre: UnionNews#14 front page (MemeBox, UnionNews carousel, World Feed), UnionRadio#15, Find-a-Pantry#13, UmiMatch#22, Million-Pixel#23, Beta Button | The hub passes `broadcastView` and its setters; Pantry, UmiMatch and Million-Pixel load when opened. Also holds `FrontPageSocial` (World Feed + post box). |
+| [features/hub/carousels.tsx](includes/uhub/src/features/hub/carousels.tsx) | Top-left (`left-top`), bottom-left (`left`), UnionSAM#20 right (`right`), cover, centre anchor, bottom banner | Lists from `/api/carousels/<slot>/items`, fetched once per page view and shared; banner clicks call the hub's `activateBannerButton`. Admins edit them in [AdminHub.tsx](includes/uhub/src/features/profile/AdminHub.tsx). |
+| [features/hub/site-pages.tsx](includes/uhub/src/features/hub/site-pages.tsx) + [SitePageModal.tsx](includes/uhub/src/features/hub/SitePageModal.tsx) | About Us, Terms of Use & Service, the Welcome sentence | Text from `/api/site-pages/<key>`; the window loads when opened. |
+| [features/hub/HomeModal.tsx](includes/uhub/src/features/hub/HomeModal.tsx) | The Profile "Home" window | Loads the first time it opens, then stays (a half-written post isn't lost). |
+| [features/hub/UnionPoliticCandidates.tsx](includes/uhub/src/features/hub/UnionPoliticCandidates.tsx) | UnionPolitic candidate cards | Data from the Pantry API (`/pantry-api/api/candidates`). |
+| [features/hub/social-links.tsx](includes/uhub/src/features/hub/social-links.tsx) | The footer social-link rows | Plain lists; the hub pages through them. |
+| [features/hub/hub-buttons.tsx](includes/uhub/src/features/hub/hub-buttons.tsx) | Logged In / Log Out?, site mute, Admin Hub buttons | Used by the hub and BroadcastView. |
+| [features/unionradio/UnionRadioPlayer.tsx](includes/uhub/src/features/unionradio/UnionRadioPlayer.tsx) | UnionRadio#15 player (paused) | Moved unchanged; its upgrade is Quest 48. |
+| [features/umimatch/](includes/uhub/src/features/umimatch/) | UmiMatch#22 | Section 17. |
+| [hooks/useMobileViewport.ts](includes/uhub/src/hooks/useMobileViewport.ts) | "Is this a phone-sized screen?" (767px) | Shared by the hub and BroadcastView. |
+
+Still inside the hub file on purpose: the stores and Main Cart (they move out during the WooCommerce quests, Quest 16) and the unused `ProductBox`
+(the WooCommerce quests decide about it). Tests that check the hub's code read all these files through
+[uhub-api/tests/hub-source.mjs](uhub-api/tests/hub-source.mjs).
 
 ### Approved mobile dashboard: branchExpansion001
 
@@ -189,7 +225,7 @@ Validation for the 183-page upgrade: API TypeScript build, frontend builds and p
 
 Both Node services resolve `DATA_DIRECTORY`, falling back to a local `data` directory. The pantry service and the main uHub account service each use their own `database.sqlite`. In Compose, `uhub_data` and `pantry_data` mount separately at `/app/data`. The uHub service additionally keeps two independent SQLite files:
 
-- `memebox.sqlite`: all MemeBox posts, media records, comments, votes and favorites. [meme-db.ts](uhub-api/server/meme-db.ts) migrates all `MemeImplementation001*` tables out of the main database, preserving IDs, relationships, indexes and sequences. The migration is transactional and marked complete so deleted content is not resurrected on restart. Account identities stay in the main database; MemeBox reads live account data for attribution. [social-posts.ts](uhub-api/server/social-posts.ts) also reads MemeBox feed/favorite data through the dedicated connection.
+- `memebox.sqlite`: all MemeBox posts, media records, comments, votes and favorites. [meme-db.ts](uhub-api/server/meme-db.ts) migrates all `MemeImplementation001*` tables out of the main database, preserving IDs, relationships, indexes and sequences. The migration is transactional and marked complete so deleted content is not resurrected on restart. Account identities stay in the main database; MemeBox reads live account data for attribution. (13.045: old volumes still had MemeBox tables pointing at a stale `users` copy inside memebox.sqlite, which broke posting for newer members; `dropStaleUserReferences()` removes that link once, after a backup.) [social-posts.ts](uhub-api/server/social-posts.ts) also reads MemeBox feed/favorite data through the dedicated connection.
 - `usersAddedProfileAndCoverImages.sqlite`: photo-library records, captions, original upload purpose, current profile/cover selections and migration bookkeeping, owned by [user-photos-db.ts](uhub-api/server/user-photos-db.ts). Existing nondefault user image URLs and historical files matching the old `profile-USERID-TIMESTAMP` naming convention are imported once. Defaults are excluded. Deleted entries remain deleted on restart. Legacy history is preserved even if it already exceeds the new 100-photo cap; no new uploads are allowed until there is room.
 
 Image/video bytes are stored as files, not enormous SQL blobs: new MemeBox media uses `uploads/memes`; new profile/cover/library media uses `uploads/user-photos`. **Out of date (13.016, 2026-12-12: the base64 pictures were moved into files):** ~~Legacy MemeBox base64 records remain readable in the separate MemeBox database.~~ Legacy profile files remain readable at their original URLs. The main `users.profile_image_url` and `users.cover_photo_url` fields retain only compatibility URL references so existing account, chat and store displays continue to work; library records, captions and selection ownership live in the photo database. Selection/reference updates share one attached-database transaction.
@@ -297,7 +333,7 @@ Follow-up verification: 22 targeted product/mobile tests passed. A real Edge fix
 
 **Mountain stores window close button:** the top-right X uses `.uhub-store-browser-close`, a black background with a white X, so theme button styles can't recolor it.
 
-The upload button beside "Got Memes? Share Memes:" opens the main MemeBox uploader. It accepts MP4, GIF, JPG, JPEG and PNG, with **1-10 entries per post and at most 50 GiB (50 x 1024 cubed bytes) per file**. Selection errors reject the selection rather than silently dropping extra files. MP4 previews use video elements; image previews use images. Browser object URLs avoid reading complete files into base64 strings, and are revoked on removal, completion or unmount.
+The upload button beside "Got Memes? Share Memes:" opens the main MemeBox uploader. ~~It accepts MP4, GIF, JPG, JPEG and PNG, with **1-10 entries per post and at most 50 GiB (50 x 1024 cubed bytes) per file**.~~ *(out of date: 13.045)* It accepts MP4, **MOV** (stored as MP4), GIF, JPG, JPEG and PNG, with **1-10 entries per post (no limit for user 3, `memeFileLimit()` in meme-upload.ts) and at most 50 GiB (50 x 1024 cubed bytes) per file**. The feed shows WebP copies; the original opens on click. (13.046: when user 3 sends more than 20 files they are stored first, then posted 20 at a time as "." posts, 5 minutes apart, from `MemeBoxPostQueue`.) Selection errors reject the selection rather than silently dropping extra files. MP4 previews use video elements; image previews use images. Browser object URLs avoid reading complete files into base64 strings, and are revoked on removal, completion or unmount.
 
 [TheMemeBoxImplementation001.jsx](includes/uhub/src/features/profile/TheMemeBoxImplementation001.jsx) sends multipart `media` files, `title` and `description` to authenticated `POST /api/memes/posts`. [meme-upload.ts](uhub-api/server/meme-upload.ts) uses Busboy and backpressure-aware stream pipelines into request-specific temporary disk storage, not the general memory-buffered upload parser. [memes.ts](uhub-api/server/memes.ts) repeats count, extension and byte-size validation, sanitizes the media, moves it to `DATA_DIRECTORY/uploads/memes`, and saves URLs and post metadata together in the dedicated MemeBox database. New posts no longer put large base64 media into SQLite; existing base64 posts still display. Failed saves roll back metadata and remove newly moved files. Temporary request directories are cleaned after success, rejection or disconnect. Owner deletion and the existing downvote auto-delete also remove newly file-backed media. Public `/api/uploads/memes/...` delivery supports video range requests through Express static serving. Back up both SQL and uploaded files.
 
@@ -331,7 +367,7 @@ The owner's **+** uploads JPG/JPEG/PNG files only, up to **25 GiB per file**, wi
 
 [media-sanitizer.ts](uhub-api/server/media-sanitizer.ts) verifies file contents, not just extensions. JPG/PNG/GIF are decoded and re-encoded through Sharp, stripping copied metadata and honoring EXIF display orientation without resizing or changing proportions; GIF animation is preserved. Sharp's protective pixel limit remains enabled, so pathological/decompression-bomb images can be rejected even below the byte limit. Sanitization is not byte-for-byte preservation, antivirus scanning, or a promise that every possible codec/file is supported.
 
-MP4 inputs must have an MP4 container header; FFmpeg remuxes the video/audio tracks into a clean MP4, removing global metadata, chapters and nonmedia streams. It uses file-only input protocols and argument arrays, not shell interpolation, and does not transcode codecs. Production [uhub-api/Dockerfile](uhub-api/Dockerfile) installs FFmpeg; rebuild the API image, not only the frontend. Native/noncontainer runs need `ffmpeg` on PATH or `FFMPEG_PATH` set to its executable. The development test dependency provides a local executable for real media regression tests. MemeBox comment-image data URLs are also validated and sanitized. Existing stored historical media is preserved by migration rather than silently rewritten.
+MP4 (and, since 13.045, MOV, saved as `.mp4`; HEVC gets the `hvc1` tag) inputs must have an MP4/QuickTime container header; FFmpeg remuxes the video/audio tracks into a clean MP4, removing global metadata, chapters and nonmedia streams. It uses file-only input protocols and argument arrays, not shell interpolation, and does not transcode codecs. Production [uhub-api/Dockerfile](uhub-api/Dockerfile) installs FFmpeg; rebuild the API image, not only the frontend. Native/noncontainer runs need `ffmpeg` on PATH or `FFMPEG_PATH` set to its executable. The development test dependency provides a local executable for real media regression tests. MemeBox comment-image data URLs are also validated and sanitized. Existing stored historical media is preserved by migration rather than silently rewritten.
 
 [input-validation.ts](uhub-api/server/input-validation.ts) rejects malformed text-field types, prototype-shaped keys, excessive nesting and unsupported control characters at HTTP entry; Socket.IO input is checked too, and streamed upload fields are validated after parsing. Plain captions/posts/messages remain text and are escaped by React when rendered. SQL-like apostrophes and punctuation are not stripped: query **values are parameterized** through Kysely or bound SQLite statements, including the new caption/ownership queries. Rich site-page HTML uses a parser-based tag/attribute/style/URL allowlist rather than regex-only removal. This is defense in depth, not a guarantee against every future vulnerability or an instruction to concatenate user values into SQL.
 
@@ -1440,6 +1476,140 @@ uhub-api/server/db-types.ts uhub-api/scripts/init-data.cjs includes/uhub/src/fea
 includes/uhub/src/features/profile/UmiMatchLocationMap.tsx`, delete `includes/uhub/src/features/umimatch/`, `uhub-api/server/umimatch-rules.ts` and
 `uhub-api/tests/umimatch.test.mjs`, then rebuild `includes/uhub` and redeploy. The added columns and tables can stay (nothing else reads them).
 
+### 13.041 (2026-12-13): Hub file split; UmiMatch round 2; quest notes (Salem's items A–K)
+
+**Hub split (Salem: "move them into their own place"):** the hub file went from 4,241 to ~2,300 lines. New folders `features/custom-buttons/`
+(the 10,000 buttons: where, what, how they look; `additional-hard-coded-custom-button-pages.ts` moved there with `git mv`), `features/hub/`
+(BroadcastView, carousels, site pages, Home window, candidates, social links, hub buttons), `features/unionradio/` and `hooks/useMobileViewport.ts`.
+Code was moved as is; the button actions are the old `activateCustomButton` branches in `runCustomButton`. The Home window and the About/Terms window
+now load when opened. Map: section 3 and section 4 "How the hub file is split". Tests that read the hub's code use `uhub-api/tests/hub-source.mjs`.
+
+**Carousels lighter for crowds:** each carousel list (UnionNews#14, top-left, bottom-left, UnionSAM#20, cover, banner) is fetched once per page view and
+shared (it was fetched by every carousel that showed it). The server keeps the lists in memory and sends `Cache-Control: public, max-age=60,
+stale-while-revalidate=300`; any admin change empties that memory, and the Admin Hub always reads fresh (`cache: 'no-store'`). After an admin
+saves, other visitors see it within about a minute.
+
+**UmiMatch round 2 (section 17):** people who never signed up are deleted at every start (preview start removed 2 such rows); one-step Undo;
+Supah-Interested (swipe up); swipe-only "It's a Match!" screen; full profile view; no read receipts; notifications asked after sign-up;
+user-1-only Reports with archive / delete / removeUser / PermaBan, a moderation log and weekly packing; bans checked on every UmiMatch request.
+New files: `UmiMatchProfileView.tsx`, `umimatch-notify.ts`, `uhub-api/server/client-address.ts`. `POST /reports/:id/reviewed` was replaced by
+`POST /reports/:id/action`.
+
+**Quests file:** Quest 16 (stores, Main Cart, ProductBox move with WooCommerce), Quests 28 + 29 moved after Quest 60 with Salem's login-lockout rules
+(not built yet), Quest 20 (backups in Docker containers, new images need Salem's OK), Quest 62 notes, Quest 63 (UmiMatch never tracks location;
+there is no privacy button among the 10,000: 9999 is Terms of Use & Service, 9998 About Us), new Quests 64 (hand-written CSS audit) and 65
+(notifications with the site closed).
+
+**Verified (local preview):** uHub type check 24 errors (was 26; the rest are older), API type check unchanged; tests umimatch 10/10,
+banner-actions 14/14, mobile-dashboard 14/14, broadcast-carousel 8/8, product-images 4/4, meme-media 5/5, deploy-vps 10/10; a 25-step API run
+through every new UmiMatch rule; phone-size and desktop browser runs (cards, profile, match swipes, chat, the 10,000 buttons pages 1, 2 and 715,
+carousels without duplicate requests, Home window). Twenty throwaway accounts `UmiTester01`–`UmiTester20` were made **in the local preview only**
+(details given to Salem directly, not written here); restoring the preview from its backup removes them.
+
+**Known, not changed:** re-opening the collapsed MemeBox side in BroadcastView calls `renderTheMemeBox(broadcasts[...])` with an undefined
+`broadcasts` (older than this change).
+
+**To undo:** `git checkout <commit before 13.041> -- includes/uhub/src uhub-api/server uhub-api/scripts/init-data.cjs uhub-api/tests`, delete the
+new folders `features/hub`, `features/custom-buttons`, `features/unionradio`, the new UmiMatch/hook/server files and `tests/hub-source.mjs`, then rebuild
+both `dist/` folders. The new columns and tables can stay (nothing else reads them). The start-up cleanup of never-signed-up rows can't be undone
+(those rows held nothing a member chose to keep).
+
+### 13.043 (2026-12-13): UmiMatch round 4: night lights, fog, photo likes, voice notes, Make Art Together, uploaded reaction emojis
+
+**Salem approved:** night-lights map, fog (with the "fogs up again when more people come" rule), reacting to a photo as a like, voice notes
+(one a day; sending one = a right swipe; the other person must right-swipe to hear it; Keep / Delete / Report after listening, the options fade if
+ignored and come back when they press play again; 7 days), Make Art Together (quick doodles as a game: one page for 10 minutes, once per match),
+and uploading new reaction emojis from the admin screen. **Salem declined:** swipe sounds, and choosing which game to play (games stay random).
+
+- **Night lights** ([UmiMatchLocationMap.tsx](includes/uhub/src/features/umimatch/UmiMatchLocationMap.tsx)): from 6 pm to 6 am on the member's own
+  clock, the same OpenStreetMap tiles are darkened by a CSS filter (no new map service), so the town glows read as city lights.
+- **Fog:** `GET /api/umimatch/all-markers` now sends `fog` (true/false, nothing else) per town. A town is clear only when you've swiped through
+  everyone there who can show up in your Discover (`townCleared` in umimatch-rules.ts); a newcomer there, or a skip coming back after 30 days,
+  makes it misty again. Towns with nobody for you stay misty.
+- **Photo likes:** a heart on each photo of an opened profile; like with an optional note (500 characters). Stored as `UmiMatchSwipes.photo_index`
+  + `note`; the other person's card says "Liked your photo" and their profile shows which photo with the note; on a match the note becomes the
+  first message ("📷 Re: your photo #2").
+- **Voice notes** (`POST /api/umimatch/voice-note`, table `UmiMatchVoiceNotes`, files in `DATA_DIRECTORY/umimatch-voice/` like the voice hello,
+  never public): "Send a voice note (1 left today)" under the Discover card; sending it saves a like. The receiver's card says "Sent you a voice
+  note"; it can be listed and played only once they match (`isMatch`), with `Cache-Control: private, no-store`. In the chat: Play → Keep / Delete /
+  Report (the buttons fade 20 s after the clip ends and come back on the next Play). Report = a "voice" report for user 1 (who can hear it) plus
+  the usual block; the clip is deleted when the report is closed. Every voice note is deleted 7 days after it was sent (hourly clean-up, and the
+  play address checks the age too); unmatching or leaving deletes them sooner.
+- **Make Art Together** ([UmiMatchArt.tsx](includes/uhub/src/features/umimatch/UmiMatchArt.tsx)): `GAME_KINDS` is now tic-tac-toe + art, and the
+  server always picks at random ("Start a random game"; game matches too). Art = a shared 1000×700 page for 10 minutes; finished lines are checked
+  (`artStroke`: 10 colours, 3 brush sizes, at most 300 points a line) and only the new line is sent live (`umimatchArt`). Moves on one game run one
+  after another (`withGameLock`), so two people drawing at once never lose a line. `UmiMatchPairs.art_done` = once per match. The finished page
+  stays visible and can be saved as a PNG.
+- **Uploaded reaction emojis** (table `UmiMatchCustomReactions`, pictures in `uploads/umimatch-reactions/`, 96×96 WebP): user 1's
+  **reactionEmojisButton** (next to scamMessagesButton in UmiMatch → Reports) adds one with a name; "Stop offering" hides it from the picker
+  (it is never deleted: old reactions use it). Key = `c<number>`. README 17.1 updated.
+- **Also:** `fileReport()` now serves both the Report button and voice-note reports; [banner-actions.test.mjs](uhub-api/tests/banner-actions.test.mjs) expected the old "Admin Coming Soon"
+  button (the TrafficButton took that slot in 13.042 round 2), so that check was updated.
+
+**Verified (local preview):** API type check unchanged (only sharp/sanitize-html); uHub type check 22 (all older); tests umimatch 15/15,
+banner-actions 14/14, mobile-dashboard 14/14, broadcast-carousel 8/8, meme-media 5/5, product-images 4/4, deploy-vps 10/10. A 44-step API
+walk-through passed 44/44 (fog misty → clear → misty again; photo like + note → first message; voice note = like, one a day, not playable
+before the match or by anyone else, playable after, Keep, gone after 7 days, Report → admin can hear it, closing the report deletes it; art came
+up at random, bad colours refused, the other person gets lines live, 20 lines drawn at once by both: none lost, finished after 10 minutes, never
+twice; emoji upload admin-only, 96×96 WebP, reacting, "Stop offering"). The 13.042 walk-through still passes 49/50 (the one failure checks the map
+marker fields are exactly city/count/lat/lng and now also sees `fog`; one earlier run had a second failure that didn't repeat in three more runs).
+Browser at 1500×950: 15/15 (voice-note button, both badges, photo heart, two matches, "voice note waiting", Play → Keep/Delete/Report, Keep,
+Make Art Together drawn with the mouse saved, uploaded emoji in the picker and on the message, night lights, mist); no page errors, no failed
+requests. **More throwaway accounts** were made in the local preview (`umi4…`, `umi4u…`): the preview restore removes them.
+
+**To undo:** `git checkout <commit before 13.043> -- uhub-api/server/umimatch.ts uhub-api/server/umimatch-rules.ts uhub-api/server/db-types.ts
+uhub-api/scripts/init-data.cjs uhub-api/tests/umimatch.test.mjs includes/uhub/src/features/umimatch`, delete `UmiMatchArt.tsx`, rebuild both
+`dist/` folders. The new columns/tables can stay (nothing else reads them); delete `DATA_DIRECTORY/uploads/umimatch-reactions/` if wanted.
+
+### 13.042 (2026-12-13): TrafficButton; UmiMatch round 3; MemeBox re-open fix; quests 66–69
+
+**TrafficButton (Salem, item A):** a page-hit counter in the child theme ([inc/uminion-traffic.php](wp-content/themes/astra-child/inc/uminion-traffic.php),
+loaded from `functions.php`). Every normal page view counts (not wp-admin, background requests, 404s, prefetches or known robots; counted after
+WordPress's own redirects). Stored: hits per hour and different visitors per day (three small tables `wp_uminion_traffic_*`, made on the first visit).
+Visitors are told apart for one day by a one-way fingerprint (day + address + browser + the site's secret salt) kept at most 2 days; no addresses,
+names or cookies are stored. ~~WordPress administrators see **TrafficButton** in the admin bar (the top bar with the plugins' coloured buttons); it
+opens Dashboard → Uminion Traffic~~ — out of date, see "Round 2" below. Shows past day, week, 30, 90, 180 days and year, and the last 30 days day
+by day (chart + table). Upgrades: Quest 68.
+
+**TrafficButton round 2 (Salem: "The traffic button belongs in the top left quadrant that becomes 6 slots when an admin is logged in. Not in
+wordpress"):** the button is now **Traffic** in the uHub's top-left quadrant, in the old greyed "Admin Coming Soon" slot (high-high-high admins,
+next to Admin Hub; [hub-buttons.tsx](includes/uhub/src/features/hub/hub-buttons.tsx)). It opens [TrafficModal.tsx](includes/uhub/src/features/hub/TrafficModal.tsx)
+(own lazy chunk: six period tiles, 30-day bar chart with hover/tap/keyboard read-out, "Show the numbers" table). The admin-bar button and the
+Dashboard page were removed. The numbers come from `/?rest_route=/uminion/v1/traffic` (WordPress keeps counting every page, shop and cart
+included; the uHub only loads on the front page). Because the uHub has its own login, that address forwards the visitor's uHub `token` cookie to
+`http://uhub-api:4001/api/auth/me` over the private Docker network (the same address Apache's `/api` proxy uses; can be changed with the
+`UMINION_UHUB_API_INTERNAL` setting) and answers only when `is_high_high_high_admin` is 1; no new secret, nothing cached (`no-store`).
+
+**UmiMatch round 3 (Salem, items B and H; details in section 17):** prompts + liking one answer with a note; voice hello; private profile tips;
+photo backs only matches can flip (+ the owner's flip count); 3 interests; intention + filter; swipe down = game invite, game matches play 90 s
+before chatting; tic-tac-toe in chats; reactions (section 17.1); scam-word warnings + scamMessagesButton; heat-glow map + town pulse; draw-your-own
+search area; hide my town / hide my marker; arrows (desktop keys and clicks, phones only when turned on); Supah-Interested 3 a day; PermaBan
+greyed out and refused by the server until Quest 66; user 1 sees Reports without signing up. Map markers never carried names (checked; item B).
+Fixed on the way: a Supah-Interested person came back in Discover after 30 days (only likes were kept out).
+
+**MemeBox (item G):** re-opening the collapsed MemeBox side called `renderTheMemeBox(broadcasts[...])` with an undefined `broadcasts`;
+it now uses the view's own `broadcast` (two places in [BroadcastView.tsx](includes/uhub/src/features/hub/BroadcastView.tsx)).
+
+**Quests file:** Quest 63 (merge the old footer "Terms of Service & Privacy Policy" link + its tooltip text into Button 9999 and retire them; 13.042
+privacy facts), Quest 62 round-3 notes, new Optional Extras **66** (PermaBan production check), **67** (20 game ideas), **68** (TrafficButton upgrades),
+**69** (finger / mouse / tablet check of the whole site).
+
+**Verified (local preview):** API type check unchanged (only sharp/sanitize-html); uHub type check 22 errors (was 24; all older); tests umimatch
+12/12, banner-actions 14/14, mobile-dashboard 14/14, broadcast-carousel 8/8, meme-media 5/5, product-images 4/4, deploy-vps 10/10; a 50-step API
+walk-through of every new UmiMatch rule (all passed); browser runs at desktop (11/11: arrows + keys, badges, prompt heart, game match, locked chat,
+a move, scam warning, a reaction), phone (6/6: swipe only, swipe down invite, Settings sections + tips, on-screen arrows) and as user 1 (reports
+without signing up, PermaBan greyed, scam panel); no page errors. Traffic: browser visits counted, a robot and a redirect not, a phone visit
+counted as phone; the page renders; TrafficButton shows for an administrator only. Round 2: the traffic address answers 401 with no cookie,
+a made-up cookie and a member's login, 200 (`no-store`) for user 1; in the browser a member has no Traffic button, user 1 has the six slots
+Broadcast | Stores | UnionRadio | Home | Admin Hub | Traffic, the window shows all six periods and the chart at desktop and phone sizes, no page
+errors; uHub type check still 22 (all older).
+
+**To undo:** traffic: remove the `require_once` line in `functions.php` and delete `inc/uminion-traffic.php` (the three tables can be dropped or
+left), then take `TrafficButton` out of the hub (put back the disabled "Admin Coming Soon" button), delete `TrafficModal.tsx` and rebuild `dist/`. UmiMatch: `git checkout <commit before 13.042> -- uhub-api/server/umimatch.ts uhub-api/server/umimatch-rules.ts uhub-api/server/db-types.ts
+uhub-api/scripts/init-data.cjs uhub-api/tests/umimatch.test.mjs includes/uhub/src/features/umimatch`, delete `UmiMatchGames.tsx`,
+`UmiMatchVoice.tsx`, `umimatch-reactions.ts`, `uhub-api/scripts/umimatch-scam-words.cjs`, rebuild both `dist/` folders. The new columns/tables can
+stay (nothing else reads them). MemeBox: put back `broadcasts['UnionNews#14']` (not recommended: it is the bug).
+
 ### 13.009 (2026-12-11): Quest 4 done: uminion.com is served by the VPS
 
 Read-only checks from the developer's PC (DNS lookups and response headers; nothing was changed):
@@ -1459,6 +1629,349 @@ Read-only checks from the developer's PC (DNS lookups and response headers; noth
 - Quest 11 is mostly moot for the live site. VPS-side caching (Quest 5) is what matters.
 
 Documentation only. Undo by deleting this entry and the Quest notes marked "(13.009)".
+
+---
+
+### 13.044 (2026-12-13): Big pre-production test; Friends rebuilt (requests, direct messages, block, report); chat-room and World Feed checks; PermaBan on; Traffic health pages; Quests 70–71
+
+**Salem asked for (A):** a big test with all the throwaway accounts (different UmiMatch settings and distances, messages, prompts,
+Supah-Interested, everything), PermaBan switched on, every admin report button tested, a check that members reach only their own data, and the
+non-UmiMatch **Friends** fixed so members can add / accept / decline / message / report one another, talk in chat rooms #01–#30, click each
+other's names to see profiles, and post in the World Feed. Preview only: nothing of this test touches production.
+**(B) and (C) confirmed as they are:** every voice note (kept or not) is gone 7 days after sending; reporting a voice note ends the match and
+blocks the sender. **(D):** reactionEmojisButton moved to the **Admin Hub**. **(E):** health pages in the Traffic window. **(F) + (G):** Quests 70
+(keys/passwords anyone can read) and 71 (row-level security), right after Quest 52. **(H)** came through empty.
+
+**Friends (rebuilt; `uhub-api/server/friends.ts`, `includes/uhub/src/features/friends/`, `MainUhubFeatureV001ForFriendsView.tsx`):**
+- One request per pair; asking someone who already asked you makes you friends; decline, cancel, unfriend; incoming and sent lists.
+- **Direct messages between friends only** (new table `FriendMessages`; 2000 characters, 30 a minute; unread counts; they arrive live).
+- **Block / unblock** (ends the friendship; no requests or messages either way; their chat messages and World Feed posts are hidden for you; the
+  blocked person is not told).
+- **Report** from a profile, a chat message, a World Feed post or comment, or a direct-message chat. The server copies what was reported (it
+  finds a chat message's author itself, also for anonymous posts, and never tells the reporter who that was). 20 reports a day. "Also block"
+  is ticked by default.
+- **Admin Hub → Reports (top admin):** Open / Archived / Talking-banned / Deleted; Archive, Delete, Remove what was reported, **Talking ban**
+  (no chat, direct messages, friend requests, World Feed posts or comments; everything else still works), Lift talking ban, Reopen. Every
+  click goes to `CommunityModerationLog`. New tables `CommunityBans`, `CommunityModerationLog`; `reports` got `context`, `evidence`, `status`,
+  `handled_by`, `handled_at` (init-data.cjs).
+- **One set of buttons everywhere** (`PersonActions.tsx`): click a name in any chat room, the chat archive, the World Feed, or open a profile →
+  View Profile, Add Friend / Cancel / Accept / Decline / Unfriend, Direct Message, Block, Report. The dead "Direct Message" button on profiles
+  was replaced. Signing up still makes every new member friends with accounts 2, 9 and 10 (`auth.ts`), so they can now message those three.
+
+**Holes found and closed during the test:**
+- The chat socket could join **any** room name, including other members' private UmiMatch and Friends rooms (it would have received their
+  live messages). Now only `<page>-chatroom-1..7` of the 30 pages (`chat-rooms.ts`); guests are refused from the login-only rooms 2, 4, 5, 6,
+  7 by the server, not only by the page.
+- Anonymous chat names were `Anonymous_<account number>`; now a 6-letter code that changes per room and day.
+- Chat messages had no length limit (now 2000); World Feed comments had none (now 1000); the "posts by user" list had no cap (now 50).
+- Deleting someone else's World Feed post answered "deleted" (nothing was deleted); now "not found".
+- In the browser, the name menu and the Report window opened **behind** the chat window (unclickable). The menu now sits on the top layer
+  (`components/ui/popover.tsx`, affects every popover); Report is a real nested window. "Also block" hides the person after the thank-you.
+- The Traffic window's "Go to page" text was dark on dark.
+
+**UmiMatch:** **PermaBan is ON** (`PERMABAN_ENABLED = true`, Salem: "this time; turn on permaban"); new **Lift ban** for removed/permabanned
+members; reactionEmojisButton moved to the Admin Hub (`ReactionEmojisPanel.tsx`, user 1 only). Quest 66 keeps only the production address check.
+
+**Traffic window health pages (`hub/TrafficModal.tsx` + lazy `hub/HealthPages.tsx`; server `uhub-api/server/monitor.ts` + `monitor-db.ts`):**
+- **Previous page / Next page / Go to page**, 9 pages: 1 Visitors (13.042), 2 Endpoints + uptime (every API route with its last status;
+  WordPress, WP REST, Pantry API, uHub API and the public site checked every 5 min, with TLS days left; a request **tester**), 3 Errors + logs
+  (where, why, how often; mark seen), 4 Speed (median, 95th and 99th percentile, slowest routes), 5 Clicks + time on page (most-clicked uHub
+  buttons, time in each window), 6 Databases (each SQLite file's size, free disk, quick check, busiest/slowest queries per table, MySQL size and
+  connections from the new WordPress route `uminion/v1/health`), 7 Servers (CPU, memory, disk, load, event-loop delay), 8 Connections
+  (sockets, people per chat room, signed in), 9 Growth + capacity (month-by-month graphs; a rough guess of how many people each part can take
+  and what to upgrade first). Every page ends with **What to look for**. Charts show their numbers on hover and in a "Show the numbers" table.
+- **Logs have their own database** `logs.sqlite` in the uHub data folder (same container, same volume, never served; `UMINION_LOGS_DB` can move
+  it). Raw records delete after **7 days**, errors after **90 days**, daily totals after 400 days; **monthly totals stay**, so the graphs keep
+  growing. Cleanup runs every hour; writes are batched every 5 s.
+- **What the page sends** (`lib/site-monitor.ts`): which buttons are clicked, time in each window, page speed and browser errors, with a random
+  code per tab; no account, address or cookie. With Do Not Track / Global Privacy Control only errors are sent. Requests are timed by route
+  (member or guest; never who or the address). Privacy facts added to Quest 63. All pages and routes: top admin only (members 403, guests 401).
+- Preview: `UMINION_PUBLIC_SITE_URL: "off"` in docker-compose.preview.yml (the preview must not check the real site every 5 min).
+
+**Checks (local preview only):**
+- **API script: 154/154.** 14 throwaway members (`t44…`) with 12 different UmiMatch setting sets and distances (Discover matched the rules
+  exactly), prompts, Supah-Interested limit, photo likes, voice notes (play / keep / report ends the match), scam warning, reactions, games,
+  unmatch; every UmiMatch report button incl. PermaBan (address part with a made-up public address; a spoofed address is ignored) and Lift
+  ban; Friends requests / decline / cancel / auto-accept / block / unblock / direct messages / live; spies and guests can't join others' rooms;
+  30 chat rooms both ways; World Feed posts and comments, edit/delete only by the owner; every report button and the talking ban (post, direct
+  message, request and chat all refused, then allowed again); 20-a-day limit; every health page (member 403, admin 200, guest 401), the
+  beacon and its limit, `logs.sqlite` not downloadable.
+- **Browser (1500×950): 31/31** as a member (`t44u…`): accept and decline requests, read and answer a direct message (and a live reply), chat
+  room #01, click a name → profile → Direct Message, report a chat message, World Feed name menu → Add Friend → Report, post to the World Feed;
+  then as admin: Admin Hub → Reports + reactionEmojisButton, Talking ban and Lift talking ban from the window, all 9 Traffic pages with Next
+  and Previous, the tester. Then repeated with real mouse clicks and typing (this is what found the menu/Report layering). No failed requests.
+  (The test browser reports a tooling-only error during page loads; the page itself never threw it and the site's error catcher saw nothing.)
+- Unit tests: umimatch 17/17 (two new: chat-room rules / anonymous code / Friends source, and log retention), banner-actions 14/14,
+  mobile-dashboard 14/14, broadcast-carousel 8/8, meme-media 5/5, product-images 4/4, deploy-vps 10/10.
+- **Found, not fixed (in quests):** login and sign-up have no limits (Quest 29); chatroom 3's password is checked only in the page (Quest 70);
+  the preview compose file holds a real-looking preview `JWT_SECRET` (Quest 70; production's compose file has only a placeholder, Quest 27).
+- **More throwaway accounts** exist in the local preview (`t44…`, `t44u…`, `ut44u…`) with their messages, reports and friendships; the preview
+  restore removes them.
+
+**To undo:** `git checkout <commit before 13.044> --` the files listed by `git status` for this change: `uhub-api/server/{friends,chat,social-posts,
+umimatch,umimatch-rules,db,meme-db,db-types,index}.ts`, `uhub-api/scripts/init-data.cjs`, `uhub-api/tests/umimatch.test.mjs`,
+`includes/uhub/src/features/{profile/AdminHub,profile/MainUhubFeatureV001ForFriendsView,profile/MainUhubFeatureV001ForMyProfileModal,
+profile/MainUhubFeatureV001ForUserProfileModal,profile/WorldFeed,uminion/MainUhubFeatureV001ForChatModal,umimatch/UmiMatchView,hub/TrafficModal}.tsx`,
+`includes/uhub/src/components/ui/popover.tsx`, `includes/uhub/src/main.tsx`, `wp-content/themes/astra-child/inc/uminion-traffic.php`,
+`docker-compose.preview.yml`; delete `uhub-api/server/{community,chat-rooms,monitor,monitor-db}.ts`, `includes/uhub/src/features/friends/`,
+`features/hub/HealthPages.tsx`, `features/umimatch/ReactionEmojisPanel.tsx`, `lib/site-monitor.ts`; rebuild both `dist/` folders. The new
+tables/columns can stay (nothing else reads them). `logs.sqlite` can be deleted at any time (it only holds logs). To switch only PermaBan off
+again: `PERMABAN_ENABLED = false` in umimatch-rules.ts.
+
+### 13.045 (2026-12-13): MemeBox posting fixed for new members; JPG/PNG/GIF/MOV checked; user 3 unlimited; Traffic pages 10–11, alerts, backups, containers; Quest 72
+
+**Salem asked for:** (A) keep "new sign-ups are friends with 2, 9 and 10" as it is (kept, nothing changed). (B) an optional quest to tidy the
+z-index numbers → **Quest 72** (Optional Extras). (C) build the tracking ideas from 13.044. (D) handle the test-browser error. (E) PermaBan goes
+to production if it works → it worked, so it **stays ON** (Quest 66 keeps the production address check). (F) test MemeBox posting of
+JPG/PNG/GIF/MOV with throwaway accounts, then delete those posts. (G) user 3 may post any number of pictures in the MemeBox; everything is stored,
+the MemeBox shows a good WebP copy and the original only on click.
+
+**MemeBox (F + G):**
+- **Bug found and fixed: new members could not post in the MemeBox** (500 "FOREIGN KEY constraint failed"). `memebox.sqlite` still held tables
+  copied from the old all-in-one schema that point at an old `users` table inside memebox.sqlite (22 rows), so anyone newer than those 22
+  could not post, comment, vote or favourite. Production has the same file history, so it is very likely affected too.
+  `dropStaleUserReferences()` in `uhub-api/server/meme-db.ts` rebuilds only those tables without the stale link, once, on API start:
+  it first writes a full copy to `DATA_DIRECTORY/backups/memebox.before-13045-user-references-<time>.sqlite`, then copies every row, keeps the
+  ids, indexes, triggers and the links between MemeBox tables, checks the row counts match and runs SQLite's foreign-key check. In the preview it
+  repaired 6 tables (82 posts, 88 images, 3 comments, 2 post votes, 1 comment vote, 2 favourites; every count unchanged); a restart does nothing.
+  New test `uhub-api/tests/memebox-repair.test.mjs`.
+- **MOV accepted** (`meme-upload.ts`, `media-sanitizer.ts`, `memes.ts`, the MemeBox form): it is cleaned like MP4 and **stored as `.mp4`**
+  (same video, metadata stripped). iPhone HEVC videos are tagged so Safari plays them; H.264 ones are left alone. A file that only pretends to be
+  a MOV is refused.
+- **User 3 has no file limit per meme** (`UNLIMITED_MEME_USER_ID = 3` and `memeFileLimit()` in `meme-upload.ts`; the form shows no "/ 10"
+  for them). Everyone else keeps 10 files per meme. (There was no 50-picture cap in the MemeBox code; the 10-per-meme cap was the only one.)
+- **On screen vs on click (already so since 13.016/13.017, now checked for every type):** every upload is stored as sent (after the safety
+  clean); the feed shows a WebP copy (up to 1200 px wide, quality 80; GIFs stay animated; cached a year); clicking opens the original.
+  Measured: JPG 26 KB shown vs 681 KB original, PNG 43 KB vs 1061 KB, GIF 40 KB vs 47 KB. Videos stream in pieces (range requests).
+- A WebP copy could be left behind if a post was deleted while its copy was still being made → `picture-assets.ts` now removes it.
+
+**Tracking (C), in the Traffic window (now 11 pages):**
+- **Page 10 Members + sign-ups:** log-ins per day (worked / wrong password / refused / incomplete), sign-ups (worked / refused); the funnel
+  WordPress visitors → opened the uHub → signed up → came back, for 1, 7 and 30 days; how many come back 1, 7 and 30 days after signing up.
+  New column `users.signed_up_at` (init-data.cjs; filled at sign-up; older members have none and count as "came back").
+- **Page 11 Store + email:** WooCommerce orders per day and month by status (failed payments included), carts with items, carts left more than
+  an hour; emails WordPress sent and failed (and the last failure's reason).
+- **Endpoints page, alerts:** a check that fails **twice in a row** opens an alert, logs an error, asks WordPress to email the site's admin
+  address, and puts a **red dot on the TrafficButton**; when the check passes again the alert closes with a second email. **Emails only arrive
+  once WordPress can send mail** (production probably needs an SMTP mail service set up; the preview has none, so the page says "WordPress could
+  not send mail").
+- **Databases page, backups:** how old the newest backup file is (`DATA_DIRECTORY/backups` plus folders in `UMINION_BACKUP_DIRS`) and an
+  "I made a backup today" mark for backups made elsewhere (Quest 20).
+- **Servers page, each container:** memory and CPU for uhub-api, pantry-api and WordPress, and MySQL connections, every 5 minutes, with a
+  memory-per-day history.
+- Code: new `uhub-api/server/monitor-extras.ts` (hooked into `monitor.ts`); pantry-api `GET /api/internal/container`; WordPress
+  (`uminion-traffic.php`) routes `uminion/v1/store-health` (top admin), `uminion/v1/container` and `uminion/v1/alert-mail` (both only from
+  inside Docker: requests carrying forwarding headers are refused; Quest 52 notes the nginx check), email counters on `wp_mail_succeeded` /
+  `wp_mail_failed`; uHub `HealthPages.tsx` (MembersPage, StorePage, alerts/backups/containers cards), `TrafficModal.tsx`, `hub-buttons.tsx`
+  (red dot), `lib/site-monitor.ts` (`trackFunnel`), `App.tsx` (one "opened uHub" mark per tab per day). Privacy facts added to Quest 63.
+
+**(D) test-browser error:** it did not come back. The big test was rerun (API 154/154, browser 31/31) with every page error recorded: none.
+It came from the test browser's own scripts, not the site. If it shows up again it will be reported.
+
+**Checks (preview only):** new 13.045 run 45/45 (all six file kinds incl. HEVC and H.264 MOV, one meme with all six, WebP vs original sizes,
+video range requests, the fake MOV refused, a member held to 10, user 3 posting 60 files, all test posts and their files deleted afterwards,
+log-in/sign-up counts, funnel, come-back days, backups mark, containers, an alert opened by stopping pantry-api twice and closed on recovery,
+admin-only pages); browser run through the real MemeBox form (5 files incl. MOV, then deleted), red dot, pages 10–11. 13.044's runs again
+154/154 and 31/31. Unit tests: memebox-repair 1/1, meme-media 5/5, umimatch 17/17, banner-actions 14/14, mobile-dashboard 14/14,
+broadcast-carousel 8/8, product-images 4/4, deploy-vps 10/10, meme-database 5/6: the 6th stops at `import('sharp')` because `sharp` is
+not installed in the local `uhub-api/node_modules` (like `sanitize-html`); its checks up to that point pass. Its `monitor-db` mock, missing since
+13.044, was added. More throwaway accounts (`t45…`, `t45u…`, `ut44uS…`) exist in the local preview only; the preview restore removes them.
+
+**To undo:** `git checkout <commit before 13.045> --` `uhub-api/server/{meme-upload,media-sanitizer,memes,meme-db,picture-assets,auth,db-types,
+monitor}.ts`, `uhub-api/scripts/init-data.cjs`, `uhub-api/tests/meme-database.test.mjs`, `pantry-api/server/index.ts`,
+`wp-content/themes/astra-child/inc/uminion-traffic.php`, `includes/uhub/src/{App.tsx,lib/site-monitor.ts,features/profile/TheMemeBoxImplementation001.jsx,
+features/hub/{HealthPages,TrafficModal,hub-buttons}.tsx}`; delete `uhub-api/server/monitor-extras.ts` and `uhub-api/tests/memebox-repair.test.mjs`;
+rebuild both `dist/` folders. `signed_up_at` and the logs tables can stay. **Do not undo the MemeBox repair by hand** unless needed: to go back,
+stop uhub-api and copy the `memebox.before-13045-user-references-*.sqlite` backup over `memebox.sqlite` (the stale link, and the bug, come back).
+
+### 13.046 (2026-12-13): Traffic pages UmiMatch, MemeBox and Databases + ports; the "no such column" guard; user 3's 20-per-post queue; PermaBan own-address guard; Quests 73–77
+
+**Salem asked for:** (A) a UmiMatch page and a MemeBox page in the Traffic window (clicks, votes, favorites, comments, views per post, for
+24 hours / 7 / 30 / 90 / 180 days / 1 year), a database health page (up or down, ports), and the ports shown wherever relevant "so i know
+where to go to make modifications". (B) a security quest for MemeBox upload cleaning → **Quest 74**. (C) "guarantee" the missing-column
+failures are over. (D) an optional mail-plugin quest with recommendations → **Quest 73** (with the "emails don't arrive yet" note).
+(E) a security quest to grow the alerts and choose where they go → **Quest 75**. (F) how to undo a PermaBan on yourself. (G) every
+logged-in member can use the MemeBox. (H) user 3's photo dumps go up 20 per post, titled ".", 5 minutes apart, plus queue and view numbers.
+(I) nothing to do. (J) an optional quest for more than 10 pictures per post → **Quest 76** (next to Quest 20). (K) a quest about `sharp` →
+**Quest 77**. (L) no mail service set up yet (Salem: "not yet").
+
+**C: the "no such column" guard.** The failures I reported earlier ("no such column: lat", "priority_image") came from the 13.040 UmiMatch
+bug (columns the code used but no database had, fixed in 13.040) and from my own check queries using the old name (`lat`; the column is
+`area_lat`). New, so it cannot come back unseen:
+- `uhub-api/scripts/schema-list.cjs` reads `server/db-types.ts` (every table and column the code is written against) and writes
+  `server/schema-expected.ts` before every build (`prebuild`). `tests/schema-check.test.mjs` fails if that list is out of date.
+- `server/db-health.ts` compares the list with the real database files **on every start** (log line `[SCHEMA] OK: all 68 tables and 468
+  columns the code uses exist.`) and **every 5 minutes**; a gap is a failed check, so two in a row open an alert (red dot + email).
+- The new test found real gaps: a database older than the seed file never got `users.phone_number` or the three old UnionRadio episode
+  tables. `scripts/init-data.cjs` now adds them (idempotent).
+- Checked: a brand-new data folder; a made-up old-style database; **copies** of the two older data volumes on this PC
+  (`uminionswebsite_uhub_data`, `uminion-preview-backup_uhub_data_before_proddata`; the originals were only read); and the preview's
+  production-data copy. All report every table and column present.
+
+**A: three new Traffic pages (now 14)** in `features/hub/HealthPages.tsx`:
+- **12 UmiMatch** (`server/umimatch-stats.ts`, `GET /api/monitor/umimatch`): joined / left, swipes (interested, skipped, Supah, game invites,
+  photo and answer likes, different swipers), matches, messages (and scam warnings), voice notes, games, reactions, photo flips, blocks,
+  reports, bans, and clicks inside UmiMatch, each for 24 hours, 7, 30, 90, 180 days and 1 year; plus members now, intentions, swipes per day.
+- **13 MemeBox** (`server/memebox-stats.ts`, `GET /api/monitor/memebox`): upvotes, downvotes, favorites, comments, comment votes, new posts,
+  views per period; button clicks (Next, Previous, swipes, Upvote, Downvote, Comments, Favorite, Favorites list, User posts, Upload, open
+  picture, sound, comment sent, delete); most viewed posts per period; user 3's queue. **Views:** a post on screen 2 seconds in a visible tab
+  counts once per post per browser tab per day (`trackMemeView`); totals per post per day in the new `memebox.sqlite` table
+  `MemeBoxPostViews` (kept 400 days); who viewed is never stored. Clicks go through the anonymous beacon (`trackMemeBox`, kinds `memebox` /
+  `memeview` in `monitor.ts`, names on an allow-list). The automatic rotation is not counted.
+- **14 Databases + ports** (`server/db-health.ts`, `GET /api/monitor/db-health`): each database (the three uHub SQLite files, `logs.sqlite`,
+  the pantry database through pantry-api, MySQL through WordPress) with where it lives, its port (or "a file, no port"), size, up/down now and
+  over 7/30 days; the tables + columns check; every port (nginx 80/443, WordPress 80 → 4002, uhub-api 4001, pantry-api 4000, MySQL 3306,
+  phpMyAdmin, sqlite-web 8091–8093) with who can reach it and **which file to change**. Each database and the WordPress / pantry-api / MySQL
+  ports are part of the 5-minute checks (plain connections, no passwords), so they open alerts too. "Check everything now" button.
+- **Servers** page: a Port column for each container. pantry-api's internal route also reports its database (a count of pantries).
+- Clicks inside UmiMatch and the MemeBox now count under their own area (`data-track-area`, `lib/site-monitor.ts`).
+- Preview compose: `UMINION_MYSQL_INTERNAL=preview-db:3306` and `UMINION_SITE_COPY=preview` (production defaults: `uminionmysql:3306`).
+
+**H: user 3's big uploads** (`server/memes.ts`): more than 20 files → every file is cleaned and stored first, then the post list goes into the
+new `memebox.sqlite` table `MemeBoxPostQueue`; posts of 20 go up titled "." with no description (the typed title is not used), at most one
+every 5 minutes (the first straight away if nothing is waiting); it survives restarts. 20 or fewer → one normal post as before. The MemeBox
+form explains it when user 3 picks more than 20.
+
+**F + G:** the admin account cannot be banned and is never checked against bans, so Lift ban stays reachable; new: PermaBan never saves the
+admin's own current address (bans the account only and says so). The MemeBox works for every logged-in member since the 13.045 repair; checked
+again with brand-new accounts (ids 236/237): post, upvote, downvote, favorite, comment, comment vote. Email is not needed for any of that
+(email only matters for the alerts and WooCommerce, Quest 73).
+
+**Checks (preview only):** new 13.046 run 46/47 (the one miss was the test's own check: `discover` answers "sign up first" for an admin who never joined
+UmiMatch; checked separately that the admin is not banned and reaches Reports from that address). It covered: brand-new members post, vote,
+favorite, comment; user 3's 43 files → 20/20/3 "." posts, nothing early, kept across a restart; 20 files stay one normal post; members still 10;
+click and view counting (made-up names ignored, once per tab per day); the three pages for the admin only; the UmiMatch year total equal to the
+database; every database and port up, then pantry-api stopped → its port and database alerts opened and closed again; PermaBan from the same
+address saves no address; all test posts, 43 files, queue rows and view rows removed. Browser: 10/12 (the 2 misses were the test reading
+`sendBeacon` bodies, which the browser hides; the server counted the clicks, the views and the "MemeBox" area), no page errors, no 5xx.
+Schema test: 3/3 (two in the API's Docker image). Earlier runs again: 13.044 API 154/154, browser 31/31 (no page errors). 13.045 run 41/45:
+two misses are expected now (user 3's 60 files are queued instead of one post; the pantry-api stop opens more alerts, so WordPress counted more
+emails); one was the leftover of that (its post was not cleaned up because its check failed; removed by hand with its 40 queued files); the
+"opened uHub" count passed when run alone (8 → 9; likely the shared test address hit the beacon's 30-a-minute limit in the full run).
+Unit tests: memebox-repair 1/1, meme-media 5/5, umimatch 17/17, banner-actions 14/14, mobile-dashboard 14/14, broadcast-carousel 8/8,
+product-images 4/4, deploy-vps 10/10, meme-database 5/6 (missing local `sharp`, Quest 77). More throwaway accounts (`t46…`, `t46u…`) exist in
+the local preview only; the preview restore removes them. Test clicks/views are in the preview's logs (preview only).
+
+**To undo:** `git checkout <commit before 13.046> --` `uhub-api/server/{memes,meme-db,db-types,monitor,monitor-extras,umimatch}.ts`,
+`uhub-api/scripts/init-data.cjs`, `uhub-api/package.json`, `uhub-api/tests/meme-database.test.mjs`, `pantry-api/server/index.ts`,
+`docker-compose.preview.yml`, `includes/uhub/src/{lib/site-monitor.ts,features/profile/TheMemeBoxImplementation001.jsx,
+features/umimatch/UmiMatchView.tsx,features/hub/{HealthPages,TrafficModal}.tsx}`; delete `uhub-api/server/{db-health,memebox-stats,
+umimatch-stats,schema-expected}.ts`, `uhub-api/scripts/schema-list.cjs`, `uhub-api/tests/schema-check.test.mjs`; rebuild both `dist/`
+folders. The two new MemeBox tables and the init-data additions can stay (nothing else reads them). Queued posts not yet published would
+stay unposted; their files remain in `uploads/memes`.
+
+### 13.047 (2026-12-14): PermaBan + UmiMatch ban as 0/1 switches with notices; UmiMatch match list faster; heavy load test; logs review; UnionRadio findings and Quests 78–88
+
+*Salem's request (items AA–KK): finish UmiMatch, prepare (not build) UnionRadio, and the extras below. Nothing here touches production.*
+
+**BB: bans as switches Salem can flip by hand** (`uhub-api/server/site-bans.ts`, new):
+- Two columns on `users` in `database.sqlite`: `is_permabanned` and `is_banned_from_umimatch` (0 or 1, default 0; added by `init-data.cjs`, which
+  copies existing `UmiMatchBans` rows into them once, when the columns are first made). removeUser sets the UmiMatch switch, PermaBan sets both,
+  Lift ban resets them to match whatever ban rows remain.
+- **PermaBanned:** every signed-in request gets 403, login (even with the right password) and the live connection (Socket.IO) are refused, and
+  visitors from a PermaBanned address cannot log in or sign up. The uHub closes and will not open; a black-and-orange notice (bottom centre,
+  `includes/uhub/src/components/BanNotice.tsx`) says "You've been PermaBanned. Please Contact an Admin if you think this is Wrong or a Mistake."
+  Still allowed: `/api/ban-status`, log out, the monitor beacon.
+- **Removed from UmiMatch:** the uHub works; the UmiMatch button (page 1, button 3) and every UmiMatch request show "You've been Banned from
+  UmiMatch. Please Contact an Admin if you think this is Wrong or a Mistake."
+- **By hand (for any admin's mistake):** uhub-sqlite-web (127.0.0.1:8092 through the SSH tunnel) → `database.sqlite` → `users` → set the switch
+  to 0 (or 1). It applies within 30 seconds (cache). User 1 is never banned, even with a switch set to 1.
+- The browser asks `/api/ban-status` on load and after login (`includes/uhub/src/lib/ban-status.ts`); if that fails it never locks anyone out.
+
+**KK: UmiMatch upgrades and the heavy test.**
+- `GET /api/umimatch/matches` used to read every message of every match to find the last one and the unread count; it now asks the database for
+  only the newest message per person and the unread counts (old code struck through in `umimatch.ts`).
+- A message arriving outside the open chat now updates that match in the list (last message, unread count, moves to the top) instead of
+  reloading the whole list; an unknown sender reloads once, 2 s later.
+- **Load test (preview, 30 throwaway members in 15 matched pairs, 30 messages each, plus a 30×10 burst, chat rooms and browsing):** every message
+  that was accepted was delivered live once, saved once, came back in order, and unread counts were exact; no server errors in the logs.
+  Straight to the API: 1,200/1,200 OK, sending p50 98 ms; the server's own work was about 10 ms per request. Through Apache inside Docker:
+  1,200/1,200, p50 72 ms, but p95 2.9 s and worst 13 s while Apache was starting extra workers (with 40 spare workers: p95 0.25 s). From Windows
+  through Docker Desktop's port forwarding there were ~2.8 s waits and some 502s: a preview-only effect of that forwarding. **Found:** each open
+  uHub holds one of Apache's 150 workers → Quest 88 (Salem decides; the spare-worker experiment was undone).
+- **CC rerun:** every earlier test was run again with new throwaway accounts (`q47…`): 13.044 API 154/154 and browser 31/31; 13.045 45/45 and
+  15/15; 13.046 47/47 and 12/12; UmiMatch flows 30/30, 25/25, 50/50, 44/44; UmiMatch screens (desktop 11/11, phone 6/6, night lights 15/15);
+  ban test 43/43. The browser's only page errors came from the React Developer Tools extension, not the site.
+
+**AA: logs from production in development.** `uhub-api/scripts/logs-review.cjs` (read-only) summarises a `logs.sqlite`: errors grouped,
+4xx/5xx by route, slowest routes, slow queries, load peaks, failed checks, alerts. How to use it: README section 19.
+
+**GG:** `npm ci` in `uhub-api` on this computer; `sharp` and `sanitize-html` now load, and the whole test folder passes (101 pass, 5 skipped).
+
+**UnionRadio findings (prepared only, not built; Quests 78–82):**
+- **Salem's `Documents\Folders4Claude`:** `URTesting001` (= UnionRadioTesting001) `\uploads` has 31 M4A, 8 MP3 and 36 logo pictures (names are
+  PHP `uniqid` stamps, about April–October 2025); `uploads` has 44 WAV browser recordings; `includes` has the 25 PHP files and the
+  `UminionRadioGIFversion01–10` logos. The entries' titles, air times and votes are only in production MySQL (`audios`, `AudioUserVotes`).
+  These become the dev-only "legacyUnionRadioEntriesBeforeV3.4..5+" (Quest 78) and are removed by the last radio quest (82).
+- **`db.Conn.Ver01.php`:** an 8-line file that starts a PHP session and opens one MySQL connection with the details written inside it. It is not
+  a cleaner or a guard. 24 radio PHP files include it, and `front-page.php` requires it on its first lines, so when the file is missing or
+  MySQL refuses it the whole front page fails to load. Better: details from environment settings (Quest 49), a soft failure, and in the end no
+  PHP radio at all (Quests 79 + 85).
+- **Where the old radio showed things (front page):** header left, the UnionRadio logo is the record button with "Upload Mp3?" (title,
+  description, "When to Air?", logo); the schedule in the page body; the GIF logo rotation; at the bottom the archive with tabs (Archive, Most
+  Upvoted, Random, This Year's, Recently Played, Last Year's), each entry with votes, its logo and an audio player with "Show More"; scheduled videos.
+- **Where it will go (uHub):** the UnionRadio center view (`UnionRadio#15`: ~~grid button 6~~ (out of date, 13.050: button 6 is switched off; it is the
+  "UnionRadio" button in the uHub's top-left corner and the phone's "UnionRadio" shortcut), mobile nav "UnionRadio"); Broadcasts for each
+  broadcaster's episodes; the site-wide mute button in the uHub header on phones and in the BroadcastView header on desktop.
+
+**Quests:** new 78–82 (UnionRadio), 83 (Auto-DJ), 84 (audio conversion), 85 (PHP to React, Optional top 10), 86 (volumes and databases
+walk-through), 87 (Settings: password, phone, email), 88 (Apache capacity). Quest 73 moved to Part 2 as "WooCommerce email". Notes in 28, 56,
+61, 63, 66, 74 (upload limits of the big sites), 77.
+
+**To undo:** delete `uhub-api/server/site-bans.ts`, `uhub-api/scripts/logs-review.cjs`, `includes/uhub/src/lib/ban-status.ts`,
+`includes/uhub/src/components/BanNotice.tsx`; `git checkout <commit before 13.047> --` `uhub-api/server/{index,auth,chat,umimatch,db-types,
+schema-expected}.ts`, `uhub-api/scripts/init-data.cjs`, `uhub-api/tests/banner-actions.test.mjs`, `includes/uhub/src/{App.tsx,
+features/custom-buttons/custom-button-actions.ts,features/umimatch/{UmiMatchView.tsx,umimatch-shared.ts}}`; rebuild both `dist/` folders.
+The two new columns can stay (nothing else reads them); to clear them set both to 0.
+
+### 13.048 (2026-12-14): UmiMatch map fog in heat colours
+
+Salem: the grey fog "looks ugly. it should be more orange to hot red like an actual heat map but with gradient colors in it so not pure one
+color". The fog (`.uhub-umimatch-mist` in `includes/uhub/src/features/umimatch/UmiMatchLocationMap.tsx`) is now layered heat colours: a hot
+red core, red-orange and orange swirls, an amber edge fading out (old colours kept struck through in a comment). Checked side by side on the
+day and night maps; rebuilt `dist/`; the preview serves the new file byte for byte. Also (Salem, 2026-12-14): the "u" added to the front of
+every username at sign-up is core to the site and must never be removed (rule added to CLAUDE.md).
+
+**To undo:** put the old background back on `.uhub-umimatch-mist` (from the struck-through comment) and rebuild `includes/uhub`.
+
+### 13.049 (2026-12-14): the big U on the front page stays centred on narrow windows
+
+Salem: the big U behind the uHub was "not centered". Cause (also in production, not from 13.047/13.048): since the first commit the page is at
+least 1275 px wide (`body` and `.header-container` `min-width` in `front-page.php`), so on a narrower window (or 150% display scaling, or the
+VS Code browser) the U was centred on the full 1275 px and looked pushed right. Fix: `#uhub-body-avatar` gets `max-width: calc(100vw - 56px)`,
+so the U is centred in the visible window. Checked at 810 px (centre 405 of 405) and 1370 px (685 of 685); the 1275 px minimum is unchanged.
+
+**To undo:** delete the `max-width` line (and its comment) under `#uhub-body-avatar` in `wp-content/themes/astra-child/front-page.php`.
+
+### 13.050 (2026-12-14): UmiMatch "Undiscoverable" (a break from UmiMatch); readable Settings switches; all preview throwaway accounts removed
+
+**Undiscoverable** (Salem): a new switch in UmiMatch Settings, **off by default** for every member (`UmiMatchProfiles.undiscoverable`,
+0/1, added by `init-data.cjs`). While it is on:
+- the member is left out of everyone's Discover, the map counts and the fog;
+- nobody can newly like, Supah-Interest, game-invite or voice-note them ("This member is taking a break from UmiMatch.");
+- their own Discover is paused with a message and a "Turn it off in Settings" button; they cannot swipe on new people or use Undo;
+- **existing matches keep everything**: the match list, messages, reactions, games, voice notes between matches.
+Turning it off brings them straight back. Code: `isUndiscoverable` in `uhub-api/server/umimatch.ts` (discoverPool, all-markers, discover,
+swipe, voice-note, undo); `UmiMatchSettings.tsx` (switch) and `UmiMatchView.tsx` (paused Discover). Tests: unit 102 pass / 0 fail
+(new `13.050` test in `umimatch.test.mjs`), API walk-through 25/25, browser 7/7, and the earlier UmiMatch, ban and big API runs all 0 failures.
+
+**Settings switches readable:** the old front-page rule `label { opacity: .4; color: #a1a1a1; font-size: 24px }` (made for the old radio
+archive tabs) leaks into the uHub and made the UmiMatch switches look switched off; the three switches now set their own colour and size
+(`switchLabel` in UmiMatchSettings.tsx). The rule still dims other uHub labels (a candidate for Quest 79 or 64).
+
+**Throwaway accounts removed from the local preview** (Salem: so nothing of theirs shows up): all 600 test accounts (ids 23–622, every one with
+a test name; ids 1–22 are the real accounts of the production copy and were kept) and everything tied to them: 8,780 UmiMatch messages,
+1,854 friend rows, 809 chat-room messages, 63 direct messages, 50 World Feed posts, 208 + 88 reports, 483 UmiMatch profiles, swipes, games,
+reactions, voice notes, blocks, bans, moderation-log lines; the 16 test reaction emojis; the preview-only MemeBox view counts; 564 files
+(UmiMatch photos and their WebP copies, voice notes, test emojis). A re-check found 0 rows and 0 files left, no test content in the chat
+archives, and the database passes its integrity check. A safety copy taken just before is in the preview volume
+(`backups/database.before-throwaway-cleanup-…sqlite`); delete it once Salem is happy. The preview logs (`logs.sqlite`) only say
+"member"/"guest", so they hold no account, but their totals include test traffic. None of this data ever reaches production or git.
+
+**To undo:** Undiscoverable: `git checkout <commit before 13.050> --` `uhub-api/server/{umimatch,db-types,schema-expected}.ts`,
+`uhub-api/scripts/init-data.cjs`, `uhub-api/tests/umimatch.test.mjs`, `includes/uhub/src/features/umimatch/{UmiMatchSettings.tsx,
+UmiMatchView.tsx,umimatch-shared.ts}` and rebuild both `dist/` folders (the column can stay). The clean-up: restore `database.sqlite` from
+that safety copy (preview only).
 
 ---
 
@@ -2082,6 +2595,14 @@ and on phones the rotating UmiMatch button (there it takes the MemeBox's place).
 |---|---|
 | [features/umimatch/UmiMatchView.tsx](includes/uhub/src/features/umimatch/UmiMatchView.tsx) | The window: sign-up gate, Discover, Matches, Messages, "It's a Match!", report dialog, Reports tab (top admins). Lazy-loaded from the hub file. |
 | [features/umimatch/UmiMatchSettings.tsx](includes/uhub/src/features/umimatch/UmiMatchSettings.tsx) | Settings: photos, city, bio, gender, interested in, distance. |
+| [features/umimatch/UmiMatchProfileView.tsx](includes/uhub/src/features/umimatch/UmiMatchProfileView.tsx) | The full profile (tap a card or a chat header): swipeable photos, bio, X top-left; also the shared swipe gesture hook. (13.041) |
+| [features/umimatch/umimatch-notify.ts](includes/uhub/src/features/umimatch/umimatch-notify.ts) | Shows "There's ppl Chanting Yo Name Ovah-at: UmiMatch" (browser notification when the tab is hidden, a note on the page otherwise). (13.041) |
+| [uhub-api/server/client-address.ts](uhub-api/server/client-address.ts) | Finds the visitor's public address for PermaBans (never a private/proxy address). (13.041) |
+| [features/umimatch/UmiMatchGames.tsx](includes/uhub/src/features/umimatch/UmiMatchGames.tsx) | Tic-tac-toe between two matches, the random-game panel (13.043) and the "chat opens after 90 s of play" note. (13.042) |
+| [features/umimatch/UmiMatchArt.tsx](includes/uhub/src/features/umimatch/UmiMatchArt.tsx) | Make Art Together: the shared 10-minute drawing page. (13.043) |
+| [features/umimatch/UmiMatchVoice.tsx](includes/uhub/src/features/umimatch/UmiMatchVoice.tsx) | Recording the 10-second voice hello (Settings) and the voice button on a profile (13.042); sending a voice note and the chat's Keep / Delete / Report panel (13.043). |
+| [features/umimatch/umimatch-reactions.ts](includes/uhub/src/features/umimatch/umimatch-reactions.ts) | The reactions list ([section 17.1](#171-umimatch-reactions-and-emojis-how-to-add-more-grow-this-list)). (13.042) |
+| [uhub-api/scripts/umimatch-scam-words.cjs](uhub-api/scripts/umimatch-scam-words.cjs) | The starting scam-warning words (copied into the database once; after that user 1 edits them). (13.042) |
 | [features/umimatch/UmiMatchLocationMap.tsx](includes/uhub/src/features/umimatch/UmiMatchLocationMap.tsx) | The city map (Leaflet + OpenStreetMap), loaded only when opened. |
 | [features/umimatch/umimatch-shared.ts](includes/uhub/src/features/umimatch/umimatch-shared.ts) | Types, the API helper, **the rules text shown at sign-up**, report reasons. |
 | [uhub-api/server/umimatch.ts](uhub-api/server/umimatch.ts) | All `/api/umimatch/*` routes and the live updates. |
@@ -2093,6 +2614,17 @@ and on phones the rotating UmiMatch button (there it takes the MemeBox's place).
 first, `city`, `area_lat`/`area_lng` = rough spot, `adult_confirmed_at`, `terms_accepted_at`, `is_enrolled`, `deleted_at`), `UmiMatchSwipes` (like/skip,
 one per pair and direction), `UmiMatchMessages` (`read_at` for unread counts), `UmiMatchBlocks`, `UmiMatchReports` (with copies of the profile and chat),
 `DeletedUmiMatchAccounts` (copy kept when someone leaves).
+Added in 13.041: profile columns `notify_opt_in`, `notify_asked_at`, `last_swipe_id` (the one swipe Undo can bring back), `last_ip` (only for PermaBan;
+never sent to any page); report columns `status` (open / archived / deleted / removed / permabanned), `action_at`, `packed`, `packed_at`;
+`UmiMatchBans` (UmiMatch bans and PermaBans) and `UmiMatchModerationLog` (every admin action).
+Added in 13.042: profile columns `prompts`, `voice_file`/`voice_at`, `photo_backs`, `interest_tags`, `intention`, `intention_filter`, `search_mode`/
+`search_shape`, `region`, `hide_town`, `hide_marker`, `onscreen_keys` (lists are JSON text); swipe columns `note`, `prompt_index` (and the action
+`game`); message column `scam_warning`; tables `UmiMatchPhotoFlips` (who flipped which photo), `UmiMatchReactions`, `UmiMatchScamWords`,
+`UmiMatchPairs` (play time and the game-match chat lock), `UmiMatchGames`, `UmiMatchSupahUses` (the 3-a-day count). Voice clips are files in
+`DATA_DIRECTORY/umimatch-voice/`, **outside** `uploads/`, so no public address serves them.
+Added in 13.043: swipe column `photo_index`; pair column `art_done`; tables `UmiMatchVoiceNotes` (status new / kept / deleted / reported, `heard_at`,
+`report_id`; files in the same voice folder; deleted 7 days after sending) and `UmiMatchCustomReactions` (the admin's uploaded reaction emojis;
+pictures in `uploads/umimatch-reactions/`).
 
 **Rules the code follows:**
 - **Signing up** needs "I am 18 or older" + "I agree to the rules" (`POST /api/umimatch/enroll`). Members from before 13.040 confirm once. Every other
@@ -2103,17 +2635,120 @@ one per pair and direction), `UmiMatchMessages` (`read_at` for unread counts), `
 - **Discover** (`GET /discover`, 10 at a time; the page sends back the cards it still holds so they don't repeat): only signed-up members, never
   yourself, blocked people (either way) or people you liked; skipped people come back after 30 days. Both people must fit each other's
   "interested in" (empty or Everyone = anyone) and be within **both** people's distance; people without a city come after the nearby ones;
-  each group is shuffled. "Undo last swipe" works for 10 minutes and not once the two have messaged.
+  each group is shuffled. ~~"Undo last swipe" works for 10 minutes~~ *(out of date, 13.041)*: **"Bring back the previous person" undoes only the
+  most recent swipe** (Salem), and not once the two have messaged. People who Supah-Interested you come first.
+- **Swipes:** drag right = like, left = skip, **up = Supah-Interested** (notifies that person; their card shows a star for you); the three round buttons do the same.
+  Tapping a card opens the full profile. **"It's a Match!" has no buttons:** swipe up to talk, swipe down to keep swiping (Salem: slows bots).
+- **No read receipts:** `read_at` stays on the server for the unread counts but is never sent to the other person (13.041).
+- **Notifications** are asked once, right after "Yes" at sign-up (also a checkbox in Settings), for likes, matches, Supah-Interested and messages,
+  at most one per minute per member. They only work while uminion.com is open in a tab; notifications with the site closed are Quest 65.
+- **Nobody who didn't sign up is kept:** every API start deletes profile rows (and their swipes/messages) of people who never clicked sign-up (13.041).
 - **Matches and messages:** a match is two likes. Messages can only be read or sent between matches. New messages, new matches and ended
   matches are pushed live over Socket.IO: every signed-in connection joins the room `umimatch:<userId>` (`attachUmiMatchSockets` in umimatch.ts;
   sign-in is checked by chat.ts's `io.use`). Opening a chat marks it read.
 - **Unmatch** deletes both likes and the chat. **Block** does the same and hides both people from each other for good (also after leaving and
-  re-joining). **Report** saves a copy of the profile and chat, then blocks. Top admins (`is_high_high_high_admin`) see reports in the Reports tab
-  and can mark them reviewed.
+  re-joining). **Report** saves a copy of the profile and chat, then blocks. ~~Top admins see reports and mark them reviewed~~ *(out of date, 13.041)*:
+  **only user id 1** sees the Reports tab, with Open / Archived / Removed users / PermaBanned lists and four buttons: archiveButton, delete (hidden
+  from the lists but kept in the database), removeUser (UmiMatch ban) and PermaBan (account + public IP ~~banned from UmiMatch~~ (out of date, 13.047:
+  banned from the whole site)). Each is logged in `UmiMatchModerationLog`. **13.047 switches:** every account has `users.is_permabanned` and
+  `users.is_banned_from_umimatch` (0/1, `uhub-api/server/site-bans.ts`). PermaBanned: every signed-in request and the live connection are refused,
+  the uHub will not open and a black-and-orange notice says "You've been PermaBanned. Please Contact an Admin if you think this is Wrong or a
+  Mistake." (also for logged-out visitors from a PermaBanned address). Removed from UmiMatch: the uHub works, the UmiMatch button shows "You've
+  been Banned from UmiMatch. …". Flip a switch by hand in uhub-sqlite-web (`users` table); it applies within 30 s. Lift ban resets both.
+  User 1 is never banned, even with a switch set by mistake.
+- **Undiscoverable (13.050):** a Settings switch, off by default. On = a break: out of Discover, the map and new swipes, and no discovering
+  new people; matches, chats and games keep going. Closed reports and copies of left accounts older than 7 days are packed (gzip) once a week. User 1 can't be banned.
 - **Photos:** JPG/PNG/WebP/GIF only, checked by reading the file (not the name), 20 MB max, saved as `uploads/umimatch/<user>-<time>-<random>.<ext>`
   with a small WebP copy (README section 5). A replaced or removed photo is deleted with its WebP copy; removing one moves the later ones down.
   The "Show this first" choice appears only with 2+ photos.
 
-**Changing things safely:** the rules wording is `UMIMATCH_RULES` in umimatch-shared.ts; the 30-day skip, 10-minute undo, page size and maximum distance
-are constants at the top of umimatch-rules.ts. A new column goes in init-data.cjs (`ALTER TABLE … ADD COLUMN` behind a column check) **and**
+**Round 3 (13.042, Salem):**
+- **Profile extras:** up to 3 prompts (question + answer); a **like on one exact answer** can carry a note (500 characters), shown on the liker's card
+  to the other person and turned into the first chat message when they match. A **10-second voice hello** (recorded in Settings; it stops itself at
+  10 s; others hear it only by pressing the voice button on an opened profile; `GET /api/umimatch/voice/:id` needs a signed-up member). **3 interests**
+  (emoji + up to 15 characters). **Intention** (dating / friends / long-term) and "show me people here for" in Settings. **Profile tips** appear only
+  in your own Settings.
+- **Photo backs:** each photo can have a short prompt behind it. Only a **match** can flip it (press and hold, or the Flip button; `POST /flip`);
+  the owner sees "Flipped by N matches" under the photo. Backs and counts move with their photo when photos are removed.
+- **Swipes:** down = **game invite**. Both down = a **game match**: they play first and the chat opens after 90 seconds of play (play time = the time
+  between moves, at most 20 s per move). A game invite + a like = an ordinary match. **Supah-Interested: 3 in any 24 hours** (a log, so changing
+  one into a like doesn't give it back; Undo does). Cards show "Wants to play!", "Supah-Interested in you!" or "Liked your answer"; those come first.
+- **Arrows:** desktop shows clickable arrows (← Skip, → Like, ↑ Supah, ↓ Game) and the keyboard arrows work; phones swipe, and show the arrows
+  only with "On-screen arrows" in Settings.
+- **Chat:** tic-tac-toe in any match ("Play a game"); reactions ([17.1](#171-umimatch-reactions-and-emojis-how-to-add-more-grow-this-list));
+  **scam shield**: a message using a warning word shows the receiver a warning. Unmatch/block/report deletes the chat, reactions, games and play time.
+- **Map:** towns glow (bigger and brighter with more members; still no names, only town + count); your town (or your green dot) **pulses** when
+  someone from your town is Supah-Interested in you (last 7 days, not yet swiped). Settings: **Distance or Draw my own area** (press and drag on
+  the map; Discover then uses the shape for you, and the other person's own distance or shape for them), **Hide my town** (cards show the
+  county/region instead) and **Hide my marker** (not counted on the map; Hide my town also keeps you off it).
+- **Admin (user 1):** sees Reports even without signing up for UmiMatch; **scamMessagesButton** (next to the report filters) edits the warning
+  words and lists reports with the reason "Scam" (archive / delete / removeUser / PermaBan). ~~**PermaBan is switched off** until Quest 66
+  checks production saves real addresses~~ (out of date: **switched on in 13.044**, Salem; `PERMABAN_ENABLED` in umimatch-rules.ts; Quest 66
+  still checks production saves real addresses). **Lift ban** (13.044) undoes a removeUser or PermaBan.
+
+**Round 4 (13.043, Salem):**
+- **Map:** **night lights** (6 pm–6 am on the member's clock the tiles are darkened) and **fog** (a town is misty until you've swiped through everyone
+  there who can show up for you; newcomers bring the mist back).
+- **Photo likes:** the heart on a photo likes it (note optional); "Liked your photo" on the card; the note becomes the first message on a match.
+- **Voice notes:** one a day from the Discover card ("Send a voice note"); sending it is your like. They hear it in your chat once they like you
+  back: Play → Keep / Delete / Report (the buttons fade 20 s after the clip ends if ignored). All voice notes are gone 7 days after sending.
+- **Games are always random** (nobody picks): tic-tac-toe or **Make Art Together** (one shared page for 10 minutes, once per match; save as PNG).
+- **Admin:** **reactionEmojisButton** (~~in UmiMatch → Reports~~ moved to the **Admin Hub** in 13.044) uploads new reaction emojis ([17.1](#171-umimatch-reactions-and-emojis-how-to-add-more-grow-this-list)); a
+  reported voice note can be heard from its report until the report is closed. **No swipe sounds** (Salem).
+
+**Changing things safely:** the rules wording is `UMIMATCH_RULES` in umimatch-shared.ts; the 30-day skip, page size, maximum distance, notification
+quiet time, 7-day packing, Supah-per-day, prompt/interest/note lengths, the 90-second chat unlock, the game list, art time/colours/brushes,
+voice notes per day and their 7 days, and PermaBan on/off are
+constants in umimatch-rules.ts. A new column goes in init-data.cjs (`ALTER TABLE … ADD COLUMN` behind a column check) **and**
 db-types.ts. After changing server code run `npm.cmd run build` and the tests in `uhub-api`; after changing the folder, rebuild `includes/uhub`.
+
+### 17.1 UmiMatch reactions and emojis: how to add more (grow this list)
+
+*Added 2026-12-13 (13.042, Salem: "where we can go add more reactions and emojis to this list over time to help it grow more").*
+
+Members react to a message by pressing the smiley under it and picking one. One reaction per member per message; picking the same one again
+takes it off. Reactions are stored in `UmiMatchReactions` by **key** (a short name), never by picture, so a picture can be swapped later.
+
+**Today's list (12):** thumbsup, favorite, thumbsdown, mail, megaphone, memebox (the site's green emoji pictures) and lion 𓃭, bison 🦬,
+mammoth 🦣, buffalo 🐃, paw 🐾, peace ✌︎ (the signs used on the 10,000 buttons).
+
+**Easiest: no code (13.043).** As user 1 open ~~UmiMatch → Reports~~ the **Admin Hub** (13.044) → **reactionEmojisButton**, type a name, choose a picture (PNG, JPG, WebP or
+GIF up to 5 MB; animated GIFs stay animated) and press Add. The server makes a 96×96 WebP copy in `uploads/umimatch-reactions/` with a new name,
+and everyone can use it straight away (key `c<number>`, table `UmiMatchCustomReactions`). "Stop offering" takes it out of the picker; it is never
+deleted, because old reactions use it. Every add / stop / offer-again is written to `UmiMatchModerationLog`.
+
+**Built into the code instead (two files, same key):**
+1. [includes/uhub/src/features/umimatch/umimatch-reactions.ts](includes/uhub/src/features/umimatch/umimatch-reactions.ts): add
+   `{ key: 'name', label: 'What it is', image: '/EmojisForUminionWebsite/<picture>.webp' }` or `{ key: 'name', label: '…', text: '🙂' }`.
+   A new picture goes in `includes/uhub/public/EmojisForUminionWebsite/` (make a `.webp` copy, like the others).
+2. [uhub-api/server/umimatch-rules.ts](uhub-api/server/umimatch-rules.ts): add the same key to `REACTION_KEYS` (the server refuses unknown keys).
+3. Run the tests in `uhub-api` (`umimatch.test.mjs` fails if the two lists differ), rebuild `includes/uhub` and `uhub-api`.
+
+**Never rename or remove a key that has been used** (old reactions point at it). To stop offering one, add `hidden: true`: old messages still show it,
+the picker doesn't. The list order is the picker order.
+
+---
+
+## 19. Bringing production logs into development, and reviewing them
+
+*Added 2026-12-14 (13.047, Salem: "when logs are brought over, the coder or AI agent reviews them and reports what needs addressing").*
+
+**What the logs are:** `logs.sqlite` in the uHub data folder (README 13.044): requests, errors (kept 90 days), site checks, alerts, server load
+samples and slow queries. It lives in the uHub data volume, so it comes along whenever that volume is copied (as in 13.010's production-data copy).
+
+**Bringing it over (Salem, on the VPS; read-only for production):**
+1. Make a consistent copy (not a raw copy of a file being written), inside the uhub-api container:
+   `docker exec <uhub-api container> node -e "require('better-sqlite3')('/app/data/logs.sqlite').backup('/tmp/logs-copy.sqlite')"`,
+   then `docker cp <uhub-api container>:/tmp/logs-copy.sqlite .` and remove `/tmp/logs-copy.sqlite` in the container.
+2. Download that file (WinSCP) to a folder **outside the repo** on the development computer, and delete the copy on the VPS.
+3. Never commit it: it holds visitor addresses and account numbers (the review below never prints them).
+
+**Reviewing it (the coder or AI agent does this every time logs are brought over):**
+1. `node uhub-api/scripts/logs-review.cjs <path-to-logs-copy.sqlite> [days]` (default 7 days). Read-only.
+2. Write a short "what needs addressing" list for Salem: one line per error group, slow route, failed check or alert, with how often, the likely
+   cause, and the quest it belongs to (or a new quest). Say which ones are harmless (for example 404s from old links, test traffic).
+3. Nothing is changed because of the review until Salem approves it, like any other quest.
+
+**First run (preview logs, 2026-12-14), as an example of the report:** the pantry checks failed while the preview's pantry-api was stopped
+during rebuilds (preview only; passing again); 15 MemeBox post failures on 2026-12-13 were the stale-member bug fixed in 13.045; many static-file
+404s are the product pictures the preview copy lacks (Quest 47); `check-now` is slow because it runs every check at once (expected).

@@ -1,60 +1,53 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo, useSyncExternalStore, startTransition } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, startTransition } from 'react';
 import { Button } from '../../components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '../../components/ui/avatar';
-import { Users, Megaphone, Code, Settings, Facebook, Youtube, Twitch, Instagram, Github, MessageSquare, ShoppingCart, Eye, ChevronLeft, ChevronRight, Plus, Minus, Search, Play, X, Mountain, Home, ChevronDown, ChevronUp, Trash2, Anvil, Pencil, Loader2 } from 'lucide-react';
+import { Users, Megaphone, MessageSquare, ShoppingCart, Eye, ChevronLeft, ChevronRight, Plus, Minus, Search, X, Mountain, Home, ChevronDown, ChevronUp, Anvil, Pencil, Loader2 } from 'lucide-react';
 import MainUhubFeatureV001ForChatModal from '../uminion/MainUhubFeatureV001ForChatModal';
 import { useAuth } from '../../hooks/useAuth';
-import { usePaginatedFeed } from '../../hooks/usePaginatedFeed';
-import FeedEntryCard from './FeedEntryCard';
-import WorldFeed from './WorldFeed';
 import MainUhubFeatureV001ForAddProductModal from './MainUhubFeatureV001ForAddProductModal';
 import MainUhubFeatureV001ForProductDetailModal from './MainUhubFeatureV001ForProductDetailModal';
 import MainUhubFeatureV001ForFriendsView from './MainUhubFeatureV001ForFriendsView';
+import { OPEN_FRIEND_CHAT_EVENT } from '../friends/friends-api';
 import MainUhubFeatureV001ForSettingsView from './MainUhubFeatureV001ForSettingsView';
 import { CreateBroadcastView } from './CreateBroadcastView';
-import BroadcastCarousel from './BroadcastCarousel';
-import AdminProductsList from './AdminProductsList';
-import EverythingProductsList from './EverythingProductsList';
-import QueuedImage from '../../components/QueuedImage';
 import ProductQueuedImage from '../../components/ProductQueuedImage';
 import ProductSkeletons from '../../components/ProductSkeletons';
-import { IMAGE_LOAD_PRIORITY, preloadQueuedImage, retainQueuedImages } from '../../lib/image-load-queue';
-import { useQueuedImageSlot } from '../../lib/carousel-rotation-queue';
-import { useSiteWideMute } from '../../lib/media-sound';
-import { Volume2, VolumeX, MoreHorizontal, Radio, BookOpen, TreePalm, Skull, ShipWheel, Ship, Star, KeyRound, Wrench, Projector, Image as ImageIcon, SkipForward, SkipBack, Heart } from 'lucide-react';
+import { IMAGE_LOAD_PRIORITY } from '../../lib/image-load-queue';
+import { MoreHorizontal, Radio, Heart } from 'lucide-react';
 // Quest 3: enqueueProductImageBatch (bulk preload of every product picture) is no longer used here.
-import { addToMainCart, isCartPriceLabel, LOGIN_REQUEST_EVENT, MAIN_CART_OPEN_EVENT } from '../../lib/internal-cart';
+import { addToMainCart, LOGIN_REQUEST_EVENT, MAIN_CART_OPEN_EVENT } from '../../lib/internal-cart';
 import MainCartView from './MainCartView';
-import ProductSearchDropdown from './ProductSearchDropdown';
 import QuadrantsModal from './QuadrantsModal';
 import { ALL_STORES, type Product } from './stores-data';
-import { type CaptionStyle, type ManagedCarouselItem, type ManagedCarouselSlot, type ManagedCarouselAdminTarget, parseCaptionStyle, type UHomeHubButtonSetting, uHomeHubButtonsChangedEvent } from './admin-hub-shared';
+import { type ManagedCarouselAdminTarget, type UHomeHubButtonSetting, uHomeHubButtonsChangedEvent } from './admin-hub-shared';
 import MainUhubFeatureV001ForEditProductModal from './MainUhubFeatureV001ForEditProductModal';
 import MainUhubFeatureV001ForUserProfileModal from './MainUhubFeatureV001ForUserProfileModal';
-import UserStoresQuadrantView from './UserStoresQuadrantView';
 import { io, Socket } from 'socket.io-client';
 import UnionNews14FrontPageAdminModal from './UnionNews14FrontPageAdminModal';
 import BroadcastCarouselZoomModal from './BroadcastCarouselZoomModal';
-import TheMemeBoxImplementation001 from './TheMemeBoxImplementation001';
 import { renderTheMemeBox, unmountTheMemeBox } from '@/TheMemeBoxRenderer';
-import { additionalHardCodedCustomButtonPages } from './additional-hard-coded-custom-button-pages';
 // Quest 12 (2026-12-12): the map stack (Leaflet) loads only when Pantry or the UmiMatch map opens; the Pantry part is also
 // fetched quietly in the background once the page has settled, so opening Pantry stays instant.
 // ~~import { TheFoodPantryFeature } from '../../../../pantry-finder/src/pages/pantry-feature/the-food-pantry-feature';~~ (out of date)
-const loadPantryFeature = () => import('../../../../pantry-finder/src/pages/pantry-feature/the-food-pantry-feature');
-const TheFoodPantryFeature = React.lazy(() => loadPantryFeature().then(module => ({ default: module.TheFoodPantryFeature })));
-if (typeof window !== 'undefined') {
-  const warmPantry = () => { void loadPantryFeature().catch(() => undefined); };
-  window.setTimeout(() => ('requestIdleCallback' in window ? (window as any).requestIdleCallback(warmPantry, { timeout: 8000 }) : warmPantry()), 6000);
-}
-const MapSkeleton = () => <div className="uhub-skeleton h-full min-h-[300px] w-full rounded-md" aria-label="Loading map" role="status" />;
-import { pantryApiUrl } from '@/lib/api';
 import ProfilePhotoEditor, { ProfilePhotoSuccessToast, type ProfilePhotoPurpose } from './ProfilePhotoEditor';
 import { PROFILE_PHOTOS_CHANGED_EVENT, type ProfilePhotosChangedDetail } from '../../lib/profile-photo-events';
 // ~~import UmiMatchLocationMap from './UmiMatchLocationMap';~~ (out of date, Quest 12: loads when opened)
 // ~~const UmiMatchLocationMap = React.lazy(() => import('./UmiMatchLocationMap'));~~ (out of date, Quest 62: now ../umimatch/UmiMatchLocationMap.tsx, opened from UmiMatchSettings.tsx)
 import { pictureAsset } from '../../lib/picture-assets';
 import 'leaflet/dist/leaflet.css';
+// 13.041 (Salem): pieces of this file moved to their own files so each can be looked after on its own (README 13.041):
+import { useMobileViewport } from '../../hooks/useMobileViewport';
+import { BroadcastView } from '../hub/BroadcastView';
+import { UnionPoliticCandidates } from '../hub/UnionPoliticCandidates';
+import { BottomPromoCarousel, CoverImageRotator, FooterPosterCarousel, HeaderProductCarousel, RotatingUnionEventCard, useManagedCarouselItems } from '../hub/carousels';
+import { AccountStatusButton, AdminHubButton, SiteWideMuteButton, TrafficButton } from '../hub/hub-buttons';
+import { SitePageKey, WelcomeDescription, WelcomeTitleButton, useSitePage } from '../hub/site-pages';
+import { MainUhubFeatureV001ForSocialIcon, socialLinksLeft, socialLinksRight } from '../hub/social-links';
+import { CustomButtonGrid, CustomButtonPagesPanel, useCustomButtonPager } from '../custom-buttons/CustomButtonGrid';
+import { runCustomButton } from '../custom-buttons/custom-button-actions';
+import { pageOfButton } from '../custom-buttons/custom-button-pages';
+const HomeModal = React.lazy(() => import('../hub/HomeModal'));
+const SitePageModal = React.lazy(() => import('../hub/SitePageModal'));
 
 
 
@@ -67,125 +60,12 @@ interface MainUhubFeatureV001ForMyProfileModalProps {
   onMobileWorldFeedDraftChange: (value: string) => void;
 }
 
-function useMobileViewport() {
-  const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 767px)').matches);
-  useEffect(() => {
-    const query = window.matchMedia('(max-width: 767px)');
-    const update = () => setIsMobile(query.matches);
-    update();
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  }, []);
-  return isMobile;
-}
-
 // Quest 25: ALL_STORES now lives in ./stores-data.ts (shared with the stores window).
-
-const socialLinksLeft = [
-  { id: 'facebook', href: 'https://www.facebook.com/groups/1615679026489537', icon: <Facebook /> },
-  { id: 'bluesky', href: 'https://bsky.app/profile/uminion.bsky.social', icon: <MessageSquare /> },
-  { id: 'github', href: 'https://github.com/uminionunion/uminionswebsite', icon: <Github /> },
-  { id: 'youtube', href: 'https://www.youtube.com/@UminionUnion', icon: <Youtube /> },
-  { id: 'twitch', href: 'https://www.twitch.tv/theuminionunion', icon: <Twitch /> },
-  { id: 'discord', href: 'https://discord.com/login?redirect_to=%2Flogin%3Fredirect_to%3D%252Fchannels%252F1357919291428573204%252F1357919292280144075', icon: 'D' },
-  { id: 'page2-1', href: 'https://example.com/page2-1', icon: 'L1' },
-  { id: 'page2-2', href: 'https://example.com/page2-2', icon: 'L2' },
-  { id: 'page2-3', href: 'https://example.com/page2-3', icon: 'L3' },
-  { id: 'page2-4', href: 'https://example.com/page2-4', icon: 'L4' },
-  { id: 'page2-5', href: 'https://example.com/page2-5', icon: 'L5' },
-  { id: 'page2-6', href: 'https://example.com/page2-6', icon: 'L6' },
-];
-
-const socialLinksRight = [
-  { id: 'instagram', href: 'https://www.instagram.com/theuminionunion/?igsh=ajdjeGUycHRmczVs&ut-m_source=qr#', icon: <Instagram /> },
-  { id: 'mastodon', href: 'https://mastodon.social/@uminion', icon: 'M' },
-  { id: 'githubDiscussions', href: 'https://github.com/uminionunion/UminionsWebsite/discussions', icon: <Github /> },
-  { id: 'threads', href: 'https://www.threads.com/@theuminionunion', icon: '@' },
-  { id: 'patreon', href: 'https://www.patreon.com/uminion', icon: 'P' },
-  { id: 'githubIssues', href: 'https://github.com/uminionunion/UminionsWebsite/issues', icon: <Github /> },
-  { id: 'page2-r1', href: 'https://example.com/page2-r1', icon: 'R1' },
-  { id: 'page2-r2', href: 'https://example.com/page2-r2', icon: 'R2' },
-  { id: 'page2-r3', href: 'https://example.com/page2-r3', icon: 'R3' },
-  { id: 'page2-r4', href: 'https://example.com/page2-r4', icon: 'R4' },
-  { id: 'page2-r5', href: 'https://example.com/page2-r5', icon: 'R5' },
-  { id: 'page2-r6', href: 'https://example.com/page2-r6', icon: 'R6' },
-];
-
-const MainUhubFeatureV001ForSocialIcon = ({ href, children }: { href: string, children: React.ReactNode }) => (
-  <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex h-6 w-6 items-center justify-center text-muted-foreground hover:text-foreground">
-    {children}
-  </a>
-);
 
 // Quest 25: the Product type now lives in ./stores-data.ts (shared with the stores window).
 
-interface PoliticalCandidate {
-  id: number;
-  name: string;
-  country?: string | null;
-  state: string;
-  office: string;
-  website?: string | null;
-  image_url?: string | null;
-  username?: string | null;
-  user_id?: number | null;
-  lat: number;
-  lng: number;
-  show_on_map?: number;
-}
-
-const captionStyleToCss = (style: CaptionStyle): React.CSSProperties => ({
-  color: style.color || undefined,
-  fontWeight: style.bold ? 700 : undefined,
-  fontStyle: style.italic ? 'italic' : undefined,
-  fontSize: style.size ? ('' + style.size + 'px') : undefined,
-});
-
-const UnionPoliticCandidates = ({ filtersOpen }: { filtersOpen: boolean }) => {
-  const { user } = useAuth();
-  const [candidates, setCandidates] = useState<PoliticalCandidate[]>([]);
-  const [filters, setFilters] = useState({ country: '', state: '', office: '' });
-  const [editing, setEditing] = useState<PoliticalCandidate | null>(null);
-
-  const loadCandidates = () => fetch(pantryApiUrl('/api/candidates')).then(response => response.ok ? response.json() : []).then((data: PoliticalCandidate[]) => setCandidates([...data].sort(() => Math.random() - 0.5))).catch(console.error);
-  useEffect(() => { loadCandidates(); }, []);
-  const removeCandidate = async (id: number) => {
-    if (!window.confirm('Delete this candidate card?')) return;
-    const response = await fetch(pantryApiUrl(`/api/candidates/${id}`), { method: 'DELETE', credentials: 'include' });
-    if (!response.ok) return alert((await response.json()).message || 'Unable to delete candidate.');
-    loadCandidates();
-  };
-
-  const saveCandidate = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!editing) return;
-    const response = await fetch(pantryApiUrl(`/api/candidates/${editing.id}`), { method: 'PUT', credentials: 'include', body: new FormData(event.currentTarget) });
-    if (!response.ok) return alert((await response.json()).message || 'Unable to update candidate.');
-    setEditing(null);
-    loadCandidates();
-  };
-  const visibleCandidates = candidates.filter(candidate =>
-    (!filters.country || candidate.country === filters.country) &&
-    (!filters.state || candidate.state === filters.state) &&
-    (!filters.office || candidate.office === filters.office));
-  const options = (field: 'country' | 'state' | 'office') => [...new Set(candidates.map(candidate => candidate[field]).filter(Boolean))] as string[];
-
-  return <div className="border rounded-md p-3 space-y-3">
-    {filtersOpen && <div className="grid grid-cols-3 gap-2">
-      {(['country', 'state', 'office'] as const).map(field => <select key={field} value={filters[field]} onChange={event => setFilters({ ...filters, [field]: event.target.value })} className="bg-black border rounded p-1 text-xs"><option value="">All {field}s</option>{options(field).map(value => <option key={value} value={value}>{value}</option>)}</select>)}
-    </div>}
-    <div className="grid grid-cols-1 gap-2 max-h-80 overflow-y-auto">
-      {visibleCandidates.map(candidate => <article key={candidate.id} className="border rounded-md p-2 relative min-h-24">
-        <div className="flex gap-2"><div className="h-16 w-16 shrink-0 bg-gray-800">{candidate.image_url && <QueuedImage src={candidate.image_url} alt={candidate.name} className="h-full w-full object-cover" />}</div><div className="min-w-0"><h4 className="font-semibold truncate">{candidate.name}</h4><p className="text-xs text-muted-foreground">{[candidate.country, candidate.state, candidate.office].filter(Boolean).join(' | ')}</p>{candidate.website && <a href={candidate.website} target="_blank" rel="noreferrer" className="text-xs text-orange-400 hover:underline break-all">Website</a>}</div></div>
-        {user?.id === candidate.user_id && <div className="absolute right-1 bottom-1 flex gap-1"><Button size="icon" variant="ghost" className="h-6 w-6" title="Edit candidate" onClick={() => setEditing(candidate)}><Pencil className="h-3 w-3" /></Button><Button size="icon" variant="ghost" className="h-6 w-6 text-red-400" title="Delete candidate" onClick={() => removeCandidate(candidate.id)}><Trash2 className="h-3 w-3" /></Button></div>}
-        <span className="absolute bottom-1 right-1 text-xs text-muted-foreground pr-1">{candidate.username || 'Community'}</span>
-      </article>)}
-      {!visibleCandidates.length && <p className="text-sm text-muted-foreground text-center py-6">No candidate cards match these filters.</p>}
-    </div>
-    {editing && <form onSubmit={saveCandidate} className="border-t pt-3 grid gap-2"><input name="name" defaultValue={editing.name} required className="bg-black border rounded p-2" /><input name="country" defaultValue={editing.country || ''} required className="bg-black border rounded p-2" /><input name="state" defaultValue={editing.state} className="bg-black border rounded p-2" /><input name="office" defaultValue={editing.office} required className="bg-black border rounded p-2" /><input name="website" defaultValue={editing.website || ''} placeholder="Website" className="bg-black border rounded p-2" /><div className="grid grid-cols-2 gap-2"><input name="lat" type="number" step="any" defaultValue={editing.lat} className="bg-black border rounded p-2" aria-label="Optional latitude" /><input name="lng" type="number" step="any" defaultValue={editing.lng} className="bg-black border rounded p-2" aria-label="Optional longitude" /></div><input name="image" type="file" accept="image/jpeg,image/png" className="text-xs" /><div className="flex gap-2"><Button type="submit" size="sm">Save</Button><Button type="button" size="sm" variant="outline" onClick={() => setEditing(null)}>Cancel</Button></div></form>}
-  </div>;
-};
-
+// 13.041: ProductBox is not used anywhere (a store product card with add-to-cart). Salem: it belongs to the WooCommerce
+// quests, which decide whether to reuse or delete it (noted in the Quests file, Part 2).
 const ProductBox = ({ product, onMagnify, onAddToCart }) => {
     const [inCart, setInCart] = useState(false);
 
@@ -235,697 +115,16 @@ const ProductBox = ({ product, onMagnify, onAddToCart }) => {
     );
 };
 
-const AccountStatusButton = ({ showLogout, onClick }: { showLogout: boolean; onClick: () => void }) => (
-  <button type="button" className={showLogout ? 'rounded bg-red-600 px-2 py-1 text-xs text-white hover:bg-red-700' : 'uhub-login-status flex items-center gap-1 rounded bg-transparent px-2 py-1 text-xs text-gray-400 hover:text-gray-200'} style={{ border: 0, boxShadow: 'none', outline: 'none' }} onClick={onClick}>
-    {showLogout ? 'Log Out?' : <><span className="h-2 w-2 rounded-full bg-green-500" /> Logged In</>}
-  </button>
-);
+import { showUmiMatchNotification } from '../umimatch/umimatch-notify'; // 13.041: tiny, always loaded
 
-const SiteWideMuteButton = ({ small = false }: { small?: boolean }) => {
-  const { muted, toggle } = useSiteWideMute();
-  return <Button type="button" variant="outline" size="icon" className={`${small ? 'h-8 w-8 ' : ''}uhub-play-button`} style={{ backgroundColor: 'transparent', color: '#ffffff', borderColor: '#374151' }} onClick={toggle} aria-label={muted ? 'Unmute UnionRadio audio and video' : 'Mute UnionRadio audio and video'} aria-pressed={!muted} title={muted ? 'Site sound muted' : 'Site sound on'}>
-    {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-  </Button>;
-};
-
-// UnionRadio PAUSED (Quest 50, 2026-12-12; reopen in Quest 48). Set to false to bring the player back
-// (also set window.UNIONRADIO_PAUSED = false in front-page.php), then rebuild includes/uhub.
-const UNION_RADIO_PAUSED = true;
-const UnionRadioPausedNotice = () => (
-  <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-2 p-6 text-center text-white">
-    <h3 className="text-xl font-bold">UnionRadio#15</h3>
-    <p>UnionRadio is paused while we upgrade it. Uploads and playback are turned off for now.</p>
-  </div>
-);
-
-const UnionRadioPlayer = () => {
-  const { muted } = useSiteWideMute();
-  const enforceSiteMute = (event: React.SyntheticEvent<HTMLMediaElement>) => {
-    if (muted && !event.currentTarget.muted) event.currentTarget.muted = true;
-  };
-  const { user } = useAuth();
-  const [nowPlaying, setNowPlaying] = useState<any>(null);
-  const [mediaIndex, setMediaIndex] = useState(0);
-  const [replayEpisode, setReplayEpisode] = useState<any>(null);
-  const [replayMediaIndex, setReplayMediaIndex] = useState(0);
-  const [recentlyPlayed, setRecentlyPlayed] = useState<any[]>([]);
-  const [archiveMode, setArchiveMode] = useState<'recent' | 'popular' | 'random'>('recent');
-  const [archiveEpisodes, setArchiveEpisodes] = useState<any[]>([]);
-  const [calendarEpisodes, setCalendarEpisodes] = useState<any[]>([]);
-  const [commentEpisode, setCommentEpisode] = useState<any>(null);
-  const [episodeComments, setEpisodeComments] = useState<any[]>([]);
-  const [commentText, setCommentText] = useState('');
-  const playerRef = useRef<HTMLMediaElement | null>(null);
-  const replayPlayerRef = useRef<HTMLMediaElement | null>(null);
-  const checkingScheduleRef = useRef(false);
-  const scheduleTimerRef = useRef<number | null>(null);
-  const findDueEpisodeRef = useRef<() => void>(() => {});
-  const loadCalendarRef = useRef<() => void>(() => {});
-  const loadArchive = useCallback(async (mode: 'recent' | 'popular' | 'random') => {
-    const response = await fetch(`/api/episode-archive/${mode}`, { credentials: 'include' });
-    if (response.ok) setArchiveEpisodes((await response.json()).episodes || []);
-  }, []);
-
-  const loadCalendar = useCallback(async () => {
-    const response = await fetch('/api/episodes/calendar', { credentials: 'include' });
-    if (response.ok) setCalendarEpisodes((await response.json()).episodes || []);
-  }, []);
-
-  const findDueEpisode = useCallback(async () => {
-    if (nowPlaying || checkingScheduleRef.current) return;
-    if (scheduleTimerRef.current) {
-      window.clearTimeout(scheduleTimerRef.current);
-      scheduleTimerRef.current = null;
-    }
-    checkingScheduleRef.current = true;
-    try {
-      const response = await fetch('/api/episodes/scheduled', { credentials: 'include' });
-      if (!response.ok) return;
-      const { episode, next_scheduled_at } = await response.json();
-      if (episode) {
-        setMediaIndex(0);
-        setNowPlaying(episode);
-      } else if (next_scheduled_at) {
-        // One timer for the next scheduled episode (no polling). Capped so long waits re-check safely.
-        const delay = Math.min(Math.max(new Date(next_scheduled_at).getTime() - Date.now(), 0) + 500, 2147483647);
-        scheduleTimerRef.current = window.setTimeout(() => findDueEpisodeRef.current(), delay);
-      }
-    } finally {
-      checkingScheduleRef.current = false;
-    }
-  }, [nowPlaying]);
-  findDueEpisodeRef.current = findDueEpisode;
-
-  // PREVIOUS POLLING (retired 10/15/26 by StorytellingSalem): checked /api/episodes/scheduled every 15 seconds.
-  // useEffect(() => {
-  //   findDueEpisode();
-  //   const interval = window.setInterval(findDueEpisode, 15000);
-  //   return () => window.clearInterval(interval);
-  // }, [findDueEpisode]);
-
-  // Check once on mount / after an episode finishes, whenever an episode is created, edited or deleted,
-  // and when the tab becomes visible again.
-  useEffect(() => {
-    findDueEpisode();
-    const onChanged = () => { findDueEpisodeRef.current(); loadCalendarRef.current(); };
-    const onVisible = () => { if (document.visibilityState === 'visible') onChanged(); };
-    window.addEventListener('uhub:episodes-changed', onChanged);
-    window.addEventListener('focus', onChanged);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      window.removeEventListener('uhub:episodes-changed', onChanged);
-      window.removeEventListener('focus', onChanged);
-      document.removeEventListener('visibilitychange', onVisible);
-      if (scheduleTimerRef.current) window.clearTimeout(scheduleTimerRef.current);
-    };
-  }, [findDueEpisode]);
-
-  useEffect(() => {
-    loadArchive(archiveMode);
-  }, [archiveMode, loadArchive]);
-
-  // PREVIOUS POLLING (retired 10/15/26 by StorytellingSalem): refreshed the calendar every 30 seconds.
-  // useEffect(() => {
-  //   loadCalendar();
-  //   const interval = window.setInterval(loadCalendar, 30000);
-  //   return () => window.clearInterval(interval);
-  // }, [loadCalendar]);
-  useEffect(() => {
-    loadCalendarRef.current = loadCalendar;
-    loadCalendar();
-  }, [loadCalendar]);
-
-  const finishEpisode = async () => {
-    if (!nowPlaying) return;
-    await fetch(`/api/episodes/${nowPlaying.id}/played`, { method: 'POST', credentials: 'include' });
-    setRecentlyPlayed((items) => [nowPlaying, ...items.filter((item) => item.id !== nowPlaying.id)].slice(0, 3));
-    setNowPlaying(null);
-    setMediaIndex(0);
-    loadArchive(archiveMode);
-    loadCalendar();
-  };
-
-  const handleMediaEnded = () => {
-    const media = nowPlaying?.media || [];
-    if (mediaIndex + 1 < media.length) setMediaIndex((index) => index + 1);
-    else finishEpisode();
-  };
-
-  const handleReplayEnded = () => {
-    const replayMedia = replayEpisode?.media || [];
-    if (replayMediaIndex + 1 < replayMedia.length) {
-      setReplayMediaIndex((index) => index + 1);
-      return;
-    }
-    setReplayEpisode(null);
-    setReplayMediaIndex(0);
-    playerRef.current?.play().catch(() => {});
-  };
-
-  const replay = (episode: any) => {
-    if (playerRef.current && !playerRef.current.paused) playerRef.current.pause();
-    setReplayMediaIndex(0);
-    setReplayEpisode(episode);
-  };
-
-  const vote = async (episodeId: number, direction: 'upvote' | 'downvote') => {
-    const response = await fetch(`/api/episodes/${episodeId}/${direction}`, { method: 'POST', credentials: 'include' });
-    if (response.ok) loadArchive(archiveMode);
-  };
-
-  const openComments = async (episode: any) => {
-    setCommentEpisode(episode);
-    setCommentText('');
-    const response = await fetch(`/api/episodes/${episode.id}/comments`, { credentials: 'include' });
-    const comments = response.ok ? await response.json() : [];
-    setEpisodeComments(Array.isArray(comments) ? comments : []);
-  };
-
-  const submitComment = async () => {
-    if (!commentEpisode || !commentText.trim()) return;
-    const response = await fetch(`/api/episodes/${commentEpisode.id}/comments`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: commentText.trim() }),
-    });
-    if (response.ok) {
-      setCommentText('');
-      openComments(commentEpisode);
-    }
-  };
-
-  const EpisodeActions = ({ episode, compact = false }: { episode: any; compact?: boolean }) => (
-    <div className={`flex items-center gap-1 ${compact ? 'mt-1' : 'mt-2'}`}>
-      <Button variant="outline" size="icon" className={compact ? 'h-5 w-5' : 'h-7 w-7'} onClick={() => replay(episode)} title={`Replay ${episode.name}`}><Play className="h-3 w-3" /></Button>
-      <button type="button" className={compact ? 'text-[10px] text-green-400' : 'text-xs text-green-400'} onClick={() => vote(episode.id, 'upvote')}>+{episode.upvotes || 0}</button>
-      <button type="button" className={compact ? 'text-[10px] text-red-400' : 'text-xs text-red-400'} onClick={() => vote(episode.id, 'downvote')}>-{episode.downvotes || 0}</button>
-      <Button variant="ghost" size="icon" className={compact ? 'h-5 w-5' : 'h-7 w-7'} onClick={() => openComments(episode)} title={`View comments for ${episode.name}`}>
-        <QueuedImage src="/EmojisForUminionWebsite/GreenEmoji004CommentOrChat.webp" alt="Comments" className="h-4 w-4" />
-      </Button>
-    </div>
-  );
-
-  const media = nowPlaying?.media?.[mediaIndex];
-  const replayMedia = replayEpisode?.media?.[replayMediaIndex];
-  const toLocalDayKey = (value: Date | string) => {
-    const date = new Date(value);
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  };
-  const calendarStart = new Date();
-  calendarStart.setDate(1);
-  calendarStart.setHours(0, 0, 0, 0);
-  calendarStart.setDate(calendarStart.getDate() - calendarStart.getDay());
-  const calendarDays = Array.from({ length: 35 }, (_, index) => new Date(calendarStart.getFullYear(), calendarStart.getMonth(), calendarStart.getDate() + index));
-  return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(220px,1fr)]">
-      <section className="min-w-0 border rounded-md p-4 bg-gray-950">
-        <h4 className="font-semibold text-orange-400 mb-3">Now Playing</h4>
-        {nowPlaying && media ? (
-          <div className="space-y-3">
-            <div>
-              <p className="font-semibold">{nowPlaying.name}</p>
-              {nowPlaying.description && <p className="text-sm text-muted-foreground">{nowPlaying.description}</p>}
-            </div>
-            {media.media_type === 'video' ? (
-              <video key={`${nowPlaying.id}-${media.id}`} data-union-radio-player muted={muted} onVolumeChange={enforceSiteMute} ref={playerRef as React.RefObject<HTMLVideoElement>} className={`w-full max-h-[420px] bg-black ${replayEpisode ? 'hidden' : ''}`} controls autoPlay={!replayEpisode} playsInline onEnded={handleMediaEnded}>
-                <source src={media.media_url} />
-              </video>
-            ) : (
-              <audio key={`${nowPlaying.id}-${media.id}`} data-union-radio-player muted={muted} onVolumeChange={enforceSiteMute} ref={playerRef as React.RefObject<HTMLAudioElement>} className={replayEpisode ? 'hidden' : 'w-full'} controls autoPlay={!replayEpisode} onEnded={handleMediaEnded}>
-                <source src={media.media_url} />
-              </audio>
-            )}
-            {replayMedia && (replayMedia.media_type === 'video' ? (
-              <video key={`replay-${replayEpisode.id}-${replayMedia.id}`} data-union-radio-player muted={muted} onVolumeChange={enforceSiteMute} ref={replayPlayerRef as React.RefObject<HTMLVideoElement>} className="w-full max-h-[420px] bg-black" controls autoPlay playsInline onEnded={handleReplayEnded}><source src={replayMedia.media_url} /></video>
-            ) : (
-              <audio key={`replay-${replayEpisode.id}-${replayMedia.id}`} data-union-radio-player muted={muted} onVolumeChange={enforceSiteMute} ref={replayPlayerRef as React.RefObject<HTMLAudioElement>} className="w-full" controls autoPlay onEnded={handleReplayEnded}><source src={replayMedia.media_url} /></audio>
-            ))}
-            <EpisodeActions episode={nowPlaying} />
-          </div>
-        ) : replayMedia ? (
-          <div className="space-y-3">
-            <div>
-              <p className="font-semibold">{replayEpisode.name}</p>
-              {replayEpisode.description && <p className="text-sm text-muted-foreground">{replayEpisode.description}</p>}
-            </div>
-            {replayMedia.media_type === 'video' ? (
-              <video key={`replay-${replayEpisode.id}-${replayMedia.id}`} data-union-radio-player muted={muted} onVolumeChange={enforceSiteMute} ref={replayPlayerRef as React.RefObject<HTMLVideoElement>} className="w-full max-h-[420px] bg-black" controls autoPlay playsInline onEnded={handleReplayEnded}><source src={replayMedia.media_url} /></video>
-            ) : (
-              <audio key={`replay-${replayEpisode.id}-${replayMedia.id}`} data-union-radio-player muted={muted} onVolumeChange={enforceSiteMute} ref={replayPlayerRef as React.RefObject<HTMLAudioElement>} className="w-full" controls autoPlay onEnded={handleReplayEnded}><source src={replayMedia.media_url} /></audio>
-            )}
-          </div>
-        ) : <p className="text-sm text-muted-foreground">No scheduled episode is playing.</p>}
-      </section>
-
-      <section className="border rounded-md p-4 bg-gray-950">
-        <h4 className="font-semibold text-cyan-400 mb-3">Recently Played</h4>
-        <div className="space-y-2">
-          {recentlyPlayed.length ? recentlyPlayed.map((episode) => (
-            <div key={episode.id} className="flex items-center gap-2 text-xs">
-              <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => replay(episode)} title={`Replay ${episode.name}`}><Play className="h-3 w-3" /></Button>
-              <span className="min-w-0 flex-1 truncate">{episode.name}</span>
-              <button type="button" className="text-green-400" onClick={() => vote(episode.id, 'upvote')}>+{episode.upvotes || 0}</button>
-              <button type="button" className="text-red-400" onClick={() => vote(episode.id, 'downvote')}>-{episode.downvotes || 0}</button>
-              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openComments(episode)} title={`View comments for ${episode.name}`}><QueuedImage src="/EmojisForUminionWebsite/GreenEmoji004CommentOrChat.webp" alt="Comments" className="h-4 w-4" /></Button>
-            </div>
-          )) : <p className="text-xs text-muted-foreground">Nothing has finished playing yet.</p>}
-        </div>
-      </section>
-
-      <section className="lg:col-span-2 border rounded-md p-4 bg-gray-950">
-        <h4 className="font-semibold text-cyan-400 mb-3">Broadcast Calendar</h4>
-        <div className="grid grid-cols-7 gap-1 text-xs">
-          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="p-2 text-center font-semibold text-muted-foreground">{day}</div>)}
-          {calendarDays.map((day) => {
-            const dayKey = toLocalDayKey(day);
-            const entries = calendarEpisodes.filter((episode) => episode.scheduled_at && toLocalDayKey(episode.scheduled_at) === dayKey);
-            return (
-              <div key={dayKey} className="min-h-24 border border-gray-700 p-1 bg-black/30">
-                <p className="mb-1 text-right text-muted-foreground">{day.getDate()}</p>
-                {entries.map((episode) => {
-                  const played = !!episode.last_played_at;
-                  return (
-                    <div key={episode.id} className="mb-1 border-l-2 border-orange-400 bg-gray-900 p-1">
-                      <div className="flex items-center gap-1">
-                        {episode.cover_image_url && <QueuedImage src={episode.cover_image_url} alt="" className="h-5 w-5 object-cover" />}
-                        <span className="min-w-0 flex-1 truncate">{episode.name}</span>
-                      </div>
-                      <p className="text-[10px] text-muted-foreground">{new Date(episode.scheduled_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p>
-                      {played && <EpisodeActions episode={episode} compact />}
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })}
-        </div>
-      </section>
-      <section className="lg:col-span-2 border rounded-md p-4 bg-gray-950">
-        <div className="flex items-center gap-2 mb-3">
-          <h4 className="font-semibold text-cyan-400 mr-auto">Archive</h4>
-          {(['recent', 'popular', 'random'] as const).map((mode) => <Button key={mode} variant={archiveMode === mode ? 'default' : 'outline'} size="sm" onClick={() => setArchiveMode(mode)}>{mode}</Button>)}
-        </div>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {archiveEpisodes.map((episode) => (
-            <div key={episode.id} className="border rounded p-2 text-sm">
-              <p className="font-semibold truncate">{episode.name}</p>
-              <EpisodeActions episode={episode} />
-            </div>
-          ))}
-        </div>
-      </section>
-      {commentEpisode && <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-black/70 p-4" onClick={() => setCommentEpisode(null)}>
-        <div className="w-full max-w-lg border rounded-md bg-black p-4" onClick={(event) => event.stopPropagation()}>
-          <div className="mb-3 flex items-center justify-between"><h4 className="font-semibold">Comments: {commentEpisode.name}</h4><Button variant="ghost" size="icon" onClick={() => setCommentEpisode(null)} title="Close comments"><X className="h-4 w-4" /></Button></div>
-          <div className="max-h-64 space-y-2 overflow-y-auto text-sm">{episodeComments.length ? episodeComments.map((comment) => <div key={comment.id} className="border rounded p-2"><p className="font-semibold text-xs text-cyan-400">{comment.username || 'Member'}</p><p>{comment.content}</p></div>) : <p className="text-muted-foreground">No comments yet.</p>}</div>
-          {user ? <div className="mt-3 flex gap-2"><input className="flex-1 rounded border bg-gray-900 p-2 text-sm text-white" value={commentText} onChange={(event) => setCommentText(event.target.value)} placeholder="Write a comment..." /><Button onClick={submitComment} disabled={!commentText.trim()}>Post</Button></div> : <p className="mt-3 text-xs text-muted-foreground">Log in to leave a comment.</p>}
-        </div>
-      </div>}
-    </div>
-  );
-};
-
-// Final lag batch (2026-12-12): the pantry list is fetched once per visit and shared, the moment Find-a-Pantry opens.
-// Out of date: waiting 3 seconds before asking, and fetching the 1.6 MB list again every time the view reopened.
-let sharedPantryList: Promise<any[]> | null = null;
-const loadPantryList = () => {
-  if (!sharedPantryList) {
-    sharedPantryList = fetch('/pantry-api/api/pantries')
-      .then((response) => response.ok ? response.json() : [])
-      .then((items) => Array.isArray(items) ? items.filter((item) => item.deleted === 0) : [])
-      .catch(() => { sharedPantryList = null; return []; });
-  }
-  return sharedPantryList;
-};
-
-const PantryFinderBroadcastView = () => {
-  const [pantries, setPantries] = useState<any[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    loadPantryList().then((items) => { if (active) setPantries(items); });
-    return () => { active = false; };
-  }, []);
-
-  const addPantry = async (pantry: any) => {
-    const response = await fetch('/pantry-api/api/pantries', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pantry) });
-    if (!response.ok) return null;
-    const created = await response.json();
-    setPantries((items) => [...items, created]);
-    if (sharedPantryList) sharedPantryList = sharedPantryList.then((items) => [...items, created]);
-    return created;
-  };
-
-  return <div className="uhub-pantry-finder min-h-[920px] h-[calc(70vh+300px)] overflow-hidden border rounded-md bg-gray-950"><React.Suspense fallback={<MapSkeleton />}><TheFoodPantryFeature pantries={pantries} addPantry={addPantry} /></React.Suspense></div>;
-};
-
-const BetaButtonView = () => (
-  <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-5">
-    {Array.from({ length: 25 }, (_, index) => index + 1).map((page) => (
-      <a key={page} className="flex min-h-20 items-center justify-center border rounded-md bg-gray-900 text-sm font-semibold text-cyan-300 hover:border-orange-400 hover:text-white" href={`/?betaPage=${page}`}>
-        Page{String(page).padStart(3, '0')}
-      </a>
-    ))}
-  </div>
-);
-
-// Quest 62 (2026-12-12, README 13.040): UmiMatch#22 moved to ../umimatch/ (UmiMatchView.tsx + Settings + map) and loads only
-// when opened. The old ~270-line UmiMatchView that lived here is in git (commit 6353d179, this file).
-const UmiMatchView = React.lazy(() => import('../umimatch/UmiMatchView'));
-
-// Quest 25 (2026-12-12): Million-Pixel moved to ./MillionPixelView.tsx and loads only when opened (Quest 12).
-const MillionPixelView = React.lazy(() => import('./MillionPixelView'));
 const SnakeGame = React.lazy(() => import('./SnakeGame'));
 // Quest 25 (README 13.038): the Admin Hub and its carousel editor load only when a high-high-high admin opens them.
 const AdminHubModal = React.lazy(() => import('./AdminHub'));
+const TrafficModal = React.lazy(() => import('../hub/TrafficModal')); // 13.042 round 2: TrafficButton's window
 const ManagedCarouselAdminModal = React.lazy(() => import('./AdminHub').then(module => ({ default: module.ManagedCarouselAdminModal })));
 
-const RotatingUnionEventCard = () => {
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const { items } = useManagedCarouselItems('left-top');
-  const imageVisible = useQueuedImageSlot({ carouselId: 'left-top', urls: items.map(item => item.image_url), index, setIndex, paused });
-  useEffect(() => setIndex(0), [items]);
-  const activeItem = items[index] || items[0];
-  if (!activeItem) return <div className="uhub-event-rotator" />;
-  return <div className="uhub-event-rotator" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onClick={() => activeItem.website && window.open(activeItem.website, '_blank')}>
-    <button type="button" className="uhub-event-arrow left" onClick={(event) => { event.stopPropagation(); setIndex(value => (value - 1 + items.length) % items.length); }}>‹</button>
-    {imageVisible && <QueuedImage
-      key={activeItem.image_url}
-      src={pictureAsset(activeItem.image_url)} data-original={activeItem.image_url}
-      alt={activeItem.title || 'uHome-Hub upper carousel image'}
-      queuePriority={IMAGE_LOAD_PRIORITY.carousel}
-    />}
-    <p>{activeItem.title || activeItem.description}{activeItem.price ? ` · ${activeItem.price}` : ''}</p>
-    <button type="button" className="uhub-event-arrow right" onClick={(event) => { event.stopPropagation(); setIndex(value => (value + 1) % items.length); }}>›</button>
-  </div>;
-};
-
-const useManagedCarouselItems = (slot: ManagedCarouselSlot) => {
-  const [items, setItems] = useState<ManagedCarouselItem[]>([]);
-  const loadItems = useCallback(() => {
-    fetch(`/api/carousels/${slot}/items`, { credentials: 'include' })
-      .then(async response => {
-        if (!response.ok) throw new Error(`Unable to load carousel (${response.status}).`);
-        const data: { items?: ManagedCarouselItem[] } = await response.json();
-        if (!Array.isArray(data.items)) throw new Error('The carousel response was invalid.');
-        setItems(data.items);
-      })
-      .catch(error => console.error('[CAROUSELS] Unable to load displayed entries:', error));
-  }, [slot]);
-  useEffect(() => loadItems(), [loadItems]);
-  useEffect(() => {
-    const handleUpdated = (event: Event) => {
-      const detail = (event as CustomEvent<{ slot: ManagedCarouselSlot }>).detail;
-      if (detail?.slot === slot) loadItems();
-    };
-    window.addEventListener('uhub-managed-carousel-updated', handleUpdated);
-    return () => window.removeEventListener('uhub-managed-carousel-updated', handleUpdated);
-  }, [loadItems, slot]);
-  return { items, refresh: loadItems };
-};
-
-const ManagedProductCarousel = ({ slot }: { slot: ManagedCarouselSlot }) => {
-  const { items } = useManagedCarouselItems(slot);
-  const { user } = useAuth();
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const imageVisible = useQueuedImageSlot({ carouselId: `product-${slot}`, urls: items.map(item => item.image_url), index, setIndex, paused });
-  useEffect(() => setIndex(0), [items]);
-  const item = items[index] || items[0];
-  if (!item) return <div className="uhub-header-product-carousel" />;
-  return <div className="uhub-header-product-carousel" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-    <button type="button" className="uhub-mini-carousel-arrow left" onClick={() => setIndex(value => (value - 1 + items.length) % items.length)}>‹</button>
-    {imageVisible && <QueuedImage
-      key={item.image_url}
-      src={pictureAsset(item.image_url)} data-original={item.image_url}
-      alt={item.title || 'Carousel image'}
-      queuePriority={IMAGE_LOAD_PRIORITY.carousel}
-    />}
-    <div className="uhub-header-product-overlay">
-      {item.title && (item.website
-        ? <a href={item.website} target="_blank" rel="noopener noreferrer" title="Open website">{item.title}</a>
-        : <span>{item.title}</span>)}
-      {item.description && <small>{item.description}</small>}
-      <div className="flex gap-1">
-        {item.price && <button
-          type="button"
-          title={isCartPriceLabel(item.price) ? (user ? 'Add to cart' : 'Log in to add to cart') : 'Open website'}
-          onClick={() => {
-            if (item.id && isCartPriceLabel(item.price)) addToMainCart({ carousel_item_id: item.id }, Boolean(user));
-            else if (item.website) window.open(item.website, '_blank', 'noopener,noreferrer');
-          }}
-        >{item.price}</button>}
-      </div>
-    </div>
-    <button type="button" className="uhub-mini-carousel-arrow right" onClick={() => setIndex(value => (value + 1) % items.length)}>›</button>
-  </div>;
-};
-
-const HeaderProductCarousel = () => <ManagedProductCarousel slot="left" />;
-const FooterPosterCarousel = () => <ManagedProductCarousel slot="right" />;
-
-const defaultCoverImageUrl = '/defaultUminionUassets/defaultUminionUbanneriArt06,505.19.jpg';
 // Features that take over the MemeBox's spot on mobile until exited.
 const MOBILE_MEMEBOX_REPLACEMENT_VIEWS = ['UmiMatch#22', 'Find-a-Pantry#13', 'Million-Pixel#23', 'Beta-Button-10,011'];
-
-// Saved images feed one cover placeholder; the shared queue replaces its image.
-const CoverImageRotator = ({ userCoverUrl, opacity, fallbackToDefault = false, onButtonClick, appendedItems }: { userCoverUrl: string | null; opacity: number; fallbackToDefault?: boolean; onButtonClick: (number: number) => void; appendedItems?: ManagedCarouselItem[] }) => {
-  return <ManagedCoverImageSlot userCoverUrl={userCoverUrl} opacity={opacity} fallbackToDefault={fallbackToDefault} onButtonClick={onButtonClick} appendedItems={appendedItems} />;
-};
-
-// On mobile the hidden bottom banner's images are appended, so the cover plays top entries then bottom entries in order.
-const ManagedCoverImageSlot = ({ userCoverUrl, opacity, fallbackToDefault, onButtonClick, appendedItems }: { userCoverUrl: string | null; opacity: number; fallbackToDefault: boolean; onButtonClick: (number: number) => void; appendedItems?: ManagedCarouselItem[] }) => {
-  const { items } = useManagedCarouselItems('cover');
-  const slides = useMemo<ManagedCarouselItem[]>(() => {
-    const saved = items.filter(item => item.image_url).map(item => item.image_url.split('?')[0] === defaultCoverImageUrl.split('?')[0] && userCoverUrl
-      ? { ...item, image_url: userCoverUrl } : item);
-    const top = saved.length || !fallbackToDefault ? saved : [{ image_url: userCoverUrl || defaultCoverImageUrl }];
-    return appendedItems ? [...top, ...appendedItems.filter(item => item.image_url)] : top;
-  }, [items, fallbackToDefault, userCoverUrl, appendedItems]);
-  const urls = useMemo(() => slides.map(item => item.image_url), [slides]);
-  const [index, setIndex] = useState(0);
-  useEffect(() => setIndex(0), [urls]);
-  const imageVisible = useQueuedImageSlot({ carouselId: 'cover', urls, index, setIndex, firstNextIndex: 1, sequential: Boolean(appendedItems) });
-  const slide = slides[index];
-  if (!imageVisible || !slide) return null;
-  const buttonNumber = slide.button_number;
-  const image = <QueuedImage
-    key={slide.image_url}
-    src={pictureAsset(slide.image_url)}
-    data-original={slide.image_url}
-    alt="uHub cover"
-    className={`absolute inset-0 h-full w-full ${userCoverUrl && slide.image_url === userCoverUrl ? 'object-contain' : 'object-cover'}`}
-    style={{ opacity }}
-    queuePriority={IMAGE_LOAD_PRIORITY.critical}
-    retainInCache
-  />;
-  return buttonNumber ? <button type="button" className="uhub-banner-action absolute inset-0 h-full w-full" aria-label={`Open button ${buttonNumber}`} onClick={() => onButtonClick(buttonNumber)}>{image}</button> : image;
-};
-
-// The anchor placeholder starts with the default image and is replaced by the shared queue.
-const AnchorRotator = () => {
-  const { items } = useManagedCarouselItems('center');
-  const slides = useMemo(() => items.filter(item => item.image_url), [items]);
-  const [index, setIndex] = useState(0);
-  useEffect(() => setIndex(0), [slides]);
-  const imageVisible = useQueuedImageSlot({ carouselId: 'center', urls: slides.map(slide => slide.image_url), index, setIndex });
-  const slide = slides[index] || slides[0];
-  if (!slide) return <div className="relative h-full w-full" />;
-  return <div className="relative h-full w-full">
-    {imageVisible && <QueuedImage key={slide.image_url} src={pictureAsset(slide.image_url)} data-original={slide.image_url} alt={slide.title || 'Uminion anchor artwork'} className="h-full w-full object-contain" queuePriority={IMAGE_LOAD_PRIORITY.critical} retainInCache />}
-    {slide.title ? <p className="absolute inset-x-0 bottom-0 bg-black/60 px-1 py-0.5 text-center text-xs text-white">{slide.title}</p> : null}
-  </div>;
-};
-
-type SitePageKey = 'about' | 'terms' | 'welcome';
-interface SitePageData { content: string; enabled: boolean; lastUpdated: string }
-
-// To override the "Last Updated" date by hand, put text here (for example 'May 1, 2025'); empty means "use the date of the last save".
-const TERMS_LAST_UPDATED_OVERRIDE = '';
-
-const sanitizeSitePageHtml = (html: string) => html
-  .replace(/<\s*(script|iframe|object|embed|style)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
-  .replace(/<\s*(script|iframe|object|embed|style)[^>]*>/gi, '')
-  .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-  .replace(/(href|src)\s*=\s*("|')\s*javascript:[^"']*\2/gi, '$1=$2#$2');
-
-const sitePageConfig: Record<SitePageKey, { button: string; title: string; line: (lastUpdated: string) => string }> = {
-  about: { button: 'Button 9998', title: 'About Us', line: () => 'Welcome To The Uminion Union About Us Section:' },
-  terms: { button: 'Button 9999', title: 'Terms of Use & Service', line: (lastUpdated) => `Last Updated ${TERMS_LAST_UPDATED_OVERRIDE || lastUpdated || '___'}` },
-  welcome: { button: 'Button T', title: 'Welcome Title', line: () => '' },
-};
-
-const useSitePage = (key: SitePageKey, enabled = true) => {
-  const [page, setPage] = useState<SitePageData>({ content: '', enabled: false, lastUpdated: '' });
-  const [loaded, setLoaded] = useState(false);
-  const load = useCallback(() => {
-    fetch(`/api/site-pages/${key}`, { credentials: 'include' })
-      .then(response => response.ok ? response.json() : null)
-      .then((data: SitePageData | null) => { if (data) setPage(data); })
-      .catch(() => undefined)
-      .finally(() => setLoaded(true));
-  }, [key]);
-  useEffect(() => { if (enabled) load(); }, [enabled, load]);
-  return { page, setPage, loaded, reload: load };
-};
-
-const GroupIcon = ({ withChat = false }: { withChat?: boolean }) => (
-  <svg viewBox="0 0 32 32" className="h-5 w-6" fill="currentColor" aria-hidden="true">
-    {withChat && <path d="M9 1h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-6l-4 3v-3H9a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" />}
-    <circle cx="16" cy={withChat ? 16 : 10} r="3.6" />
-    <circle cx="7" cy={withChat ? 18 : 12} r="3" />
-    <circle cx="25" cy={withChat ? 18 : 12} r="3" />
-    <path d={withChat ? 'M9.5 30v-6a6.5 6.5 0 0 1 13 0v6z' : 'M9.5 28v-6a6.5 6.5 0 0 1 13 0v6z'} />
-    <path d={withChat ? 'M1 30v-4.5a4.5 4.5 0 0 1 7-3.7A8 8 0 0 0 7.500 30z' : 'M1 28v-4.500a4.500 4.500 0 0 1 7-3.700A8 8 0 0 0 7.500 28z'} />
-    <path d={withChat ? 'M31 30v-4.500a4.500 4.500 0 0 0-7-3.700A8 8 0 0 1 24.500 30z' : 'M31 28v-4.500a4.500 4.500 0 0 0-7-3.700A8 8 0 0 1 24.500 28z'} />
-  </svg>
-);
-
-const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-const SitePageModal = ({ pageKey, isAdmin, onClose, onChanged, defaultContent = '', introduction }: { pageKey: SitePageKey; isAdmin: boolean; onClose: () => void; onChanged: () => void; defaultContent?: string; introduction?: React.ReactNode }) => {
-  const config = sitePageConfig[pageKey];
-  const { page, setPage, loaded } = useSitePage(pageKey);
-  const shownContent = page.content || (defaultContent ? escapeHtml(defaultContent) : '');
-  const [isEditing, setIsEditing] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const editorRef = useRef<HTMLDivElement>(null);
-  const imageInputRef = useRef<HTMLInputElement>(null);
-  const [textColor, setTextColor] = useState('#ffffff');
-
-  useEffect(() => {
-    if (isEditing && editorRef.current) editorRef.current.innerHTML = sanitizeSitePageHtml(loaded ? shownContent : page.content);
-    // Only seed the editor when edit mode starts.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEditing]);
-
-  const save = async (body: Partial<SitePageData>) => {
-    const response = await fetch(`/api/site-pages/${pageKey}`, { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Could not save.');
-    const data: SitePageData = await response.json();
-    setPage(data);
-    onChanged();
-  };
-
-  const handleUpdateOrSave = async () => {
-    if (!isEditing) return setIsEditing(true);
-    setIsSaving(true);
-    try {
-      const lastUpdated = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-      await save({ content: editorRef.current?.innerHTML || '', lastUpdated });
-      setIsEditing(false);
-    } catch (error) {
-      alert(error instanceof Error ? error.message : 'Could not save.');
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const toggleEnabled = async () => {
-    try { await save({ enabled: !page.enabled }); } catch (error) { alert(error instanceof Error ? error.message : 'Could not update.'); }
-  };
-
-  const format = (command: string, value?: string) => {
-    editorRef.current?.focus();
-    document.execCommand(command, false, value);
-  };
-
-  const uploadImage = async (file: File) => {
-    const formData = new FormData();
-    formData.append('image', file);
-    const response = await fetch(`/api/site-pages/${pageKey}/image`, { method: 'POST', credentials: 'include', body: formData });
-    if (!response.ok) return alert((await response.json().catch(() => ({}))).error || 'Image upload failed.');
-    const { url } = await response.json();
-    format('insertImage', url);
-  };
-
-  const toolbarButton = 'rounded border border-white/20 bg-gray-800 px-2 py-1 text-xs text-white hover:bg-gray-700';
-
-  return (
-    <div className="fixed inset-0 z-[2147483647] flex items-center justify-center bg-black/75 p-4">
-      <div role="dialog" aria-modal="true" aria-label={config.title} className={`${introduction ? 'uhub-mobile-about-modal ' : ''}relative z-[2147483647] flex max-h-[90vh] w-full max-w-[640px] flex-col rounded-2xl border border-white/10 bg-[#0b0b0f] p-4 shadow-2xl shadow-orange-400/30`}>
-        <button type="button" onClick={onClose} className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black text-xl font-bold text-white ring-1 ring-white/20 transition hover:bg-gray-800" aria-label={`Close ${config.title}`}>
-          <X className="h-4 w-4" />
-        </button>
-        <div className="mb-4 flex items-center justify-between gap-3 pr-10">
-          <div>
-            <p className="text-xs uppercase tracking-[0.24em] text-white">{config.button}</p>
-            <h2 className="text-2xl font-black text-white">{config.title}</h2>
-          </div>
-          <div className="rounded-full border border-orange-400/40 bg-orange-400/10 px-3 py-1 text-sm font-semibold text-orange-400">
-            Present: General-Union-Secretary: &quot;StorytellingSalem&quot;
-          </div>
-        </div>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm text-gray-300">
-            {config.line(page.lastUpdated) && <span className="inline-block h-2.5 w-2.5 rounded-full bg-orange-400" />}
-            {config.line(page.lastUpdated)}
-          </div>
-          {isAdmin && (
-            <div className="flex gap-2">
-              <Button type="button" onClick={handleUpdateOrSave} disabled={isSaving} className="bg-orange-400 text-black hover:bg-orange-500">{isSaving ? 'Saving...' : isEditing ? 'Save?' : 'Update?'}</Button>
-              {pageKey !== 'welcome' && <Button type="button" onClick={toggleEnabled} disabled={isEditing} className={page.enabled ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-600 text-white hover:bg-gray-500'}>{page.enabled ? 'Enabled' : 'Disabled'}</Button>}
-            </div>
-          )}
-        </div>
-        {isAdmin && isEditing && (
-          <div className="mb-2 flex flex-wrap items-center gap-1">
-            <button type="button" className={toolbarButton} onClick={() => format('formatBlock', 'h1')}>H1</button>
-            <button type="button" className={toolbarButton} onClick={() => format('formatBlock', 'h2')}>H2</button>
-            <button type="button" className={toolbarButton} onClick={() => format('formatBlock', 'h3')}>H3</button>
-            <button type="button" className={toolbarButton} onClick={() => format('formatBlock', 'p')}>Text</button>
-            <button type="button" className={`${toolbarButton} font-bold`} onClick={() => format('bold')}>B</button>
-            <button type="button" className={`${toolbarButton} italic`} onClick={() => format('italic')}>I</button>
-            <button type="button" className={`${toolbarButton} underline`} onClick={() => format('underline')}>U</button>
-            <label className={`${toolbarButton} flex items-center gap-1`}>Color<input type="color" value={textColor} onChange={event => { setTextColor(event.target.value); format('foreColor', event.target.value); }} /></label>
-            <button type="button" className={toolbarButton} onClick={() => imageInputRef.current?.click()}>Add image</button>
-            <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={event => { const file = event.target.files?.[0]; if (file) void uploadImage(file); event.target.value = ''; }} />
-          </div>
-        )}
-        {isAdmin && isEditing ? (
-          <div ref={editorRef} contentEditable suppressContentEditableWarning className="min-h-[240px] flex-1 overflow-y-auto rounded-xl border border-orange-400/40 bg-[#111827] p-3 text-sm text-gray-100 outline-none [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-bold [&_h3]:text-lg [&_h3]:font-bold [&_img]:max-w-full" />
-        ) : (
-          <div className="min-h-[240px] flex-1 overflow-y-auto rounded-xl border border-white/10 bg-[#111827] p-3 text-sm text-gray-100 [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-bold [&_h3]:text-lg [&_h3]:font-bold [&_img]:max-w-full [&_a]:text-orange-400 [&_a]:underline">
-            {introduction}
-            {!loaded ? <p className="text-gray-400">Loading...</p> : shownContent ? <div dangerouslySetInnerHTML={{ __html: sanitizeSitePageHtml(shownContent) }} /> : <p className="text-gray-400">Nothing has been written here yet.</p>}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-};
-
-const welcomeChangedEvent = 'uhub:welcome-changed';
-
-// The welcome sentence next to the play button. It shows the admin-saved rich text, or the built-in sentence until one is saved.
-const WelcomeDescription = ({ fallback, className }: { fallback: string; className: string }) => {
-  const { page, reload } = useSitePage('welcome');
-  useEffect(() => {
-    window.addEventListener(welcomeChangedEvent, reload);
-    return () => window.removeEventListener(welcomeChangedEvent, reload);
-  }, [reload]);
-  if (!page.content) return <p className={className}>{fallback}</p>;
-  return <div className={`${className} [&_h1]:text-lg [&_h1]:font-bold [&_h2]:text-base [&_h2]:font-bold [&_h3]:font-bold [&_img]:mx-auto [&_img]:max-w-full [&_a]:text-orange-400 [&_a]:underline`} dangerouslySetInnerHTML={{ __html: sanitizeSitePageHtml(page.content) }} />;
-};
-
-// "T" (Title) button: only a high-high-high admin sees it; it edits the welcome sentence.
-const WelcomeTitleButton = ({ fallback, small = false }: { fallback: string; small?: boolean }) => {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button
-        className={`font-extrabold hover:opacity-90 ${small ? 'text-xs h-8' : 'text-sm'}`}
-        style={{ backgroundColor: '#800020', color: '#FFD700' }}
-        title="Title (welcome text)"
-        onClick={() => setOpen(true)}
-      >T</Button>
-      {open && <SitePageModal pageKey="welcome" isAdmin onClose={() => setOpen(false)} onChanged={() => window.dispatchEvent(new Event(welcomeChangedEvent))} defaultContent={fallback} />}
-    </>
-  );
-};
-
 
 // Titles and background images for the uHome-Hub #01-#30 buttons; blank entries keep the "#NN" look.
 const useUHomeHubButtonSettings = () => {
@@ -958,808 +157,7 @@ const useAlternatingFeatureSlot = (intervalMs: number, enabled: boolean) => {
   return showFeature;
 };
 
-const AdminHubButton = ({ className = '', onClick }: { className?: string; onClick: () => void }) => (
-  <Button type="button" className={`uhub-admin-hub-button bg-orange-500 hover:bg-orange-600 text-black font-bold ${className}`} title="Admin Hub" onClick={onClick}>
-    <Wrench className="h-4 w-4" /> Admin Hub
-  </Button>
-);
-
-
-
-// World Feed (everyone can read) + My Posts (only logged-in users can post), shown on the front page of uHub.
-const FrontPageSocial = ({ user, stacked = false, compact = false, draft }: { user: any; stacked?: boolean; compact?: boolean; draft?: { content: string; onChange: (value: string) => void } }) => {
-  const [localContent, setLocalContent] = useState('');
-  const content = draft?.content ?? localContent;
-  const setContent = draft?.onChange ?? setLocalContent;
-  const [isPosting, setIsPosting] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
-  const createPost = async () => {
-    if (!user || !content.trim()) return;
-    setIsPosting(true);
-    try {
-      const response = await fetch('/api/social-posts', {
-        method: 'POST', credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: content.trim() }),
-      });
-      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Could not create your post.');
-      setContent('');
-      setRefreshKey(key => key + 1);
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'Could not create your post.');
-    } finally { setIsPosting(false); }
-  };
-  return (
-    <div className={`mt-4 flex shrink-0 flex-col gap-2${compact ? ' uhub-compact-world-feed' : ''}`} data-stacked={stacked}>
-      <div className="flex h-72 flex-col"><WorldFeed refreshKey={refreshKey} /></div>
-      <div className="flex flex-col gap-1 rounded-lg border p-2">
-        <textarea className="w-full resize-none rounded border bg-gray-800 p-2 text-xs text-white placeholder-gray-500" style={{ color: '#ffffff', height: '2.5rem' }} aria-label="My Posts" placeholder={user ? 'Write a post...' : 'Log in to post to the World Feed'} maxLength={1000} value={content} onChange={(event) => setContent(event.target.value)} disabled={!user} />
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs text-gray-400" aria-live="polite">{1000 - content.length}/1000</span>
-          <Button size="sm" className="h-7 bg-orange-400 px-3 text-xs hover:bg-orange-500" onClick={createPost} disabled={!user || isPosting || !content.trim()}>{isPosting ? 'Posting...' : 'Create Post'}</Button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const MobileWorldFeed = ({ user, draft, onDraftChange, expanded, onExpandedChange }: {
-  user: any;
-  draft: string;
-  onDraftChange: (value: string) => void;
-  expanded: boolean;
-  onExpandedChange: (value: boolean) => void;
-}) => {
-  const feedRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!expanded) return;
-    const collapseOutside = (event: Event) => {
-      if (event.target instanceof Node && !feedRef.current?.contains(event.target)) onExpandedChange(false);
-    };
-    document.addEventListener('pointerdown', collapseOutside, true);
-    document.addEventListener('focusin', collapseOutside);
-    return () => {
-      document.removeEventListener('pointerdown', collapseOutside, true);
-      document.removeEventListener('focusin', collapseOutside);
-    };
-  }, [expanded, onExpandedChange]);
-  return <div ref={feedRef} className="uhub-mobile-world-feed" data-expanded={expanded} onClickCapture={() => onExpandedChange(true)} onInputCapture={() => onExpandedChange(true)} onFocusCapture={event => {
-    if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement || event.target.matches(':focus-visible')) onExpandedChange(true);
-  }}>
-    <button type="button" className="uhub-mobile-world-feed-title" aria-expanded={expanded} onClick={() => onExpandedChange(true)}>World Feed</button>
-    <FrontPageSocial user={user} compact draft={{ content: draft, onChange: onDraftChange }} />
-  </div>;
-};
-
-const BroadcastView = ({ 
-  broadcast, 
-  user, 
-  broadcastView, 
-  unionNews14Images, 
-  setUnionNews14Images,
-  onOpenAdminHub,
-  onExitUmiMatch,
-  onImageZoom,
-  broadcastDividerDragging,
-  setBroadcastDividerDragging,
-  broadcastLeftWidth,
-  setBroadcastLeftWidth,
-  broadcastRightWidth,
-  setBroadcastRightWidth,
-  broadcastCarouselImageCount,
-  setBroadcastCarouselImageCount,
-  isBroadcastLeftCollapsed,
-  setIsBroadcastLeftCollapsed,
-  isBroadcastCarouselCollapsed,
-  setIsBroadcastCarouselCollapsed,
-  mobileWorldFeedDraft,
-  setMobileWorldFeedDraft,
-  bottomNavigation,
-}) => {
-  const isMobile = useMobileViewport();
-  const [mobileWorldFeedExpanded, setMobileWorldFeedExpanded] = useState(false);
-
-  const handleReorderLeft = async (imageId: number) => {
-    try {
-      const response = await fetch(`/api/broadcasts/union-news-14/images/${imageId}/move-left`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-      });
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Failed to move image');
-      }
-      const refreshRes = await fetch('/api/broadcasts/union-news-14/images');
-      if (!refreshRes.ok) throw new Error('Failed to refresh carousel images');
-      const freshData = await refreshRes.json();
-      if (!Array.isArray(freshData)) throw new Error('Invalid carousel image response');
-      setUnionNews14Images(freshData);
-      console.log('[BROADCAST VIEW] ✅ Image moved left, refreshed carousel');
-    } catch (error) {
-      console.error('[BROADCAST VIEW] Error moving image left:', error);
-      throw error;
-    }
-  };
-
-  const handleReorderRight = async (imageId: number) => {
-    try {
-      const response = await fetch(`/api/broadcasts/union-news-14/images/${imageId}/move-right`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-      });
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Failed to move image');
-      }
-      const refreshRes = await fetch('/api/broadcasts/union-news-14/images');
-      if (!refreshRes.ok) throw new Error('Failed to refresh carousel images');
-      const freshData = await refreshRes.json();
-      if (!Array.isArray(freshData)) throw new Error('Invalid carousel image response');
-      setUnionNews14Images(freshData);
-      console.log('[BROADCAST VIEW] ✅ Image moved right, refreshed carousel');
-    } catch (error) {
-      console.error('[BROADCAST VIEW] Error moving image right:', error);
-      throw error;
-    }
-  };
-
-  const handleCarouselImageZoom = (imageUrl: string, title: string, items: BroadcastItem[], currentIndex: number) => {
-    console.log('[BROADCAST VIEW] Carousel image zoom requested:', title, 'Index:', currentIndex);
-    if (onImageZoom) {
-      onImageZoom(imageUrl, title, items, currentIndex);
-    }
-  };
-
-  // Calculate how many images carousel can show based on width
-  const calculateCarouselImageCount = (rightWidth: number): number => {
-    if (rightWidth >= 67) return 9;
-    if (rightWidth >= 50) return 8;
-    if (rightWidth >= 40) return 6;
-    return 0;
-  };
-
-  // Handle divider drag
-  const handleDividerMouseDown = () => {
-    setBroadcastDividerDragging(true);
-  };
-
-  useEffect(() => {
-  if (!broadcastDividerDragging || isMobile || broadcastView !== 'UnionNews#14') return;
-
-  const handleMove = (clientX: number) => {
-    const container = document.querySelector('[data-broadcast-container]');
-    if (!container) return;
-
-    const rect = container.getBoundingClientRect();
-    const newLeftPercent = ((clientX - rect.left) / rect.width) * 100;
-
-    // Constrain between 20% and 70%
-    if (newLeftPercent >= 20 && newLeftPercent <= 70) {
-      const newLeft = newLeftPercent;
-      const newRight = 100 - newLeftPercent;
-
-      setBroadcastLeftWidth(newLeft);
-      setBroadcastRightWidth(newRight);
-
-      // Update carousel image count
-      const newImageCount = calculateCarouselImageCount(newRight);
-      setBroadcastCarouselImageCount(newImageCount);
-
-      // Check if carousel should collapse
-      if (newImageCount === 0) {
-        setIsBroadcastCarouselCollapsed(true);
-      } else {
-        setIsBroadcastCarouselCollapsed(false);
-      }
-
-      // Check if left should collapse (when right is too wide for meme box)
-      if (newLeft <= 25) {
-        setIsBroadcastLeftCollapsed(true);
-      } else {
-        setIsBroadcastLeftCollapsed(false);
-      }
-    }
-  };
-
-  const handleMouseMove = (e: MouseEvent) => {
-    handleMove(e.clientX);
-  };
-
-  const handleTouchMove = (e: TouchEvent) => {
-    if (e.touches.length > 0) {
-      e.preventDefault();
-      handleMove(e.touches[0].clientX);
-    }
-  };
-
-  const handleEnd = () => {
-    setBroadcastDividerDragging(false);
-  };
-
-  document.addEventListener('mousemove', handleMouseMove);
-  document.addEventListener('mouseup', handleEnd);
-  document.addEventListener('touchmove', handleTouchMove, { passive: false });
-  document.addEventListener('touchend', handleEnd);
-
-  return () => {
-    document.removeEventListener('mousemove', handleMouseMove);
-    document.removeEventListener('mouseup', handleEnd);
-    document.removeEventListener('touchmove', handleTouchMove);
-    document.removeEventListener('touchend', handleEnd);
-  };
-}, [broadcastDividerDragging, isMobile, broadcastView]);
-
-  const resetToDefaultPosition = () => {
-    setBroadcastLeftWidth(33);
-    setBroadcastRightWidth(67);
-    setBroadcastCarouselImageCount(9);
-  };
-
-  const resetToPosition002 = () => {
-    setBroadcastLeftWidth(65);
-    setBroadcastRightWidth(35);
-    setBroadcastCarouselImageCount(6);
-    setIsBroadcastLeftCollapsed(false);
-    setIsBroadcastCarouselCollapsed(false);
-  };
-
-  if (broadcastView === 'UnionRadio#15') return UNION_RADIO_PAUSED ? <UnionRadioPausedNotice /> : <UnionRadioPlayer />;
-  if (broadcastView === 'Find-a-Pantry#13') return <PantryFinderBroadcastView />;
-  if (broadcastView === 'Beta-Button-10,011') return <BetaButtonView />;
-  if (broadcastView === 'UmiMatch#22') return <React.Suspense fallback={<div className="uhub-skeleton h-full min-h-[50vh] w-full rounded-md" role="status" aria-label="Loading UmiMatch" />}><UmiMatchView onExit={onExitUmiMatch} /></React.Suspense>;
-  if (broadcastView === 'Million-Pixel#23') return <React.Suspense fallback={<div className="uhub-skeleton h-full min-h-[300px] w-full rounded-md" role="status" aria-label="Loading Million-Pixel" />}><MillionPixelView /></React.Suspense>;
-
-  if (broadcastView !== 'UnionNews#14') {
-    // For non-UnionNews#14 broadcasts, use original layout
-    return (
-      <div className="flex flex-col gap-4 h-full">
-        <div className="flex gap-6 flex-1">
-          <div className="w-1/3">
-            <h4 className="font-semibold whitespace-pre-line text-center">{broadcast.subtitle}</h4>
-            <div className="aspect-square bg-muted rounded-md my-2 bg-cover bg-center" style={{ backgroundImage: `url(${broadcast.logo})` }}></div>
-            <div className="flex justify-between items-center">
-              <Button variant="ghost" size="icon" className="uhub-broadcast-footer-arrow" style={{ backgroundColor: 'transparent', color: '#ffffff', border: '0', boxShadow: 'none' }}><ChevronLeft className="h-4 w-4" /></Button>
-              <span className="text-xs text-muted-foreground">by {broadcast.creator}</span>
-              <Button variant="ghost" size="icon" className="uhub-broadcast-footer-arrow" style={{ backgroundColor: 'transparent', color: '#ffffff', border: '0', boxShadow: 'none' }}><ChevronRight className="h-4 w-4" /></Button>
-            </div>
-          </div>
-          <div className="w-2/3 flex flex-col">
-            <div className="flex items-center gap-2 mb-2">
-              <SiteWideMuteButton />
-              <WelcomeDescription fallback={broadcast.description} className="text-sm text-muted-foreground flex-grow text-center" />
-            </div>
-            <div className="flex items-center gap-2 mb-4">
-              <a href={broadcast.website} target="_blank" rel="noopener noreferrer" className="text-orange-400 hover:underline text-sm">Learn how to code (in less than 5min) for Free- over at our GitHub here:</a>
-            </div>
-            <div className="flex-1 overflow-hidden">
-              <div className="flex h-full min-w-0 gap-2">
-                <div className="flex h-48 w-1/3 min-w-0 items-center justify-center overflow-hidden rounded-md bg-transparent p-2">
-                  <AnchorRotator />
-                </div>
-                <div className="w-2/3 min-w-0">
-                  <BroadcastCarousel
-                    items={broadcast.extraImages || []}
-                    visibleItemCount={Math.min(broadcastCarouselImageCount, 6)}
-                    isAdmin={user?.is_high_high_high_admin === 1}
-                    onImageZoom={handleCarouselImageZoom}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // UnionNews#14 layout with mobile-responsive stacking
-if (isMobile) {
-  // MOBILE LAYOUT: Vertical stack with proper scrolling
-  return (
-    <div className="uhub-mobile-broadcast flex flex-col w-full">
-            {/* TOP: Broadcast Carousel */}
-      {!isBroadcastCarouselCollapsed && (
-        <div className="flex-shrink-0 flex flex-col w-[100%] mx-auto py-4">
-          <div className="flex items-center gap-2 mb-2">
-            {user?.is_high_high_high_admin === 1 && (
-              <AdminHubButton className="text-xs h-8" onClick={onOpenAdminHub} />
-                          )}
-                        </div>
-
-                        {/* CAROUSEL CONTENT - NO overflow-hidden */}
-          <div className="flex-shrink-0">
-            <div className="uhub-mobile-feed-carousel-row" data-feed-expanded={mobileWorldFeedExpanded}>
-              <MobileWorldFeed user={user} draft={mobileWorldFeedDraft} onDraftChange={setMobileWorldFeedDraft} expanded={mobileWorldFeedExpanded} onExpandedChange={setMobileWorldFeedExpanded} />
-              <div className="uhub-mobile-broadcast-carousel">
-                <div
-  className="flex w-full overflow-hidden"
-  style={{
-    position: "relative",
-    display: "flex",
-    flexDirection: "row",
-    flexWrap: "nowrap",
-    justifyContent: "center",
-    alignItems: "center",
-  }}
->
-  <BroadcastCarousel 
-    items={broadcastView === 'UnionNews#14' ? unionNews14Images : (broadcast.extraImages || [])}
-    visibleItemCount={broadcastView === 'UnionNews#14' ? 2 : Math.min(broadcastCarouselImageCount, 6)}
-    maxPages={broadcastView === 'UnionNews#14' ? 183 : undefined}
-    backgroundClassName={broadcastView === 'UnionNews#14' ? 'bg-black' : undefined}
-    isAdmin={broadcastView === 'UnionNews#14' && user?.is_high_high_high_admin === 1}
-    onReorderLeft={broadcastView === 'UnionNews#14' ? handleReorderLeft : undefined}
-    onReorderRight={broadcastView === 'UnionNews#14' ? handleReorderRight : undefined}
-    onImageZoom={handleCarouselImageZoom}
-  />
-</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {isBroadcastCarouselCollapsed && (
-        <button
-          onClick={() => {
-            setIsBroadcastCarouselCollapsed(false);
-            setBroadcastCarouselImageCount(9);
-          }}
-          className="flex items-center gap-1 bg-green-700 hover:bg-green-800 text-white text-xs px-2 py-1 rounded transition m-4"
-        >
-          <span>📸 Carousel</span>
-        </button>
-      )}
-
-
-      {/* MIDDLE: Memebox */}
-      {!isBroadcastLeftCollapsed && (
-        <div className="uhub-mobile-memes flex-shrink-0 flex flex-col w-full py-4">
-          <h4 className="font-semibold whitespace-pre-line text-sm">{broadcast.subtitle}</h4>
-          <div
-            id="TheReactMemeImplementationConnection001"
-            data-meme-box-layout={broadcastCarouselImageCount}
-            className="bg-muted rounded-md my-2"
-            style={{ minHeight: '280px' }}
-          />
-          {/* Restore this mobile attribution/navigation strip when alternate MemeBox-area content is available.
-          <div className="flex justify-between items-center">
-            <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }}><ChevronLeft className="h-4 w-4" /></Button>
-            <span className="text-xs text-muted-foreground">by {broadcast.creator}</span>
-            <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }}><ChevronRight className="h-4 w-4" /></Button>
-          </div>
-          */}
-        </div>
-      )}
-      {bottomNavigation}
-
-      {isBroadcastLeftCollapsed && (
-        <button
-          onClick={() => {
-            setIsBroadcastLeftCollapsed(false);
-            setTimeout(() => {
-              unmountTheMemeBox();
-              setTimeout(() => {
-                renderTheMemeBox(broadcasts['UnionNews#14']);
-              }, 100);
-            }, 50);
-          }}
-          className="flex items-center gap-1 bg-green-700 hover:bg-green-800 text-white text-xs px-2 py-1 rounded transition m-4"
-          title="Restore content"
-        >
-          🎁 Content
-        </button>
-      )}
-
-    </div>
-  );
-}
-
-
-
-
-
-  // DESKTOP LAYOUT: Horizontal split with draggable divider (UNCHANGED)
-  return (
-    <div className="flex flex-col gap-4 h-full">
-      <div className="flex gap-2 flex-1" data-broadcast-container>
-        {/* LEFT HALF - Meme Box Area */}
-        {!isBroadcastLeftCollapsed && (
-          <>
-            <div style={{ width: `${broadcastLeftWidth}%` }} className="flex flex-col overflow-hidden">
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-8 w-8 shrink-0"
-                  title="Upload meme"
-                  onClick={(event) => { event.stopPropagation(); document.dispatchEvent(new Event('uhub-memebox-upload')); }}
-                >
-                  <img src="/EmojisForUminionWebsite/GreenEmoji010UploadIcon.webp" width="24" alt="" className="exclude-zoom" />
-                </Button>
-                <h4 className="font-semibold whitespace-pre-line text-center text-sm flex-1">{broadcast.subtitle}</h4>
-              </div>
-              <div
-                id="TheReactMemeImplementationConnection001"
-                data-meme-box-layout={broadcastCarouselImageCount}
-                className="flex-1 bg-muted rounded-md my-2 overflow-hidden"
-                style={{ minHeight: '200px' }}
-              />
-              <div className="flex justify-between items-center">
-                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }}><ChevronLeft className="h-4 w-4" /></Button>
-                <span className="text-xs text-muted-foreground">by {broadcast.creator}</span>
-                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }}><ChevronRight className="h-4 w-4" /></Button>
-              </div>
-            </div>
-
-            {/* DRAGGABLE DIVIDER - WITH MOBILE TOUCH SUPPORT */}
-            <div
-              className="w-1 bg-gray-500 hover:bg-orange-400 cursor-col-resize transition-colors active:bg-orange-400"
-              onMouseDown={handleDividerMouseDown}
-              onTouchStart={handleDividerMouseDown}
-            />
-          </>
-        )}
-
-        {/* RIGHT HALF - Carousel Area */}
-        {!isBroadcastCarouselCollapsed && (
-          <div style={{ width: `${broadcastRightWidth}%` }} className="flex flex-col overflow-y-auto overflow-x-hidden">
-            <div className="flex items-center gap-2 mb-2">
-              <SiteWideMuteButton small />
-                        <WelcomeDescription fallback={broadcast.description} className="text-xs text-muted-foreground flex-grow text-center" />
-            </div>
-            <div className="flex items-center gap-2 mb-2">
-              <a href={broadcast.website} target="_blank" rel="noopener noreferrer" className="text-orange-400 hover:underline text-xs">Learn how to code (in less than 5min) for Free- over at our GitHub here:</a>
-                            </div>
-
-                            {/* CAROUSEL - Shows limited images based on width */}
-            <div className="shrink-0 overflow-hidden">
-              <div className="flex h-full min-w-0 gap-2">
-                <div className="flex h-48 w-1/3 min-w-0 items-center justify-center overflow-hidden rounded-md bg-transparent p-2">
-                  <AnchorRotator />
-                </div>
-                <div className="w-2/3 min-w-0">
-                  <BroadcastCarousel
-                    items={unionNews14Images}
-                    visibleItemCount={2}
-                    maxPages={183}
-                    backgroundClassName="bg-black"
-                    isAdmin={user?.is_high_high_high_admin === 1}
-                    onReorderLeft={handleReorderLeft}
-                    onReorderRight={handleReorderRight}
-                    onImageZoom={handleCarouselImageZoom}
-                  />
-                </div>
-              </div>
-            </div>
-            <FrontPageSocial user={user} />
-          </div>
-        )}
-        
-        {/* DIVIDER - ONLY RENDER IF CAROUSEL NOT COLLAPSED AND LEFT NOT COLLAPSED */}
-        {!isBroadcastCarouselCollapsed && !isBroadcastLeftCollapsed && (
-          <div
-            className="w-1 bg-gray-500 hover:bg-orange-400 cursor-col-resize transition-colors active:bg-orange-400"
-            onMouseDown={handleDividerMouseDown}
-            onTouchStart={handleDividerMouseDown}
-          />
-        )}
-      </div>
-
-      {/* COLLAPSED BANNERS - Below main content */}
-      <div className="flex gap-2">
-        {isBroadcastCarouselCollapsed && (
-          <button
-            onClick={() => resetToDefaultPosition()}
-            className="flex items-center gap-1 bg-green-700 hover:bg-green-800 text-white text-xs px-2 py-1 rounded transition"
-          >
-            <span>📸 Carousel</span>
-          </button>
-        )}
-        {isBroadcastLeftCollapsed && (
-          <button
-            onClick={() => {
-              resetToPosition002();
-              // Force memebox re-render
-              setTimeout(() => {
-                unmountTheMemeBox();
-                setTimeout(() => {
-                  renderTheMemeBox(broadcasts['UnionNews#14']);
-                }, 100);
-              }, 50);
-            }}
-            className="flex items-center gap-1 bg-green-700 hover:bg-green-800 text-white text-xs px-2 py-1 rounded transition"
-            title="Restore content"
-          >
-            🎁 Content
-          </button>
-        )}
-      </div>
-    </div>
-  );
-};
-
 // Quest 25 (2026-12-12): the stores window (QuadrantsModal) moved to its own file, ./QuadrantsModal.tsx.
-
-// HOME MODAL
-const HomeModal = ({ isOpen, onClose, userProducts = [], user = null }: { isOpen: boolean; onClose: () => void; userProducts?: any[]; user?: any }) => {
-  const [newPostContent, setNewPostContent] = useState('');
-  const [isSubmittingPost, setIsSubmittingPost] = useState(false);
-  const [worldFeedRefreshKey, setWorldFeedRefreshKey] = useState(0);
-
-  const fetchFriendsFeedPage = useCallback(async (offset: number, limit: number) => {
-    if (!user) return { items: [], total: 0 };
-    const res = await fetch(`/api/feed/friends?offset=${offset}&limit=${limit}`, { credentials: 'include' });
-    if (!res.ok) return { items: [], total: 0 };
-    return res.json();
-  }, [user]);
-
-  const fetchUnionAnnouncementsPage = useCallback(async (offset: number, limit: number) => {
-    if (!user) return { items: [], total: 0 };
-    const res = await fetch(`/api/feed/union-announcements?offset=${offset}&limit=${limit}`, { credentials: 'include' });
-    if (!res.ok) return { items: [], total: 0 };
-    return res.json();
-  }, [user]);
-
-  const friendsFeed = usePaginatedFeed(fetchFriendsFeedPage, [user?.id], isOpen && !!user);
-  const unionFeed = usePaginatedFeed(fetchUnionAnnouncementsPage, [user?.id], isOpen && !!user);
-
-  const handleCreatePost = async () => {
-    if (!newPostContent.trim()) return;
-    setIsSubmittingPost(true);
-    try {
-      const response = await fetch('/api/social-posts', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: newPostContent.trim() }),
-      });
-      if (!response.ok) {
-        const result = await response.json().catch(() => ({}));
-        throw new Error(result.error || 'Could not create your post.');
-      }
-      setNewPostContent('');
-      setWorldFeedRefreshKey(key => key + 1);
-    } catch (error) {
-      console.error('[HOME MODAL] Error creating post:', error);
-      window.alert(error instanceof Error ? error.message : 'Could not create your post.');
-    } finally {
-      setIsSubmittingPost(false);
-    }
-  };
-
-  if (!isOpen) return null;
-
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-[9999]">
-      <div className="bg-background border rounded-lg p-6 max-w-4xl w-[90%] max-h-[90vh] overflow-auto">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-bold">Home</h2>
-          <Button variant="ghost" size="icon" onClick={onClose} style={{ backgroundColor: 'transparent', color: '#ffffff' }}>
-            <X className="h-6 w-6" />
-          </Button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 h-auto md:h-[70vh]">
-          <WorldFeed refreshKey={worldFeedRefreshKey} />
-
-         <div className="border rounded-lg p-4 overflow-auto flex flex-col">
-            <h3 className="font-bold mb-4">My Store</h3>
-            {userProducts && userProducts.length > 0 ? (
-              <div className="space-y-2 overflow-y-auto flex-1">
-                {userProducts.map((p) => (
-                  <div 
-                    key={p.id}
-                    className="border rounded p-2 text-xs flex items-center gap-2 hover:bg-gray-800 transition cursor-pointer"
-                  >
-                    {p.image_url && (
-                      <img 
-                        src={pictureAsset(p.image_url)} data-original={p.image_url} 
-                        alt={p.name}
-                        className="w-8 h-8 rounded object-cover flex-shrink-0"
-                      />
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold truncate">{p.name}</p>
-                      {p.price && <p className="text-orange-400">${p.price.toFixed(2)}</p>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-center text-muted-foreground py-8 flex-1 flex items-center justify-center">
-                Your store preview appears here when you add products
-              </div>
-            )}
-          </div>
-
-          <div className="border rounded-lg p-4 overflow-auto flex flex-col">
-            <h3 className="font-bold mb-4">My Posts</h3>
-            <textarea 
-              className="w-full p-3 border rounded mb-2 bg-gray-800 text-white placeholder-gray-500 flex-1 resize-none" 
-              style={{ color: '#ffffff' }}
-              placeholder="Write a post..." 
-              rows={3}
-              maxLength={1000}
-              value={newPostContent}
-              onChange={(e) => setNewPostContent(e.target.value)}
-              disabled={!user}
-            ></textarea>
-            <div className="mb-2 self-start text-xs text-gray-400" aria-live="polite">
-              {1000 - newPostContent.length}/1000
-            </div>
-            <Button
-              className="w-full bg-orange-400 hover:bg-orange-500"
-              onClick={handleCreatePost}
-              disabled={!user || isSubmittingPost || !newPostContent.trim()}
-            >
-              {isSubmittingPost ? 'Posting...' : 'Create Post'}
-            </Button>
-          </div>
-
-          <div className="border rounded-lg p-4 overflow-auto flex flex-col">
-            <h3 className="font-bold mb-4">My Feed</h3>
-            {!user ? (
-              <div className="text-center text-muted-foreground py-8 flex-1 flex items-center justify-center">
-                Log in to see posts from your friends
-              </div>
-            ) : (
-              <div className="flex-1 overflow-y-auto space-y-4">
-                <div>
-                  <h4 className="text-sm font-semibold text-cyan-400 mb-2">Friends</h4>
-                  {friendsFeed.isLoading ? (
-                    <div className="text-center text-muted-foreground text-sm">Loading feed...</div>
-                  ) : friendsFeed.items.length > 0 ? (
-                    <div className="space-y-2">
-                      {friendsFeed.items.map((entry: any) => (
-                        <FeedEntryCard key={`${entry.type}-${entry.id}`} entry={entry} onChanged={friendsFeed.reload} />
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-center text-muted-foreground text-sm">Posts from friends appear here</div>
-                  )}
-                  {friendsFeed.hasMore && (
-                    <Button variant="outline" size="sm" className="w-full mt-2" onClick={friendsFeed.viewMore}>
-                      View More
-                    </Button>
-                  )}
-                </div>
-
-                <div>
-                  <h4 className="text-sm font-semibold text-orange-400 mb-2">Union Announcements</h4>
-                  {unionFeed.isLoading ? (
-                    <div className="text-center text-muted-foreground text-sm">Loading announcements...</div>
-                  ) : unionFeed.items.length > 0 ? (
-                    <div className="space-y-2">
-                      {unionFeed.items.map((entry: any) => (
-                        <FeedEntryCard key={`${entry.type}-${entry.id}`} entry={entry} onChanged={unionFeed.reload} />
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-center text-muted-foreground text-sm">No announcements yet</div>
-                  )}
-                  {unionFeed.hasMore && (
-                    <Button variant="outline" size="sm" className="w-full mt-2" onClick={unionFeed.viewMore}>
-                      View More
-                    </Button>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        
-
-        <div className="border rounded-lg p-4 mt-4 h-32 overflow-auto">
-          <h3 className="font-bold mb-3">My Inventory</h3>
-          <div className="text-center text-muted-foreground">
-            Custom features you've purchased appear here
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-
-// Quest 46 (2026-12-12): scrolling the 10,000 Customizable-Buttons panel used to set hub state for every page passed,
-// which redrew the whole hub (230-436 ms frames). Now the scroll position goes into this tiny store and only the
-// 16-button grid (CustomButtonGridHost) redraws while scrolling; the hub learns the page 200 ms after scrolling stops.
-type CustomButtonPageStore = { get: () => number; set: (page: number) => void; subscribe: (listener: () => void) => () => void };
-function createCustomButtonPageStore(initial: number): CustomButtonPageStore {
-  let page = initial;
-  const listeners = new Set<() => void>();
-  return {
-    get: () => page,
-    set: (next: number) => { if (next === page) return; page = next; listeners.forEach(listener => listener()); },
-    subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
-  };
-}
-// Bottom promo carousel (final lag batch, 2026-12-12): its own small component so a switch every 5 seconds redraws
-// only this banner instead of the whole hub. Same look and behavior as before (hover pauses, arrows pause 60 s).
-const BottomPromoCarousel = React.memo(({ items: bottomPromoItems, isOpen, onButtonRef }: { items: ManagedCarouselItem[]; isOpen: boolean; onButtonRef: React.MutableRefObject<(number: number) => void> }) => {
-  const [isPromoHovered, setIsPromoHovered] = useState(false);
-  const [isPromoAutoplayPaused, setIsPromoAutoplayPaused] = useState(false);
-  const [promoIndex, setPromoIndex] = useState(0);
-  useEffect(() => setPromoIndex(0), [bottomPromoItems]);
-  const promoCount = bottomPromoItems.length;
-  const activeBottomPromo = bottomPromoItems[promoIndex];
-  const activeBottomPromoStyle = captionStyleToCss(parseCaptionStyle(activeBottomPromo?.description));
-  const promoPauseTimeoutRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
-  // Retired 10/16/26: the 7000ms promo interval; the bottom promo rotates with the carousel hook.
-  const promoImageVisible = useQueuedImageSlot({
-    carouselId: 'bottom-promo',
-    urls: bottomPromoItems.map(item => item.image_url || ''),
-    index: promoIndex,
-    setIndex: setPromoIndex,
-    paused: !isOpen || isPromoHovered || isPromoAutoplayPaused,
-  });
-
-  useEffect(() => () => {
-    if (promoPauseTimeoutRef.current !== null) {
-      window.clearTimeout(promoPauseTimeoutRef.current);
-    }
-  }, []);
-
-  const navigatePromo = (direction: 'left' | 'right') => {
-    if (!promoCount) return;
-    setPromoIndex(index => (index + (direction === 'right' ? 1 : -1) + promoCount) % promoCount);
-    setIsPromoAutoplayPaused(true);
-    if (promoPauseTimeoutRef.current !== null) {
-      window.clearTimeout(promoPauseTimeoutRef.current);
-    }
-    promoPauseTimeoutRef.current = window.setTimeout(() => {
-      promoPauseTimeoutRef.current = null;
-      setIsPromoAutoplayPaused(false);
-    }, 60_000);
-  };
-
-  return (
-            <div
-      id="MainUhubFeatureV001ForMyProfileSettingsBottomCenterSection"
-      className="relative w-[60%] p-1 md:p-2 flex items-center justify-center overflow-hidden"
-      onMouseEnter={() => setIsPromoHovered(true)}
-      onMouseLeave={() => setIsPromoHovered(false)}
-    >
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        aria-label="Previous promotion"
-        className="absolute left-[11px] z-10 h-7 w-7 border-gray-700 bg-black text-white hover:bg-gray-700 hover:text-white"
-        onClick={() => navigatePromo('left')}
-      >
-        <ChevronLeft className="h-4 w-4" />
-      </Button>
-      {activeBottomPromo ? (
-        <div className="flex h-[100px] w-full items-center justify-center gap-2 px-9">
-          {promoImageVisible && activeBottomPromo.image_url && (activeBottomPromo.button_number
-            ? <button type="button" className={`uhub-banner-action relative h-[100px] ${activeBottomPromo.title ? 'max-w-[50%]' : 'w-full max-w-none'}`} aria-label={`Open button ${activeBottomPromo.button_number}`} onClick={() => { if (activeBottomPromo.button_number != null) onButtonRef.current(activeBottomPromo.button_number); }}><QueuedImage key={activeBottomPromo.image_url} src={pictureAsset(activeBottomPromo.image_url)} data-original={activeBottomPromo.image_url} alt={activeBottomPromo.title || 'Promotion'} className={activeBottomPromo.title ? 'h-[100px] max-w-full rounded object-cover' : 'h-[100px] w-full max-w-none rounded object-cover'} queuePriority={IMAGE_LOAD_PRIORITY.critical} retainInCache /></button>
-            : <QueuedImage key={activeBottomPromo.image_url} src={pictureAsset(activeBottomPromo.image_url)} data-original={activeBottomPromo.image_url} alt={activeBottomPromo.title || 'Promotion'} className={activeBottomPromo.title ? 'h-[100px] max-w-[50%] rounded object-cover' : 'h-[100px] w-full max-w-none rounded object-cover'} queuePriority={IMAGE_LOAD_PRIORITY.critical} retainInCache />)}
-          {activeBottomPromo.title && (activeBottomPromo.website
-            ? <a href={activeBottomPromo.website} target="_blank" rel="noopener noreferrer" className="text-center text-orange-400 hover:underline text-xs md:text-sm" style={activeBottomPromoStyle}>{activeBottomPromo.title}</a>
-            : <span className="text-center text-white text-xs md:text-sm" style={activeBottomPromoStyle}>{activeBottomPromo.title}</span>)}
-        </div>
-      ) : null}
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        aria-label="Next promotion"
-        className="absolute right-[11px] z-10 h-7 w-7 border-gray-700 bg-black text-white hover:bg-gray-700 hover:text-white"
-        onClick={() => navigatePromo('right')}
-      >
-        <ChevronRight className="h-4 w-4" />
-      </Button>
-    </div>
-  );
-});
-
-const CustomButtonGridHost = ({ store, renderRef }: { store: CustomButtonPageStore; renderRef: React.MutableRefObject<(page: number) => React.ReactNode> }) => {
-  const page = useSyncExternalStore(store.subscribe, store.get, store.get);
-  return <>{renderRef.current(page)}</>;
-};
 
 const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyProfileModalProps> = ({ isOpen, onClose, onOpenAuthModal, onBadgeZoom, mobileWorldFeedDraft, onMobileWorldFeedDraftChange: setMobileWorldFeedDraft }) => {
   const { user, logout } = useAuth();
@@ -1779,107 +177,8 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   const MainUhubFeatureV001ForUHomeHubButtons = Array.from({ length: 30 }, (_, i) => i + 1);
   const uHomeHubButtonSettings = useUHomeHubButtonSettings();
   const [customizableButtonPage, setCustomizableButtonPage] = useState(1);
-  const CustomButtonsPage001sNextPageButton = 'CustomButtonsPage001sNextPageButton';
-  const CustomButtonsPage002sPreviousPageButton = 'CustomButtonsPage002sPreviousPageButton';
-  const CustomButtonsPage002sNextPageButton = 'CustomButtonsPage002sNextPageButton';
-  const CustomButtonsPage003sPreviousPageButton = 'CustomButtonsPage003sPreviousPageButton';
-  const CustomButtonsPage003sNextPageButton = 'CustomButtonsPage003sNextPageButton';
-  const CustomButtonsPage004sPreviousPageButton = 'CustomButtonsPage004sPreviousPageButton';
-  const CustomButtonsPage004sNextPageButton = 'CustomButtonsPage004sNextPageButton';
-  const CustomButtonsPage005sPreviousPageButton = 'CustomButtonsPage005sPreviousPageButton';
-  const CustomButtonsPage005sNextPageButton = 'CustomButtonsPage005sNextPageButton';
-  const CustomButtonsPage006sPreviousPageButton = 'CustomButtonsPage006sPreviousPageButton';
-  const CustomButtonsPage006sNextPageButton = 'CustomButtonsPage006sNextPageButton';
-  const CustomButtonsPage007sPreviousPageButton = 'CustomButtonsPage007sPreviousPageButton';
-  const CustomButtonsPage007sNextPageButton = 'CustomButtonsPage007sNextPageButton';
-  const hardCodedCustomButtonPages: Record<number, Array<number | string | null>> = {
-    8: [100, 101, 107, 108, 102, 103, 109, 110, 104, 105, 111, 112, 'CustomButtonsPage008sPreviousPageButton', 106, 113, 'CustomButtonsPage008sNextPageButton'],
-    9: [114, 115, 121, 122, 116, 117, 123, 124, 118, 119, 125, 126, 'CustomButtonsPage009sPreviousPageButton', 120, 127, 'CustomButtonsPage009sNextPageButton'],
-    10: [128, 129, 135, 136, 130, 131, 137, 138, 132, 133, 139, 140, 'CustomButtonsPage010sPreviousPageButton', 134, 141, 'CustomButtonsPage010sNextPageButton'],
-    11: [142, 143, 149, 150, 144, 145, 151, 152, 146, 147, 153, 154, 'CustomButtonsPage011sPreviousPageButton', 148, 155, 'CustomButtonsPage011sNextPageButton'],
-    12: [156, 157, 163, 164, 158, 159, 165, 166, 160, 161, 167, 168, 'CustomButtonsPage012sPreviousPageButton', 162, 169, 'CustomButtonsPage012sNextPageButton'],
-    13: [170, 171, 177, 178, 172, 173, 179, 180, 174, 175, 181, 182, 'CustomButtonsPage013sPreviousPageButton', 176, 183, 'CustomButtonsPage013sNextPageButton'],
-    14: [184, 185, 191, 192, 186, 187, 193, 194, 188, 189, 195, 196, 'CustomButtonsPage014sPreviousPageButton', 190, 197, 'CustomButtonsPage014sNextPageButton'],
-    15: [198, 199, 205, 206, 200, 201, 207, 208, 202, 203, 209, 210, 'CustomButtonsPage015sPreviousPageButton', 204, 211, 'CustomButtonsPage015sNextPageButton'],
-    16: [212, 213, 219, 220, 214, 215, 221, 222, 216, 217, 223, 224, 'CustomButtonsPage016sPreviousPageButton', 218, 225, 'CustomButtonsPage016sNextPageButton'],
-    17: [226, 227, 233, 234, 228, 229, 235, 236, 230, 231, 237, 238, 'CustomButtonsPage017sPreviousPageButton', 232, 239, 'CustomButtonsPage017sNextPageButton'],
-    18: [240, 241, 247, 248, 242, 243, 249, 250, 244, 245, 251, 252, 'CustomButtonsPage018sPreviousPageButton', 246, 253, 'CustomButtonsPage018sNextPageButton'],
-    19: [254, 255, 261, 262, 256, 257, 263, 264, 258, 259, 265, 266, 'CustomButtonsPage019sPreviousPageButton', 260, 267, 'CustomButtonsPage019sNextPageButton'],
-    20: [268, 269, 275, 276, 270, 271, 277, 278, 272, 273, 279, 280, 'CustomButtonsPage020sPreviousPageButton', 274, 281, 'CustomButtonsPage020sNextPageButton'],
-    21: [282, 283, 289, 290, 284, 285, 291, 292, 286, 287, 293, 294, 'CustomButtonsPage021sPreviousPageButton', 288, 295, 'CustomButtonsPage021sNextPageButton'],
-    22: [296, 297, 303, 304, 298, 299, 305, 306, 300, 301, 307, 308, 'CustomButtonsPage022sPreviousPageButton', 302, 309, 'CustomButtonsPage022sNextPageButton'],
-    23: [310, 311, 317, 318, 312, 313, 319, 320, 314, 315, 321, 322, 'CustomButtonsPage023sPreviousPageButton', 316, 323, 'CustomButtonsPage023sNextPageButton'],
-    24: [324, 325, 331, 332, 326, 327, 333, 334, 328, 329, 335, 336, 'CustomButtonsPage024sPreviousPageButton', 330, 337, 'CustomButtonsPage024sNextPageButton'],
-    25: [338, 339, 345, 346, 340, 341, 347, 348, 342, 343, 349, 350, 'CustomButtonsPage025sPreviousPageButton', 344, 351, 'CustomButtonsPage025sNextPageButton'],
-    26: [352, 353, 359, 360, 354, 355, 361, 362, 356, 357, 363, 364, 'CustomButtonsPage026sPreviousPageButton', 358, 365, 'CustomButtonsPage026sNextPageButton'],
-    27: [366, 367, 373, 374, 368, 369, 375, 376, 370, 371, 377, 378, 'CustomButtonsPage027sPreviousPageButton', 372, 379, 'CustomButtonsPage027sNextPageButton'],
-    28: [380, 381, 387, 388, 382, 383, 389, 390, 384, 385, 391, 392, 'CustomButtonsPage028sPreviousPageButton', 386, 393, 'CustomButtonsPage028sNextPageButton'],
-    29: [394, 395, 401, 402, 396, 397, 403, 404, 398, 399, 405, 406, 'CustomButtonsPage029sPreviousPageButton', 400, 407, 'CustomButtonsPage029sNextPageButton'],
-    30: [408, 409, 415, 416, 410, 411, 417, 418, 412, 413, 419, 420, 'CustomButtonsPage030sPreviousPageButton', 414, 421, 'CustomButtonsPage030sNextPageButton'],
-    31: [422, 423, 429, 430, 424, 425, 431, 432, 426, 427, 433, 434, 'CustomButtonsPage031sPreviousPageButton', 428, 435, 'CustomButtonsPage031sNextPageButton'],
-    32: [436, 437, 443, 444, 438, 439, 445, 446, 440, 441, 447, 448, 'CustomButtonsPage032sPreviousPageButton', 442, 449, 'CustomButtonsPage032sNextPageButton'],
-    33: [450, 451, 457, 458, 452, 453, 459, 460, 454, 455, 461, 462, 'CustomButtonsPage033sPreviousPageButton', 456, 463, 'CustomButtonsPage033sNextPageButton'],
-    34: [464, 465, 471, 472, 466, 467, 473, 474, 468, 469, 475, 476, 'CustomButtonsPage034sPreviousPageButton', 470, 477, 'CustomButtonsPage034sNextPageButton'],
-    35: [478, 479, 485, 486, 480, 481, 487, 488, 482, 483, 489, 490, 'CustomButtonsPage035sPreviousPageButton', 484, 491, 'CustomButtonsPage035sNextPageButton'],
-    36: [492, 493, 499, 500, 494, 495, 501, 502, 496, 497, 503, 504, 'CustomButtonsPage036sPreviousPageButton', 498, 505, 'CustomButtonsPage036sNextPageButton'],
-    37: [506, 507, 513, 514, 508, 509, 515, 516, 510, 511, 517, 518, 'CustomButtonsPage037sPreviousPageButton', 512, 519, 'CustomButtonsPage037sNextPageButton'],
-    38: [520, 521, 527, 528, 522, 523, 529, 530, 524, 525, 531, 532, 'CustomButtonsPage038sPreviousPageButton', 526, 533, 'CustomButtonsPage038sNextPageButton'],
-    39: [534, 535, 541, 542, 536, 537, 543, 544, 538, 539, 545, 546, 'CustomButtonsPage039sPreviousPageButton', 540, 547, 'CustomButtonsPage039sNextPageButton'],
-    40: [548, 549, 555, 556, 550, 551, 557, 558, 552, 553, 559, 560, 'CustomButtonsPage040sPreviousPageButton', 554, 561, 'CustomButtonsPage040sNextPageButton'],
-    41: [562, 563, 569, 570, 564, 565, 571, 572, 566, 567, 573, 574, 'CustomButtonsPage041sPreviousPageButton', 568, 575, 'CustomButtonsPage041sNextPageButton'],
-    42: [576, 577, 583, 584, 578, 579, 585, 586, 580, 581, 587, 588, 'CustomButtonsPage042sPreviousPageButton', 582, 589, 'CustomButtonsPage042sNextPageButton'],
-    43: [590, 591, 597, 598, 592, 593, 599, 600, 594, 595, 601, 602, 'CustomButtonsPage043sPreviousPageButton', 596, 603, 'CustomButtonsPage043sNextPageButton'],
-    44: [604, 605, 611, 612, 606, 607, 613, 614, 608, 609, 615, 616, 'CustomButtonsPage044sPreviousPageButton', 610, 617, 'CustomButtonsPage044sNextPageButton'],
-    45: [618, 619, 625, 626, 620, 621, 627, 628, 622, 623, 629, 630, 'CustomButtonsPage045sPreviousPageButton', 624, 631, 'CustomButtonsPage045sNextPageButton'],
-    46: [632, 633, 639, 640, 634, 635, 641, 642, 636, 637, 643, 644, 'CustomButtonsPage046sPreviousPageButton', 638, 645, 'CustomButtonsPage046sNextPageButton'],
-    47: [646, 647, 653, 654, 648, 649, 655, 656, 650, 651, 657, 658, 'CustomButtonsPage047sPreviousPageButton', 652, 659, 'CustomButtonsPage047sNextPageButton'],
-    48: [660, 661, 667, 668, 662, 663, 669, 670, 664, 665, 671, 672, 'CustomButtonsPage048sPreviousPageButton', 666, 673, 'CustomButtonsPage048sNextPageButton'],
-    49: [674, 675, 681, 682, 676, 677, 683, 684, 678, 679, 685, 686, 'CustomButtonsPage049sPreviousPageButton', 680, 687, 'CustomButtonsPage049sNextPageButton'],
-    50: [688, 689, 695, 696, 690, 691, 697, 698, 692, 693, 699, 700, 'CustomButtonsPage050sPreviousPageButton', 694, 701, 'CustomButtonsPage050sNextPageButton'],
-    51: [702, 703, 709, 710, 704, 705, 711, 712, 706, 707, 713, 714, 'CustomButtonsPage051sPreviousPageButton', 708, 715, 'CustomButtonsPage051sNextPageButton'],
-    52: [716, 717, 723, 724, 718, 719, 725, 726, 720, 721, 727, 728, 'CustomButtonsPage052sPreviousPageButton', 722, 729, 'CustomButtonsPage052sNextPageButton'],
-    53: [730, 731, 737, 738, 732, 733, 739, 740, 734, 735, 741, 742, 'CustomButtonsPage053sPreviousPageButton', 736, 743, 'CustomButtonsPage053sNextPageButton'],
-    54: [744, 745, 751, 752, 746, 747, 753, 754, 748, 749, 755, 756, 'CustomButtonsPage054sPreviousPageButton', 750, 757, 'CustomButtonsPage054sNextPageButton'],
-    55: [758, 759, 765, 766, 760, 761, 767, 768, 762, 763, 769, 770, 'CustomButtonsPage055sPreviousPageButton', 764, 771, 'CustomButtonsPage055sNextPageButton'],
-    56: [772, 773, 779, 780, 774, 775, 781, 782, 776, 777, 783, 784, 'CustomButtonsPage056sPreviousPageButton', 778, 785, 'CustomButtonsPage056sNextPageButton'],
-    57: [786, 787, 793, 794, 788, 789, 795, 796, 790, 791, 797, 798, 'CustomButtonsPage057sPreviousPageButton', 792, 799, 'CustomButtonsPage057sNextPageButton'],
-    58: [800, 801, 807, 808, 802, 803, 809, 810, 804, 805, 811, 812, 'CustomButtonsPage058sPreviousPageButton', 806, 813, 'CustomButtonsPage058sNextPageButton'],
-    59: [814, 815, 821, 822, 816, 817, 823, 824, 818, 819, 825, 826, 'CustomButtonsPage059sPreviousPageButton', 820, 827, 'CustomButtonsPage059sNextPageButton'],
-    60: [828, 829, 835, 836, 830, 831, 837, 838, 832, 833, 839, 840, 'CustomButtonsPage060sPreviousPageButton', 834, 841, 'CustomButtonsPage060sNextPageButton'],
-    61: [842, 843, 849, 850, 844, 845, 851, 852, 846, 847, 853, 854, 'CustomButtonsPage061sPreviousPageButton', 848, 855, 'CustomButtonsPage061sNextPageButton'],
-    62: [856, 857, 863, 864, 858, 859, 865, 866, 860, 861, 867, 868, 'CustomButtonsPage062sPreviousPageButton', 862, 869, 'CustomButtonsPage062sNextPageButton'],
-    63: [870, 871, 877, 878, 872, 873, 879, 880, 874, 875, 881, 882, 'CustomButtonsPage063sPreviousPageButton', 876, 883, 'CustomButtonsPage063sNextPageButton'],
-    64: [884, 885, 891, 892, 886, 887, 893, 894, 888, 889, 895, 896, 'CustomButtonsPage064sPreviousPageButton', 890, 897, 'CustomButtonsPage064sNextPageButton'],
-    65: [898, 899, 905, 906, 900, 901, 907, 908, 902, 903, 909, 910, 'CustomButtonsPage065sPreviousPageButton', 904, 911, 'CustomButtonsPage065sNextPageButton'],
-    66: [912, 913, 919, 920, 914, 915, 921, 922, 916, 917, 923, 924, 'CustomButtonsPage066sPreviousPageButton', 918, 925, 'CustomButtonsPage066sNextPageButton'],
-    67: [926, 927, 933, 934, 928, 929, 935, 936, 930, 931, 937, 938, 'CustomButtonsPage067sPreviousPageButton', 932, 939, 'CustomButtonsPage067sNextPageButton'],
-    68: [940, 941, 947, 948, 942, 943, 949, 950, 944, 945, 951, 952, 'CustomButtonsPage068sPreviousPageButton', 946, 953, 'CustomButtonsPage068sNextPageButton'],
-    69: [954, 955, 961, 962, 956, 957, 963, 964, 958, 959, 965, 966, 'CustomButtonsPage069sPreviousPageButton', 960, 967, 'CustomButtonsPage069sNextPageButton'],
-    70: [968, 969, 975, 976, 970, 971, 977, 978, 972, 973, 979, 980, 'CustomButtonsPage070sPreviousPageButton', 974, 981, 'CustomButtonsPage070sNextPageButton'],
-    71: [982, 983, 989, 990, 984, 985, 991, 992, 986, 987, 993, 994, 'CustomButtonsPage071sPreviousPageButton', 988, 995, 'CustomButtonsPage071sNextPageButton'],
-    72: [996, 997, 1003, 1004, 998, 999, 1005, 1006, 1000, 1001, 1007, 1008, 'CustomButtonsPage072sPreviousPageButton', 1002, 1009, 'CustomButtonsPage072sNextPageButton'],
-    ...additionalHardCodedCustomButtonPages,
-  };
-  const customButtonPageScrollRef = useRef<HTMLDivElement>(null);
-  const customButtonScrollDrivenRef = useRef(false);
-  const customButtonPageStore = useMemo(() => createCustomButtonPageStore(1), []);
-  const customButtonScrollCommitRef = useRef<number | null>(null);
-  const renderCustomButtonGridRef = useRef<(page: number) => React.ReactNode>(() => null);
-  const customButtonPageHeight = isMobile ? 320 : 140;
-
-  useEffect(() => { customButtonPageStore.set(customizableButtonPage); }, [customizableButtonPage, customButtonPageStore]);
-  useEffect(() => () => { if (customButtonScrollCommitRef.current) window.clearTimeout(customButtonScrollCommitRef.current); }, []);
-
-  useEffect(() => {
-    if (isMobile && customButtonScrollDrivenRef.current) {
-      customButtonScrollDrivenRef.current = false;
-      return;
-    }
-    customButtonPageScrollRef.current?.scrollTo({
-      top: (customizableButtonPage - 1) * customButtonPageHeight,
-      behavior: isMobile ? 'auto' : 'smooth',
-    });
-  }, [customizableButtonPage, customButtonPageHeight, isMobile, mobileSection]);
+  // 13.041: the 10,000 Customizable-Buttons live in ../custom-buttons/ (pages, actions, grid + scroll box; README section 3).
+  const customButtonPager = useCustomButtonPager({ page: customizableButtonPage, setPage: setCustomizableButtonPage, isMobile, mobileSection });
   const [activeChatModal, setActiveChatModal] = useState<number | null>(null);
   const [storeProducts, setStoreProducts] = useState<{ [key: number]: Product[] }>({});
   const [loadingStoreIds, setLoadingStoreIds] = useState<Set<number>>(new Set());
@@ -1895,6 +194,19 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   const [isProductDetailModalOpen, setProductDetailModalOpen] = useState(false);
   const [centerView, setCenterView] = useState('broadcasts');
   const [pendingFriendRequests, setPendingFriendRequests] = useState([]);
+  // 13.044: "Direct Message" on a person (chat room, profile, World Feed) opens the Friends screen on that friend.
+  const [friendChatWith, setFriendChatWith] = useState<number | null>(null);
+  useEffect(() => {
+    const open = (event: Event) => {
+      const id = (event as CustomEvent<{ userId: number }>).detail?.userId;
+      if (!id) return;
+      setFriendChatWith(id);
+      setCenterView('friends');
+      setMobileSection('front');
+    };
+    window.addEventListener(OPEN_FRIEND_CHAT_EVENT, open);
+    return () => window.removeEventListener(OPEN_FRIEND_CHAT_EVENT, open);
+  }, []);
   const [socialPageLeft, setSocialPageLeft] = useState(0);
   const [socialPageRight, setSocialPageRight] = useState(0);
   // Final lag batch (2026-12-12): the bottom promo's index, hover and pause state live in BottomPromoCarousel, so its
@@ -1911,6 +223,8 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   const [isDraggingRight, setIsDraggingRight] = useState(false);
   const [isQuadrantsModalOpen, setIsQuadrantsModalOpen] = useState(false);
   const [isHomeModalOpen, setIsHomeModalOpen] = useState(false);
+  const [homeModalLoaded, setHomeModalLoaded] = useState(false);
+  useEffect(() => { if (isHomeModalOpen) setHomeModalLoaded(true); }, [isHomeModalOpen]);
   const [areProfileSurfacesOpaque, setAreProfileSurfacesOpaque] = useState(true);
   const [isButton18Active, setIsButton18Active] = useState(false);
   const [isSnakeModalOpen, setIsSnakeModalOpen] = useState(false);
@@ -2096,6 +410,7 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
 
 const [isUnionNews14ModalOpen, setIsUnionNews14ModalOpen] = useState(false);
 const [isAdminHubOpen, setIsAdminHubOpen] = useState(false);
+const [isTrafficOpen, setIsTrafficOpen] = useState(false);
 const isAdmin = user?.is_high_high_high_admin === 1;
 const [unionNews14Images, setUnionNews14Images] = useState<BroadcastItem[]>([]);
 
@@ -2622,8 +937,12 @@ useEffect(() => {
       }
     });
 
+    // 13.041: UmiMatch notifications (likes, Supah-Interested, matches, messages) for members who said Yes when signing up.
+    socket.on('umimatchNotify', showUmiMatchNotification);
+
     return () => {
       socket.off('chatroomUnreadNotification');
+      socket.off('umimatchNotify', showUmiMatchNotification);
       socket.disconnect();
     };
   }
@@ -3114,7 +1433,7 @@ const resetRightSection = () => {
   const renderCenterContent = () => {
     switch (centerView) {
         case 'friends':
-            return <MainUhubFeatureV001ForFriendsView pendingRequests={pendingFriendRequests} setPendingRequests={setPendingFriendRequests} />;
+            return <MainUhubFeatureV001ForFriendsView pendingRequests={pendingFriendRequests} setPendingRequests={setPendingFriendRequests} openWith={friendChatWith} />;
         case 'settings':
             return <MainUhubFeatureV001ForSettingsView />;
         case 'broadcasts':
@@ -3375,83 +1694,19 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
   return shuffled;
 };
 
-  const activateCustomButton = (buttonNumber: number | string, page = customizableButtonPage) => {
-    if (typeof buttonNumber === 'string') {
-      if (buttonNumber.endsWith('sPreviousPageButton')) setCustomizableButtonPage(Math.max(1, page - 1));
-      else if (buttonNumber.endsWith('sNextPageButton')) setCustomizableButtonPage(Math.min(715, page + 1));
-      return;
-    }
-    if ((page === 1 && (buttonNumber === 6 || (buttonNumber === 4 && user?.id !== 1))) ||
-      (page === 715 && ((buttonNumber === 9998 && !aboutPage.page.enabled) || (buttonNumber === 9999 && !termsPage.page.enabled)) && user?.is_high_high_high_admin !== 1)) return;
-    if (page === 1 && (buttonNumber === 1 || buttonNumber === 7)) {
-      if (user) handleTopLeftButtonClick(buttonNumber === 1 ? 'friends' : 'settings');
-      return;
-    }
-    if (buttonNumber === 18) {
-      setIsButton18Active(current => {
-        setIsSnakeModalOpen(!current);
-        return !current;
-      });
-      return;
-    }
-    const externalLinks: Record<number, string> = {
-      2: 'https://github.com/uminionunion/UminionsWebsite/discussions/13',
-      9: 'https://whatsYORstory.com',
-      10: 'https://www.facebook.com/share/g/1FMa6xWVmQ/',
-      11: 'https://www.facebook.com/share/g/1EfPw4uW8k/',
-      12: 'https://www.facebook.com/share/g/1PD9kge6ZL/',
-      13: 'https://github.com/uminionunion/UminionsWebsite/discussions/13',
-      14: 'https://github.com/uminionunion/UminionsWebsite',
-    };
-    if (page === 1 && externalLinks[buttonNumber]) {
-      window.open(externalLinks[buttonNumber], '_blank', 'noopener,noreferrer');
-      return;
-    }
-    if (page === 715 && (buttonNumber === 9998 || buttonNumber === 9999)) {
-      setOpenSitePage(buttonNumber === 9998 ? 'about' : 'terms');
-      return;
-    }
-    if (page === 715 && buttonNumber === 10000) {
-      window.open('https://www.uminion.com', '_blank', 'noopener,noreferrer');
-      return;
-    }
-    if (page === 1 && buttonNumber === 8) {
-      setAreProfileSurfacesOpaque(prev => !prev);
-      return;
-    }
-    if (page === 1 && [3, 4, 5].includes(buttonNumber)) {
-      const key = buttonNumber === 3 ? 'heart' : buttonNumber === 4 ? 'palm' : 'lion';
-      const nextState = !areFeatureIconsActive[key];
-      setMobileSection('front');
-      setAreFeatureIconsActive(prev => ({ ...prev, heart: false, palm: false, lion: false, microphone: false, [key]: nextState }));
-      setCenterView('broadcasts');
-      setBroadcastView(nextState ? buttonNumber === 3 ? 'UmiMatch#22' : buttonNumber === 4 ? 'Million-Pixel#23' : 'Find-a-Pantry#13' : 'UnionNews#14');
-      return;
-    }
-    if (page === 715 && buttonNumber === 10011 && (user?.id === 1 || user?.id === 2)) {
-      setMobileSection('front');
-      setCenterView('broadcasts');
-      setBroadcastView(current => current === 'Beta-Button-10,011' ? 'UnionNews#14' : 'Beta-Button-10,011');
-      return;
-    }
-    setAreFeatureIconsActive(prev => ({
-      ...prev,
-      heart: buttonNumber === 3 ? !prev.heart : prev.heart,
-      palm: buttonNumber === 4 ? !prev.palm : prev.palm,
-      lion: buttonNumber === 5 ? !prev.lion : prev.lion,
-      microphone: buttonNumber === 6 ? !prev.microphone : prev.microphone,
-      steeringWheel: buttonNumber === 7 ? !prev.steeringWheel : prev.steeringWheel,
-      movie: buttonNumber === 15 ? !prev.movie : prev.movie,
-    }));
-    if (page === 1 && ![3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].includes(buttonNumber)) setIsQuadrantsModalOpen(true);
-  };
+  // 13.041: what each button does is in ../custom-buttons/custom-button-actions.ts.
+  const activateCustomButton = (buttonNumber: number | string, page = customizableButtonPage) => runCustomButton(buttonNumber, page, {
+    user, aboutEnabled: aboutPage.page.enabled, termsEnabled: termsPage.page.enabled, areFeatureIconsActive,
+    setCustomizableButtonPage, handleTopLeftButtonClick, setIsButton18Active, setIsSnakeModalOpen, setOpenSitePage,
+    setAreProfileSurfacesOpaque, setAreFeatureIconsActive, setMobileSection, setCenterView, setBroadcastView, setIsQuadrantsModalOpen,
+  });
   const activateBannerButtonRef = useRef<(number: number) => void>(() => undefined);
   const activateBannerButton = (number: number) => {
     if (!Number.isInteger(number) || number < 1 || number > 10000) {
       console.error('[CAROUSELS] Invalid associated button:', number);
       return;
     }
-    activateCustomButton(number, number <= 15 ? 1 : Math.floor((number - 16) / 14) + 2);
+    activateCustomButton(number, pageOfButton(number));
     if (isMobile) window.requestAnimationFrame(() => {
       const center = document.getElementById('MainUhubFeatureV001ForMyProfileSettingsCenterSection');
       const container = mobileContentRef.current;
@@ -3462,166 +1717,13 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
 
   if (!isOpen) return null;
 
-  // Quest 46: the 16-button grid, drawn by CustomButtonGridHost. Its parameter shadows the hub's
-  // customizableButtonPage so the grid always shows the page being scrolled to.
-  renderCustomButtonGridRef.current = (customizableButtonPage: number) => (
-  <div className="grid grid-cols-4 gap-1 w-fit" style={{ position: 'sticky', top: 0, scrollSnapAlign: 'start' }}>
-    {customizableButtonPage === 1 && <>
-    <Button
-      variant="outline"
-      size="sm"
-      className="flex flex-col items-center justify-center h-8 w-12 gap-0 text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white"
-      style={{ color: '#ffffff', backgroundColor: 'transparent' }}
-      onClick={() => handleTopLeftButtonClick('friends')}
-      title="Friends"
-      disabled={!user}
-    >
-      {pendingFriendRequests.length > 0 && <div className="absolute top-0 right-0 w-2 h-2 bg-orange-500 rounded-full" />}
-      <Users className="h-5 w-5" />
-      <span>Friends</span>
-    </Button>
-    <a href="https://github.com/uminionunion/UminionsWebsite/discussions/13" target="_blank" rel="noopener noreferrer" className="w-12 h-8">
-      <Button
-        variant="outline"
-        size="sm"
-        className="flex flex-col items-center justify-center h-8 w-12 gap-0 text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white"
-        style={{ color: '#ffffff', backgroundColor: 'transparent' }}
-        title="Code"
-      >
-        <Code className="h-5 w-5" />
-        <span>Code</span>
-      </Button>
-    </a>
-    </>}
-    {(customizableButtonPage === 1
-      ? [9, 10, 3, 4, 11, 12, 5, 6, 13, 14, 7, 8, 15, CustomButtonsPage001sNextPageButton]
-      : customizableButtonPage === 2
-        ? [16, 17, 23, 24, 18, 19, 25, 26, 20, 21, 27, 28, CustomButtonsPage002sPreviousPageButton, 22, 29, CustomButtonsPage002sNextPageButton]
-        : customizableButtonPage === 3
-          ? [30, 31, 37, 38, 32, 33, 39, 40, 34, 35, 41, 42, CustomButtonsPage003sPreviousPageButton, 36, 43, CustomButtonsPage003sNextPageButton]
-          : customizableButtonPage === 4
-            ? [44, 45, 51, 52, 46, 47, 53, 54, 48, 49, 55, 56, CustomButtonsPage004sPreviousPageButton, 50, 57, CustomButtonsPage004sNextPageButton]
-            : customizableButtonPage === 5
-              ? [58, 59, 65, 66, 60, 61, 67, 68, 62, 63, 69, 70, CustomButtonsPage005sPreviousPageButton, 64, 71, CustomButtonsPage005sNextPageButton]
-              : customizableButtonPage === 6
-                ? [72, 73, 79, 80, 74, 75, 81, 82, 76, 77, 83, 84, CustomButtonsPage006sPreviousPageButton, 78, 85, CustomButtonsPage006sNextPageButton]
-                : customizableButtonPage === 7
-                  ? [86, 87, 93, 94, 88, 89, 95, 96, 90, 91, 97, 98, CustomButtonsPage007sPreviousPageButton, 92, 99, CustomButtonsPage007sNextPageButton]
-                  : hardCodedCustomButtonPages[customizableButtonPage]
-    ).map((buttonNumber) => (
-      buttonNumber === null ? (
-        <span key={`empty-custom-button-${customizableButtonPage}`} className="h-8 w-12" />
-      ) : customizableButtonPage === 1 && buttonNumber === 7 ? (
-      <Button
-        key="settings"
-        variant="outline"
-        size="sm"
-        className="flex flex-col items-center justify-center h-8 w-12 gap-0 text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white"
-        style={{ color: '#ffffff', backgroundColor: 'transparent' }}
-        onClick={() => handleTopLeftButtonClick('settings')}
-        title="Settings"
-        aria-label="Settings"
-        disabled={!user}
-      >
-        <Settings className="h-5 w-5" />
-      </Button>
-      ) : (
-      <Button
-        key={buttonNumber}
-        variant="outline"
-        size="sm"
-        className={`flex flex-col items-center justify-center h-8 w-12 gap-0 text-xs text-white border-gray-700 hover:bg-gray-700 hover:text-white ${customizableButtonPage === 1 && [6, 15].includes(buttonNumber) ? 'opacity-50 cursor-not-allowed' : ''} ${customizableButtonPage === 1 && buttonNumber === 4 && user?.id !== 1 ? 'opacity-50 cursor-not-allowed' : ''} ${typeof buttonNumber === 'number' && buttonNumber >= 10001 && buttonNumber <= 10012 ? 'text-[0.65rem] text-gray-500 opacity-50 cursor-not-allowed hover:bg-transparent' : ''}`}
-        style={{
-          color: '#ffffff',
-          backgroundColor: buttonNumber === 18 && isButton18Active
-            ? '#22c55e'
-            : customizableButtonPage === 1 && buttonNumber === 3 && areFeatureIconsActive.heart
-              ? '#dc2626'
-              : customizableButtonPage === 1 && buttonNumber === 4 && areFeatureIconsActive.palm
-                ? '#facc15'
-                : customizableButtonPage === 1 && buttonNumber === 5
-                  ? '#2563eb'
-                  : 'transparent',
-          borderColor: buttonNumber === 18
-            ? isButton18Active ? '#22c55e' : '#374151'
-            : undefined,
-          boxShadow: buttonNumber === 18 && isButton18Active ? '0 0 0 2px rgba(34, 197, 94, 0.45)' : 'none',
-        }}
-        onClick={() => activateCustomButton(buttonNumber)}
-        disabled={(customizableButtonPage === 715 && ((buttonNumber === 9998 && !aboutPage.page.enabled) || (buttonNumber === 9999 && !termsPage.page.enabled)) && user?.is_high_high_high_admin !== 1) || (typeof buttonNumber === 'number' && buttonNumber >= 10001 && buttonNumber <= 10012 && !(customizableButtonPage === 715 && buttonNumber === 10011 && (user?.id === 1 || user?.id === 2))) || (customizableButtonPage === 1 && (buttonNumber === 4 && user?.id !== 1 || buttonNumber === 6))}
-        title={typeof buttonNumber === 'string' && buttonNumber.endsWith('sPreviousPageButton')
-          ? 'Previous button page'
-          : typeof buttonNumber === 'string' && buttonNumber.endsWith('sNextPageButton')
-            ? 'Next button page'
-            : customizableButtonPage === 1 && buttonNumber === CustomButtonsPage001sNextPageButton
-          ? 'Next button page'
-            : customizableButtonPage === 2 && buttonNumber === CustomButtonsPage002sPreviousPageButton
-              ? 'Previous button page'
-              : customizableButtonPage === 2 && buttonNumber === CustomButtonsPage002sNextPageButton
-                ? 'Next button page'
-                : customizableButtonPage === 3 && buttonNumber === CustomButtonsPage003sPreviousPageButton
-                  ? 'Previous button page'
-                  : customizableButtonPage === 3 && buttonNumber === CustomButtonsPage003sNextPageButton
-                    ? 'Next button page'
-                  : customizableButtonPage === 4 && buttonNumber === CustomButtonsPage004sPreviousPageButton
-                    ? 'Previous button page'
-                  : customizableButtonPage === 4 && buttonNumber === CustomButtonsPage004sNextPageButton
-                    ? 'Next button page'
-                  : customizableButtonPage === 5 && buttonNumber === CustomButtonsPage005sPreviousPageButton
-                    ? 'Previous button page'
-                  : customizableButtonPage === 5 && buttonNumber === CustomButtonsPage005sNextPageButton
-                    ? 'Next button page'
-                  : customizableButtonPage === 6 && buttonNumber === CustomButtonsPage006sPreviousPageButton
-                    ? 'Previous button page'
-                  : customizableButtonPage === 6 && buttonNumber === CustomButtonsPage006sNextPageButton
-                    ? 'Next button page'
-                  : customizableButtonPage === 7 && buttonNumber === CustomButtonsPage007sPreviousPageButton
-                    ? 'Previous button page'
-                  : customizableButtonPage === 7 && buttonNumber === CustomButtonsPage007sNextPageButton
-                    ? 'Next button page'
-                : customizableButtonPage === 1 && buttonNumber === 8
-              ? 'Toggle transparency'
-              : `Custom ${buttonNumber}`}
-      >
-        <span className={customizableButtonPage === 1 && [3, 4, 5, 6, 7, 8, 15, 16].includes(buttonNumber) ? 'text-[1.5625rem] leading-none' : 'text-xl leading-none'}>
-          {buttonNumber === 18 ? (isButton18Active ? '𓆗' : '𓆙') :
-            customizableButtonPage === 1 && buttonNumber === 3 ? <Heart fill={areFeatureIconsActive.heart ? 'currentColor' : 'none'} /> :
-            customizableButtonPage === 1 && buttonNumber === 4 ? (areFeatureIconsActive.palm ? <Skull /> : <TreePalm />) :
-            customizableButtonPage === 1 && buttonNumber === 5 ? (areFeatureIconsActive.lion ? '𓃮' : '𓃭') :
-            customizableButtonPage === 1 && buttonNumber === 6 ? <ShipWheel /> :
-            customizableButtonPage === 1 && buttonNumber === 7 ? (areFeatureIconsActive.steeringWheel ? <Ship /> : <ShipWheel />) :
-            customizableButtonPage === 1 && buttonNumber === 8 ? <Star fill={areProfileSurfacesOpaque ? 'none' : 'currentColor'} /> :
-            customizableButtonPage === 1 && buttonNumber === 9 ? <BookOpen /> :
-            customizableButtonPage === 1 && buttonNumber === 10 ? '🐃' :
-            customizableButtonPage === 1 && buttonNumber === 11 ? '🦬' :
-            customizableButtonPage === 1 && buttonNumber === 12 ? '🦣' :
-            customizableButtonPage === 1 && buttonNumber === 13 ? <KeyRound /> :
-            customizableButtonPage === 1 && buttonNumber === 14 ? <Wrench /> :
-            customizableButtonPage === 1 && buttonNumber === 15 ? (areFeatureIconsActive.movie ? <ImageIcon /> : <Projector />) :
-            customizableButtonPage === 1 && buttonNumber === CustomButtonsPage001sNextPageButton ? <SkipForward /> :
-            customizableButtonPage === 2 && buttonNumber === CustomButtonsPage002sPreviousPageButton ? <SkipBack /> :
-            customizableButtonPage === 2 && buttonNumber === CustomButtonsPage002sNextPageButton ? <SkipForward /> :
-            customizableButtonPage === 3 && buttonNumber === CustomButtonsPage003sPreviousPageButton ? <SkipBack /> :
-            customizableButtonPage === 3 && buttonNumber === CustomButtonsPage003sNextPageButton ? <SkipForward /> :
-            customizableButtonPage === 4 && buttonNumber === CustomButtonsPage004sPreviousPageButton ? <SkipBack /> :
-            customizableButtonPage === 4 && buttonNumber === CustomButtonsPage004sNextPageButton ? <SkipForward /> :
-            customizableButtonPage === 5 && buttonNumber === CustomButtonsPage005sPreviousPageButton ? <SkipBack /> :
-            customizableButtonPage === 5 && buttonNumber === CustomButtonsPage005sNextPageButton ? <SkipForward /> :
-            customizableButtonPage === 6 && buttonNumber === CustomButtonsPage006sPreviousPageButton ? <SkipBack /> :
-            customizableButtonPage === 6 && buttonNumber === CustomButtonsPage006sNextPageButton ? <SkipForward /> :
-            customizableButtonPage === 7 && buttonNumber === CustomButtonsPage007sPreviousPageButton ? <SkipBack /> :
-            customizableButtonPage === 7 && buttonNumber === CustomButtonsPage007sNextPageButton ? <SkipForward /> :
-            typeof buttonNumber === 'string' && buttonNumber.endsWith('sPreviousPageButton') ? <SkipBack /> :
-            typeof buttonNumber === 'string' && buttonNumber.endsWith('sNextPageButton') ? <SkipForward /> :
-            customizableButtonPage === 7 && buttonNumber === CustomButtonsPage007sNextPageButton ? <SkipForward /> :
-            customizableButtonPage === 715 && buttonNumber === 9998 ? <GroupIcon /> :
-            customizableButtonPage === 715 && buttonNumber === 9999 ? <GroupIcon withChat /> :
-            customizableButtonPage === 715 && buttonNumber === 10000 ? '🐾' : buttonNumber}
-        </span>
-      </Button>
-      )
-    ))}
-  </div>
+  // Quest 46: the 16-button grid, drawn by CustomButtonGridHost (../custom-buttons/CustomButtonGrid.tsx) for the page being
+  // scrolled to.
+  customButtonPager.renderRef.current = (page: number) => (
+    <CustomButtonGrid page={page} user={user} hasFriendRequests={pendingFriendRequests.length > 0} isButton18Active={isButton18Active}
+      areFeatureIconsActive={areFeatureIconsActive} areProfileSurfacesOpaque={areProfileSurfacesOpaque}
+      aboutEnabled={aboutPage.page.enabled} termsEnabled={termsPage.page.enabled}
+      onTopLeft={handleTopLeftButtonClick} onActivate={slot => activateCustomButton(slot)} />
   );
 
   return (
@@ -3698,7 +1800,8 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
              }} disabled={!user}><Home className="h-4 w-4 mb-1" /> Home</Button>
              {isAdmin && <>
                <AdminHubButton className="flex h-full min-h-0 flex-col gap-0 px-1 py-0 text-xs" onClick={() => setIsAdminHubOpen(true)} />
-               <Button id="uhub-admin-coming-soon" type="button" variant="outline" className="flex flex-col h-full min-h-0 items-center justify-center gap-0 px-1 py-0 text-xs text-white bg-transparent border-gray-700" style={{ color: '#ffffff', backgroundColor: 'transparent' }} title="Admin Coming Soon" disabled><Anvil className="h-4 w-4" /> Admin Coming Soon</Button>
+               {/* 13.042 round 2 (Salem): the TrafficButton took the old "Admin Coming Soon" slot. */}
+               <TrafficButton onClick={() => setIsTrafficOpen(true)} />
              </>}
            </div>
            <div id="MainUhubFeatureV001ForMyProfileSettingsTopMiddleSection" className="md:w-2/5 h-32 md:h-40 bg-cover bg-center rounded-md relative overflow-hidden" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent', backgroundImage: 'none' }}>
@@ -3708,32 +1811,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
 
             {/* 8-Button Grid - SMALLER BUTTONS - HIDDEN ON MOBILE */}
 <div className="uhub-feature-pages hidden md:flex md:w-1/4 justify-center items-center md:pl-4" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
-  <div
-    ref={customButtonPageScrollRef}
-    onScroll={(event) => {
-      // Quest 46: while scrolling, only the 16-button grid redraws (store); the hub gets the page once scrolling stops.
-      const scrollPage = Math.max(1, Math.min(715, Math.round(event.currentTarget.scrollTop / customButtonPageHeight) + 1));
-      customButtonPageStore.set(scrollPage);
-      if (customButtonScrollCommitRef.current) window.clearTimeout(customButtonScrollCommitRef.current);
-      customButtonScrollCommitRef.current = window.setTimeout(() => {
-        customButtonScrollCommitRef.current = null;
-        if (isMobile && scrollPage !== customizableButtonPage) customButtonScrollDrivenRef.current = true;
-        setCustomizableButtonPage(scrollPage);
-      }, 200);
-    }}
-    className="w-fit overflow-y-auto overflow-x-hidden"
-    style={{
-      maxHeight: `${customButtonPageHeight}px`,
-      scrollSnapType: isMobile ? 'none' : 'y mandatory',
-      scrollbarColor: '#6b7280 transparent',
-      scrollbarWidth: 'auto',
-    }}
-    aria-label="Custom button pages"
-  >
-    <div style={{ height: `${customButtonPageHeight * 715}px`, position: 'relative' }}>
-  <CustomButtonGridHost store={customButtonPageStore} renderRef={renderCustomButtonGridRef} />
-    </div>
-  </div>
+  <CustomButtonPagesPanel pager={customButtonPager} />
 </div>
 
           {/* Avatar (this is apparently how to modify avatar for users default image(? and then some? or thats it?) EXTRA EXTRA QUEST Do i want to remove avatar fallback)*/}
@@ -3938,18 +2016,18 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
         </div>
 
       
-        {isMobile && mobileAboutOpen && <SitePageModal pageKey="about" isAdmin={user?.is_high_high_high_admin === 1} onClose={() => setMobileAboutOpen(false)} onChanged={() => aboutPage.reload()} introduction={<div className="uhub-mobile-about-introduction">
+        {isMobile && mobileAboutOpen && <React.Suspense fallback={null}><SitePageModal pageKey="about" isAdmin={user?.is_high_high_high_admin === 1} onClose={() => setMobileAboutOpen(false)} onChanged={() => aboutPage.reload()} introduction={<div className="uhub-mobile-about-introduction">
           <WelcomeDescription fallback={broadcasts['UnionNews#14'].description} className="text-sm text-white" />
           <a href={broadcasts['UnionNews#14'].website} target="_blank" rel="noopener noreferrer" className="text-orange-400 underline">Learn how to code (in less than 5min) for Free—over at our GitHub here</a>
-        </div>} />}
-        {openSitePage && (
+        </div>} /></React.Suspense>}
+        {openSitePage && (<React.Suspense fallback={null}>
           <SitePageModal
             pageKey={openSitePage}
             isAdmin={user?.is_high_high_high_admin === 1}
             onClose={() => setOpenSitePage(null)}
             onChanged={() => { aboutPage.reload(); termsPage.reload(); }}
           />
-        )}
+        </React.Suspense>)}
 
         {isSnakeModalOpen && <React.Suspense fallback={null}><SnakeGame onClose={closeSnakeGame} /></React.Suspense>}
 
@@ -4139,6 +2217,10 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
 
 
 
+{user?.is_high_high_high_admin === 1 && isTrafficOpen && (
+  <React.Suspense fallback={null}><TrafficModal onClose={() => setIsTrafficOpen(false)} /></React.Suspense>
+)}
+
 {user?.is_high_high_high_admin === 1 && isAdminHubOpen && (
   <React.Suspense fallback={null}>
   <AdminHubModal
@@ -4228,12 +2310,13 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
 
       
       
-        <HomeModal 
+        {/* 13.041: loads the first time it is opened, then stays so a half-written post isn't lost. */}
+        {homeModalLoaded && <React.Suspense fallback={null}><HomeModal 
           isOpen={isHomeModalOpen}
           onClose={() => setIsHomeModalOpen(false)}
           userProducts={userStoreProducts}
           user={user}
-        />
+        /></React.Suspense>}
     </>
     );
   };

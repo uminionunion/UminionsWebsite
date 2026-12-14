@@ -5,6 +5,7 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom/client';
 // Import the main App component.
 import App from './App';
+import { startSiteMonitor } from './lib/site-monitor';
 
 // Import the main CSS file for global styles.
 import './index.css';
@@ -34,6 +35,8 @@ const bootWindow = window as Window & { __UHUB_BOOTED__?: boolean };
 
 if (!bootWindow.__UHUB_BOOTED__) {
   bootWindow.__UHUB_BOOTED__ = true;
+  // README 13.044: anonymous site-health numbers (clicks, time on page, page speed, browser errors). See lib/site-monitor.ts.
+  startSiteMonitor();
   const root = ReactDOM.createRoot(mountPoint);
 
   root.render(

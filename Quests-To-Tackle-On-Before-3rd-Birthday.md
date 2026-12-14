@@ -347,6 +347,10 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
     other saved text containing `page001` (one search query per table, read-only, before the clean-up).
 
 ### [ ] Quest 16: Connect stores #01–#30 and the Main Cart to WooCommerce (1-B, 1-D)
+- **Salem (2026-12-13, README 13.041):** during the WooCommerce work, move the **stores** and **Main Cart** code out of
+  `MainUhubFeatureV001ForMyProfileModal.tsx` into their own files (like `features/hub/` and `features/custom-buttons/` in 13.041), and document how
+  they connect in the README. Also decide about `ProductBox` in that file: an old store product card with add-to-cart that **nothing uses**
+  (reuse it or delete it).
 - **Current state:**
   - Products live only in uHub's SQLite (`MainHubUpgradeV001ForProducts`). The SKU is stored but only used to build add-to-cart links.
   - The 🛒 buttons fill uHub's own Main Cart, and its Checkout button is intentionally disabled.
@@ -388,6 +392,31 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   - **Important before real money:** holding buyers' money for other sellers can count as acting as a payment middleman (money-transmission rules,
     taxes, seller tax forms). Payment companies' marketplace products (PayPal/Stripe marketplace features) handle much of this; check with an
     accountant or lawyer before launch. Backups (Quest 20) must be running first.
+
+### [ ] Quest 73: WooCommerce email: let WordPress send email (an SMTP mail plugin) (Part 2; moved from Optional Extras by Salem, 2026-12-14; first added 2026-12-13: "we have no mail or email plugin right now")
+- **Why:** the 13.045 alert emails, WooCommerce order emails ("thank you for your order", "new order" to the shop), and WordPress password
+  resets all use WordPress's `wp_mail`. With no mail plugin, WordPress hands mail to the server's own mail program, which **the preview does not
+  have, and production most likely does not either** (Docker WordPress images ship without one). Traffic → Store + email then shows the
+  emails as failed, with the reason ("WordPress could not send mail").
+  > Salem's note (13.045): "The emails don't actually arrive yet. The preview can't send mail, and production WordPress probably can't
+  > either until an email-sending service (SMTP) is set up. The page says so when it happens."
+- **Two parts:** (1) a plugin that sends WordPress mail through a proper mail service, and (2) the mail service itself (an account that
+  sends mail for `@uminion.com`). Salem enters the account details in WordPress (never in chat, code or GitHub).
+- **Recommended plugins (pick one):**
+  - **FluentSMTP** (free, fully open source, no paid version holding features back): works with most mail services, can keep a **backup
+    service** that takes over when the first one fails, keeps an email log with resend, and its own failure alerts. First choice for Uminion.
+  - **WP Mail SMTP** (by WPForms; the most installed): very easy setup wizard and good guides; the free version covers the basics, and the
+    email log, alerts and backup connection are paid extras.
+  - **Post SMTP**: free email log with resend, and failure notifications (also to a phone app); a good choice if seeing every sent email matters most.
+- **Recommended mail services (check each one's current free allowance and price when choosing):**
+  - **Brevo** (formerly Sendinblue): a free daily allowance that fits a small site; simple SMTP or API setup; works with all three plugins.
+  - **Amazon SES**: very cheap per email and very reliable, but setup is more technical (AWS account, leaving its "sandbox").
+  - **Postmark** or **Mailgun**: built for site emails (orders, resets, alerts), very good delivery, paid after a trial or small free tier.
+  - **Hostinger email** (the mailbox that comes with the hosting plan, if `@uminion.com` mail is set up there): no new company, but mailbox
+    sending limits are low and it is not made for shop emails.
+- **Also needed (in the domain's DNS):** SPF, DKIM and DMARC records for `uminion.com`, given by the mail service, so mail is not marked as spam.
+- **Done when:** a plugin and a service are chosen and set up in production WordPress, a test email arrives, WooCommerce order emails arrive,
+  and Traffic → Store + email shows emails as sent. Then Quest 75 (more alerts, choose the addresses) can start.
 
 ### [ ] Quest 17: ⚠ DANGEROUS. Million-Pixel: no free PixelTickets; tickets only by purchase (2-I, 3-B)
 - **Why it's dangerous:** PixelTickets will be sold, so free tickets are free money. Every account that opens Million-Pixel already gets 1,000 saved in the database. The only thing stopping them being spent today is the user-1 gate. **Rule until this quest is done: never remove the `userId !== 1` gate.** This is also listed in README 13.000 Open warnings.
@@ -533,13 +562,30 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   - **Location done safely (Quest 32):** city + a spot rounded to ~1.7 miles; others see the city and a rounded distance; the map shows one circle per
     city with a count. Pin pictures no longer load from GitHub/unpkg/cdnjs.
   - **Discover (Quest 33):** mutual gender / interested-in, both people's distance, random order, 10 at a time, skipped people come back after 30 days,
-    "Undo last swipe" (10 minutes, not after messaging).
+    ~~"Undo last swipe" (10 minutes, not after messaging).~~ Out of date (13.041): undo brings back the previous person only.
   - **Messages (Quest 31):** only between matches; live over the existing Socket.IO connection; unread counts; a real "It's a Match!" screen.
   - **Safety:** 18+ confirmation and short rules before signing up (wording in `umimatch-shared.ts`, Salem can change it); unmatch / block / report;
     reports keep a copy of the chat and show in a Reports tab for top admins.
   - **Photos (Quest 34, UmiMatch part):** checked to really be pictures, 20 MB max, small WebP copies, replaced/removed photos are deleted.
   - **Checks:** 8 new tests (`uhub-api/tests/umimatch.test.mjs`), 30-step API walk-through and a browser check in the preview; all passed.
 - **Left for Salem:** check it in production after the push (sign up, Settings save, city, a photo). The rules wording is a first draft.
+- **Round 2 (13.041, Salem 2026-12-13, preview):** nobody who never signed up is kept in any UmiMatch record (old rows from just opening it are
+  removed on start); undo = previous person only; no read receipts (read times never leave the server); swipe the card (right Like, left Skip, up
+  **Supah-Interested**) or use the buttons; tap a card for the full profile (all photos, swipe between them, bio; X top-left closes); "It's a Match!"
+  must be swiped **up to talk** or **down to keep swiping** (no buttons, so bots can't click through); "Would you like notifications?" asked right
+  after signing up, never before (text: "There's ppl Chanting Yo Name Ovah-at: UmiMatch"); Reports only for **user id 1**, with archiveButton /
+  delete / removeUser / PermaBan, every click logged, closed records packed weekly. Closed-browser notifications: Quest 65.
+- **Round 3 (13.042, Salem 2026-12-13, preview):** prompts (like one exact answer + a note up to 500 characters, which becomes the first message
+  on a match); 10-second voice hello (heard only by pressing the voice button on an opened profile; stored privately); private profile tips (only
+  in your own Settings); a prompt behind each photo that only matches can flip to (press and hold, or the Flip button), with a "flipped by N"
+  count for the owner; 3 interests (emoji + up to 15 characters); intention + "show me people here for"; **swipe down = game invite**: two invites
+  = a game match whose chat opens after 90 s of playing; tic-tac-toe in any match's chat (games vanish on unmatch; more games: Quest 67);
+  reactions with the site's emojis (how to add more: README section 17); scam-word warnings + the **scamMessagesButton** for user 1; heat-glow
+  map, pulse when someone in your town is Supah-Interested, draw-your-own search area, hide my town / hide my marker; arrows on desktop
+  (keys or click) and on phones only with "On-screen arrows"; **Supah-Interested 3 a day**; **PermaBan greyed out until Quest 66**; user 1 can
+  look after reports without signing up for UmiMatch.
+- **Throwaway test accounts (preview only, 13.041):** `UmiTester01`–`UmiTester20` plus the script-made `uumitest…` / `uumi2…` accounts. **Delete them
+  (restore the preview from its backup volumes) when Salem's testing is done.**
 
 ### [ ] Quest 48: UnionRadio overhaul (before security; 6-D/H)
 - **What:** everything UnionRadio: the legacy player and schedule in [front-page.php](wp-content/themes/astra-child/front-page.php), its PHP endpoints in
@@ -551,6 +597,60 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Includes the UnionRadio split (moved here from Quest 25 by Salem, 2026-12-12):** move the uHub's `UnionRadioPlayer` (and its paused notice) out of
   `MainUhubFeatureV001ForMyProfileModal.tsx` into its own file, the same way as the stores window, Million-Pixel, Snake and the Admin Hub
   (move unchanged, test, then load it only when opened). Do it as part of this overhaul, not before.
+- **13.047 (Salem, 2026-12-14): split into Quests 78–82 below, in that order. Nothing is built until Salem says go.** The findings that shaped them
+  (what is in Salem's `Documents\Folders4Claude`, `db.Conn.Ver01.php`, where the old radio showed things) are in README 13.047.
+  The `UserBroadcastEpisodes` / `…Plays` / `…Votes` / `…Favorites` / `…Comments` / `…Media` tables already exist in `database.sqlite`; use them
+  rather than adding new ones where they fit.
+
+### [ ] Quest 78: Legacy UnionRadio entries in development only ("legacyUnionRadioEntriesBeforeV3.4..5+") (Salem, 2026-12-14)
+- **Why (Salem):** prove the whole flow (upload → schedule → play → archive → votes) with real old entries before anything new goes live.
+- **Source:** Salem's `Documents\Folders4Claude\URTesting001\uploads` (31 M4A, 8 MP3, 36 logo pictures; names are PHP `uniqid` stamps, about
+  April–October 2025) and `Folders4Claude\uploads` (44 WAV browser recordings). Titles, descriptions, air times and votes are only in production
+  MySQL (`audios`, `AudioUserVotes`); the preview's MariaDB has none of them. Ask Salem whether to export those rows for the preview, or to
+  name the entries from their files.
+- **Rules (Salem):** every one of these files is labelled `legacyUnionRadioEntriesBeforeV3.4..5+`; **none may ever reach production or GitHub.**
+  A seed script copies them into the preview's data volume only, and refuses to run unless a preview-only switch is set in
+  `docker-compose.preview.yml` (until Quest 40 the computers are the only other guard). The rows get a `legacy` mark so Quest 82 can find them all.
+- **Done when:** the legacy entries play, archive and vote in the preview, and a check proves none of the files is tracked by git.
+
+### [ ] Quest 79: One UnionRadio, in its own folder, modelled on the old front-page radio (Salem B + C, 2026-12-14)
+- **What:** combine the old front-page radio (`front-page.php` + 24 PHP endpoints) and the uHub's `UnionRadioPlayer.tsx` into ONE working radio in
+  `includes/uhub/src/features/unionradio/`, loaded only when opened. The old radio is the model; upgrade it and clean the code.
+- **Keep from the old radio:** the UnionRadio logo as the record button; "Upload Mp3?" form (title, description up to 1000 characters,
+  "When to Air?", logo); the schedule; the GIF logo rotation; archive tabs (Archive, Most Upvoted, Random, This Year's, Recently Played,
+  Last Year's); ⬆️/⬇️ votes with totals; logo up to 100 px; "Show More". Videos (`#submitVideo`) are decided here: keep or drop.
+- **Server:** the PHP endpoints become uhub-api (Express) routes with the usual login check, upload cleaning (Quest 74) and rate limits.
+- **Lag split (approved by Salem once agreed):** a tiny always-loaded part holds the one `<audio>` element and the site-wide mute, so sound keeps
+  playing when the uHub window or the radio view closes; the radio window itself (archive, upload form, calendar) loads only when opened.
+- **Done when:** one radio works on desktop and phone in the preview with the legacy entries, and the old front-page radio is switched off
+  (removed only after Salem has read README 13.047's "where everything showed up / where it will go").
+
+### [ ] Quest 80: Playback order, never cut off, 3-second preload (Salem, 2026-12-14)
+- **Order:** a new visitor hears the most recently uploaded episode first. A logged-in member hears their favorited broadcasters' newest
+  episodes first, then everyone else's newest. (A "favorite broadcaster" list does not exist yet; today favorites are per episode,
+  `UserBroadcastEpisodeFavorites`. Add it here.)
+- **Never interrupted:** an episode always plays to its end; anything newer waits its turn.
+- **Between episodes:** 3 seconds of quiet while the next one preloads.
+- **Played:** "marks played for everyone" is fine (Salem): `last_played_at` / `play_count` are shared.
+- **Browsers:** sound can only start after the visitor has tapped or clicked the page once (every browser's autoplay rule); the mute button starts muted.
+- **Done when:** both orders, the no-interruption rule and the 3-second gap are tested with throwaway accounts in the preview.
+
+### [ ] Quest 81: Listener comforts (waiting for Salem's answer on "other views")
+- **Ideas:** keep playing while the member moves to other center views (MemeBox, UmiMatch, Stores…) or closes the uHub window; lock-screen and
+  headphone controls on phones (Media Session); a small "now live" notice when a scheduled episode starts. Salem approves each one first.
+
+### [ ] Quest 82: LAST UnionRadio quest: remove every legacy entry (Salem, 2026-12-14)
+- Delete all `legacy` rows and their files from the preview (and from any other development copy), and confirm production never had them.
+- **Done when:** a search for the legacy mark and the legacy file names finds nothing anywhere.
+
+### [ ] Quest 88: Room for more visitors at once (Apache workers and the proxy path) (from the 13.047 heavy test; Salem decides)
+- **Found (preview, 13.047):** every open uHub keeps one live connection (Socket.IO), and in the WordPress container's Apache (prefork) each one
+  holds one of 150 workers. About 150 open uHubs at once could leave no worker for anyone, including WordPress and WooCommerce pages. With only 5–10
+  spare workers, bursts of messages waited for Apache to start more (send p95 2.9 s, worst 13 s); with 40 spares the same test gave p95 0.25 s.
+  The API itself answered every route in about 10 ms of work.
+- **Options (Salem picks; each is a server change):** (1) raise Apache's spare and maximum workers; (2) let production nginx send `/api` and
+  `/socket.io` straight to uhub-api, skipping Apache (the bigger win); (3) both. Measure with the 13.047 load test before and after.
+- **Done when:** the chosen change is live and a load test of at least 200 open uHubs stays smooth.
 
 ## Part 4: Security (last, by Salem's choice)
 
@@ -575,9 +675,109 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   - Every API route that answers without login: does it return more than it should (emails, phone numbers, password hashes, exact locations)?
   - Git-tracked files that are also served (for example the `database.sqlite` files tracked in git, Quest 21).
   - Ports reachable from outside the VPS (overlaps with Quest 36).
+- **13.046:** uhub-api now opens plain connections (no passwords) from inside Docker to WordPress :80, pantry-api :4000 and MySQL :3306 to see
+  they are up; the Traffic → Databases + ports page lists every port, where it is published and where to change it (a good starting map for this quest).
+- **13.045 check:** WordPress's `/?rest_route=/uminion/v1/container` (memory/CPU/MySQL numbers, no personal data) and `alert-mail` answer only
+  requests with no forwarding headers from a private address. Confirm production nginx adds `X-Forwarded-For` to requests it passes to
+  WordPress, so these cannot be reached from outside. pantry-api's `/api/internal/container` is already refused through Apache (checked).
 - **Extra layer:** Apache/nginx refuse any request ending in `.sqlite`, `.sqlite-wal`, `.sqlite-shm`, `.db`, `.bak`, `.env`, `.zip`, `.tar.gz`, and anything
   under `/data/backups`, before it reaches the app.
 - **Done when:** a written list of every public path exists, each one is intended, and a test proves the private files can't be downloaded.
+
+### [ ] Quest 70: No keys or passwords left where anyone can read them (security; Salem, 2026-12-13)
+- **Why (Salem):** check for API keys that are open for anyone to see, or accidentally hard-coded. The repo is PUBLIC on GitHub, so anything ever
+  committed (even if deleted later) can be read by anyone.
+- **Already known (checked 2026-12-13 by length and pattern only; no value was printed):**
+  - [docker-compose.yml](docker-compose.yml) (production) holds only the placeholder `JWT_SECRET` (the `secret00N` kind, see Quest 27); whether
+    the server really uses something else is Quest 27's check.
+  - [docker-compose.preview.yml](docker-compose.preview.yml) holds a real-looking 37-character `JWT_SECRET`. It is the preview's, but it must
+    never be reused in production; move it to a git-ignored `.env` like production.
+  - `uhub-api/server/auth-middleware.ts` falls back to a hard-coded secret when `JWT_SECRET` is missing (Quest 27: fail at startup instead).
+  - Chatroom 3's password (`(P)` tab) is checked only in the browser's JavaScript, so anyone can read it in the page; if it should really
+    protect something, the server must check it.
+  - `db.Conn.Ver01.php` stays in the private folder (Quest 49).
+- **Do:**
+  1. Scan every tracked file AND the whole git history for keys, passwords, tokens and private keys (for example with gitleaks or trufflehog,
+     run locally; never paste what it finds into chat, issues or logs). Include `dist/` bundles: anything in the browser's code is public.
+  2. Check the front-end bundles for keys that must stay on the server (payment, email, map or AI keys; there are none today).
+  3. For anything real that was ever committed: **rotate it** (make a new one, switch over, then retire the old one, in the order from README
+     section 14 "Credential rotation dependencies"). Deleting it from git is not enough, because the history and forks keep it.
+  4. Move every remaining value into the server's env / root-only `.env` (names only in git), and add a pre-commit or CI secret scan so it can't
+     happen again.
+- **Done when:** the scan of files + history is clean (or every hit is rotated and listed in README section 13 without its value), and the CI scan runs.
+
+### [ ] Quest 71: Every member can only reach their own data ("row-level security"; security; Salem, 2026-12-13)
+- **Why (Salem):** make sure row-level security is in place wherever it is needed.
+- **How it works here:** the uHub uses SQLite and WordPress uses MySQL; neither has PostgreSQL-style row-level security built in. So the rule
+  "you may only read or change your own rows" must be enforced in **every API route**, using the signed-in id from `authenticate` (never an id
+  sent by the browser), plus the database user's rights on the MySQL side.
+- **Already done and tested by script in the preview (13.044):** friends, friend requests, direct messages (friends only), blocks, reports
+  (top admin only), chat rooms (private socket rooms can't be joined; login-only rooms checked on the server), World Feed edit/delete (owner
+  only), every UmiMatch route (13.040–13.043), the Traffic health pages (top admin only).
+- **Still to go through, route by route:** stores and products (owner or store admin only), MemeBox posts and comments, profile and cover
+  pictures, uploads (`/api/upload`), Million-Pixel, broadcasts, settings and privacy, account deletion, carousel and site pages (admins only),
+  and the legacy PHP endpoints in `includes/*.php` (Quest 38). For each: try it as another member and as a guest (a script like 13.044's
+  `bigtest`), and check that answers never include other people's private fields (email, phone, password hash, exact place, last address).
+- **MySQL (WordPress):** the WordPress database user should have rights only on `uminiondb`, and no app should use the MySQL root user.
+- **Done when:** a written list of every route with its owner rule exists and a test script proves each one refuses other members and guests.
+
+### [ ] Quest 74: MemeBox uploads: check the cleaning ("sanitization") end to end (security; Salem, 2026-12-13)
+- **Why (Salem):** "add as a quest in security for the sanitization of memebox uploads". Every MemeBox file comes from a stranger's computer,
+  so it must be a real picture or video, with nothing hidden inside, before anyone else's browser opens it.
+- **What happens today (13.045/13.046, `uhub-api/server/meme-upload.ts`, `media-sanitizer.ts`, `memes.ts`):**
+  - Uploads stream to a temporary folder (never into memory); at most 10 files per post (no limit for user 3), each at most 50 GB.
+  - Only `.mp4 .mov .gif .jpg .jpeg .png` are accepted, by the file's ending AND by its contents.
+  - **Pictures:** `sharp` reads the file; its real type must match the ending; it is turned the right way up and written out again as a new file,
+    which drops everything that is not the picture (camera data, GPS position, hidden extra data). Then a new random name.
+  - **Videos:** the first bytes must be an MP4/QuickTime header; `ffmpeg` copies only the first video track and the sound into a new MP4 and drops
+    metadata, chapters and any other streams (no re-encoding). A `.mov` is stored as `.mp4`.
+  - Comment pictures (sent as text inside the comment) go through the same picture cleaning.
+- **To check and decide:**
+  - The 50 GB limit per file is far more than any meme needs and lets one upload fill the disk: pick a sane limit (for example 200 MB for videos,
+    25 MB for pictures) for members, maybe higher for user 3.
+  - Very large pictures ("decompression bombs", a small file that opens to billions of pixels): set `sharp`'s pixel limit explicitly.
+  - Keep `ffmpeg` and `sharp` up to date (both read untrusted files; security fixes come out regularly), see Quest 77.
+  - Files are served with the right type and `X-Content-Type-Options: nosniff`, never as HTML (check `/api/uploads` and `/data`, ties in with Quest 52).
+  - Rate limits: how many uploads per member per hour (ties in with Quest 29).
+  - Try a set of known-bad files (a script renamed to `.jpg`, an HTML file renamed to `.gif`, a broken MP4, a picture with GPS data) and record
+    that each is refused or cleaned. The 13.045 test already showed a fake `.mov` is refused.
+- **Same work elsewhere:** product uploads and `/api/upload` still skip the cleaning (Quest 34).
+- **Done when:** every point above is checked or fixed and the known-bad-file test is written down here.
+- **13.047 (Salem HH): how 50 GB compares with the big sites.** The figures change often, and the guides that list them disagree, so check each
+  site's own help page before choosing ours. Roughly: **Instagram** pictures ~8 MB, videos up to ~512 MB–4 GB; **Facebook** pictures ~8–10 MB,
+  videos up to ~10 GB; **X** pictures ~5 MB, videos ~512 MB; **Imgur** still pictures 20 MB (one newer source says 50 MB), GIFs/videos 200 MB
+  (60–180 s); **Snapchat** videos ~1 GB in most guides (some features less). Our **50 GB per file is 5–100× the largest of these**, and above
+  anything a meme needs. Suggested for members: pictures 25 MB, videos 500 MB (more for user 3 if Salem wants). Sources: HubSpot, Wyzowl,
+  Heyorca, SocialPilot, Canva help pages; Imgur API notes; Snapchat guides (2026).
+- **13.047 (Salem JJ):** user 3's mixed JPG/PNG/GIF/MOV/MP4 uploads over 20 files all go through (43-file test passed in 13.046 and again in 13.047).
+
+### [ ] Quest 75: More alerts, and choose where they are sent (security; Salem, 2026-12-13)
+- **Why (Salem):** expand the 13.045 alerts "so we can create more alerts and where emails get sent too".
+- **Today (13.045/13.046):** every 5-minute check (pages, APIs, each database, the WordPress / pantry-api / MySQL ports, and the tables + columns
+  check) opens an alert after **two failures in a row**: a red dot on the TrafficButton, a line on Endpoints + uptime, and an email from WordPress
+  to the site's admin address (Settings → General). It closes with a second email when the check passes again. Code: `monitor-extras.ts`
+  (`noteCheckResult`), WordPress `uminion-traffic.php` (`uminion/v1/alert-mail`).
+- **Ideas for more alerts (each needs Salem's OK):** many failed log-ins in an hour (someone guessing passwords, with Quest 29); disk over 85 %;
+  memory over 90 %; the newest backup older than 2 days; the SSL certificate under 14 days (already a check, could email earlier); a burst of
+  server errors (5xx); WooCommerce failed payments; a sudden jump in UmiMatch or community reports; user 3's MemeBox queue stuck.
+- **Where they go:** a list of addresses kept in the Admin Hub (not in the code; email addresses are private data), each alert type choosing
+  its addresses; later a phone push (Quest 65) or a chat message. A "quiet hours" setting, and a limit so one problem cannot send hundreds of emails.
+- **Needs first:** WordPress must be able to send mail (Quest 73).
+- **Done when:** Salem has chosen the alerts and the addresses, they are settable in the Admin Hub, and each one was tested in the preview.
+
+### [ ] Quest 86: Walk through every volume and database: what each holds, how to protect it, speed and redundancy (security; Salem DD, 2026-12-14)
+- **Salem asked:** "go through all my volumes and databases; tell me which ones hold what; and give me ideas on how to secure them better or
+  what i can do for faster or redundancy or both and if i need to do kubernetes with my servers as docker containers and which volumes or
+  databases would be better merged together."
+- **Starting map (from the code and README sections 14–15; confirm on the VPS read-only):** MySQL volume (`uminiondb`: WordPress, WooCommerce
+  orders, the old radio's `audios` tables); WordPress's anonymous `/var/www/html` volume (Quest 41); the uHub data volume (`database.sqlite`
+  accounts and most data, `memebox.sqlite`, `usersAddedProfileAndCoverImages.sqlite`, `logs.sqlite`, `uploads/`, `originals/`, backups);
+  the pantry data volume (its own SQLite); `/root/private-includes` (PHP + media; never touched by Claude).
+- **Questions to answer:** who can read each (files, ports, users); encrypted backups off the server (Quest 20); which could merge (for example
+  `usersAddedProfileAndCoverImages.sqlite` into `database.sqlite`; the pantry DB stays apart because it is a separate service); faster disks or
+  WAL settings; whether Kubernetes is worth it. **First view: not for one VPS.** Docker Compose fits one server; Kubernetes helps once there are
+  several servers to fail over between, and adds a lot to run. A second VPS with copies (Litestream, MySQL replica) is the simpler step.
+- **Done when:** Salem has a written table (volume → contents → risk → recommendation) and has picked what to do.
 
 ### [ ] Quest 53: Move the databases into their own never-served folder in the volume (security; added 2026-12-12)
 - **What:** today the three uHub SQLite files sit in the same `DATA_DIRECTORY` folder as the picture folders. Move them into their own subfolder
@@ -600,6 +800,41 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
      `database.sqlite` has local changes, so the pull may need the same `git stash` steps as on 2026-12-12; step 1's backup makes that safe.
 - **Background:** Quest 21 (VPS findings: no accounts were ever in the public git history).
 - **Done when:** both files are untracked, the VPS deploy is healthy, and the backup copies exist.
+
+### [ ] Quest 28: Save signup email and phone (security, next to the database quests; 1-H; moved here by Salem 2026-12-13)
+[AuthModal.tsx](includes/uhub/src/features/auth/AuthModal.tsx) sends `email` and `phoneNumber`, but `/api/auth/signup` ignores them, so members who
+signed up gave them and they were never stored. Save them (new columns via `init-data.cjs`), validate them, and keep them private (never in any public
+API answer; Quest 52 checks). Also fix: AuthModal shows "An error occurred." because it reads `data.message` while the API returns `{ error }`.
+- **Note:** members who already signed up can't be fixed afterwards (the values were never kept); ask them to add email/phone in Settings later.
+- **Privacy policy (Quest 63):** add email and phone to "what members give us".
+- **13.047 correction:** a 13.046 comment in `init-data.cjs` said sign-up writes `users.phone_number`; it does not (comment fixed). Sign-up still keeps only username
+  and password; only deleting an account touches that column. **What the old code asked for:** the uHub sign-up window shows Email and Phone,
+  neither required; the old PHP sign-up on the front page asked for username, password and email (an email field, not marked required) and
+  stored the email. Salem wants at least one of email or phone required from now on (Quest 87).
+
+### [ ] Quest 87: Settings: change password, change or add phone and email (security; Salem II, 2026-12-14)
+- **Add to the uHub Settings:** change password (asks for the current one), add or change email, add or change phone. Each saved privately
+  (never in a public answer, Quest 52) and checked (format; later a confirm code by email/SMS once Quest 73 sends mail).
+- **Nudge:** members with no email and no phone see placeholder text in those boxes asking them to add one ("Add an email or phone so you can
+  get back in if you forget your password").
+- **Sign-up:** require at least one of email or phone (Salem); goes with Quest 28.
+- **Done when:** all three changes work for a throwaway account in the preview, the nudge shows only for members missing both, and a test
+  proves no other member can read them.
+
+### [ ] Quest 29: Login lockout and rate limits (security, with Quest 28; 1-T; Salem's rules added 2026-12-13)
+Neither login nor signup has any limit today. **Salem's rules:**
+1. **5 failed log-in attempts → blocked for 1 hour.**
+2. **10 failed attempts from the same internet address within 24 hours → that address is banned for 1 month.**
+3. The failed-attempt records **delete themselves** (they are only for counting) unless they led to a ban.
+4. Banned addresses are **kept and archived**, so attack patterns can be looked at over time (they can be packed weekly like UmiMatch's closed reports, 13.041).
+- **Salem decides when we start:** rule 1 per *username + address* (recommended: an attacker can't lock a real member out of their own account from
+  elsewhere) or per *account* (stricter, but anyone could lock any member out by typing wrong passwords on purpose).
+- **Building blocks already there:** `uhub-api/server/client-address.ts` (13.041) finds the visitor's real address behind nginx/Apache and returns
+  nothing when it can't (so a proxy's address is never banned). Check once in production that real addresses arrive before turning bans on.
+- Also limit signups per address (spam accounts), and do the same for the legacy PHP login (Quest 38).
+- **Privacy policy (Quest 63):** failed log-ins and banned addresses are stored (how long).
+- **Rechecked 2026-12-13 (13.044 big test):** still no limit on login or sign-up. The new Traffic pages show failed log-ins per day once this quest logs them.
+- **Done when:** the rules work in the preview (tested by script), a banned address gets a clear message, records clean themselves up, and the archive exists.
 
 ### [~] Quest 21: Stop committing `node_modules` (1-DD, 1-I)
 - **What:** about 42,000 `node_modules` files are tracked even though `.gitignore` excludes them. Any `npm ci` rewrites about 15,000 of them, mostly line endings, which happened on 2026-12-10. The tracked copies are also incomplete: locally, `includes/uhub` was missing `leaflet`, and `uhub-api` is missing `sanitize-html`.
@@ -655,11 +890,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Compose file in git vs the server (section 15):** the repo's [docker-compose.yml](docker-compose.yml) still holds placeholder values (`secret001`–`secret004`), while the server uses `${VARIABLE}` references with values in Docker Manager Environment plus a root-only `.env`. Commit the `${VARIABLE}` form (names only, never values), so the server has no uncommitted edits for the deploy script to stash and reapply. Also check that the server's `JWT_SECRET` isn't literally `secret004`; section 15 says the application signing secret hasn't been rotated yet.
 - **Webhooks note (1-F, 2-I):** as of 2026-12-10 there are no webhooks in the code. Million-Pixel's free-ticket behavior is in Quest 17.
 
-### [ ] Quest 28: Save signup email and phone (1-H)
-[AuthModal.tsx](includes/uhub/src/features/auth/AuthModal.tsx) sends `email` and `phoneNumber`, but `/api/auth/signup` ignores them. Save them, validate them, and keep them private. Also fix: AuthModal shows "An error occurred." because it reads `data.message` while the API returns `{ error }`.
-
-### [ ] Quest 29: Rate-limit login and signup (1-T)
-Neither login nor signup has any rate limit. Add per-IP and per-username limits.
+~~Quest 28 and Quest 29 were here.~~ Out of date (2026-12-13): moved up, right after Quest 60, next to the database quests (Salem).
 
 ### [ ] Quest 30: Make chat "anonymous" actually anonymous (1-U)
 In [chat.ts](uhub-api/server/chat.ts), when a logged-in user posts anonymously, the message is stored and shown as `Anonymous_<userId>`.
@@ -690,6 +921,8 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
 [front-page.php](wp-content/themes/astra-child/front-page.php) lines ~10–60 put `$_POST` values directly into SQL and compare plaintext passwords. Use prepared statements and `password_hash`, or retire this legacy login. Related: the `session_start()` note in Quest 11.
 
 ### [ ] Quest 63: Privacy policy: tell members what we store, in their browser and on our server (Salem, 2026-12-12; near the end of security)
+- **13.047:** add to "what we store": two ban switches on each account (`is_permabanned`, `is_banned_from_umimatch`) and, for a PermaBan,
+  the internet address it was given from (never the admin's own); the browser keeps nothing about bans.
 - **Why (Salem):** the site leaves things in visitors' browsers (cached pictures and more), so tell people plainly, enough to stay out of legal trouble,
   without describing how our creations are built. Claude is not a lawyer: have the final text checked by someone qualified.
 - **Facts collected from the code (2026-12-12), to put in plain words:**
@@ -710,6 +943,49 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
     reports and blocks are kept.
   - **Server logs:** the web servers record IP addresses and pages visited (how long: Quest 54).
   - **Payments (once Quest 16/17 are done):** handled by WooCommerce and the payment company; link their privacy policy.
+- **UmiMatch notes for the policy (Salem, 2026-12-13):**
+  - **We never track anyone's location.** Nothing on uminion.com asks the browser or phone for its location (checked 2026-12-13: no
+    `geolocation` anywhere in the code). In UmiMatch the member **chooses** a spot on the map themselves (where they want to meet people around);
+    we store only that city and the spot rounded to about 1.7 miles, and others see only the city and a rough distance.
+  - The member's last internet address while using UmiMatch is kept **only** so the admin's PermaBan button can ban it, and is removed when they
+    leave UmiMatch (13.041). Banned addresses are kept.
+  - Notifications: asked once when signing up (Yes/No), changeable in UmiMatch Settings; the browser asks its own permission too.
+  - Admin report actions are logged (`UmiMatchModerationLog`); closed reports and left/removed members' copies are packed weekly, not deleted.
+  - Nobody who never signed up appears in any UmiMatch record (13.041 removed old rows from just opening UmiMatch).
+- **Where the policy button goes (Salem asked which of the 10,000 buttons it is, checked 2026-12-13):** there is **no Privacy Policy button yet**.
+  The nearest are on button page 715: **Button 9999 = "Terms of Use & Service"** and Button 9998 = "About Us" (both open
+  `features/hub/SitePageModal.tsx`, text saved by admins). The legacy front page has a footer link **"Terms of Service & Privacy Policy"**
+  (`front-page.php`, currently `href="#"`) plus a long hover text that mentions a "Privacy Statement" (2/1/25). Suggestion: a third site page
+  `privacy` on a free page-715 button (for example 10005), linked from that footer link.
+- **Merge the old privacy text into Button 9999 (Salem, 2026-12-13):** the new Terms/Privacy text goes into **Button 9999** ("Terms of Use &
+  Service", `SitePageModal.tsx`); the old pieces are then **retired**:
+  - the footer link "Terms of Service & Privacy Policy" in [front-page.php](wp-content/themes/astra-child/front-page.php) (~line 3994, `href="#"`):
+    point it at Button 9999 (or remove it);
+  - its click tooltip (~line 11793, `showTooltip(... 'Privacy Statement' ...)`): a long "Terms of Service/Terms of Use -&- Privacy Statement for
+    Uminion.com" text (the 24th-of-the-month rallies, shared content becoming Uminion's property, the G.U.S. runs the site, how store profits are
+    split, dated 2/1/25). Read it whole, carry over what is still true into Button 9999's text (with the new privacy facts above), then delete
+    the tooltip text and its script.
+- **13.043 facts to add:** voice notes are kept privately (no public address), only the receiver can hear them and only after matching, and every
+  voice note is deleted 7 days after it was sent (a reported one is kept for the admin until the report is closed); which photo someone liked
+  (and their note) is stored with the like; drawings from Make Art Together are stored with the match and deleted on unmatch; the map's fog uses
+  only your own swipes (nothing new is stored).
+- **13.042 facts to add:** voice hellos are kept privately (no public address; only signed-up members who press the button can hear one) and are
+  deleted when the member removes it or leaves UmiMatch; the TrafficButton counts page hits and different visitors per day using a one-way daily
+  fingerprint kept 2 days (no addresses or cookies stored, see Quest 68); messages are checked against scam-warning words (only a warning flag is
+  stored); who flipped which photo is stored (the owner sees only a count); reactions and games are deleted when two people unmatch.
+- **13.046 facts to add:** the MemeBox counts how many times each post was viewed per day (a post on screen for 2 seconds, once per post per
+  browser tab per day; who viewed is never stored, kept 400 days) and which MemeBox buttons are pressed (counts only, like the other clicks).
+- **13.045 facts to add:** the date each member signed up is stored; the server counts how many different members used the uHub each day
+  (counts only, which member is not kept in the logs); the uHub sends one anonymous "opened the uHub" mark per tab per day; failed log-ins
+  and sign-ups are counted per day (no names or addresses); WordPress counts emails sent and failed; abandoned carts are counted from
+  WooCommerce's own cart sessions (counts only).
+- **13.044 facts to add:** the uHub sends anonymous usage numbers (which buttons are clicked, time on each window, page speed, and browser
+  errors) with a random code per browser tab; no account, address or cookie is attached, and nothing but errors is sent when the browser asks
+  not to be tracked (Do Not Track / Global Privacy Control). The server times every request (route, status, time, member or guest; never who
+  or the address). Raw records delete after 7 days, errors after 90 days, daily totals after 400 days; monthly totals are kept. Friends' direct
+  messages are stored and readable only by the two friends (and the top admin when one of them reports it); reports keep a copy of what was
+  reported; a talking ban is stored until lifted.
+- **Also add (13.041 and Quests 28/29):** email and phone once Quest 28 saves them; failed log-ins and banned addresses (Quest 29).
 - **Salem decides (approve / disapprove each):**
   1. How long deleted-account copies are kept (today: forever).
   2. Move the outside pictures (GitHub, cdnjs, Wikimedia, 1000logos) onto our own server, so visitors' browsers stop contacting those sites.
@@ -736,6 +1012,8 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 
 ### [ ] Quest 20: Automatic backups and a database redundancy plan (1-CC)
 - **What:** nothing backs up the databases automatically. Salem's priority: never lose data, **especially when users buy items**.
+- **13.045:** Traffic → Databases now shows how old the newest backup is (files in `DATA_DIRECTORY/backups`, plus any folders listed in
+  `UMINION_BACKUP_DIRS`, plus "I made a backup today" marks). When this quest adds automatic backups, write them where that card looks.
 - **Plan:**
   - Before each deploy, take consistent SQLite backups (the SQLite backup API, not a file copy) of all three uHub databases, the pantry database and the upload folders.
   - Add daily scheduled backups with a retention policy.
@@ -746,6 +1024,19 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
   - Take a backup before any cache change or theme update (Kodee's advice).
   - **Template (section 15):** the recovery backup set already covers what's needed: MySQL dump, MySQL volume, WordPress volume, uHub data volume, Pantry data volume, `/root/private-includes`, Compose files and inventory, plus SHA256 checksums. Automate that set on a schedule and keep copies off the server. Today the only copies are the external WinSCP downloads.
 - **Moved to Optional Extras by Salem (2026-12-12), first of the top three).**
+- **Reminder from Salem (2026-12-13):** when we do backups, consider doing them **with Docker**: a backup container (or several) that connects to
+  the data volumes through Docker and saves copies quickly and redundantly. Salem enjoys the VPS's Docker manager and wants Docker and Docker images
+  wherever they help. **Every new Docker image needs Salem's approval first.**
+
+### [ ] Quest 76: Allow more than 10 pictures per MemeBox post for everyone (optional; Salem, 2026-12-13; do it next to the database quests)
+- **Why (Salem):** "maybe increase 10images per post for ppl in memebox to something more ... we will tackle it on around any database optional
+  quests together so we can store em properly."
+- **Today:** members 10 per post (`MAX_MEME_FILES` in `uhub-api/server/meme-upload.ts`, `MAX_UPLOAD_IMAGES` in `TheMemeBoxImplementation001.jsx`);
+  user 3 has no limit, and above 20 files user 3's upload is split into "." posts of 20, 5 minutes apart (13.046).
+- **Think about first:** disk space (Traffic → Databases + Growth show the uploads folder), the 50 GB per-file limit (Quest 74), backups of the
+  uploads folder (Quest 20), and how the MemeBox shows many pictures in one post (the zoom view pages through them; the feed loads only the
+  first). A higher limit for trusted members only is also possible (like user 3).
+- **Done when:** Salem has picked the new number (and for whom), it is set in both places, and a post with that many files was tested.
 
 ### [ ] Quest 41: Give production WordPress a named volume (section 15)
 - **What:** production WordPress keeps `/var/www/html` (WordPress core, the WooCommerce plugin, the Astra parent theme, `wp-content/uploads`) in an **anonymous** Docker volume. `docker compose up -d` keeps it, but `docker compose down` followed by `up` starts WordPress on a new empty volume. See README 13.000 warning #3. That may be how WooCommerce and Astra files went missing before the recovery, though that isn't confirmed.
@@ -770,6 +1061,22 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **What:** [deploy.yml](.github/workflows/deploy.yml) ships whatever `dist/` was committed. The history shows "previous commit didn't have updated bundle".
 - **Plan:** in the `validate` job, run `npm ci` and `npm run build` for `includes/uhub` and `includes/pantry-finder`, then fail if `git diff --exit-code -- '*/dist'` finds differences. Run the full `uhub-api` test suite there too.
 - **Moved to Optional Extras by Salem (2026-12-12):** "our code is working fine now with the bundles and i dont want this to mess it up."
+
+### [ ] Quest 85: Move the old PHP into the React/Express app (optional, top 10; Salem, 2026-12-14)
+- **Doable:** the 24 radio PHP files and the legacy PHP login in `front-page.php` are plain "read the form, talk to MySQL, answer" scripts; each
+  becomes an Express route in uhub-api, and the page parts become React. WordPress itself (and WooCommerce) stays PHP; only our own PHP moves.
+- **Also removes:** `require_once('/app/includes/db.Conn.Ver01.php')` at the top of `front-page.php`, which stops the whole page from loading
+  when that private file is missing or MySQL refuses it (it has broken loading before), and the hand-written SQL in the old login (Quest 38).
+- **Order:** the radio files go with Quests 79–82; the login and the rest after that. Until then: make that `require_once` fail softly.
+
+### [ ] Quest 83: Auto-DJ (optional; Salem, 2026-12-14: "if nothing is scheduled nothing plays", revisit later)
+- **Today's rule stays:** nothing scheduled → silence. Later idea: when nothing is scheduled, play from the archive (most upvoted, or the
+  member's favorite broadcasters), clearly marked "replay".
+
+### [ ] Quest 84: Convert uploaded audio and even out the volume (optional; Salem, 2026-12-14)
+- > Salem: "i dont want to do this cause we dont know what our users are gonna upload…"
+- **Idea only:** turn every upload into one format (for example AAC/M4A) and level the loudness so no episode is much louder than the next.
+  ffmpeg is already in uhub-api. Not planned; revisit if members complain about volume jumps or a format that won't play.
 
 ### [ ] Quest 54: One place for all logs, kept 7 days, turned into analytics (~~before security~~ out of date: moved to Optional Extras, top 10; added 2026-12-12)
 - **What (Salem):** gather the logs of everything (uhub-api, pantry-api, WordPress/Apache, nginx, deploys) into one area we can look at, and turn them into
@@ -810,6 +1117,8 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Moved into the top 10 of Optional Extras by Salem (2026-12-12, README 13.038).**
 
 ### [ ] Quest 56: Decide whether to replace `sanitize-html`, `sharp` and `ffmpeg-static` (consistent developer and production setup)
+- **13.047:** both `sharp` and `sanitize-html` install and work on this Windows computer with a plain `npm ci`; the gap was a stale local
+  install, not the packages. Nothing needs replacing for that reason.
 - **Why:** these three packages behave differently on a developer's Windows computer than on the VPS. `sharp` and `ffmpeg-static` download a
   different program for each operating system, and `sanitize-html` is missing from the local `uhub-api/node_modules`. So some tests
   (`startup-api`, `user-photos`, `testing01-migration`) only pass inside the Docker container (13.024).
@@ -824,13 +1133,30 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Done when:** a short comparison with a recommendation is written in the README (section 16 or later, for contributors), and Salem has chosen one.
 
 ### [ ] Quest 61: Run the four locally failing tests the production way, once (added 2026-12-12)
+- **13.047:** after `npm ci` in `uhub-api` on this computer all four now pass here too (full folder: 101 pass, 5 skipped, 0 fail). What is left
+  is one run in the production image, to record it; then this quest can be ticked.
 - **Why (Salem: "so we dont have to keep bringing it up"):** on a Windows PC four `uhub-api` tests fail for reasons that are not the code:
-  `startup-api` (`sanitize-html` not installed locally), `user-photos` (ffmpeg), `testing01-migration` (`sharp`), and `meme-database` (Windows locks
-  a temporary database file while the test deletes its folder). The rest pass, and these four passed inside the Docker image earlier (13.024).
+  `startup-api` (`sanitize-html` not installed locally), `user-photos` (ffmpeg), `testing01-migration` (`sharp`), and `meme-database` ~~(Windows locks
+  a temporary database file while the test deletes its folder)~~ (out of date, 13.046: it stops at the missing local `sharp`; the lock message
+  only came from the clean-up after that stop, Quest 77). The rest pass, and these four passed inside the Docker image earlier (13.024).
 - **Do:** run the whole test folder inside the same image production uses (the container method in 13.024: a throwaway `node_modules` volume, never
   touching live data), record the result here, and if any test fails there, open a fix.
 - **Pairs with:** Quests 56 and 57 (same setup for every developer).
 - **Done when:** a full run in the production image is recorded here, and the local-only failures are written down as known so they stop coming up.
+
+### [ ] Quest 64: Find hand-written styles nothing uses (Salem, 2026-12-13)
+- **Why:** `uhub.css` is generated by Tailwind at every build, so it never keeps unused styles (README 13.040). The **hand-written** CSS was never checked:
+  the big `<style>` blocks in `front-page.php`, `style.css`, `includes/uhub/src/index.css` and any CSS files of the pantry finder.
+- **Do:** list every hand-written selector that no page, PHP file or script seems to use, and put this comment next to each one (do not delete):
+  `/* this might not be getting used; please double check */`. Some classes are added by JavaScript or WordPress at run time, so a search alone
+  can't prove a style is unused; that's why it's a comment, not a deletion.
+- **Done when:** the comments are in, the page looks the same in the preview, and Salem decides later what to remove.
+
+### [ ] Quest 65: UmiMatch notifications when the browser is closed (Web Push) (added 2026-12-13)
+- **Today (13.041):** notifications show while uminion.com is open in a tab (a browser notification if allowed, otherwise a note on the page).
+- **To reach a closed browser or a phone in a pocket:** a service worker on uminion.com, a Web Push server key pair kept in the VPS env (never in git),
+  the `web-push` package in uhub-api, and a table of members' push subscriptions. Salem approves the new package and the key setup first.
+- **Done when:** a member who said Yes gets the notification with the site closed, and can turn it off in UmiMatch Settings.
 
 ### Efficiency Upgrades
 
@@ -888,6 +1214,129 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
   PNGs (1.1 MB each). Nothing loads them today; shrink them before anything starts using them. Product photos: measure after Quest 47.
 - **Favicons done (13.030):** the five icon files (each the same 1.1 MB file, a 1600×1700 picture) are now real icons at their sizes: 3 KB to 77 KB.
 - **Moved to the very end of Optional Extras by Salem (2026-12-12, README 13.038):** an optimization quest for after the birthday.
+
+### [ ] Quest 66: Check UmiMatch PermaBan saves the real address in production ~~, then switch it back on~~ (Salem, 2026-12-13)
+- **13.047 (Salem BB):** bans are now two 0/1 switches on each member in `database.sqlite` → `users`: `is_permabanned` (whole site: the uHub will
+  not open, a black-and-orange notice says "You've been PermaBanned. Please Contact an Admin if you think this is Wrong or a Mistake.") and
+  `is_banned_from_umimatch` (the uHub works; the UmiMatch button shows "You've been Banned from UmiMatch. …"). Flip either by hand in
+  uhub-sqlite-web (127.0.0.1:8092 through the SSH tunnel) → `users` → set 0 or 1; it takes effect within 30 seconds. Reports → Lift ban sets both
+  back to match what is left. User 1 is never banned, even with a switch set to 1 by mistake.
+- **13.046 (Salem: "if i accidentally permabanned my own IP or account; how would i unpermaban myself?"):** the admin account (user 1) can
+  never be banned and is never checked against bans, so Reports → Lift ban always stays reachable. New: PermaBan never saves the admin's own
+  current address (a shared home connection); it bans the account only and says so. Other accounts on a banned address: UmiMatch → Reports →
+  PermaBanned → Lift ban. Last resort on the VPS: delete the row from `UmiMatchBans` (uhub-sqlite-web, 127.0.0.1:8092 through an SSH tunnel).
+- **13.045 (Salem: "If it works it goes into prod. If it dont it stays disabled."):** it worked in the 13.044 tests, so PermaBan **stays ON**
+  for production. The production address check below is still to do after the push.
+- **13.044 (Salem: "this time; turn on permaban"):** PermaBan is **ON** again in the code (`PERMABAN_ENABLED = true`, button enabled) and was
+  tested in the preview, including the address part (with a made-up public address, since the preview only sees private ones). A new
+  **Lift ban** button undoes it. What is left of this quest is the production check below: if production only sees the proxy's address,
+  PermaBan still bans the account but saves no address (it never bans a shared private address).
+- **Why:** PermaBan bans an account AND the internet address it last used UmiMatch from. The local preview only ever sees private network
+  addresses (Docker's), and the code refuses to save those (13.041, `uhub-api/server/client-address.ts`), so it could not be checked there.
+  If production also only saw the proxy's address, a PermaBan would save nothing (or, before 13.041's fix, could have banned everyone).
+- ~~**Today (13.042):** the PermaBan button is kept but greyed out with a note; the server refuses it too (`PERMABAN_ENABLED = false` in
+  `uhub-api/server/umimatch-rules.ts`, scamMessagesButton included). removeUser (account-only ban) works.~~ (out of date: switched on in 13.044)
+- **Do:** after the push, sign in to UmiMatch on production from a phone on mobile data, then (read-only) check that `UmiMatchProfiles.last_ip`
+  for that test account holds a public address (look at it, don't paste it anywhere). If yes: set `PERMABAN_ENABLED = true`, remove
+  `disabled: true` from the PermaBan entry in `UmiMatchView.tsx`, rebuild both, test once on a throwaway account. If no: fix nginx/Apache so the
+  real address is passed on (`X-Forwarded-For`), then repeat.
+- **Done when:** a test PermaBan in production stores a public address and blocks that address from UmiMatch.
+
+### [ ] Quest 67: More games for UmiMatch matches (Salem, 2026-12-13)
+- **Today:** ~~tic-tac-toe only (13.042)~~ — out of date: **13.043 added Make Art Together** (idea 15's cousin: quick doodles, one shared page
+  for 10 minutes, once per match; `UmiMatchArt.tsx`). **Salem (13.043): the game is always picked at random — nobody chooses** (so no "pick the
+  game" button, ever). Code: `includes/uhub/src/features/umimatch/UmiMatchGames.tsx`; rules in `umimatch-rules.ts` (`GAME_KINDS`, `pickGame`). Every game must: be playable by two people who just met, in turns or short rounds, inside the chat;
+  be decided by the server (no cheating from the page); disappear on unmatch; count towards the 90 seconds of play for game matches.
+- **20 ideas that are easy to build this way** (turn-based ones are easiest; the realtime ones need the server to run a clock):
+  1. Connect Four. 2. Dots and Boxes. 3. Mini Battleship (6×6). 4. Rock-Paper-Scissors, best of 5 (both choose secretly, then reveal).
+  5. Hangman (one picks a word, the other guesses). 6. Word chain (next word starts with the last letter, 15-second turns). 7. Memory pairs
+  (one shared board, take turns flipping two cards). 8. Snake duel (two snakes on one board; realtime). 9. Pong (realtime). 10. Reversi.
+  11. Checkers. 12. Five in a row (Gomoku, 15×15). 13. Mancala. 14. Nim (take 1–3 sticks; whoever takes the last loses). 15. Doodle guess
+  (one draws, the other picks the answer from 4 words). 16. Higher or Lower (cards). 17. Twenty questions (yes/no buttons). 18. Code breaker
+  (Mastermind with colors). 19. Co-op Sudoku (fill one puzzle together, race the clock as a team). 20. Reaction duel (first to tap when it
+  turns green, best of 5).
+- **Salem picks** which to build, in what order.
+
+### [ ] Quest 68: Grow the TrafficButton (Salem, 2026-12-13: "once that's up and going we can upgrade it over time")
+- **Today (13.042 round 2):** the **Traffic** button in the uHub's top-left quadrant (old "Admin Coming Soon" slot, high-high-high admins;
+  ~~WordPress admin bar → Dashboard → Uminion Traffic~~ out of date, Salem: "Not in wordpress") opens a window with page hits and different
+  visitors for the past day, week, 30, 90, 180 days and year, plus the last 30 days per day. Code: `wp-content/themes/astra-child/inc/uminion-traffic.php`
+  (counting + `/?rest_route=/uminion/v1/traffic`, which checks the uHub login with uhub-api) and `includes/uhub/src/features/hub/TrafficModal.tsx`.
+  Only counts are stored; visitors are told apart for one day by a one-way fingerprint deleted after 2 days.
+- **Ideas (each needs Salem's OK; some change what we store, so update the privacy policy, Quest 63):** which pages get the most hits; where
+  visitors came from (the referring site, e.g. Facebook); busiest hours of the day; how many opened the uHub, UmiMatch, the stores; phone vs
+  computer split per period; compare with the period before ("up 12%"); download as a spreadsheet (CSV); a live "visitors right now" count;
+  ~~showing it inside the uHub for user 1 as well~~ (done in 13.042 round 2).
+- **13.044 (Salem asked for health pages):** the window now has **9 pages with Previous/Next page** (and Go to page): 1 Visitors (as before),
+  2 Endpoints + uptime (every API route with status, checks every 5 min, a tester), 3 Errors + logs (why, where, 90 days), 4 Speed, 5 Clicks +
+  time on page, 6 Databases (sizes, free space, queries, slow queries, MySQL), 7 Servers (CPU, memory, disk, load), 8 Connections, 9 Growth +
+  capacity (month-by-month graphs that keep growing after raw logs delete, rough user limits, what to upgrade next). Every page ends with
+  "What to look for". Logs live in their own database `logs.sqlite` (raw 7 days, errors 90 days, daily totals 400 days, monthly totals for good).
+  README 13.044.
+- ~~**Next ideas for these pages (each needs Salem's OK):** failed log-ins and sign-ups per day (with Quest 29); how fresh the last backup is;
+  WooCommerce orders, failed payments and abandoned carts (Part 2); the sign-up funnel (visited → opened uHub → signed up → came back); how many
+  come back after 1/7/30 days; email delivery; per-container Docker numbers; an alert (email or push, Quest 65) when a check fails twice in a row.~~
+  (out of date: all built in 13.045, below)
+- **13.045 (Salem: "lets go ahead and also implement these"):** now **11 pages**. New page 10 **Members + sign-ups** (failed and refused log-ins
+  and sign-ups per day, the funnel WordPress visitors → opened the uHub → signed up → came back, and how many come back after 1, 7 and 30 days);
+  new page 11 **Store + email** (WooCommerce orders per day/month by status, failed payments, carts left more than an hour, emails sent/failed).
+  Endpoints page: **alerts** (a check that fails twice in a row opens an alert, emails the WordPress admin address and puts a red dot on the
+  TrafficButton; a later pass closes it with a second email). Databases page: **how old the newest backup is** (+ an "I made a backup today" mark).
+  Servers page: **each container** (uhub-api, pantry-api, WordPress, MySQL via WordPress). README 13.045.
+- **13.046 (Salem):** pages 12 **UmiMatch** (joining, swipes, matches, messages, games, safety, clicks; 24 hours to 1 year), 13 **MemeBox**
+  (votes, favorites, comments, button clicks, views per post, user 3's queue; 24 hours to 1 year) and 14 **Databases + ports** (each database
+  up/down, every table + column the code needs, every port and where to change it). Ports also on the Servers page. README 13.046.
+- **Still open:** emails only arrive once WordPress can send mail (Quest 73) (it needs an SMTP mail service set up; the preview cannot send at all); push
+  alerts wait for Quest 65; the funnel's "visited" step uses WordPress's own visitor count, so it is approximate.
+
+### [ ] Quest 69: Finger, mouse and tablet check of the whole site (Salem, 2026-12-13)
+- **Why (Salem):** everything must work with a finger and with a mouse, without a touch being read as a mouse click (or the other way) by accident.
+- **Known (13.042):** UmiMatch uses pointer events (one code path for finger, mouse and pen) and was checked at phone and desktop sizes. Not yet
+  checked: places that listen for touch AND mouse separately, which can fire twice on some phones: the centre-view dividers in
+  `features/hub/BroadcastView.tsx` and the hub file `MainUhubFeatureV001ForMyProfileModal.tsx`, and the MemeBox (`TheMemeBoxImplementation001.jsx`).
+  The legacy front page has no touch listeners.
+- **Do:** switch those to pointer events; check tap targets are at least ~44 px; check nothing only works on hover; then click through the site on a
+  real phone, a tablet and a desktop (and with a mouse on a touch laptop).
+- **Done when:** the list of checked screens is written here with any fixes.
+
+### [ ] Quest 72: Tidy the z-index numbers (which layer sits on top) (optional; Salem, 2026-12-13)
+- **Why (Salem):** keep everything layered correctly, but with smaller numbers, so it stays manageable as the site grows.
+- **Today (13.045):** dialogs and popovers use the browser's top number `2147483647` (8 places; popovers raised in 13.044 so they show over
+  dialogs), and about 22 places use `z-[100000]` to `z-[100010]` (the profile modal is `z-[100010]`); the legacy front page and WordPress/Astra
+  have their own numbers too.
+- **Do:** list every z-index (uHub `src/`, `front-page.php`, the MemeBox, the pantry finder); write one small ladder (for example page 0, sticky
+  bars 10, hub 100, windows 200, dialogs 300, popovers/menus 400, toasts 500, the top-most 900) as named CSS variables or Tailwind theme values;
+  move everything onto it; then click through every window, menu, popover, toast and the MemeBox over the hub to check nothing is now hidden.
+- **Careful:** the uHub sits inside the WordPress page, so its windows must still beat Astra's header and any WooCommerce pop-ups.
+- **Done when:** every z-index uses a named step from the ladder and the click-through list is written here.
+
+### ~~Quest 73: Let WordPress send email~~ (out of date, 13.047: moved to Part 2 as "WooCommerce email", after Quest 16, by Salem)
+
+### [ ] Quest 77: `sharp`: what it does, where we use it, and why it keeps "failing" (optional; Salem, 2026-12-13: "Do i need it?")
+- **Short answer: yes, production needs it.** `sharp` is the picture tool inside uhub-api. It is installed in the uhub-api Docker image
+  (`npm ci` in `uhub-api/Dockerfile`), so it works on the VPS and in the preview. It is only **missing on this Windows computer's local
+  `uhub-api/node_modules`**, which is why a few tests stop when they are run outside Docker. Nothing on the live site fails because of it.
+- **Where it is used and what for:**
+  - `uhub-api/server/media-sanitizer.ts`: checks every MemeBox picture (and comment picture) really is the picture type it claims, turns it the
+    right way up, and rewrites it without hidden data (security, Quest 74).
+  - `uhub-api/server/picture-assets.ts`: makes the small WebP copies the MemeBox and stores show on screen (the reason the MemeBox doesn't lag;
+    the original opens on click).
+  - `uhub-api/server/user-photos.ts`: profile/cover photo thumbnails (320 px).
+  - `uhub-api/server/umimatch.ts`: checks UmiMatch photos are real pictures, and makes the admin's reaction emojis (96 px WebP).
+  - `scripts/make-web-pictures.cjs` and `scripts/make-original-pictures.cjs`: one-off tools that made the site pictures' WebP copies (Quest 44/50).
+- **Where it "fails" (local only, never production):**
+  - `uhub-api/tests/meme-database.test.mjs`: the comment-picture test stops at `import('sharp')` (13.045 and 13.046: 5 of 6 pass; the earlier
+    "Windows file lock" message was this same stop, hiding behind the clean-up).
+  - `uhub-api/tests/testing01-migration.test.mjs` and `tests/user-photos.test.mjs`: they import `sharp` at the top, so they cannot start.
+  - Earlier sessions also hit it when making test pictures with `sharp` inside the container from a temporary folder (13.045; used ffmpeg instead).
+- **Why it is missing locally:** `sharp` downloads a ready-made program for each operating system when it is installed; the local
+  `uhub-api/node_modules` was installed without it (the same kind of gap as `sanitize-html`, Quest 56).
+- **Options:** run `npm ci` in `uhub-api` on this computer (installs the Windows version; nothing changes for production), or run the tests in
+  the production image (Quest 61), or both. Replacing `sharp` is not recommended: it is the fastest, most used picture tool for Node.
+- **Pairs with:** Quests 56, 57 and 61.
+- **Done when:** the three tests above pass on this computer (or are run in Docker by habit), so `sharp` stops coming up.
+- **13.047 (Salem GG):** `npm ci` run in `uhub-api` on this computer (lock file unchanged; `node_modules` is not tracked). `sharp` 0.34.5 and
+  `sanitize-html` now load, and the whole test folder passes here: 106 tests, 101 pass, 5 skipped, 0 fail. Done when Salem agrees.
 
 ## Part 6: The very last quest (after security)
 

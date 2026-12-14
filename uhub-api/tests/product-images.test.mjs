@@ -219,7 +219,7 @@ test.skip('product thumbnails clear old URLs, show loading/failure and retry wit
 
 test('all store row/detail and cart controls retain handlers with explicit scoped colors', async () => {
   // Quest 25 (2026-12-12): the stores window moved to QuadrantsModal.tsx, so the hub checks read both files.
-  const main = await readFile(new URL('features/profile/MainUhubFeatureV001ForMyProfileModal.tsx', root), 'utf8')
+  const main = await (await import('./hub-source.mjs')).hubSource() // 13.041: the hub is split over several files
     + await readFile(new URL('features/profile/QuadrantsModal.tsx', root), 'utf8');
   assert.ok(!main.includes('setProductImageQueueActive'));
   const css = await readFile(new URL('index.css', root), 'utf8');

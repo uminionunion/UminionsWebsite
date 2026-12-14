@@ -24,7 +24,10 @@ async function loadDatabaseModule() {
   const module = new vm.SourceTextModule(compiled, { context });
   await module.link(async specifier => {
     // Lag tracker (13.008): preview-only query logging; the tests run without it.
-    const values = specifier === './lag-trace.js' ? { kyselyLogOption: (_database, previous) => previous } : await import(specifier);
+    // Site health (13.044): the query timer is left out too; it only wraps the log option.
+    const values = specifier === './lag-trace.js' ? { kyselyLogOption: (_database, previous) => previous }
+      : specifier === './monitor-db.js' ? { monitorQueryLog: (_database, previous) => previous }
+      : await import(specifier);
     return new vm.SyntheticModule(Object.keys(values), function () {
       for (const [name, value] of Object.entries(values)) this.setExport(name, value);
     }, { context });
@@ -49,7 +52,7 @@ async function loadMemeRouter(memeDb, fileSystem) {
     };
     else if (specifier === './meme-upload.js') values = {
       parseMemeUpload: (_req, _res, next) => next(), storeMemeUpload() {},
-      MAX_MEME_FILES: 10, MAX_MEME_FILE_SIZE: 50 * 1024 ** 3, MEME_EXTENSIONS: new Set(['.png']),
+      MAX_MEME_FILES: 10, UNLIMITED_MEME_USER_ID: 3, memeFileLimit: (userId) => (userId === 3 ? Infinity : 10), MAX_MEME_FILE_SIZE: 50 * 1024 ** 3, MEME_EXTENSIONS: new Set(['.png']),
     };
     else if (specifier === './media-sanitizer.js') {
       const sanitizerSource = await readFile(path.join(api, 'server', 'media-sanitizer.ts'), 'utf8');

@@ -57,6 +57,12 @@ services:
       # Quest 39: preview-only lag tracker (never set in docker-compose.yml).
       UMINION_LAGTRACE: "1"
       LAGTRACE_FILE: /app/lag-trace/lag-trace.jsonl
+      # 13.044 site health: the preview must not check the real uminion.com every 5 minutes (production checks it by default).
+      UMINION_PUBLIC_SITE_URL: "off"
+      # 13.046 database + port health: the preview's MySQL is preview-db (production's default is uminionmysql:3306),
+      # and the Traffic window lists the preview's ports instead of production's.
+      UMINION_MYSQL_INTERNAL: "preview-db:3306"
+      UMINION_SITE_COPY: "preview"
     volumes:
       - preview_uhub_data:/app/data
       # Lag log lands on the developer's PC: local-preview/lag-trace-logs/lag-trace.jsonl

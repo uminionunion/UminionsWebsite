@@ -7,6 +7,7 @@ import fs from 'fs';
 import { initializeMemeDatabase } from './meme-db.js';
 import { initializeUnionNewsArchive, addUnionNewsImage } from './union-news-archive.js';
 import { kyselyLogOption } from './lag-trace.js';
+import { monitorQueryLog } from './monitor-db.js';
 
 const dataDir = process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data');
 if (!fs.existsSync(dataDir)) {
@@ -32,5 +33,6 @@ export const db = new Kysely<DB>({
   }),
   // Quest 6 (2026-12-12): log only errors, not every query (printing each query slowed the API).
   // The preview-only lag tracker (Quest 39) still records slow queries.
-  log: kyselyLogOption('database', ['error']),
+  // 13.044: every query is also timed for the site-health Databases page (monitor-db.ts); errors are still printed.
+  log: monitorQueryLog('database', kyselyLogOption('database', ['error'])),
 });

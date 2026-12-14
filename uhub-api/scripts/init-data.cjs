@@ -513,6 +513,233 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_umimatch_messages_unread ON UmiMatchMessages(receiver_id, read_at);
   CREATE INDEX IF NOT EXISTS idx_umimatch_blocks_blocked ON UmiMatchBlocks(blocked_user_id);
 `);
+// 13.041 (2026-12-13, Salem): notifications (asked only when signing up), undo of the previous swipe only, the member's last
+// address (only for the PermaBan button), report actions for user 1, bans, and weekly packing (gzip) of closed records.
+for (const [column, type] of [['notify_opt_in', 'INTEGER NOT NULL DEFAULT 0'], ['notify_asked_at', 'TEXT'],
+  ['last_swipe_id', 'INTEGER'], ['last_ip', 'TEXT']]) {
+  if (!db.prepare('PRAGMA table_info(UmiMatchProfiles)').all().some((c) => c.name === column)) db.exec(`ALTER TABLE UmiMatchProfiles ADD COLUMN ${column} ${type}`);
+}
+for (const [table, column, type] of [['UmiMatchReports', 'status', "TEXT NOT NULL DEFAULT 'open'"], ['UmiMatchReports', 'action_at', 'TEXT'],
+  ['UmiMatchReports', 'packed', 'BLOB'], ['UmiMatchReports', 'packed_at', 'TEXT'],
+  ['DeletedUmiMatchAccounts', 'packed', 'BLOB'], ['DeletedUmiMatchAccounts', 'packed_at', 'TEXT']]) {
+  if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+}
+db.exec(`
+  CREATE TABLE IF NOT EXISTS UmiMatchBans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    ip TEXT,
+    kind TEXT NOT NULL,
+    report_id INTEGER,
+    banned_by INTEGER NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE IF NOT EXISTS UmiMatchModerationLog (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    report_id INTEGER,
+    admin_id INTEGER NOT NULL,
+    action TEXT NOT NULL,
+    target_user_id INTEGER,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX IF NOT EXISTS idx_umimatch_bans_user ON UmiMatchBans(user_id);
+  CREATE INDEX IF NOT EXISTS idx_umimatch_bans_ip ON UmiMatchBans(ip);
+`);
+// 13.042 (2026-12-13, Salem; README section 17): answer prompts + liking one answer with a note, a 10-second voice hello, photo
+// backs (a prompt behind each photo that only matches can flip to), 3 interests, intention + intention filter, draw-your-own search
+// area, hide my town / hide my marker, on-screen arrow keys on phones, games (swipe down = game invite; tic-tac-toe), reactions,
+// and the scam-message shield (warning words the UmiMatch admin can add to).
+for (const [column, type] of [['prompts', 'TEXT'], ['voice_file', 'TEXT'], ['voice_at', 'TEXT'], ['photo_backs', 'TEXT'],
+  ['interest_tags', 'TEXT'], ['intention', 'TEXT'], ['intention_filter', 'TEXT'], ['search_mode', "TEXT NOT NULL DEFAULT 'radius'"],
+  ['search_shape', 'TEXT'], ['region', 'TEXT'], ['hide_town', 'INTEGER NOT NULL DEFAULT 0'], ['hide_marker', 'INTEGER NOT NULL DEFAULT 0'],
+  ['onscreen_keys', 'INTEGER NOT NULL DEFAULT 0'],
+  ['undiscoverable', 'INTEGER NOT NULL DEFAULT 0']]) { // 13.050 (Salem): Undiscoverable, default off for everyone
+  if (!db.prepare('PRAGMA table_info(UmiMatchProfiles)').all().some((c) => c.name === column)) db.exec(`ALTER TABLE UmiMatchProfiles ADD COLUMN ${column} ${type}`);
+}
+for (const [table, column, type] of [['UmiMatchSwipes', 'note', 'TEXT'], ['UmiMatchSwipes', 'prompt_index', 'INTEGER'],
+  ['UmiMatchMessages', 'scam_warning', 'INTEGER NOT NULL DEFAULT 0']]) {
+  if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+}
+const scamWordsIsNew = !db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'UmiMatchScamWords'").get();
+db.exec(`
+  CREATE TABLE IF NOT EXISTS UmiMatchPhotoFlips (
+    owner_id INTEGER NOT NULL,
+    viewer_id INTEGER NOT NULL,
+    photo_slot TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (owner_id, viewer_id, photo_slot)
+  );
+  CREATE TABLE IF NOT EXISTS UmiMatchReactions (
+    message_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    emoji TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (message_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS UmiMatchScamWords (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    word TEXT NOT NULL UNIQUE,
+    added_by INTEGER,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE IF NOT EXISTS UmiMatchPairs (
+    user_low INTEGER NOT NULL,
+    user_high INTEGER NOT NULL,
+    game_match INTEGER NOT NULL DEFAULT 0,
+    play_seconds INTEGER NOT NULL DEFAULT 0,
+    last_move_at TEXT,
+    chat_unlocked_at TEXT,
+    PRIMARY KEY (user_low, user_high)
+  );
+  CREATE TABLE IF NOT EXISTS UmiMatchGames (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_low INTEGER NOT NULL,
+    user_high INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    state TEXT NOT NULL,
+    turn_user_id INTEGER,
+    status TEXT NOT NULL DEFAULT 'playing',
+    winner_id INTEGER,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE IF NOT EXISTS UmiMatchSupahUses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    target_user_id INTEGER NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX IF NOT EXISTS idx_umimatch_supah_uses ON UmiMatchSupahUses(user_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_umimatch_games_pair ON UmiMatchGames(user_low, user_high, id);
+  CREATE INDEX IF NOT EXISTS idx_umimatch_flips_owner ON UmiMatchPhotoFlips(owner_id, photo_slot);
+`);
+// The starting scam-warning words go in only when the table is first made, so words the admin removes stay removed.
+if (scamWordsIsNew) {
+  const { DEFAULT_SCAM_WORDS } = require('./umimatch-scam-words.cjs');
+  const insert = db.prepare('INSERT OR IGNORE INTO UmiMatchScamWords (word) VALUES (?)');
+  db.transaction(() => { for (const word of DEFAULT_SCAM_WORDS) insert.run(word); })();
+}
+// 13.043 (2026-12-13, Salem; README section 17): liking one photo (with a note), voice notes (one a day; sending one = a like;
+// heard only after the other person likes back; kept at most 7 days), Make Art Together (once per match: art_done), and reaction
+// emojis the UmiMatch admin uploads.
+for (const [table, column, type] of [['UmiMatchSwipes', 'photo_index', 'INTEGER'], ['UmiMatchPairs', 'art_done', 'INTEGER NOT NULL DEFAULT 0']]) {
+  if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+}
+db.exec(`
+  CREATE TABLE IF NOT EXISTS UmiMatchVoiceNotes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sender_id INTEGER NOT NULL,
+    receiver_id INTEGER NOT NULL,
+    file TEXT,
+    status TEXT NOT NULL DEFAULT 'new',
+    heard_at TEXT,
+    report_id INTEGER,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX IF NOT EXISTS idx_umimatch_voice_notes_sender ON UmiMatchVoiceNotes(sender_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_umimatch_voice_notes_receiver ON UmiMatchVoiceNotes(receiver_id, sender_id);
+  CREATE TABLE IF NOT EXISTS UmiMatchCustomReactions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    label TEXT NOT NULL,
+    file TEXT NOT NULL,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    added_by INTEGER,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+// 13.044 (2026-12-13, Salem): Friends made to work (README section 13.044). Direct messages between friends, reports that the
+// top admin can review (what was reported is copied into `evidence`), and "talking bans" (no chat, direct messages, friend
+// requests, World Feed posts or comments) set from those reports. The old `reports` table (legacy-compat.cjs) gains columns.
+for (const [column, type] of [['context', 'TEXT'], ['evidence', 'TEXT'], ['status', "TEXT NOT NULL DEFAULT 'open'"], ['handled_by', 'INTEGER'], ['handled_at', 'TEXT']]) {
+  if (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'reports'").get()
+    && !db.prepare('PRAGMA table_info(reports)').all().some((c) => c.name === column)) db.exec(`ALTER TABLE reports ADD COLUMN ${column} ${type}`);
+}
+db.exec(`
+  CREATE TABLE IF NOT EXISTS FriendMessages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sender_id INTEGER NOT NULL,
+    receiver_id INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    read_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_friend_messages_pair ON FriendMessages(sender_id, receiver_id, id);
+  CREATE INDEX IF NOT EXISTS idx_friend_messages_unread ON FriendMessages(receiver_id, read_at);
+  CREATE TABLE IF NOT EXISTS CommunityBans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL UNIQUE,
+    report_id INTEGER,
+    banned_by INTEGER,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE IF NOT EXISTS CommunityModerationLog (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    report_id INTEGER,
+    admin_id INTEGER NOT NULL,
+    action TEXT NOT NULL,
+    target_user_id INTEGER,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+if (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'friends'").get()) {
+  db.exec('CREATE INDEX IF NOT EXISTS idx_friends_user2_status ON friends(user_id2, status)');
+}
+// 13.045 (2026-12-13, Salem): "how many come back after 1, 7 and 30 days" needs each member's sign-up day. Older accounts have
+// none (NULL) and are simply left out of that count; nothing else reads this column.
+if (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'users'").get()
+  && !db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'signed_up_at')) db.exec('ALTER TABLE users ADD COLUMN signed_up_at TEXT');
+// 13.046 (Salem: "guarantee that it works now"): the new schema test (tests/schema-check.test.mjs) found that a database from before
+// the seed file got these only when it was created from the seed: users.phone_number (~~sign-up writes it~~ out of date, 13.047:
+// sign-up ignores email + phone (Quest 28); only deleting an account writes it, and that failed without the column) and the three old
+// UnionRadio episode tables. Added here (same definitions as seed/database.sqlite) so every older database gets them too.
+if (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'users'").get()
+  && !db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'phone_number')) {
+  db.exec('ALTER TABLE users ADD COLUMN phone_number TEXT');
+  console.log('[init-data] Added missing users.phone_number column.');
+}
+db.exec(`
+  CREATE TABLE IF NOT EXISTS MainHubUpgradeV001ForEpisodes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, broadcast_id INTEGER NOT NULL, name TEXT NOT NULL, subtitle TEXT, description TEXT,
+    media_url TEXT NOT NULL, cover_image_url TEXT, scheduled_at DATETIME,
+    FOREIGN KEY (broadcast_id) REFERENCES MainHubUpgradeV001ForBroadcasts(id));
+  CREATE TABLE IF NOT EXISTS MainHubUpgradeV001ForEpisodeImages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, episode_id INTEGER NOT NULL, image_url TEXT NOT NULL,
+    FOREIGN KEY (episode_id) REFERENCES MainHubUpgradeV001ForEpisodes(id));
+  CREATE TABLE IF NOT EXISTS MainHubUpgradeV001ForEpisodeTags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, episode_id INTEGER NOT NULL, tag TEXT NOT NULL,
+    FOREIGN KEY (episode_id) REFERENCES MainHubUpgradeV001ForEpisodes(id));
+`);
+// 13.047 (Salem: "permaban being an entry ... like a 0 and 1 ... i must be able to change it back"): two 0/1 switches on users.
+//   is_permabanned = 1           the uHub does not open for them (notice instead), signed-in requests refused (server/site-bans.ts)
+//   is_banned_from_umimatch = 1  removed from UmiMatch (uHub still works; UmiMatch shows a notice)
+// Set either back to 0 by hand (uhub-sqlite-web → users) to undo. When the columns are first added, existing ban rows are copied
+// into them ONCE (only then), so a later by-hand change is never overwritten on restart.
+if (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'users'").get()) {
+  const cols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  const hasBans = !!db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'UmiMatchBans'").get();
+  for (const col of ['is_permabanned', 'is_banned_from_umimatch']) {
+    if (cols.includes(col)) continue;
+    db.exec(`ALTER TABLE users ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`);
+    if (hasBans) {
+      const where = col === 'is_permabanned' ? "kind = 'permaban'" : '1 = 1';
+      const n = db.prepare(`UPDATE users SET ${col} = 1 WHERE id != 1 AND id IN (SELECT user_id FROM UmiMatchBans WHERE ${where})`).run().changes;
+      console.log(`[init-data] Added users.${col} (${n} account(s) copied from UmiMatchBans).`);
+    }
+  }
+}
+// Salem (13.041): nobody who never clicked "Yes, sign me up" may appear in any UmiMatch record. Before 13.040, just OPENING
+// UmiMatch Settings made an empty UmiMatchProfiles row (is_enrolled 0, never deleted). Those rows, and anything that points at
+// those people, are removed on every start (people who signed up and later left have deleted_at set and are not touched).
+{
+  const never = 'SELECT user_id FROM UmiMatchProfiles WHERE is_enrolled = 0 AND deleted_at IS NULL AND adult_confirmed_at IS NULL';
+  const removed = db.transaction(() => {
+    const swipes = db.prepare(`DELETE FROM UmiMatchSwipes WHERE user_id IN (${never}) OR target_user_id IN (${never})`).run().changes;
+    const messages = db.prepare(`DELETE FROM UmiMatchMessages WHERE sender_id IN (${never}) OR receiver_id IN (${never})`).run().changes;
+    const profiles = db.prepare('DELETE FROM UmiMatchProfiles WHERE is_enrolled = 0 AND deleted_at IS NULL AND adult_confirmed_at IS NULL').run().changes;
+    return { profiles, swipes, messages };
+  })();
+  if (removed.profiles) console.log(`[init-data] UmiMatch: removed ${removed.profiles} row(s) of people who never signed up (+${removed.swipes} swipes, ${removed.messages} messages).`);
+}
 console.log('[init-data] UmiMatch tables verified.');
 
 db.exec(`

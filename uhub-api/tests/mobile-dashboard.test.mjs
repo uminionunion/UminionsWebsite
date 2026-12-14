@@ -4,7 +4,9 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-const source = await readFile(new URL('../../includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx', import.meta.url), 'utf8');
+// 13.041: the hub file plus the files moved out of it.
+import { hubSource } from './hub-source.mjs';
+const source = await hubSource();
 const tree = ts.createSourceFile('hub.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 
 test('UnionNews and MemeBox credits spell GGEMMMS with two leading Gs', async () => {
@@ -60,30 +62,29 @@ test('mobile and desktop share login status colors, confirmation and click behav
 });
 
 test('circled custom buttons use shared SVG icons rather than platform emoji', () => {
-  const span = findNode(node => ts.isJsxElement(node) && node.openingElement.tagName.getText(tree) === 'span'
-    && node.getText(tree).includes('buttonNumber === 18'));
+  // 13.041: the button faces moved to custom-buttons/CustomButtonGrid.tsx (buttonFace). Old version of this test: in git.
+  const face = findNode(node => ts.isFunctionDeclaration(node) && node.name?.text === 'buttonFace');
   const icons = ['BookOpen', 'TreePalm', 'Skull', 'ShipWheel', 'Ship', 'Star', 'KeyRound', 'Wrench', 'Projector', 'ImageIcon', 'SkipForward', 'SkipBack', 'Heart'];
-  for (const icon of icons) assert.ok(span.getText(tree).includes(`<${icon}`), `Missing shared ${icon} SVG`);
-  for (const oldGlyph of ['🕮', '🏝', '☸', '🗝', '🛠', '📽', '⏭', '⏮']) assert.ok(!span.getText(tree).includes(oldGlyph));
+  for (const icon of icons) assert.ok(face.getText(tree).includes(`<${icon}`), `Missing shared ${icon} SVG`);
+  for (const oldGlyph of ['🕮', '🏝', '☸', '🗝', '🛠', '📽', '⏭', '⏮']) assert.ok(!face.getText(tree).includes(oldGlyph));
+  const helper = name => findNode(node => ts.isVariableDeclaration(node) && node.name.getText(tree) === name).getText(tree);
   const globals = {
     React: { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }) },
-    ...Object.fromEntries(icons.map(icon => [icon, icon])),
-    customizableButtonPage: 1, isButton18Active: false,
-    CustomButtonsPage001sNextPageButton: 'CustomButtonsPage001sNextPageButton',
+    ...Object.fromEntries(icons.map(icon => [icon, icon])), GroupIcon: 'GroupIcon',
   };
-  const render = compile(`(buttonNumber, active) => {
-    const areFeatureIconsActive = { heart: active, palm: active, steeringWheel: active, movie: active };
-    const areProfileSurfacesOpaque = !active;
-    return (${span.getText(tree)});
-  }`, globals);
+  const render = compile(`const ${helper('isPreviousPageButton')}; const ${helper('isNextPageButton')}; ${face.getText(tree)};
+    (buttonNumber, active) => buttonFace(1, buttonNumber, {
+      isButton18Active: false, areProfileSurfacesOpaque: !active,
+      areFeatureIconsActive: { heart: active, palm: active, steeringWheel: active, movie: active },
+    })`, globals);
   for (const [number, inactive, active] of [
     [3, 'Heart', 'Heart'], [4, 'TreePalm', 'Skull'], [6, 'ShipWheel', 'ShipWheel'],
     [7, 'ShipWheel', 'Ship'], [8, 'Star', 'Star'], [9, 'BookOpen', 'BookOpen'],
     [13, 'KeyRound', 'KeyRound'], [14, 'Wrench', 'Wrench'], [15, 'Projector', 'ImageIcon'],
     ['CustomButtonsPage001sNextPageButton', 'SkipForward', 'SkipForward'],
   ]) {
-    assert.equal(render(number, false).props.children[0].type, inactive);
-    assert.equal(render(number, true).props.children[0].type, active);
+    assert.equal(render(number, false).type, inactive);
+    assert.equal(render(number, true).type, active);
   }
 });
 
@@ -143,7 +144,7 @@ test('mobile viewport follows breakpoint changes and removes its listener on unm
     addEventListener(event, callback) { assert.equal(event, 'change'); listener = callback; },
     removeEventListener(event, callback) { assert.equal(event, 'change'); assert.equal(callback, listener); listener = undefined; },
   };
-  const useHook = compile(`${hook.getText(tree)}; useMobileViewport`, {
+  const useHook = compile(`${hook.getText(tree).replace(/^export /, '')}; useMobileViewport`, { // 13.041: now hooks/useMobileViewport.ts
     window: { matchMedia(value) { assert.equal(value, '(max-width: 767px)'); return query; } },
     useState(initial) {
       if (!initialized) { state = initial(); initialized = true; }

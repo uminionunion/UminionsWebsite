@@ -7,7 +7,8 @@ import ts from 'typescript';
 const profile = '../../includes/uhub/src/features/profile/';
 const source = await readFile(new URL(`${profile}BroadcastCarousel.tsx`, import.meta.url), 'utf8');
 const zoomSource = await readFile(new URL(`${profile}BroadcastCarouselZoomModal.tsx`, import.meta.url), 'utf8');
-const mainSource = await readFile(new URL(`${profile}MainUhubFeatureV001ForMyProfileModal.tsx`, import.meta.url), 'utf8');
+const { hubSource } = await import('./hub-source.mjs'); // 13.041: the hub is split over several files
+const mainSource = await hubSource();
 
 function harness(sourceText, name) {
   const tree = ts.createSourceFile('component.tsx', sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

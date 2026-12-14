@@ -268,7 +268,7 @@ test('site and per-user MemeBox sound stay independent and preferences persist',
 });
 
 test('all responsive mute buttons and playback surfaces use the correct independent sound state', async () => {
-  const mainSource = await readFile(path.join(root, 'includes', 'uhub', 'src', 'features', 'profile', 'MainUhubFeatureV001ForMyProfileModal.tsx'), 'utf8');
+  const mainSource = await (await import('./hub-source.mjs')).hubSource(); // 13.041: the hub is split over several files
   const source = ts.createSourceFile('hub.tsx', mainSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let buttons = 0;
   let radioMedia = 0;

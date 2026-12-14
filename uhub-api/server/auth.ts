@@ -1,3 +1,4 @@
+import { PERMABAN_TEXT } from './site-bans.js';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -85,6 +86,10 @@ router.post('/signup', async (req, res) => {
       .executeTakeFirstOrThrow();
 
     console.log(`[SIGNUP] SUCCESS: User \"${prefixedUsername}\" created with ID ${newUser.id}`);
+    // 13.045: the sign-up time, for "came back after 1/7/30 days" (Traffic → Members). Separate and allowed to fail, so a
+    // database without the column (init-data.cjs adds it) can never stop a sign-up.
+    await db.updateTable('users').set({ signed_up_at: new Date().toISOString() }).where('id', '=', newUser.id).execute()
+      .catch(() => undefined);
       console.log(`[SIGNUP] Roles - HighHighHigh: ${isHighHighHighAdmin}, HighHigh: ${isHighHighAdmin}`);
 
       // Auto-assign default friends (IDs: 2, 9, 10)
@@ -205,6 +210,13 @@ router.post('/login', async (req, res) => {
     if (!isPasswordValid) {
       console.log(`[LOGIN] FAILED: Invalid password for user "${user.username}"`);
       res.status(401).json({ error: 'Invalid username or password' });
+      return;
+    }
+
+    // 13.047 (Salem): a PermaBanned account can't log in (users.is_permabanned = 1; set it back to 0 to undo). Checked after the
+    // password, so the notice never tells a stranger whether an account is banned. User 1 is never treated as banned.
+    if (Number((user as any).is_permabanned) === 1 && user.id !== 1) {
+      res.status(403).json({ error: PERMABAN_TEXT, permabanned: true });
       return;
     }
 

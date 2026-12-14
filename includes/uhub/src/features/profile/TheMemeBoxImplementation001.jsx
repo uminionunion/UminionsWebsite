@@ -3,14 +3,21 @@ import MainUhubFeatureV001ForUserProfileModal from "./MainUhubFeatureV001ForUser
 import { useAuth } from "../../hooks/useAuth";
 import { useMemeMute } from "../../lib/media-sound";
 import { Volume2, VolumeX } from "lucide-react";
+import { trackMemeBox, trackMemeView } from "../../lib/site-monitor"; // 13.046: MemeBox page in the Traffic window
 
 // Posts the main MemeBox has shown this page visit, so a restored MemeBox can skip them.
 const mainMemeBoxShownPostIds = new Set();
 
-export default function TheMemeBoxImplementation001({ postSource = "all", embedded = false, showExternalUploadButton = false, hideFooter = false, randomStart = false }) {
+// 13.046: every MemeBox counts its clicks under "MemeBox" in the Traffic window (display: contents keeps the layout unchanged).
+export default function TheMemeBoxImplementation001(props) {
+  return <div data-track-area="MemeBox" style={{ display: "contents" }}><TheMemeBoxImplementation001Inner {...props} /></div>;
+}
+
+function TheMemeBoxImplementation001Inner({ postSource = "all", embedded = false, showExternalUploadButton = false, hideFooter = false, randomStart = false }) {
   const { user: sharedUser } = useAuth();
   const isUploadTitleOptional = sharedUser?.id === 3;
   const { muted: memeMuted, setMuted: setMemeMuted, owner: memeSoundOwner } = useMemeMute(sharedUser?.id);
+  const toggleMemeSound = () => { trackMemeBox("sound"); setMemeMuted(!memeMuted); }; // 13.046: counted
   // =====================================================
   // STATE VARIABLES
   // =====================================================
@@ -59,7 +66,8 @@ export default function TheMemeBoxImplementation001({ postSource = "all", embedd
   const touchStartX = useRef(0);
   const touchStartY = useRef(0);
   const SWIPE_THRESHOLD = 50;
-  const MAX_UPLOAD_IMAGES = 10;
+  // README 13.045 (Salem): user id 3 has no limit on pictures/videos per meme; everyone else 10 (the server checks too).
+  const MAX_UPLOAD_IMAGES = sharedUser?.id === 3 ? Infinity : 10;
   const ROTATION_IMAGE_DELAY_MS = 6000;
   const ROTATION_MOTION_DELAY_MS = 16000; // Videos/GIFs autoplay on their own, so give them more time before rotating.
   const toastTimerRef = useRef(null);
@@ -315,7 +323,9 @@ const EMOJIS = {
   // POST NAVIGATION
   // =====================================================
 
-  const showNextPost = useCallback(() => {
+  // 13.046: "via" names how the member moved (button or swipe) for the Traffic window; the automatic rotation is not counted.
+  const showNextPost = useCallback((via) => {
+    trackMemeBox(typeof via === "string" ? via : "next");
     if (currentPostIndexRef.current >= allPosts.length - 1) {
       // Quest 2: at the last post, fetch a batch of different posts; wrap to the start if there are none.
       loadMorePosts().then((added) => {
@@ -326,7 +336,8 @@ const EMOJIS = {
     setCurrentPostIndex((prev) => (prev + 1) % allPosts.length);
   }, [allPosts.length, loadMorePosts]);
 
-  const showPreviousPost = useCallback(() => {
+  const showPreviousPost = useCallback((via) => {
+    trackMemeBox(typeof via === "string" ? via : "previous");
     setCurrentPostIndex((prev) => (prev === 0 ? allPosts.length - 1 : prev - 1));
   }, [allPosts.length]);
 
@@ -378,6 +389,7 @@ return comments.map((comment) => ({
   // =====================================================
 
   const handleUpvote = useCallback(async () => {
+  trackMemeBox("upvote");
   const post = allPosts[currentPostIndex];
   if (!post) return;
 
@@ -411,6 +423,7 @@ return comments.map((comment) => ({
 }, [allPosts, currentPostIndex]);
 
 const handleDownvote = useCallback(async () => {
+  trackMemeBox("downvote");
   const post = allPosts[currentPostIndex];
   if (!post) return;
 
@@ -563,6 +576,7 @@ const handleCommentVote = useCallback((commentIndex, voteType) => {
   // =====================================================
 
 const handleFavorite = useCallback(async () => {
+  trackMemeBox("favorite");
   const post = allPosts[currentPostIndex];
   if (!post) return;
 
@@ -616,6 +630,7 @@ const handleFavoriteButtonDoubleClick = useCallback(() => {
 
   
 const handleDeletePost = useCallback(async () => {
+  trackMemeBox("delete post");
   const post = allPosts[currentPostIndex];
   if (!post) return;
 
@@ -716,7 +731,7 @@ const handleDeletePost = useCallback(async () => {
   // DIALOG FUNCTIONS
   // =====================================================
 
-  const openUploadDialog = () => setIsUploadDialogOpen(true);
+  const openUploadDialog = () => { trackMemeBox("upload"); setIsUploadDialogOpen(true); };
   const closeUploadDialog = () => {
     if (isUploading) return;
     setIsUploadDialogOpen(false);
@@ -744,13 +759,14 @@ const handleDeletePost = useCallback(async () => {
       : entry)));
   };
   const openViewCommentsDialog = () => {
+    trackMemeBox("comments");
     setIsViewCommentsDialogOpen(true);
     void ensureCommentsLoaded(displayPost);
   };
   const commentCountOf = (post) => (post ? (post.commentsLoaded ? post.comments.length : (post.commentCount ?? post.comments.length)) : 0);
   const closeViewCommentsDialog = () => setIsViewCommentsDialogOpen(false);
 
-  const showFavoritesGrid = () => setIsFavoritesGridOpen(true);
+  const showFavoritesGrid = () => { trackMemeBox("favorites list"); setIsFavoritesGridOpen(true); };
   const closeFavoritesGrid = () => setIsFavoritesGridOpen(false);
 
   const openFavoriteDetail = (post) => {
@@ -768,6 +784,7 @@ const handleDeletePost = useCallback(async () => {
   // =====================================================
 
   const openZoomModal = (imageIndex = 0) => {
+    trackMemeBox("open picture");
     setZoomImageIndex(imageIndex);
     setIsZoomModalOpen(true);
   };
@@ -852,13 +869,13 @@ const closeCommentImageZoom = () => {
   const MAX_FILE_SIZE = 50 * 1024 * 1024 * 1024; // 50GB
   const selected = [...uploadPreviewsRef.current];
   if (files.length + selected.length > MAX_UPLOAD_IMAGES) {
-    showToast("A meme can have up to 10 media entries.");
+    showToast(`A meme can have up to ${MAX_UPLOAD_IMAGES} media entries.`);
     e.target.value = "";
     return;
   }
   for (const file of files) {
-    if (!/\.(mp4|gif|jpe?g|png)$/i.test(file.name)) {
-      showToast(`Unsupported file "${file.name}". Choose MP4, GIF, JPG, JPEG or PNG.`);
+    if (!/\.(mp4|mov|gif|jpe?g|png)$/i.test(file.name)) {
+      showToast(`Unsupported file "${file.name}". Choose MP4, MOV, GIF, JPG, JPEG or PNG.`);
       e.target.value = "";
       return;
     }
@@ -934,11 +951,14 @@ const closeCommentImageZoom = () => {
 
       const result = await response.json();
       console.log("[MEMEBOX] ✅ Post uploaded with ID:", result.id);
+      // 13.046: user 3's uploads of more than 20 files are saved, then posted 20 at a time ("." posts, 5 minutes apart).
+      const queuedBigUpload = Number(result.queued) > 0;
+      if (queuedBigUpload) showToast(result.message || `Saved. They go up as ${result.queued} posts of up to 20, 5 minutes apart.`);
 
-      const newPost = {
+      const newPost = !result.id ? null : {
         id: result.id,
-        title: uploadTitle,
-        description: uploadDescription,
+        title: queuedBigUpload ? "." : uploadTitle,
+        description: queuedBigUpload ? "" : uploadDescription,
         images: result.images,
         upvotes: 0,
         downvotes: 0,
@@ -948,7 +968,7 @@ const closeCommentImageZoom = () => {
         isFavorited: false,
       };
 
-      setAllPosts((prev) => [newPost, ...prev]);
+      if (newPost) setAllPosts((prev) => [newPost, ...prev]);
       setIsUploadDialogOpen(false);
       setUploadTitle("");
       setUploadDescription("");
@@ -976,6 +996,7 @@ const submitComment = async () => {
 
   try {
     console.log("[MEMEBOX] Submitting comment for post", post.id);
+    trackMemeBox("comment sent");
 
     const response = await fetch(`/api/memes/posts/${post.id}/comments`, {
       method: "POST",
@@ -1054,6 +1075,7 @@ const submitComment = async () => {
   };
 
   const handlePageNavigation = () => {
+    trackMemeBox("user posts");
     setCurrentPage((prev) => (prev === 3 ? 1 : prev + 1));
     setCurrentPostIndex(0);
   };
@@ -1075,9 +1097,9 @@ const submitComment = async () => {
 
     if (Math.abs(diffX) > SWIPE_THRESHOLD && Math.abs(diffY) < SWIPE_THRESHOLD / 2) {
       if (diffX > 0) {
-        showNextPost();
+        showNextPost("swipe next");
       } else {
-        showPreviousPost();
+        showPreviousPost("swipe previous");
       }
     }
   };
@@ -1103,6 +1125,13 @@ const submitComment = async () => {
 
   const filteredPosts = getFilteredPosts();
   const displayPost = filteredPosts[currentPostIndex];
+  // 13.046: a post counts as viewed after 2 seconds on screen in a visible tab (once per post per tab per day; counts only).
+  const displayPostId = displayPost?.id;
+  useEffect(() => {
+    if (!displayPostId) return undefined;
+    const timer = window.setTimeout(() => { if (document.visibilityState === "visible") trackMemeView(displayPostId); }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [displayPostId]);
   const favoritesPosts = allPosts.filter((p) => p.isFavorited);
 
   useEffect(() => {
@@ -1738,7 +1767,7 @@ const renderNavbar = () => {
         >
           <source src={image} />
         </video>
-        <button type="button" aria-label={memeMuted ? "Unmute MemeBox" : "Mute MemeBox"} aria-pressed={!memeMuted} onClick={e => { e.stopPropagation(); setMemeMuted(!memeMuted); }} style={{ position: "absolute", bottom: 8, right: 8, zIndex: 2, background: "#000b", color: "#fff", borderRadius: 6, padding: 6 }}>
+        <button type="button" aria-label={memeMuted ? "Unmute MemeBox" : "Mute MemeBox"} aria-pressed={!memeMuted} onClick={e => { e.stopPropagation(); toggleMemeSound(); }} style={{ position: "absolute", bottom: 8, right: 8, zIndex: 2, background: "#000b", color: "#fff", borderRadius: 6, padding: 6 }}>
           {memeMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
         </button>
       </>
@@ -1883,7 +1912,7 @@ const renderNavbar = () => {
               ) : (
                 <img src={(displayPost.originalImages && displayPost.originalImages[idx]) || media} alt={`zoom-${idx}`} style={styles.zoomImage} />
               )}
-              {isVideoFile(media) && <button type="button" aria-label={memeMuted ? "Unmute MemeBox" : "Mute MemeBox"} aria-pressed={!memeMuted} onClick={e => { e.stopPropagation(); setMemeMuted(!memeMuted); }} style={{ position: "absolute", bottom: 44, right: 8, background: "#000b", color: "#fff", borderRadius: 6, padding: 6 }}>{memeMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}</button>}
+              {isVideoFile(media) && <button type="button" aria-label={memeMuted ? "Unmute MemeBox" : "Mute MemeBox"} aria-pressed={!memeMuted} onClick={e => { e.stopPropagation(); toggleMemeSound(); }} style={{ position: "absolute", bottom: 44, right: 8, background: "#000b", color: "#fff", borderRadius: 6, padding: 6 }}>{memeMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}</button>}
             </div>
           ))}
         </div>
@@ -1947,12 +1976,13 @@ const renderNavbar = () => {
                 style={styles.fileInput}
                 type="file"
                 multiple
-                accept=".mp4,.gif,.jpg,.jpeg,.png,video/mp4,image/gif,image/jpeg,image/png"
+                accept=".mp4,.mov,.gif,.jpg,.jpeg,.png,video/mp4,video/quicktime,image/gif,image/jpeg,image/png"
                 disabled={isUploading}
                 onChange={handleFileSelect}
               />
               <span style={styles.helpText}>
-  {uploadedImages.length} / {MAX_UPLOAD_IMAGES} files selected (Max 50GB per file)
+  {uploadedImages.length}{MAX_UPLOAD_IMAGES === Infinity ? '' : ` / ${MAX_UPLOAD_IMAGES}`} files selected (Max 50GB per file)
+  {MAX_UPLOAD_IMAGES === Infinity && uploadedImages.length > 20 ? ` · more than 20: posted as ${Math.ceil(uploadedImages.length / 20)} "." posts of up to 20, 5 minutes apart (title and description are not used)` : ''}
 </span>
             </div>
 
@@ -1962,7 +1992,7 @@ const renderNavbar = () => {
                 <div style={styles.imagePreviewGrid}>
                   {uploadedImages.map((img, idx) => (
                     <div key={idx} style={styles.imagePreviewItem}>
-                      {img.file.name.toLowerCase().endsWith(".mp4") ? <video src={img.url} muted preload="metadata" style={styles.imagePreview} /> : <img src={img.url} alt={`preview-${idx}`} style={styles.imagePreview} />}
+                      {/\.(mp4|mov)$/i.test(img.file.name) ? <video src={img.url} muted preload="metadata" style={styles.imagePreview} /> : <img src={img.url} alt={`preview-${idx}`} style={styles.imagePreview} />}
                       <button style={styles.removeImageButton} onClick={() => removeUploadedImage(idx)}>
                         ✕
                       </button>
@@ -2387,7 +2417,7 @@ const renderUserProfileModal = () => {
                     {isVideoFile(image) ? (
                       <>
                         <video src={image} data-meme-sound-owner={memeSoundOwner} controls muted={memeMuted} playsInline onVolumeChange={e => { if (e.currentTarget.muted !== memeMuted) setMemeMuted(e.currentTarget.muted); }} style={{ maxWidth: "100%", maxHeight: "400px", borderRadius: "8px" }} />
-                        <button type="button" aria-label={memeMuted ? "Unmute MemeBox" : "Mute MemeBox"} aria-pressed={!memeMuted} onClick={e => { e.stopPropagation(); setMemeMuted(!memeMuted); }} style={{ position: "absolute", bottom: 44, right: 8, background: "#000b", color: "#fff", borderRadius: 6, padding: 6 }}>{memeMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}</button>
+                        <button type="button" aria-label={memeMuted ? "Unmute MemeBox" : "Mute MemeBox"} aria-pressed={!memeMuted} onClick={e => { e.stopPropagation(); toggleMemeSound(); }} style={{ position: "absolute", bottom: 44, right: 8, background: "#000b", color: "#fff", borderRadius: 6, padding: 6 }}>{memeMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}</button>
                       </>
                     ) : <img
                       src={image}

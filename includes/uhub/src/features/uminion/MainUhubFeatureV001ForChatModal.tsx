@@ -17,11 +17,13 @@ import { Input } from '../../components/ui/input';
 // Import custom authentication hook to get logged-in user data
 import { useAuth } from '../../hooks/useAuth';
 // Import Lucide React icons for UI elements
-import { ChevronLeft, ChevronRight, User as UserIcon, RefreshCw, Palette, Type, MessageSquare, UserPlus, UserX, ShieldAlert, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, User as UserIcon, Palette, Type, Loader2 } from 'lucide-react';
 // Import Popover component for context menus
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 // Import user profile modal component
 import MainUhubFeatureV001ForUserProfileModal from '../profile/MainUhubFeatureV001ForUserProfileModal';
+import PersonActions from '../friends/PersonActions';
+import { BLOCKS_CHANGED_EVENT } from '../friends/friends-api';
 
 // Define the interface for component props passed from parent
 interface MainUhubFeatureV001ForChatModalProps {
@@ -105,6 +107,7 @@ const [isLoadingArchive, setIsLoadingArchive] = useState(false);
 const [hasMoreMessages, setHasMoreMessages] = useState(false);
 const [isLoadingPreviousMessages, setIsLoadingPreviousMessages] = useState(false);
 const [newMessage, setNewMessage] = useState('');
+const [chatNotice, setChatNotice] = useState('');
   const [users, setUsers] = useState<User[]>([]);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [modalOptionPage, setModalOptionPage] = useState(0);
@@ -116,6 +119,16 @@ const [newMessage, setNewMessage] = useState('');
   const [isDraggingDivider, setIsDraggingDivider] = useState(false);
   const socketRef = useRef<Socket | null>(null);
   const { user } = useAuth();
+  // 13.044: messages from people this member blocked are hidden (names from /api/friends/blocked; refreshed after a block).
+  const [blockedNames, setBlockedNames] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!user || !isOpen) { setBlockedNames(new Set()); return; }
+    const load = () => fetch('/api/friends/blocked', { credentials: 'include' }).then(r => (r.ok ? r.json() : []))
+      .then((list: { username: string }[]) => setBlockedNames(new Set(list.map(b => b.username)))).catch(() => {});
+    void load();
+    window.addEventListener(BLOCKS_CHANGED_EVENT, load);
+    return () => window.removeEventListener(BLOCKS_CHANGED_EVENT, load);
+  }, [user, isOpen]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -214,6 +227,8 @@ socket.on('loadedArchivedMessages', (batch: ArchivedBatch) => {
 
 socket.on('error', (error: any) => {
   console.error('[CHAT] Socket error:', error);
+  // 13.044: the server now refuses some things (logged-in-only rooms for guests, too-long messages, talking bans): say why.
+  if (error?.message) setChatNotice(String(error.message));
 });
 
 // LISTEN FOR UNREAD NOTIFICATIONS (so other users see the green circle)
@@ -551,14 +566,9 @@ const formatMessageTime = (isoString: string): string => {
                     {msg.username}
                   </span>
                 </PopoverTrigger>
-                <PopoverContent className="w-48">
-                  <div className="grid gap-2">
-                    <Button variant="ghost" className="justify-start" onClick={() => handleViewProfile(msg.username)}>View Profile</Button>
-                    <Button variant="ghost" className="justify-start"><UserPlus className="mr-2 h-4 w-4" /> Add Friend</Button>
-                    <Button variant="ghost" className="justify-start"><MessageSquare className="mr-2 h-4 w-4" /> Direct Message</Button>
-                    <Button variant="ghost" className="justify-start"><UserX className="mr-2 h-4 w-4" /> Block/Ignore</Button>
-                    <Button variant="destructive" className="justify-start"><ShieldAlert className="mr-2 h-4 w-4" /> Report</Button>
-                  </div>
+                <PopoverContent className="w-56">
+                  {/* 13.044: archived messages: the person's buttons (no "report this message": the archive is a copy) */}
+                  <PersonActions username={msg.username} onViewProfile={() => handleViewProfile(msg.username)} onOpenedMessages={onClose} />
                 </PopoverContent>
               </Popover>
               <span className="text-xs text-gray-400">-</span>
@@ -585,7 +595,7 @@ const formatMessageTime = (isoString: string): string => {
     </div>}
     {!isLoadingMessages && messages.length === 0 && <div className="py-4 text-center text-sm text-white/55">No messages yet today. Say hi!</div>}
     {hasMoreMessages && <Button className="mb-2 w-full bg-white/5 text-white/55 hover:bg-white/10 hover:text-white" onClick={loadPreviousMessages} disabled={isLoadingPreviousMessages}>{isLoadingPreviousMessages ? 'Loading...' : 'View More?'}</Button>}
-        {messages.map((msg) => (
+        {messages.filter(msg => !blockedNames.has(msg.username)).map((msg) => (
   <div key={msg.id}>
     <div className="flex items-baseline gap-2 mb-2">
       <Popover>
@@ -594,14 +604,10 @@ const formatMessageTime = (isoString: string): string => {
             {msg.username}
           </span>
         </PopoverTrigger>
-        <PopoverContent className="w-48">
-          <div className="grid gap-2">
-            <Button variant="ghost" className="justify-start" onClick={() => handleViewProfile(msg.username)}>View Profile</Button>
-            <Button variant="ghost" className="justify-start"><UserPlus className="mr-2 h-4 w-4" /> Add Friend</Button>
-            <Button variant="ghost" className="justify-start"><MessageSquare className="mr-2 h-4 w-4" /> Direct Message</Button>
-            <Button variant="ghost" className="justify-start"><UserX className="mr-2 h-4 w-4" /> Block/Ignore</Button>
-            <Button variant="destructive" className="justify-start"><ShieldAlert className="mr-2 h-4 w-4" /> Report</Button>
-          </div>
+        <PopoverContent className="w-56">
+          {/* 13.044: ~~these buttons did nothing~~ (out of date). Add Friend / Direct Message / Block / Report now work; Report sends this message. */}
+          <PersonActions username={msg.username} onViewProfile={() => handleViewProfile(msg.username)} onOpenedMessages={onClose}
+            report={{ context: 'chat', messageId: msg.id, what: `${msg.username}: ${msg.content}` }} />
         </PopoverContent>
       </Popover>
       <span className="text-xs text-gray-400">-</span>
@@ -648,8 +654,9 @@ const formatMessageTime = (isoString: string): string => {
             </div>
 
             <div className="p-4 border-t border-white/20 flex flex-col gap-2 flex-shrink-0">
+              {chatNotice && <p role="alert" className="text-xs text-orange-300" onClick={() => setChatNotice('')}>{chatNotice}</p>}
               <div className="flex gap-2">
-                <Input placeholder="Type a message..." value={newMessage} onChange={(e) => setNewMessage(e.target.value)} disabled={isChatDisabled} onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()} className="text-white" />
+                <Input placeholder="Type a message..." maxLength={2000} value={newMessage} onChange={(e) => setNewMessage(e.target.value)} disabled={isChatDisabled} onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()} className="text-white" />
                 <Button onClick={handleSendMessage} disabled={isChatDisabled}>Send</Button>
               </div>
               <div className="overflow-x-auto flex items-center justify-start gap-2 pb-2">

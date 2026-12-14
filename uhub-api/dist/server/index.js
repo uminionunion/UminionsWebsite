@@ -9,7 +9,8 @@ import path from 'path';
 import fs from 'fs';
 import { authenticate } from './auth-middleware.js';
 import { db, insertUnionNewsImage } from './db.js';
-import memesRouter from './memes.js';
+import memesRouter, { startMemePostQueue } from './memes.js';
+import { startMemeBoxViewWriter } from './memebox-stats.js';
 import socialPostsRouter from './social-posts.js';
 import broadcastsRouter from './broadcasts.js';
 import umiMatchRouter, { attachUmiMatchSockets } from './umimatch.js';
@@ -18,11 +19,14 @@ import userPhotosRouter from './user-photos.js';
 import { validateRequestInput } from './input-validation.js';
 import os from 'os';
 import { installLagTrace } from './lag-trace.js';
+import { installMonitor, monitorErrorHandler, monitorRouter, setMonitorMounts, startMonitor } from './monitor.js';
 import { backfillPictureAssets } from './picture-assets.js';
 dotenv.config();
 const app = express();
 // Quest 39: preview-only lag tracker. Does nothing unless UMINION_LAGTRACE=1 (set only in docker-compose.preview.yml).
 installLagTrace(app);
+// 13.044: site health. Times every request and keeps errors in the logs database (monitor.ts, monitor-db.ts).
+installMonitor(app);
 const server = http.createServer(app);
 // Large streaming uploads may take longer than Node's default five-minute deadline.
 server.requestTimeout = 0;
@@ -55,7 +59,11 @@ app.use((req, res, next) => {
     return defaultUpload(req, res, next);
 });
 app.use(validateRequestInput);
-const [{ setupStaticServing }, authMod, friendsMod, { setupChat }, productsMod] = await Promise.all([
+// 13.047 (Salem): a PermaBanned account (users.is_permabanned = 1) is refused everywhere except ban status / log out (site-bans.ts).
+const { refusePermabanned, siteBansRouter } = await import('./site-bans.js');
+app.use(refusePermabanned);
+app.use(siteBansRouter);
+const [{ setupStaticServing }, authMod, friendsMod, { setupChat, chatPresence }, productsMod] = await Promise.all([
     import('./static-serve.js'),
     import('./auth.js'),
     import('./friends.js'),
@@ -102,6 +110,10 @@ app.use(broadcastsRouter);
 app.use(umiMatchRouter);
 // Register Million-Pixel routes
 app.use(millionPixelRouter);
+// 13.044: site-health pages (top admin only) + the browser's anonymous beacon. Prefixes of the mounted routers, so the
+// Endpoints page can list every endpoint by its full address.
+setMonitorMounts([['/api/auth', authRouter], ['/api/friends', friendsRouter], ['/api/products', productsRouter]]);
+app.use(monitorRouter(app));
 // NEW: User lookup route (accessible to all, no auth required)
 app.get('/api/users/by-username/:username', async (req, res) => {
     try {
@@ -366,6 +378,13 @@ app.post('/api/broadcasts/union-news-14/images/:id/move-right', authMiddleware, 
 setupChat(io);
 // Quest 62 (README 13.040): UmiMatch messages, matches and unmatches are pushed live over the same connection.
 attachUmiMatchSockets(io);
+// 13.044: friends' direct messages and friend-request changes are pushed live to each member's own private room.
+friendsMod.attachFriendSockets?.(io);
+// 13.044: server samples every minute, site checks every 5 minutes, sizes hourly.
+startMonitor(io, chatPresence);
+// 13.046: user 3's big uploads go up 20 files at a time, 5 minutes apart; MemeBox views are written every 30 seconds.
+startMemePostQueue();
+startMemeBoxViewWriter();
 function resolvePublicPath() {
     const candidates = [
         path.join(process.cwd(), 'dist', 'public'),
@@ -549,6 +568,7 @@ export async function startServer(port) {
                 console.warn('setupStaticServing() threw an error (ignored):', err);
             }
         }
+        app.use(monitorErrorHandler); // 13.044: keeps a thrown error's text for the logs, then Express answers as before
         server.listen(port, () => {
             console.log(`API Server running on port ${port}`);
             // Quests 8 + 45: make missing WebP copies of older uploaded pictures, one at a time, in the background.

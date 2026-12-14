@@ -6,25 +6,42 @@ import { randomUUID } from 'crypto';
 sharp.cache({ files: 0 });
 export class InvalidMediaError extends Error {
 }
+/** The first video stream's codec name (e.g. h264, hevc), or '' when ffprobe can't tell. */
+function videoCodec(source) {
+    return new Promise(resolve => {
+        const probe = process.env.FFPROBE_PATH || (process.env.FFMPEG_PATH ? process.env.FFMPEG_PATH.replace(/ffmpeg(\.exe)?$/i, 'ffprobe$1') : 'ffprobe');
+        const child = spawn(probe, ['-v', 'error', '-protocol_whitelist', 'file', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', source], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+        let out = '';
+        child.stdout.on('data', chunk => { out += chunk.toString(); });
+        child.once('error', () => resolve(''));
+        child.once('close', () => resolve(out.trim().split(/\s+/)[0] || ''));
+    });
+}
 export async function sanitizeUploadedMedia(source, extension, imageBytes) {
-    const output = path.join(path.dirname(source), `${randomUUID()}${extension}`);
+    // README 13.045: a .mov (QuickTime, same family as MP4) is rewrapped into an .mp4 file, so every browser can play it.
+    const isVideo = extension === '.mp4' || extension === '.mov';
+    const output = path.join(path.dirname(source), `${randomUUID()}${isVideo ? '.mp4' : extension}`);
     try {
-        if (extension === '.mp4') {
+        if (isVideo) {
             const input = await fs.open(source, 'r');
             try {
                 const header = Buffer.alloc(12);
                 await input.read(header, 0, header.length, 0);
-                if (header.toString('ascii', 4, 8) !== 'ftyp')
-                    throw new InvalidMediaError('The file is not an MP4 container');
+                const box = header.toString('ascii', 4, 8);
+                // Older QuickTime .mov files may start with another box; ffmpeg below still checks the whole file.
+                if (box !== 'ftyp' && !(extension === '.mov' && ['wide', 'moov', 'mdat', 'free', 'skip'].includes(box)))
+                    throw new InvalidMediaError('The file is not an MP4/MOV container');
             }
             finally {
                 await input.close();
             }
+            const codec = await videoCodec(source);
             await new Promise((resolve, reject) => {
                 const child = spawn(process.env.FFMPEG_PATH || 'ffmpeg', [
                     '-nostdin', '-v', 'error', '-xerror', '-protocol_whitelist', 'file',
                     '-i', source, '-map', '0:v:0', '-map', '0:a?', '-c', 'copy',
-                    '-map_metadata', '-1', '-map_chapters', '-1', '-movflags', '+faststart', '-y', output,
+                    // HEVC (most iPhone videos) needs the hvc1 tag or Safari won't play it; other codecs keep their own. -f mp4: always an MP4 file.
+                    '-map_metadata', '-1', '-map_chapters', '-1', '-movflags', '+faststart', ...(codec === 'hevc' ? ['-tag:v', 'hvc1'] : []), '-f', 'mp4', '-y', output,
                 ], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
                 let details = '';
                 child.stderr.on('data', chunk => { details = (details + chunk.toString()).slice(-4000); });
