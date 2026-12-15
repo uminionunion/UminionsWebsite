@@ -21,6 +21,9 @@ test('the manifest is valid and every icon it names exists', async () => {
   const frontPage = await read('wp-content/themes/astra-child/front-page.php');
   assert.ok(frontPage.includes('<link rel="manifest" href="/uminion.webmanifest">'));
   assert.ok(frontPage.includes("navigator.serviceWorker.register('/uminion-sw.js')"));
+  // The social links use simple-icons' own /icons/ folder on GitHub; only OUR icons moved to /app-icons/.
+  assert.ok(!frontPage.includes('simple-icons/develop/app-icons/'), 'outside icon addresses were not renamed');
+  assert.ok(frontPage.includes('simple-icons/develop/icons/x.svg'));
   for (const dockerfile of ['Dockerfile', 'Dockerfile.preview']) {
     assert.ok((await read(dockerfile)).includes('COPY ./app-web /opt/uminion-assets/'), dockerfile);
   }
@@ -75,8 +78,8 @@ test('store-review pages exist, and digital PixelTickets are not sold inside the
   const deletion = await read('app-web/delete-account.html');
   assert.ok(privacy.includes('Stripe') && privacy.includes('27 years'));
   assert.ok(deletion.includes('Delete My Account'));
-  const pixel = await read('includes/uhub/src/features/millionpixel/MillionPixelView.tsx').catch(() => '');
-  if (pixel) assert.ok(pixel.includes('isNativeApp'), 'Buy PixelTickets is hidden in the apps');
+  const pixel = await read('includes/uhub/src/features/profile/MillionPixelView.tsx');
+  assert.ok(pixel.includes('isNativeApp'), 'Buy PixelTickets is hidden in the apps');
   const panel = await read('includes/uhub/src/features/store/CheckoutPanel.tsx');
   assert.ok(panel.includes('isNativeApp'), 'the checkout panel refuses PixelTickets in the apps');
 });

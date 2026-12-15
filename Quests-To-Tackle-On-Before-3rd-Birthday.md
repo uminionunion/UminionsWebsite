@@ -334,7 +334,8 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 **Game plan (13.057, Salem L): README section 21 "WooCommerce game plan"** puts the quests of this part (15, 73, 16, 17, 5, 11, 47) and the
 safety quests they depend on (20, 41, 27) in one order, with the decisions Salem makes first.
 
-### [ ] Quest 15: Remove every `page001`; use `uminion.com` only (1-A, 2-H)
+### [x] Quest 15: Remove every `page001`; use `uminion.com` only (1-A, 2-H)
+- **Done in V3.06 (README 21.014): every page001 link, name and saved database address now points at www.uminion.com.**
 - **Code it touches (13.058):** Every file containing `page001` (search the whole repo + DB rows): front-page.php (protected), `includes/uhub/src/**`, `uhub-api/server/**`, `scripts/`, README; internal id `emojiLineForGitHubQuest34onFrontPage001` in front-page.php + `{U}main.tsx`/`boot.ts`.
 - **Decisions (Salem):**
   - `page001.uminion.com` doesn't exist. Our website is **uminion.com**, and there must be **no `page001` anywhere**.
@@ -367,7 +368,8 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
   - **Database (can only be listed on production, with Salem):** saved carousel links from the defaults above, member product `payment_url` values, and any
     other saved text containing `page001` (one search query per table, read-only, before the clean-up).
 
-### [ ] Quest 16: Connect stores #01–#30 and the Main Cart to WooCommerce (1-B, 1-D)
+### [x] Quest 16: Connect stores #01–#30 and the Main Cart to WooCommerce (1-B, 1-D)
+- **Done in V3.06 (README 21.007, 21.008, 21.011): WooCommerce is the source of truth by SKU, right-side checkout panel with Stripe, seller escrow 97/3 with payouts by user id 1. VPS steps: README 21.023.**
 - **Code it touches (13.058):** `includes/uhub/src/features/hub/QuadrantsModal.tsx`, `stores-data.ts`, cart links in `includes/uhub/src/features/custom-buttons/` + carousels, `uhub-api/server/products.ts`; WordPress/WooCommerce (README section 21); `astra-child/inc/` (new file, not the protected ones).
 - **Salem (2026-12-13, README 13.041):** during the WooCommerce work, move the **stores** and **Main Cart** code out of
   `MainUhubFeatureV001ForMyProfileModal.tsx` into their own files (like `features/hub/` and `features/custom-buttons/` in 13.041), and document how
@@ -415,7 +417,8 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
     taxes, seller tax forms). Payment companies' marketplace products (PayPal/Stripe marketplace features) handle much of this; check with an
     accountant or lawyer before launch. Backups (Quest 20) must be running first.
 
-### [ ] Quest 73: WooCommerce email: let WordPress send email (an SMTP mail plugin) (Part 2; moved from Optional Extras by Salem, 2026-12-14; first added 2026-12-13: "we have no mail or email plugin right now")
+### [~] Quest 73: WooCommerce email: let WordPress send email (an SMTP mail plugin) (Part 2; moved from Optional Extras by Salem, 2026-12-14; first added 2026-12-13: "we have no mail or email plugin right now")
+- **Replaced in V3.06 (Salem T): no mail plugin; the site's own umiMail queue sends store notices (README 21.006, 21.008).**
 - **Code it touches (13.058):** WordPress plugins only (SMTP plugin on the VPS); `astra-child/inc/uminion-traffic.php` `alert-mail` route (protected) reads it.
 - **Why:** the 13.045 alert emails, WooCommerce order emails ("thank you for your order", "new order" to the shop), and WordPress password
   resets all use WordPress's `wp_mail`. With no mail plugin, WordPress hands mail to the server's own mail program, which **the preview does not
@@ -441,7 +444,8 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
 - **Done when:** a plugin and a service are chosen and set up in production WordPress, a test email arrives, WooCommerce order emails arrive,
   and Traffic → Store + email shows emails as sent. Then Quest 75 (more alerts, choose the addresses) can start.
 
-### [ ] Quest 17: ⚠ DANGEROUS. Million-Pixel: no free PixelTickets; tickets only by purchase (2-I, 3-B)
+### [x] Quest 17: ⚠ DANGEROUS. Million-Pixel: no free PixelTickets; tickets only by purchase (2-I, 3-B)
+- **Done in V3.06 (README 21.010): new accounts start at 0, the first 300 got 1, tickets are WooCommerce products PIXELTICKETS-<N>; the board opens only by user 1's switch (the `userId !== 1` line stays).**
 - **Code it touches (13.058):** `uhub-api/server/million-pixel.ts` (`ensureInventory`), `includes/uhub/src/features/hub/MillionPixelView.tsx`, a new webhook route in `uhub-api/server/` + WooCommerce.
 - **Why it's dangerous:** PixelTickets will be sold, so free tickets are free money. Every account that opens Million-Pixel already gets 1,000 saved in the database. The only thing stopping them being spent today is the user-1 gate. **Rule until this quest is done: never remove the `userId !== 1` gate.** This is also listed in README 13.000 Open warnings.
 - **Current state (2026-12-10):**
@@ -926,6 +930,7 @@ or a screen reader can't use locks members out just like a bug would.
 - **Done when:** Salem has a written table (volume → contents → risk → recommendation) and has picked what to do.
 
 ### [ ] Quest 53: Move the databases into their own never-served folder in the volume (security; added 2026-12-12)
+- **V3.06 note (README 21.025): not moved yet; /data serves only picture folders and Apache refuses .sqlite files.**
 - **Code it touches (13.058):** `uhub-api/server/db.ts` / `monitor-db.ts` (paths), `DATA_DIRECTORY` layout, `docker-compose.yml`, `index.ts` `/data`.
 - **What:** today the three uHub SQLite files sit in the same `DATA_DIRECTORY` folder as the picture folders. Move them into their own subfolder
   (for example `DATA_DIRECTORY/db/`) that no web route points at, so pictures and databases never share a served folder. Backups
@@ -934,7 +939,8 @@ or a screen reader can't use locks members out just like a bug would.
   test in the preview first. Never `down -v` (README 13.000 warning #3).
 - **Done when:** the databases live in their own folder in production, the site works, and no web route can reach them.
 
-### [ ] Quest 60: Stop tracking the two repo-folder databases, after a VPS backup (security, top 5; added 2026-12-12)
+### [x] Quest 60: Stop tracking the two repo-folder databases, after a VPS backup (security, top 5; added 2026-12-12)
+- **Done in V3.06 (README 21.025). VPS: README 21.023 step 2b before the deploy.**
 - **Code it touches (13.058):** `uhub-api/data/database.sqlite`, `uhub-api/seed/database.sqlite`, `pantry-api/data/database.sqlite` (tracked in git), `.gitignore`.
 - **Reminder for Salem (asked 2026-12-12):** the databases in the repo folders (`uhub-api/data/database.sqlite`, `pantry-api/data/database.sqlite`) are
   unused leftovers: the apps read the Docker volumes. Clean them up during security so nobody mistakes them for live data.
@@ -949,7 +955,8 @@ or a screen reader can't use locks members out just like a bug would.
 - **Background:** Quest 21 (VPS findings: no accounts were ever in the public git history).
 - **Done when:** both files are untracked, the VPS deploy is healthy, and the backup copies exist.
 
-### [ ] Quest 28: Save signup email and phone (security, next to the database quests; 1-H; moved here by Salem 2026-12-13)
+### [x] Quest 28: Save signup email and phone (security, next to the database quests; 1-H; moved here by Salem 2026-12-13)
+- **Done in V3.06 (README 21.004): sign-up saves email and phone; Settings → Account security changes them.**
 - **Code it touches (13.058):** `uhub-api/server/auth.ts` (signup), `init-data.cjs` (`users.phone_number`, email), sign-up form in `includes/uhub/src/App.tsx`/auth components.
 [AuthModal.tsx](includes/uhub/src/features/auth/AuthModal.tsx) sends `email` and `phoneNumber`, but `/api/auth/signup` ignores them, so members who
 signed up gave them and they were never stored. Save them (new columns via `init-data.cjs`), validate them, and keep them private (never in any public
@@ -988,7 +995,8 @@ Neither login nor signup has any limit today. **Salem's rules:**
 - **Rechecked 2026-12-13 (13.044 big test):** still no limit on login or sign-up. The new Traffic pages show failed log-ins per day once this quest logs them.
 - **Done when:** the rules work in the preview (tested by script), a banned address gets a clear message, records clean themselves up, and the archive exists.
 
-### [~] Quest 21: Stop committing `node_modules` (1-DD, 1-I)
+### [x] Quest 21: Stop committing `node_modules` (1-DD, 1-I)
+- **Database part done in V3.06 (README 21.025).**
 - **Code it touches (13.058):** `.gitignore`, tracked DBs (Quest 60).
 - **What:** about 42,000 `node_modules` files are tracked even though `.gitignore` excludes them. Any `npm ci` rewrites about 15,000 of them, mostly line endings, which happened on 2026-12-10. The tracked copies are also incomplete: locally, `includes/uhub` was missing `leaflet`, and `uhub-api` is missing `sanitize-html`.
 - **Plan:** `git rm -r --cached` every `node_modules` folder and commit. The Dockerfiles already run `npm ci`. Coordinate with Quest 18.
@@ -1084,7 +1092,8 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
 - **Code it touches (13.058):** `pantry-api/server/index.ts` (write routes), `includes/pantry-finder` admin forms.
 `POST`, `PUT` and `DELETE /api/pantries` in [pantry-api/server/index.ts](pantry-api/server/index.ts) accept requests from anyone.
 
-### [ ] Quest 38: Legacy PHP login: SQL injection and plaintext passwords
+### [x] Quest 38: Legacy PHP login: SQL injection and plaintext passwords
+- **Done in V3.06 (README 21.013 + 21.015): the legacy PHP login was removed from front-page.php and Apache refuses the old /includes/*.php scripts.**
 - **Code it touches (13.058):** front-page.php legacy login (protected), `includes/logout.php`, private `includes/*.php` on the VPS, MySQL `uminiondb` user table.
 - **13.056 (Salem KK): the old Logout link.** front-page.php's old dropdown "Logout" link (~line 3733) is commented out (Salem's OK);
   `includes/logout.php` is KEPT (commented out since 13.055, answers 410) until this quest looks at it. Production mounts
@@ -1203,7 +1212,8 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
   real file through it. Make the test find upload routes by itself (search for `createMediaUpload`/`multer`/busboy) so a new route can't be missed.
 - **Done when:** every upload route is on the list or proven not streamed, each has a passing real-file test, and README section 13 lists them.
 
-### [ ] Quest 114: Delete the commented-out old code once it is proven unused (Salem F, 2026-12-14, 13.055)
+### [~] Quest 114: Delete the commented-out old code once it is proven unused (Salem F, 2026-12-14, 13.055)
+- **Mostly done in V3.06 (README 21.013, 21.016): the commented-out UnionRadio and legacy blocks in front-page.php were removed.**
 - **Code it touches (13.058):** Every `OUT OF DATE, COMMENTED OUT` block: `includes/*.php`, `radio-engine.ts`, `UnionRadioView.tsx`, `broadcasts.ts`, `index.css`, hub file, `UnionPoliticCandidates.tsx`, `UnionRadioPlayer.tsx`; front-page.php (protected).
 - **What:** 13.054 and 13.055 commented out (did not delete) the old front-page UnionRadio, its play-guard, `UnionRadioPlayer.tsx`, old routes
   (radio reports, guest World Feed votes, episode up/down votes, `UnionRadioReports`), and all 24 old `includes/*.php` files. Each is marked
@@ -1216,7 +1226,8 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
   production, and only then deletes them in a later push. Same for `RadioMiniBar.tsx` and the 13.056 commented-out blocks (App.tsx mini bar,
   the old Create Broadcast view in the hub).
 
-### [ ] Quest 36: Firewalls so bots can't reach Docker services (1-AA, 2-C) ← LAST security quest (Salem, 2026-12-12)
+### [~] Quest 36: Firewalls so bots can't reach Docker services (1-AA, 2-C) ← LAST security quest (Salem, 2026-12-12)
+- **V3.06 (README 21.015, 21.022): port 4002 now on 127.0.0.1; the firewall guide and steps are in README 21.022 and 21.023 step 10.**
 - **Code it touches (13.058):** VPS firewall (ufw/Hostinger), `docker-compose.yml` `ports:` (bind to 127.0.0.1).
 - **Plan:**
   - VPS firewall: allow only SSH (key-only, ideally with fail2ban), 80 and 443.
@@ -1233,7 +1244,8 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
 Added by Salem on 2026-12-14 (13.057, Salem M): turning the site into an app is its own category, after Part 4 (Security) and before the
 optional extras. ~~Quest 118 at the top of the optional extras~~ (out of date, 13.056 → moved here in 13.057).
 
-### [ ] Quest 118: Turn this site into an app for Apple and Android (Salem OO, 2026-12-14, 13.056)
+### [~] Quest 118: Turn this site into an app for Apple and Android (Salem OO, 2026-12-14, 13.056)
+- **Built in V3.06 (README 21.017, 21.021): install-as-app, Android and iPhone projects, Android build action. Store accounts and builds: README 21.023 step 13.**
 - **Code it touches (13.058):** New `includes/uhub/public/manifest.webmanifest` + icons + service worker, `includes/uhub/src/main.tsx` (register), front-page.php `<head>` link (protected); later a Capacitor wrapper.
 - **What:** members install uminion.com like an app on iPhone/iPad and Android phones.
 - **Look into (in this order, cheapest first):** (1) an installable web app (PWA: a manifest + icons + a service worker; Android installs it
@@ -1309,7 +1321,8 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
   first). A higher limit for trusted members only is also possible (like user 3).
 - **Done when:** Salem has picked the new number (and for whom), it is set in both places, and a post with that many files was tested.
 
-### [ ] Quest 41: Give production WordPress a named volume (section 15)
+### [~] Quest 41: Give production WordPress a named volume (section 15)
+- **Fixed in code in V3.06 (README 21.015): named volume uminion_wordpress_site. Done once the one-time copy (README 21.023 step 2) runs on the VPS.**
 - **Code it touches (13.058):** `docker-compose.yml` (WordPress volume), `scripts/deploy-vps.sh`, README 14–15.
 - **What:** production WordPress keeps `/var/www/html` (WordPress core, the WooCommerce plugin, the Astra parent theme, `wp-content/uploads`) in an **anonymous** Docker volume. `docker compose up -d` keeps it, but `docker compose down` followed by `up` starts WordPress on a new empty volume. See README 13.000 warning #3. That may be how WooCommerce and Astra files went missing before the recovery, though that isn't confirmed.
 - **Plan (on the VPS, with Salem, during a quiet window):**

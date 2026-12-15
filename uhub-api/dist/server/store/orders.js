@@ -158,9 +158,19 @@ async function tellBuyerPaymentFailed(wcOrderId) {
     });
 }
 async function handleRefunds(wcOrderId) {
-    const lines = await db.selectFrom('StoreOrderLines').selectAll().where('wc_order_id', '=', wcOrderId).where('refunded_cents', '>', 0).execute();
-    const order = await db.selectFrom('StoreOrders').select(['buyer_user_id', 'status']).where('wc_order_id', '=', wcOrderId).executeTakeFirst();
+    const order = await db.selectFrom('StoreOrders').select(['buyer_user_id', 'status', 'refunded_cents']).where('wc_order_id', '=', wcOrderId).executeTakeFirst();
     const fullyRefunded = order?.status === 'refunded';
+    // A whole-order refund often names no lines (a refund made in the Stripe dashboard, or an amount typed into WooCommerce's
+    // refund box), so when the order itself says "refunded", every line counts as refunded in full.
+    const all = await db.selectFrom('StoreOrderLines').selectAll().where('wc_order_id', '=', wcOrderId).execute();
+    const lines = fullyRefunded ? all : all.filter(l => l.refunded_cents > 0);
+    // A part refund that names no lines can't be matched to a seller, so the admin settles it by hand (told once per amount).
+    const namedCents = all.reduce((sum, l) => sum + l.refunded_cents, 0);
+    if (!fullyRefunded && order && (order.refunded_cents || 0) > namedCents) {
+        await onceAction(`order:${wcOrderId}:unassigned-refund:${order.refunded_cents}`, 'refund-unassigned', String(wcOrderId), 'purchase', async () => {
+            await sendSystemNotice([ADMIN_ID], `Part refund without lines: order #${wcOrderId}`, `Order #${wcOrderId} has a part refund that doesn't say which item it was for, so no seller share or PixelTickets were changed. Please check it by hand.`, null, true);
+        });
+    }
     for (const line of lines) {
         const whole = fullyRefunded || line.refunded_cents >= line.line_cents;
         if (line.kind === 'seller') {

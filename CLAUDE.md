@@ -58,6 +58,15 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Rules that bite
 
+- **Deploy-survival rule (V3.06, README 21.001):** the VPS keeps local edits on `docker-compose.yml` lines 13–15 (`WORDPRESS_DB_USER/_PASSWORD/_NAME`)
+  and line 63 (`JWT_SECRET`), and deploys with `down` → `git stash` → `git pull` → `git stash pop` → `build --no-cache` → `up -d`. Never change those
+  lines or the lines directly next to them, or `stash pop` conflicts. `tests/v306-infrastructure.test.mjs` checks them.
+- **Astra rule (Salem F, V3.06):** `functions.php` and `front-page.php` hook the child theme onto Astra. Put new WordPress code in its own
+  `inc/*.php` file that `functions.php` only `require_once`s; never touch the enqueue code or the template header.
+- **Store (V3.06, README 21.007–21.011):** WooCommerce is the source of truth (products, prices, cart, Stripe). uhub-api `server/store/` mirrors it by
+  SKU (one SKU = one product, any case), keeps seller escrow (97/3, payouts by user id 1 only) and logs every action FIRST in `StoreActionLog`
+  (unique key, never pay twice, never retry a payment). Never trust a nudge/webhook body about money: re-read the order from WordPress.
+- **Secrets:** `tests/v306-secret-scan.test.mjs` fails on live keys in tracked files. The repo is public.
 - **Protected PHP (Salem, 13.055): never change without Salem's explicit OK:** `wp-content/themes/astra-child/front-page.php`, `functions.php`,
   `inc/uminion-traffic.php`, `local-preview/db.Conn.Ver01.php`, `local-preview/mu-plugins/uminion-lag-trace.php`. If a fix needs one, report + ask.
 - **Picture uploads (13.059):** every picture goes through `uhub-api/server/safe-picture.ts` (15 MB, JPG/PNG/GIF/WebP, re-saved by sharp).
@@ -99,13 +108,13 @@ we make, update the "Change log" and any section below that the change affects.*
   Cart links are `https://uminion.com/cart?add-to-cart=SKU`.
 - MemeBox redesign (Quest 2): 10 posts + up to 10 user posts, load just in time, rotate entries, comments on demand.
   Salem rejected: sharing one copy of posts across MemeBoxes, and paginating posts.
-- Million-Pixel must give NO free PixelTickets (currently `ensureInventory` grants 1000); tickets only via a verified
-  payment webhook (Quest 17). There are no webhooks anywhere in the code yet.
+- ~~Million-Pixel must give NO free PixelTickets (currently `ensureInventory` grants 1000)~~ (out of date, V3.06 21.010: new accounts start at 0,
+  the first 300 got 1, tickets are WooCommerce products `PIXELTICKETS-<N>`, the board opens only by user 1's switch; the `userId !== 1` line stays).
 - **VPS map: README sections 14 + 15 (Salem's, authoritative).** Stack `uminionclassicv001` serves uminion.com incl.
   WordPress+WooCommerce (`uminiondb` in shared `container_uminionmysql`). Never prune volumes / `down -v`; never touch
   `/root/private-includes`. Later contributors start at README section 18 (16 = preview vs production, 17 = UmiMatch,
-  19 = production logs review, 13.047; 20 = where things live; 21 = WooCommerce game plan).
-- **Prod WordPress `/var/www/html` is an ANONYMOUS volume** (holds WooCommerce + Astra parent + uploads). `up -d` keeps it;
+  19 = production logs review, 13.047; 20 = where things live; 21 = V3.06 store, security and apps, entries 21.001+; later patches continue 21.0NN).
+- **Prod WordPress `/var/www/html`** ~~is an ANONYMOUS volume~~ (V3.06 21.015: named volume `uminion_wordpress_site`, after the one-time copy in README 21.023 step 2) (holds WooCommerce + Astra parent + uploads). `up -d` keeps it;
   `compose down` then `up` loses it → README 13.000 warning #3, Quest 41. deploy-vps.sh only uses `up -d` (safe).
 - **Preview currently holds a PRODUCTION DATA COPY** (README 13.010) for lag work. Never copy it into the repo; restore the
   preview from the `uminion-preview-backup_*_before_proddata` volumes when the lag batches are done.
@@ -123,6 +132,11 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- V3.06 2026-12-15 — branch `V3.06-TeenyTinyUpgrade`, README section 21 (21.001–21.024): WooCommerce source of truth + SKU sync, right-side
+  checkout panel (Stripe), seller escrow 97/3, log-first store actions (7 d / 90 d / 27 y), PixelTickets bought (first 300 got 1), UmiMail queue with
+  hidden weekly immediates, security (no fallback JWT, 7-day cookie, token_version, CSRF origin guard, Chatroom 3 on server, Apache headers/limits,
+  port 4002 on 127.0.0.1, sqlite-web passwords), named WordPress volume, page001 removed, front-page.php cleaned, PWA + Android/iPhone apps.
 
 - 13.060 2026-12-15 — Salem A–J after 13.059: Admin Hub switch "Logged-out visitors can read the World Feed" (user 1); +18 badge only on the
   front page while the uHub is closed (engine checks `/now` every 60 s there); Quests 134 (fake visitor address), 135 (recordings from other

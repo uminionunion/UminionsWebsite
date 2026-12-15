@@ -3,7 +3,7 @@
 //
 // How it works:
 //   - The password is kept only as a bcrypt hash in SecretSettings (key chatroom3_password_hash), never sent to browsers.
-//   - Until user id 1 sets a new one (Admin Hub → Site settings → "Chatroom 3 password"), the old password keeps working, so
+//   - Until user id 1 sets a new one (Admin Hub → Store → "Chatroom 3 password"), the old password keeps working, so
 //     nothing changes for members on deploy day. Change it once you can: the old one is in the public code history.
 //   - The browser sends the password once ('unlockChatroom3'); the server remembers "unlocked" for that one live connection.
 //   - 5 wrong tries per connection per 10 minutes, and 20 per internet address per hour.
@@ -50,7 +50,7 @@ export async function setChatroom3Password(password: string) {
 }
 
 const router = Router();
-/** Admin Hub → Site settings: user id 1 sets a new Chatroom 3 password (8 to 200 characters). */
+/** Admin Hub → Store: user id 1 sets a new Chatroom 3 password (8 to 200 characters). */
 router.put('/api/admin/chatroom3-password', requireAuth, async (req: Request, res: Response) => {
   if (req.user?.userId !== 1) return res.status(403).json({ error: 'Only user id 1 can change this.' });
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
