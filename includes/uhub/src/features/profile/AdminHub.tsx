@@ -9,6 +9,7 @@ const FriendReportsPanel = React.lazy(() => import('../friends/FriendReportsPane
 const ReactionEmojisPanel = React.lazy(() => import('../umimatch/ReactionEmojisPanel'));
 const SiteSettingsPanel = React.lazy(() => import('./SiteSettingsPanel')); // 13.056 (Salem F/GG/BB/QQ/JJ), user id 1 only
 const DraftUminionMail = React.lazy(() => import('./DraftUminionMail')); // 13.059 (Salem AA)
+const StoreAdminPanel = React.lazy(() => import('../store/StoreAdminPanel')); // 21.011 (V3.06): SKU report, seller payouts, switches
 const UMIMATCH_ADMIN_ID = 1; // the reaction-emoji upload is UmiMatch's admin (user id 1) only, as before
 import { Button } from '../../components/ui/button';
 import {
@@ -127,7 +128,7 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
   onOpenTraffic?: () => void; // 13.056 (Salem J): phones have no top-left Traffic button, so it is here
 }) => {
   const { user } = useAuth();
-  const [panel, setPanel] = useState<'reports' | 'emojis' | 'settings' | 'mail' | null>(null);
+  const [panel, setPanel] = useState<'reports' | 'emojis' | 'settings' | 'mail' | 'store' | null>(null);
   const [category, setCategory] = useState<'pictures' | 'people' | 'site'>('pictures'); // 13.059 (Salem B.2.9): category pages
   return <>
   <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 p-4">
@@ -160,6 +161,7 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
       </div>}
       {category === 'site' && <div className="uhub-admin-button-row flex min-w-0 flex-wrap items-center gap-2">
         {user?.id === UMIMATCH_ADMIN_ID && <Button className="bg-sky-600 hover:bg-sky-700 text-white text-sm" onClick={() => setPanel('settings')} data-admin-site-settings>Site settings</Button>}
+        <Button className="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold" onClick={() => setPanel('store')} data-admin-store>Store</Button>
         {onOpenTraffic && <Button className="bg-orange-600 hover:bg-orange-700 text-black text-sm font-bold" onClick={onOpenTraffic} data-admin-traffic>Traffic</Button>}
         {user?.id !== UMIMATCH_ADMIN_ID && !onOpenTraffic && <p className="text-xs text-gray-400">Site settings are for user id 1; Traffic is the top-left button.</p>}
       </div>}
@@ -170,6 +172,7 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
     {panel === 'emojis' && <ReactionEmojisPanel onClose={() => setPanel(null)} />}
     {panel === 'settings' && <SiteSettingsPanel onClose={() => setPanel(null)} />}
     {panel === 'mail' && <DraftUminionMail onClose={() => setPanel(null)} />}
+    {panel === 'store' && <StoreAdminPanel onClose={() => setPanel(null)} />}
   </Suspense>
   </>;
 };

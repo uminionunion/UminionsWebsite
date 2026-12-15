@@ -16,6 +16,7 @@ import ProfilePhotoEditor, { ProfilePhotoSuccessToast } from './features/profile
 import { PROFILE_PHOTOS_CHANGED_EVENT, type ProfilePhotosChangedDetail } from './lib/profile-photo-events';
 import { trackFunnel } from './lib/site-monitor';
 import BanNotice from './components/BanNotice';
+import CheckoutPanel from './features/store/CheckoutPanel'; // 21.011 (V3.06): right-side WooCommerce checkout
 // 13.056 (Salem C): ~~import RadioMiniBar from './features/unionradio/RadioMiniBar';~~ (out of date: the bottom-left mini bar is gone)
 // ~~import { radioPortalRoot } from './features/unionradio/radio-ui';~~ (out of date, only the mini bar used it here)
 import { setRadioHubOpen, setRadioSignedIn, startRadioPresence } from './lib/radio-engine';
@@ -284,6 +285,7 @@ useEffect(() => {
       )}
 
       <BanNotice />
+      <CheckoutPanel isLoggedIn={Boolean(user)} />
 
       {zoomedBadge && (
         <BadgeZoomToast

@@ -3,6 +3,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Textarea } from '../../components/ui/textarea';
 import { X } from 'lucide-react';
+import { SkuField, SKU_PATTERN } from '../store/SkuField';
 import { useAuth } from '../../hooks/useAuth';
 
 interface MainUhubFeatureV001ForAddProductModalProps {
@@ -225,6 +226,10 @@ const MainUhubFeatureV001ForAddProductModal: React.FC<MainUhubFeatureV001ForAddP
       setError('Title and price are required');
       return;
     }
+    if (!SKU_PATTERN.test(wooSku.trim())) { // 21.007
+      setError('A SKU is required: 2 to 64 letters, numbers, dots, dashes or underscores (or press Make one).');
+      return;
+    }
 
     if (!paymentMethod) {
       setError('Payment method is required');
@@ -262,7 +267,7 @@ const MainUhubFeatureV001ForAddProductModal: React.FC<MainUhubFeatureV001ForAddP
       formData.append('price', price);
       formData.append('payment_method', paymentMethod);
       formData.append('payment_url', websiteUrl);
-      formData.append('sku_id', wooSku);
+      formData.append('sku_id', wooSku.trim());
 
       // For admins: add store_id
       if ((isHighHighHighAdmin || isHighHighAdmin) && storeId) {
@@ -403,16 +408,8 @@ const MainUhubFeatureV001ForAddProductModal: React.FC<MainUhubFeatureV001ForAddP
             />
           </div>
 
-          {isHighHighHighAdmin && (
-            <div>
-              <label className="block font-semibold mb-2">SKU ID</label>
-              <Input
-                value={wooSku}
-                onChange={(e) => setWooSku(e.target.value)}
-                placeholder="SKU code (optional)"
-              />
-            </div>
-          )}
+          {/* 21.007 (V3.06): ~~SKU only for HIGH-HIGH-HIGH admins, optional~~ → everyone, required */}
+          <SkuField value={wooSku} onChange={setWooSku} userId={user?.id} />
 
           <div>
             <label className="block font-semibold mb-2">

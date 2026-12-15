@@ -4,6 +4,7 @@ import { Input } from '../../components/ui/input';
 import { Textarea } from '../../components/ui/textarea';
 import { X, Upload } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { SkuField } from '../store/SkuField'; // 21.007 (V3.06)
 
 interface MainUhubFeatureV001ForEditProductModalProps {
   isOpen: boolean;
@@ -117,7 +118,7 @@ const MainUhubFeatureV001ForEditProductModal: React.FC<MainUhubFeatureV001ForEdi
       formData.append('price', price);
       formData.append('payment_method', paymentMethod);
       formData.append('payment_url', websiteUrl);
-      formData.append('sku_id', wooSku);
+      formData.append('sku_id', wooSku.trim());
 
       // Add user store assignment if selected
       if (selectedUserStoreId) {
@@ -339,6 +340,8 @@ const handleEditStoreImage = (type: 'badge' | 'banner') => {
               required
             />
           </div>
+
+          <SkuField value={wooSku} onChange={setWooSku} userId={user?.id} />
 
           <div>
             <label className="block font-semibold mb-2">

@@ -11,6 +11,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { TakeoverSettingSwitch } from '../unionradio/radio-takeover';
 import { DeleteAccountBox, MyStuffPanel } from './MyStuffPanel'; // 13.059 (Salem DD)
 import { AccountSecurityPanel } from './AccountSecurityPanel'; // 21.004 (V3.06)
+import MyStorePanel from '../store/MyStorePanel'; // 21.011 (V3.06): My orders + My sales
 // 13.058 (Salem N): umiMail is the top half of Settings (loaded only when Settings opens).
 const UmiMailPanel = React.lazy(() => import('../umimail/UmiMailPanel'));
 
@@ -134,6 +135,7 @@ const MainUhubFeatureV001ForSettingsView = () => {
     <div className="space-y-8">
       {user && <React.Suspense fallback={<div className="uhub-skeleton h-72 w-full rounded" role="status" aria-label="Loading umiMail" />}><UmiMailPanel /></React.Suspense>}
       {user && <MyStuffPanel />}
+      {user && <MyStorePanel />}
       {user && <AccountSecurityPanel />}
       <div>
         <h4 className="font-bold text-lg mb-4">General Settings</h4>

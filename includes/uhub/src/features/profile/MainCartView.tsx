@@ -9,6 +9,7 @@ import {
   useMainCart,
   type MainCartEntry,
 } from '../../lib/internal-cart';
+import { openCheckout } from '../../lib/woo-cart';
 
 interface MainCartViewProps {
   isLoggedIn: boolean;
@@ -17,7 +18,8 @@ interface MainCartViewProps {
   closeLabel: string;
 }
 
-const CHECKOUT_DISABLED_REASON = 'Checkout is coming soon. It stays disabled until store checkout (WooCommerce) is connected.';
+// 21.011 (V3.06): ~~Checkout disabled until WooCommerce is connected~~ now opens the right-side checkout panel (features/store/CheckoutPanel.tsx).
+const CHECKOUT_NOTE = 'Tax, shipping and payment (Stripe) are on the next screen.';
 
 const MainCartView = ({ isLoggedIn, onClose, onViewProduct, closeLabel }: MainCartViewProps) => {
   const { cart, isLoading, error, reload } = useMainCart(isLoggedIn);
@@ -129,10 +131,10 @@ const MainCartView = ({ isLoggedIn, onClose, onViewProduct, closeLabel }: MainCa
       )}
 
       <div className="border-t border-gray-700 pt-3">
-        <Button type="button" className="uhub-cart-checkout h-10 w-full" disabled aria-disabled="true" title={CHECKOUT_DISABLED_REASON}>
+        <Button type="button" className="uhub-cart-checkout h-10 w-full" disabled={!cart.items.length} onClick={openCheckout}>
           Checkout
         </Button>
-        <p className="mt-1 text-center text-[11px] text-gray-500">{CHECKOUT_DISABLED_REASON}</p>
+        <p className="mt-1 text-center text-[11px] text-gray-500">{CHECKOUT_NOTE}</p>
       </div>
 
       {cart.saved.length > 0 && (

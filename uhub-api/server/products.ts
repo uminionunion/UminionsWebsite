@@ -677,6 +677,18 @@ router.patch('/cart/:itemId', authenticate, async (req, res) => {
     return;
   }
 
+  // 21.011 (V3.06): the checkout panel changes the quantity (1-99) too.
+  const quantity = req.body?.quantity;
+  if (quantity !== undefined) {
+    const q = Number(quantity);
+    if (!Number.isInteger(q) || q < 1 || q > 99) { res.status(400).json({ message: 'quantity must be 1 to 99' }); return; }
+    const cartItem = await findOwnedCartItem((req.params as Record<string, string>).itemId, req.user.userId);
+    if (!cartItem) { res.status(403).json({ message: 'You do not own this cart item' }); return; }
+    await db.updateTable('MainHubUpgradeV001ForInternalCart').set({ quantity: q }).where('id', '=', cartItem.id).execute();
+    res.json({ message: 'Quantity updated', quantity: q });
+    return;
+  }
+
   if (typeof req.body?.saved_for_later !== 'boolean') {
     res.status(400).json({ message: 'saved_for_later must be true or false' });
     return;
