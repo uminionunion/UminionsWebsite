@@ -538,12 +538,12 @@ const defaults = {
     image_url: `/includesUserPictures/UminionLogo0${number}.00.2024Classic.webp`,
     title: `Sister Union #${number}: ${['Union News', 'Union Radio', 'Union Drive'][index]} - 2024 Classic`,
     price: '$69.95',
-    website: `https://page001.uminion.com/cart/?add-to-cart=UStoreButton005.0${26 + index}.01A`,
+    website: `https://www.uminion.com/cart/?add-to-cart=UStoreButton005.0${26 + index}.01A`,
   })),
   cover: [{ image_url: defaultCover }],
   center: [{ image_url: '/uhub/dist/UminionAnchor.png' }],
   bottom: [
-    { image_url: '', title: 'Become an Official Member of the Union via getting your Union Card Today!', website: 'https://page001.uminion.com/product/official-uminion-union-card/' },
+    { image_url: '', title: 'Become an Official Member of the Union via getting your Union Card Today!', website: 'https://www.uminion.com/product/official-uminion-union-card/' },
     { image_url: defaultCover },
   ],
 };
@@ -566,7 +566,7 @@ console.log('[init-data] Editable carousel defaults imported (existing collectio
 // Quest 44 (README 13.012): saved links to the giant originals in /StoreProductsAndImagery (40-378 MB PNGs)
 // now point at the small web versions in /includesUserPictures (shipped with the site from the repo).
 // Runs once (marker), touches only rows still pointing at a /StoreProductsAndImagery/*.png address
-// (including the retired page001.uminion.com host), and never deletes anything. The originals stay on the server.
+// (including the retired page-one host that V3.06 21.014 rewrites to www), and never deletes anything. The originals stay on the server.
 db.transaction(() => {
   const marker = 'web-pictures-v1';
   if (db.prepare('SELECT slot FROM UhubCarouselDefaultsImported WHERE slot = ?').get(marker)) return;

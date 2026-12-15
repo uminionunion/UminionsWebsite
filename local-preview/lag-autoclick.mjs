@@ -98,7 +98,7 @@ async function run() {
 
   // 3. Click through visible uHub buttons (skipping anything destructive), one every ~2.5 s.
   const labels = await evaluate(`(() => {
-    const root = document.getElementById('emojiLineForGitHubQuest34onFrontPage001') || document.body;
+    const root = document.getElementById('emojiLineForGitHubQuest34onFrontPage') || document.body;
     const seen = new Set();
     return [...document.querySelectorAll('button, [role="button"]')]
       .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; })

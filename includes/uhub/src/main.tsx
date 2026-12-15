@@ -14,15 +14,17 @@ import './index.css';
 // (scheduleFirstLoadRefresh) was removed. It was meant to give the cache room to breathe, but it made every
 // first visit download the whole site twice. The old code is in git history before this change.
 
-// Mount into page001's dedicated placeholder div (falls back to '#root' for local dev).
-const mountPoint = document.getElementById('emojiLineForGitHubQuest34onFrontPage001') || document.getElementById('root');
+// Mount into the front page's dedicated placeholder div (falls back to '#root' for local dev).
+// 21.014 (Quest 15): the div was renamed from ...FrontPage001; the old id is still accepted so a cached old page keeps working.
+const FRONT_PAGE_MOUNT_IDS = ['emojiLineForGitHubQuest34onFrontPage', 'emojiLineForGitHubQuest34onFrontPage001'];
+const mountPoint = FRONT_PAGE_MOUNT_IDS.map(id => document.getElementById(id)).find(Boolean) || document.getElementById('root');
 
 if (!mountPoint) {
   throw new Error('uHub mount point was not found.');
 }
 
 mountPoint.classList.add('uhub-root', 'dark');
-mountPoint.style.setProperty('display', mountPoint.id === 'emojiLineForGitHubQuest34onFrontPage001' ? 'contents' : 'inline-flex', 'important');
+mountPoint.style.setProperty('display', FRONT_PAGE_MOUNT_IDS.includes(mountPoint.id) ? 'contents' : 'inline-flex', 'important');
 mountPoint.style.setProperty('align-items', 'center', 'important');
 mountPoint.style.setProperty('width', 'fit-content', 'important');
 mountPoint.style.setProperty('height', 'auto', 'important');

@@ -81,7 +81,7 @@ test('circled custom buttons use shared SVG icons rather than platform emoji', (
     [3, 'Heart', 'Heart'], [4, 'TreePalm', 'Skull'], [6, 'ShipWheel', 'ShipWheel'],
     [7, 'ShipWheel', 'Ship'], [8, 'Star', 'Star'], [9, 'BookOpen', 'BookOpen'],
     [13, 'KeyRound', 'KeyRound'], [14, 'Wrench', 'Wrench'], [15, 'Projector', 'Projector'], // 13.059 (Salem B.2.6): always the white projector on copper (~~'ImageIcon' when active~~)
-    ['CustomButtonsPage001sNextPageButton', 'SkipForward', 'SkipForward'],
+    ['CustomButtonsFirstPagesNextPageButton', 'SkipForward', 'SkipForward'],
   ]) {
     assert.equal(render(number, false).type, inactive);
     assert.equal(render(number, true).type, active);

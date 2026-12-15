@@ -64,7 +64,7 @@ ob_start('uminion_site_picture_versions');
             // on <body> so it plays on across the hub; it is let through. Only the legacy front-page radio stays paused.
             var realPlay = HTMLMediaElement.prototype.play;
             HTMLMediaElement.prototype.play = function () {
-                var inReactApp = this.closest && this.closest('#emojiLineForGitHubQuest34onFrontPage001, #TheReactMemeImplementationConnection001, #root');
+                var inReactApp = this.closest && this.closest('#emojiLineForGitHubQuest34onFrontPage, #TheReactMemeImplementationConnection001, #root');
                 var isNewUnionRadio = this.getAttribute && this.getAttribute('data-union-radio-player') === 'engine';
                 if (!inReactApp && !isNewUnionRadio && this.id !== 'preview') { return Promise.resolve(); }
                 return realPlay.apply(this, arguments);
@@ -101,7 +101,7 @@ ob_start('uminion_site_picture_versions');
                 width: max-content;
             }
             #uhub-launcher-layout #emojiLineForGitHubQuest54onFrontPage { grid-column: 1; grid-row: 1; }
-            #uhub-launcher-layout #emojiLineForGitHubQuest34onFrontPage001 { display: contents; }
+            #uhub-launcher-layout #emojiLineForGitHubQuest34onFrontPage { display: contents; }
             #uhub-launcher-layout .uhub-app-root { display: contents; }
             #uhub-launcher-layout #emojiLineForGitHubQuest34onFrontPage002,
             #uhub-launcher-layout #emojiLineForGitHubQuest34onFrontPage003,
@@ -2385,8 +2385,8 @@ button {
 			<!-- This Code BELOW is part of: "GitHub Quest#34's Part 1 of Z: (part of 'test001' of:) 'inserting the ROOT-id-code that our react will use for creating the 'MainHub' of our ReactNavBar"-->
 
             <div id="uhub-launcher-layout">
-            <div id="emojiLineForGitHubQuest54onFrontPage"></div> <!-- Presently Completed (in merging in, from page002 and into page001) as of 8/21/26 --> 
-            <div id="emojiLineForGitHubQuest34onFrontPage001"></div> <!-- Page007's uHub controls share this launcher grid with Pantry Finder. -->
+            <div id="emojiLineForGitHubQuest54onFrontPage"></div> <!-- Presently Completed (merged in from the old second page into this front page) as of 8/21/26 --> 
+            <div id="emojiLineForGitHubQuest34onFrontPage"></div> <!-- Page007's uHub controls share this launcher grid with Pantry Finder. -->
             <div id="emojiLineForGitHubQuest34onFrontPage002"></div>
             <div id="emojiLineForGitHubQuest34onFrontPage003"></div>
             <div id="emojiLineForGitHubQuest34onFrontPage004"></div>
@@ -2702,35 +2702,35 @@ button {
           <div id="BetaButtonV001-modalContent">
             <div id="BetaButtonV001-grid">
               <!-- 25 tiles -->
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-001" data-index="1" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page001</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-002" data-index="2" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page002</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-003" data-index="3" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page003</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-004" data-index="4" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page004</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-005" data-index="5" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page005</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-001" data-index="1" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 001</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-002" data-index="2" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 002</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-003" data-index="3" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 003</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-004" data-index="4" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 004</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-005" data-index="5" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 005</span></a>
 
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-006" data-index="6" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page006</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-007" data-index="7" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page007</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-008" data-index="8" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page008</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-009" data-index="9" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page009</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-010" data-index="10" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page010</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-006" data-index="6" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 006</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-007" data-index="7" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 007</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-008" data-index="8" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 008</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-009" data-index="9" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 009</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-010" data-index="10" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 010</span></a>
 
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-011" data-index="11" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page011</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-012" data-index="12" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page012</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-013" data-index="13" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page013</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-014" data-index="14" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page014</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-015" data-index="15" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page015</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-011" data-index="11" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 011</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-012" data-index="12" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 012</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-013" data-index="13" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 013</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-014" data-index="14" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 014</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-015" data-index="15" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 015</span></a>
 
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-016" data-index="16" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page016</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-017" data-index="17" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page017</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-018" data-index="18" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page018</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-019" data-index="19" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page019</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-020" data-index="20" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page020</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-016" data-index="16" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 016</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-017" data-index="17" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 017</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-018" data-index="18" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 018</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-019" data-index="19" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 019</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-020" data-index="20" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 020</span></a>
 
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-021" data-index="21" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page021</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-022" data-index="22" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page022</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-023" data-index="23" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page023</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-024" data-index="24" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page024</span></a>
-              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-025" data-index="25" href="#" role="button"><span class="bg-overlay"></span><span class="label">Page025</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-021" data-index="21" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 021</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-022" data-index="22" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 022</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-023" data-index="23" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 023</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-024" data-index="24" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 024</span></a>
+              <a class="BetaButtonV001-pageBtn" id="BetaButtonV001-pageBtn-025" data-index="25" href="#" role="button"><span class="bg-overlay"></span><span class="label">Beta 025</span></a>
             </div>
           </div>
 
@@ -3752,7 +3752,7 @@ function initShareButton(btn) {
     // Each entry is an object with { url: 'https://...', image: 'https://... or null' }
     // Edit any entry here to customize the destination URL and optional background image for that page.
     const BetaButtonV001_pages = {
-      1:  { url: 'https://uminion.com', image: null }, 2:  { url: '//Page002.uminion.com', image: null },
+      1:  { url: 'https://uminion.com', image: null }, 2:  { url: 'https://www.uminion.com', image: null },
       3:  { url: 'https://uminion.com', image: null }, 4:  { url: 'https://uminion.com', image: null },
       5:  { url: 'https://uminion.com', image: null }, 6:  { url: 'https://uminion.com', image: null },
       7:  { url: 'https://uminion.com', image: null }, 8:  { url: 'https://uminion.com', image: null },
@@ -3851,7 +3851,7 @@ function initShareButton(btn) {
 
       tiles.forEach((tile, idx) => {
         const pageNum = startIndex + idx;
-        const labelText = 'Page' + pad(pageNum);
+        const labelText = 'Beta ' + pad(pageNum);
 
         let labelEl = tile.querySelector('.label');
         if (!labelEl){ labelEl = document.createElement('span'); labelEl.className = 'label'; tile.appendChild(labelEl); }

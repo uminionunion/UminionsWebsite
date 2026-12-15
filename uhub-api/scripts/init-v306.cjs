@@ -217,5 +217,28 @@ module.exports = function initV306(db) {
     })();
   }
 
+  // 21.014 (Quest 15, Salem Q): page001.uminion.com is retired (expired certificate). Saved links and pictures that still point
+  // there are rewritten to www.uminion.com, the only website. Safe to run at every start: it only touches rows that still contain
+  // the old host, and changes nothing else. Columns are checked first, so older copies without a column are skipped.
+  {
+    const linkColumns = ['website', 'payment_url', 'image_url', 'logo_url', 'cover_image_url', 'media_url', 'url', 'link'];
+    const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().map(r => r.name);
+    let changed = 0;
+    db.transaction(() => {
+      for (const table of tables) {
+        const columns = columnsOf(table);
+        for (const column of linkColumns) {
+          if (!columns.includes(column)) continue;
+          const result = db.prepare(`UPDATE "${table}" SET "${column}" =
+              replace(replace(replace("${column}", 'http://page001.uminion.com', 'https://www.uminion.com'),
+                'https://page001.uminion.com', 'https://www.uminion.com'), '//page001.uminion.com', '//www.uminion.com')
+            WHERE "${column}" LIKE '%page001.uminion.com%'`).run();
+          changed += result.changes;
+        }
+      }
+    })();
+    if (changed) console.log(`[init-v306] Quest 15: ${changed} saved link(s) moved from the retired page001 host to www.uminion.com.`);
+  }
+
   console.log('[init-v306] V3.06 tables verified (store mirror, orders, escrow, action log, umiMail queue, PixelTicket ledger).');
 };

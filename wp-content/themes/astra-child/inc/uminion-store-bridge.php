@@ -417,3 +417,27 @@ html.uhub-in-panel .site-content>.ast-container{padding:12px!important;max-width
 </style>
     <?php
 }, 5);
+
+/* ------------------------------------------------------------------ cart links by SKU (21.014, Quest 15) ------------------------------------------------------------------ */
+
+/** Old uHub cart buttons link to /cart/?add-to-cart=<SKU>, but WooCommerce's own add-to-cart only understands product ids.
+ *  Before WooCommerce handles the link (wp_loaded, priority 20), a SKU is swapped for its product id. A variation SKU also
+ *  fills in its parent and options. An unknown SKU is left alone, so WooCommerce shows its usual "cannot be added" notice. */
+add_action('wp_loaded', function () {
+    if (!isset($_REQUEST['add-to-cart']) || !function_exists('wc_get_product_id_by_sku')) { return; }
+    $wanted = sanitize_text_field(wp_unslash($_REQUEST['add-to-cart']));
+    if ($wanted === '' || ctype_digit($wanted) || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$/', $wanted)) { return; }
+    $id = (int) wc_get_product_id_by_sku($wanted);
+    if ($id <= 0) { return; }
+    $product = wc_get_product($id);
+    if (!$product) { return; }
+    if ($product->is_type('variation')) {
+        $_REQUEST['add-to-cart'] = $_GET['add-to-cart'] = (string) $product->get_parent_id();
+        $_REQUEST['variation_id'] = $_GET['variation_id'] = (string) $id;
+        foreach ($product->get_variation_attributes() as $name => $value) {
+            if ($value !== '' && !isset($_REQUEST[$name])) { $_REQUEST[$name] = $_GET[$name] = $value; }
+        }
+    } else {
+        $_REQUEST['add-to-cart'] = $_GET['add-to-cart'] = (string) $id;
+    }
+}, 1);

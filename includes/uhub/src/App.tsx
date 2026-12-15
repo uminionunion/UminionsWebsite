@@ -214,7 +214,7 @@ useEffect(() => {
 
   return (
     // Compact horizontal bar (instead of page007's full-page header/main/footer layout)
-    // so the 5 buttons sit in a single row inside page001's "FrontPage001" mount div.
+    // so the 5 buttons sit in a single row inside the front page's uHub mount div.
     <div className="uhub-app-root relative inline-flex flex-wrap items-center gap-3">
       {footerLauncher ? createPortal(launcherButton, footerLauncher) : launcherButton}
 
