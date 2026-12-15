@@ -1,7 +1,6 @@
 import { PERMABAN_TEXT } from './site-bans.js';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import { db } from './db.js';
 import { sql } from 'kysely';
 import path from 'path';
@@ -9,7 +8,8 @@ import fs from 'fs';
 
 const router = Router();
 
-import { JWT_SECRET } from './auth-middleware.js'; // Quest 24: one place reads the secret
+import { readTokenUser } from './auth-middleware.js'; // Quest 24: one place reads the secret
+import { issueLoginCookie, clearLoginCookie, tokenVersionOk } from './session-cookie.js'; // 21.002
 import { clientAddress, hashAddress } from './client-address.js';
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -194,15 +194,7 @@ router.post('/signup', async (req, res) => {
 
       // Log the new user in immediately (same as /login) so the session cookie actually exists,
       // instead of leaving the frontend showing a "logged in" UI with no real auth token behind it.
-      const token = jwt.sign({ userId: newUser.id, username: prefixedUsername }, JWT_SECRET, {
-        expiresIn: '7d',
-      });
-
-      res.cookie('token', token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-      });
+      await issueLoginCookie(res, { id: newUser.id, username: prefixedUsername }); // 21.002: 7-day cookie with token_version
 
       res.status(201).json({
         id: newUser.id,
@@ -311,17 +303,8 @@ router.post('/login', async (req, res) => {
     console.log(`[LOGIN] SUCCESS: User "${user.username}" logged in`);
     console.log(`[LOGIN] Admin roles - HighHighHigh: ${user.is_high_high_high_admin}, HighHigh: ${user.is_high_high_admin}`);
 
-    // Create JWT token
-    const token = jwt.sign({ userId: user.id, username: user.username }, JWT_SECRET, {
-      expiresIn: '7d',
-    });
+    await issueLoginCookie(res, { id: user.id, username: user.username }); // 21.002: 7-day cookie with token_version
 
-    res.cookie('token', token, { 
-      httpOnly: true, 
-      secure: process.env.NODE_ENV === 'production', 
-      sameSite: 'strict' 
-    });
-    
     // IMPORTANT: Return admin fields so frontend knows user is admin
    res.status(200).json({ 
   id: user.id, 
@@ -351,12 +334,7 @@ router.post('/login', async (req, res) => {
  * Response: { message }
  */
 router.post('/logout', (req, res) => {
-  res.cookie('token', '', { 
-    expires: new Date(0), 
-    httpOnly: true, 
-    secure: process.env.NODE_ENV === 'production', 
-    sameSite: 'strict' 
-  });
+  clearLoginCookie(res); // 21.002
   res.status(200).json({ message: 'Logged out successfully' });
 });
 
@@ -375,10 +353,8 @@ router.get('/me', async (req, res) => {
     return;
   }
 
-  let payload: { userId: number; username: string };
-  try {
-    payload = jwt.verify(token, JWT_SECRET) as { userId: number; username: string };
-  } catch (error) {
+  const payload = readTokenUser(token);
+  if (!payload || !(await tokenVersionOk(payload.userId, payload.tv))) {
     res.status(401).json({ message: 'Invalid token' });
     return;
   }

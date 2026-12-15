@@ -5,6 +5,11 @@ import jwt from 'jsonwebtoken';
 import { validateInput } from './input-validation.js';
 
 import { JWT_SECRET } from './auth-middleware.js'; // Quest 24: one place reads the secret
+import { tokenVersionOk } from './session-cookie.js'; // 21.002
+import { isChatroom3, checkChatroom3Password, mayTryChatroom3 } from './chatroom-lock.js'; // 21.005
+import { makeRateLimiter } from './request-guards.js'; // 21.002: chat message rate limit
+const chatBurst = makeRateLimiter(5, 10_000);
+const chatPerMinute = makeRateLimiter(30, 60_000);
 import { accountBans, CHATS_BAN_TEXT } from './site-bans.js';
 import { autoReport, isTalkingBanned, TALKING_BANNED_TEXT } from './community.js';
 import { anonymousCode, chatRoomAccess, CHAT_MESSAGE_MAX, userRoomId } from './chat-rooms.js';
@@ -330,6 +335,8 @@ export function setupChat(io: SocketIOServer) {
     if (token) {
       try {
         const payload = jwt.verify(token, JWT_SECRET) as UserPayload;
+        // 21.002: an ended token (token_version raised) joins as anonymous.
+        if (!(await tokenVersionOk(payload.userId, (payload as any).tv))) throw new Error('ended token');
         // 13.047: a PermaBanned account gets no live connection at all.
         if ((await accountBans(payload.userId)).permabanned) return next(new Error('permabanned'));
         socket.user = payload;
@@ -362,6 +369,12 @@ export function setupChat(io: SocketIOServer) {
         socket.emit('error', { message: access === 'login' ? 'You must be logged in to use this chatroom.' : 'Unknown chatroom.' });
         return true;
       }
+      // 21.005: Chatroom 3 needs its password, checked on this server for this connection (chatroom-lock.ts).
+      if (isChatroom3(room) && !(socket.data as any).chatroom3Unlocked) {
+        socket.emit('error', { message: 'This chatroom is password protected.', code: 'chatroom3-locked' });
+        socket.emit('chatroom3Locked', { room });
+        return true;
+      }
       // 13.055: member-made rooms: the room must exist and its maker must not have banned this member.
       const userRoomProblem = await userRoomRefusal(room as string, socket.user?.userId);
       if (userRoomProblem) {
@@ -371,6 +384,18 @@ export function setupChat(io: SocketIOServer) {
       }
       return false;
     };
+
+    // 21.005: the password for Chatroom 3 (any Sister Union page). Answers through the callback: { ok } or { ok:false, error }.
+    socket.on('unlockChatroom3', async (data: { password?: string }, reply?: (answer: { ok: boolean; error?: string }) => void) => {
+      const answer = typeof reply === 'function' ? reply : () => undefined;
+      const address = String(socket.handshake.headers['x-forwarded-for'] || socket.handshake.address || '').split(',')[0].trim();
+      if (!mayTryChatroom3(socket.id, address)) return answer({ ok: false, error: 'Too many tries. Wait a few minutes.' });
+      if (await checkChatroom3Password(data?.password)) {
+        (socket.data as any).chatroom3Unlocked = true;
+        return answer({ ok: true });
+      }
+      answer({ ok: false, error: 'Incorrect password' });
+    });
 
     socket.on('joinRoom', async (room) => {
       if (await refused(room)) return;
@@ -498,6 +523,11 @@ export function setupChat(io: SocketIOServer) {
 
     socket.on('sendMessage', async (data: { room: string; content: string; isAnonymous: boolean; replyToId?: number }) => {
       const { room, isAnonymous } = data || ({} as any);
+      // 21.002: at most 5 messages per 10 seconds per connection, and 30 a minute per member.
+      if (!chatBurst(socket.id) || (socket.user && !chatPerMinute(String(socket.user.userId)))) {
+        socket.emit('error', { message: 'You are sending messages too fast. Wait a moment.' });
+        return;
+      }
       if (await refused(room)) return;
       const content = typeof data?.content === 'string' ? data.content.trim() : '';
       if (!content || content.length > CHAT_MESSAGE_MAX) {

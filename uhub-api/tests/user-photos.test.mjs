@@ -16,6 +16,7 @@ import ffmpeg from 'ffmpeg-static';
 const directory = await mkdtemp(path.join(os.tmpdir(), 'user-photo-tests-'));
 process.env.DATA_DIRECTORY = directory;
 process.env.FFMPEG_PATH = ffmpeg;
+process.env.JWT_SECRET ||= 'user-photos-test-secret-0123456789abcdefghij'; // 21.002: no built-in fallback secret any more
 const main = new Database(path.join(directory, 'database.sqlite'));
 main.exec('CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, profile_image_url TEXT, cover_photo_url TEXT)');
 main.prepare('INSERT INTO users(id,username,profile_image_url) VALUES (?,?,?)').run(1, 'photo-owner', '/data/profile-images/legacy.jpg');

@@ -12,6 +12,8 @@ import Database from 'better-sqlite3';
 import { Kysely, SqliteDialect } from 'kysely';
 import ts from 'typescript';
 
+// 21.002: there is no built-in fallback secret any more, so the test sets its own before loading auth-middleware.
+process.env.JWT_SECRET ||= 'meme-media-test-secret-0123456789abcdefghij';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const serverSource = path.join(root, 'uhub-api', 'server');
 const memeSource = path.join(root, 'includes', 'uhub', 'src', 'features', 'profile', 'TheMemeBoxImplementation001.jsx');
@@ -63,7 +65,7 @@ test('multipart media persists URLs, enforces limits, rolls back, serves ranges 
     assert.equal(upload.MAX_MEME_FILE_SIZE, 50 * 1024 ** 3);
     assert.equal(upload.MAX_MEME_FILES, 10);
     const auth = await moduleFrom(await readFile(path.join(serverSource, 'auth-middleware.ts'), 'utf8'), {
-      jsonwebtoken: await import('jsonwebtoken'),
+      jsonwebtoken: await import('jsonwebtoken'), crypto: await import('node:crypto'), // 21.002: random secret when none is set
     });
     const { default: router } = await moduleFrom(await readFile(path.join(serverSource, 'memes.ts'), 'utf8'), {
       express: await import('express'), './meme-db.js': { memeDb: db }, kysely: await import('kysely'),

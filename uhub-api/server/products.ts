@@ -21,6 +21,15 @@ const ensureUploadDir = async () => {
 };
 
 // POST - Create a new product
+// 21.002: a payment link must be a plain http(s) address (no javascript: etc).
+function safeHttpUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const u = new URL(value.trim());
+    return (u.protocol === 'https:' || u.protocol === 'http:') ? u.toString().slice(0, 2000) : null;
+  } catch { return null; }
+}
+
 router.post('/', authenticate, async (req, res) => {
   if (!req.user) {
     res.status(401).json({ message: 'Unauthorized' });
@@ -111,6 +120,25 @@ router.post('/', authenticate, async (req, res) => {
       console.log(`[PRODUCTS] User ${user.username} adding to personal store`);
     }
 
+    // 21.002: a user_store_id must be one of the poster's own stores, and only
+    // personal (store_type 'user') products can sit in a user store.
+    let checkedUserStoreId: number | null = null;
+    if (user_store_id !== undefined && user_store_id !== null && user_store_id !== '') {
+      const parsedUserStore = parseInt(user_store_id);
+      if (storeType !== 'user' || isNaN(parsedUserStore)) {
+        res.status(400).json({ message: 'Invalid user store', error: 'Invalid user store' });
+        return;
+      }
+      const ownStore = await db.selectFrom('user_stores').select('id')
+        .where('id', '=', parsedUserStore).where('user_id', '=', req.user.userId).executeTakeFirst();
+      if (!ownStore) {
+        res.status(403).json({ message: 'That store is not yours', error: 'That store is not yours' });
+        return;
+      }
+      checkedUserStoreId = parsedUserStore;
+    }
+    const cleanPaymentUrl = safeHttpUrl(payment_url);
+
     // Create the product
     const product = await db
        .insertInto('MainHubUpgradeV001ForProducts')
@@ -124,9 +152,9 @@ router.post('/', authenticate, async (req, res) => {
          user_id: storeType === 'user' ? req.user.userId : null,
          store_id: finalStoreId,
          payment_method: payment_method || null,
-         payment_url: payment_url || null,
+         payment_url: cleanPaymentUrl,
          sku_id: sku_id || null,
-         user_store_id: user_store_id ? parseInt(user_store_id) : null,
+         user_store_id: checkedUserStoreId,
          is_in_trash: 0,
        })
        .returning('id')
@@ -189,9 +217,15 @@ router.patch('/:productId', authenticate, async (req, res) => {
     if (req.body.description !== undefined) updateData.description = req.body.description || null;
     if (req.body.price !== undefined) updateData.price = req.body.price ? parseFloat(req.body.price) : null;
     if (req.body.payment_method) updateData.payment_method = req.body.payment_method;
-    if (req.body.payment_url !== undefined) updateData.payment_url = req.body.payment_url || null;
+    if (req.body.payment_url !== undefined) updateData.payment_url = safeHttpUrl(req.body.payment_url);
     if (req.body.sku_id !== undefined) updateData.sku_id = req.body.sku_id || null;
-    if (req.body.store_id !== undefined) updateData.store_id = parseInt(req.body.store_id) || null;
+    // 21.002: only the top admin may move a product between Union stores (0-30).
+    // An owner can no longer set store_id at all (it used to let a member put
+    // their own product into a Union store).
+    if (req.body.store_id !== undefined && isAdmin && product.store_type !== 'user') {
+      const sid = parseInt(req.body.store_id);
+      if (!isNaN(sid) && sid >= 0 && sid <= 30) updateData.store_id = sid;
+    }
 
     // Handle image upload if provided
     if ((req as any).files && (req as any).files.image) {
@@ -822,8 +856,17 @@ router.get('/admin/all', authenticate, async (req, res) => {
 // GET - Get products by high-high admin user (different from regular user products)
 router.get('/high-high-admin/:userId', authenticate, async (req, res) => {
   const { userId } = req.params as Record<string, string>;
+  if (!req.user) { res.status(401).json({ message: 'Unauthorized' }); return; }
 
   try {
+    // 21.002: the person asking must be a high-high or high-high-high admin.
+    const asker = await db.selectFrom('users')
+      .select(['is_high_high_admin', 'is_high_high_high_admin'])
+      .where('id', '=', req.user.userId).executeTakeFirst();
+    if (!asker || (asker.is_high_high_admin !== 1 && asker.is_high_high_high_admin !== 1)) {
+      res.status(403).json({ message: 'Admins only', error: 'Admins only' });
+      return;
+    }
     // Verify user is high-high admin
     const user = await db
       .selectFrom('users')
@@ -1007,24 +1050,9 @@ router.delete('/user-stores/:userStoreId', authenticate, async (req, res) => {
 
 
 
-// Add product to user store (update existing product)
-router.put('/products/:productId/user-store', async (req, res) => {
-  try {
-    const { userStoreId } = req.body;
-    const productId = parseInt(req.params.productId);
-
-    await db
-      .updateTable('MainHubUpgradeV001ForProducts')
-      .set({ user_store_id: userStoreId || null })
-      .where('id', '=', productId)
-      .execute();
-
-    res.json({ success: true });
-  } catch (error) {
-    console.error('Error updating product user store:', error);
-    res.status(500).json({ error: 'Failed to update product' });
-  }
-});
+// 21.002: the old PUT /products/:productId/user-store had no sign-in check at
+// all (anyone could move any product). It was removed; the signed-in
+// PUT /:productId/user-store further down does the same job safely.
 
 // Get all user stores with their products (for quadrants page 10+)
 router.get('/user-stores/all', async (req, res) => {

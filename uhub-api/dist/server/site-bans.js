@@ -14,6 +14,7 @@ import { sql } from 'kysely';
 import { db } from './db.js';
 import { readTokenUser } from './auth-middleware.js';
 import { clientAddress } from './client-address.js';
+import { tokenVersionOk, clearLoginCookie } from './session-cookie.js';
 export const PERMABAN_TEXT = "You've been PermaBanned. Please Contact an Admin if you think this is Wrong or a Mistake.";
 export const UMIMATCH_BAN_TEXT = "You've been Banned from UmiMatch. Please Contact an Admin if you think this is Wrong or a Mistake.";
 const NEVER_BANNED_ID = 1;
@@ -106,11 +107,19 @@ export async function refusePermabanned(req, res, next) {
     try {
         if (!req.path.startsWith('/api/') || ALWAYS_ALLOWED.test(req.path))
             return next();
-        const userId = readTokenUser(req.cookies?.token)?.userId ?? null;
+        const tokenUser = readTokenUser(req.cookies?.token);
+        const userId = tokenUser?.userId ?? null;
+        // 21.002: a token made before the account's token_version was raised (password change, log out everywhere) is ended here.
+        if (tokenUser && !(await tokenVersionOk(tokenUser.userId, tokenUser.tv))) {
+            clearLoginCookie(res);
+            if (req.cookies)
+                delete req.cookies.token;
+            return next();
+        }
         const flags = userId ? await accountBans(userId) : null;
         if (flags?.deleted && userId !== NEVER_BANNED_ID) {
             // 13.059 (Salem DD): the account was deleted (maybe on another device): treat this browser as logged out from now on.
-            res.cookie('token', '', { expires: new Date(0), httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict' });
+            clearLoginCookie(res);
             if (req.cookies)
                 delete req.cookies.token;
             return next();

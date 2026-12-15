@@ -1027,6 +1027,9 @@ console.log('[init-data] MillionPixel tables verified.');
   if (hasMessages) db.exec('CREATE INDEX IF NOT EXISTS idx_messages_room_timestamp ON messages(room, timestamp)');
 }
 
+// README 21.003 (V3.06): every table and column of the V3.06 upgrade is in scripts/init-v306.cjs.
+require('./init-v306.cjs')(db);
+
 db.close();
 
 // Quest 8 (2026-12-12): MemeBox pictures move OUT of the database into files.

@@ -128,9 +128,11 @@ app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Content-Security-Policy-Report-Only', "default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline' https:; " +
+    // 21.002 (V3.06): ENFORCED now on everything this API answers (JSON, uploaded files). The front page itself is sent by
+    // WordPress/Apache, which has its own headers (wordpress/uminion-security.conf), so this cannot break the page.
+    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline' https:; " +
         "script-src 'self' 'unsafe-inline' https:; connect-src 'self' ws: wss: https:; font-src 'self' data: https:; " +
-        "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; report-uri /api/csp-report");
+        "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /api/csp-report");
     next();
 });
 let cspReports = 0;
@@ -143,18 +145,28 @@ app.post('/api/csp-report', express.json({ type: ['application/csp-report', 'app
     res.status(204).end();
 });
 app.use(cookieParser());
+// 21.002 (V3.06): CSRF guard: a signed-in request that changes something must come from our own page (request-guards.ts).
+const { csrfOriginGuard, hasSignedInToken } = await import('./request-guards.js');
+app.use(csrfOriginGuard);
 const defaultUpload = fileUpload({
     createParentPath: true,
     // Quest 9 (2026-12-12): write uploads to temporary files instead of holding whole files in memory
     // (a big upload used to sit in the API's memory and slow everything down). Every route saves them with file.mv().
     useTempFiles: true,
     tempFileDir: path.join(os.tmpdir(), 'uhub-uploads'),
-    limits: { fileSize: 50 * 1024 * 1024 * 1024 }, // 50GB
+    // 21.002 (V3.06): 64 MB per file (was 50 GB). Every route that still uses this reader takes pictures only; the big uploads
+    // (videos, talks) stream through streamed-uploads.ts and are not affected. A bigger file is refused with 413.
+    limits: { fileSize: 64 * 1024 * 1024, files: 40 },
+    abortOnLimit: true,
 });
 app.use((req, res, next) => {
     // README 13.054: routes that stream their own uploads (MemeBox, photos, profile pictures, UnionRadio) are skipped here.
     // The list lives in ONE place, streamed-uploads.ts; a new streamed upload route must be added there.
     if (isStreamedUploadPath(req.method, req.path))
+        return next();
+    // 21.002 (V3.06): files are read only for a signed-in visitor. Before, anyone could send a huge upload that was written to
+    // the disk before any route checked who they were. Every route that reads req.files already needs a login.
+    if (!hasSignedInToken(req))
         return next();
     return defaultUpload(req, res, next);
 });
@@ -223,6 +235,7 @@ startSoftDeleteRestorer(); // 13.056: DeletedContent rows set back to is_deleted
 startUmiMailCleanup(); // 13.058: umiMail kept 3 days (3 years while saved)
 app.use(siteSettingsRouter); // 13.056: Admin Hub site settings + each member's UnionRadio takeover switch
 app.use(umiMailRouter); // 13.058 (Salem N): umiMail
+app.use((await import('./chatroom-lock.js')).default); // 21.005: Chatroom 3 password (user 1 sets it)
 // Register UmiMatch routes
 app.use(umiMatchRouter);
 // Register Million-Pixel routes
@@ -502,25 +515,17 @@ startMonitor(io, chatPresence);
 // 13.046: user 3's big uploads go up 20 files at a time, 5 minutes apart; MemeBox views are written every 30 seconds.
 startMemePostQueue();
 startMemeBoxViewWriter();
+// 21.002 (V3.06): only a real built web folder is served. The old list fell back to dist/ (the server's own compiled code) or
+// the working folder (where data/ lives) when dist/public did not exist, which is the case in the Docker image.
+// The uHub page is served by WordPress (/uhub/dist/...), so normally there is nothing to serve here at all.
 function resolvePublicPath() {
-    const candidates = [
-        path.join(process.cwd(), 'dist', 'public'),
-        path.join(process.cwd(), 'dist'),
-        path.join(process.cwd(), 'public'),
-        process.cwd(),
-    ];
-    for (const p of candidates) {
-        try {
-            const stat = fs.statSync(p);
-            if (stat && stat.isDirectory()) {
-                return p;
-            }
-        }
-        catch {
-            // ignore
-        }
+    const candidate = path.join(process.cwd(), 'dist', 'public');
+    try {
+        return fs.statSync(path.join(candidate, 'index.html')).isFile() ? candidate : null;
     }
-    return process.cwd();
+    catch {
+        return null;
+    }
 }
 function logRegisteredRoutes() {
     try {
@@ -649,8 +654,9 @@ export async function startServer(port) {
     try {
         if (process.env.NODE_ENV === 'production') {
             const publicPath = resolvePublicPath();
-            console.log('Production static path resolved to:', publicPath);
-            app.use(express.static(publicPath, { index: false }));
+            console.log('Production static path resolved to:', publicPath || '(none: the page is served by WordPress)');
+            if (publicPath)
+                app.use(express.static(publicPath, { index: false }));
             // Quest 50: original pictures (opened on click) never change once stored, so browsers may keep them for 30 days.
             app.use('/data/originals', express.static(path.join(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), 'originals'), {
                 maxAge: '30d',
@@ -667,17 +673,18 @@ export async function startServer(port) {
                 }));
             }
             app.use('/data', (_req, res) => { res.status(404).end(); });
-            app.get(/.*/, (req, res, next) => {
-                if (req.path.startsWith('/api/'))
-                    return next();
-                const indexFile = path.join(publicPath, 'index.html');
-                if (!fs.existsSync(indexFile))
-                    return res.status(404).send('Not Found');
-                res.sendFile(indexFile, (err) => {
-                    if (err)
-                        next(err);
+            if (publicPath)
+                app.get(/.*/, (req, res, next) => {
+                    if (req.path.startsWith('/api/'))
+                        return next();
+                    const indexFile = path.join(publicPath, 'index.html');
+                    if (!fs.existsSync(indexFile))
+                        return res.status(404).send('Not Found');
+                    res.sendFile(indexFile, (err) => {
+                        if (err)
+                            next(err);
+                    });
                 });
-            });
             try {
                 setupStaticServing(app);
             }
