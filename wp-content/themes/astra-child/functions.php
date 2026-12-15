@@ -37,9 +37,10 @@ add_action( 'wp_head', 'custom_page_code_exclusions' );
 // 13.042 (Salem): page-hit counter + "TrafficButton" in the admin bar (administrators only). Details in the file.
 require_once get_stylesheet_directory() . '/inc/uminion-traffic.php';
 
-// Start session and generate CSRF token
-session_start();
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
+// ~~session_start() + $_SESSION['csrf_token']~~ Out of date (README 21.012, V3.06): the token was never checked, and the session
+// cookie on every page stopped caching. Replaced by WordPress nonces in inc/uminion-security.php.
+// 21.012 (V3.06): WordPress hardening (XML-RPC off, no user-name listing, form nonces). Details in the file.
+require_once get_stylesheet_directory() . '/inc/uminion-security.php';
+// 21.007 (V3.06): the WooCommerce store bridge for the uHub (products by SKU, orders, checkout panel). Details in the file.
+require_once get_stylesheet_directory() . '/inc/uminion-store-bridge.php';
 ?>

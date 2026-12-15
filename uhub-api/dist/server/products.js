@@ -6,6 +6,9 @@ import { promises as fs } from 'fs';
 import { randomUUID } from 'crypto';
 import { storeUploadedPicture } from './safe-picture.js'; // 13.059 (Quest 34)
 import { notifyFollowers } from './umimail.js'; // 13.058 (Salem N): umiMail notices to followers
+import { normalizeSku, skuProblem, pushLater, pushProduct, pushProductStatus } from './store/catalog.js'; // 21.007 (V3.06)
+/** 21.007 (V3.06, Salem L): every product has its own SKU, which is also its WooCommerce SKU. A blank one is made for you. */
+const makeSku = (storeType, userId, storeId) => `${storeType === 'user' ? `U${userId}` : `UNION${String(storeId ?? 0).padStart(2, '0')}`}-${randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 const router = Router();
 const dataDirectory = process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data');
 // Ensure upload directory exists
@@ -135,6 +138,13 @@ router.post('/', authenticate, async (req, res) => {
             checkedUserStoreId = parsedUserStore;
         }
         const cleanPaymentUrl = safeHttpUrl(payment_url);
+        // 21.007: the SKU (unique, any letter case) — made up when left blank.
+        sku_id = normalizeSku(sku_id) || makeSku(storeType, Number(req.user.userId), finalStoreId);
+        const skuTrouble = await skuProblem(sku_id);
+        if (skuTrouble) {
+            res.status(400).json({ message: skuTrouble, error: skuTrouble });
+            return;
+        }
         // Create the product
         const product = await db
             .insertInto('MainHubUpgradeV001ForProducts')
@@ -157,9 +167,11 @@ router.post('/', authenticate, async (req, res) => {
             .executeTakeFirstOrThrow();
         console.log(`[PRODUCTS] Product created: ID=${product.id}, type=${storeType}, store_id=${finalStoreId}, user_store_id=${user_store_id || 'none'}, sku=${sku_id || 'none'}`);
         void notifyFollowers(Number(req.user.userId), 'store item', String(name).slice(0, 80), null); // 13.058
+        pushLater(() => pushProduct(Number(product.id), 'create')); // 21.007: into WooCommerce (or linked to its product with that SKU)
         res.status(201).json({
             message: 'Product created successfully',
             productId: product.id,
+            sku_id,
         });
     }
     catch (error) {
@@ -210,8 +222,16 @@ router.patch('/:productId', authenticate, async (req, res) => {
             updateData.payment_method = req.body.payment_method;
         if (req.body.payment_url !== undefined)
             updateData.payment_url = safeHttpUrl(req.body.payment_url);
-        if (req.body.sku_id !== undefined)
-            updateData.sku_id = req.body.sku_id || null;
+        // 21.007: a SKU can be changed but never emptied, and never to one another product uses.
+        if (req.body.sku_id !== undefined && normalizeSku(req.body.sku_id) && normalizeSku(req.body.sku_id) !== normalizeSku(product.sku_id)) {
+            const newSku = normalizeSku(req.body.sku_id);
+            const skuTrouble = await skuProblem(newSku, product.id);
+            if (skuTrouble) {
+                res.status(400).json({ message: skuTrouble, error: skuTrouble });
+                return;
+            }
+            updateData.sku_id = newSku;
+        }
         // 21.002: only the top admin may move a product between Union stores (0-30).
         // An owner can no longer set store_id at all (it used to let a member put
         // their own product into a Union store).
@@ -245,6 +265,7 @@ router.patch('/:productId', authenticate, async (req, res) => {
             .where('id', '=', parseInt(productId))
             .execute();
         console.log(`[PRODUCTS] Product ${productId} updated by user ${req.user.userId}`);
+        pushLater(() => pushProduct(parseInt(productId), 'update')); // 21.007
         res.json({ message: 'Product updated successfully', productId: parseInt(productId) });
     }
     catch (error) {
@@ -384,6 +405,7 @@ router.post('/:productId/trash', authenticate, async (req, res) => {
             user_id: req.user.userId,
         })
             .execute();
+        pushLater(() => pushProductStatus(parseInt(productId), 'trash')); // 21.007: WooCommerce draft (hidden, kept)
         res.json({ message: 'Product moved to trash' });
     }
     catch (error) {
@@ -423,6 +445,7 @@ router.post('/:productId/restore', authenticate, async (req, res) => {
             .deleteFrom('MainHubUpgradeV001ForProductTrash')
             .where('product_id', '=', parseInt(productId))
             .execute();
+        pushLater(() => pushProductStatus(parseInt(productId), 'restore')); // 21.007: WooCommerce published again
         res.json({ message: 'Product restored' });
     }
     catch (error) {
@@ -858,6 +881,12 @@ router.delete('/admin/:productId', authenticate, async (req, res) => {
             .set({ is_in_trash: 1 })
             .where('id', '=', parseInt(productId))
             .execute();
+        // 21.007 (Salem L): an admin delete removes the product from WooCommerce (to WooCommerce's trash, where it can still be
+        // restored for 30 days) and frees its SKU for someone else.
+        const oldSku = normalizeSku(product.sku_id);
+        const oldWcId = product.wc_product_id ?? null;
+        await db.updateTable('MainHubUpgradeV001ForProducts').set({ sku_id: null, woo_status: 'deleted' }).where('id', '=', parseInt(productId)).execute();
+        pushLater(() => pushProductStatus(parseInt(productId), 'delete', oldWcId, oldSku || null));
         res.json({ message: 'Product deleted' });
     }
     catch (error) {
@@ -912,6 +941,8 @@ router.delete('/user-stores/:userStoreId', authenticate, async (req, res) => {
                     .execute();
             }
             console.log(`[PRODUCTS] âœ… Moved ${productsInStore.length} products to trash`);
+            for (const product of productsInStore)
+                pushLater(() => pushProductStatus(product.id, 'trash')); // 21.007
         }
         // Delete the user store
         await db
