@@ -17,6 +17,13 @@ ob_start('uminion_site_picture_versions');
         <meta charset="UTF-8">
         <?php /* 21.016 (V3.06, Salem H): removed the out-of-date, commented-out the Quest 50 "UnionRadio PAUSED" guard; it is in git history before V3.06. */ ?>
          <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
+        <?php /* 21.017 (V3.06, Salem PP): the site can be installed as an app (manifest + service worker in app-web/). */ ?>
+        <link rel="manifest" href="/uminion.webmanifest">
+        <meta name="theme-color" content="#0d3b4f">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-title" content="Uminion">
+        <link rel="apple-touch-icon" href="/app-icons/apple-touch-icon.png">
+        <script>if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('/uminion-sw.js').catch(function () {}); }); }</script>
         <title>Uminion Radio</title>
 
 		<!-- This Code BELOW is part of: "GitHub Quest#34's Part 2 of Z: (part of 'making the React Code work by making our html/main code page, start expecting some react code' of:) 'inserting the ROOT-id-code that our react will use for creating the 'MainHub' of our ReactNavBar"-->
@@ -3287,7 +3294,7 @@ const LogosForLogoBar = [
   { name: "YouTube", url: "https://www.youtube.com/@UminionUnion", img: "https://upload.wikimedia.org/wikipedia/commons/b/b8/YouTube_Logo_2017.svg" },
 
   // Bluesky (working source)
-  { name: "Bluesky", url: "https://bsky.app/profile/uminion.bsky.social", img: "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/bluesky.svg" },
+  { name: "Bluesky", url: "https://bsky.app/profile/uminion.bsky.social", img: "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/app-icons/bluesky.svg" },
 
   { name: "Instagram", url: "https://www.instagram.com/theuminionunion?igsh=ajdjeGUycHRmczVs&ut-m_source=qr", img: "https://upload.wikimedia.org/wikipedia/commons/e/e7/Instagram_logo_2016.svg" },
   { name: "Twitch", url: "https://www.twitch.tv/theuminionunion", img: "https://upload.wikimedia.org/wikipedia/commons/2/26/Twitch_logo.svg" },
@@ -3295,7 +3302,7 @@ const LogosForLogoBar = [
   { name: "Threads", url: "https://www.threads.com/@theuminionunion", img: "https://1000logos.net/wp-content/uploads/2023/07/Threads-Logo.png" },
 
   // Mastodon (working source)
-  { name: "Mastodon", url: "https://mastodon.social/@uminion", img: "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/mastodon.svg" },
+  { name: "Mastodon", url: "https://mastodon.social/@uminion", img: "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/app-icons/mastodon.svg" },
 
   { name: "Patreon", url: "https://www.patreon.com/uminion", img: "https://upload.wikimedia.org/wikipedia/commons/9/94/Patreon_logo.svg" },
   { name: "Telegram", url: "https://t.me/TheUminionUnion", img: "https://upload.wikimedia.org/wikipedia/commons/8/82/Telegram_logo.svg" },
@@ -3307,10 +3314,10 @@ const LogosForLogoBar = [
   { name: "Pinterest", url: "https://www.pinterest.com/theuminionunion/", img: "https://upload.wikimedia.org/wikipedia/commons/0/08/Pinterest-logo.png" },
 
   // TikTok (working source)
-  { name: "TikTok", url: "https://www.tiktok.com/@theuminionunion?_t=ZT-8zoud0oiVCf&_r=1", img: "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/tiktok.svg" },
+  { name: "TikTok", url: "https://www.tiktok.com/@theuminionunion?_t=ZT-8zoud0oiVCf&_r=1", img: "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/app-icons/tiktok.svg" },
 
   // Twitter/X (working source)
-  { name: "Twitter/X", url: "https://x.com/theuminionunion", img: "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/x.svg" }
+  { name: "Twitter/X", url: "https://x.com/theuminionunion", img: "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/app-icons/x.svg" }
 ];
 
 let CurrentIndexForLogoBar = 0;
@@ -3362,19 +3369,19 @@ const iconsContainerForModalSharingSocials = document.getElementById("iconsConta
 const socialsForModalSharingSocials = [
   { name: "Facebook", url: "https://www.facebook.com/share/g/16rAWr8eDn/", img: "https://upload.wikimedia.org/wikipedia/commons/5/51/Facebook_f_logo_%282019%29.svg" },
   { name: "YouTube", url: "https://www.youtube.com/@UminionUnion", img: "https://upload.wikimedia.org/wikipedia/commons/b/b8/YouTube_Logo_2017.svg" },
-  { name: "Bluesky", url: "https://bsky.app/profile/uminion.bsky.social", img: "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/bluesky.svg" },
+  { name: "Bluesky", url: "https://bsky.app/profile/uminion.bsky.social", img: "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/app-icons/bluesky.svg" },
   { name: "Instagram", url: "https://www.instagram.com/theuminionunion?igsh=ajdjeGUycHRmczVs&ut-m_source=qr", img: "https://upload.wikimedia.org/wikipedia/commons/e/e7/Instagram_logo_2016.svg" },
   { name: "Twitch", url: "https://www.twitch.tv/theuminionunion", img: "https://upload.wikimedia.org/wikipedia/commons/2/26/Twitch_logo.svg" },
   { name: "Discord", url: "https://discord.com/channels/1357919291428573204/1357919292280144075", img: "https://1000logos.net/wp-content/uploads/2021/04/Discord-logo.png" },
   { name: "Threads", url: "https://www.threads.com/@theuminionunion", img: "https://1000logos.net/wp-content/uploads/2023/07/Threads-Logo.png" },
-  { name: "Mastodon", url: "https://mastodon.social/@uminion", img: "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/mastodon.svg" },
+  { name: "Mastodon", url: "https://mastodon.social/@uminion", img: "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/app-icons/mastodon.svg" },
   { name: "Patreon", url: "https://www.patreon.com/uminion", img: "https://upload.wikimedia.org/wikipedia/commons/9/94/Patreon_logo.svg" },
   { name: "Telegram", url: "https://t.me/TheUminionUnion", img: "https://upload.wikimedia.org/wikipedia/commons/8/82/Telegram_logo.svg" },
   { name: "Snapchat", url: "https://snapchat.com/t/Qjp6doq5", img: "https://1000logos.net/wp-content/uploads/2017/08/Snapchat-logo.png" },
   { name: "Tumblr", url: "https://www.tumblr.com/blog/theuminionunion", img: "https://1000logos.net/wp-content/uploads/2017/06/Tumblr-logo.png" },
   { name: "Pinterest", url: "https://www.pinterest.com/theuminionunion/", img: "https://upload.wikimedia.org/wikipedia/commons/0/08/Pinterest-logo.png" },
-  { name: "TikTok", url: "https://www.tiktok.com/@theuminionunion?_t=ZT-8zoud0oiVCf&_r=1", img: "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/tiktok.svg" },
-  { name: "Twitter/X", url: "https://x.com/theuminionunion", img: "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/x.svg" }
+  { name: "TikTok", url: "https://www.tiktok.com/@theuminionunion?_t=ZT-8zoud0oiVCf&_r=1", img: "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/app-icons/tiktok.svg" },
+  { name: "Twitter/X", url: "https://x.com/theuminionunion", img: "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/app-icons/x.svg" }
 ];
 
 // Shuffle array

@@ -22,6 +22,9 @@ COPY ./includes/uhub/public/EmojisForUminionWebsite /opt/uminion-assets/EmojisFo
 # Quest 44: small WebP web versions of the store images, served at /includesUserPictures/.
 COPY ./includesUserPictures /opt/uminion-assets/includesUserPictures
 COPY ./includes/uhub/public/defaultUminionUassets /opt/uminion-assets/defaultUminionUassets
+# README 21.017 (V3.06): install-as-app files at the site root (manifest, service worker, icons, offline page,
+# privacy policy and delete-account pages for the app stores).
+COPY ./app-web /opt/uminion-assets/
 # Quest 39: preview-only lag tracker (?lagtrace=1). The production Dockerfile never copies these.
 COPY ./local-preview/mu-plugins /opt/uminion-assets/wp-content/mu-plugins
 COPY ./local-preview/lag-trace/lag-trace.js /opt/uminion-assets/lag-trace/lag-trace.js

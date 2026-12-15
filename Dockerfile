@@ -29,6 +29,9 @@ COPY ./includes/uhub/public/EmojisForUminionWebsite /opt/uminion-assets/EmojisFo
 # Quest 44: small WebP web versions of the store images, served at /includesUserPictures/ (originals stay in /StoreProductsAndImagery).
 COPY ./includesUserPictures /opt/uminion-assets/includesUserPictures
 COPY ./includes/uhub/public/defaultUminionUassets /opt/uminion-assets/defaultUminionUassets
+# README 21.017 (V3.06): install-as-app files at the site root (manifest, service worker, icons, offline page,
+# privacy policy and delete-account pages for the app stores).
+COPY ./app-web /opt/uminion-assets/
 COPY ./scripts/start-wordpress.sh /usr/local/bin/start-uminion-wordpress
 RUN sed -i 's/\r$//' /usr/local/bin/start-uminion-wordpress \
     && chmod +x /usr/local/bin/start-uminion-wordpress
