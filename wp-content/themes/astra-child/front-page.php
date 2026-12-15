@@ -15,63 +15,7 @@ ob_start('uminion_site_picture_versions');
     <html lang="en">
     <head>
         <meta charset="UTF-8">
-        <?php /* ===== OUT OF DATE, COMMENTED OUT (README 13.054): the Quest 50 "UnionRadio PAUSED" guard. The legacy front-page radio it blocked is commented out below, and the new uHub UnionRadio plays freely, so nothing is paused any more. To be DELETED before the push once the UnionRadio upgrade is concluded. =====
-        <script>
-        // ===== UnionRadio PAUSED (Quest 50, 2026-12-12; to be reopened in Quest 48) =====
-        // Salem: UnionRadio "is not ready for prime time"; it must not upload, play or cause lag until Quest 48.
-        // TO TURN UNIONRADIO BACK ON: set UNIONRADIO_PAUSED to false (here, and UNION_RADIO_PAUSED in the uHub
-        // MainUhubFeatureV001ForMyProfileModal.tsx), rebuild includes/uhub, and test.
-        window.UNIONRADIO_PAUSED = true;
-        (function () {
-            if (!window.UNIONRADIO_PAUSED) return;
-            var note = 'UnionRadio is paused while we upgrade it. Uploads and playback are turned off for now.';
-            // 1. Uploads and recording: the legacy forms, record buttons and upload endpoints do nothing.
-            var uploadEndpoint = /includes\/(submitMp3|uploadRecordedAudio|videosubmit|VideoSubmit)\.php/i;
-            var scheduleEndpoint = /includes\/(getScheduledVideos|getUpcomingVideos|getScheduledMp3s|AudioScheduledTimeBackUp|checkAudioPlayed|updateAudio\w*|updateVideo\w*|updateSkippedAudio|fetchFiles)\.php/i;
-            var realFetch = window.fetch.bind(window);
-            window.fetch = function (input, init) {
-                var url = typeof input === 'string' ? input : (input && input.url) || '';
-                if (uploadEndpoint.test(url)) {
-                    return Promise.resolve(new Response(JSON.stringify({ status: 'error', message: note }), { status: 503, headers: { 'Content-Type': 'application/json' } }));
-                }
-                if (scheduleEndpoint.test(url)) {
-                    return Promise.resolve(new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } }));
-                }
-                return realFetch(input, init);
-            };
-            var realOpen = XMLHttpRequest.prototype.open;
-            XMLHttpRequest.prototype.open = function (method, url) {
-                if (uploadEndpoint.test(String(url)) || scheduleEndpoint.test(String(url))) { this.__unionRadioPaused = true; }
-                return realOpen.apply(this, arguments);
-            };
-            var realSend = XMLHttpRequest.prototype.send;
-            XMLHttpRequest.prototype.send = function () {
-                if (this.__unionRadioPaused) return;
-                return realSend.apply(this, arguments);
-            };
-            document.addEventListener('submit', function (event) {
-                var form = event.target;
-                if (form && (form.id === 'mp3Form' || form.id === 'videoForm')) {
-                    event.preventDefault(); event.stopImmediatePropagation(); alert(note);
-                }
-            }, true);
-            document.addEventListener('click', function (event) {
-                var target = event.target && event.target.closest && event.target.closest('#recordButton, #recordButton02, #mp3Form button, #mp3Form input[type="submit"], #videoForm button, #videoForm input[type="submit"]');
-                if (target) { event.preventDefault(); event.stopImmediatePropagation(); alert(note); }
-            }, true);
-            // 2. Playback: legacy page audio/video (UnionRadio) won't start. Media inside the uHub and the MemeBox is not affected.
-            // README 13.053: the NEW UnionRadio (uHub lib/radio-engine.ts) keeps one <audio data-union-radio-player="engine">
-            // on <body> so it plays on across the hub; it is let through. Only the legacy front-page radio stays paused.
-            var realPlay = HTMLMediaElement.prototype.play;
-            HTMLMediaElement.prototype.play = function () {
-                var inReactApp = this.closest && this.closest('#emojiLineForGitHubQuest34onFrontPage, #TheReactMemeImplementationConnection001, #root');
-                var isNewUnionRadio = this.getAttribute && this.getAttribute('data-union-radio-player') === 'engine';
-                if (!inReactApp && !isNewUnionRadio && this.id !== 'preview') { return Promise.resolve(); }
-                return realPlay.apply(this, arguments);
-            };
-        })();
-        </script>
-        ===== END of out-of-date UnionRadio pause guard ===== */ ?>
+        <?php /* 21.016 (V3.06, Salem H): removed the out-of-date, commented-out the Quest 50 "UnionRadio PAUSED" guard; it is in git history before V3.06. */ ?>
          <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
         <title>Uminion Radio</title>
 
@@ -2311,68 +2255,7 @@ button {
 
 
         <div class="othertopleftbottomcontainer">
-<?php /* ===== OUT OF DATE, COMMENTED OUT (README 13.054): legacy front-page UnionRadio, replaced by the uHub UnionRadio (lib/radio-engine.ts + features/unionradio/). To be DELETED before the push once the UnionRadio upgrade is concluded. mp3Form: record button, MP3 upload form, upload status =====
-            <!-- Form for uploading MP3 files -->
-            <form id="mp3Form" action="includes/submitMp3.php" method="post" enctype="multipart/form-data">
-                
-                <!-- New arrangement for mp3Details -->
-                <div id="mp3Details" style="display: none; max-height: 250px;">
-                    <!-- Label for the description field -->
-                    <label for="mp3DetailsLabel" style="text-align: center; display: block; margin-bottom: 1px;"></label> <!-- Removed: "Schedule a Time for your Audio/Show/Episode to play, then (optional) choose a: Title, Description, & Logo" so words could fit better -6:45pm on 2/3/25 -->
-                    
-                    
-                    <!-- Input for the title of the audio -->
-                    <input type="text" id="mp3Title" name="mp3Title" placeholder="Title of Audio?" style="margin-bottom: 1px;">
-                    
-                    <!-- Label for the description field -->
-                    <label for="OptionalDescriptionField" style="margin-bottom: 15px;"></label> <!-- Removed: "Description:" so words could fit better -6:45pm on 2/3/25 -->
-                        <!-- Textarea for the optional description -->
-                        <textarea id="OptionalDescriptionField" name="mp3Description" maxlength="1000" placeholder="Optional Description (max 1000 characters)" style="margin-bottom: 5px;"></textarea>
-                        
-
-                    <!-- Input for scheduling a time for the audio -->
-                    <label for="mp3Time" style="text-align: center; display: block; margin-bottom: 1px; min-width: 180px;">When to Air?</label>
-                        <input type="datetime-local" id="mp3Time" name="mp3Time" style="margin-bottom: 15px; max-width: 100px;">
-
-                    <br>
-
-                    <!-- Button to upload a logo -->
-                    <div id="uploadLogoBtn" style="display: none; cursor: pointer; padding: 5px; background-color: #007BFF; color: white; text-align: center; border-radius: 5px; margin-bottom: 5px;">
-                        Upload Logo
-                    </div>
-                        <!-- Input for selecting a logo file -->                     
-                        <input type="file" id="logoInput" name="logoInput" accept="image/*" style="display: none;">
-                        
-
-
-
-                    <!-- Audio preview section -->
-                    <div id="audioPreview" style="display: none; margin-bottom: 5px;">
-                        <audio id="recordedAudio" controls style="max-width: 200px;"></audio>
-                        <!-- Button to remove the recorded audio -->
-                        <button id="removeAudioBtn">X</button>
-                    </div>
-                </div>
-
-                <!-- Image that acts as a record button -->
-                <div class="header-left-bottom-container" id="headerLeftBottomContainer">
-                    <img loading="lazy" decoding="async" id="recordButton" class="exclude-zoom" src="/includesUserPictures/UnionRadioLogoVersion003ForUnionRadioWebsite.webp" alt="Union Radio Version 001" style="max-width: 200px; max-height: 200px; background-position: center;">
-                </div>
-
-                <!-- Section remaining below the image -->
-                <!-- Button to submit the form -->
-                <button type="submit" id="submitMp3" name="submit" value="Upload">Submit</button>
-                <!-- Input for selecting the audio file, initially hidden -->
-                <input type="file" id="fileInput" name="my_audio" style="display: none;">
-                <!-- Button to trigger the upload of MP3 file -->
-                <button type="button" id="uploadMp3Btn">Upload Mp3?</button>
-                
-            </form>
-
-            <!-- Container to display the upload status -->
-            <div id="uploadStatus">
-            </div>
-===== END of out-of-date legacy UnionRadio markup ===== */ ?>
+<?php /* 21.016 (V3.06, Salem H): removed the out-of-date, commented-out legacy UnionRadio MP3 form; it is in git history before V3.06. */ ?>
 
 
 
@@ -2549,126 +2432,7 @@ button {
             <!-- Main container for the header-right section -->
             <div class="header-right-container" style="position: absolute; top: 0; right: 0; display: flex; flex-direction: column; justify-content: space-between; min-height: 500px;">
 
-<?php /* ===== OUT OF DATE, COMMENTED OUT (README 13.054): legacy front-page UnionRadio, replaced by the uHub UnionRadio (lib/radio-engine.ts + features/unionradio/). To be DELETED before the push once the UnionRadio upgrade is concluded. header-right: video record/upload form, camera buttons, Now Playing / Coming Up Next / Channels / Recently Played =====
-
-
-                <div id="headerRightContainerPre000" style="display: flex; flex-direction:column;">
-                    <!-- Provided image to start and stop video recording -->
-                    <img loading="lazy" decoding="async" id="recordButton02" class="exclude-zoom" src="/includesUserPictures/UnionRadioLogoVersion002ForUnionRadioWebsite.webp" alt="Recording Button">
-                    
-                    <!-- Form for uploading videos -->
-                    <form id="videoForm" action="includes/videosubmit.php" method="post" enctype="multipart/form-data">
-                        <!-- Hidden input for the video file (commented-out label and input) -->
-                        <!-- <label for="videoFile">Upload Video:</label> -->
-                        <!-- <input type="file" name="videoFile" id="videoFile" accept="video/*" style="display:none;"><br><br> -->
-                        
-                        <!-- Hidden input for the video title -->
-                        <label for="videoTitle" style="display:none;"></label> <!-- commented out label of: "Video Title:" when trying to make room in header -->
-                        <input type="text" name="videoTitle" id="videoTitle" placeholder="Coming Soon- Video, like: Title of Video?" style="display:none; position: relative; top: 5px;"><br><br>
-
-                        
-                        <!-- Hidden input for the video description -->
-                        <label for="videoDescription" style="display:none;"></label> <!-- commented out label of: "Video Description:" when trying to make room in header -->
-                        <textarea name="videoDescription" id="videoDescription" placeholder="Coming Soon- Video, like: Description of Video? (max 1000 characters)" maxlength="1000" style="display:none; position: relative; top: -15px;"></textarea><br><br>
-
-
-                        <!-- Hidden input for the logo file -->
-                        <label for="logoFile" style="display:none; position: relative; top: -45px;">Upload Logo:</label>
-                        <input type="file" name="logoFile" id="logoFile" accept="image/*" style="display:none; position: relative; top: -15px;"><br><br> <!-- is that how you change to only accept images? -->
-
-                        
-                        <!-- Hidden input for scheduling the video -->
-                        <label for="scheduleTime" style="display:none; position: relative; top: -35px;">When to Air?</label> <!-- commented out label of: "Schedule Time:" when trying to make room in header -->
-                        <input type="datetime-local" name="scheduleTime" id="scheduleTime" style="display:none; position: relative; top: -35px;">
-                        
-                        <!-- Hidden submit button -->
-                        <button id="submitVideo" style="display: none; position: relative;">Submit Video</button>
-
-                        
-                        <!-- Hidden delete button -->
-                        <!-- <button id="deleteButton" style="display: none;">Delete</button> -->
-                        
-                        <!-- Hidden save button -->
-                        <button id="saveButton" style="display: none;" disabled>Save? (Coming Soon)</button>
-                        
-                        
-
-                        
-                        <!-- Hidden inputs for secondary titles and descriptions -->
-                        <input type="hidden" name="secondaryTitle1" id="secondaryTitle1">
-                        <input type="hidden" name="secondaryDescription1" id="secondaryDescription1">
-                        <input type="file" name="secondaryLogo1" id="secondaryLogo1" style="display:none;">
-                        <input type="hidden" name="secondaryTitle2" id="secondaryTitle2">
-                        <input type="hidden" name="secondaryDescription2" id="secondaryDescription2">
-                        <input type="file" name="secondaryLogo2" id="secondaryLogo2" style="display:none;">
-                    </form>
-                    
-                    <!-- Video preview -->
-                    <video id="preview" width="320" height="240" controls style="display:none; position: relative; top: -140px !important; z-index: 50000;"></video>
-                    
-                    <!-- Hidden buttons for camera controls -->
-                    <button id="switchCameraButton" style="display:none; position: relative; top: -140px !important;">Switch Camera</button>
-                    <button id="pauseButton" style="display:none; position: relative; top: -140px !important;">Pause</button>
-
-                    <!-- <button id="stopRestartButton" style="display: none;">Stop & Restart</button> -->
-
-
-                    <!-- Container for the preview -->
-                    <div id="previewContainer"></div> <!-- if i have this right; this is for "when previewing videos that got recorded" like "would you like to submit video 1? video 2?" stuff like so" -12:20pm on 2/4/25 -->
-
-                </div> <!-- Main container for the headerRightContainerPre000 section -->
-
-
-                <div class="collectionOfNowPlayingComingUpNextAndRecentlyPlayedSection">
-            
-                            <!-- Container for "Now Playing" section -->
-                            <div id="headerRightContainer001">
-                                <h2 style="color: linear-gradient(10deg, #f7ec9c, #ff8651);">Now Playing:</h2>
-                            </div>
-
-                            <!-- Container for entries of what scheduled MP3s are "Now Playing" (used via JavaScript) -->
-                            <div id="headerRightContainer002">
-                            </div>
-
-                            <!-- Container for playing entries clicked from the calendar (used via JavaScript) -->
-                            <div id="headerRightContainer002.01">
-                            </div>
-
-                            <!-- Container for "Coming Up Next" section (used via JavaScript) -->
-                            <div id="headerRightContainer002.02">
-                                <!-- Video will be played here -->
-                                <video id="videoPlayer" controls style="width: 100%; max-width: 600px; display: none;"></video>
-                            </div>
-
-                            <!-- Container for "Now Playing" and Channels sections -->
-                            <div class="NowPlayingAndChannelContainer" display="flex;" flex-direction="row;">
-                                <!-- Left side container for "Coming Up Next" header and entries -->
-                                <div id="headerRightContainer003">
-                                    <h3 id="comingUpNextHeader" style="display: none; background: linear-gradient(45deg, #ff7f50, #ffa07a); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
-                                        Coming Up Next:
-                                    </h3>
-                                    <div id="comingUpNextEntries"></div>
-                                </div>
-                                <!-- Container for Channels content (dynamically added) -->
-                                <div id="Channels">
-                                </div> <!-- closing div for the channels section -->                      
-                            </div> <!-- closing div for the nowplayingandchannelcontainer section -->
-
-                            <!-- Container for the next scheduled MP3s "Now Playing" (used via JavaScript) -->
-                            <div id="headerRightContainer004">
-                            </div>
-
-                            <!-- Container for recently played entries -->
-                            <div class="RecentlyPlayedContainer">
-                                <div id="headerRightContainer005">
-                                    <h3 id="recentlyPlayedHeader" style="display: none; background: linear-gradient(225deg, #ffc0cb, #ff69b4); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Recently Played:</h3>
-                                    <div id="recentlyPlayedEntries"></div>
-                                </div>
-                                <!-- Additional container for future use -->
-                                <div id="headerRightContainer006">
-                                </div>
-                            </div>
-===== END of out-of-date legacy UnionRadio markup ===== */ ?>
+<?php /* 21.016 (V3.06, Salem H): removed the out-of-date, commented-out legacy UnionRadio video recorder; it is in git history before V3.06. */ ?>
 					
                 </div>
 
@@ -2770,18 +2534,10 @@ button {
                 </div>
                 <!-- Dropdown menu with various links -->
                 <ul class="dropdown" id="dropdownMenu">
-<?php /* ===== OUT OF DATE, COMMENTED OUT (README 13.054): legacy front-page UnionRadio, replaced by the uHub UnionRadio (lib/radio-engine.ts + features/unionradio/). To be DELETED before the push once the UnionRadio upgrade is concluded. old UnionRadio menu link =====
-                    <li><a href="">UnionRadio</a></li>
-===== END of out-of-date legacy UnionRadio markup ===== */ ?>
+<?php /* 21.016 (V3.06, Salem H): removed the out-of-date, commented-out legacy UnionRadio markup; it is in git history before V3.06. */ ?>
                     <li><a href="UnionChatRooms.php">*ChatRooms*</a></li>
-<?php /* ===== OUT OF DATE, COMMENTED OUT (README 13.056, Salem KK, the one front-page change Salem OK'd): the old PHP Logout link. Log In, Sign Up and Log Out all live in the uHub now (top right of the uHub, and Settings). includes/logout.php is KEPT until the Security quest looks at it (Quest 114). To be DELETED before the push. old Logout link =====
-                    <li><a href="includes/logout.php">Logout</a></li>
-===== END of the out-of-date Logout link ===== */ ?>
-<?php /* ===== OUT OF DATE, COMMENTED OUT (README 13.054): legacy front-page UnionRadio, replaced by the uHub UnionRadio (lib/radio-engine.ts + features/unionradio/). To be DELETED before the push once the UnionRadio upgrade is concluded. old calendar/archive clear links =====
-                    <li><a href="#" id="clearSingleEntry" onclick="enableSingleEntryDeletion()">Clear Single Calendar or Archive Entry?</a></li>
-                    <li><a href="#" id="clearAllCalendar" onclick="clearAllCalendarEntries()">Clear All Calendar Entries?</a></li>
-                    <li><a href="#" id="clearAllArchive" onclick="clearAllArchiveEntries()">Clear All Archive Entries?</a></li>
-===== END of out-of-date legacy UnionRadio markup ===== */ ?>
+<?php /* 21.016 (V3.06, Salem H): removed the out-of-date, commented-out the old PHP Logout link to includes/logout.php; it is in git history before V3.06. */ ?>
+<?php /* 21.016 (V3.06, Salem H): removed the out-of-date, commented-out legacy UnionRadio markup; it is in git history before V3.06. */ ?>
                 </ul>
                 <?php /* 21.013 (V3.06): the legacy UnionRadio "Welcome <name>" block (PHP session login) was removed; the uHub shows who is logged in. */ ?>
             </div>

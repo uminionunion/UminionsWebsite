@@ -8,6 +8,17 @@ RUN a2enconf pantry-proxy
 COPY ./apache-uhub-proxy.conf /etc/apache2/conf-available/uhub-proxy.conf
 RUN a2enconf uhub-proxy
 
+# README 21.015 (V3.06): request size limits, security headers, blocked secret files and old /includes/*.php endpoints.
+COPY ./apache-uminion-security.conf /etc/apache2/conf-available/uminion-security.conf
+RUN a2enconf uminion-security
+
+# README 21.015 (V3.06, Quest 41): keep a copy of Astra, WooCommerce and the Stripe gateway inside the image. They are put
+# into wp-content only when missing there (start-wordpress.sh). A failed download never stops the build.
+COPY ./scripts/fetch-wordpress-extensions.sh /usr/local/bin/fetch-uminion-wordpress-extensions
+RUN sed -i 's/\r$//' /usr/local/bin/fetch-uminion-wordpress-extensions \
+    && chmod +x /usr/local/bin/fetch-uminion-wordpress-extensions \
+    && fetch-uminion-wordpress-extensions
+
 COPY ./wp-content/themes/astra-child /opt/uminion-assets/wp-content/themes/astra-child
 
 COPY ./includes/pantry-finder/dist /opt/uminion-assets/pantry-finder/dist
