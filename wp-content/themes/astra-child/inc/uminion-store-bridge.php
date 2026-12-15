@@ -77,6 +77,7 @@ function uminion_store_route(WP_REST_Request $request) {
             case 'order':             return uminion_store_order($body);
             case 'orders-changed':    return uminion_store_orders_changed($body);
             case 'order-note':        return uminion_store_order_note($body);
+            case 'refund-line':       return uminion_store_refund_line($body);
             case 'ensure-categories': return new WP_REST_Response(['ok' => true, 'categories' => uminion_store_ensure_categories()]);
         }
         return new WP_REST_Response(['ok' => false, 'error' => 'Unknown store route'], 404);
@@ -306,7 +307,55 @@ function uminion_store_order($body) {
         'uhub_user_id' => $uhub_user > 0 ? $uhub_user : null,
         'delivered' => $order->get_meta('_uhub_delivered') === '1',
         'lines' => $lines,
+        // Asked for only when a seller opens their Sales Section (never stored by the uHub): where to send the item.
+        'ship_to' => !empty($body['ship_to']) ? uminion_store_ship_to($order) : null,
     ]]);
+}
+
+/** The shipping address (or the billing address when the order has no shipping address), as plain text lines. */
+function uminion_store_ship_to($order) {
+    $kind = trim((string) $order->get_shipping_address_1()) !== '' ? 'shipping' : 'billing';
+    $get = function ($field) use ($order, $kind) {
+        $method = 'get_' . $kind . '_' . $field;
+        return method_exists($order, $method) ? trim(wp_strip_all_tags((string) $order->$method())) : '';
+    };
+    $name = trim($get('first_name') . ' ' . $get('last_name'));
+    $city_line = trim($get('city') . ($get('state') !== '' ? ', ' . $get('state') : '') . ' ' . $get('postcode'));
+    $lines = array_values(array_filter([$name, $get('company'), $get('address_1'), $get('address_2'), $city_line, $get('country')], 'strlen'));
+    $phone = $kind === 'shipping' ? $get('phone') : '';
+    if ($phone === '') { $phone = trim(wp_strip_all_tags((string) $order->get_billing_phone())); }
+    return ['lines' => $lines, 'phone' => $phone];
+}
+
+/**
+ * README 21.026 (Salem H): user id 1 denied a member's sale, so the buyer gets that sale's whole amount back (the item, its tax and
+ * its share of shipping), through the order's own payment method (Stripe). uhub-api logged the denial before calling this, and
+ * never calls it again by itself: if the refund fails, user 1 decides (Refund again, or refund by hand in WooCommerce → Orders).
+ */
+function uminion_store_refund_line($body) {
+    $order = wc_get_order((int) ($body['order_id'] ?? 0));
+    $item_id = (int) ($body['item_id'] ?? 0);
+    $amount = round(((int) ($body['amount_cents'] ?? 0)) / 100, 2);
+    if (!$order || $order->get_type() !== 'shop_order') { return new WP_REST_Response(['ok' => false, 'error' => 'No such order'], 404); }
+    $item = $order->get_item($item_id);
+    if (!$item || $item->get_type() !== 'line_item') { return new WP_REST_Response(['ok' => false, 'error' => 'That item is not in this order'], 404); }
+    if ($amount <= 0) { return new WP_REST_Response(['ok' => false, 'error' => 'Nothing to refund'], 400); }
+    $left = (float) $order->get_remaining_refund_amount();
+    if ($amount > $left + 0.001) {
+        return new WP_REST_Response(['ok' => false, 'error' => sprintf('Only %s is left to refund on order #%d.', wc_format_decimal($left, 2), $order->get_id())], 409);
+    }
+    $qty = max(0, (int) $item->get_quantity() - abs((int) $order->get_qty_refunded_for_item($item_id)));
+    $refund = wc_create_refund([
+        'order_id' => $order->get_id(),
+        'amount' => $amount,
+        'reason' => sanitize_text_field((string) ($body['reason'] ?? 'Sale not approved by the Union')),
+        'line_items' => [$item_id => ['qty' => $qty, 'refund_total' => max(0, (float) $item->get_total() - (float) $order->get_total_refunded_for_item($item_id))]],
+        'refund_payment' => true,
+        'restock_items' => true,
+    ]);
+    if (is_wp_error($refund)) { return new WP_REST_Response(['ok' => false, 'error' => $refund->get_error_message()], 502); }
+    $order->add_order_note(sprintf('uHub: sale not approved by user id 1, %s refunded to the buyer (item %d).', wc_format_decimal($amount, 2), $item_id));
+    return new WP_REST_Response(['ok' => true, 'refund_id' => (int) $refund->get_id()]);
 }
 
 function uminion_store_orders_changed($body) {

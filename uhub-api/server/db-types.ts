@@ -191,6 +191,7 @@ export interface Users {
   is_banned_from_chatrooms: Boolean;
   is_permabanned?: Generated<number>; // 13.047: 1 = PermaBanned (uHub closed); set to 0 by hand to undo (site-bans.ts)
   is_banned_from_umimatch?: Generated<number>; // 13.047: 1 = removed from UmiMatch
+  personal_data_purged_at?: string | null; // 21.027 (Salem J): leftover personal data erased 30 days after the delete
   account_deleted_at?: string | null; // 13.059 (Salem DD): the member deleted their account (username kept so it is never re-created)
   radio_favorites_public?: Generated<number>; // 13.054: 1 = show my UnionRadio favorites + Top 3 on my profile
   is_banned_from_chats?: Generated<number>; // 13.055: 1 = may read but not write in the uHome-Hub chat rooms (site-bans.ts)
@@ -984,6 +985,7 @@ export interface DB {
   SellerEscrow: SellerEscrow;
   StoreActionLog: StoreActionLog;
   PixelTicketLedger: PixelTicketLedger;
+  WalletLedger: WalletLedger; // 21.026
 }
 
 // ---- 21.003 (V3.06) tables: created in scripts/init-v306.cjs ----
@@ -1019,10 +1021,17 @@ export interface SellerEscrow {
   proof_image_url: string | null; proof_at: string | null; approved_by: number | null; approved_at: string | null;
   payout_reference: string | null; payout_at: string | null; payout_error: string | null; refunded_at: string | null;
   created_at: Generated<string>; updated_at: Generated<string>; retain_until: string;
+  // 21.026: a sale user id 1 denied (the buyer is refunded)
+  denied_at: string | null; denied_reason: string | null; refund_state: string | null; refund_error: string | null; wc_refund_id: number | null;
 }
 export interface StoreActionLog {
   id: Generated<number>; action_key: string; kind: string; ref: string | null; state: Generated<string>; category: Generated<string>;
   detail_json: string | null; error: string | null; attempts: Generated<number>; created_at: Generated<string>; updated_at: Generated<string>;
   retain_until: string;
+}
+// 21.026: every movement of money between UnionWallet (held / own) and the sellers. Balance = SUM(delta_cents).
+export interface WalletLedger {
+  id: Generated<number>; account: string; user_id: number | null; delta_cents: number; currency: Generated<string>; reason: string; ref: string;
+  wc_order_id: number | null; escrow_id: number | null; created_at: Generated<string>; retain_until: string;
 }
 export interface PixelTicketLedger { id: Generated<number>; user_id: number; delta: number; reason: string; ref: string; created_at: Generated<string>; }

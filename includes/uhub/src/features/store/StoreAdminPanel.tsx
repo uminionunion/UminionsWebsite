@@ -1,7 +1,9 @@
 // README 21.011 (V3.06, Salem L + HH): the Admin Hub's Store page.
 //   SKU report: uHub products with no WooCommerce match, WooCommerce products no uHub product uses, duplicate SKUs.
-//   Seller payouts: sales waiting for shipping proof, proof to check, approved (money to send), sent, failed.
-//     Only user id 1 approves and records payouts (the money itself is sent outside the site, then recorded here).
+//   Seller payouts (README 21.026, Salem C/H/I): UnionWallet totals, then every member sale with its buyer and
+//     shipping photo. User id 1 either releases exactly that sale's 97% to the seller account (after seeing the
+//     amount; the 3% stays in UnionWallet), or denies the sale and the buyer is refunded in full through WooCommerce.
+//     Released money is then sent to the seller by hand and recorded with "Payout sent" (never retried by the site).
 //   Problems: store steps that failed (they are tried again every hour; payments are never retried).
 //   Million-Pixel switch and Chatroom 3 password (user id 1).
 import React, { useCallback, useEffect, useState } from 'react';
@@ -34,7 +36,10 @@ export default function StoreAdminPanel({ onClose }: { onClose: () => void }) {
     setBusy(true); setNote('');
     try {
       if (tab === 'skus') setData(await api('/api/store/admin/sku-report'));
-      if (tab === 'payouts') setData(await api('/api/store/admin/escrow'));
+      if (tab === 'payouts') {
+        const [escrow, wallet] = await Promise.all([api('/api/store/admin/escrow'), api('/api/store/admin/wallet').catch(() => null)]);
+        setData({ ...escrow, wallet });
+      }
       if (tab === 'problems') setData(await api('/api/store/admin/actions?problems=1'));
       if (tab === 'switches') setData({ pixel: isOne ? await api('/api/million-pixel/admin/open') : null });
     } catch (error) { setNote((error as Error).message); setData(null); }
@@ -73,7 +78,7 @@ export default function StoreAdminPanel({ onClose }: { onClose: () => void }) {
         <div className="min-h-0 flex-1 overflow-y-auto text-xs">
           {busy && !data && <p className="text-gray-400">Loading…</p>}
           {tab === 'skus' && data && <SkuReport report={data} />}
-          {tab === 'payouts' && data && <Payouts rows={data.escrow || []} isOne={isOne} act={act} />}
+          {tab === 'payouts' && data && <Payouts rows={data.escrow || []} wallet={data.wallet} isOne={isOne} act={act} />}
           {tab === 'problems' && data && (
             (data.actions || []).length === 0 ? <p className="text-gray-400">No failed store steps.</p> : (
               <table className="w-full"><tbody>
@@ -113,42 +118,88 @@ function SkuReport({ report }: { report: any }) {
   );
 }
 
-function Payouts({ rows, isOne, act }: { rows: any[]; isOne: boolean; act: (label: string, run: () => Promise<any>) => void }) {
-  if (!rows.length) return <p className="text-gray-400">No member sales yet.</p>;
+const ESCROW_STATES: Record<string, string> = {
+  awaiting_shipment: 'Paid, waiting for the seller to ship',
+  shipped_proof_submitted: 'Seller says shipped: check the photo',
+  admin_approved: 'Released to seller (money still to send)',
+  payout_sent: 'Money sent to seller',
+  payout_failed: 'Sending the money failed',
+  denied: 'Denied, buyer refunded',
+  refunded: 'Buyer refunded',
+};
+
+function WalletTotals({ wallet }: { wallet: any }) {
+  if (!wallet) return null;
   return (
-    <table className="w-full">
-      <thead><tr className="text-left text-gray-400"><th>Sale</th><th>Seller</th><th>Item</th><th>Seller gets</th><th>State</th><th></th></tr></thead>
-      <tbody>
-        {rows.map(r => (
-          <tr key={r.id} className="border-b border-gray-800 align-top">
-            <td className="py-1 pr-1">#{r.id}<br /><span className="text-gray-500">order {r.wc_order_id}</span></td>
-            <td className="pr-1">{r.seller || `user ${r.seller_user_id}`}</td>
-            <td className="pr-1">{r.name} ×{r.quantity}<br /><span className="text-gray-500">sale {money(r.gross_cents)}, Union {money(r.union_cents)}</span></td>
-            <td className="pr-1">{money(r.seller_cents)}</td>
-            <td className="pr-1">{String(r.state).replace(/_/g, ' ')}
-              {r.tracking && <><br /><span className="text-gray-400">{r.carrier} {r.tracking}</span></>}
-              {r.has_proof && <><br /><a className="underline" href={`/api/store/proof/${r.id}`} target="_blank" rel="noopener">proof photo</a></>}
-              {r.payout_reference && <><br /><span className="text-gray-400">ref {r.payout_reference}</span></>}
-              {r.payout_error && <><br /><span className="text-red-400">{r.payout_error}</span></>}
-            </td>
-            <td className="space-y-1">
-              {isOne && r.state === 'shipped_proof_submitted' && (
-                <Button size="sm" onClick={() => act(`Approve sale #${r.id}`, () => api(`/api/store/admin/escrow/${r.id}/approve`, { method: 'POST' }))}>Approve</Button>)}
-              {isOne && ['admin_approved', 'payout_failed'].includes(r.state) && (<>
-                <Button size="sm" onClick={() => {
-                  const reference = window.prompt(`You sent ${money(r.seller_cents)} to ${r.seller || 'the seller'}. Its reference (bank or Stripe transfer id):`);
-                  if (reference) act(`Payout #${r.id}`, () => api(`/api/store/admin/escrow/${r.id}/payout`, { method: 'POST', body: JSON.stringify({ outcome: 'sent', reference }) }));
-                }}>Payout sent</Button>
-                <Button size="sm" variant="outline" onClick={() => {
-                  const reason = window.prompt('Why did the payout fail? (the seller is told)');
-                  if (reason !== null) act(`Payout #${r.id}`, () => api(`/api/store/admin/escrow/${r.id}/payout`, { method: 'POST', body: JSON.stringify({ outcome: 'failed', reason }) }));
-                }}>Payout failed</Button>
-              </>)}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="mb-3 rounded border border-gray-700 p-2">
+      <div className="font-semibold">UnionWallet</div>
+      <div>Union's own money (3% shares and union store sales): {money(wallet.union_cents)}</div>
+      <div>Held for sales not released yet: {money(wallet.held_cents)}</div>
+      <div>Released to sellers, still to send: {money(wallet.owed_to_sellers_cents)}</div>
+      {(wallet.owed_by_seller || []).length > 0 && (
+        <ul className="ml-4 list-disc text-gray-300">
+          {wallet.owed_by_seller.map((s: any) => <li key={s.user_id}>{s.username || `user ${s.user_id}`}: {money(s.cents)}</li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Payouts({ rows, wallet, isOne, act }: { rows: any[]; wallet: any; isOne: boolean; act: (label: string, run: () => Promise<any>) => void }) {
+  const release = (r: any) => {
+    const who = r.seller || `user ${r.seller_user_id}`;
+    const ok = window.confirm(`Release sale #${r.id} (${r.name} ×${r.quantity}, sale ${money(r.gross_cents)})?\n\n${money(r.seller_cents)} (97%) goes to ${who}'s seller account.\n${money(r.union_cents)} (3%) stays in UnionWallet.\n\nOnly this sale's money is released.`);
+    if (ok) act(`Release sale #${r.id}`, () => api(`/api/store/admin/escrow/${r.id}/approve`, { method: 'POST', body: JSON.stringify({ seller_cents: r.seller_cents }) }));
+  };
+  const deny = (r: any, again = false) => {
+    const reason = again ? (r.denied_reason || 'Refund again') : window.prompt(`Deny sale #${r.id} and refund the buyer ${money(r.gross_cents)} in full? Write the reason (the seller and buyer are told):`);
+    if (reason === null || reason === undefined) return;
+    if (!again && !reason.trim()) return;
+    act(again ? `Refund again #${r.id}` : `Deny sale #${r.id}`, () => api(`/api/store/admin/escrow/${r.id}/deny`, { method: 'POST', body: JSON.stringify({ reason }) }));
+  };
+  return (
+    <div>
+      <WalletTotals wallet={wallet} />
+      {!rows.length ? <p className="text-gray-400">No member sales yet.</p> : (
+        <ul className="space-y-2">
+          {rows.map(r => (
+            <li key={r.id} className="rounded border border-gray-800 p-2">
+              <div className="font-semibold">Sale #{r.id} · {r.name} ×{r.quantity} <span className="font-normal text-gray-500">order {r.wc_order_id}</span></div>
+              <div>Seller: {r.seller || `user ${r.seller_user_id}`} · Buyer: {r.buyer || 'unknown'}</div>
+              <div>Sale {money(r.gross_cents)} → seller {money(r.seller_cents)} (97%), UnionWallet {money(r.union_cents)} (3%)</div>
+              <div className={['payout_failed', 'denied'].includes(r.state) ? 'text-red-400' : 'text-gray-300'}>{ESCROW_STATES[r.state] || String(r.state).replace(/_/g, ' ')}</div>
+              {r.tracking && <div className="text-gray-400">{r.carrier} {r.tracking}</div>}
+              {r.has_proof && (
+                <a href={`/api/store/proof/${r.id}`} target="_blank" rel="noopener" className="mt-1 inline-block">
+                  <img src={`/api/store/proof/${r.id}`} alt={`Shipping photo for sale ${r.id}`} className="max-h-40 rounded border border-gray-700" loading="lazy" />
+                </a>
+              )}
+              {r.denied_reason && <div className="text-gray-400">Denied: {r.denied_reason}</div>}
+              {r.refund_state === 'failed' && <div className="text-red-400">The refund did not go through{r.refund_error ? `: ${r.refund_error}` : ''}.</div>}
+              {r.payout_reference && <div className="text-gray-400">ref {r.payout_reference}</div>}
+              {r.payout_error && <div className="text-red-400">{r.payout_error}</div>}
+              {isOne && (
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {r.state === 'shipped_proof_submitted' && <Button size="sm" onClick={() => release(r)}>Release {money(r.seller_cents)}</Button>}
+                  {['awaiting_shipment', 'shipped_proof_submitted'].includes(r.state) && <Button size="sm" variant="outline" onClick={() => deny(r)}>Deny and refund buyer</Button>}
+                  {r.state === 'denied' && r.refund_state === 'failed' && <Button size="sm" variant="outline" onClick={() => deny(r, true)}>Refund again</Button>}
+                  {['admin_approved', 'payout_failed'].includes(r.state) && (<>
+                    <Button size="sm" onClick={() => {
+                      const reference = window.prompt(`You sent ${money(r.seller_cents)} to ${r.seller || 'the seller'}. Its reference (bank or Stripe transfer id):`);
+                      if (reference) act(`Payout #${r.id}`, () => api(`/api/store/admin/escrow/${r.id}/payout`, { method: 'POST', body: JSON.stringify({ outcome: 'sent', reference }) }));
+                    }}>Payout sent</Button>
+                    <Button size="sm" variant="outline" onClick={() => {
+                      const reason = window.prompt('Why did the payout fail? (the seller is told)');
+                      if (reason !== null) act(`Payout #${r.id}`, () => api(`/api/store/admin/escrow/${r.id}/payout`, { method: 'POST', body: JSON.stringify({ outcome: 'failed', reason }) }));
+                    }}>Payout failed</Button>
+                  </>)}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

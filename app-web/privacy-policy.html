@@ -24,7 +24,8 @@
     <li><strong>What you post:</strong> chat messages, MemeBox posts, UnionRadio and unionTV uploads, World Feed posts, comments,
         UmiMail messages, UmiMatch profile and choices, and the products you list in your store.</li>
     <li><strong>Orders:</strong> when you buy, the store (WooCommerce) keeps your name, delivery address, email, phone and what you bought.
-        Sellers see the delivery details of their own sales so they can ship.</li>
+        A seller sees the delivery address from checkout for their own sale, only while that sale still needs shipping, so they can ship it.
+        The uHub reads it from the store each time and does not keep a copy. Sellers attach a photo of the shipped item, which Uminion admins check.</li>
     <li><strong>Payments:</strong> card payments are handled by Stripe. Your card number goes to Stripe, never to Uminion.
         See <a href="https://stripe.com/privacy">Stripe's privacy policy</a>.</li>
     <li><strong>Technical records:</strong> to keep the site safe and working, the server writes short activity and error records
@@ -52,6 +53,8 @@
     <li>Ordinary activity records: 7 days. Error records: 90 days.</li>
     <li>Purchases and payout records: 27 years (tax and accounting rules).</li>
     <li>Your account and posts: until you delete them. See <a href="/delete-account.html">how to delete your account</a>.</li>
+    <li>After you delete your account, the removed posts, profile copy and UmiMail kept for handling mistakes and abuse reports are
+        erased automatically 30 days later, together with your uploaded files.</li>
   </ul>
 
   <h2>Your choices</h2>
@@ -62,9 +65,14 @@
   </ul>
 
   <h2>Children</h2>
-  <p>Uminion is not meant for children under 13, and we do not knowingly collect their information. Some areas are marked 18+.</p>
+  <!-- README 21.027 (Salem K): the site is not for children under 13. -->
+  <p>Uminion is not for children under 13. You must be 13 or older to make an account, and we do not knowingly collect information
+     from children under 13. If you believe a child under 13 has an account, tell us (see Contact) and we will delete it.
+     Some areas are marked 18+.</p>
 
   <h2>Contact</h2>
-  <p>Questions about your information: write to the Union Secretary through UmiMail in the uHub on www.uminion.com.</p>
+  <!-- README 21.027 (Salem G): UmiMail first; the email address is for people who cannot use UmiMail. -->
+  <p>Questions about your information: write to the Union Secretary through UmiMail in the uHub on www.uminion.com.
+     If you cannot use UmiMail, email <a href="mailto:storytellingsalem@outlook.com">storytellingsalem@outlook.com</a>.</p>
 </body>
 </html>

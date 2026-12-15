@@ -269,6 +269,7 @@ app.use((await import('./chatroom-lock.js')).default); // 21.005: Chatroom 3 pas
 app.use((await import('./account-settings.js')).default); // 21.004: email, phone, password, log out everywhere
 app.use(storeModule.storeRouter); // 21.007-21.011: WooCommerce store bridge, orders, seller escrow, payouts
 storeModule.startStore();
+(await import('./account-purge.js')).startAccountPurge(); // 21.027 (Salem J): deleted accounts' leftovers erased after 30 days
 
 // Register UmiMatch routes
 app.use(umiMatchRouter);

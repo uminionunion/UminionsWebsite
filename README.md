@@ -3492,6 +3492,9 @@ lives, how it works, and how to undo it. Entries are numbered 21.001, 21.002 …
 [21.023 VPS steps](#21023-steps-only-salem-can-do-on-the-vps-and-in-accounts-step-by-step) ·
 [21.024 Optional quests](#21024-optional-quests-after-v306) ·
 [21.025 Quest 60](#21025-quest-60-the-two-unused-repo-folder-databases-are-no-longer-tracked) ·
+[21.026 Seller payments](#21026-how-a-seller-gets-paid-sales-section-shipping-photo-release-or-deny-unionwallet) ·
+[21.027 Deleted accounts](#21027-deleted-accounts-erased-after-30-days-privacy-page-under-13-contact) ·
+[21.028 Store sales page](#21028-store-sales-in-the-traffic-button-who-bought-what-from-whom-and-shipping-times) ·
 [21.000 The original plan](#21000-the-plan-written-before-v306-kept-for-history)
 
 ### 21.001 How to read section 21, and the V3.06 map
@@ -3532,11 +3535,12 @@ only `require_once`s. The Astra enqueue code, the child theme header and the pag
 
 | Area | Files |
 |---|---|
-| Store (Node) | `uhub-api/server/store/` (`catalog.ts`, `orders.ts`, `store-log.ts`, `wp-bridge.ts`, `routes.ts`, `index.ts`) |
+| Store (Node) | `uhub-api/server/store/` (`catalog.ts`, `orders.ts`, `store-log.ts`, `wp-bridge.ts`, `routes.ts`, `index.ts`, `wallet.ts` and `sales-stats.ts` from 21.026/21.028) |
 | Store (WordPress) | `wp-content/themes/astra-child/inc/uminion-store-bridge.php` |
-| Store (React) | `includes/uhub/src/features/store/` (`CheckoutPanel.tsx`, `MyStorePanel.tsx`, `SkuField.tsx`, `StoreAdminPanel.tsx`), `src/lib/woo-cart.ts` |
+| Store (React) | `includes/uhub/src/features/store/` (`CheckoutPanel.tsx`, `MyStorePanel.tsx`, `SkuField.tsx`, `StoreAdminPanel.tsx`, `SalesSection.tsx`, `SalesTrafficPage.tsx`), `src/lib/woo-cart.ts` |
 | Security | `uhub-api/server/session-cookie.ts`, `request-guards.ts`, `chatroom-lock.ts`, `account-settings.ts`, `inc/uminion-security.php`, `apache-uminion-security.conf` |
 | Mail | `uhub-api/server/umimail-queue.ts` |
+| Accounts | `uhub-api/server/account-purge.ts` (21.027, erases deleted accounts' leftovers after 30 days) |
 | Database | `uhub-api/scripts/init-v306.cjs` (every new table and column) |
 | Infrastructure | `docker-compose.yml` (named volume, ports), `scripts/fetch-wordpress-extensions.sh`, `scripts/vps-move-wordpress-to-named-volume.sh`, `scripts/start-wordpress.sh` |
 | Apps | `app-web/` (manifest, service worker, icons, offline/privacy/delete-account pages), `apps/uminion-app/` (Android + iPhone), `.github/workflows/build-android-app.yml` |
@@ -3645,8 +3649,9 @@ working** so nothing changes for members on deploy day. Change it soon: the old 
 - For a **paid** order (WooCommerce status processing or completed) each line is handled once:
   - **Union product** (stores 0 to 30, or a WooCommerce product the uHub doesn't know) → Union money, nothing to pay out.
   - **Member's product** → a `SellerEscrow` row. Gross = the line + its tax + its share of shipping. **97% is the seller's, 3% the
-    Union's.** The seller sees it under My sales (`MyStorePanel.tsx`), marks it shipped with proof (tracking number and/or a picture),
-    and **user id 1** approves and records the payout (Admin Hub → Store → Seller payouts).
+    Union's.** ~~The seller sees it under My sales (`MyStorePanel.tsx`), marks it shipped with proof (tracking number and/or a picture),
+    and **user id 1** approves and records the payout.~~ (out of date: 21.026 has the exact flow Salem asked for: Home → My Store →
+    Sales Section, a required photo, then user id 1 releases the exact 97% or denies and refunds the buyer in full.)
   - **PixelTickets product** → the buyer's uHub account gets N tickets per item.
 - Then "delivered" is written back to WooCommerce (an order note + `_uhub_delivered`), so both databases know.
 - **Refund:** escrow → refunded (if not paid out yet), PixelTickets taken back, once. A refund of the **whole order** counts for every
@@ -3655,10 +3660,10 @@ working** so nothing changes for members on deploy day. Change it soon: the old 
   settle it by hand and nothing else changes. A refund after the seller was paid also tells user 1, and changes nothing by itself.
 - **Failed payment:** the buyer gets a umiMail asking them to try again. **We never retry a payment ourselves** (Salem HH). A failed
   payout is marked failed and both the admin and the seller are told; user 1 starts a new payout by hand.
-- Payouts today are recorded by hand (the money is sent from the Union's bank or Stripe dashboard). Stripe Connect is an optional quest.
+- Payouts today are recorded by hand (the money is sent from the Union's bank or Stripe dashboard). Stripe Connect is an optional quest (Quest 138).
 
 Routes: `/api/store/my-orders`, `/api/store/my-sales`, `/api/store/my-sales/:id/shipped`, `/api/store/proof/:id`, and the admin routes
-under `/api/store/admin/*` (approve and payout are user id 1 only).
+under `/api/store/admin/*` (approve, deny and payout are user id 1 only). 21.026 adds `ship-to`, `deny` and `admin/wallet`.
 **Undo:** `UMINION_STORE_SYNC=off` stops order processing; WooCommerce still takes orders normally.
 
 ### 21.009 Log first, then do, then confirm, then deliver
@@ -3801,7 +3806,7 @@ The checkout panel shows **WooCommerce's own checkout page**, so a gateway is a 
 
 Run on 2026-12-15, in Claude Duet's cloud computer, on the final code of this branch. "×2" means run twice, both times green.
 
-**1. Automated tests (`cd uhub-api && npm test`): 160 of 160 passed, ×2.** 33 test files. The ones added in V3.06:
+**1. Automated tests (`cd uhub-api && npm test`): 160 of 160 passed, ×2.** 33 test files. **After 21.026–21.028 (second round, same day): 161 of 161, ×2**, 34 files (see point 7). The ones added in V3.06:
 
 | Test file | What it proves |
 |---|---|
@@ -3811,6 +3816,7 @@ Run on 2026-12-15, in Claude Duet's cloud computer, on the final code of this br
 | `v306-infrastructure.test.mjs` (5) | The four VPS lines of `docker-compose.yml` unchanged, WordPress reachable only through nginx and kept in a named volume, the image carries Astra, WooCommerce and Stripe, Apache limits and headers and closed secret files, the one-time volume move script only reads. |
 | `v306-quest15-page001.test.mjs` (3) | No source file links to page001, saved page001 links are moved to www.uminion.com once, and the SKU cart link is turned into a product id. |
 | `v306-secret-scan.test.mjs` (1) | No secret-shaped value in any tracked file (also checked that it does catch a planted fake key). |
+| `v306-account-purge.test.mjs` (1, 21.027) | Leftovers of an account deleted 31 days ago are erased (saved copies, profile copy, its umiMail, queued mail, its own uploaded files); a 5-day-old delete is kept until its 30 days are up; erased once; the username, purchase and wallet records, mail in other people's inboxes and shared pictures are kept. |
 
 Older test files that V3.06 changed were updated and pass (for example `mobile-dashboard`, `round6-13059`, `meme-media`, `user-photos`).
 
@@ -3851,6 +3857,19 @@ and works.
 - A real Stripe payment: needs your live keys, which never go in this repository. Do one small real purchase after steps 5 to 7 of 21.023, then refund it, to see both go through.
 - Chatroom 3's password over a live chat connection: checked in the source and by the server tests, not in a live browser.
 
+**7. Second round (21.026 to 21.028, after Salem's answers to the 12 questions), 2026-12-15.**
+- `npm test`: **161 of 161, ×2.** `v306-store-flow.test.mjs` now also proves: user 1 gets one "money is held" umiMail per order; UnionWallet's
+  ledger holds the whole sale until release; the seller's Sales Section shows the money waiting; the ship-to address is read from the
+  WooCommerce checkout for the seller only, and no table stores it; "I shipped it" without a photo is refused; the photo is kept and only
+  the seller and user 1 can see it; no release before shipping; a release without the exact amount, or with more than the 97%, releases
+  nothing; release puts 97% on the seller's account and 3% in UnionWallet; once sent, nothing is owed for that sale; a paid-out sale can't
+  be denied; deny is user 1 only; a refund that fails keeps the money held and is never retried by the server; "Refund again" refunds the
+  whole sale once; both tries logged; the Store sales Traffic page is user 1 only and lists sellers and buyers. New: `v306-account-purge.test.mjs`.
+- uhub-api `npm run build` and server TypeScript check: clean. uHub `npm run build`: clean; TypeScript check: still the same 53 old messages.
+- PHP syntax check of `inc/uminion-store-bridge.php` (PHP 8.3): clean. The new `refund-line` route and the ship-to address were not run
+  against a real WooCommerce this round (the container tool was not available); they use WooCommerce's own `wc_create_refund` and the
+  order's shipping address. Check once after the deploy: deny a small test sale and see the refund in WooCommerce → Orders and Stripe.
+
 ### 21.021 Getting approved on Google Play and the App Store
 
 - **Digital goods rule.** Both stores require their own in-app purchase for digital items used inside an app. PixelTickets are digital,
@@ -3860,7 +3879,13 @@ and works.
   offline page, a home-screen icon and splash, camera/microphone/location used for real features (Go-Live!, recordings, maps), and
   a member community. Push notifications would strengthen it (optional quest).
 - **Account deletion.** Both stores require it inside the app and on the web: Settings → My stuff → Delete My Account (13.059), and the
-  web page https://www.uminion.com/delete-account.html for the store forms.
+  web page https://www.uminion.com/delete-account.html for the store forms. **Google Play also asks whether the data is erased:** what is
+  left of a deleted account is erased automatically 30 days later (21.027); purchase records are kept for tax law, which Google allows
+  ("kept for legal reasons"). Answer the Data deletion form that way.
+- **Children.** The privacy page says the site is not for children under 13 (Salem K). In Google Play's Target audience form, pick
+  13 and over only (or 18+ if you prefer, given the +18 areas); in App Store Connect, don't choose the Kids category.
+- **Contact email for the listings and privacy page:** storytellingsalem@outlook.com (Salem G). The privacy page tells members to use
+  UmiMail first.
 - **Privacy.** Use https://www.uminion.com/privacy-policy.html. Data safety (Google) and privacy labels (Apple), from what the code
   does: name/username, email and phone (optional, account only), photos and recordings the member posts, approximate and precise
   location (UmiMatch, Pantry Finder, only when the member uses them), purchases (through WooCommerce and Stripe), no ads and no tracking
@@ -3978,7 +4003,8 @@ deploy, `scripts/deploy-vps.sh`, would stop safely without replacing the running
 
 **Step 6. PixelTickets products.** For each pack: WooCommerce → Products → Add new: name (for example "100 PixelTickets"), tick
 **Virtual**, price, **SKU** `PIXELTICKETS-100` (the number is how many tickets), category **PixelTickets**, publish.
-(Prices and pack sizes are your call; see the final questions.)
+(Prices and pack sizes are yours to set in WooCommerce. The uHub reads both from WooCommerce on every sync: the pack size from the SKU
+number, the price from the product. Nothing in the code sets a price; change it in WooCommerce and press Sync now.)
 
 **Step 7. Sync the catalog.** uHub → Admin Hub → Store → **Sync now** (top of the page).
 
@@ -4056,9 +4082,16 @@ Don't delete the old anonymous WordPress volume for at least a month.
    `Domain=.uminion.com` in `session-cookie.ts` (`cookieBase()`), add the subdomain to `UMINION_ALLOWED_ORIGINS` and the socket origins
    in `index.ts`, and keep `SameSite=Strict` (subdomains of the same site still count as same-site). Only do this for subdomains you
    fully control, since every one of them would then receive the login cookie.
-8. **Quest 53:** move the live uHub databases into `DATA_DIRECTORY/db/` (Quest 60 was done in 21.025).
-9. **Erase soft-deleted content of deleted accounts** after a waiting period (Google Play prefers full deletion).
-10. **Stripe Connect** for automatic seller payouts instead of recording payouts by hand.
+8. **Quest 53:** move the live uHub databases into `DATA_DIRECTORY/db/` (Quest 60 was done in 21.025). Salem (L, 2026-12-15) moved it
+   to the optional quests.
+9. ~~**Erase soft-deleted content of deleted accounts** after a waiting period~~ (done in 21.027: 30 days).
+10. **Stripe Connect** for automatic seller payouts instead of recording payouts by hand (Quest 138).
+13. **Remind sellers who haven't shipped**, and tell user 1 about slow shippers (Quest 139).
+14. **Products made only in WooCommerce** shown in the uHub (Quest 140).
+15. **Million-Pixel prices per change:** 1, 2, 4 … 512 PixelTickets today; change only if Salem wants (Quest 145).
+
+All of these are in `Quests-To-Tackle-On-Before-3rd-Birthday.md`, Part 7, "V3.06 optional quests" (Quests 53 and 137 to 145; item 0 is
+Quest 137, item 7 Quest 143, item 6 Quest 144, items 11 and 12 Quests 142 and 141), each with what brought it up.
 11. **WooCommerce webhooks** (optional; WordPress already nudges uhub-api and the hourly check catches misses): WooCommerce → Settings
     → Advanced → Webhooks → "Order updated" to `http://uhub-api:4001/api/store/webhooks`, with a secret also set as
     `WOOCOMMERCE_WEBHOOK_SECRET` for uhub-api.
@@ -4075,6 +4108,81 @@ tracked: a brand-new install starts from it. Nothing reads the two files (the AP
 **Quest 53 (databases in their own folder) was not moved in V3.06:** the `/data` address already serves only the picture folders
 (13.021) and Apache refuses `.sqlite` files (21.015), so no web address reaches them. Moving the live files changes paths in about nine
 places (uhub-api, its scripts, the three sqlite-web services, backups). It is kept as a quest (see the final V3.06 report).
+
+### 21.026 How a seller gets paid: Sales Section, shipping photo, release or deny, UnionWallet
+
+Salem's answers C, D, H and I (2026-12-15), built exactly as asked. **Seller** = the member whose product was bought. **Buyer** = the
+member who paid. **UnionWallet** = the Union's money, which holds every member sale until user id 1 decides.
+
+**The flow, step by step.**
+1. **The buyer pays** in the WooCommerce checkout (Stripe). The money lands in the Union's Stripe account, so UnionWallet holds it.
+   uhub-api sees the paid order (21.008) and writes it to the database.
+2. **User id 1 gets one umiMail per order:** who bought it, and for each member sale "$X goes to <seller> once you approve" (97%), the 3%
+   for UnionWallet, and the Union's own total (stores 01 to 30 and PixelTickets are all UnionWallet's, Salem I).
+3. **The seller gets a umiMail** and finds the sale in **uHub → Home → My Store → Sales Section** (`SalesSection.tsx`): what they made
+   so far, what is waiting, what was released, what was sent, and per sale the item, the amount they get and **where to ship it**. The
+   address is read from that order's WooCommerce checkout each time the seller opens it (shipping address, or billing if there is none),
+   only while the sale still needs shipping. The uHub never stores the address.
+4. **The seller ships, then presses "I shipped it"** for that one sale and **must attach a photo** of the shipped item (carrier and
+   tracking number are optional). User id 1 gets a umiMail with the photo link and the exact amounts. A seller can replace the photo
+   until user 1 decides.
+5. **User id 1 decides** in **Admin Hub → Store → Seller payouts** (`StoreAdminPanel.tsx`), which shows each sale with seller, buyer,
+   amounts and the photo:
+   - **Release $X:** a confirm box shows the exact 97% for this sale and the 3% that stays in UnionWallet. The screen sends that exact
+     amount back; if it isn't this sale's 97%, nothing is released. So a seller can never get more than their share of one sale.
+   - **Deny and refund buyer:** asks for a reason, then WooCommerce refunds the buyer the **whole sale** (item + tax + its shipping
+     share) to how they paid (`refund-line` in `inc/uminion-store-bridge.php`, WooCommerce's own `wc_create_refund` with Stripe). Seller
+     and buyer get a umiMail. If Stripe refuses, the sale stays denied with the error, the money stays held, and user 1 can press
+     **Refund again** (or refund by hand in WooCommerce → Orders). The server never retries a refund by itself (Salem HH).
+6. **Sending the released money:** the released 97% now sits on the seller's account in UnionWallet. The Union sends it to the seller
+   (bank or Stripe transfer, by hand for now) and presses **Payout sent** with the transfer's reference, or **Payout failed** (the seller
+   is told; never retried automatically). Automatic sending is Quest 138 (Stripe Connect).
+
+**Every movement is written to the database.** `WalletLedger` (new table, `scripts/init-v306.cjs`, kept 27 years) has three accounts:
+`union_held` (member sales held), `union` (UnionWallet's own: union stores, PixelTickets, every released 3%) and `seller` (what the Union
+owes each seller). Rows are never edited; each says which sale and why. `server/store/wallet.ts` works out what each sale's balance
+should be from its state and adds one row for the difference, so running it twice adds nothing. The admin page's top box shows
+UnionWallet's own money, what is held, and what is owed to each seller. Every step (shipped, released, denied, each refund try, payout)
+is also in `StoreActionLog` (21.009). `SellerEscrow` gained `denied_at`, `denied_reason`, `refund_state`, `refund_error`, `wc_refund_id`.
+
+Routes: `GET /api/store/my-sales` (now with a money summary), `GET /api/store/my-sales/:id/ship-to`, `POST /api/store/my-sales/:id/shipped`
+(photo required), `POST /api/store/admin/escrow/:id/approve` (needs `seller_cents`), `POST /api/store/admin/escrow/:id/deny`,
+`GET /api/store/admin/wallet`. Release, deny and payout are user id 1 only. "My orders" stays in `MyStorePanel.tsx`; its old "My sales" list moved to the Sales Section.
+
+**Undo:** remove the Sales Section button in `HomeModal.tsx` and the `deny`/`ship-to` routes; the `WalletLedger` table can stay (older code ignores it).
+
+### 21.027 Deleted accounts erased after 30 days; privacy page, under 13, contact
+
+- **30-day erase (Salem J, for Google Play's account-deletion rules).** "Delete My Account" already empties the profile and takes
+  everything off the site, keeping a copy so mistakes and abuse reports can be handled. `uhub-api/server/account-purge.ts` now erases
+  what is left **30 days after the delete**: the saved copies of their posts, the saved profile copy, their umiMail and anything of theirs
+  still waiting in the umiMail queue, and their own uploaded files (memes, UnionRadio and unionTV uploads and covers, user photos, with
+  their WebP copies). It runs 10 minutes after start, then daily, and marks each account in `users.personal_data_purged_at` so it is
+  done once. **Kept on purpose:** the username (reserved, so nobody can pretend to be them), purchase and wallet records (tax law), mail
+  in other members' inboxes, and shared pictures. User id 1 is never purged. Undo: remove `startAccountPurge()` from `server/index.ts`.
+- **Pages.** `app-web/delete-account.html` and `app-web/privacy-policy.html` say all this in plain words. The privacy page now says the
+  site is **not for children under 13** (Salem K) and that the seller sees the checkout address only while a sale needs shipping.
+- **Contact (Salem G):** UmiMail to the Union Secretary first; if someone can't use UmiMail, storytellingsalem@outlook.com. The same
+  address goes in the app store listings (21.021).
+- **App ID (Salem F):** stays `com.uminion.app` (it can't change once the apps are published).
+
+### 21.028 Store sales in the Traffic button: who bought what from whom, and shipping times
+
+Salem asked (2026-12-15) for analytics on which sales happened, who the buyers are for which products from which sellers, whether
+sellers ship and how long they take, shown to the logged-in user id 1 in one of the Traffic button's pages.
+
+- **Where:** uHub → **Traffic** → page 17, **Store sales** (`includes/uhub/src/features/store/SalesTrafficPage.tsx`). User id 1 only,
+  because it names buyers (`GET /api/monitor/sales`, `uhub-api/server/store/sales-stats.ts`; anyone else gets 403).
+- **What it shows:**
+  - **Sales:** orders, items, money, members' sales vs Union sales, and different buyers, for the last day, 7, 30, 90 and 365 days.
+  - **Shipping:** how many sales are shipped or still waiting, average and middle (median) time to ship, the slowest, and the oldest
+    sale still waiting.
+  - **Sellers:** per seller, sales, money, their 97%, shipped, waiting, denied, and their own shipping times.
+  - **Products:** the top 50 by money, with how many items and how many different buyers.
+  - **Every sale:** the latest 150, with buyer, product, seller, state and how long shipping took, plus a search box.
+- **Where the numbers come from:** the store's own records (`StoreOrders`, `StoreOrderLines`, `SellerEscrow`), kept 27 years, so nothing
+  new is stored. Shipping time runs from the paid order to the seller's "I shipped it" with a photo.
+- **Undo:** remove the `Store sales` line from `HEALTH_PAGES` (`HealthPages.tsx`) and `addSalesStatsRoutes` from `server/monitor.ts`.
 
 ### 21.000 The plan, written before V3.06 (kept for history)
 

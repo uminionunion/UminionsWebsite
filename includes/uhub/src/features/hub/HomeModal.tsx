@@ -7,12 +7,15 @@ import { Home, X } from 'lucide-react';
 import { pictureAsset } from '../../lib/picture-assets';
 import { usePaginatedFeed } from '../../hooks/usePaginatedFeed';
 import { RadioFavorites } from '../unionradio/radio-ui';
+import React from 'react';
+const SalesSection = React.lazy(() => import('../store/SalesSection')); // 21.026 (Salem C): the seller's Sales Section
 
 // HOME MODAL
 const HomeModal = ({ isOpen, onClose, userProducts = [], user = null }: { isOpen: boolean; onClose: () => void; userProducts?: any[]; user?: any }) => {
   const [newPostContent, setNewPostContent] = useState('');
   const [isSubmittingPost, setIsSubmittingPost] = useState(false);
   const [worldFeedRefreshKey, setWorldFeedRefreshKey] = useState(0);
+  const [showSales, setShowSales] = useState(false);
 
   const fetchFriendsFeedPage = useCallback(async (offset: number, limit: number) => {
     if (!user) return { items: [], total: 0 };
@@ -71,7 +74,10 @@ const HomeModal = ({ isOpen, onClose, userProducts = [], user = null }: { isOpen
           <WorldFeed refreshKey={worldFeedRefreshKey} />
 
          <div className="border rounded-lg p-4 overflow-auto flex flex-col">
-            <h3 className="font-bold mb-4">My Store</h3>
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h3 className="font-bold">My Store</h3>
+              {user && <Button type="button" size="sm" variant="outline" aria-expanded={showSales} onClick={() => setShowSales(open => !open)}>Sales Section</Button>}
+            </div>
             {userProducts && userProducts.length > 0 ? (
               <div className="space-y-2 overflow-y-auto flex-1">
                 {userProducts.map((p) => (
@@ -177,6 +183,8 @@ const HomeModal = ({ isOpen, onClose, userProducts = [], user = null }: { isOpen
         </div>
 
         
+
+        {user && showSales && <div className="mt-4"><React.Suspense fallback={<div className="h-32 animate-pulse rounded border border-gray-800" aria-busy="true" />}><SalesSection /></React.Suspense></div>}
 
         {/* README 13.053 (Salem): UnionRadio favorites in Home: followed broadcasters' newest episodes, favorite broadcasts + episodes. */}
         <div className="border rounded-lg p-4 mt-4 max-h-[60vh] overflow-auto" data-home-radio-favorites>

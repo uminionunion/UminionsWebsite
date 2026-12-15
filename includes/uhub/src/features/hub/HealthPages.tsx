@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/ui/button';
 // 13.055: the shared Reports list (all kinds), shown inside the UnionRadio page.
 const ReportsPanel = React.lazy(() => import('../friends/FriendReportsPanel'));
+const SalesTrafficPage = React.lazy(() => import('../store/SalesTrafficPage')); // 21.028
 
 // ---------- small helpers ----------
 type Hist = { daily: { day: string; key: string; n: number; total: number; max: number }[]; monthly: { month: string; key: string; n: number; total: number; max: number }[] };
@@ -1134,6 +1135,7 @@ export const HEALTH_PAGES = [
   { title: 'Databases + ports', Page: DbPortsPage }, // 13.046
   { title: 'UnionRadio', Page: UnionRadioPage }, // 13.054
   { title: 'unionTV + diagnostics', Page: UnionTvPage }, // 13.059
+  { title: 'Store sales', Page: SalesTrafficPage }, // 21.028 (Salem): user id 1 only
 ];
 
 const HealthPage = ({ index }: { index: number }) => {

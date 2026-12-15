@@ -228,6 +228,7 @@ export const EXPECTED_SCHEMA = {
             "is_special_special_user",
             "is_special_user",
             "password",
+            "personal_data_purged_at",
             "phone_number",
             "profile_image_url",
             "radio_favorites_public",
@@ -773,6 +774,8 @@ export const EXPECTED_SCHEMA = {
             "approved_by",
             "carrier",
             "created_at",
+            "denied_at",
+            "denied_reason",
             "gross_cents",
             "id",
             "payout_at",
@@ -780,6 +783,8 @@ export const EXPECTED_SCHEMA = {
             "payout_reference",
             "proof_at",
             "proof_image_url",
+            "refund_error",
+            "refund_state",
             "refunded_at",
             "retain_until",
             "seller_cents",
@@ -790,7 +795,8 @@ export const EXPECTED_SCHEMA = {
             "union_cents",
             "updated_at",
             "wc_item_id",
-            "wc_order_id"
+            "wc_order_id",
+            "wc_refund_id"
         ],
         "StoreActionLog": [
             "action_key",
@@ -813,6 +819,19 @@ export const EXPECTED_SCHEMA = {
             "reason",
             "ref",
             "user_id"
+        ],
+        "WalletLedger": [
+            "account",
+            "created_at",
+            "currency",
+            "delta_cents",
+            "escrow_id",
+            "id",
+            "reason",
+            "ref",
+            "retain_until",
+            "user_id",
+            "wc_order_id"
         ]
     },
     "memebox.sqlite": {

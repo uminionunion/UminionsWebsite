@@ -30,6 +30,7 @@ import { addDbHealthRoutes, checkSchemaOnStart, healthChecks } from './db-health
 import { addMemeBoxStatsRoutes, noteMemeBoxEvent } from './memebox-stats.js';
 import { addUmiMatchStatsRoutes } from './umimatch-stats.js';
 import { addUnionRadioStatsRoutes } from './unionradio-stats.js';
+import { addSalesStatsRoutes } from './store/sales-stats.js'; // 21.028
 import { addExtraRoutes, backupsInfo, containerReadings, noteAuthAnswer, noteCheckResult, noteMemberRequest, openAlertCount, sampleContainers } from './monitor-extras.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -666,6 +667,7 @@ export function monitorRouter(app: Express) {
   addMemeBoxStatsRoutes(router, admin); // 13.046: MemeBox page
   addUmiMatchStatsRoutes(router, admin); // 13.046: UmiMatch page
   addUnionRadioStatsRoutes(router, admin); // 13.054: UnionRadio page
+  addSalesStatsRoutes(router, authenticate); // 21.028 (Salem): Store sales page, user id 1 only
   return router;
 }
 

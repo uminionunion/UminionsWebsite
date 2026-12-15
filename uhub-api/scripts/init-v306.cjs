@@ -190,6 +190,33 @@ module.exports = function initV306(db) {
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     );
     CREATE INDEX IF NOT EXISTS idx_pixelticketledger_user ON PixelTicketLedger(user_id);`);
+
+    // 21.026 (Salem C, H, I): user id 1 can DENY a member's sale; the buyer then gets that sale's whole amount back.
+    addColumn('SellerEscrow', 'denied_at', 'TEXT');
+    addColumn('SellerEscrow', 'denied_reason', 'TEXT');
+    addColumn('SellerEscrow', 'refund_state', 'TEXT'); // pending | done | failed (only for denied sales)
+    addColumn('SellerEscrow', 'refund_error', 'TEXT');
+    addColumn('SellerEscrow', 'wc_refund_id', 'INTEGER');
+    // 21.026: where every cent is. One row per movement, never edited: union_held (UnionWallet holding a member's sale until user 1
+    // releases or denies it), union (UnionWallet's own money: Union store sales, PixelTickets, the 3%), seller (what the Union owes
+    // one seller; their payout takes it back to 0). A balance is the SUM of delta_cents. Kept 27 years (purchases).
+    db.exec(`CREATE TABLE IF NOT EXISTS WalletLedger (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account TEXT NOT NULL,
+      user_id INTEGER,
+      delta_cents INTEGER NOT NULL,
+      currency TEXT NOT NULL DEFAULT 'USD',
+      reason TEXT NOT NULL,
+      ref TEXT NOT NULL UNIQUE,
+      wc_order_id INTEGER,
+      escrow_id INTEGER,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      retain_until TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_walletledger_account ON WalletLedger(account, user_id);
+    CREATE INDEX IF NOT EXISTS idx_walletledger_escrow ON WalletLedger(escrow_id);`);
+    // 21.027 (Salem J): a deleted account's leftover personal data is erased 30 days after the delete; this marks it done.
+    addColumn('users', 'personal_data_purged_at', 'TEXT');
   })();
 
   // 21.007: one SKU belongs to one product. The unique index is made only when the existing data has no duplicates; otherwise the
@@ -240,5 +267,5 @@ module.exports = function initV306(db) {
     if (changed) console.log(`[init-v306] Quest 15: ${changed} saved link(s) moved from the retired page001 host to www.uminion.com.`);
   }
 
-  console.log('[init-v306] V3.06 tables verified (store mirror, orders, escrow, action log, umiMail queue, PixelTicket ledger).');
+  console.log('[init-v306] V3.06 tables verified (store mirror, orders, escrow, action log, umiMail queue, PixelTicket ledger, wallet ledger).');
 };

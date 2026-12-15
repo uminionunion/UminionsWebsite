@@ -18,6 +18,7 @@ import { wpStore } from './wp-bridge.js';
 import { logAction, setActionState, onceAction, reached, PURCHASE_RETAIN } from './store-log.js';
 import { PIXELTICKET_SKU, normalizeSku } from './catalog.js';
 import { sendSystemNotice } from '../umimail.js';
+import { settleEscrowLedger, settleUnionLineLedger } from './wallet.js';
 
 export const SELLER_SHARE = 0.97; // Salem L: 97% to the seller, 3% to the Union (on the whole sale: item + tax + shipping share)
 const ADMIN_ID = 1;
@@ -90,6 +91,10 @@ export async function syncOrder(wcOrderId: number): Promise<{ status: string; pa
   if (paid) await deliverPaidOrder(order.id);
   if (FAILED.has(order.status)) await tellBuyerPaymentFailed(order.id);
   await handleRefunds(order.id);
+  // 21.026: the wallet ledger follows every change (paid, refunded, part refunded); settling twice adds nothing.
+  for (const line of lines) await settleUnionLineLedger(order.id, line.item_id);
+  const escrows = await db.selectFrom('SellerEscrow').select('id').where('wc_order_id', '=', order.id).execute();
+  for (const escrow of escrows) await settleEscrowLedger(escrow.id);
   return { status: order.status, paid };
 }
 
@@ -114,7 +119,7 @@ export async function deliverPaidOrder(wcOrderId: number) {
           gross_cents: gross, seller_cents: seller, union_cents: gross - seller, state: 'awaiting_shipment', retain_until: PURCHASE_RETAIN(),
         }).onConflict(oc => oc.columns(['wc_order_id', 'wc_item_id']).doNothing()).execute();
         await sendSystemNotice([line.seller_user_id!], `You sold: ${line.name || 'an item'}`,
-          `Order #${wcOrderId}: ${line.quantity} × ${line.name}.\nYour share (97%): ${money(seller, order.currency || 'USD')}.\n\nShip it, then open uHub → Store → My sales and send the tracking number (and a photo if you like). An admin checks it, then your money is sent.`,
+          `Order #${wcOrderId}: ${line.quantity} × ${line.name}.\nYour share (97%): ${money(seller, order.currency || 'USD')}. UnionWallet holds the money until the item is shipped and checked.\n\nOpen uHub → Home → Sales Section to see where to ship it. After you ship it, press "I shipped it" there and attach a photo of the shipped item. The Union Secretary checks it, then releases your 97%.`,
           null, true, true);
         return { gross, seller };
       }, { seller: line.seller_user_id });
@@ -136,6 +141,22 @@ export async function deliverPaidOrder(wcOrderId: number) {
       if (result.error) allDelivered = false;
     }
   }
+  // 21.026 (Salem I): user id 1 is told what UnionWallet now holds and how much goes to which seller once released.
+  await onceAction(`order:${wcOrderId}:money-held-notice`, 'money-held-notice', String(wcOrderId), 'purchase', async () => {
+    const escrows = await db.selectFrom('SellerEscrow as e').leftJoin('users as u', 'u.id', 'e.seller_user_id').leftJoin('StoreOrderLines as l', join => join.onRef('l.wc_order_id', '=', 'e.wc_order_id').onRef('l.wc_item_id', '=', 'e.wc_item_id'))
+      .select(['e.id', 'e.gross_cents', 'e.seller_cents', 'e.union_cents', 'u.username', 'l.name', 'l.quantity']).where('e.wc_order_id', '=', wcOrderId).execute();
+    const union = lines.filter(l => l.kind !== 'seller');
+    const unionCents = union.reduce((sum, l) => sum + l.line_cents + l.tax_cents + l.shipping_share_cents, 0);
+    const buyer = order.buyer_user_id ? await db.selectFrom('users').select('username').where('id', '=', order.buyer_user_id).executeTakeFirst() : undefined;
+    const currency = order.currency || 'USD';
+    const parts = [
+      `Order #${wcOrderId} was paid: ${money(order.total_cents, currency)}${buyer ? `, bought by ${buyer.username}` : ' (bought while logged out)'}. UnionWallet now holds this money.`,
+      ...escrows.map(e => `• Sale #${e.id}: ${e.quantity ?? 1} × ${e.name || 'item'} from ${e.username || 'a seller'}. Once you approve the shipping, ${money(e.seller_cents, currency)} (97%) goes to ${e.username || 'the seller'} and ${money(e.union_cents, currency)} (3%) stays in UnionWallet.`),
+      ...(union.length ? [`• Union store and PixelTickets items: ${money(unionCents, currency)}, all of it UnionWallet's.`] : []),
+      escrows.length ? '\nAdmin Hub → Store → Seller payouts shows each sale; nothing is released until you check it.' : '',
+    ];
+    await sendSystemNotice([ADMIN_ID], `Paid: order #${wcOrderId} (${money(order.total_cents, currency)} held by UnionWallet)`, parts.filter(Boolean).join('\n'), null, false, true);
+  });
   if (order.buyer_user_id) {
     await onceAction(`order:${wcOrderId}:receipt`, 'order-receipt', String(wcOrderId), 'purchase', async () => {
       await sendSystemNotice([order.buyer_user_id!], `Thank you for your order #${wcOrderId}`, `Total: ${money(order.total_cents, order.currency || 'USD')}. Payment received.\nYou can follow it in uHub → Store → My orders.`, null, false, true);
@@ -183,7 +204,7 @@ async function handleRefunds(wcOrderId: number) {
     const whole = fullyRefunded || line.refunded_cents >= line.line_cents;
     if (line.kind === 'seller') {
       const escrow = await db.selectFrom('SellerEscrow').selectAll().where('wc_order_id', '=', wcOrderId).where('wc_item_id', '=', line.wc_item_id).executeTakeFirst();
-      if (!escrow || escrow.state === 'refunded') continue;
+      if (!escrow || escrow.state === 'refunded' || escrow.state === 'denied') continue; // 21.026: a denied sale was refunded by the deny itself
       await onceAction(`escrow:${wcOrderId}:${line.wc_item_id}:refund:${line.refunded_cents}`, 'escrow-refund', `${wcOrderId}/${line.wc_item_id}`, 'purchase', async () => {
         if (escrow.state === 'payout_sent') {
           await sendSystemNotice([ADMIN_ID], `Refund AFTER payout: order #${wcOrderId}`, `Line ${line.wc_item_id} (${line.name}) was refunded after the seller was paid. Please settle it with the seller by hand.`, null, true);

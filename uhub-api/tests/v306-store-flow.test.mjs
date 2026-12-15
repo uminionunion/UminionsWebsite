@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import sharp from 'sharp';
 import http from 'node:http';
 import net from 'node:net';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -65,6 +66,8 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
     // ---- the pretend WordPress (inc/uminion-store-bridge.php) ----
     const orders = new Map();
     const notes = [];
+    const refundCalls = [];
+    let refundFails = false;
     const verifyResults = [];
     const line = (item_id, sku, name, quantity, total, total_tax, extra = {}) => ({ item_id, product_id: item_id + 500, variation_id: 0, sku, name, quantity,
       total, total_tax, refunded_total: '0', refunded_qty: 0, uhub_product_id: null, seller_user_id: null, pixeltickets: 0, ...extra });
@@ -84,7 +87,16 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
       verifyResults.push(check.status);
       const reply = (status, value) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(value)); };
       if (check.status !== 200) return reply(403, { ok: false, error: 'not verified' });
-      if (route === 'order') return reply(200, { order: orders.get(Number(body.id)) || null });
+      if (route === 'order') {
+        const found = orders.get(Number(body.id)) || null;
+        // 21.026: the ship-to address comes from the WooCommerce checkout, only when asked for.
+        return reply(200, { order: found && body.ship_to ? { ...found, ship_to: { lines: ['Buyer Person', '1 Main St', 'Springfield, MA 01101', 'US'], phone: '555-0100' } } : found });
+      }
+      if (route === 'refund-line') {
+        refundCalls.push(body);
+        if (refundFails) return reply(502, { ok: false, error: 'Stripe said no' });
+        return reply(200, { ok: true, refund_id: 900 + refundCalls.length });
+      }
       if (route === 'order-note') { notes.push(body); return reply(200, { ok: true }); }
       if (route === 'orders-changed') return reply(200, { ids: [] });
       return reply(404, { ok: false, error: `no route ${route} in this pretend WordPress` });
@@ -109,6 +121,14 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
       headers: { ...(user || token ? { Cookie: `token=${token || tokenFor(user)}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers },
       body: body ? JSON.stringify(body) : undefined,
     });
+    const png = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#336699' } }).png().toBuffer();
+    const shipWithPhoto = (id, user, fields = {}) => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries(fields)) form.append(key, value);
+      form.append('photo', new Blob([png], { type: 'image/png' }), 'shipped.png');
+      return fetch(`${base}/api/store/my-sales/${id}/shipped`, { method: 'POST', headers: { Cookie: `token=${tokenFor(user)}`, Origin: base }, body: form });
+    };
+    const ledger = prefix => db.prepare('SELECT coalesce(sum(delta_cents),0) AS n FROM WalletLedger WHERE ref LIKE ?').get(`${prefix}:%`).n;
     const nudge = (id, headers = {}) => call('/api/store/internal/event', { method: 'POST', body: { type: 'order.paid', id }, headers });
 
     // ---- 1. The nudge door is inside-Docker only ----
@@ -137,27 +157,53 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
     const years = (Date.parse(purchase.retain_until) - Date.now()) / (365.25 * 86400_000);
     assert.ok(years > 26.9 && years < 27.1, `purchases are kept 27 years (got ${years.toFixed(2)})`);
     assert.equal(db.prepare("SELECT delivered_at IS NOT NULL AS d FROM StoreOrders WHERE wc_order_id = 101").get().d, 1);
+    // 21.026: user 1 is told once that UnionWallet holds the money, and the ledger shows it held.
+    assert.equal(db.prepare("SELECT count(*) AS n FROM StoreActionLog WHERE action_key = 'order:101:money-held-notice'").get().n, 1, 'one money-held umiMail to user 1');
+    assert.equal(ledger(`escrow:${escrow[0].id}:held`), gross, 'UnionWallet holds the whole sale');
+    assert.equal(ledger(`escrow:${escrow[0].id}:seller`), 0, 'nothing is the seller\'s yet');
 
     // ---- 3. The seller and user 1 ----
     const sales = await (await call('/api/store/my-sales', { user: 4 })).json();
     assert.ok(JSON.stringify(sales).includes('Seller tee'), 'the seller sees the sale');
+    assert.equal(sales.summary.waiting_cents, Math.floor(gross * 0.97), 'Sales Section: money waiting for this sale');
     const escrowId = escrow[0].id;
+    // Ship-to comes from the WooCommerce checkout, for the seller (and user 1) only.
+    const shipTo = await call(`/api/store/my-sales/${escrowId}/ship-to`, { user: 4 });
+    assert.equal(shipTo.status, 200);
+    assert.ok((await shipTo.json()).ship_to.lines.includes('1 Main St'), 'the seller sees where to ship');
+    assert.equal((await call(`/api/store/my-sales/${escrowId}/ship-to`, { user: 5 })).status, 404, 'nobody else sees the address');
+    assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE sql LIKE '%ship_to%' OR sql LIKE '%address_1%'").get().n, 0, 'the address is never stored');
     assert.equal((await call(`/api/store/my-sales/${escrowId}/shipped`, { user: 5, method: 'POST', body: { carrier: 'USPS', tracking: '9400' } })).status, 404, 'only the seller can send proof');
     assert.equal((await call(`/api/store/my-sales/${escrowId}/shipped`, { user: 4, method: 'POST', body: { carrier: 'USPS', tracking: '9400' },
       headers: { Origin: 'https://evil.example' } })).status, 403, 'CSRF: a signed-in change from another website is refused');
     assert.equal((await call(`/api/store/my-sales/${escrowId}/shipped`, { user: 4, method: 'POST', body: { carrier: 'USPS', tracking: '9400 1111' },
-      headers: { Origin: base } })).status, 200);
+      headers: { Origin: base } })).status, 400, 'a photo of the shipped item is required');
+    assert.equal((await call(`/api/store/admin/escrow/${escrowId}/approve`, { user: 1, method: 'POST', body: { seller_cents: escrow[0].seller_cents } })).status, 409, 'no release before the seller ships');
+    assert.equal((await shipWithPhoto(escrowId, 4, { carrier: 'USPS', tracking: '9400 1111' })).status, 200);
+    assert.ok(db.prepare('SELECT proof_image_url FROM SellerEscrow WHERE id = ?').get(escrowId).proof_image_url, 'the photo is kept');
+    assert.equal((await call(`/api/store/proof/${escrowId}`, { user: 1 })).status, 200, 'user 1 sees the photo');
+    assert.equal((await call(`/api/store/proof/${escrowId}`, { user: 5 })).status, 404, 'the buyer does not');
     assert.equal((await call(`/api/store/admin/escrow/${escrowId}/payout`, { user: 1, method: 'POST', body: { reference: 'x' } })).status, 409, 'no payout before approval');
-    assert.equal((await call(`/api/store/admin/escrow/${escrowId}/approve`, { user: 4, method: 'POST' })).status, 403, 'only user id 1 approves');
+    assert.equal((await call(`/api/store/admin/escrow/${escrowId}/approve`, { user: 4, method: 'POST', body: { seller_cents: escrow[0].seller_cents } })).status, 403, 'only user id 1 approves');
     db.prepare('INSERT OR IGNORE INTO users(id,username,password) VALUES (6,?,?)').run('uhightop', 'x');
-    assert.equal((await call(`/api/store/admin/escrow/${escrowId}/approve`, { user: 6, method: 'POST' })).status, 403, 'not even another admin');
-    assert.equal((await call(`/api/store/admin/escrow/${escrowId}/approve`, { user: 1, method: 'POST' })).status, 200);
+    assert.equal((await call(`/api/store/admin/escrow/${escrowId}/approve`, { user: 6, method: 'POST', body: { seller_cents: escrow[0].seller_cents } })).status, 403, 'not even another admin');
+    assert.equal((await call(`/api/store/admin/escrow/${escrowId}/approve`, { user: 1, method: 'POST' })).status, 409, 'user 1 must confirm the exact amount');
+    assert.equal((await call(`/api/store/admin/escrow/${escrowId}/approve`, { user: 1, method: 'POST', body: { seller_cents: gross } })).status, 409, 'a seller never gets more than their 97%');
+    assert.equal(db.prepare('SELECT state FROM SellerEscrow WHERE id = ?').get(escrowId).state, 'shipped_proof_submitted', 'nothing was released by a wrong amount');
+    assert.equal((await call(`/api/store/admin/escrow/${escrowId}/approve`, { user: 1, method: 'POST', body: { seller_cents: escrow[0].seller_cents } })).status, 200);
+    assert.deepEqual([ledger(`escrow:${escrowId}:held`), ledger(`escrow:${escrowId}:seller`), ledger(`escrow:${escrowId}:union`)],
+      [0, escrow[0].seller_cents, escrow[0].union_cents], 'release: 97% to the seller account, 3% to UnionWallet');
+    const wallet = await (await call('/api/store/admin/wallet', { user: 1 })).json();
+    assert.equal(wallet.owed_by_seller.find(r => r.user_id === 4)?.cents, escrow[0].seller_cents, 'UnionWallet shows what it owes the seller');
+    assert.equal((await call('/api/store/admin/wallet', { user: 5 })).status, 403);
     assert.equal((await call(`/api/store/admin/escrow/${escrowId}/payout`, { user: 1, method: 'POST', body: { outcome: 'failed', reason: 'bank said no' } })).status, 200);
     assert.equal(db.prepare('SELECT state FROM SellerEscrow WHERE id = ?').get(escrowId).state, 'payout_failed', 'a failed payout is recorded, never retried by the server');
     assert.equal((await call(`/api/store/admin/escrow/${escrowId}/payout`, { user: 1, method: 'POST', body: { reference: 'TRF-1' } })).status, 200);
     assert.equal((await call(`/api/store/admin/escrow/${escrowId}/payout`, { user: 1, method: 'POST', body: { reference: 'TRF-2' } })).status, 409, 'never paid twice');
     const paid = db.prepare('SELECT state, payout_reference FROM SellerEscrow WHERE id = ?').get(escrowId);
     assert.deepEqual([paid.state, paid.payout_reference], ['payout_sent', 'TRF-1']);
+    assert.equal(ledger(`escrow:${escrowId}:seller`), 0, 'once sent, UnionWallet owes the seller nothing for this sale');
+    assert.equal((await call(`/api/store/admin/escrow/${escrowId}/deny`, { user: 1, method: 'POST', body: { reason: 'late' } })).status, 409, 'a paid-out sale cannot be denied');
 
     // ---- 4. Refund of the PixelTickets line: taken back once; refund of the tee after payout: user 1 is told, nothing undone ----
     const refunded = orders.get(101);
@@ -202,6 +248,34 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
     await sleep(3500);
     assert.equal(db.prepare("SELECT count(*) AS n FROM StoreActionLog WHERE action_key = 'order:104:unassigned-refund:500'").get().n, 1);
     assert.equal(db.prepare('SELECT state FROM SellerEscrow WHERE wc_order_id = 104').get().state, 'awaiting_shipment', 'the hold is left for user 1 to settle');
+
+    // ---- 5c. Deny (21.026, Salem H): user 1 refuses a sale; the buyer gets it all back; a failed refund can be tried again by hand ----
+    orders.set(105, order(105, 'processing', [line(7, 'SELLER-TEE', 'Seller tee', 1, '20.00', '0')]));
+    await nudge(105);
+    await sleep(3500);
+    const denied = db.prepare('SELECT * FROM SellerEscrow WHERE wc_order_id = 105').get();
+    assert.equal(denied.state, 'awaiting_shipment');
+    assert.equal((await call(`/api/store/admin/escrow/${denied.id}/deny`, { user: 4, method: 'POST', body: { reason: 'x' } })).status, 403, 'only user 1 denies');
+    refundFails = true;
+    assert.equal((await call(`/api/store/admin/escrow/${denied.id}/deny`, { user: 1, method: 'POST', body: { reason: 'photo was not the item' } })).status, 502);
+    let after = db.prepare('SELECT state, refund_state FROM SellerEscrow WHERE id = ?').get(denied.id);
+    assert.deepEqual([after.state, after.refund_state], ['denied', 'failed'], 'a failed refund is recorded, never retried by the server');
+    assert.equal(ledger(`escrow:${denied.id}:held`), denied.gross_cents, 'the money stays held until the refund goes through');
+    refundFails = false;
+    assert.equal((await call(`/api/store/admin/escrow/${denied.id}/deny`, { user: 1, method: 'POST', body: {} })).status, 200, 'Refund again');
+    after = db.prepare('SELECT state, refund_state, wc_refund_id FROM SellerEscrow WHERE id = ?').get(denied.id);
+    assert.deepEqual([after.state, after.refund_state], ['denied', 'done']);
+    assert.ok(after.wc_refund_id);
+    assert.deepEqual(refundCalls.at(-1), { order_id: 105, item_id: 7, amount_cents: denied.gross_cents, reason: 'Sale not approved: photo was not the item' }, 'the whole sale is refunded');
+    assert.equal(ledger(`escrow:${denied.id}:held`) + ledger(`escrow:${denied.id}:seller`) + ledger(`escrow:${denied.id}:union`), 0, 'nothing is held or owed after the refund');
+    assert.equal((await call(`/api/store/admin/escrow/${denied.id}/deny`, { user: 1, method: 'POST', body: {} })).status, 409, 'never refunded twice');
+    assert.equal(db.prepare("SELECT count(*) AS n FROM StoreActionLog WHERE kind = 'escrow-deny'").get().n, 2, 'both tries are logged');
+
+    // ---- 5d. Store sales page in Traffic (21.028): user 1 only ----
+    assert.equal((await call('/api/monitor/sales', { user: 5 })).status, 403);
+    const stats = await (await call('/api/monitor/sales', { user: 1 })).json();
+    assert.ok(stats.sellers.some(r => r.username === 'useller' || r.seller === 'useller'), 'sales by seller');
+    assert.ok(stats.recent.some(r => r.buyer === 'ubuyer'), 'who bought what');
 
     // ---- 6. Unsigned WooCommerce webhooks are refused (none configured) ----
     assert.equal((await fetch(`${base}/api/store/webhooks`, { method: 'POST', body: '{"id":101}', headers: { 'X-WC-Webhook-Topic': 'order.updated' } })).status, 503);
