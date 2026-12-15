@@ -4,11 +4,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import BroadcastCarousel from '../profile/BroadcastCarousel';
 import WorldFeed from '../profile/WorldFeed';
-import { AdminHubButton, SiteWideMuteButton } from './hub-buttons';
+import { AdminHubButton } from './hub-buttons'; // 13.056: ~~SiteWideMuteButton~~ moved to the avatar corner (RadioUnmuteButton)
+import { RadioTakeoverPanel, useTakeoverActive, type RadioTab } from '../unionradio/radio-takeover';
 import { AnchorRotator } from './carousels';
 import { Button } from '../../components/ui/button';
 import { ChevronLeft, ChevronRight, Settings } from 'lucide-react';
-import { UNION_RADIO_PAUSED, UnionRadioPausedNotice, UnionRadioPlayer } from '../unionradio/UnionRadioPlayer';
+// README 13.053: ~~UnionRadioPlayer / UnionRadioPausedNotice (paused)~~ (out of date): UnionRadio#15 is the new UnionRadioView (lazy).
+const UnionRadioView = React.lazy(() => import('../unionradio/UnionRadioView'));
+export const LazyUnionRadioView = UnionRadioView; // 13.056: the hub shows it for My Broadcasts too
 import { WelcomeDescription } from './site-pages';
 import { renderTheMemeBox, unmountTheMemeBox } from '@/TheMemeBoxRenderer';
 import { useMobileViewport } from '../../hooks/useMobileViewport';
@@ -43,7 +46,7 @@ const PantryFinderBroadcastView = () => {
   }, []);
 
   const addPantry = async (pantry: any) => {
-    const response = await fetch('/pantry-api/api/pantries', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pantry) });
+    const response = await fetch('/pantry-api/api/pantries', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pantry) });
     if (!response.ok) return null;
     const created = await response.json();
     setPantries((items) => [...items, created]);
@@ -143,6 +146,7 @@ export const BroadcastView = ({
   setUnionNews14Images,
   onOpenAdminHub,
   onExitUmiMatch,
+  onOpenMyBroadcasts,
   onImageZoom,
   broadcastDividerDragging,
   setBroadcastDividerDragging,
@@ -159,8 +163,14 @@ export const BroadcastView = ({
   mobileWorldFeedDraft,
   setMobileWorldFeedDraft,
   bottomNavigation,
-}) => {
+  radioTab = 'air',
+  onOpenRadio,
+}: any) => {
   const isMobile = useMobileViewport();
+  // 13.056 (Salem A): while something is live, UnionRadio takes over the UnionNews top (not for members who switched it off,
+  // and not for an hour after the top-left Broadcast button).
+  const takeover = useTakeoverActive() && !!onOpenRadio;
+  const openRadioTab = (tab: RadioTab) => onOpenRadio?.(tab);
   const [mobileWorldFeedExpanded, setMobileWorldFeedExpanded] = useState(false);
 
   const handleReorderLeft = async (imageId: number) => {
@@ -307,7 +317,7 @@ export const BroadcastView = ({
     setIsBroadcastCarouselCollapsed(false);
   };
 
-  if (broadcastView === 'UnionRadio#15') return UNION_RADIO_PAUSED ? <UnionRadioPausedNotice /> : <UnionRadioPlayer />;
+  if (broadcastView === 'UnionRadio#15') return <React.Suspense fallback={<div className="uhub-skeleton h-full min-h-[50vh] w-full rounded-md" role="status" aria-label="Loading UnionRadio" />}><UnionRadioView initialTab={radioTab} onOpenMyBroadcasts={onOpenMyBroadcasts} /></React.Suspense>;
   if (broadcastView === 'Find-a-Pantry#13') return <PantryFinderBroadcastView />;
   if (broadcastView === 'Beta-Button-10,011') return <BetaButtonView />;
   if (broadcastView === 'UmiMatch#22') return <React.Suspense fallback={<div className="uhub-skeleton h-full min-h-[50vh] w-full rounded-md" role="status" aria-label="Loading UmiMatch" />}><UmiMatchView onExit={onExitUmiMatch} /></React.Suspense>;
@@ -329,7 +339,6 @@ export const BroadcastView = ({
           </div>
           <div className="w-2/3 flex flex-col">
             <div className="flex items-center gap-2 mb-2">
-              <SiteWideMuteButton />
               <WelcomeDescription fallback={broadcast.description} className="text-sm text-muted-foreground flex-grow text-center" />
             </div>
             <div className="flex items-center gap-2 mb-4">
@@ -374,6 +383,7 @@ if (isMobile) {
           <div className="flex-shrink-0">
             <div className="uhub-mobile-feed-carousel-row" data-feed-expanded={mobileWorldFeedExpanded}>
               <MobileWorldFeed user={user} draft={mobileWorldFeedDraft} onDraftChange={setMobileWorldFeedDraft} expanded={mobileWorldFeedExpanded} onExpandedChange={setMobileWorldFeedExpanded} />
+              {takeover ? <div className="uhub-mobile-broadcast-carousel"><RadioTakeoverPanel onOpenRadio={openRadioTab} /></div> :
               <div className="uhub-mobile-broadcast-carousel">
                 <div
   className="flex w-full overflow-hidden"
@@ -395,9 +405,10 @@ if (isMobile) {
     onReorderLeft={broadcastView === 'UnionNews#14' ? handleReorderLeft : undefined}
     onReorderRight={broadcastView === 'UnionNews#14' ? handleReorderRight : undefined}
     onImageZoom={handleCarouselImageZoom}
+    videoTakeover /* 13.059 (Salem B.2.1): phones: a Go-Live! / unionTV#15 video plays here while it airs */
   />
 </div>
-              </div>
+              </div>}
             </div>
           </div>
         </div>
@@ -508,8 +519,9 @@ if (isMobile) {
         {/* RIGHT HALF - Carousel Area */}
         {!isBroadcastCarouselCollapsed && (
           <div style={{ width: `${broadcastRightWidth}%` }} className="flex flex-col overflow-y-auto overflow-x-hidden">
+            {takeover ? <RadioTakeoverPanel onOpenRadio={openRadioTab} /> : <>
             <div className="flex items-center gap-2 mb-2">
-              <SiteWideMuteButton small />
+              {/* 13.056 (Salem A): ~~<SiteWideMuteButton small />~~ (out of date): the unmute moved to the avatar corner. */}
                         <WelcomeDescription fallback={broadcast.description} className="text-xs text-muted-foreground flex-grow text-center" />
             </div>
             <div className="flex items-center gap-2 mb-2">
@@ -536,6 +548,7 @@ if (isMobile) {
                 </div>
               </div>
             </div>
+            </>}
             <FrontPageSocial user={user} />
           </div>
         )}

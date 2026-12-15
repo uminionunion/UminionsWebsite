@@ -26,6 +26,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 **Moved out of Part 1 (Salem, 2026-12-12, README 13.038):** Quest 5 → Part 2 (all caching with WooCommerce); Quests 50, 47 and 10 → Optional Extras (10 last). Quest 3 done.
 
 ### [x] Quest 59: Chat messages appear fast when a chat is opened (added 2026-12-12)
+- **Code it touches (13.058):** `uhub-api/server/chat.ts`, `chat-rooms.ts`; browser chat modal in `includes/uhub/src/features/hub/` + `lib/` socket helper.
 - **What (Salem):** opening one of the chats took a very long time before its messages showed. Show at least **the most recent 10 messages of that day**
   straight away, then load everything else.
 - **What happens today (found 2026-12-12):** opening a chat runs these steps one after another before anything shows:
@@ -44,6 +45,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   "No messages yet today. Say hi!" (it used to spin forever until someone posted). Preview: first open 0.14–0.33 s, reopen 0.04–0.09 s, empty room
   0.12–0.14 s, switching rooms about 0.03 s.
 ### [x] Quest 39: Live lag-tracking session in the preview, Salem and Claude together (3-D) ← START HERE
+- **Code it touches (13.058):** `local-preview/lag-watch.mjs`, `uhub-api/server/lag-trace.ts`, `local-preview/mu-plugins/uminion-lag-trace.php` (protected), `docker-compose.preview.yml`.
 - **Goal:** watch the lag *as it happens*, find exactly what causes it, and bend it down to near nothing, one cause at a time (Quests 1–14).
 - **Set up beforehand (Claude writes it; preview only, never loaded for production visitors):**
   - **Browser lag tracker**, switched on by a setting only the preview has, for example `?lagtrace=1`:
@@ -80,6 +82,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 > The file order below is unchanged. Salem picks.
 
 ### [x] Quest 44: Shrink the giant store and legacy images (lag session 2) ← biggest single culprit
+- **Code it touches (13.058):** `scripts/make-web-pictures.cjs`, `includesUserPictures/`, `uhub-api/scripts/init-data.cjs` (`web-pictures-v1`), both Dockerfiles, store picture code in `QuadrantsModal.tsx`.
 - **What (13.011):** `/StoreProductsAndImagery` holds print-resolution originals served directly to visitors:
   - `TapestryVersion001.png` is **378 MB**;
   - about 40 `UminionLogo0xx.0x.202xClassic.png` files are **~40 MB each**.
@@ -95,6 +98,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   per visit 1.5 GB → 1.8 MB; worst freeze 32 s → 2.3 s. Clicking a zoomable image opens the original. Production follows Salem's push.
 
 ### [x] Quest 1: Remove the forced reload 6 seconds after the first visit (1-J)
+- **Code it touches (13.058):** `includes/uhub/src/main.tsx`.
 - **What:** [main.tsx](includes/uhub/src/main.tsx) `scheduleFirstLoadRefresh()` reloads the whole page 6 s after a tab's first visit. It was added to give the cache room to breathe, and it didn't help. Every first visit downloads everything twice, right in the "lag after a few seconds" window.
 - **Plan:**
   1. Record the baseline.
@@ -107,6 +111,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   the old test and README paragraph were kept, struck through and labelled "out of date" instead of deleted. Production follows Salem's push.
 
 ### [x] Quest 2: Stop the MemeBox request flood (1-K)
+- **Code it touches (13.058):** `includes/uhub/src/features/memebox/TheMemeBoxRenderer.tsx` + MemeBox pieces, `uhub-api/server/memes.ts`, `memebox.sqlite`.
 - **What:** each MemeBox loads up to **100** viral posts plus all user posts, then fires **one comments request per post, all at once**. "MemeBoxes 2–6" repeat this. That's hundreds of simultaneous requests, which jam the browser's ~6-per-site queue for images, login and chat.
 - **Salem's direction:**
   - Retrieve only **10 posts** plus **up to 10 user posts**.
@@ -137,6 +142,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **DONE in the local preview (13.016):** 10 + 10 posts per batch, one query per batch, comments on demand, new batches when all were shown. Feed 26.2 MB / 35–96 s → **3.9 KB / 0.3 s**. Production after Salem's push.
 
 ### [x] Quest 42: Live chat uses a real WebSocket instead of constant polling (lag session 1)
+- **Code it touches (13.058):** `uhub-api/server/chat.ts`, `index.ts` (Socket.IO), browser socket client, nginx/Apache proxy (`/socket.io`).
 - **What:** the uHub build forces Socket.IO to `transports: ['polling']` in production, in [MainUhubFeatureV001ForMyProfileModal.tsx](includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx) (~line 4128) and [MainUhubFeatureV001ForChatModal.tsx](includes/uhub/src/features/uminion/MainUhubFeatureV001ForChatModal.tsx) (~line 147). So chat never holds one live connection. It keeps asking the server, with requests hanging open for up to 25 s each. Session 1 recorded **45 polling requests in 4 minutes**, and one of the browser's few request slots stays permanently busy, so images and API calls wait behind it.
 - **Plan:**
   1. Find out why polling was forced. Most likely the WebSocket upgrade didn't pass through nginx → Apache.
@@ -159,6 +165,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **DONE (Salem, 2026-12-12, README 13.039):** after the 13.038 push, Salem tested chat on uminion.com: "it works well… to the point of calling this particular quest complete."
 
 ### [x] Quest 3: UnionNews#14 images and store products load at a convenient time (2-B)
+- **Code it touches (13.058):** `includes/uhub/src/features/hub/BroadcastView.tsx`, `QuadrantsModal.tsx`, `stores-data.ts`, `uhub-api/server/products.ts`.
 - **What:** the UnionNews#14 two-per-page carousel images and the store product thumbnails (UnionSAM#20, Stores #01–#30, the mountain browser) should appear when they're useful **without competing with everything else at startup**.
 - **Session 2 (13.011):** **923** `/api/uploads/*` image requests for **436 distinct** product images, mostly CSS `background-image`. So all ~440 store product images load at once, 2–4 times each, averaging about 11 s each while the connection was jammed. The Pantry list request was cancelled (AbortError) because the connection was saturated; the endpoint itself returns 5,705 pantries (1.6 MB) in 0.7 s.
 - **Ideas:** show product images only for the store that's open or on screen; use thumbnails (Quest 10); stop re-creating the background-image elements on every redraw, which causes the repeats; give the Pantry list a shorter payload or a map-area query.
@@ -185,6 +192,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **DONE (Salem, 2026-12-12, README 13.038):** checked on uminion.com: the store pictures load fast, with the real product photos. Quest 47 (the preview copy of the photos) no longer blocks it.
 
 ### [x] Quest 45: Every uploaded image gets an automatic small WebP copy; the original loads only on click (5-B)
+- **Code it touches (13.058):** `uhub-api/server/picture-assets.ts`, `media-upload` helpers, `uhub-api/scripts/init-data.cjs`.
 - **Salem's direction (2026-12-12):**
   - When someone uploads a **profile picture, banner/cover, MemeBox image or store product image**, the code makes a small WebP copy right after the upload succeeds.
   - The site shows that small copy everywhere. The **real original loads only when the image is clicked.**
@@ -203,6 +211,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **DONE in the local preview (13.017):** `uhub-api/server/picture-assets.ts` + `includes/uhub/src/lib/picture-assets.ts`; copies in `uploads/pictureAssets/`, backfilled at start-up (89 in the preview). Profile/cover photos are left out (same-name replacement).
 
 ### [x] Quest 4: Map which server serves what, then choose caches (2-C)
+- **Code it touches (13.058):** README sections 14–15 only (no code).
 - **Result (13.009, 2026-12-11):** uminion.com and www resolve to the VPS (72.61.7.100), served by nginx and Express with no LiteSpeed. `uminion.com` 301-redirects to `www.uminion.com`. The Business Web Hosting plan only serves the old `page001` subdomain, whose SSL certificate has expired. So Hostinger's LiteSpeed/CDN settings don't affect the live site; VPS caching (Quest 5) is what counts.
 - **Why first:** Kodee (Hostinger's AI) reported the caching tools available, and they apply to **two different places**:
   - the WordPress site on the Hostinger **Business Web Hosting** plan (LiteSpeed Cache plugin, Hostinger server cache, Hostinger CDN);
@@ -225,11 +234,13 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   - All of these are free on the plan.
 
 ### [x] Quest 6: Stop logging every database query (1-M)
+- **Code it touches (13.058):** `uhub-api/server/db.ts` (query log).
 - **What:** `log: ['query', 'error']` in [db.ts](uhub-api/server/db.ts) writes every SQL query to the console. Many routes add more `console.log` lines; products logs whole request bodies.
 - **Plan:** log only errors in production. Allow query logging only when a `DEBUG` env var is set. Trim the noisy route logs.
 - **DONE (13.020):** the main database logs errors only.
 
 ### [x] Quest 7: SQLite WAL mode, indexes and one-query-per-item loops (1-N)
+- **Code it touches (13.058):** `uhub-api/server/db.ts` (WAL), `scripts/init-data.cjs` (indexes), routes with per-item loops (`memes.ts`, `chat.ts`).
 - **What:** none of the three uHub databases is in WAL mode, so reads wait whenever something writes, and the database driver blocks the whole server while it waits. Feeds such as `buildMergedFeed` in [social-posts.ts](uhub-api/server/social-posts.ts) run one query per item.
 - **Plan:**
   - Set `journal_mode = WAL` on `database.sqlite`, `memebox.sqlite` and `usersAddedProfileAndCoverImages.sqlite`. Check that the MemeBox migration in [meme-db.ts](uhub-api/server/meme-db.ts) still works.
@@ -242,6 +253,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **DONE (13.016, 13.020):** WAL + NORMAL sync + busy wait on both connections; chat index; MemeBox feed and comments use batch queries.
 
 ### [x] Quest 8: Convert legacy base64 MemeBox images into files (1-L)
+- **Code it touches (13.058):** `uhub-api/server/memes.ts`, one-time script in `uhub-api/scripts/`.
 - **What:** old MemeBox posts store images as base64 text inside `MemeImplementation001Images`, so a post-list response can be megabytes. **Measured (13.010):** the viral feed is **26.8 MB** per request with production data. Newer uploads are already files under `uploads/memes`.
 - **Plan:**
   - Write a one-time, idempotent migration: decode → run the media sanitizer → write the file → replace `image_url` with `/api/uploads/memes/<uuid>.<ext>`.
@@ -249,6 +261,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **DONE in the local preview (13.016):** one-time move of every base64 picture into `uploads/memes/` files, with a full backup first (86 moved in the preview). Production runs it on the first start after the push.
 
 ### [x] Quest 9: Stop holding big uploads in memory (1-O)
+- **Code it touches (13.058):** `uhub-api/server/index.ts` (upload reader), `streamed-uploads.ts`, `media-upload` helpers.
 - **What:** `express-fileupload` keeps whole files in RAM with a 50 GB limit, and `express.json` / `urlencoded` also allow 50 GB ([server/index.ts](uhub-api/server/index.ts)). One large upload can stall or crash the API container.
 - **Plan:**
   - Use temporary files on disk (`useTempFiles`) for the routes still using `express-fileupload`.
@@ -258,6 +271,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **DONE (13.020):** general uploads use temporary files instead of memory.
 
 ### [x] Quest 12: Split the 1.3 MB bundle (1-P)
+- **Code it touches (13.058):** `includes/uhub/vite.config.js`, lazy imports in the hub file, `dist/chunks/`.
 - **What:** `uhub.js` is a single 1.3 MB file.
 - **Plan:** load Pantry/Leaflet, UmiMatch, Million-Pixel, the Snake game and the MemeBox only when they're opened (`React.lazy` / dynamic `import()`).
 - **Watch out:**
@@ -276,6 +290,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **DONE (Salem, 2026-12-12, README 13.040):** everything big that opens rarely loads separately, and the double-start it caused is fixed and confirmed in production.
 
 ### [x] Quest 13: Stop whole-dashboard re-renders (1-Q)
+- **Code it touches (13.058):** `includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx`, `features/hub/*`.
 - **What:** the main hub component has 148 pieces of state. The mobile 6.7 s and 7.6 s slot timers (`useAlternatingFeatureSlot`) re-render the entire dashboard on every tick.
 - **Plan:** move those timers, and any other ticking state, into small components of their own.
 - **Measured (session 1):** after the page loaded, clicking around caused **26 freezes totalling 2.8 s** (worst 359 ms), with frames per second dropping to **7**. No downloads finished just before them, so they're the page's own JavaScript redrawing. The tracker now records which script and which click caused each slow frame.
@@ -291,6 +306,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   drawn in steps). **Left:** "Custom 5" 351 ms; switching between mobile and desktop layout (window crossing 767 px) 525 ms; Find a Pantry about 0.2 s.
 - **Called done by Salem (2026-12-12):** the leftovers ("Custom 5" 0.35 s, the mobile/desktop layout switch 0.5 s, "View product details") are fine as they are.
 ### [x] Quest 46: Scrolling the 10,000 Customizable-Buttons redraws the whole hub (session 3)
+- **Code it touches (13.058):** `includes/uhub/src/features/custom-buttons/CustomButtonGrid.tsx` (+ `CustomButtonGridHost`).
 - **What:** Salem's last action in session 3 was scrolling the top-right 10,000-button panel with its scroll bar. The tracker recorded a run of **230–436 ms frames**
   (about 3–4 frames per second instead of 60) for the whole scroll, all from React's scheduler.
 - **Cause:** the panel's `onScroll` in [MainUhubFeatureV001ForMyProfileModal.tsx](includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx)
@@ -302,6 +318,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **DONE in the local preview (13.018):** only the 16-button grid redraws while scrolling; the hub gets the page 200 ms after scrolling stops.
 
 ### [x] Quest 14: Legacy front-page timers (not yet discussed)
+- **Code it touches (13.058):** `wp-content/themes/astra-child/front-page.php` (protected: Salem's OK needed).
 - **What:** the old script in [front-page.php](wp-content/themes/astra-child/front-page.php) still runs placard rotations every 3 s, 4.5 s and 9 s, a GIF rotation every 5 s, and schedule retry/reorder loops alongside uHub.
 - **Plan:** decide which legacy sections are still visible, and turn off the rest.
 - **Session 2 (13.011):** one legacy `setInterval` (the page's inline script) caused a single **14.8 s** render. The placard rotations (`showNextPlacard…` every 3 s, 4.5 s and 9 s) swap ~40 MB PNGs, so each swap means decoding a giant image. Quest 44 shrinks the images; this quest also stops the hidden rotations.
@@ -314,7 +331,11 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 
 ## Part 2: Stores, cart, WooCommerce and Million-Pixel
 
+**Game plan (13.057, Salem L): README section 21 "WooCommerce game plan"** puts the quests of this part (15, 73, 16, 17, 5, 11, 47) and the
+safety quests they depend on (20, 41, 27) in one order, with the decisions Salem makes first.
+
 ### [ ] Quest 15: Remove every `page001`; use `uminion.com` only (1-A, 2-H)
+- **Code it touches (13.058):** Every file containing `page001` (search the whole repo + DB rows): front-page.php (protected), `includes/uhub/src/**`, `uhub-api/server/**`, `scripts/`, README; internal id `emojiLineForGitHubQuest34onFrontPage001` in front-page.php + `{U}main.tsx`/`boot.ts`.
 - **Decisions (Salem):**
   - `page001.uminion.com` doesn't exist. Our website is **uminion.com**, and there must be **no `page001` anywhere**.
   - Cart links are `https://uminion.com/cart?add-to-cart=SKU`.
@@ -347,6 +368,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
     other saved text containing `page001` (one search query per table, read-only, before the clean-up).
 
 ### [ ] Quest 16: Connect stores #01–#30 and the Main Cart to WooCommerce (1-B, 1-D)
+- **Code it touches (13.058):** `includes/uhub/src/features/hub/QuadrantsModal.tsx`, `stores-data.ts`, cart links in `includes/uhub/src/features/custom-buttons/` + carousels, `uhub-api/server/products.ts`; WordPress/WooCommerce (README section 21); `astra-child/inc/` (new file, not the protected ones).
 - **Salem (2026-12-13, README 13.041):** during the WooCommerce work, move the **stores** and **Main Cart** code out of
   `MainUhubFeatureV001ForMyProfileModal.tsx` into their own files (like `features/hub/` and `features/custom-buttons/` in 13.041), and document how
   they connect in the README. Also decide about `ProductBox` in that file: an old store product card with add-to-cart that **nothing uses**
@@ -394,6 +416,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
     accountant or lawyer before launch. Backups (Quest 20) must be running first.
 
 ### [ ] Quest 73: WooCommerce email: let WordPress send email (an SMTP mail plugin) (Part 2; moved from Optional Extras by Salem, 2026-12-14; first added 2026-12-13: "we have no mail or email plugin right now")
+- **Code it touches (13.058):** WordPress plugins only (SMTP plugin on the VPS); `astra-child/inc/uminion-traffic.php` `alert-mail` route (protected) reads it.
 - **Why:** the 13.045 alert emails, WooCommerce order emails ("thank you for your order", "new order" to the shop), and WordPress password
   resets all use WordPress's `wp_mail`. With no mail plugin, WordPress hands mail to the server's own mail program, which **the preview does not
   have, and production most likely does not either** (Docker WordPress images ship without one). Traffic → Store + email then shows the
@@ -419,6 +442,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   and Traffic → Store + email shows emails as sent. Then Quest 75 (more alerts, choose the addresses) can start.
 
 ### [ ] Quest 17: ⚠ DANGEROUS. Million-Pixel: no free PixelTickets; tickets only by purchase (2-I, 3-B)
+- **Code it touches (13.058):** `uhub-api/server/million-pixel.ts` (`ensureInventory`), `includes/uhub/src/features/hub/MillionPixelView.tsx`, a new webhook route in `uhub-api/server/` + WooCommerce.
 - **Why it's dangerous:** PixelTickets will be sold, so free tickets are free money. Every account that opens Million-Pixel already gets 1,000 saved in the database. The only thing stopping them being spent today is the user-1 gate. **Rule until this quest is done: never remove the `userId !== 1` gate.** This is also listed in README 13.000 Open warnings.
 - **Current state (2026-12-10):**
   - There are **no webhooks anywhere in the code** (no WooCommerce or Stripe receivers or senders).
@@ -458,6 +482,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   gets free tickets, and the user-1 gate is removed.
 
 ### [~] Quest 5: Caching for the VPS app: uHub bundle, uploads, media and public API reads (2-C)
+- **Code it touches (13.058):** Apache/nginx config on the VPS, `includes/uhub/vite.config.js` (fingerprints), `uhub-api/server/index.ts` (cache headers), `deploy-vps.sh`.
 - **What:** Hostinger's cache tools don't cover the Docker apps, so the VPS has to send good caching instructions itself. All free.
 - **Plan:**
   - **Uploaded media** (`/data/...`, `/api/uploads/...`): file names are already unique per upload, so send `Cache-Control: public, max-age=31536000, immutable` from Express static. Keep `no-store` where it's deliberate (the photo library).
@@ -497,6 +522,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Moved to Part 2 (stores, cart, WooCommerce) by Salem (2026-12-12, README 13.038)**, together with every caching quest (Quest 11 too).
 
 ### [ ] Quest 11: WordPress-side caching with LiteSpeed and Hostinger CDN (2-C)
+- **Code it touches (13.058):** Hostinger panel / LiteSpeed only (no repo code), maybe `astra-child/functions.php` (protected).
 - **(13.009) Mostly moot:** Quest 4 showed uminion.com is served by the VPS, not the LiteSpeed hosting plan. The LiteSpeed/Hostinger-CDN parts only matter if the site ever moves there. The `session_start()` point below still applies to any future page caching on the VPS.
 - **Wait until:** Quest 4 is done **and** the current WooCommerce/content recovery is finished. Kodee advises keeping the server cache off during recovery, so stale pages don't confuse the checks.
 - **Plan** (only the parts Quest 4 shows actually serve `uminion.com`):
@@ -516,7 +542,9 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 
 ## Part 3: Reliability, deploys and code health
 
-### [ ] Quest 40: Make the code itself refuse to mix preview and production (3-A)
+### [x] Quest 40: Make the code itself refuse to mix preview and production (3-A)
+- **13.059:** `UMINION_ENVIRONMENT` in both Compose files + a `.uminion-environment` mark in each data volume; the API refuses to start on the other kind's volume (uhub-api + pantry-api). Warning #1 in README 13.000 struck out. (done in the preview, README 13.059; live after Salem's push)
+- **Code it touches (13.058):** `uhub-api/server/index.ts` (start-up guard), `docker-compose*.yml`, `.env` files on each machine, `scripts/deploy-vps.sh`.
 - **What:** nothing in the code knows whether it's the preview or production. The safety today comes only from separate computers and from which Compose file is run (see README 13.000 Open warnings). One wrong command could point test code at real data, or the reverse, and nothing would stop it.
 - **Plan:**
   - Add an `UMINION_ENVIRONMENT` setting, `production` or `preview`, written into each Compose file. uhub-api and pantry-api refuse to start without it, print it at startup, and report it in their health check.
@@ -527,18 +555,22 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Done when:** each mismatch has been tried in the preview and was refused, and the README warning #1 is removed in this quest's change-log entry.
 
 ### [x] Quest 22: Delete the five unused components (1-EE)
+- **Code it touches (13.058):** Five deleted components (13.029).
 `MainHubUpgradeV001ForMyProfileModal.tsx`, `MainHubUpgradeV001ForSisterUnionRoutes.tsx`, `MyStoreView.tsx`, `MyStoreAddProductForm.tsx`, `MyStoreProductSection.tsx`. Re-check for importers first, delete them, rebuild, and run the tests.
 - **Done (13.029):** the five files are deleted. `MainHubUpgradeV001ForChatModal.tsx` was only used by one of them and is now unused too (left for Salem to decide).
 - **The six old `MainHubUpgradeV001For…` files were deleted too (Salem, 2026-12-12, README 13.039)** after a deep check found nothing connected.
 
 ### [x] Quest 23: Remove the production debug patches (1-FF)
+- **Code it touches (13.058):** `uhub-api/server/*.ts` debug patches (13.029).
 - In [uhub-api/server/index.ts](uhub-api/server/index.ts): `sanitizeStringRoute`, `patchMethodOn` and the Router prototype patching.
 - In [pantry-api/server/index.ts](pantry-api/server/index.ts): the path-to-regexp `parse` patch and `installMountLogging`.
 - **Done (13.029):** removed from both servers. Every route is registered with a plain written path, so the patches never changed anything; the pantry ones only wrote log lines.
 ### [x] Quest 24: One authentication middleware (1-GG)
+- **Code it touches (13.058):** `uhub-api/server/auth-middleware.ts`.
 `server/index.ts` defines its own `authMiddleware`, which duplicates `authenticate` in [auth-middleware.ts](uhub-api/server/auth-middleware.ts), and several modules read `JWT_SECRET` separately. Keep one middleware and one place that reads the secret.
 - **Done (13.029):** `auth-middleware.ts` is the one login check (`authenticate`, `authenticateOptional`, `readTokenUser`) and the one place that reads the sign-in secret. `index.ts`, `memes.ts`, `auth.ts` and `chat.ts` use it. 401 answers carry both `message` and `error`. The weak fallback secret is left for the security quests.
 ### [x] Quest 25: Gradually split the giant files (1-HH)
+- **Code it touches (13.058):** Hub file, `features/hub/`, `features/custom-buttons/`, `MillionPixelView.tsx`, `SnakeGame.tsx`.
 - **Rule:** don't rewrite.
 - **Plan:** move one feature per change out of the 6,070-line hub into its own file (UnionRadio, Admin Hub, the stores browser `QuadrantsModal`, Snake), testing after each move. Do the same later for the legacy `front-page.php` script.
 - **First step done (13.031):** the stores window (`QuadrantsModal`, ~1,070 lines) moved to [QuadrantsModal.tsx](includes/uhub/src/features/profile/QuadrantsModal.tsx); the store list and `Product` type to [stores-data.ts](includes/uhub/src/features/profile/stores-data.ts). Next candidates: Million-Pixel, Snake (this also lets Quest 12 split them off), UnionRadio, Admin Hub.
@@ -553,6 +585,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 ---
 
 ### [x] Quest 62: UmiMatch#22 overhaul (Salem, 2026-12-12; done in the preview, README 13.040 + README section 17)
+- **Code it touches (13.058):** `includes/uhub/src/features/umimatch/*`, `uhub-api/server/umimatch*.ts`.
 - **Why:** Salem asked for UmiMatch to be done before UnionRadio, with everything in one place for easy upkeep, using the deep-dive findings.
 - **Done (13.040):**
   - **Bug fixed:** saving UmiMatch Settings failed for everyone in production (it wrote `priority_image`, and the map read `lat`/`lng`, columns that
@@ -587,7 +620,12 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Throwaway test accounts (preview only, 13.041):** `UmiTester01`–`UmiTester20` plus the script-made `uumitest…` / `uumi2…` accounts. **Delete them
   (restore the preview from its backup volumes) when Salem's testing is done.**
 
-### [ ] Quest 48: UnionRadio overhaul (before security; 6-D/H)
+### [x] Quest 48: UnionRadio overhaul (before security; 6-D/H)
+- **Code it touches (13.058):** `includes/uhub/src/lib/radio-engine.ts`, `features/unionradio/*`, `uhub-api/server/unionradio*.ts`, `broadcasts.ts`.
+- **Done in the preview (13.053, 2026-12-14, Salem's go-ahead + spec):** the new UnionRadio (channels, talk channel, favorites, follows,
+  reminders, archive search, tag stations, covers, lock-screen controls, the pulsing U). What it does and where everything went: README 13.053.
+  ~~The old front-page radio stays paused (Quest 79 decides its removal)~~ (out of date, 13.054: the old front-page radio, its pause guard and the
+  old uHub `UnionRadioPlayer.tsx` are commented out, to be deleted before the push); legacy entries are removed by Quest 82.
 - **What:** everything UnionRadio: the legacy player and schedule in [front-page.php](wp-content/themes/astra-child/front-page.php), its PHP endpoints in
   `/root/private-includes` (`getScheduledMp3s.php`, `submitMp3.php`, `uploadRecordedAudio.php`, …), the audio in `/URTesting001/uploads` (31 M4A, 8 MP3)
   and `/uploads` (44 WAV), the UnionRadio GIF/MP4 rotations and logos.
@@ -602,7 +640,14 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   The `UserBroadcastEpisodes` / `…Plays` / `…Votes` / `…Favorites` / `…Comments` / `…Media` tables already exist in `database.sqlite`; use them
   rather than adding new ones where they fit.
 
-### [ ] Quest 78: Legacy UnionRadio entries in development only ("legacyUnionRadioEntriesBeforeV3.4..5+") (Salem, 2026-12-14)
+### [x] Quest 78: Legacy UnionRadio entries in development only ("legacyUnionRadioEntriesBeforeV3.4..5+") (Salem, 2026-12-14)
+- **Code it touches (13.058):** `local-preview/seed-legacy-unionradio.cjs`, `legacy` column (`init-data.cjs`), `unionradio.ts` (legacy filter).
+- **Done (13.053):** `local-preview/seed-legacy-unionradio.cjs` (refuses unless `UMINION_SITE_COPY=preview`): 39 sound files + logos, every row
+  `legacy = 1`, aired on their upload dates, named from the files ("Legacy UnionRadio #N (date)"; the real titles are only in production MySQL);
+  `--demo` puts some on air, `--remove` deletes all. They play, archive and vote in the preview; `git ls-files` has none of them. ~~The 44 WAV
+  recordings in `Folders4Claude\uploads` were not loaded (the go-ahead named URTesting); say the word and the script takes that folder too.~~
+  (out of date, 13.054: all 44 loaded on Salem's yes: 17 are real WAV; 27 are WebM recordings saved under a .wav name with no length inside,
+  so the script copies each once, unchanged sound, into `<name>.fixed.webm` inside the preview folder and uses that.)
 - **Why (Salem):** prove the whole flow (upload → schedule → play → archive → votes) with real old entries before anything new goes live.
 - **Source:** Salem's `Documents\Folders4Claude\URTesting001\uploads` (31 M4A, 8 MP3, 36 logo pictures; names are PHP `uniqid` stamps, about
   April–October 2025) and `Folders4Claude\uploads` (44 WAV browser recordings). Titles, descriptions, air times and votes are only in production
@@ -613,7 +658,17 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   `docker-compose.preview.yml` (until Quest 40 the computers are the only other guard). The rows get a `legacy` mark so Quest 82 can find them all.
 - **Done when:** the legacy entries play, archive and vote in the preview, and a check proves none of the files is tracked by git.
 
-### [ ] Quest 79: One UnionRadio, in its own folder, modelled on the old front-page radio (Salem B + C, 2026-12-14)
+### [~] Quest 79: One UnionRadio, in its own folder, modelled on the old front-page radio (Salem B + C, 2026-12-14)
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`; front-page.php's old radio (protected, commented out).
+- **13.053:** the one radio is built in `includes/uhub/src/features/unionradio/` (screen loaded only when opened; `lib/radio-engine.ts` always
+  loaded, holds the one `<audio>`), with Express routes (`uhub-api/server/unionradio.ts`) instead of the PHP. **Still to decide (Salem):** remove
+  the old front-page radio markup + its JS (still paused, `window.UNIONRADIO_PAUSED = true`); the old GIF logo rotation and "logo as the record
+  button" were not carried over (the new one has Record + cover art); video (`#submitVideo`) → unionTV (Quest 102).
+- **13.054 (Salem F/G/O/S: "there should only be the upgraded one"):** the old front-page radio (markup, ~5,900 lines of JS, the Quest 50 pause
+  guard), the uHub's old `UnionRadioPlayer.tsx` and four old Express player routes are **commented out**, page and tests checked with no errors.
+  **Delete the commented blocks before the push** once Salem calls the UnionRadio upgrade done (search `OUT OF DATE, COMMENTED OUT (README 13.054)`).
+  GIF logo rotation → optional Quest 112. The 24 legacy PHP files in `includes/` are listed in README 13.054 (not touched; production uses
+  `/root/private-includes`).
 - **What:** combine the old front-page radio (`front-page.php` + 24 PHP endpoints) and the uHub's `UnionRadioPlayer.tsx` into ONE working radio in
   `includes/uhub/src/features/unionradio/`, loaded only when opened. The old radio is the model; upgrade it and clean the code.
 - **Keep from the old radio:** the UnionRadio logo as the record button; "Upload Mp3?" form (title, description up to 1000 characters,
@@ -625,7 +680,10 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Done when:** one radio works on desktop and phone in the preview with the legacy entries, and the old front-page radio is switched off
   (removed only after Salem has read README 13.047's "where everything showed up / where it will go").
 
-### [ ] Quest 80: Playback order, never cut off, 3-second preload (Salem, 2026-12-14)
+### [x] Quest 80: Playback order, never cut off, 3-second preload (Salem, 2026-12-14)
+- **Code it touches (13.058):** `includes/uhub/src/lib/radio-engine.ts` (queue, preload/warm-up, retry), `uhub-api/server/unionradio-rules.ts`.
+- **Done (13.053), changed by Salem's spec:** the "newest first" order became **channels** (most-favorited broadcast = Channel 1). Your default
+  channel is a show from a broadcast you favorited or a broadcaster you follow, otherwise Channel 1. Never cut off; 3 s gap with the next loading.
 - **Order:** a new visitor hears the most recently uploaded episode first. A logged-in member hears their favorited broadcasters' newest
   episodes first, then everyone else's newest. (A "favorite broadcaster" list does not exist yet; today favorites are per episode,
   `UserBroadcastEpisodeFavorites`. Add it here.)
@@ -635,15 +693,20 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Browsers:** sound can only start after the visitor has tapped or clicked the page once (every browser's autoplay rule); the mute button starts muted.
 - **Done when:** both orders, the no-interruption rule and the 3-second gap are tested with throwaway accounts in the preview.
 
-### [ ] Quest 81: Listener comforts (waiting for Salem's answer on "other views")
+### [x] Quest 81: Listener comforts (waiting for Salem's answer on "other views")
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/radio-ui.tsx`, `UnionRadioView.tsx`, `lib/radio-engine.ts` (Media Session, reminders).
+- **Done (13.053):** keeps playing in other views and with the hub closed (mini bar), lock-screen/headphone controls, reminders that switch
+  you to the channel at air time.
 - **Ideas:** keep playing while the member moves to other center views (MemeBox, UmiMatch, Stores…) or closes the uHub window; lock-screen and
   headphone controls on phones (Media Session); a small "now live" notice when a scheduled episode starts. Salem approves each one first.
 
 ### [ ] Quest 82: LAST UnionRadio quest: remove every legacy entry (Salem, 2026-12-14)
+- **Code it touches (13.058):** `local-preview/seed-legacy-unionradio.cjs`, `legacy` rows + filters in `unionradio.ts`, `UnionRadioView.tsx` (legacy badge), legacy WAVs in the preview volume.
 - Delete all `legacy` rows and their files from the preview (and from any other development copy), and confirm production never had them.
 - **Done when:** a search for the legacy mark and the legacy file names finds nothing anywhere.
 
 ### [ ] Quest 88: Room for more visitors at once (Apache workers and the proxy path) (from the 13.047 heavy test; Salem decides)
+- **Code it touches (13.058):** VPS Apache `mpm_prefork` settings / production nginx site config (README 14–15); no app code.
 - **Found (preview, 13.047):** every open uHub keeps one live connection (Socket.IO), and in the WordPress container's Apache (prefork) each one
   holds one of 150 workers. About 150 open uHubs at once could leave no worker for anyone, including WordPress and WooCommerce pages. With only 5–10
   spare workers, bursts of messages waited for Apache to start more (send p95 2.9 s, worst 13 s); with 40 spares the same test gave p95 0.25 s.
@@ -654,7 +717,11 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 
 ## Part 4: Security (last, by Salem's choice)
 
+**13.058 (Salem DD + FF):** Quest 121 (the 2026-12-15 security audit) sits right under Quest 51; the new **Accessibility** category
+(Quest 120) is in the top 10, after Quest 52. **Every quest now has a "Code it touches" line** (Salem T).
+
 ### [ ] Quest 51: ⚠ TOP OF SECURITY. Follow-up to the `/data` database leak (found 2026-12-12)
+- **Code it touches (13.058):** `uhub-api/server/index.ts` (`/data` static folders), VPS access logs, `auth-middleware.ts` (`JWT_SECRET`).
 - **What happened:** the website address `/data` served the whole uHub data folder, including the database files, not only pictures. The code fix
   (13.021: `/data` serves picture folders only) is in the 2026-12-12 batch. **Push it as soon as possible, ahead of the rest of security; that closes the hole.**
 - **Check right after the push:** the database files under `/data` answer 404 on uminion.com; pictures still load. Then remove README 13.000 warning #4.
@@ -667,7 +734,37 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Related quests:** 52 (find and close every other opening), 53 (databases in their own never-served folder), 36 (firewall, last).
 - **Done when:** the push is confirmed in production and each decision above is made and carried out.
 
+### [~] Quest 121: Security audit of 2026-12-15: the findings, fixed in one go (security, top 3; Salem DD, 13.058)
+- **13.059:** done: #1 (bodies 1 MB), #2 (= Quest 29), #3 (headers + CSP in **report-only** mode; HSTS at nginx still to do), #5 (= Quests 34/74/113), #6 (World Feed cookie `secure` in production). Still open: #3 turning the CSP on for real after reading the reports, HSTS, #4 (token version), #7.
+- **Code it touches (13.058):** `uhub-api/server/index.ts`, `auth.ts`, `social-posts.ts`, `site-pages.tsx` / `SitePageModal.tsx`, every upload route, nginx config.
+- **How the audit was done:** every write route (POST/PUT/DELETE) in `uhub-api/server/` was listed and checked for a login check, plus the
+  cookie, body-size, header and upload settings. Only read-only checks; nothing was changed. Details that would help an attacker are kept
+  short on purpose (the repo is public).
+- **Good already:** every write route asks for a login (`requireAuth` / `authenticate`, admin routes `...admin`); the login cookie is
+  `httpOnly` + `sameSite: strict` (+ `secure` in production); passwords are bcrypt hashes; bans are checked on every request and socket;
+  `/data` serves picture folders only; the three databases tracked in git hold **no member rows** (checked: 0 users); site pages are cleaned
+  before they are shown (`sanitizeSitePageHtml`); umiMail is plain text and limited to 50 sent per day.
+- **To fix (each small; test in the preview, then push):**
+  1. **Body size:** `express.json` / `urlencoded` accept up to `50gb` (`index.ts`). A single request can fill the memory. Set about 1 MB
+     (uploads are streamed separately and don't need it).
+  2. **No login limits:** unlimited password guesses (`auth.ts`). = Quest 29 (lockout + rate limits), do it here.
+  3. **No security headers:** no Content-Security-Policy, `X-Content-Type-Options: nosniff`, `X-Frame-Options`/`frame-ancestors`,
+     `Referrer-Policy`; Express still says `X-Powered-By`. Add them (helmet or by hand) in `index.ts` and HSTS at nginx. Test that the
+     WordPress page, Leaflet maps and audio still work (CSP is the risky one; start in report-only mode).
+  4. **Login tokens last 7 days and can't be taken back:** a stolen token works until it expires. Add a per-member "token version" that a
+     password change, PermaBan or "log out everywhere" raises (ties in with Quest 87).
+  5. **Uploads are checked by file name ending only** in some routes (`index.ts` `/api/uploads`): also check the first bytes (the real file
+     type) and never serve uploads as HTML. = Quests 34 / 74 / 113.
+  6. **The World Feed visitor cookie** (`social-posts.ts`) is never marked `secure` behind the proxy (`req.secure` is false there). Use the
+     same production rule as the login cookie.
+  7. **Logs carry usernames on every login/sign-up try** (`[LOGIN] … attempting`): fine for now, but keep passwords out (checked: they are)
+     and shorten what is kept (Quest 54).
+  8. Already their own quests: Socket.IO origins (35), Pantry API write routes (37), old PHP login (38), keys in files (70), every member
+     reaches only their own data (71), firewall (36).
+- **Done when:** 1–6 are fixed and tested, and the API tests still pass.
+
 ### [ ] Quest 52: Find and close every opening like `/data` (security; added 2026-12-12)
+- **Code it touches (13.058):** `uhub-api/server/index.ts` (every `express.static`), Apache `.htaccess`/vhost, nginx config, `Dockerfile`s, `docker-compose*.yml`.
 - **Why:** `/data` showed that one served folder can leak valuable files. Recheck that fix, then look for every other opening of the same kind.
 - **Check:**
   - Recheck `/data`: only `broadcast-images`, `profile-images`, `uploads` and `originals` load; everything else 404.
@@ -684,7 +781,51 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
   under `/data/backups`, before it reaches the app.
 - **Done when:** a written list of every public path exists, each one is intended, and a test proves the private files can't be downloaded.
 
+### Accessibility (security top 10; Salem FF, 2026-12-15, 13.058)
+
+Salem asked for an accessibility category near the top of security: a site that people with low vision, colour blindness, or only a keyboard
+or a screen reader can't use locks members out just like a bug would.
+
+### [ ] Quest 134: Make sure the visitor address used for limits can't be faked (security, top; Salem B, 2026-12-15, 13.060)
+- **Code it touches:** `uhub-api/server/client-address.ts` (`clientAddress`, `hashAddress`), everything that uses it (`auth.ts` login lock +
+  sign-up limits, `site-bans.ts`, `unionradio.ts` logged-out posters, `community.ts`), the nginx + Apache proxy settings on the VPS.
+- **Why:** in the preview test (13.059), a made-up address in a request header was taken as the visitor's address, which is how the sign-up
+  limits could be tested from one computer. In production the real proxies should add the true address, but this has not been checked there.
+- **What:** confirm on the VPS which proxy adds the address and in what order; trust only our own proxies (nginx → Apache) and ignore
+  anything a visitor sends; make sure uhub-api can't be reached except through them; add a test that a made-up header can't dodge the
+  sign-up limit, the login lock or a ban. (Details are kept short on purpose: the repo is public.)
+- **Done when:** a made-up address header changes nothing in production, checked after a push.
+
+### [ ] Quest 135: Which recordings from other phones and computers should UnionRadio#15 / unionTV#15 accept? (security; Salem C, 2026-12-15, 13.060; "nowish if not soon")
+- **Code it touches:** `RADIO_EXTENSIONS` in `uhub-api/server/unionradio.ts` (today: .mp3 .m4a .aac .wav .ogg .opus .webm .mp4 .mov), the
+  ffmpeg steps there (every recording becomes `.m4a`, every video MP4), `media-sanitizer.ts`, the form's `accept=` list in `UnionRadioView.tsx`,
+  `tests/upload-inventory.test.mjs`.
+- **Why:** 13.059 fixed browser recordings (WebM/Opus → `.m4a`). Members will also upload files made by their own devices' recorder apps.
+- **Candidates to look at:** iPhone Voice Memos (`.m4a`, sometimes Apple Lossless inside), iPhone/iPad video (`.mov` with HEVC/H.265),
+  iOS `.caf`; Android recorders (`.m4a`, `.3gp` / `.amr`, `.ogg` / `.opus`); Samsung Voice Recorder (`.m4a`); Windows Voice Recorder
+  (`.m4a`, older `.wma`); Mac (`.aiff`, `.m4a`, `.mov`); `.flac`; `.mkv` video.
+- **Rules:** a new type is accepted only if ffmpeg can turn it into `.m4a` / MP4 in the container, the file's first bytes are checked (not just
+  the name ending), and the original is never served as-is. Test each with a real file from that device in the preview.
+- **Done when:** the list is decided with Salem, each accepted type converts and plays on desktop + phone, and refused types get a clear
+  message naming what is allowed.
+
+### [~] Quest 120: Accessibility check and fixes for the whole uHub (Salem FF, 13.058)
+- **13.059 (part):** visible focus ring on every button/link (`:focus-visible`), less motion for people who ask their system for it (`prefers-reduced-motion`), labels on the new switches and the camera buttons. Still to do: a full keyboard + screen-reader pass of every window.
+- **Code it touches (13.058):** all of `includes/uhub/src/**` (buttons in `components/ui/`, `features/custom-buttons/CustomButtonGrid.tsx`,
+  `features/unionradio/*`, popups via `lib/uhub-portal.ts`), `index.css`; front-page.php (protected: only report, ask Salem).
+- **Check (with a screen reader such as NVDA, the keyboard only, and the browser's accessibility checker):**
+  1. Every button has a name a screen reader can say (emoji-only buttons like List/Tile already have hidden labels since 13.058; check the
+     10,000 buttons, the radio controls, the gear/umiMail icon, the thumbs).
+  2. Everything works with Tab / Enter / Escape; focus is visible; a window traps focus while open and gives it back when closed.
+  3. Contrast: text at least 4.5 : 1 (grey on black, orange on gold, the shimmer tab).
+  4. Nothing is shown by colour alone (red dot = unread also has text for screen readers; live/hidden states).
+  5. Motion: the ticker, U pulse, shimmer and carousels stop when the visitor's system asks for less motion (`prefers-reduced-motion`).
+  6. Audio never starts by itself (already true: unmute is a click); captions or a transcript option later for talks.
+  7. Zoom to 200 % and phone width: nothing cut off.
+- **Done when:** a list of findings is reported to Salem, the approved fixes are in, and a keyboard-only + screen-reader walk-through passes.
+
 ### [ ] Quest 70: No keys or passwords left where anyone can read them (security; Salem, 2026-12-13)
+- **Code it touches (13.058):** `.env*` files, `docker-compose*.yml`, `includes/*.php`, `db.Conn.Ver01.php` (private), git history (`git log -p`), `uhub-api/server/auth-middleware.ts`.
 - **Why (Salem):** check for API keys that are open for anyone to see, or accidentally hard-coded. The repo is PUBLIC on GitHub, so anything ever
   committed (even if deleted later) can be read by anyone.
 - **Already known (checked 2026-12-13 by length and pattern only; no value was printed):**
@@ -707,6 +848,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Done when:** the scan of files + history is clean (or every hit is rotated and listed in README section 13 without its value), and the CI scan runs.
 
 ### [ ] Quest 71: Every member can only reach their own data ("row-level security"; security; Salem, 2026-12-13)
+- **Code it touches (13.058):** Every route file in `uhub-api/server/` (owner checks: `user_id === req.user.id`), especially `umimail.ts`, `friends.ts`, `umimatch.ts`, `unionradio.ts`, `products.ts`, `memes.ts`, `user-photos.ts`.
 - **Why (Salem):** make sure row-level security is in place wherever it is needed.
 - **How it works here:** the uHub uses SQLite and WordPress uses MySQL; neither has PostgreSQL-style row-level security built in. So the rule
   "you may only read or change your own rows" must be enforced in **every API route**, using the signed-in id from `authenticate` (never an id
@@ -721,7 +863,9 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **MySQL (WordPress):** the WordPress database user should have rights only on `uminiondb`, and no app should use the MySQL root user.
 - **Done when:** a written list of every route with its owner rule exists and a test script proves each one refuses other members and guests.
 
-### [ ] Quest 74: MemeBox uploads: check the cleaning ("sanitization") end to end (security; Salem, 2026-12-13)
+### [x] Quest 74: MemeBox uploads: check the cleaning ("sanitization") end to end (security; Salem, 2026-12-13)
+- **13.059:** checked end to end in the preview: a fake PNG and a 16 MB picture are refused, a real PNG is stored and re-saved; pictures 15 MB, member videos 2 GB (user 3 keeps 50 GB). (done in the preview, README 13.059; live after Salem's push)
+- **Code it touches (13.058):** `uhub-api/server/memes.ts` (`parseMemeUpload`), `sanitize-html` use, `media-upload`/`picture-assets.ts`, ffmpeg conversion.
 - **Why (Salem):** "add as a quest in security for the sanitization of memebox uploads". Every MemeBox file comes from a stranger's computer,
   so it must be a real picture or video, with nothing hidden inside, before anyone else's browser opens it.
 - **What happens today (13.045/13.046, `uhub-api/server/meme-upload.ts`, `media-sanitizer.ts`, `memes.ts`):**
@@ -752,6 +896,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **13.047 (Salem JJ):** user 3's mixed JPG/PNG/GIF/MOV/MP4 uploads over 20 files all go through (43-file test passed in 13.046 and again in 13.047).
 
 ### [ ] Quest 75: More alerts, and choose where they are sent (security; Salem, 2026-12-13)
+- **Code it touches (13.058):** `uhub-api/server/monitor-extras.ts` (alerts), `astra-child/inc/uminion-traffic.php` `alert-mail` (protected), `features/hub/HealthPages.tsx`.
 - **Why (Salem):** expand the 13.045 alerts "so we can create more alerts and where emails get sent too".
 - **Today (13.045/13.046):** every 5-minute check (pages, APIs, each database, the WordPress / pantry-api / MySQL ports, and the tables + columns
   check) opens an alert after **two failures in a row**: a red dot on the TrafficButton, a line on Endpoints + uptime, and an email from WordPress
@@ -766,6 +911,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Done when:** Salem has chosen the alerts and the addresses, they are settable in the Admin Hub, and each one was tested in the preview.
 
 ### [ ] Quest 86: Walk through every volume and database: what each holds, how to protect it, speed and redundancy (security; Salem DD, 2026-12-14)
+- **Code it touches (13.058):** `docker-compose.yml` volumes, `uhub-api/scripts/init-data.cjs`, the 4 SQLite files + pantry DB, README 14–15.
 - **Salem asked:** "go through all my volumes and databases; tell me which ones hold what; and give me ideas on how to secure them better or
   what i can do for faster or redundancy or both and if i need to do kubernetes with my servers as docker containers and which volumes or
   databases would be better merged together."
@@ -780,6 +926,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Done when:** Salem has a written table (volume → contents → risk → recommendation) and has picked what to do.
 
 ### [ ] Quest 53: Move the databases into their own never-served folder in the volume (security; added 2026-12-12)
+- **Code it touches (13.058):** `uhub-api/server/db.ts` / `monitor-db.ts` (paths), `DATA_DIRECTORY` layout, `docker-compose.yml`, `index.ts` `/data`.
 - **What:** today the three uHub SQLite files sit in the same `DATA_DIRECTORY` folder as the picture folders. Move them into their own subfolder
   (for example `DATA_DIRECTORY/db/`) that no web route points at, so pictures and databases never share a served folder. Backups
   (`DATA_DIRECTORY/backups/`) also stay outside anything served, and later go off the server (Quest 20).
@@ -788,6 +935,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Done when:** the databases live in their own folder in production, the site works, and no web route can reach them.
 
 ### [ ] Quest 60: Stop tracking the two repo-folder databases, after a VPS backup (security, top 5; added 2026-12-12)
+- **Code it touches (13.058):** `uhub-api/data/database.sqlite`, `uhub-api/seed/database.sqlite`, `pantry-api/data/database.sqlite` (tracked in git), `.gitignore`.
 - **Reminder for Salem (asked 2026-12-12):** the databases in the repo folders (`uhub-api/data/database.sqlite`, `pantry-api/data/database.sqlite`) are
   unused leftovers: the apps read the Docker volumes. Clean them up during security so nobody mistakes them for live data.
 - **Salem's question to answer at that time:** "Can I run `git rm --cached` on `uhub-api/data/database.sqlite` and `pantry-api/data/database.sqlite`,
@@ -802,6 +950,7 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 - **Done when:** both files are untracked, the VPS deploy is healthy, and the backup copies exist.
 
 ### [ ] Quest 28: Save signup email and phone (security, next to the database quests; 1-H; moved here by Salem 2026-12-13)
+- **Code it touches (13.058):** `uhub-api/server/auth.ts` (signup), `init-data.cjs` (`users.phone_number`, email), sign-up form in `includes/uhub/src/App.tsx`/auth components.
 [AuthModal.tsx](includes/uhub/src/features/auth/AuthModal.tsx) sends `email` and `phoneNumber`, but `/api/auth/signup` ignores them, so members who
 signed up gave them and they were never stored. Save them (new columns via `init-data.cjs`), validate them, and keep them private (never in any public
 API answer; Quest 52 checks). Also fix: AuthModal shows "An error occurred." because it reads `data.message` while the API returns `{ error }`.
@@ -813,6 +962,7 @@ API answer; Quest 52 checks). Also fix: AuthModal shows "An error occurred." bec
   stored the email. Salem wants at least one of email or phone required from now on (Quest 87).
 
 ### [ ] Quest 87: Settings: change password, change or add phone and email (security; Salem II, 2026-12-14)
+- **Code it touches (13.058):** `uhub-api/server/auth.ts` (new routes), `includes/uhub/src/features/profile/MainUhubFeatureV001ForSettingsView.tsx`.
 - **Add to the uHub Settings:** change password (asks for the current one), add or change email, add or change phone. Each saved privately
   (never in a public answer, Quest 52) and checked (format; later a confirm code by email/SMS once Quest 73 sends mail).
 - **Nudge:** members with no email and no phone see placeholder text in those boxes asking them to add one ("Add an email or phone so you can
@@ -821,7 +971,9 @@ API answer; Quest 52 checks). Also fix: AuthModal shows "An error occurred." bec
 - **Done when:** all three changes work for a throwaway account in the preview, the nudge shows only for members missing both, and a test
   proves no other member can read them.
 
-### [ ] Quest 29: Login lockout and rate limits (security, with Quest 28; 1-T; Salem's rules added 2026-12-13)
+### [x] Quest 29: Login lockout and rate limits (security, with Quest 28; 1-T; Salem's rules added 2026-12-13)
+- **13.059:** 5 wrong passwords → that username and that connection are locked for 3 hours; sign-ups 10 per connection in 30 days, 20 ever (`auth.ts`, tables `LoginAttempts`, `SignupsByAddress`). (done in the preview, README 13.059; live after Salem's push)
+- **Code it touches (13.058):** `uhub-api/server/auth.ts` (login/signup), a new limiter module, `index.ts`; front-page.php legacy login (protected).
 Neither login nor signup has any limit today. **Salem's rules:**
 1. **5 failed log-in attempts → blocked for 1 hour.**
 2. **10 failed attempts from the same internet address within 24 hours → that address is banned for 1 month.**
@@ -837,6 +989,7 @@ Neither login nor signup has any limit today. **Salem's rules:**
 - **Done when:** the rules work in the preview (tested by script), a banned address gets a clear message, records clean themselves up, and the archive exists.
 
 ### [~] Quest 21: Stop committing `node_modules` (1-DD, 1-I)
+- **Code it touches (13.058):** `.gitignore`, tracked DBs (Quest 60).
 - **What:** about 42,000 `node_modules` files are tracked even though `.gitignore` excludes them. Any `npm ci` rewrites about 15,000 of them, mostly line endings, which happened on 2026-12-10. The tracked copies are also incomplete: locally, `includes/uhub` was missing `leaflet`, and `uhub-api` is missing `sanitize-html`.
 - **Plan:** `git rm -r --cached` every `node_modules` folder and commit. The Dockerfiles already run `npm ci`. Coordinate with Quest 18.
 - **Also (section 15):** `uhub-api/data/database.sqlite` and `pantry-api/data/database.sqlite` are tracked in git even though `.gitignore` excludes them. The running APIs read their Docker volumes (`/app/data`), not these files. Section 15 calls the server's working-tree copy "live data", so first check on the VPS whether anything uses it. Then stop tracking both with `git rm --cached`. **Careful:** this keeps the files on the PC where it's run, but when the VPS pulls that commit, git **deletes** them from the server's working tree. So copy the server's files somewhere safe first, and put them back after the deploy if anything uses them. After that, a future push can never overwrite them. The same deletion happens to `node_modules` on the server, which is fine because the Dockerfiles run `npm ci`.
@@ -858,12 +1011,14 @@ Neither login nor signup has any limit today. **Salem's rules:**
     need the same `git stash` steps as before; the backup in step 1 makes that safe.
 
 ### [ ] Quest 49: Move the database connection settings off the private server folder (~~FIRST security quest~~ out of date: right after Quests 51–53; 6-E)
+- **Code it touches (13.058):** `local-preview/db.Conn.Ver01.php` (protected) and the private copy on the VPS, front-page.php loader (protected), compose env.
 - **What:** `db.Conn.Ver01.php` (in `/root/private-includes`, never in git because the repo is public) holds the legacy PHP database connection.
   Salem likes where it is for now; it stays untouched until this quest.
 - **Plan:** move the settings into the VPS environment / secrets, out of Hostinger's private folder, and deal with everything this brings up (Quests 38, 43).
 - ~~**Start of Part 4:** this is the quest that begins security.~~ Out of date (2026-12-12): Salem moved Quest 51 (the `/data` follow-up) to the top of security, then 52 and 53. This quest comes right after them.
 
 ### [ ] Quest 55: Compress and secure every API answer (security; added 2026-12-12, item I of the final lag batch)
+- **Code it touches (13.058):** `uhub-api/server/index.ts` (`compression`, security headers), nginx gzip.
 - **What (Salem):** "add it as a quest to tackle on sometime during security so we can also secure any API during that time aswell."
 - **Compression** means the server squeezes its answers before sending (gzip or brotli) and the browser unpacks them. Text answers such as JSON
   shrink about 5–8 times. The pantry list already does this since 13.024 (1.6 MB → 211 KB, [apache-pantry-proxy.conf](apache-pantry-proxy.conf)).
@@ -874,11 +1029,13 @@ Neither login nor signup has any limit today. **Salem's rules:**
 - **Done when:** every text answer is compressed and every API route has been reviewed.
 
 ### [ ] Quest 26: Admin roles granted by username → move to the VPS env / database (1-E)
+- **Code it touches (13.058):** `uhub-api/server/auth.ts` / `auth-middleware.ts` (admin flags), `users.is_high_*` columns.
 - **What:** [auth.ts:61](uhub-api/server/auth.ts#L61) makes `uAdmin`, `uminion`, `uminionunion` and `uSalem` top admins, and `uStorytellingSalem` second-tier admin, purely by the name chosen at signup. Signup adds a `u`, so registering "Salem", "minion" or "Admin" would claim the role if that name is free in production.
 - **Plan (Salem):** hide the list in the VPS env. Even better, stop granting roles at signup and set them only in the database.
 - **Immediate check:** confirm all five names are already registered in production.
 
 ### [ ] Quest 27: Review the VPS env together (1-E, 1-F)
+- **Code it touches (13.058):** `.env` on the VPS, `docker-compose.yml` `environment:`, `auth-middleware.ts` (`JWT_SECRET`).
 - **What:** go through every environment value with Salem:
   - `JWT_SECRET`;
   - the database credentials (placeholders in [docker-compose.yml](docker-compose.yml), filled in on the server);
@@ -893,34 +1050,50 @@ Neither login nor signup has any limit today. **Salem's rules:**
 ~~Quest 28 and Quest 29 were here.~~ Out of date (2026-12-13): moved up, right after Quest 60, next to the database quests (Salem).
 
 ### [ ] Quest 30: Make chat "anonymous" actually anonymous (1-U)
+- **Code it touches (13.058):** `uhub-api/server/chat.ts` (anonymous names), chat UI.
 In [chat.ts](uhub-api/server/chat.ts), when a logged-in user posts anonymously, the message is stored and shown as `Anonymous_<userId>`.
 
 ### [x] Quest 31: UmiMatch messaging requires a match (1-V)
+- **Code it touches (13.058):** `uhub-api/server/umimatch.ts`.
 - **Done in Quest 62 (13.040, Salem moved UmiMatch ahead of security):** reading and sending messages both need a mutual like.
 `POST /api/umimatch/messages/:userId` in [umimatch.ts](uhub-api/server/umimatch.ts) doesn't check for a mutual like, contrary to [umimatch-goal.md](umimatch-goal.md).
 
 ### [x] Quest 32: UmiMatch map exposes exact locations (1-W)
+- **Code it touches (13.058):** `uhub-api/server/umimatch.ts`, `features/umimatch/UmiMatchLocationMap.tsx`.
 - **Done in Quest 62 (13.040):** exact spots are never stored (rounded to ~1.7 miles); the map shows one circle per city with a count.
 `/api/umimatch/all-markers` returns the exact lat/lng of every enrolled user to any logged-in user. Round or blur them, or show approximate areas only.
 
 ### [x] Quest 33: UmiMatch Discover ignores distance and preferences (1-X)
+- **Code it touches (13.058):** `uhub-api/server/umimatch.ts` (Discover).
 - **Done in Quest 62 (13.040):** mutual gender / interested-in and both people's distance are applied.
 `/api/umimatch/discover` never applies `max_distance`, `gender` or `interested_in`.
 
-### [ ] Quest 34: Product uploads: safe filenames and sanitizer (1-Y)
+### [x] Quest 34: Product uploads: safe filenames and sanitizer (1-Y)
+- **13.059:** product, badge, banner and store pictures go through `safe-picture.ts` (random safe names, JPG/PNG/GIF/WebP only, re-saved by sharp, 15 MB). (done in the preview, README 13.059; live after Salem's push)
+- **Code it touches (13.058):** `uhub-api/server/products.ts` (file names, sanitizer), `media-upload` helpers.
 [products.ts](uhub-api/server/products.ts) saves files as `${Date.now()}-${originalName}` and skips [media-sanitizer.ts](uhub-api/server/media-sanitizer.ts). The same applies to `/api/upload` and the UmiMatch image uploads.
 - **UmiMatch part done in Quest 62 (13.040):** photos are checked to really be pictures and get safe names. Products and `/api/upload` are still open.
 
-### [ ] Quest 35: Restrict Socket.IO origins (1-Z)
+### [x] Quest 35: Restrict Socket.IO origins (1-Z)
+- **13.059:** Socket.IO accepts only uminion.com / www (+ the preview address outside production, `UMINION_ALLOWED_ORIGINS`); a foreign site gets refused (tested). (done in the preview, README 13.059; live after Salem's push)
+- **Code it touches (13.058):** `uhub-api/server/index.ts` (Socket.IO `cors.origin`).
 In production Socket.IO accepts connections from any website (`origin: true`). Allow only `https://uminion.com`.
 
-### [ ] Quest 37: Pantry API write routes need auth
+### [x] Quest 37: Pantry API write routes need auth
+- **13.059:** adding a pantry needs log-in, changing/deleting needs a high-high admin; pantry-api asks uhub-api `/api/auth/me` who you are (tested: guest 401, member 403). (done in the preview, README 13.059; live after Salem's push)
+- **Code it touches (13.058):** `pantry-api/server/index.ts` (write routes), `includes/pantry-finder` admin forms.
 `POST`, `PUT` and `DELETE /api/pantries` in [pantry-api/server/index.ts](pantry-api/server/index.ts) accept requests from anyone.
 
 ### [ ] Quest 38: Legacy PHP login: SQL injection and plaintext passwords
+- **Code it touches (13.058):** front-page.php legacy login (protected), `includes/logout.php`, private `includes/*.php` on the VPS, MySQL `uminiondb` user table.
+- **13.056 (Salem KK): the old Logout link.** front-page.php's old dropdown "Logout" link (~line 3733) is commented out (Salem's OK);
+  `includes/logout.php` is KEPT (commented out since 13.055, answers 410) until this quest looks at it. Production mounts
+  `/root/private-includes` over `includes/`, so the live logout.php may differ: check it there first. Salem's wish: keep log in, sign up and
+  log out together in one place (today the uHub does all three through uhub-api `auth.ts`; the legacy PHP login is separate).
 [front-page.php](wp-content/themes/astra-child/front-page.php) lines ~10–60 put `$_POST` values directly into SQL and compare plaintext passwords. Use prepared statements and `password_hash`, or retire this legacy login. Related: the `session_start()` note in Quest 11.
 
 ### [ ] Quest 63: Privacy policy: tell members what we store, in their browser and on our server (Salem, 2026-12-12; near the end of security)
+- **Code it touches (13.058):** New page via `features/hub/site-pages.tsx` / `SitePageModal.tsx`, footer links, cookie/localStorage list (`lib/*`, `hooks/useAuth.tsx`).
 - **13.047:** add to "what we store": two ban switches on each account (`is_permabanned`, `is_banned_from_umimatch`) and, for a PermaBan,
   the internet address it was given from (never the admin's own); the browser keeps nothing about bans.
 - **Why (Salem):** the site leaves things in visitors' browsers (cached pictures and more), so tell people plainly, enough to stay out of legal trouble,
@@ -986,6 +1159,29 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
   messages are stored and readable only by the two friends (and the top admin when one of them reports it); reports keep a copy of what was
   reported; a talking ban is stored until lifted.
 - **Also add (13.041 and Quests 28/29):** email and phone once Quest 28 saves them; failed log-ins and banned addresses (Quest 29).
+- **13.056 (Salem LL): what the site measures (analytics), checked in the code 2026-12-14. Add all of it to the notice:**
+  - **"I'm here" every 30 s** (`POST /api/unionradio/presence`): a random number for the open tab (not the account), the UnionRadio channel
+    and episode it plays. Kept in the server's memory only, 75 seconds. Used for "on the site now" and the airing counts below.
+  - **Who heard each airing** (logs.sqlite `radio_audience`, kept 400 days): counts only (listeners at start / peak / end, people on the site);
+    the airing's own episode, broadcast and host account are on the row, listeners are not.
+  - **UnionRadio events** (logs.sqlite `radio_events`, 7 days; refused uploads 90 days): uploads, refusals, play problems, with the member's
+    account number when signed in.
+  - **Request timing** (logs.sqlite `requests`, 7 days; daily/monthly totals kept): the route, status and time taken, and only "member" or
+    "guest", never the internet address or what was sent. **Errors** 90 days.
+  - **Browser health** (`lib/site-monitor.ts` → `/api/monitor/beacon`, every 60 s): page errors and loading times, a random tab number and the
+    device type.
+  - **MemeBox views** per post per day (counts only, `MemeBoxPostViews`); **episode plays** (counts, `UserBroadcastEpisodePlays`, no account).
+  - **WordPress visit counts** (`astra-child/inc/uminion-traffic.php`, counts only) and the web servers' own logs (internet addresses, Quest 54).
+  - **Kept after deleting (13.056):** deleted episodes, chat messages, World Feed posts and comments are moved into `DeletedContent` (with their
+    votes, favorites and comments) so an admin can undo a deletion; members no longer see them.
+  - **In the browser (localStorage, never sent):** episodes you listened to (so your thumbs open, up to 500), List/Tile choice, the 1-hour
+    "UnionRadio rests" after pressing Broadcast, the sound on/off choice, `uHubAutoLaunch`.
+  - **Account settings:** "show UnionRadio at the top while live" (`users.unionradio_takeover`, on by default).
+  - **Draft wording (for Salem; have it checked):** "To keep uminion.com running and to show how many people listen, we count visits, page
+    loading times and errors, and every open page sends a short "I'm here" note (a random number, not your account) every 30 seconds while
+    it is open. We keep counts, not who you are: request logs 7 days, errors 90 days, listener counts per airing about a year. We do not use
+    Google Analytics, advertising trackers or social-media pixels. When something is deleted by votes or by an admin, a copy is kept for the
+    admins so a mistake can be undone."
 - **Salem decides (approve / disapprove each):**
   1. How long deleted-account copies are kept (today: forever).
   2. Move the outside pictures (GitHub, cdnjs, Wikimedia, 1000logos) onto our own server, so visitors' browsers stop contacting those sites.
@@ -995,7 +1191,33 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
   6. Where it lives: a new "Privacy Policy" page next to the existing "Terms of Use & Service" page (Button 9999), linked from both sites.
 - **Done when:** Salem approved the text, it's published and linked, and the decisions above are written into README section 13.
 
+### [x] Quest 113: Audit every upload for the "upload handler swallowed the upload" failure (Salem B, 2026-12-14, 13.055)
+- **13.059:** `uhub-api/tests/upload-inventory.test.mjs` lists all 14 routes that take files and fails when a new one is not on the list. (done in the preview, README 13.059; live after Salem's push)
+- **Code it touches (13.058):** Every upload route: `uhub-api/server/streamed-uploads.ts`, `index.ts`, `memes.ts`, `products.ts`, `user-photos.ts`, `unionradio.ts`, `broadcasts.ts`, `umimatch.ts`, `site-settings.ts` (banners), `BroadcastEditor.tsx` uploads.
+- **What happened (13.053):** `index.ts`'s general request reader read the body of the UnionRadio upload before the route's own streamed
+  reader (`createMediaUpload` / busboy) could, so the upload hung. 13.054 added `STREAMED_UPLOAD_PATHS` (`uhub-api/server/streamed-uploads.ts`)
+  and `streamed-uploads.test.mjs`, which only checks the routes on that list.
+- **Do:** list every route that takes a file (uhub-api: MemeBox, profile/cover pictures, photo library, broadcasts/episodes/talks, UmiMatch
+  photos + voice notes, reaction emojis, store carousels, Million-Pixel; pantry-api; WordPress/PHP forms) and for each one check: which reader
+  reads the body first, the size limit, what happens on a cut-off upload (temp file removed, clear error, no hang), and that a test uploads a
+  real file through it. Make the test find upload routes by itself (search for `createMediaUpload`/`multer`/busboy) so a new route can't be missed.
+- **Done when:** every upload route is on the list or proven not streamed, each has a passing real-file test, and README section 13 lists them.
+
+### [ ] Quest 114: Delete the commented-out old code once it is proven unused (Salem F, 2026-12-14, 13.055)
+- **Code it touches (13.058):** Every `OUT OF DATE, COMMENTED OUT` block: `includes/*.php`, `radio-engine.ts`, `UnionRadioView.tsx`, `broadcasts.ts`, `index.css`, hub file, `UnionPoliticCandidates.tsx`, `UnionRadioPlayer.tsx`; front-page.php (protected).
+- **What:** 13.054 and 13.055 commented out (did not delete) the old front-page UnionRadio, its play-guard, `UnionRadioPlayer.tsx`, old routes
+  (radio reports, guest World Feed votes, episode up/down votes, `UnionRadioReports`), and all 24 old `includes/*.php` files. Each is marked
+  "OUT OF DATE, COMMENTED OUT (README 13.05x) … To be DELETED before the push". Kept only so testing can show nothing depends on it.
+- **Do:** after Salem's checks in the preview AND in production, search for that marker and delete each block/file (front-page.php only with
+  Salem's OK: it is a protected file). The `includes/` files: production mounts `/root/private-includes` over `includes/`, so check what the
+  live copies are before deleting anything there (never touch `/root/private-includes` without Salem).
+- **Done when:** the marker is gone from the repo, the build + all tests pass, and the page loads with no 404s for the removed files.
+- **13.056 (Salem CC): order for the 24 `includes/*.php` files:** Salem pushes them ONCE as they are now (commented out, answering 410), checks
+  production, and only then deletes them in a later push. Same for `RadioMiniBar.tsx` and the 13.056 commented-out blocks (App.tsx mini bar,
+  the old Create Broadcast view in the hub).
+
 ### [ ] Quest 36: Firewalls so bots can't reach Docker services (1-AA, 2-C) ← LAST security quest (Salem, 2026-12-12)
+- **Code it touches (13.058):** VPS firewall (ufw/Hostinger), `docker-compose.yml` `ports:` (bind to 127.0.0.1).
 - **Plan:**
   - VPS firewall: allow only SSH (key-only, ideally with fail2ban), 80 and 443.
   - **Note:** production [docker-compose.yml](docker-compose.yml) publishes `"4002:80"` on **all** interfaces, and Docker-published ports bypass `ufw`. Bind it to `127.0.0.1:4002:80` so only the host's nginx reaches it. Then check from outside that `http://<VPS IP>:4002/` no longer answers (the IP is in README section 15).
@@ -1006,11 +1228,59 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
 
 ---
 
-## Part 5: Optional Extras (after security; look into, nothing has to be done now)
+## Part 5: Apps for Apple and Android (after security, before the optional extras)
+
+Added by Salem on 2026-12-14 (13.057, Salem M): turning the site into an app is its own category, after Part 4 (Security) and before the
+optional extras. ~~Quest 118 at the top of the optional extras~~ (out of date, 13.056 → moved here in 13.057).
+
+### [ ] Quest 118: Turn this site into an app for Apple and Android (Salem OO, 2026-12-14, 13.056)
+- **Code it touches (13.058):** New `includes/uhub/public/manifest.webmanifest` + icons + service worker, `includes/uhub/src/main.tsx` (register), front-page.php `<head>` link (protected); later a Capacitor wrapper.
+- **What:** members install uminion.com like an app on iPhone/iPad and Android phones.
+- **Look into (in this order, cheapest first):** (1) an installable web app (PWA: a manifest + icons + a service worker; Android installs it
+  from the browser, iPhone via "Add to Home Screen"; push notifications work on both since iOS 16.4 for installed web apps, ties in with
+  Quest 65); (2) a thin app wrapper (for example Capacitor) to be in the App Store / Google Play, which needs developer accounts, store reviews
+  and privacy labels (Quest 63); (3) a fully native app (much more work). The uHub is already a React app, so (1) and (2) reuse it.
+- **Watch out:** audio while the phone is locked (UnionRadio uses Media Session already), sign-in cookies inside a wrapper, and the store
+  rules about user content (reports, blocking and removal already exist).
+- **13.057 note:** the uHub already works at phone width (Admin Hub too since 13.057), so an installable web app (step 1) mostly needs the
+  manifest, icons, a service worker that never caches API answers, and a test on a real iPhone + Android phone.
+
+---
+
+## Part 6: unionDrive#16 & UnionPolitic#19 (after the apps, before the optional extras; Salem J, 2026-12-15, 13.058; renamed 13.059, Salem BB) <!-- was "Part 6: UnionPolitic#19" until 13.059 -->
+
+**Ship-wheel button note (Salem BB, 13.059; slot 6, a placeholder today):** a **bronze / copper / gold ship wheel on a bright white background**. Clicked, it becomes a **red government building on blue fire** (UnionPolitic#19); clicked again it goes back to the wheel (unionDrive#16). Comes with a font upgrade for the button label. Not built yet.
+
+### [ ] Quest 122: "Running for Office" becomes UnionPolitic#19, its own 10,000-buttons button (Salem J, 13.058)
+- **Code it touches (13.058):** `includes/uhub/src/features/hub/UnionPoliticCandidates.tsx` (filter, "No candidate cards" text and empty
+  boxes commented out in 13.058: bring them back here), the Food Pantry window that holds it today (`includes/pantry-finder`, `the-food-pantry-feature`),
+  `features/custom-buttons/custom-button-pages.ts` + `runCustomButton` (new button #19), `BroadcastView.tsx` (centre view), server: candidate
+  routes + a new table in `init-data.cjs` / `db-types.ts` (run `node scripts/schema-list.cjs`).
+- **What:** move "Running for Office" out of the Food Pantry into its own button and centre view; a sign-up map like the pantry map (members
+  put themselves on the map as candidates for an office, with their area); bring back the filter (office / place), the "no cards" text and the boxes.
+- **Watch out:** candidate locations rounded like UmiMatch (Quest 32); reports + removal for fake candidates; lazy-load the map (`dist/chunks/`).
+- **Done when:** UnionPolitic#19 opens from its button, members can sign up and appear on the map, filters work, and the pantry no longer holds it.
+
+---
+
+## Part 7: Optional Extras (after security, the apps and UnionPolitic#19; look into, nothing has to be done now) <!-- was Part 5 until 13.057, Part 6 until 13.058 -->
 
 Added by Salem on 2026-12-12. These are "second or third look" quests: read up, decide, and only then change anything.
 
+### [ ] Quest 136: Raise the members' video upload limit from 2 GB to 5 GB or more (optional; Salem J, 2026-12-15, 13.060)
+- **Code it touches:** `MAX_MEMBER_VIDEO_SIZE` in `uhub-api/server/meme-upload.ts` (MemeBox; 2 GB since 13.059, user 3 keeps 50 GB), the
+  UnionRadio / unionTV upload size in `unionradio.ts`, nginx / Apache body limits on the VPS, disk space of the uploads volume.
+- **Watch out:** big files take long to upload and to turn into MP4 (one at a time); check disk space and the upload time-outs first.
+- **Done when:** a 5 GB video uploads and plays in the preview, and the VPS has room for it.
+
+### [ ] Quest 123: Welcome umiMail for new members (optional; Salem N, 2026-12-15, 13.058)
+- **Code it touches (13.058):** `uhub-api/server/umimail.ts` (`sendNotices`), `auth.ts` (after sign-up), Admin Hub → Site settings (`site-settings.ts` + `SiteSettingsPanel.tsx`) for the text.
+- **What:** each new member gets one umiMail from the site ("Welcome to the Uminion Union…", how to find UnionRadio, MemeBox, UmiMatch, the
+  10,000 buttons), with the text editable by user id 1 in Site settings. Saved by default so it doesn't vanish after 3 days.
+- **Done when:** a new throwaway account finds the welcome mail in its Inbox and the text can be changed without code.
+
 ### [ ] Quest 20: Automatic backups and a database redundancy plan (1-CC)
+- **Code it touches (13.058):** VPS cron + backup script (new `scripts/`), `monitor-extras.ts` (backup age), volumes in `docker-compose.yml`.
 - **What:** nothing backs up the databases automatically. Salem's priority: never lose data, **especially when users buy items**.
 - **13.045:** Traffic → Databases now shows how old the newest backup is (files in `DATA_DIRECTORY/backups`, plus any folders listed in
   `UMINION_BACKUP_DIRS`, plus "I made a backup today" marks). When this quest adds automatic backups, write them where that card looks.
@@ -1029,6 +1299,7 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
   wherever they help. **Every new Docker image needs Salem's approval first.**
 
 ### [ ] Quest 76: Allow more than 10 pictures per MemeBox post for everyone (optional; Salem, 2026-12-13; do it next to the database quests)
+- **Code it touches (13.058):** `uhub-api/server/memes.ts` (file limit), `includes/uhub/src/features/memebox/*` upload form.
 - **Why (Salem):** "maybe increase 10images per post for ppl in memebox to something more ... we will tackle it on around any database optional
   quests together so we can store em properly."
 - **Today:** members 10 per post (`MAX_MEME_FILES` in `uhub-api/server/meme-upload.ts`, `MAX_UPLOAD_IMAGES` in `TheMemeBoxImplementation001.jsx`);
@@ -1039,6 +1310,7 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Done when:** Salem has picked the new number (and for whom), it is set in both places, and a post with that many files was tested.
 
 ### [ ] Quest 41: Give production WordPress a named volume (section 15)
+- **Code it touches (13.058):** `docker-compose.yml` (WordPress volume), `scripts/deploy-vps.sh`, README 14–15.
 - **What:** production WordPress keeps `/var/www/html` (WordPress core, the WooCommerce plugin, the Astra parent theme, `wp-content/uploads`) in an **anonymous** Docker volume. `docker compose up -d` keeps it, but `docker compose down` followed by `up` starts WordPress on a new empty volume. See README 13.000 warning #3. That may be how WooCommerce and Astra files went missing before the recovery, though that isn't confirmed.
 - **Plan (on the VPS, with Salem, during a quiet window):**
   1. Take a full backup (Quest 20 set).
@@ -1051,6 +1323,7 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Moved to Optional Extras by Salem (2026-12-12); right after Quest 20).**
 
 ### [ ] Quest 19: Astra parent theme update (from Kodee's report)
+- **Code it touches (13.058):** WordPress admin / Astra parent theme on the VPS (anonymous volume, Quest 41 first).
 - **What:** Astra 4.14.0 has an update available.
 - **Plan:** don't update during recovery. Afterwards, take a backup (Quest 20), update in the local preview first, check the child theme still looks and behaves the same, then update production.
 - **Confirm the active theme first (section 15):** section 15 says "Astra is the intended active theme". The uHub front page ([front-page.php](wp-content/themes/astra-child/front-page.php)) is in the **child** theme, so the WordPress options should read `stylesheet = astra-child` and `template = astra`. If `stylesheet` were `astra`, the uHub front page wouldn't load at all.
@@ -1058,27 +1331,128 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Moved to Optional Extras by Salem (2026-12-12); right after Quest 41).**
 
 ### [ ] Quest 18: CI rebuilds the frontend and fails if `dist/` is stale (1-BB)
+- **Code it touches (13.058):** `.github/workflows/deploy.yml` (or a new check workflow), `includes/uhub/package.json` build.
 - **What:** [deploy.yml](.github/workflows/deploy.yml) ships whatever `dist/` was committed. The history shows "previous commit didn't have updated bundle".
 - **Plan:** in the `validate` job, run `npm ci` and `npm run build` for `includes/uhub` and `includes/pantry-finder`, then fail if `git diff --exit-code -- '*/dist'` finds differences. Run the full `uhub-api` test suite there too.
 - **Moved to Optional Extras by Salem (2026-12-12):** "our code is working fine now with the bundles and i dont want this to mess it up."
 
 ### [ ] Quest 85: Move the old PHP into the React/Express app (optional, top 10; Salem, 2026-12-14)
+- **Code it touches (13.058):** `includes/*.php` (commented out), front-page.php legacy JS/forms (protected), matching Express routes in `uhub-api/server/`.
 - **Doable:** the 24 radio PHP files and the legacy PHP login in `front-page.php` are plain "read the form, talk to MySQL, answer" scripts; each
   becomes an Express route in uhub-api, and the page parts become React. WordPress itself (and WooCommerce) stays PHP; only our own PHP moves.
 - **Also removes:** `require_once('/app/includes/db.Conn.Ver01.php')` at the top of `front-page.php`, which stops the whole page from loading
   when that private file is missing or MySQL refuses it (it has broken loading before), and the hand-written SQL in the old login (Quest 38).
-- **Order:** the radio files go with Quests 79–82; the login and the rest after that. Until then: make that `require_once` fail softly.
+- **Order:** the radio files go with Quests 79–82; the login and the rest after that. ~~Until then: make that `require_once` fail softly.~~
+  Done in 13.052 (Salem): it loads softly now; the page loads even when the file is missing or MySQL refuses it.
+- **13.053:** the radio part is replaced (not ported): the new UnionRadio uses Express routes on SQLite; the 24 radio PHP files are no longer
+  called by anything (they stay in `/root/private-includes`, untouched). Left: the legacy PHP login and `db.Conn.Ver01.php`.
 
 ### [ ] Quest 83: Auto-DJ (optional; Salem, 2026-12-14: "if nothing is scheduled nothing plays", revisit later)
+- **Code it touches (13.058):** `uhub-api/server/unionradio.ts` / `unionradio-rules.ts` (what airs when nothing is scheduled), `lib/radio-engine.ts`.
 - **Today's rule stays:** nothing scheduled → silence. Later idea: when nothing is scheduled, play from the archive (most upvoted, or the
   member's favorite broadcasters), clearly marked "replay".
 
 ### [ ] Quest 84: Convert uploaded audio and even out the volume (optional; Salem, 2026-12-14)
+- **Code it touches (13.058):** `uhub-api/server/unionradio.ts` upload path, ffmpeg (`ffmpeg-static`), `unionradio-rules.ts`.
 - > Salem: "i dont want to do this cause we dont know what our users are gonna upload…"
 - **Idea only:** turn every upload into one format (for example AAC/M4A) and level the loudness so no episode is much louder than the next.
   ffmpeg is already in uhub-api. Not planned; revisit if members complain about volume jumps or a format that won't play.
 
+### UnionRadio extras (optional, after security; Salem, 2026-12-14, 13.053). One quest each; Salem picks which, when.
+### [ ] Quest 90: Station ID moments: a short "You're listening to UnionRadio" sting between shows (recorded by members or admins).
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [ ] Quest 91: "Now on air" strip: a thin line on the front page (outside the hub) naming what plays on Channel 1, tap to listen.
+- **Code it touches (13.058):** Front page outside the hub: a new small mount in `includes/uhub/src/main.tsx`/`boot.ts` (front-page.php is protected), `lib/radio-engine.ts`.
+### [ ] Quest 92: "Up next" countdown with the 3-second preload: a live countdown to the next show on your channel (13.053 has the "Up next"
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+  list and the preload; the countdown is the extra).
+### [ ] Quest 93: Episode reactions on a timeline: emoji reactions saved at the second they were sent, replayed over the archive copy.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [ ] Quest 94: Shout-out queue: short written shout-outs a host can read out live; the host approves each.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [ ] Quest 95: Rally countdown special: a countdown channel before a union event or rally, with the event card.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [ ] Quest 96: Broadcaster badges (first episode, 10 episodes, 100 listeners…).
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [ ] Quest 97: Archive time machine: "what was on UnionRadio on this day" in past years.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [ ] Quest 98: Live premiere chat: a chat room opened for a scheduled episode while it airs.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [ ] Quest 99: "I was there" stamp: listeners who heard a premiere live get a stamp on their profile.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [ ] Quest 100: Weekly top 10 (by upvotes and plays), as its own replay station.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [ ] Quest 101: Private downvote reasons: a downvote can carry a short reason only the broadcaster sees.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [x] Quest 102: unionTV: video uploads from the same UnionRadio button, after UnionRadio is fully completed (13.053 keeps the sound of a
+- **13.059 (Salem B.2.1–B.2.3):** built as **Go-Live!** (camera, 10 min, queue on channel 1 alone / else 3) and **unionTV#15** (shows of up to 3 per member, MP4/MOV episodes up to 60 min, follows, favorites), from the projector button 15 and the UnionRadio form. (done in the preview, README 13.059; live after Salem's push)
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`, `broadcasts.ts`, `streamed-uploads.ts`, ffmpeg (video), a new player in `features/unionradio/`.
+  video only).
+### [ ] Quest 103: Broadcaster profile banner (a wide picture on the broadcaster's page).
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [ ] Quest 104: Pinned episodes: up to 3 "start here" episodes per broadcast.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [ ] Quest 105: Listener streaks (days in a row listening), shown to you and to the broadcaster.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [ ] Quest 106: Store tie-ins: a broadcast can show a product from its host's store while it airs.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`, `uhub-api/server/products.ts`, `stores-data.ts`.
+### [ ] Quest 107: Local stations: channels for one Sister Union / region.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [ ] Quest 108: Language tags: mark the language of an episode; filter by it.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [ ] Quest 109: Kid-safe mark: FAR FUTURE only, never before the 3rd birthday. Salem: "our website is not kid friendly nor designed for kids".
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [ ] Quest 110: Broadcaster dashboard: plays, listeners, favorites, followers and comments per episode.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [ ] Quest 111: First-listen notification: tell a broadcaster when their episode gets its first listener.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`.
+### [ ] Quest 112: UnionRadio GIF logo rotation (Salem D, 2026-12-14, 13.054). The old front page swapped the record button for a random
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/radio-ui.tsx` / hub header logo, GIFs in `public/EmojisForUminionWebsite/`.
+  `/includesUserPictures/UminionRadioGIFversion01–10.webp` while you held it to record (`playGifs`, `gifs` / `gifs002`, `playNextGif`,
+  `stopGif`; now commented out in front-page.php). Bring it back in the new UnionRadio: on the Record button while recording, and/or as the
+  channel picture when a show has no cover. Pictures are already in `includesUserPictures/` (shipped by both Dockerfiles).
+### UnionRadio extras, round 2 (optional; Salem EE, 2026-12-15, 13.058). Already listed before and not repeated: host badges = 96, listener streaks = 105, shout-out queue = 94, local union channels = 107, broadcast video = 102.
+### [ ] Quest 124: Tip jar: listeners tip a broadcaster through WooCommerce (after Quest 16; a verified payment webhook like Quest 17, never free credit).
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`, WooCommerce.
+### [ ] Quest 125: Merch drops: a broadcaster shows a limited item from their store during a live show (builds on Quest 106).
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`, `products.ts`.
+### [ ] Quest 126: Live polls: the host asks a question, listeners tap an answer, results show live on the LIVE NOW bar.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`, Socket.IO in `index.ts`, `radio-takeover.tsx`.
+### [ ] Quest 127: Visualizer tiles: a moving sound picture on the playing tile (Web Audio analyser; off with reduced motion, Quest 120). Video itself = Quest 102.
+- **Code it touches (13.058):** `radio-ui.tsx`, `lib/radio-engine.ts`.
+### [ ] Quest 128: Applause button: a short clap reaction during a live show, counted per airing (one per member per minute).
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`, `unionradio-audience.ts`.
+### [ ] Quest 129: Countdown lobby: before a scheduled premiere, a waiting room with a countdown and who is waiting.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`, `radio-header-ticker.tsx`.
+### [ ] Quest 130: Offline saves: save an episode on the phone to listen without internet (needs the app work of Quest 118; respects the broadcaster’s choice).
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`, service worker (Quest 118).
+### [ ] Quest 131: Talk topics board: members suggest topics for Channel 2 talks and vote on them; a talk can answer a topic.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`, `community-votes.ts`.
+### [ ] Quest 132: Union choir: several members record the same song/chant separately; the site lines them up into one track (far future; ffmpeg).
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`, ffmpeg (`ffmpeg-static`).
+### [ ] Quest 133: Year in UnionRadio: each member’s yearly summary (hours listened, top broadcasts, talks made), sent by umiMail.
+- **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`, `uhub-api/server/unionradio*.ts`, `umimail.ts`, `logs.sqlite` `radio_events`.
+### [x] Quest 115: Remove the World Feed's "Log-in to: View & Use" (Salem L, 2026-12-14, 13.055). Logged-out visitors now see that text
+- **13.059:** logged-out visitors read the World Feed; posting, replying and voting still need log-in. (done in the preview, README 13.059; live after Salem's push)
+- **Code it touches (13.058):** `includes/uhub/src/features/hub/BroadcastView.tsx` (World Feed logged-out text), `uhub-api/server/social-posts.ts` (public read).
+  instead of "No posts yet" (`features/profile/WorldFeed.tsx`, `data-world-feed-login`; the API answers guests `loginRequired: true` in
+  `social-posts.ts`). Later, if the World Feed should be readable without an account, show the posts again (likes/replies still need an account).
+### [ ] Quest 116: More reaction emojis on chat messages and World Feed posts (Salem K, 2026-12-14, 13.055). Today there are the two green
+- **Code it touches (13.058):** `uhub-api/server/community-votes.ts` (+ a reactions table in `init-data.cjs`), `includes/uhub/src/components/GreenThumbs.tsx`, chat + World Feed message menus.
+  thumbs only (`components/GreenThumbs.tsx`, GreenEmoji002/003). Add more emojis from `public/EmojisForUminionWebsite/` (counts only, no
+  effect on hiding; only the two thumbs count toward hide 5 / report 10 / delete 30).
+### [x] ~~Quest 117: No browser-grey buttons anywhere (Salem M, 2026-12-14, 13.055).~~ **DONE in 13.056 (Salem PP):** `ghost`/`link` in `button.tsx` now have a transparent background with white/orange text; chat tabs too. The `ghost` and `link` looks in `components/ui/button.tsx`
+- **Code it touches (13.058):** `includes/uhub/src/components/ui/button.tsx`.
+  set no background, and the uHub has no Tailwind reset (`preflight: false`), so those buttons show the browser's light grey. 13.055 fixed it
+  for the profile's person buttons (`PersonActions.tsx`). Do it once for all: give `ghost`/`link` a transparent background in `button.tsx`.
+### [ ] Quest 119: Members choose their UnionRadio tile colours or pictures (Salem E, 2026-12-14, 13.056). Today a tile shows the
+- **Code it touches (13.058):** `uhub-api/server/unionradio.ts` (tile colour/picture columns), `init-data.cjs`, `includes/uhub/src/features/unionradio/radio-ui.tsx` (tiles), `BroadcastEditor.tsx`.
+  episode's cover, else the broadcast's cover, else colours picked at random per broadcast (a new gradient per episode, new each visit;
+  `broadcastHue` / `tileBackground` in `features/unionradio/radio-ui.tsx`). Let a broadcaster pick fixed colours (or a picture) for their
+  broadcast and episodes in My Broadcasts, saved on `UserBroadcasts` / `UserBroadcastEpisodes`.
+
 ### [ ] Quest 54: One place for all logs, kept 7 days, turned into analytics (~~before security~~ out of date: moved to Optional Extras, top 10; added 2026-12-12)
+- **Code it touches (13.058):** `uhub-api/server/monitor.ts`, `monitor-db.ts`, `logs.sqlite`, `features/hub/TrafficModal.tsx`, nginx/Apache logs.
 - **What (Salem):** gather the logs of everything (uhub-api, pantry-api, WordPress/Apache, nginx, deploys) into one area we can look at, and turn them into
   analytics for traffic and other purposes. **Not during the lag work.**
 - **Keep for 7 days, then delete automatically** (log rotation), so logs never fill the disk.
@@ -1117,6 +1491,7 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Moved into the top 10 of Optional Extras by Salem (2026-12-12, README 13.038).**
 
 ### [ ] Quest 56: Decide whether to replace `sanitize-html`, `sharp` and `ffmpeg-static` (consistent developer and production setup)
+- **Code it touches (13.058):** `uhub-api/package.json` (`sanitize-html`, `sharp`, `ffmpeg-static`), Dockerfiles.
 - **13.047:** both `sharp` and `sanitize-html` install and work on this Windows computer with a plain `npm ci`; the gap was a stale local
   install, not the packages. Nothing needs replacing for that reason.
 - **Why:** these three packages behave differently on a developer's Windows computer than on the VPS. `sharp` and `ffmpeg-static` download a
@@ -1128,11 +1503,14 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Done when:** Salem has decided keep / replace for each, and the tests pass the same way on a developer computer and on the VPS.
 
 ### [ ] Quest 57: Read up on development environments so every contributor gets the same setup
+- **Code it touches (13.058):** README section 18, `local-preview/`, `docker-compose.preview.yml`.
 - **What (Salem):** find out which kinds of environments exist (for example a dev container, running everything in Docker, pinned Node
   versions, a setup script) so others can work in exactly the same setup as production.
 - **Done when:** a short comparison with a recommendation is written in the README (section 16 or later, for contributors), and Salem has chosen one.
 
-### [ ] Quest 61: Run the four locally failing tests the production way, once (added 2026-12-12)
+### [~] Quest 61: Run the four locally failing tests the production way, once (added 2026-12-12)
+- **13.059:** ran the API tests in the production image's Linux build stage (Node 22): 132 pass; the 10 deploy-script tests need `bash` + `git`, which the image doesn't have (they pass on Windows: 144/144).
+- **Code it touches (13.058):** `uhub-api/tests/*.test.mjs` (the ones that failed locally), Docker test run.
 - **13.047:** after `npm ci` in `uhub-api` on this computer all four now pass here too (full folder: 101 pass, 5 skipped, 0 fail). What is left
   is one run in the production image, to record it; then this quest can be ticked.
 - **Why (Salem: "so we dont have to keep bringing it up"):** on a Windows PC four `uhub-api` tests fail for reasons that are not the code:
@@ -1144,7 +1522,9 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Pairs with:** Quests 56 and 57 (same setup for every developer).
 - **Done when:** a full run in the production image is recorded here, and the local-only failures are written down as known so they stop coming up.
 
-### [ ] Quest 64: Find hand-written styles nothing uses (Salem, 2026-12-13)
+### [~] Quest 64: Find hand-written styles nothing uses (Salem, 2026-12-13)
+- **13.059 (part):** `index.css` has "THIS MIGHT NOT BE GETTING USED" notes on 5 rules nothing uses; nothing deleted. `front-page.php` styles not checked (protected file).
+- **Code it touches (13.058):** `includes/uhub/src/index.css`, `wp-content/themes/astra-child/style.css`, front-page.php `<style>` (protected).
 - **Why:** `uhub.css` is generated by Tailwind at every build, so it never keeps unused styles (README 13.040). The **hand-written** CSS was never checked:
   the big `<style>` blocks in `front-page.php`, `style.css`, `includes/uhub/src/index.css` and any CSS files of the pantry finder.
 - **Do:** list every hand-written selector that no page, PHP file or script seems to use, and put this comment next to each one (do not delete):
@@ -1153,6 +1533,7 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Done when:** the comments are in, the page looks the same in the preview, and Salem decides later what to remove.
 
 ### [ ] Quest 65: UmiMatch notifications when the browser is closed (Web Push) (added 2026-12-13)
+- **Code it touches (13.058):** New push routes in `uhub-api/server/`, service worker (Quest 118), `features/umimatch/` notifications.
 - **Today (13.041):** notifications show while uminion.com is open in a tab (a browser notification if allowed, otherwise a note on the page).
 - **To reach a closed browser or a phone in a pocket:** a service worker on uminion.com, a Web Push server key pair kept in the VPS env (never in git),
   the `web-push` package in uhub-api, and a table of members' push subscriptions. Salem approves the new package and the key setup first.
@@ -1161,6 +1542,7 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 ### Efficiency Upgrades
 
 ### [ ] Quest 58: Replace the slow pictures (over 0.33 s) in production
+- **Code it touches (13.058):** `includesUserPictures/`, `scripts/make-web-pictures.cjs`, site picture links in the hub + front-page.php (protected).
 - **What (Salem, item G of the final lag batch):** each picture should load in 0.33–0.50 s or faster. These were slower in session 4
   (details and sizes in Quest 5's "Slow pictures" note):
   - store 3 and 4 badges and banners in `/data/uploads/store-images/` (4 files; missing in the preview copy, so check them in production);
@@ -1171,6 +1553,7 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Done when:** each of these loads in 0.50 s or less in production.
 
 ### [~] Quest 50: Move every picture off the private server folder (2026-12-12, 6-A/B/G)
+- **Code it touches (13.058):** `/root/private-includes` pictures, `scripts/make-original-pictures.cjs`, `includesUserPictures/`, front-page.php links (protected).
 - **What:** pictures served from `/root/private-includes` (`/StoreProductsAndImagery`, `/includes/*.png|gif`) are huge and live outside git and backups.
   Production serves `includes/WYSad001.png` at **59.7 MB** and `includes/Uminionad001.png` at **38.4 MB**, re-downloaded by the placard rotations.
 - **Salem's decisions (2026-12-12):**
@@ -1185,6 +1568,7 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Moved to Optional Extras by Salem (2026-12-12, README 13.038).** The code is done (13.015); what's left is Salem's VPS step and deleting the old copies, with no rush.
 
 ### [ ] Quest 47: Bring in the uHub `uploads/` folder (440 store product photos) (session 3; moved to Part 2 on 2026-12-12)
+- **Code it touches (13.058):** Preview data volume `uploads/`, `QuadrantsModal.tsx` product pictures.
 - **Moved out of the lag part (Salem, 2026-12-12)** so it doesn't get mixed up with the lag quests. It is store work and belongs with WooCommerce (Quest 16).
 - **What:** the preview's production data copy (13.010) has the uHub databases and the UnionNews#14 images, but **not** the uHub `uploads/` folder. So in the preview
   every store product image (about 440 links like `/api/uploads/1768292104589-S01A.png`) shows "Retry" or an empty square. This is a preview gap, not a bug:
@@ -1203,6 +1587,7 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Moved to Optional Extras, near the end next to Quest 10, by Salem (2026-12-12, README 13.038).** Production already shows the real photos (Quest 3 done), so this only matters for preview checks.
 
 ### [~] Quest 10: Serve smaller images (1-R)
+- **Code it touches (13.058):** `scripts/make-web-pictures.cjs`, `picture-assets.ts`, favicons in front-page.php (protected).
 - **What:** product and carousel images are served at full size.
 - **Plan:** generate thumbnails with `sharp`, like the Photo Library already does ([user-photos.ts](uhub-api/server/user-photos.ts)). Pairs with Quests 3 and 5.
 - **Measured (smoke test and session 1):**
@@ -1216,6 +1601,7 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Moved to the very end of Optional Extras by Salem (2026-12-12, README 13.038):** an optimization quest for after the birthday.
 
 ### [ ] Quest 66: Check UmiMatch PermaBan saves the real address in production ~~, then switch it back on~~ (Salem, 2026-12-13)
+- **Code it touches (13.058):** `uhub-api/server/site-bans.ts`, `umimatch.ts` (PermaBan address save), production check.
 - **13.047 (Salem BB):** bans are now two 0/1 switches on each member in `database.sqlite` → `users`: `is_permabanned` (whole site: the uHub will
   not open, a black-and-orange notice says "You've been PermaBanned. Please Contact an Admin if you think this is Wrong or a Mistake.") and
   `is_banned_from_umimatch` (the uHub works; the UmiMatch button shows "You've been Banned from UmiMatch. …"). Flip either by hand in
@@ -1243,6 +1629,7 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Done when:** a test PermaBan in production stores a public address and blocks that address from UmiMatch.
 
 ### [ ] Quest 67: More games for UmiMatch matches (Salem, 2026-12-13)
+- **Code it touches (13.058):** `includes/uhub/src/features/umimatch/` games (`UmiMatchArt.tsx`, tic-tac-toe), `uhub-api/server/umimatch.ts` games routes.
 - **Today:** ~~tic-tac-toe only (13.042)~~ — out of date: **13.043 added Make Art Together** (idea 15's cousin: quick doodles, one shared page
   for 10 minutes, once per match; `UmiMatchArt.tsx`). **Salem (13.043): the game is always picked at random — nobody chooses** (so no "pick the
   game" button, ever). Code: `includes/uhub/src/features/umimatch/UmiMatchGames.tsx`; rules in `umimatch-rules.ts` (`GAME_KINDS`, `pickGame`). Every game must: be playable by two people who just met, in turns or short rounds, inside the chat;
@@ -1258,6 +1645,7 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Salem picks** which to build, in what order.
 
 ### [ ] Quest 68: Grow the TrafficButton (Salem, 2026-12-13: "once that's up and going we can upgrade it over time")
+- **Code it touches (13.058):** `includes/uhub/src/features/hub/TrafficModal.tsx`, `HealthPages.tsx`, `uhub-api/server/monitor*.ts`, `*-stats.ts`, `astra-child/inc/uminion-traffic.php` (protected).
 - **Today (13.042 round 2):** the **Traffic** button in the uHub's top-left quadrant (old "Admin Coming Soon" slot, high-high-high admins;
   ~~WordPress admin bar → Dashboard → Uminion Traffic~~ out of date, Salem: "Not in wordpress") opens a window with page hits and different
   visitors for the past day, week, 30, 90, 180 days and year, plus the last 30 days per day. Code: `wp-content/themes/astra-child/inc/uminion-traffic.php`
@@ -1290,6 +1678,7 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
   alerts wait for Quest 65; the funnel's "visited" step uses WordPress's own visitor count, so it is approximate.
 
 ### [ ] Quest 69: Finger, mouse and tablet check of the whole site (Salem, 2026-12-13)
+- **Code it touches (13.058):** The whole uHub (`includes/uhub/src/**`) on real devices; no fixed file list.
 - **Why (Salem):** everything must work with a finger and with a mouse, without a touch being read as a mouse click (or the other way) by accident.
 - **Known (13.042):** UmiMatch uses pointer events (one code path for finger, mouse and pen) and was checked at phone and desktop sizes. Not yet
   checked: places that listen for touch AND mouse separately, which can fire twice on some phones: the centre-view dividers in
@@ -1299,7 +1688,35 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
   real phone, a tablet and a desktop (and with a mouse on a touch laptop).
 - **Done when:** the list of checked screens is written here with any fixes.
 
-### [ ] Quest 72: Tidy the z-index numbers (which layer sits on top) (optional; Salem, 2026-12-13)
+### [ ] Quest 89: Stop the old front-page `label` style from dimming the uHub (optional; Salem, 2026-12-14: "make this an optional quest if you see it keep reshowing up")
+- **Code it touches (13.058):** front-page.php `label` rule (protected) or a counter-rule in `includes/uhub/src/index.css`.
+- **What:** [front-page.php](wp-content/themes/astra-child/front-page.php) line ~812 has a page-wide rule `label { font-size: 24px; font-weight: 700;
+  color: #a1a1a1; opacity: 0.4; width: calc(100% - 48px); … }` (with `label:hover` / `input[type="radio"]:checked + label` → opacity 1, line ~805).
+  It was made for the old radio's archive tabs, but it reaches every `<label>` inside the uHub too, so labels look grey, bold, oversized and
+  "switched off" until hovered.
+- **Seen so far:** UmiMatch Settings switches (13.050; fixed there only, with `switchLabel` in `UmiMatchSettings.tsx`). UnionRadio's Share
+  form and volume (13.053; labels styled inline there). **Same family, new (13.053):** a page-wide `button` style gives buttons without their own
+  background a white background, hiding light text; UnionRadio sets `bg-transparent` on every button. Check for it with the labels.
+- **13.054, the button half found (Salem P):** not a front-page rule. The uHub's Tailwind has `preflight: false` (tailwind.config.js), so a uHub
+  `<button>` with no background class of its own shows the browser's default light grey (rgb 240,240,240) and dark text. **Seen:** the profile
+  window's Add Friend and Block/Ignore buttons (`PersonActions`); the radio mini bar + Top 3 preview (fixed in 13.054: they were portaled outside
+  `.uhub-root`, now `radioPortalRoot()`). **One-place fix (waiting for Salem's yes, it changes every such button at once):** in `src/index.css`
+  `.uhub-root button { background-color: transparent; color: inherit; }` (what preflight would do), then check each screen for buttons that
+  relied on the grey.
+- **Where else it can show (files with labels, count):** `MainUhubFeatureV001ForAddProductModal.tsx` (20), `UmiMatchSettings.tsx` (14, the rest
+  of its labels), `MainUhubFeatureV001ForEditProductModal.tsx` (13), `CreateBroadcastView.tsx` (12, the MyBroadcasts maker), `AdminHub.tsx` (7),
+  `TheMemeBoxImplementation001.jsx` (6), `MainUhubFeatureV001ForSettingsView.tsx` (6), `UnionNews14FrontPageAdminModal.tsx` (4), `AuthModal.tsx` (4,
+  Log In / Sign Up), `UmiMatchView.tsx` (2), `ReportDialog.tsx` (2), `ProfilePhotoEditor.tsx`, `MainUhubFeatureV001ForMyProfileModal.tsx` (the
+  page-number box), `SitePageModal.tsx`, and `components/ui/label.tsx` (the shared Label used by many of these).
+- **Fix (one place, not file by file):** scope the old rule to the old radio's tabs (for example `.tabs label`, line ~714, which already exists)
+  instead of every `label` on the page, or add one uHub rule `.uhub-root label { opacity: 1; color: inherit; font-size: inherit; font-weight:
+  inherit; width: auto; }`. Then remove the 13.050 `switchLabel` patch. Best done with Quest 79 (the old radio is retired then anyway).
+- **Keep a list here:** every time a dimmed label turns up again, add the screen to "Seen so far".
+- **Done when:** the old rule no longer reaches the uHub, and the screens listed above were checked on desktop and phone.
+
+### [~] Quest 72: Tidy the z-index numbers (which layer sits on top) (optional; Salem, 2026-12-13)
+- **13.059 (part):** the ladder as it stands is written at the top of `index.css`; nothing moved yet.
+- **Code it touches (13.058):** `includes/uhub/src/index.css`, `lib/uhub-portal.ts`, every `z-[…]`/`zIndex` in `includes/uhub/src/**`, front-page.php (protected).
 - **Why (Salem):** keep everything layered correctly, but with smaller numbers, so it stays manageable as the site grows.
 - **Today (13.045):** dialogs and popovers use the browser's top number `2147483647` (8 places; popovers raised in 13.044 so they show over
   dialogs), and about 22 places use `z-[100000]` to `z-[100010]` (the profile modal is `z-[100010]`); the legacy front page and WordPress/Astra
@@ -1313,6 +1730,7 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 ### ~~Quest 73: Let WordPress send email~~ (out of date, 13.047: moved to Part 2 as "WooCommerce email", after Quest 16, by Salem)
 
 ### [ ] Quest 77: `sharp`: what it does, where we use it, and why it keeps "failing" (optional; Salem, 2026-12-13: "Do i need it?")
+- **Code it touches (13.058):** `uhub-api/server/picture-assets.ts`, `uhub-api/package.json`, Dockerfile.
 - **Short answer: yes, production needs it.** `sharp` is the picture tool inside uhub-api. It is installed in the uhub-api Docker image
   (`npm ci` in `uhub-api/Dockerfile`), so it works on the VPS and in the preview. It is only **missing on this Windows computer's local
   `uhub-api/node_modules`**, which is why a few tests stop when they are run outside Docker. Nothing on the live site fails because of it.
@@ -1338,9 +1756,10 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **13.047 (Salem GG):** `npm ci` run in `uhub-api` on this computer (lock file unchanged; `node_modules` is not tracked). `sharp` 0.34.5 and
   `sanitize-html` now load, and the whole test folder passes here: 106 tests, 101 pass, 5 skipped, 0 fail. Done when Salem agrees.
 
-## Part 6: The very last quest (after security)
+## Part 8: The very last quest (after security) <!-- was Part 6 until 13.057, Part 7 until 13.058 -->
 
 ### [ ] Quest 43: Move content out of the server's private folder into proper, versioned places (4-C)
+- **Code it touches (13.058):** `/root/private-includes` (VPS), `docker-compose.yml`, Dockerfiles, `db.Conn.Ver01.php` (private), README 14–15.
 - **Why last (Salem's choice):** it works fine in production today, so it waits until everything else is done.
 - **What:** production WordPress gets several folders from `/root/private-includes` on the VPS (README sections 14–15), so they exist only on the server, outside git:
   - `includes/` (legacy UnionRadio PHP endpoints, `db.Conn.Ver01.php`, and theme images such as `ReportABugImage001.png`, `ShareToSocialsBanner002.01.png`);

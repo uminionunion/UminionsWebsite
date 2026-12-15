@@ -1,5 +1,19 @@
 
 /* Import Tailwind's base styles, components, and utilities. */
+/* Quest 72 (README 13.059): the z-index ladder as it stands (an inventory; nothing was moved this round).
+   Bottom to top:
+     1–50          inside a window (Tailwind z-10 / z-20 / z-50, cards, sticky rows)
+     500           UmiMatch map controls
+     1000–9999     older windows (Home, Add product)
+     100000        main windows: the hub, stores (QuadrantsModal), Traffic, Admin Hub, UmiMatch settings
+     100001–100020 windows opened from a window (editors, reports, Site settings, Draft uminionMail, photo library)
+     100200–100300 App-level layer, Admin Hub pop-ups, radio mini bar
+     999999–9999999, 1000005–1000010  badge zoom toast, profile photo editor
+     2147483000    BanNotice (PermaBan / UmiMatch ban)
+     99000         the +18 badge (radio-engine.ts; front page only, hidden while the uHub is open; 13.060)
+     2147483646–7  top of the page: Snake, About/Terms page windows, radio takeover pieces, dialogs, popovers,
+                   MemeBox zoom (~~the +18 badge~~, moved down in 13.060)
+   A new piece should pick the step it belongs to above instead of a new number. */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -89,6 +103,7 @@
   border-color: #ef4444;
 }
 
+/* Quest 64 (README 13.059): THIS MIGHT NOT BE GETTING USED: no file in src/ or front-page.php uses "uhub-product-image-retry" any more. Kept until Salem decides. */
 .uhub-root button.uhub-product-image-retry {
   background-color: #fb923c;
   color: #000;
@@ -262,6 +277,7 @@
   outline: none !important;
 }
 
+/* Quest 64 (README 13.059): THIS MIGHT NOT BE GETTING USED: no file in src/ or front-page.php uses the "uhub-footer-poster-*" classes (this block down to .uhub-footer-poster-overlay strong) any more. Kept until Salem decides. */
 .uhub-root .uhub-footer-poster-carousel {
   display: flex;
   min-height: 118px;
@@ -807,6 +823,7 @@
 
   .uhub-root .uhub-mobile-identity button,
   .uhub-root .uhub-mobile-page-controls button,
+  /* Quest 64 (README 13.059): THIS MIGHT NOT BE GETTING USED: no file in src/ or front-page.php uses "uhub-mobile-shortcuts" or "uhub-mobile-front-actions" (these two lines of this rule only) any more. Kept until Salem decides. */
   .uhub-root .uhub-mobile-shortcuts button,
   .uhub-root .uhub-mobile-front-actions button,
   .uhub-root .uhub-mobile-store-actions button {
@@ -899,6 +916,7 @@
     line-height: 1.5;
   }
 
+  /* Quest 64 (README 13.059): THIS MIGHT NOT BE GETTING USED: no file in src/ or front-page.php uses "uhub-mobile-front-actions" any more. Kept until Salem decides. */
   .uhub-root .uhub-mobile-front-actions,
   .uhub-root .uhub-mobile-store-actions {
     display: flex;
@@ -939,6 +957,7 @@
     display: none;
   }
 
+  /* Quest 64 (README 13.059): THIS MIGHT NOT BE GETTING USED: no file in src/ or front-page.php uses "uhub-mobile-shortcuts" (this rule and the next) any more. Kept until Salem decides. */
   .uhub-root .uhub-mobile-shortcuts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1579,4 +1598,157 @@ img.uhub-skeleton { font-size: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .uhub-skeleton { animation: none; }
+}
+
+/* README 13.055 (Salem, question I, a TRIAL): the 10,000 buttons as a "book": two columns, the scrollbar in the middle gap, two
+   columns. Five grid tracks (button, button, gap for the scrollbar, button, button); every 3rd button of a row jumps over the gap.
+   To go back: BOOK_SCROLLBAR = false in features/custom-buttons/CustomButtonGrid.tsx (these rules then match nothing). */
+.uhub-book-panel .uhub-custom-button-grid { grid-template-columns: 3rem 3rem 1.375rem 3rem 3rem !important; }
+.uhub-book-panel .uhub-custom-button-grid > :nth-child(4n+3) { grid-column-start: 4; }
+.uhub-hide-scrollbar::-webkit-scrollbar { display: none; }
+.uhub-book-scrollbar { position: absolute; top: 0; left: 6.5rem; width: 1.375rem; overflow-y: scroll; overflow-x: hidden; }
+
+/* ===== README 13.056 (Salem A, E, F, PP) ===== */
+
+/* The top-left UnionRadio button: bright gold, bottom-left → top-right, with a shine moving across (like the loading
+   skeletons). While UnionRadio is open: bright platinum, same direction. */
+.uhub-root .uhub-radio-top-button { position: relative; overflow: hidden; border-width: 1px; font-weight: 700; color: #1f1300 !important; text-shadow: 0 1px 0 rgba(255,255,255,.45); }
+.uhub-root .uhub-radio-gold { background: linear-gradient(45deg, #8a5a00 0%, #c99700 22%, #ffd84d 48%, #fff3b0 62%, #f5c400 80%, #b07d00 100%) !important; border-color: #f5c400 !important; }
+.uhub-root .uhub-radio-platinum { background: linear-gradient(45deg, #6f7378 0%, #b9bec4 25%, #eef1f4 50%, #ffffff 60%, #d5d9de 80%, #8c9196 100%) !important; border-color: #e5e7eb !important; color: #111827 !important; }
+.uhub-root .uhub-radio-top-button::after { content: ''; position: absolute; inset: -50%; pointer-events: none;
+  background: linear-gradient(45deg, transparent 40%, rgba(255,255,255,.75) 50%, transparent 60%); transform: translate(-60%, 60%); animation: uhub-radio-shine 2.8s ease-in-out infinite; }
+.uhub-root .uhub-radio-top-button:hover { filter: brightness(1.08); }
+@keyframes uhub-radio-shine { 0% { transform: translate(-60%, 60%); } 55%, 100% { transform: translate(60%, -60%); } }
+@media (prefers-reduced-motion: reduce) { .uhub-root .uhub-radio-top-button::after { animation: none; display: none; } }
+
+/* Unmute on phones: "ON AIR" to the left of the speaker. */
+.uhub-root .uhub-on-air-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #ef4444; border-radius: 9999px; background: #450a0a; color: #fecaca; font-size: 10px; font-weight: 800; padding: 2px 8px; letter-spacing: .04em; }
+.uhub-root .uhub-on-air-dot { width: 7px; height: 7px; border-radius: 9999px; background: #ef4444; animation: uhub-on-air-blink 1.4s ease-in-out infinite; }
+@keyframes uhub-on-air-blink { 50% { opacity: .25; } }
+@media (max-width: 767px) {
+  .uhub-root .uhub-mobile-account-row > .uhub-mobile-sound { grid-column: 3; grid-row: 1; justify-self: end; display: flex; align-items: center; gap: 6px; }
+  .uhub-root .uhub-mobile-sound .uhub-play-button { min-width: 44px; min-height: 28px; height: 28px; background: rgba(0, 0, 0, .7); color: #fff; }
+  .uhub-root .uhub-mobile-sound .uhub-on-air-chip { min-height: 28px !important; }
+}
+
+/* UnionRadio tabs: one row; on narrow screens only the emojis (the words stay for screen readers). */
+.uhub-root .uhub-radio-tabs { scrollbar-width: none; }
+/* 13.056 (Salem E): My Broadcasts = green mic + bright orange plus; its words are for screen readers only. */
+.uhub-root .uhub-radio-tab-label-always-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.uhub-root .uhub-radio-plus { font-size: 1.35rem; font-weight: 900; line-height: 1; margin-left: -2px; }
+@media (max-width: 640px) {
+  .uhub-root .uhub-radio-tab { padding-left: .5rem; padding-right: .5rem; }
+  /* OUT OF DATE, COMMENTED OUT (README 13.058, Salem C: the tab words always show; the row wraps instead). To be DELETED before the push.
+  .uhub-root .uhub-radio-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } */
+}
+/* OUT OF DATE, COMMENTED OUT (README 13.058, Salem C). To be DELETED before the push.
+@container (max-width: 560px) { .uhub-root .uhub-radio-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } } */
+.uhub-root [data-unionradio-view], .uhub-root [data-radio-takeover] { container-type: inline-size; } /* takeover added after the 13.056 big test: its tab row was cut off ("My B…") */
+
+/* Tile mode: a grid of square covers; hovering grows the tile and shows more (desktop). */
+.uhub-root .uhub-radio-tile-grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+.uhub-root .uhub-radio-tile { transition: transform .15s ease; }
+.uhub-root .uhub-radio-tile:hover { transform: scale(1.06); z-index: 15; }
+.uhub-root .uhub-radio-tile-play { opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .15s; }
+.uhub-root .uhub-radio-tile:hover .uhub-radio-tile-play,
+.uhub-root .uhub-radio-tile:focus-within .uhub-radio-tile-play { opacity: 1; transform: none; }
+@media (hover: none) { .uhub-root .uhub-radio-tile:hover { transform: none; } .uhub-root .uhub-radio-tile-more { display: none !important; } .uhub-root .uhub-radio-tile-play { opacity: 1; transform: none; } }
+
+/* Far-right store names (e.g. UnionArchive&Education#17) wrap onto lines instead of running out of the column. */
+.uhub-root .uhub-store-title { overflow-wrap: anywhere; white-space: normal; }
+
+/* Advertise-upTop off (Admin Hub → Site settings): the whole top section half as tall, everything scaled down. */
+@media (min-width: 768px) {
+  .uhub-root .uhub-dashboard-header.uhub-top-compact { padding-top: 4px; padding-bottom: 4px; height: 92px; min-height: 92px; max-height: 92px; flex: 0 0 92px; overflow: hidden; align-items: stretch; } /* flex 0 0 + min-height: the big test found it squeezed to 37 px */
+  .uhub-root .uhub-top-compact #MainUhubFeatureV001ForMyProfileSettingsTopMiddleSection { height: 84px; }
+  .uhub-root .uhub-top-compact #MainUhubFeatureV001ForMyProfileSettingsTopMiddleSection .absolute.bottom-2 { bottom: 2px; right: 2px; height: 22px; padding: 0 6px; font-size: 11px; }
+  .uhub-root .uhub-top-compact #MainUhubFeatureV001ForMyProfileSettingsTopLeftSection { height: 84px; gap: 3px; }
+  .uhub-root .uhub-top-compact #MainUhubFeatureV001ForMyProfileSettingsTopLeftSection > button { min-height: 0; padding: 0 2px; font-size: 10px; line-height: 1.05; }
+  .uhub-root .uhub-top-compact #MainUhubFeatureV001ForMyProfileSettingsTopLeftSection > button svg { width: 12px; height: 12px; margin-bottom: 0; }
+  .uhub-root .uhub-top-compact #MainUhubFeatureV001ForMyProfileSettingsTopLeftSection > button .text-2xl { font-size: 13px; }
+  .uhub-root .uhub-top-compact .uhub-feature-pages { height: 84px; overflow: visible; align-items: flex-start; }
+  .uhub-root .uhub-top-compact .uhub-feature-pages > * { transform: scale(.55); transform-origin: top center; }
+  .uhub-root .uhub-top-compact #MainUhubFeatureV001ForMyProfileSettingsTopRightSection { height: 84px; }
+  .uhub-root .uhub-top-compact #MainUhubFeatureV001ForMyProfileSettingsTopRightSection .h-24 { width: 64px !important; height: 64px !important; }
+  .uhub-root .uhub-top-compact #MainUhubFeatureV001ForMyProfileSettingsTopRightSection .absolute.bottom-1.right-1 { padding: 3px; }
+  .uhub-root .uhub-top-compact #MainUhubFeatureV001ForMyProfileSettingsTopRightSection .absolute.bottom-1.right-1 svg { width: 10px; height: 10px; }
+  .uhub-root .uhub-top-compact #MainUhubFeatureV001ForMyProfileSettingsTopRightSection .absolute.bottom-0.right-0 button { height: 20px; font-size: 10px; padding: 0 6px; }
+  .uhub-root .uhub-top-compact [data-unmute-corner] .uhub-play-button { width: 28px; height: 28px; }
+}
+
+/* 13.056 (Salem D): grey + orange toast (lib/uhub-toast.ts), e.g. "Min Upload Time: 7-Seconds Please". */
+.uhub-root .uhub-cart-toast.uhub-toast-orange { border: 2px solid #fb923c; color: #fdba74; font-weight: 700; }
+
+/* 13.056 (Salem J): a fifth bottom button (Admin) for top admins on phones; Admin Hub/Traffic windows fit a phone. */
+@media (max-width: 767px) {
+  .uhub-root .uhub-dashboard .uhub-mobile-navigation:has(.uhub-mobile-admin-button) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .uhub-root .uhub-mobile-navigation .uhub-mobile-admin-button { color: #fdba74; }
+  .uhub-root .uhub-admin-hub { max-height: 90vh; overflow-y: auto; }
+  /* I: gold / platinum UnionRadio button in the phone's top row (text dark on gold). */
+  .uhub-root .uhub-mobile-primary-actions .uhub-radio-top-button, .uhub-root .uhub-mobile-primary-actions .uhub-radio-top-button svg { color: #1f1300 !important; }
+  .uhub-root .uhub-mobile-primary-actions .uhub-radio-platinum, .uhub-root .uhub-mobile-primary-actions .uhub-radio-platinum svg { color: #111827 !important; }
+}
+
+/* ===== README 13.058 (Salem A–Q, CC) ===== */
+/* B: desktop unmute (avatar corner): no square background, green or black; phones keep theirs. */
+@media (min-width: 768px) {
+  .uhub-root [data-unmute-corner] .uhub-radio-unmute { background-color: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+  .uhub-root [data-unmute-corner] .uhub-radio-unmute svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,.9)); }
+}
+/* M: one orange gradient for pressed / open things (My Broadcasts open, Save buttons, umiMail). */
+.uhub-root .uhub-orange-gradient { background: linear-gradient(135deg, #ffc46b 0%, #ff8a00 45%, #e85d04 100%) !important; border-color: #ff8a00 !important; color: #000000 !important; }
+/* M: pause buttons are never orange unless pressed. */
+.uhub-root .uhub-radio-pause-button { background-color: transparent; }
+.uhub-root .uhub-radio-pause-button:active { background-color: #ea580c !important; color: #000000 !important; }
+/* C: My Broadcasts (mic + plus) now and then turns from gold to platinum and back, like the UnionRadio button. */
+.uhub-root .uhub-radio-tab-shimmer { border: 1px solid #f5c400; background: linear-gradient(90deg, #8a5a00 0%, #c99700 10%, #ffd84d 20%, #fff3b0 26%, #f5c400 33%, #b9bec4 66%, #eef1f4 76%, #ffffff 82%, #d5d9de 90%, #8c9196 100%);
+  background-size: 300% 100%; background-position: 0% 50%; animation: uhub-gold-platinum 12s ease-in-out infinite; }
+@keyframes uhub-gold-platinum { 0%, 38% { background-position: 0% 50%; border-color: #f5c400; } 50%, 88% { background-position: 100% 50%; border-color: #e5e7eb; } 100% { background-position: 0% 50%; border-color: #f5c400; } }
+@media (prefers-reduced-motion: reduce) { .uhub-root .uhub-radio-tab-shimmer { animation: none; } }
+/* D.1: the purple controls (channel arrows, Pause, Stop, <Rewind, <<Rewind). */
+.uhub-root .uhub-radio-controls { background: linear-gradient(90deg, #3b0764, #581c87); border: 1px solid #7e22ce; }
+.uhub-root .uhub-radio-control { background: transparent; border: 0; color: #ffffff; min-width: 24px; min-height: 24px; }
+.uhub-root .uhub-radio-control:hover { background: rgba(255, 255, 255, .14); }
+/* D.2: the header's turning title. */
+.uhub-root .uhub-radio-ticker { height: 2.6rem; }
+/* The header's middle column sizes to its content; a ticker has no width of its own (its lines truncate), so it gets one. */
+.uhub-root [data-radio-header] .uhub-radio-ticker { width: clamp(9rem, 26vw, 26rem); }
+@media (max-width: 767px) { .uhub-root [data-radio-header] .uhub-radio-ticker { width: clamp(7rem, 46vw, 16rem); } }
+.uhub-root .uhub-radio-ticker-track { transition: transform .45s ease; }
+.uhub-root .uhub-radio-ticker-slide { height: 2.6rem; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .uhub-root .uhub-radio-ticker-track { transition: none; } }
+/* A: live channels side by side as small tiles. */
+.uhub-root .uhub-radio-channel-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 120px)); align-items: start; }
+.uhub-root .uhub-radio-channel-grid .uhub-radio-tile:hover { transform: scale(1.04); }
+/* N: My Broadcasts cards with room for their buttons. */
+.uhub-root .uhub-my-broadcast-list { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+/* CC: phones: Traffic next to Admin (top admins only): 6 bottom buttons. */
+@media (max-width: 767px) {
+  .uhub-root .uhub-dashboard .uhub-mobile-navigation:has(.uhub-mobile-traffic-button) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .uhub-root .uhub-mobile-navigation .uhub-mobile-traffic-button { color: #93c5fd; }
+  .uhub-root .uhub-dashboard .uhub-mobile-navigation:has(.uhub-mobile-traffic-button) span { font-size: 10px; }
+  .uhub-root .uhub-radio-controls { flex-wrap: wrap; }
+}
+
+/* 13.059 (Salem B.2.6): button 15 (the projector) = copper gradient, white icon. */
+.uhub-root .uhub-projector-button {
+  background-image: linear-gradient(135deg, #6e3510 0%, #b87333 40%, #f0b27a 55%, #b87333 70%, #7a3f12 100%) !important;
+  border-color: #d08a4f !important;
+  color: #ffffff !important;
+}
+.uhub-root .uhub-projector-button:hover { filter: brightness(1.15); }
+
+/* 13.059 (Quest 120, accessibility): when the visitor's system asks for less motion, the ticker, U pulse, shimmer, skeletons and
+   sliding stop (one quick change instead). Keyboard users always see where they are (orange ring); mouse clicks show no ring. */
+@media (prefers-reduced-motion: reduce) {
+  .uhub-root *, .uhub-root *::before, .uhub-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+.uhub-root :focus-visible {
+  outline: 2px solid #f97316 !important;
+  outline-offset: 2px;
 }

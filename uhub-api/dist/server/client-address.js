@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 const PRIVATE = [
     /^127\./, /^10\./, /^192\.168\./, /^172\.(1[6-9]|2\d|3[01])\./, /^169\.254\./, /^0\./,
     /^::1$/, /^f[cd][0-9a-f]{2}:/i, /^fe80:/i, /^::$/,
@@ -17,3 +18,5 @@ export function clientAddress(req) {
     // nothing rather than a proxy's address, because banning a proxy's address would ban EVERY visitor behind it.
     return null;
 }
+/** 13.059: a one-way fingerprint of an address, so limits and anonymous posters never store the address itself. */
+export const hashAddress = (address) => (address ? createHash('sha256').update(`uminion:${address}`).digest('hex').slice(0, 32) : null);

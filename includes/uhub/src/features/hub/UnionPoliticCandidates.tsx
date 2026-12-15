@@ -51,17 +51,22 @@ export const UnionPoliticCandidates = ({ filtersOpen }: { filtersOpen: boolean }
     (!filters.office || candidate.office === filters.office));
   const options = (field: 'country' | 'state' | 'office') => [...new Set(candidates.map(candidate => candidate[field]).filter(Boolean))] as string[];
 
+  // 13.058 (Salem K): with no cards there is no empty box (it showed an empty bordered box + "No candidate cards match these filters.").
+  if (!visibleCandidates.length && !editing) return null;
   return <div className="border rounded-md p-3 space-y-3">
+    {/* OUT OF DATE, COMMENTED OUT (README 13.058, Salem J/K): the three filter boxes (country / state / office). Brought back in the
+        "UnionPolitic#19 Quests" (Quests file), after "Running for Office" moves out of the Food Pantry into its own button + map.
     {filtersOpen && <div className="grid grid-cols-3 gap-2">
       {(['country', 'state', 'office'] as const).map(field => <select key={field} value={filters[field]} onChange={event => setFilters({ ...filters, [field]: event.target.value })} className="bg-black border rounded p-1 text-xs"><option value="">All {field}s</option>{options(field).map(value => <option key={value} value={value}>{value}</option>)}</select>)}
-    </div>}
+    </div>} */}
     <div className="grid grid-cols-1 gap-2 max-h-80 overflow-y-auto">
       {visibleCandidates.map(candidate => <article key={candidate.id} className="border rounded-md p-2 relative min-h-24">
         <div className="flex gap-2"><div className="h-16 w-16 shrink-0 bg-gray-800">{candidate.image_url && <QueuedImage src={candidate.image_url} alt={candidate.name} className="h-full w-full object-cover" />}</div><div className="min-w-0"><h4 className="font-semibold truncate">{candidate.name}</h4><p className="text-xs text-muted-foreground">{[candidate.country, candidate.state, candidate.office].filter(Boolean).join(' | ')}</p>{candidate.website && <a href={candidate.website} target="_blank" rel="noreferrer" className="text-xs text-orange-400 hover:underline break-all">Website</a>}</div></div>
         {user?.id === candidate.user_id && <div className="absolute right-1 bottom-1 flex gap-1"><Button size="icon" variant="ghost" className="h-6 w-6" title="Edit candidate" onClick={() => setEditing(candidate)}><Pencil className="h-3 w-3" /></Button><Button size="icon" variant="ghost" className="h-6 w-6 text-red-400" title="Delete candidate" onClick={() => removeCandidate(candidate.id)}><Trash2 className="h-3 w-3" /></Button></div>}
         <span className="absolute bottom-1 right-1 text-xs text-muted-foreground pr-1">{candidate.username || 'Community'}</span>
       </article>)}
-      {!visibleCandidates.length && <p className="text-sm text-muted-foreground text-center py-6">No candidate cards match these filters.</p>}
+      {/* OUT OF DATE, COMMENTED OUT (README 13.058, Salem K; back with the UnionPolitic#19 Quests):
+      {!visibleCandidates.length && <p className="text-sm text-muted-foreground text-center py-6">No candidate cards match these filters.</p>} */}
     </div>
     {editing && <form onSubmit={saveCandidate} className="border-t pt-3 grid gap-2"><input name="name" defaultValue={editing.name} required className="bg-black border rounded p-2" /><input name="country" defaultValue={editing.country || ''} required className="bg-black border rounded p-2" /><input name="state" defaultValue={editing.state} className="bg-black border rounded p-2" /><input name="office" defaultValue={editing.office} required className="bg-black border rounded p-2" /><input name="website" defaultValue={editing.website || ''} placeholder="Website" className="bg-black border rounded p-2" /><div className="grid grid-cols-2 gap-2"><input name="lat" type="number" step="any" defaultValue={editing.lat} className="bg-black border rounded p-2" aria-label="Optional latitude" /><input name="lng" type="number" step="any" defaultValue={editing.lng} className="bg-black border rounded p-2" aria-label="Optional longitude" /></div><input name="image" type="file" accept="image/jpeg,image/png" className="text-xs" /><div className="flex gap-2"><Button type="submit" size="sm">Save</Button><Button type="button" size="sm" variant="outline" onClick={() => setEditing(null)}>Cancel</Button></div></form>}
   </div>;

@@ -63,6 +63,7 @@ export async function sanitizeUploadedMedia(source: string, extension: string, i
         if (format === 'jpeg') await image.jpeg({ quality: 100, chromaSubsampling: '4:4:4' }).toFile(output);
         else if (format === 'png') await image.png().toFile(output);
         else if (format === 'gif') await image.gif().toFile(output);
+        else if (format === 'webp') await image.webp({ quality: 95 }).toFile(output); // 13.059 (safe-picture.ts)
         else throw new InvalidMediaError('Unsupported media format');
       } finally {
         image.destroy();

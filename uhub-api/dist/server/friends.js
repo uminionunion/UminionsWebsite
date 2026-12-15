@@ -6,11 +6,16 @@
 // Now: one friendship row per pair whichever way it was asked; blocked either way = no requests and no messages; direct
 // messages only between accepted friends (pushed live to the `friends:<id>` socket room, which only the server can join, see
 // chat.ts); reports keep a copy of what was reported and the top admin reviews them (Admin Hub → Reports).
+import { softDelete } from './soft-delete.js';
 import { Router } from 'express';
 import { sql } from 'kysely';
 import { db } from './db.js';
 import { authenticate } from './auth-middleware.js';
 import { asUserId, eitherBlocked, forgetBan, isTalkingBanned, isTopAdmin, TALKING_BANNED_TEXT } from './community.js';
+import { setAccountSwitch } from './site-bans.js';
+import { deleteEpisodeById } from './unionradio-stats.js';
+import { removeWorldFeedPost } from './social-posts.js';
+import { noteRadio } from './unionradio-log.js';
 const router = Router();
 export const DM_MAX_CHARS = 2000;
 export const DM_PER_MINUTE = 30;
@@ -329,7 +334,9 @@ router.get('/messages/:userId', authenticate, async (req, res) => {
         if (before)
             query = query.where('id', '<', before);
         const rows = await query.orderBy('id', 'desc').limit(51).execute();
-        res.json({ messages: rows.slice(0, 50).reverse(), hasMore: rows.length > 50 });
+        // 13.056 (Salem NN: no read receipts anywhere): when the OTHER person read your message is never sent to you; read_at is
+        // kept only on messages you received (it counts your own unread ones). ~~read_at was sent on both sides~~ (out of date)
+        res.json({ messages: rows.slice(0, 50).reverse().map(row => (row.sender_id === me ? { ...row, read_at: null } : row)), hasMore: rows.length > 50 });
     }
     catch (error) {
         console.error('[FRIENDS] Messages failed:', error);
@@ -460,6 +467,10 @@ router.post('/report', authenticate, async (req, res) => {
 // (deletes the chat message / World Feed post / comment) · Talking ban (no chat, DMs, friend requests, World Feed) · Lift ban.
 // Every click is written to CommunityModerationLog.
 const REPORT_STATUSES = ['open', 'archived', 'banned', 'deleted'];
+const REPORT_GROUPS = {
+    radio: ['episode', 'talk', 'broadcast'], chat: ['chat'], worldfeed: ['worldfeed', 'comment'], people: ['dm', 'profile'],
+    tv: ['golive', 'tv'], memebox: ['meme'], // 13.059 (Salem B.2.5): Go-Live! + unionTV#15, MemeBox
+};
 async function requireTopAdmin(req, res) {
     if (await isTopAdmin(req.user?.userId))
         return true;
@@ -471,16 +482,24 @@ router.get('/admin/reports', authenticate, async (req, res) => {
         if (!(await requireTopAdmin(req, res)))
             return;
         const status = REPORT_STATUSES.includes(String(req.query.status)) ? String(req.query.status) : 'open';
-        const rows = await db.selectFrom('reports as r')
+        // 13.055: one list for every report (radio included); `group` narrows it: radio, chat, worldfeed, people, all.
+        const group = REPORT_GROUPS[String(req.query.group)] || null;
+        let query = db.selectFrom('reports as r')
             .leftJoin('users as a', 'a.id', 'r.reporter_id').leftJoin('users as b', 'b.id', 'r.reported_id')
             .leftJoin('CommunityBans as ban', 'ban.user_id', 'r.reported_id')
             .select(['r.id', 'r.reason', 'r.context', 'r.evidence', 'r.created_at', 'r.status', 'r.handled_at', 'r.reporter_id', 'r.reported_id',
-            'a.username as reporter', 'b.username as reported', 'ban.id as ban_id'])
-            .where(sql `coalesce(r.status, 'open')`, '=', status).orderBy('r.id', 'desc').limit(100).execute();
-        const counts = await db.selectFrom('reports').select([sql `coalesce(status, 'open')`.as('status'), sql `count(*)`.as('n')])
-            .groupBy(sql `coalesce(status, 'open')`).execute();
+            'a.username as reporter', 'b.username as reported', 'ban.id as ban_id', 'b.is_banned_from_chats as chats_banned',
+            'b.is_banned_from_worldfeed as worldfeed_banned', 'b.is_permabanned as permabanned'])
+            .where(sql `coalesce(r.status, 'open')`, '=', status);
+        if (group)
+            query = query.where('r.context', 'in', group);
+        const rows = await query.orderBy('r.id', 'desc').limit(100).execute();
+        let countQuery = db.selectFrom('reports').select([sql `coalesce(status, 'open')`.as('status'), sql `count(*)`.as('n')]);
+        if (group)
+            countQuery = countQuery.where('context', 'in', group);
+        const counts = await countQuery.groupBy(sql `coalesce(status, 'open')`).execute();
         res.json({
-            reports: rows.map(({ evidence, ban_id, ...row }) => {
+            reports: rows.map(({ evidence, ban_id, chats_banned, worldfeed_banned, permabanned, ...row }) => {
                 let parsed = null;
                 try {
                     parsed = evidence ? JSON.parse(evidence) : null;
@@ -488,7 +507,8 @@ router.get('/admin/reports', authenticate, async (req, res) => {
                 catch {
                     parsed = null;
                 }
-                return { ...row, evidence: parsed, banned: !!ban_id };
+                return { ...row, evidence: parsed, banned: !!ban_id, auto: !!parsed?.auto, chatsBanned: Number(chats_banned) === 1,
+                    worldFeedBanned: Number(worldfeed_banned) === 1, permabanned: Number(permabanned) === 1 };
             }),
             counts: Object.fromEntries(counts.map(c => [c.status, Number(c.n)])),
         });
@@ -498,7 +518,17 @@ router.get('/admin/reports', authenticate, async (req, res) => {
         fail(res, 500, 'Failed to load reports');
     }
 });
-const ADMIN_ACTIONS = ['archive', 'delete', 'removeContent', 'ban', 'unban', 'reopen'];
+// 13.055 (Salem, question K): + ban from the chat rooms, ban from the World Feed, PermaBan (and lifting each). These are the
+// switches on `users` (site-bans.ts), so each can also be undone by hand. User 1 / admin accounts are never banned.
+// 13.059 (Salem B.2.5): + restoreContent (bring a removed thing back = DeletedContent is_deleted 0, back within ~30 s; never auto-deleted
+// again) and banVisitor / unbanVisitor (a logged-out visitor who posted a Share-A-Thought or Go-Live!: their browser + connection).
+const ADMIN_ACTIONS = ['archive', 'delete', 'removeContent', 'ban', 'unban', 'reopen',
+    'banChats', 'unbanChats', 'banWorldFeed', 'unbanWorldFeed', 'permaban', 'unpermaban', 'restoreContent', 'banVisitor', 'unbanVisitor'];
+const SWITCH_ACTIONS = {
+    banChats: ['is_banned_from_chats', true], unbanChats: ['is_banned_from_chats', false],
+    banWorldFeed: ['is_banned_from_worldfeed', true], unbanWorldFeed: ['is_banned_from_worldfeed', false],
+    permaban: ['is_permabanned', true], unpermaban: ['is_permabanned', false],
+};
 router.post('/admin/reports/:id/action', authenticate, async (req, res) => {
     try {
         if (!(await requireTopAdmin(req, res)))
@@ -536,6 +566,18 @@ router.post('/admin/reports/:id/action', authenticate, async (req, res) => {
             forgetBan(target);
             status = 'archived';
         }
+        if (SWITCH_ACTIONS[action]) {
+            if (!target)
+                return fail(res, 400, 'This report has no account (it was a guest).');
+            if (await isTopAdmin(target))
+                return fail(res, 400, 'An admin account cannot be banned.');
+            const [column, on] = SWITCH_ACTIONS[action];
+            if (!(await setAccountSwitch(target, column, on)))
+                return fail(res, 400, 'That account cannot be changed.');
+            note = `${action} done`;
+            if (on)
+                status = 'archived';
+        }
         if (action === 'removeContent') {
             let evidence = {};
             try {
@@ -544,18 +586,63 @@ router.post('/admin/reports/:id/action', authenticate, async (req, res) => {
             catch {
                 evidence = {};
             }
-            const removedId = asUserId(evidence.messageId ?? evidence.postId ?? evidence.commentId);
+            // 13.055: radio episodes and talks too (deleted with their file); a World Feed post goes with its replies and votes.
+            const radioLike = ['episode', 'talk', 'golive', 'tv'].includes(String(report.context)); // 13.059: + Go-Live!, unionTV#15
+            const removedId = asUserId(radioLike ? evidence.episodeId : evidence.messageId ?? evidence.postId ?? evidence.commentId);
+            // 13.056 (Salem MM): every removal here is kept in DeletedContent (is_deleted 1; set 0 to bring it back).
+            const soft = { reason: `removed by an admin from report #${id}`, deletedBy: adminId };
             if (report.context === 'chat' && removedId)
-                await db.deleteFrom('messages').where('id', '=', removedId).execute();
-            else if (report.context === 'worldfeed' && removedId) {
-                await db.deleteFrom('SocialMediaPostComments').where('post_id', '=', removedId).execute();
-                await db.deleteFrom('SocialMediaPosts').where('id', '=', removedId).execute();
-            }
+                await softDelete('chat', removedId, soft);
+            else if (report.context === 'worldfeed' && removedId)
+                await removeWorldFeedPost(removedId, soft);
             else if (report.context === 'comment' && asUserId(evidence.commentId))
-                await db.deleteFrom('SocialMediaPostComments').where('id', '=', asUserId(evidence.commentId)).execute();
+                await softDelete('comment', asUserId(evidence.commentId), soft);
+            else if (radioLike && removedId) {
+                const deleted = await deleteEpisodeById(removedId, soft);
+                if (deleted)
+                    noteRadio('admin_delete', true, { episodeId: deleted.id, broadcastId: deleted.broadcast_id, userId: deleted.user_id, note: `"${deleted.name}" deleted from report #${id}` });
+            }
+            else if (report.context === 'meme' && asUserId(evidence.postId))
+                await softDelete('meme', asUserId(evidence.postId), soft); // 13.059
             else
-                return fail(res, 400, 'Only a chat message, World Feed post or comment can be removed. (The report keeps its copy.)');
+                return fail(res, 400, 'Only a chat message, World Feed post or comment, a MemeBox post, or a UnionRadio/unionTV item can be removed. (The report keeps its copy.)');
             note = 'removed';
+        }
+        if (action === 'restoreContent') {
+            let evidence = {};
+            try {
+                evidence = JSON.parse(report.evidence || '{}');
+            }
+            catch {
+                evidence = {};
+            }
+            const radioLike = ['episode', 'talk', 'golive', 'tv'].includes(String(report.context));
+            const kind = radioLike ? 'episode' : report.context === 'meme' ? 'meme' : report.context === 'comment' ? 'comment' : report.context;
+            const itemId = asUserId(radioLike ? evidence.episodeId : report.context === 'comment' ? evidence.commentId : evidence.messageId ?? evidence.postId);
+            if (!itemId)
+                return fail(res, 400, 'This report does not say which item it was.');
+            const result = await db.updateTable('DeletedContent').set({ is_deleted: 0 }).where('kind', '=', String(kind)).where('item_id', '=', itemId)
+                .where('is_deleted', '=', 1).executeTakeFirst();
+            if (!Number(result.numUpdatedRows))
+                return fail(res, 404, 'Nothing removed to bring back (it is still there, or was never removed).');
+            note = 'it comes back within about 30 seconds';
+            status = 'archived';
+        }
+        if (action === 'banVisitor' || action === 'unbanVisitor') {
+            let evidence = {};
+            try {
+                evidence = JSON.parse(report.evidence || '{}');
+            }
+            catch {
+                evidence = {};
+            }
+            const posterId = asUserId(evidence.anonPosterId);
+            if (!posterId)
+                return fail(res, 400, 'This report is not about a logged-out visitor.');
+            await db.updateTable('AnonymousPosters').set({ is_banned: action === 'banVisitor' ? 1 : 0 }).where('id', '=', posterId).execute();
+            note = action === 'banVisitor' ? 'that visitor (browser + connection) can no longer post' : 'visitor ban lifted';
+            if (action === 'banVisitor')
+                status = 'banned';
         }
         if (status)
             await db.updateTable('reports').set({ status, handled_by: adminId, handled_at: new Date().toISOString() }).where('id', '=', id).execute();

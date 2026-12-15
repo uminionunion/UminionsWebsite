@@ -10,7 +10,8 @@ import sharp from 'sharp';
 
 const router = Router();
 class PhotoLimitError extends Error {}
-const maxSize = 25 * 1024 ** 3;
+// ~~const maxSize = 25 * 1024 ** 3;~~ (out of date, 13.059 Salem EE: pictures up to 15 MB)
+const maxSize = 15 * 1024 ** 2;
 const directory = path.join(photoDataDirectory, 'uploads', 'user-photos');
 const parseUpload = createMediaUpload({
   maxFiles: 100, maxSize, extensions: new Set(['.jpg', '.jpeg', '.png']), fields: ['purpose', 'caption'],
@@ -67,7 +68,7 @@ router.post('/api/user-photos', requireAuth, parseUpload, async (req, res) => {
     }
     const count = () => (photosSqlite.prepare('SELECT count(*) AS total FROM photos WHERE user_id = ?').get(userId) as { total: number }).total;
     if (count() + files.length > 100) return res.status(409).json({ error: 'Each user can keep at most 100 photos' });
-    if (files.some(file => file.size > maxSize)) return res.status(413).json({ error: 'Each photo must be 25GB or smaller' });
+    if (files.some(file => file.size > maxSize)) return res.status(413).json({ error: 'Each photo must be 15 MB or smaller' });
     await fs.mkdir(directory, { recursive: true });
     const entries: { url: string; filename: string }[] = [];
     for (const file of files) {

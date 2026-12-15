@@ -26,6 +26,9 @@ function TheMemeBoxImplementation001Inner({ postSource = "all", embedded = false
   // Final lag batch (2026-12-12): until the first batch arrives, a loading skeleton shows instead of "No posts available".
   const [feedLoaded, setFeedLoaded] = useState(false);
   const [currentPostIndex, setCurrentPostIndex] = useState(0);
+  // 13.059 (Salem B.2.5): a post with 5+ more 👎 than 👍 is hidden until the viewer clicks "Show anyway" (10 = automatic report, 30 = removed).
+  const [shownAnyway, setShownAnyway] = useState([]);
+  const memeHidden = post => !!post && ((post.downvotes || 0) - (post.upvotes || 0)) >= 5 && !shownAnyway.includes(post.id);
   const [currentPage, setCurrentPage] = useState(1);
   const [uploadedImages, setUploadedImages] = useState([]);
   const uploadPreviewsRef = useRef([]);
@@ -1748,7 +1751,13 @@ const renderNavbar = () => {
       <div className="meme-post-viewer" style={styles.postViewerContainer} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
         {/* ✅ NEW: Stacked images */}
         <div className="meme-images-stack" style={styles.imagesStack}>
-          {displayPost.images.map((image, idx) => (
+          {memeHidden(displayPost) ? (
+            <div data-meme-hidden style={{ padding: 16, border: '1px dashed #a16207', borderRadius: 8, color: '#fde68a', textAlign: 'center' }}>
+              Hidden by viewers ({(displayPost.downvotes || 0) - (displayPost.upvotes || 0)} more 👎 than 👍).
+              <br />
+              <button type="button" onClick={() => setShownAnyway(list => [...list, displayPost.id])} style={{ marginTop: 8, background: 'transparent', color: '#fff', border: '1px solid #a16207', borderRadius: 6, padding: '4px 10px' }}>Show anyway</button>
+            </div>
+          ) : displayPost.images.map((image, idx) => (
   // Key on the post+media identity (not just array index) so React remounts the <video> element on rotation
   // instead of reusing the old DOM node with a stale <source>, which would otherwise leave the previous clip frozen.
   <div key={`${displayPost.id}-${idx}`} style={styles.mediaItem} onClick={() => openZoomModal(idx)}>

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- 13.056: My Broadcasts (a green studio microphone, like the top-left UnionRadio 🎙 but green). Replace with your own art: same file name. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#B6FF7A"/><stop offset="0.45" stop-color="#4BDA22"/><stop offset="1" stop-color="#1A8C0C"/>
+    </linearGradient>
+    <linearGradient id="h" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.7"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="s" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="1.6" stdDeviation="1.3" flood-color="#063B03" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+  <g filter="url(#s)">
+    <g transform="rotate(-35 32 26)">
+      <rect x="21" y="4" width="22" height="34" rx="11" fill="url(#g)" stroke="#0F5E09" stroke-width="2.2"/>
+      <path d="M21 16 H43 M21 22 H43 M21 28 H43" stroke="#0F5E09" stroke-width="1.6" opacity="0.75"/>
+      <path d="M32 6 V36" stroke="#0F5E09" stroke-width="1.4" opacity="0.5"/>
+      <rect x="22" y="5" width="9" height="30" rx="4.5" fill="url(#h)"/>
+      <rect x="28" y="38" width="8" height="7" rx="2" fill="url(#g)" stroke="#0F5E09" stroke-width="2"/>
+    </g>
+    <path d="M37 41 L44 55" stroke="#0F5E09" stroke-width="5" stroke-linecap="round"/>
+    <path d="M37 41 L44 55" stroke="#4BDA22" stroke-width="2.4" stroke-linecap="round"/>
+    <rect x="30" y="53" width="28" height="6" rx="3" fill="url(#g)" stroke="#0F5E09" stroke-width="2"/>
+  </g>
+</svg>

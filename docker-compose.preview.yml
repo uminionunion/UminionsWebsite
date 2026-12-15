@@ -53,6 +53,9 @@ services:
       NODE_ENV: production
       PORT: 4001
       DATA_DIRECTORY: /app/data
+      LOGS_DIRECTORY: /app/logs # 13.059: logs.sqlite in its own volume (preview_uhub_logs)
+      UMINION_ENVIRONMENT: preview # 13.059 (Quest 40): marks the data volume; production data would be refused
+      UMINION_ALLOWED_ORIGINS: "http://localhost:4002,http://127.0.0.1:4002" # 13.059 (Quest 35)
       JWT_SECRET: local-preview-only-not-for-production
       # Quest 39: preview-only lag tracker (never set in docker-compose.yml).
       UMINION_LAGTRACE: "1"
@@ -65,6 +68,7 @@ services:
       UMINION_SITE_COPY: "preview"
     volumes:
       - preview_uhub_data:/app/data
+      - preview_uhub_logs:/app/logs
       # Lag log lands on the developer's PC: local-preview/lag-trace-logs/lag-trace.jsonl
       - ./local-preview/lag-trace-logs:/app/lag-trace
     healthcheck:
@@ -77,6 +81,7 @@ services:
     build: ./pantry-api
     environment:
       NODE_ENV: production
+      UMINION_ENVIRONMENT: preview # 13.059 (Quest 40)
       PORT: 4000
       DATA_DIRECTORY: /app/data
     volumes:
@@ -91,4 +96,5 @@ volumes:
   preview_db:
   preview_wordpress_files:
   preview_uhub_data:
+  preview_uhub_logs:
   preview_pantry_data:

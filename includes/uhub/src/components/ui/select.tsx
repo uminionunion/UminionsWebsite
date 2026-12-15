@@ -8,6 +8,7 @@ import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 
 // Import the 'cn' utility function for merging class names.
 import { cn } from '@/lib/utils';
+import { uhubPortalRoot } from '@/lib/uhub-portal'; // README 13.055: keep the uHub's styles (see lib/uhub-portal.ts)
 
 // The main Select container component from Radix.
 const Select = SelectPrimitive.Root;
@@ -81,7 +82,7 @@ const SelectContent = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
 >(({ className, children, position = 'popper', ...props }, ref) => (
-  <SelectPrimitive.Portal>
+  <SelectPrimitive.Portal container={typeof document === 'undefined' ? undefined : uhubPortalRoot()}>
     <SelectPrimitive.Content
       ref={ref}
       className={cn(

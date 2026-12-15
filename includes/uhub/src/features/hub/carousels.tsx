@@ -17,6 +17,7 @@ import { parseCaptionStyle, type CaptionStyle, type ManagedCarouselItem, type Ma
 import { pictureAsset } from '../../lib/picture-assets';
 import { useAuth } from '../../hooks/useAuth';
 import { useQueuedImageSlot } from '../../lib/carousel-rotation-queue';
+import { union24thWords, useSiteSettings } from '../../lib/site-settings';
 
 export const captionStyleToCss = (style: CaptionStyle): React.CSSProperties => ({
   color: style.color || undefined,
@@ -25,10 +26,18 @@ export const captionStyleToCss = (style: CaptionStyle): React.CSSProperties => (
   fontSize: style.size ? ('' + style.size + 'px') : undefined,
 });
 
+// 13.056 (Salem JJ): "Next Union Event" entries always show the NEXT 24th (from 12:01 am on the 25th, next month's), with the
+// words and background picture user id 1 sets in the Admin Hub → Site settings → Monthly24thBackground. They used to keep the
+// date init-data.cjs wrote once (October 24, 2026), so the card was frozen. ~~fixed date in the saved title~~ (out of date)
+const UNION_EVENT_TITLE = /^next union event/i;
 export const RotatingUnionEventCard = () => {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const { items } = useManagedCarouselItems('left-top');
+  const { items: savedItems } = useManagedCarouselItems('left-top');
+  const settings = useSiteSettings();
+  const items = useMemo(() => savedItems.map(item => (UNION_EVENT_TITLE.test(item.title || '')
+    ? { ...item, title: union24thWords(settings.monthly24thWords), image_url: settings.monthly24thBackground || item.image_url }
+    : item)), [savedItems, settings.monthly24thWords, settings.monthly24thBackground]);
   const imageVisible = useQueuedImageSlot({ carouselId: 'left-top', urls: items.map(item => item.image_url), index, setIndex, paused });
   useEffect(() => setIndex(0), [items]);
   const activeItem = items[index] || items[0];
@@ -135,13 +144,15 @@ export const FooterPosterCarousel = () => <ManagedProductCarousel slot="right" /
 export const defaultCoverImageUrl = '/defaultUminionUassets/defaultUminionUbanneriArt06,505.19.jpg';
 
 // Saved images feed one cover placeholder; the shared queue replaces its image.
-export const CoverImageRotator = ({ userCoverUrl, opacity, fallbackToDefault = false, onButtonClick, appendedItems }: { userCoverUrl: string | null; opacity: number; fallbackToDefault?: boolean; onButtonClick: (number: number) => void; appendedItems?: ManagedCarouselItem[] }) => {
-  return <ManagedCoverImageSlot userCoverUrl={userCoverUrl} opacity={opacity} fallbackToDefault={fallbackToDefault} onButtonClick={onButtonClick} appendedItems={appendedItems} />;
+// 13.056 (Salem F): `frozen` = Advertise-upTop is off: the cover stays on its first (default / your own) picture, no rotation.
+export const CoverImageRotator = ({ userCoverUrl, opacity, fallbackToDefault = false, onButtonClick, appendedItems, frozen = false }: { userCoverUrl: string | null; opacity: number; fallbackToDefault?: boolean; onButtonClick: (number: number) => void; appendedItems?: ManagedCarouselItem[]; frozen?: boolean }) => {
+  return <ManagedCoverImageSlot userCoverUrl={userCoverUrl} opacity={opacity} fallbackToDefault={fallbackToDefault} onButtonClick={onButtonClick} appendedItems={frozen ? undefined : appendedItems} frozen={frozen} />;
 };
 
 // On mobile the hidden bottom banner's images are appended, so the cover plays top entries then bottom entries in order.
-const ManagedCoverImageSlot = ({ userCoverUrl, opacity, fallbackToDefault, onButtonClick, appendedItems }: { userCoverUrl: string | null; opacity: number; fallbackToDefault: boolean; onButtonClick: (number: number) => void; appendedItems?: ManagedCarouselItem[] }) => {
-  const { items } = useManagedCarouselItems('cover');
+const ManagedCoverImageSlot = ({ userCoverUrl, opacity, fallbackToDefault, onButtonClick, appendedItems, frozen }: { userCoverUrl: string | null; opacity: number; fallbackToDefault: boolean; onButtonClick: (number: number) => void; appendedItems?: ManagedCarouselItem[]; frozen: boolean }) => {
+  const { items: savedItems } = useManagedCarouselItems('cover');
+  const items = useMemo(() => (frozen ? savedItems.slice(0, 1) : savedItems), [savedItems, frozen]);
   const slides = useMemo<ManagedCarouselItem[]>(() => {
     const saved = items.filter(item => item.image_url).map(item => item.image_url.split('?')[0] === defaultCoverImageUrl.split('?')[0] && userCoverUrl
       ? { ...item, image_url: userCoverUrl } : item);
@@ -165,7 +176,10 @@ const ManagedCoverImageSlot = ({ userCoverUrl, opacity, fallbackToDefault, onBut
     queuePriority={IMAGE_LOAD_PRIORITY.critical}
     retainInCache
   />;
-  return buttonNumber ? <button type="button" className="uhub-banner-action absolute inset-0 h-full w-full" aria-label={`Open button ${buttonNumber}`} onClick={() => onButtonClick(buttonNumber)}>{image}</button> : image;
+  if (buttonNumber) return <button type="button" className="uhub-banner-action absolute inset-0 h-full w-full" aria-label={`Open button ${buttonNumber}`} onClick={() => onButtonClick(buttonNumber)}>{image}</button>;
+  // 13.058 (Salem E): a phone banner user id 1 gave a link (https only, checked by the server) opens it in a new tab.
+  if (slide.website && /^https:\/\//i.test(slide.website)) return <a href={slide.website} target="_blank" rel="noopener noreferrer" className="uhub-banner-action absolute inset-0 h-full w-full" aria-label="Open the banner's link">{image}</a>;
+  return image;
 };
 
 // The anchor placeholder starts with the default image and is replaced by the shared queue.

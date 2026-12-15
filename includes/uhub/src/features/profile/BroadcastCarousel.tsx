@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Button } from '../../components/ui/button';
 import QueuedImage from '../../components/QueuedImage';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useRadioVideoShowing } from '../../lib/radio-engine';
+import { RadioVideoStage, useMutedVideoTakeover } from '../unionradio/radio-video';
 
 interface BroadcastItem {
   id: number;
@@ -18,6 +20,8 @@ interface BroadcastCarouselProps {
   backgroundClassName?: string;
   isAdmin?: boolean;
   onReorderLeft?: (itemId: number) => Promise<void>;
+  /** 13.059 (Salem B.2.1): phones: while a Go-Live! / unionTV#15 video airs it plays here, in place of the pictures */
+  videoTakeover?: boolean;
   onReorderRight?: (itemId: number) => Promise<void>;
   onImageZoom?: (imageUrl: string, title: string, items: BroadcastItem[], currentIndex: number) => void;
 }
@@ -31,7 +35,10 @@ export const BroadcastCarousel: React.FC<BroadcastCarouselProps> = ({
   onReorderLeft,
   onReorderRight,
   onImageZoom,
+  videoTakeover = false,
 }) => {
+  const videoShowing = useRadioVideoShowing(); // 13.059
+  useMutedVideoTakeover(videoTakeover); // 13.059: an airing video starts here, muted
   const [currentPage, setCurrentPage] = useState(0);
   const [isReordering, setIsReordering] = useState(false);
   const itemsPerPage = Math.max(1, Math.floor(visibleItemCount));
@@ -59,6 +66,7 @@ export const BroadcastCarousel: React.FC<BroadcastCarouselProps> = ({
     }
   };
 
+  if (videoTakeover && videoShowing) return <RadioVideoStage className="h-48 w-full" />;
   if (items.length === 0) {
     return (
       <div className={`flex w-full items-center justify-center rounded-lg h-48 ${backgroundClassName}`}>

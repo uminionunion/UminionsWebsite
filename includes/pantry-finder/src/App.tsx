@@ -18,6 +18,7 @@ function App() {
     try {
       const response = await fetch(pantryApiUrl('/api/pantries'), {
         method: 'POST',
+        credentials: 'include', // 13.059 (Quest 37): adding a pantry needs an account
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(pantryData),
       });

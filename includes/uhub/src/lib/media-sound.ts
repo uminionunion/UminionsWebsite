@@ -32,6 +32,19 @@ function usePreference(preference: MutePreference) {
   return { muted, setMuted };
 }
 
+/** README 13.053: UnionRadio's Listen button turns site sound on (the person asked for sound); also used by the radio engine. */
+export function setSiteMuted(value: boolean) {
+  if (siteSound.muted === value) return;
+  siteSound.muted = value;
+  siteSound.listeners.forEach(listener => listener());
+  document.querySelectorAll<HTMLMediaElement>('[data-union-radio-player]').forEach(player => { player.muted = value; });
+}
+export const isSiteMuted = () => siteSound.muted;
+export function onSiteMuteChange(listener: () => void) {
+  siteSound.listeners.add(listener);
+  return () => { siteSound.listeners.delete(listener); };
+}
+
 export function useSiteWideMute() {
   const { muted, setMuted } = usePreference(siteSound);
   const toggle = () => {

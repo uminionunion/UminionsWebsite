@@ -44,3 +44,21 @@ export function asUserId(value: unknown): number | null {
   const n = typeof value === 'number' ? value : typeof value === 'string' && /^\d{1,10}$/.test(value) ? Number(value) : NaN;
   return Number.isInteger(n) && n > 0 ? n : null;
 }
+
+// README 13.055 (Salem, question K): when something reaches 10 more 👎 than 👍 (community-votes.ts), the admins get an
+// automatic report (once per message/post/episode). The `reports` table needs a reporter, so these are filed under the
+// site's own account (user 1) and marked `auto: true` in the evidence; the Reports list shows them as "Automatic".
+export async function autoReport(context: 'chat' | 'worldfeed' | 'episode' | 'talk' | 'meme' | 'golive' | 'tv', reportedId: number | null, // 13.059: + meme, golive, tv
+  evidence: Record<string, unknown>, upvotes: number, downvotes: number) {
+  try {
+    const site = await db.selectFrom('users').select('id').where('id', '=', 1).executeTakeFirst();
+    if (!site) return;
+    await db.insertInto('reports').values({
+      reporter_id: 1, reported_id: reportedId && reportedId !== 1 ? reportedId : null,
+      reason: `Automatic: ${downvotes} 👎 and ${upvotes} 👍 (total ${downvotes - upvotes} 👎). Hidden for everyone; deleted at 30.`,
+      images: null, context, evidence: JSON.stringify({ ...evidence, auto: true, upvotes, downvotes }), status: 'open', handled_by: null, handled_at: null,
+    }).execute();
+  } catch (error) {
+    console.error('[COMMUNITY] automatic report failed:', error);
+  }
+}

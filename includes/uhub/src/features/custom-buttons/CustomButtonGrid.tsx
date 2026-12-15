@@ -4,7 +4,10 @@
 //    which is the hub's activateCustomButton -> ./custom-button-actions.ts.
 //  - useCustomButtonPager + CustomButtonPagesPanel: the scroll box. Quest 46 (2026-12-12): while scrolling, only the 16-button
 //    grid redraws (a tiny store, CustomButtonGridHost); the hub learns the page 200 ms after scrolling stops.
+import { useSiteSettings } from '../../lib/site-settings';
 import React, { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { Mail } from 'lucide-react'; // 13.058 (Salem N): the gear turns into a mail icon while there is unread umiMail
+import { useUmiMailUnread } from '../../lib/umimail';
 import { Users, Code, Settings, Heart, TreePalm, Skull, ShipWheel, Ship, Star, BookOpen, KeyRound, Wrench, Projector, Image as ImageIcon, SkipForward, SkipBack } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { CUSTOM_BUTTON_PAGE_COUNT, customButtonSlots, isNextPageButton, isPreviousPageButton, type CustomButtonSlot } from './custom-button-pages';
@@ -59,7 +62,64 @@ export function useCustomButtonPager({ page, setPage, isMobile, mobileSection }:
   return { scrollRef, store, renderRef, pageHeight, onScroll, isMobile };
 }
 
-export const CustomButtonPagesPanel = ({ pager }: { pager: ReturnType<typeof useCustomButtonPager> }) => (
+// README 13.055 (Salem, question I, a TRIAL): the "book" look. The scrollbar sits in the MIDDLE of the four columns (two
+// columns of buttons on each side, like the pages of a book) instead of on the right; it still scrolls all four columns.
+// How: the real scroll box hides its own scrollbar, and a thin scroll box in the middle gap shows one; the two follow each other.
+// Desktop only (phones scroll with a finger).
+// 13.056 (Salem BB): ~~TO GO BACK to the scrollbar on the right: set BOOK_SCROLLBAR to false~~ (out of date): it is the Admin Hub
+// → Site settings → ToggleScrollBar switch now (bookScrollbar; on = the middle, off = on the right, the original layout).
+// BOOK_SCROLLBAR is only the default until the settings arrive.
+export const BOOK_SCROLLBAR = true;
+
+const BookScrollbarPanel = ({ pager }: { pager: ReturnType<typeof useCustomButtonPager> }) => {
+  const mirrorRef = useRef<HTMLDivElement>(null);
+  const contentHeight = pager.pageHeight * CUSTOM_BUTTON_PAGE_COUNT;
+  // Each box copies the other's position only when they differ, so the copy-back stops by itself. (~~A "who is following"
+  // flag~~, out of date: it got stuck when a copy did not move the other box, and then the middle scrollbar did nothing.)
+  // Page snapping is done here, after scrolling stops (~~the browser's `scroll-snap-type: y mandatory`~~, out of date for the book
+  // look: the only snap point is the sticky grid, so the browser kept pulling the box back to page 1 and nothing scrolled).
+  const settleRef = useRef<number | null>(null);
+  const settleSoon = () => {
+    if (settleRef.current) window.clearTimeout(settleRef.current);
+    settleRef.current = window.setTimeout(() => {
+      settleRef.current = null;
+      const main = pager.scrollRef.current;
+      if (!main) return;
+      const target = Math.round(main.scrollTop / pager.pageHeight) * pager.pageHeight;
+      if (Math.abs(main.scrollTop - target) > 1) main.scrollTo({ top: target, behavior: 'smooth' });
+    }, 160);
+  };
+  useEffect(() => () => { if (settleRef.current) window.clearTimeout(settleRef.current); }, []);
+  const onMainScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    pager.onScroll(event);
+    if (mirrorRef.current && Math.abs(mirrorRef.current.scrollTop - event.currentTarget.scrollTop) > 1) mirrorRef.current.scrollTop = event.currentTarget.scrollTop;
+    settleSoon();
+  };
+  const onMirrorScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const main = pager.scrollRef.current;
+    if (main && Math.abs(main.scrollTop - event.currentTarget.scrollTop) > 1) main.scrollTop = event.currentTarget.scrollTop;
+    settleSoon();
+  };
+  return <div className="uhub-book-panel relative w-fit" data-book-scrollbar>
+    <div
+      ref={pager.scrollRef}
+      onScroll={onMainScroll}
+      className="uhub-hide-scrollbar w-fit overflow-y-auto overflow-x-hidden"
+      style={{ maxHeight: `${pager.pageHeight}px`, scrollSnapType: 'none', scrollbarWidth: 'none' }}
+      aria-label="Custom button pages"
+    >
+      <div style={{ height: `${contentHeight}px`, position: 'relative' }}>
+        <CustomButtonGridHost store={pager.store} renderRef={pager.renderRef} />
+      </div>
+    </div>
+    <div ref={mirrorRef} onScroll={onMirrorScroll} className="uhub-book-scrollbar" aria-hidden="true" tabIndex={-1}
+      style={{ height: `${pager.pageHeight}px`, scrollbarColor: '#6b7280 transparent' }}>
+      <div style={{ height: `${contentHeight}px`, width: 1 }} />
+    </div>
+  </div>;
+};
+
+export const CustomButtonPagesPanel = ({ pager }: { pager: ReturnType<typeof useCustomButtonPager> }) => (useSiteSettings().bookScrollbar && !pager.isMobile ? <BookScrollbarPanel pager={pager} /> :
   <div
     ref={pager.scrollRef}
     onScroll={pager.onScroll}
@@ -112,6 +172,7 @@ function buttonTitle(page: number, slot: number | string) {
   if (isPreviousPageButton(slot)) return 'Previous button page';
   if (isNextPageButton(slot)) return 'Next button page';
   if (page === 1 && slot === 8) return 'Toggle transparency';
+  if (page === 1 && slot === 15) return 'Go-Live! / unionTV#15 (click again to switch)';
   return `Custom ${slot}`;
 }
 
@@ -120,7 +181,8 @@ function buttonFace(page: number, slot: number | string, p: CustomButtonGridProp
   if (slot === 18) return p.isButton18Active ? '𓆗' : '𓆙';
   if (page === 1) {
     switch (slot) {
-      case 3: return <Heart fill={icons.heart ? 'currentColor' : 'none'} />;
+      // 13.058 (Salem L): red background always; unclicked = black heart outline, clicked = white filled heart (as before).
+      case 3: return <Heart fill={icons.heart ? 'currentColor' : 'none'} color={icons.heart ? 'currentColor' : '#000000'} strokeWidth={icons.heart ? 2 : 2.5} />;
       case 4: return icons.palm ? <Skull /> : <TreePalm />;
       case 5: return icons.lion ? '𓃮' : '𓃭';
       case 6: return <ShipWheel />;
@@ -132,7 +194,8 @@ function buttonFace(page: number, slot: number | string, p: CustomButtonGridProp
       case 12: return '🦣';
       case 13: return <KeyRound />;
       case 14: return <Wrench />;
-      case 15: return icons.movie ? <ImageIcon /> : <Projector />;
+      // ~~case 15: return icons.movie ? <ImageIcon /> : <Projector />;~~ (out of date, 13.059: always the white projector on copper)
+      case 15: return <Projector color="#ffffff" />;
     }
   }
   if (isPreviousPageButton(slot)) return <SkipBack />;
@@ -152,9 +215,10 @@ function isSwitchedOff(page: number, slot: number | string, p: CustomButtonGridP
 
 export const CustomButtonGrid = (p: CustomButtonGridProps) => {
   const { page, user, areFeatureIconsActive: icons } = p;
+  const unreadMail = useUmiMailUnread(user?.id); // 13.058 (Salem N)
   const slots: CustomButtonSlot[] = customButtonSlots(page);
   return (
-    <div className="grid grid-cols-4 gap-1 w-fit" style={{ position: 'sticky', top: 0, scrollSnapAlign: 'start' }}>
+    <div className="uhub-custom-button-grid grid grid-cols-4 gap-1 w-fit" style={{ position: 'sticky', top: 0, scrollSnapAlign: 'start' }}>
       {page === 1 && <>
         <Button variant="outline" size="sm" className={buttonClass} style={plainStyle} onClick={() => p.onTopLeft('friends')} title="Friends" disabled={!user}>
           {p.hasFriendRequests && <div className="absolute top-0 right-0 w-2 h-2 bg-orange-500 rounded-full" />}
@@ -172,21 +236,22 @@ export const CustomButtonGrid = (p: CustomButtonGridProps) => {
         slot === null ? (
           <span key={`empty-custom-button-${page}`} className="h-8 w-12" />
         ) : page === 1 && slot === 7 ? (
-          <Button key="settings" variant="outline" size="sm" className={buttonClass} style={plainStyle} onClick={() => p.onTopLeft('settings')} title="Settings" aria-label="Settings" disabled={!user}>
-            <Settings className="h-5 w-5" />
+          <Button key="settings" variant="outline" size="sm" className={`${buttonClass} relative`} style={plainStyle} onClick={() => p.onTopLeft('settings')} title={unreadMail ? `Settings · ${unreadMail} new umiMail` : 'Settings'} aria-label={unreadMail ? `Settings, ${unreadMail} new umiMail` : 'Settings'} disabled={!user} data-settings-gear={unreadMail ? 'mail' : 'gear'}>
+            {unreadMail ? <><Mail className="h-5 w-5" color="#ffffff" fill="none" strokeWidth={2.2} /><span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full border border-black bg-red-600" aria-hidden data-umimail-dot /></> : <Settings className="h-5 w-5" />}
           </Button>
         ) : (
           <Button
             key={slot}
             variant="outline"
             size="sm"
-            className={`flex flex-col items-center justify-center h-8 w-12 gap-0 text-xs text-white border-gray-700 hover:bg-gray-700 hover:text-white ${page === 1 && [6, 15].includes(slot as number) ? 'opacity-50 cursor-not-allowed' : ''} ${page === 1 && slot === 4 && user?.id !== 1 ? 'opacity-50 cursor-not-allowed' : ''} ${typeof slot === 'number' && slot >= 10001 && slot <= 10012 ? 'text-[0.65rem] text-gray-500 opacity-50 cursor-not-allowed hover:bg-transparent' : ''}`}
+            className={`flex flex-col items-center justify-center h-8 w-12 gap-0 text-xs text-white border-gray-700 hover:bg-gray-700 hover:text-white ${page === 1 && slot === 6 ? 'opacity-50 cursor-not-allowed' : ''} ${page === 1 && slot === 15 ? 'uhub-projector-button' : ''} ${page === 1 && slot === 4 && user?.id !== 1 ? 'opacity-50 cursor-not-allowed' : ''} ${typeof slot === 'number' && slot >= 10001 && slot <= 10012 ? 'text-[0.65rem] text-gray-500 opacity-50 cursor-not-allowed hover:bg-transparent' : ''}`}
             style={{
               color: '#ffffff',
               backgroundColor: slot === 18 && p.isButton18Active ? '#22c55e'
-                : page === 1 && slot === 3 && icons.heart ? '#dc2626'
+                : page === 1 && slot === 3 ? '#dc2626' /* 13.058 (Salem L): ~~&& icons.heart~~ red when not clicked too */
                 : page === 1 && slot === 4 && icons.palm ? '#facc15'
                 : page === 1 && slot === 5 ? '#2563eb'
+                : page === 1 && slot === 15 ? '#b87333' /* 13.059 (Salem B.2.6): copper; the gradient is .uhub-projector-button in index.css */
                 : 'transparent',
               borderColor: slot === 18 ? (p.isButton18Active ? '#22c55e' : '#374151') : undefined,
               boxShadow: slot === 18 && p.isButton18Active ? '0 0 0 2px rgba(34, 197, 94, 0.45)' : 'none',

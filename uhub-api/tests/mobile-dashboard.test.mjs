@@ -80,7 +80,7 @@ test('circled custom buttons use shared SVG icons rather than platform emoji', (
   for (const [number, inactive, active] of [
     [3, 'Heart', 'Heart'], [4, 'TreePalm', 'Skull'], [6, 'ShipWheel', 'ShipWheel'],
     [7, 'ShipWheel', 'Ship'], [8, 'Star', 'Star'], [9, 'BookOpen', 'BookOpen'],
-    [13, 'KeyRound', 'KeyRound'], [14, 'Wrench', 'Wrench'], [15, 'Projector', 'ImageIcon'],
+    [13, 'KeyRound', 'KeyRound'], [14, 'Wrench', 'Wrench'], [15, 'Projector', 'Projector'], // 13.059 (Salem B.2.6): always the white projector on copper (~~'ImageIcon' when active~~)
     ['CustomButtonsPage001sNextPageButton', 'SkipForward', 'SkipForward'],
   ]) {
     assert.equal(render(number, false).type, inactive);
@@ -123,6 +123,7 @@ test('broadcast carousel shows the launch message only when it has no images', a
     useState: initial => [initial, () => {}],
     Button: 'button', QueuedImage: 'image', ChevronLeft: 'left', ChevronRight: 'right',
     window: { innerWidth: 400 },
+    useRadioVideoShowing: () => false, RadioVideoStage: 'video-stage', useMutedVideoTakeover: () => {}, // 13.059
   });
   const text = node => typeof node === 'string' ? node : (node?.props?.children ?? []).flat(Infinity).map(text).join('');
   for (const props of [{}, { items: [] }]) {
@@ -168,6 +169,7 @@ test('mobile footer orders Front Page, Stores, rotating Find a Pantry / Coming S
   const createElement = (type, props, ...children) => ({ type, props: { ...props, children } });
   const render = compile(`function navigation(mobileSection, setMobileSection, setCenterView, setBroadcastView, unreadChatrooms, showBottomAnvilFeature, activateBannerButton) { return (${nav.getText(tree)}); }; navigation`, {
     React: { createElement }, Megaphone: 'Megaphone', Anvil: 'Anvil', ShoppingCart: 'ShoppingCart', MoreHorizontal: 'MoreHorizontal',
+    isAdmin: false, isAdminHubOpen: false, setIsAdminHubOpen: () => {}, Shield: 'Shield', isTrafficOpen: false, setIsTrafficOpen: () => {}, Activity: 'Activity', // 13.056 (Salem J): members get no Admin button
   });
   let section = 'front';
   let center = 'settings';
@@ -196,6 +198,21 @@ test('mobile footer orders Front Page, Stores, rotating Find a Pantry / Coming S
   assert.equal(lion.props.children[1].props.children[0], 'Find a Pantry');
   lion.props.onClick();
   assert.deepEqual(banners, [5], 'The lion slot launches Find-a-Pantry like button 5');
+  // 13.056 (Salem J): top admins get a fifth button, Admin, right of More; it opens the Admin Hub.
+  let adminOpened = false;
+  let trafficOpened = false;
+  const adminNav = compile(`function navigation(mobileSection, setMobileSection, setCenterView, setBroadcastView, unreadChatrooms, showBottomAnvilFeature, activateBannerButton) { return (${nav.getText(tree)}); }; navigation`, {
+    React: { createElement }, Megaphone: 'Megaphone', Anvil: 'Anvil', ShoppingCart: 'ShoppingCart', MoreHorizontal: 'MoreHorizontal',
+    isAdmin: true, isAdminHubOpen: false, setIsAdminHubOpen: value => { adminOpened = value; }, Shield: 'Shield', isTrafficOpen: false, setIsTrafficOpen: value => { trafficOpened = value; }, Activity: 'Activity',
+  })('front', () => {}, () => {}, () => {}, new Set(), false, () => {}).props.children.flat().filter(node => node?.type === 'button');
+  // 13.058 (Salem CC): and a sixth, Traffic, right of Admin (opens the Traffic window itself). ~~5 buttons~~ (out of date)
+  assert.equal(adminNav.length, 6);
+  assert.equal(adminNav[4].props.children[1].props.children[0], 'Admin');
+  adminNav[4].props.onClick();
+  assert.equal(adminOpened, true);
+  assert.equal(adminNav[5].props.children[1].props.children[0], 'Traffic');
+  adminNav[5].props.onClick();
+  assert.equal(trafficOpened, true);
 });
 
 test('only the mobile front-page broadcast moves its shared navigation below the MemeBox', () => {
@@ -229,7 +246,7 @@ test('mobile header orders Profile, hub, radio, rotating UmiMatch / anvil and fe
     showTopAnvilFeature, activateBannerButton: value => actions.push(['banner', value]), Heart: 'icon',
     React: { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }) },
     Button: 'button', MessageSquare: 'icon', Anvil: 'icon', Radio: 'icon', Home: 'icon',
-    user: { id: 1 }, mobileSection: 'front', unreadChatrooms: new Set(),
+    user: { id: 1 }, mobileSection: 'front', unreadChatrooms: new Set(), isRadioOpen: false, // 13.056 (Salem I): gold UnionRadio button
     setMobileSection: value => actions.push(['section', value]),
     setCenterView: value => actions.push(['center', value]),
     setBroadcastView: value => actions.push(['broadcast', value]),
@@ -256,7 +273,8 @@ test('mobile header orders Profile, hub, radio, rotating UmiMatch / anvil and fe
 
 test('More stacks matching Friends, social toggle and Close rows while preserving actions and visitor gating', async () => {
   const nav = findNode(node => ts.isJsxElement(node) && node.openingElement.tagName.getText(tree) === 'div' && node.openingElement.getText(tree).includes('More options'));
-  const rows = nav.children.filter(node => ts.isJsxExpression(node) && node.expression && ts.isBinaryExpression(node.expression) && node.expression.left.getText(tree) === 'isMobile');
+  // 13.056: the social toggle shows only while Advertise-downBottom is on (Admin Hub → Site settings).
+  const rows = nav.children.filter(node => ts.isJsxExpression(node) && node.expression && ts.isBinaryExpression(node.expression) && ['isMobile', 'isMobile && siteSettings.advertiseDownBottom'].includes(node.expression.left.getText(tree)));
   const calls = [];
   const render = compile(`(user) => ([${rows.map(node => node.expression.right.getText(tree)).join(',')}])`, {
     React: { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }) },

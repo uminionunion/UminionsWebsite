@@ -1,12 +1,14 @@
 // README 13.044 (2026-12-13, Salem): the site-health pages behind the TrafficButton (page 1 is Traffic, TrafficModal.tsx).
 // Pages: Endpoints + uptime · Errors + logs · Speed · Clicks + time on page · Databases · Servers · Connections · Growth + capacity
 // · Members + sign-ups · Store + email (13.045: plus alerts, backups and per-container numbers on the existing pages)
-// · UmiMatch · MemeBox · Databases + ports (13.046).
+// · UmiMatch · MemeBox · Databases + ports (13.046) · UnionRadio (13.054: uploads, airings, problems, top uploaders, reports + delete by ID).
 // Data: uhub-api/server/monitor.ts (GET /api/monitor/<page>, top admin only) and WordPress /?rest_route=/uminion/v1/health.
 // Graph numbers come from the logs database's daily/monthly tables, which are kept after the raw logs are deleted (7 / 90 days),
 // so every chart can switch between "last 30 days" and "month by month". Loaded only when the admin leaves page 1.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/ui/button';
+// 13.055: the shared Reports list (all kinds), shown inside the UnionRadio page.
+const ReportsPanel = React.lazy(() => import('../friends/FriendReportsPanel'));
 
 // ---------- small helpers ----------
 type Hist = { daily: { day: string; key: string; n: number; total: number; max: number }[]; monthly: { month: string; key: string; n: number; total: number; max: number }[] };
@@ -904,6 +906,218 @@ const DbPortsPage = () => {
   </>;
 };
 
+
+// ================= Page 15: UnionRadio (13.054) =================
+type RadioPeriod = Period & Record<'episodes' | 'talks' | 'uploaders' | 'scheduled' | 'airedTables' | 'couldNotMeasure' | 'broadcastsMade' | 'favorites' | 'broadcastFavorites'
+  | 'follows' | 'reminders' | 'votes' | 'comments' | 'reports' | 'upload_episode' | 'upload_talk' | 'upload_refused' | 'upload_failed' | 'on_air' | 'not_aired' | 'aired'
+  | 'play_error' | 'reported' | 'admin_delete' | 'queuePeak', number> & { top: { user_id: number; username: string | null; talks: number; episodes: number; total: number; last_at: string }[] };
+type RadioEvent = { id: number; ts: number; kind: string; ok?: number; episode_id: number | null; broadcast_id: number | null; user_id: number | null; username: string | null; note: string | null };
+type RadioReport = { id: number; reporter: string | null; episode_id: number | null; broadcast_id: number | null; reason: string; status: string; created_at: string;
+  episode_name: string | null; broadcast_name: string | null; host: string | null; episode_exists: number };
+// 13.055 (Salem, question G): who heard each airing (radio_audience, counts only).
+type RadioAudience = { episode_id: number; name: string | null; host: string | null; kind: string; channel: number; started_at: number; ended_at: number; partial: number;
+  channel_at_start: number; listeners_at_start: number; listeners_total: number; listeners_peak: number; listeners_at_end: number;
+  site_at_start: number; site_at_end: number; site_total: number; site_peak: number; site_joined: number; site_left: number; site_whole: number };
+type RadioStats = { periods: RadioPeriod[]; now: Record<'onAir' | 'talksWaiting' | 'upcoming' | 'archive' | 'broadcasts' | 'legacy' | 'openReports' | 'showcases' | 'onSite' | 'listening', number>;
+  problems: RadioEvent[]; recent: RadioEvent[]; reports: RadioReport[]; audience: RadioAudience[]; daily: { day: string; episodes: number; talks: number }[]; keep: { rawDays: number; errorDays: number } };
+const RADIO_EVENT_NAMES: Record<string, string> = {
+  upload_episode: 'Episode uploaded', upload_talk: 'Talk uploaded', upload_refused: 'Upload turned away', upload_failed: 'Upload failed (server)',
+  on_air: 'On air at its time', not_aired: 'Could not air', aired: 'Finished; in the archive', play_error: 'A listener could not play it',
+  reported: 'Reported', admin_delete: 'Deleted by the admin', broadcast_renamed: 'Broadcast renamed (13.058)', broadcast_deleted: 'Broadcast deleted by its host (13.058)',
+};
+const sqliteTime = (value: string) => Date.parse(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`);
+const UnionRadioPage = () => {
+  const { data, error, reload } = useMonitor<RadioStats>('unionradio');
+  const [topPeriod, setTopPeriod] = useState(1);
+  const [deleteId, setDeleteId] = useState('');
+  const [busy, setBusy] = useState('');
+  const [note, setNote] = useState('');
+  if (!data) return <><Problem error={error} />{!error && <Loading />}</>;
+  const n = data.now;
+  const day = data.periods[0];
+  const week = data.periods[1];
+  const top = data.periods[topPeriod];
+  const failuresWeek = week.upload_failed + week.not_aired + week.play_error;
+  const removeEpisode = async (id: number | string) => {
+    const number = Number(id);
+    if (!Number.isInteger(number) || number <= 0) { setNote('Type an episode ID number.'); return; }
+    if (!window.confirm(`Delete episode #${number} for good (its file, votes, comments and favorites too)?`)) return;
+    setBusy(`delete-${number}`);
+    setNote('');
+    try {
+      const result = await getJson<{ name: string }>(`/api/monitor/unionradio/episodes/${number}/delete`, { method: 'POST' });
+      setNote(`Deleted episode #${number} ("${result.name}").`);
+      setDeleteId('');
+      await reload();
+    } catch (e) { setNote(e instanceof Error ? e.message : 'Could not delete.'); } finally { setBusy(''); }
+  };
+  // OUT OF DATE, COMMENTED OUT (README 13.055): "Mark handled" for the old UnionRadioReports list; reports are now handled in the
+  // shared Reports list below. To be DELETED before the push.
+  // const handled = async (id: number) => {
+  //   setBusy(`report-${id}`);
+  //   try { await getJson(`/api/monitor/unionradio/reports/${id}/handled`, { method: 'POST' }); await reload(); } finally { setBusy(''); }
+  // };
+  return <>
+    <Tiles>
+      <Tile label="On air now" value={num(n.onAir)} sub={`${num(n.talksWaiting)} talks waiting (up to 500) · ${num(n.upcoming)} shows scheduled`} />
+      <Tile label="On the site now" value={num(n.onSite ?? 0)} sub={`${num(n.listening ?? 0)} listening to UnionRadio`} />
+      <Tile label="Uploads, last 24 hours" value={num(day.episodes + day.talks)} sub={`${num(day.episodes)} episodes · ${num(day.talks)} talks · ${num(day.uploaders)} members`} />
+      <Tile label="Aired, last 7 days" value={num(week.aired)} sub={`${num(week.on_air)} went on air at their time`} />
+      <Tile label="Problems, last 7 days" value={<Status level={failuresWeek ? 'bad' : week.upload_refused ? 'warn' : 'ok'} text={num(failuresWeek)} />}
+        sub={`${num(week.upload_refused)} uploads turned away · ${num(n.openReports)} open reports`} />
+    </Tiles>
+    <Card title="Uploads">
+      <PeriodTable periods={data.periods} rows={[['Episodes uploaded', p => p.episodes], ['Talks uploaded', p => p.talks], ['Different members uploading', p => p.uploaders],
+        ['Broadcasts made', p => p.broadcastsMade], ['Uploads turned away (too long, no sound, queue full…)', p => p.upload_refused], ['Uploads that failed on the server', p => p.upload_failed]]} />
+      <p className="mt-1 text-[11px] text-gray-500">Counted from the radio tables (legacy preview test rows left out); "turned away" and "failed" come from the UnionRadio log, counted from 13.054 on.</p>
+    </Card>
+    <Card title="Airing at the allotted time">
+      <PeriodTable periods={data.periods} rows={[['Scheduled to start in the period', p => p.scheduled], ['On air at its time (file there)', p => p.on_air], ['Finished airing (moved to the archive)', p => p.aired],
+        ['Could not air (file missing or no sound)', p => p.not_aired], ['Files with no sound we could measure', p => p.couldNotMeasure], ['Listeners who could not play one', p => p.play_error]]} />
+      <p className="mt-1 text-[11px] text-gray-500">Every 15 seconds the server checks what is starting: its file must be there and have a length. A channel exists only while its episode airs; it finishes on its own and moves into the archive.</p>
+    </Card>
+    <Card title="Listeners">
+      <PeriodTable periods={data.periods} rows={[['Episode favorites (star)', p => p.favorites], ['Broadcast favorites (heart)', p => p.broadcastFavorites], ['Follows', p => p.follows],
+        ['Reminders set (bell)', p => p.reminders], ['Votes', p => p.votes], ['Comments', p => p.comments], ['Reports', p => p.reports]]} />
+      <p className="mt-1 text-[11px] text-gray-500">All time: {num(n.archive)} episodes in the archive · {num(n.broadcasts)} broadcasts · {num(n.showcases)} members show their favorites on their profile{n.legacy ? ` · ${num(n.legacy)} legacy test rows (preview only)` : ''}.</p>
+    </Card>
+    <Card title="Who uploads the most" right={<PeriodPicker periods={data.periods} value={topPeriod} onChange={setTopPeriod} />}>
+      {top.top.length ? <table className="w-full text-xs tabular-nums"><thead><tr className="text-left text-gray-400"><th className="py-1">Member</th><th className="text-right">Talks</th><th className="text-right">Episodes</th><th className="text-right">All</th><th className="text-right">Last upload</th></tr></thead>
+        <tbody>{top.top.map(t => <tr key={t.user_id} className="border-t border-gray-800"><td className="py-1">{t.username || `member #${t.user_id}`} <span className="text-gray-500">(#{t.user_id})</span></td>
+          <td className="text-right">{num(t.talks)}</td><td className="text-right">{num(t.episodes)}</td><td className="text-right font-bold">{num(t.total)}</td><td className="text-right">{when(sqliteTime(t.last_at))}</td></tr>)}</tbody></table>
+        : <p className="text-xs text-gray-500">No uploads in this period.</p>}
+      <p className="mt-1 text-[11px] text-gray-500">For checking on someone sending a flood of talks. Looking changes nothing for them: each member can have 10 talks waiting at once; the shared talk queue holds up to 500 (13.055).</p>
+    </Card>
+    <Card title="Uploads per day (last 30 days)">
+      <Bars label="UnionRadio uploads per day" points={data.daily.map(d => ({ label: dayLabel(d.day), value: d.episodes + d.talks, title: `${dayLabel(d.day)}: ${num(d.episodes)} episodes, ${num(d.talks)} talks` }))} empty="No uploads in the last 30 days." />
+    </Card>
+    <Card title="Who heard each airing (newest first)">
+      {data.audience?.length ? <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-xs tabular-nums" data-radio-audience>
+        <thead><tr className="text-left text-gray-400"><th className="py-1">Started</th><th>ID</th><th>What</th><th className="text-right" title="Tabs tuned to its channel when it started">On its channel at start</th>
+          <th className="text-right" title="Tabs playing it in its first minute">Listening at start</th><th className="text-right" title="Different tabs that played it at any point">Listened (all)</th>
+          <th className="text-right">Most at once</th><th className="text-right">At its end</th><th className="text-right">On the site at start</th><th className="text-right">At its end</th>
+          <th className="text-right">Joined during</th><th className="text-right">Left during</th><th className="text-right" title="On the site from its start to its end">Whole length</th></tr></thead>
+        <tbody>{data.audience.map(a => <tr key={a.episode_id} className="border-t border-gray-800">
+          <td className="py-1 pr-2">{when(a.started_at)}{a.partial ? <span className="text-yellow-300" title="The server restarted during it: counted from the restart on"> *</span> : null}</td>
+          <td className="pr-2 font-bold">#{a.episode_id}</td>
+          <td className="max-w-[14rem] pr-2"><span className="block truncate">Ch {a.channel} · {a.kind === 'talk' ? 'talk' : 'episode'} · {a.name || '(deleted)'}</span><span className="text-gray-500">{a.host || ''}</span></td>
+          <td className="text-right">{num(a.channel_at_start)}</td><td className="text-right">{num(a.listeners_at_start)}</td><td className="text-right font-bold">{num(a.listeners_total)}</td>
+          <td className="text-right">{num(a.listeners_peak)}</td><td className="text-right">{num(a.listeners_at_end)}</td><td className="text-right">{num(a.site_at_start)}</td>
+          <td className="text-right">{num(a.site_at_end)}</td><td className="text-right text-green-300">+{num(a.site_joined)}</td><td className="text-right text-orange-300">−{num(a.site_left)}</td>
+          <td className="text-right">{num(a.site_whole)}</td></tr>)}</tbody></table></div>
+        : <p className="text-xs text-gray-500">No airing has finished since this was switched on (13.055).</p>}
+      <p className="mt-1 text-[11px] text-gray-500">Counted from open uminion.com tabs (each tab says "I'm here" every 30 seconds with what it is playing; a random tab id, never the account). "Whole length" = on the site from its start to its end; joined/left = tabs that came or went while it aired. * = the server restarted while it aired. Kept 400 days.</p>
+    </Card>
+    <Card title="The shared talk queue">
+      <PeriodTable periods={data.periods} rows={[['Longest the queue got (talks waiting at once)', p => p.queuePeak]]} />
+      <p className="mt-1 text-[11px] text-gray-500">The shared queue holds up to 500 talks; each member can have 10 waiting. Checked every 15 seconds; each day's highest is kept for a year (counted from 13.055 on).</p>
+    </Card>
+    <Card title="Reports (all kinds, with who reported)" right={<Button type="button" size="sm" variant="outline" onClick={() => void reload()}>Refresh</Button>}>
+      <React.Suspense fallback={<Loading />}><ReportsPanel inline startGroup="radio" /></React.Suspense>
+      {/* OUT OF DATE, COMMENTED OUT (README 13.055): the 13.054 UnionRadio-only report table (UnionRadioReports). To be DELETED before the push.
+    <Card title="Reports (members' reports carry the ID numbers)" right={<Button type="button" size="sm" variant="outline" onClick={() => void reload()}>Refresh</Button>}>
+      {data.reports.length ? <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-xs"><thead><tr className="text-left text-gray-400"><th className="py-1">When</th><th>Episode ID</th><th>Broadcast ID</th><th>What</th><th>Reason</th><th>By</th><th /></tr></thead>
+        <tbody>{data.reports.map(r => <tr key={r.id} className={`border-t border-gray-800 align-top ${r.status === 'open' ? '' : 'opacity-60'}`}>
+          <td className="py-1 pr-2 tabular-nums">{when(sqliteTime(r.created_at))}</td>
+          <td className="pr-2 font-bold tabular-nums">{r.episode_id ? `#${r.episode_id}` : '–'}</td>
+          <td className="pr-2 tabular-nums">{r.broadcast_id ? `#${r.broadcast_id}` : '–'}</td>
+          <td className="max-w-[12rem] pr-2"><span className="block truncate" title={r.episode_name || r.broadcast_name || ''}>{r.episode_id && !r.episode_exists ? '(already deleted)' : r.episode_name || r.broadcast_name || '–'}</span><span className="text-gray-500">{r.host ? `host ${r.host}` : ''}</span></td>
+          <td className="max-w-[14rem] pr-2"><span className="line-clamp-3">{r.reason}</span></td>
+          <td className="pr-2">{r.reporter || '–'}</td>
+          <td className="whitespace-nowrap text-right">{r.status === 'open' ? <>
+            {r.episode_id && !!r.episode_exists && <Button type="button" size="sm" variant="outline" className="mr-1 h-7" disabled={!!busy} onClick={() => void removeEpisode(r.episode_id!)}>Delete #{r.episode_id}</Button>}
+            <Button type="button" size="sm" variant="outline" className="h-7" disabled={!!busy} onClick={() => void handled(r.id)}>Mark handled</Button>
+          </> : <span className="text-gray-500">handled</span>}</td>
+        </tr>)}</tbody></table></div> : <p className="text-xs text-gray-500">No reports.</p>}
+ */}
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+        <span>Delete an episode or talk by its ID number:</span>
+        <input value={deleteId} onChange={e => setDeleteId(e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="ID" aria-label="Episode ID number" className="w-24 rounded border border-gray-700 bg-black px-2 py-1 text-white" />
+        <Button type="button" size="sm" variant="outline" className="h-7" disabled={!deleteId || !!busy} onClick={() => void removeEpisode(deleteId)}>Delete</Button>
+        {note && <span role="status" className="text-yellow-200">{note}</span>}
+      </div>
+      <p className="mt-1 text-[11px] text-gray-500">The ID numbers are shown only here (admins), never to members. In the database: UserBroadcastEpisodes.id (episodes and talks) and UserBroadcasts.id (broadcasts).</p>
+    </Card>
+    <Card title={`What went wrong (kept ${data.keep.errorDays} days)`}>
+      {data.problems.length ? <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-xs"><thead><tr className="text-left text-gray-400"><th className="py-1">When</th><th>What</th><th>Episode ID</th><th>Member</th><th>Details</th></tr></thead>
+        <tbody>{data.problems.map(p => <tr key={p.id} className="border-t border-gray-800 align-top"><td className="py-1 pr-2 tabular-nums">{when(p.ts)}</td>
+          <td className="pr-2"><Status level={p.kind === 'upload_refused' ? 'warn' : 'bad'} text={RADIO_EVENT_NAMES[p.kind] || p.kind} /></td>
+          <td className="pr-2 tabular-nums">{p.episode_id ? `#${p.episode_id}` : '–'}</td><td className="pr-2">{p.username || (p.user_id ? `#${p.user_id}` : '–')}</td>
+          <td className="max-w-[18rem] pr-2 text-gray-300"><span className="line-clamp-2">{p.note || ''}</span></td></tr>)}</tbody></table></div>
+        : <p className="text-xs text-gray-500">Nothing went wrong in the last {data.keep.errorDays} days.</p>}
+    </Card>
+    <Card title={`Everything that happened lately (kept ${data.keep.rawDays} days)`}>
+      {data.recent.length ? <ul className="space-y-1 text-xs">{data.recent.map(r => <li key={r.id} className="flex flex-wrap gap-2 border-b border-gray-900 pb-1">
+        <span className="tabular-nums text-gray-400">{when(r.ts)}</span><Status level={r.ok ? 'ok' : r.kind === 'upload_refused' || r.kind === 'reported' ? 'warn' : 'bad'} text={RADIO_EVENT_NAMES[r.kind] || r.kind} />
+        {r.episode_id ? <span className="tabular-nums">#{r.episode_id}</span> : null}{r.username ? <span>{r.username}</span> : null}<span className="text-gray-400">{r.note}</span></li>)}</ul>
+        : <p className="text-xs text-gray-500">Nothing logged yet.</p>}
+    </Card>
+    <Notes items={[
+      '"On air at its time" should match "Scheduled to start": a gap means files went missing or had no sound (see "What went wrong").',
+      'Many "turned away" uploads usually mean members are trying files over the limit (10 min talks, 60 min episodes): the reason is in the details.',
+      'Log rows that went fine are deleted after 7 days; rows where something went wrong are kept 90 days. The numbers in the tables are daily totals, kept for a year and more.',
+      'Server-side failures (upload failed, could not air) also appear on the Errors page and count towards the alert emails.',
+    ]} />
+  </>;
+};
+
+// ---------------------------------------------------------------- 13.059 (Salem B.2.4 + A): page 16, unionTV#15 + play/record diagnostics
+type TvPeriod = { label: string; days: number; goLives: number; tvEpisodes: number; tvShows: number; anonymous: number; loggedOut: number; adult: number;
+  views: number; airings: number; playProblems: number; upload_golive: number; upload_tv: number; processing: number; processing_failed: number };
+type DebugRow = { id: number; ts: number; kind: string; ok: number; episode_id: number | null; user_id: number | null; summary: string | null; detail: string | null };
+type TvStats = { periods: TvPeriod[]; now: Record<string, number>; problems: { id: number; ts: number; kind: string; episode_id: number | null; user_id: number | null; note: string | null }[];
+  mostWatched: { episode_id: number; kind: string; listeners_total: number; listeners_peak: number; started_at: number; name: string | null; host: string | null; anonymous: boolean }[];
+  diagnostics: DebugRow[]; keep: { rawDays: number; errorDays: number } };
+const UnionTvPage = () => {
+  const { data, error } = useMonitor<TvStats>('uniontv');
+  const [onlyProblems, setOnlyProblems] = useState(false);
+  const [openRow, setOpenRow] = useState<number | null>(null);
+  if (!data) return <><Problem error={error} />{!error && <Loading />}</>;
+  const rows = data.diagnostics.filter(r => !onlyProblems || !r.ok);
+  const nice = (detail: string | null) => { try { return JSON.stringify(JSON.parse(detail || '{}'), null, 1); } catch { return detail || ''; } };
+  return <>
+    <Card title="Right now">
+      <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+        {Object.entries({ 'Videos being prepared': data.now.processing, 'Go-Lives waiting': data.now.goLivesWaiting, 'TV episodes coming up': data.now.tvUpcoming,
+          'TV shows': data.now.tvShows, 'Videos stored': data.now.videos, 'Logged-out posters seen': data.now.anonymousPosters }).map(([label, value]) =>
+          <div key={label} className="rounded border border-gray-800 p-2"><p className="text-xs text-gray-400">{label}</p><p className="text-lg font-bold tabular-nums">{value ?? 0}</p></div>)}
+      </div>
+    </Card>
+    <Card title="Traffic + views (unionTV#15 + Go-Live!)">
+      <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-xs"><thead><tr className="text-left text-gray-400">
+        <th className="py-1">Period</th><th>Go-Lives</th><th>TV episodes</th><th>New TV shows</th><th>Views</th><th>Airings</th><th>Anonymous</th><th>Logged-out</th><th>18+</th><th>Play problems</th><th>Prep failed</th></tr></thead>
+        <tbody>{data.periods.map(p => <tr key={p.label} className="border-t border-gray-800 tabular-nums"><td className="py-1">{p.label}</td><td>{p.goLives}</td><td>{p.tvEpisodes}</td><td>{p.tvShows}</td>
+          <td>{p.views}</td><td>{p.airings}</td><td>{p.anonymous}</td><td>{p.loggedOut}</td><td>{p.adult}</td><td className={p.playProblems ? 'text-red-300' : ''}>{p.playProblems}</td><td className={p.processing_failed ? 'text-red-300' : ''}>{p.processing_failed}</td></tr>)}</tbody></table></div>
+    </Card>
+    <Card title="Most watched airings">
+      {data.mostWatched.length ? <ul className="space-y-1 text-xs">{data.mostWatched.map(m => <li key={m.episode_id} className="flex flex-wrap gap-2 border-b border-gray-900 pb-1">
+        <span className="tabular-nums">#{m.episode_id}</span><span>{m.kind === 'golive' ? 'Go-Live!' : 'unionTV#15'}</span><span className="font-semibold">{m.name || '(deleted)'}</span>
+        <span className="text-gray-400">{m.host || '?'}{m.anonymous ? ' (posted anonymously)' : ''}</span><span className="tabular-nums text-gray-400">{m.listeners_total} watched · peak {m.listeners_peak} · {when(m.started_at)}</span></li>)}</ul>
+        : <p className="text-xs text-gray-500">Nothing has aired yet.</p>}
+    </Card>
+    <Card title={`What went wrong (kept ${data.keep.errorDays} days)`}>
+      {data.problems.length ? <ul className="space-y-1 text-xs">{data.problems.map(p => <li key={p.id} className="flex flex-wrap gap-2 border-b border-gray-900 pb-1">
+        <span className="tabular-nums text-gray-400">{when(p.ts)}</span><Status level={p.kind === 'upload_refused' ? 'warn' : 'bad'} text={p.kind} />
+        {p.episode_id ? <span className="tabular-nums">#{p.episode_id}</span> : null}{p.user_id ? <span>member #{p.user_id}</span> : null}<span className="text-gray-300">{p.note}</span></li>)}</ul>
+        : <p className="text-xs text-gray-500">Nothing went wrong.</p>}
+    </Card>
+    <Card title="Play + record diagnostics (every browser's own report)" right={<label className="text-xs" style={{ opacity: 1, width: 'auto', fontSize: '0.75rem', fontWeight: 400 }}><input type="checkbox" checked={onlyProblems} onChange={e => setOnlyProblems(e.target.checked)} /> only problems</label>}>
+      {rows.length ? <ul className="space-y-1 text-xs" data-media-debug>{rows.map(r => <li key={r.id} className="border-b border-gray-900 pb-1">
+        <button type="button" className="flex w-full flex-wrap gap-2 bg-transparent p-0 text-left text-white" onClick={() => setOpenRow(openRow === r.id ? null : r.id)} aria-expanded={openRow === r.id}>
+          <span className="tabular-nums text-gray-400">{when(r.ts)}</span><Status level={r.ok ? 'ok' : 'bad'} text={r.kind} />
+          {r.episode_id ? <span className="tabular-nums">#{r.episode_id}</span> : null}{r.user_id ? <span>member #{r.user_id}</span> : <span className="text-gray-500">visitor</span>}
+          <span className="text-gray-300">{r.summary}</span></button>
+        {openRow === r.id && <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-gray-900 p-2 text-[11px]">{nice(r.detail)}</pre>}</li>)}</ul>
+        : <p className="text-xs text-gray-500">No rows yet.</p>}
+    </Card>
+    <Notes items={[
+      'Rows that went fine are kept 7 days; problems 90 days. All of it lives in logs.sqlite, in its own Docker volume (uhub_logs).',
+      'A "play" row is what one browser saw while starting an item: the order of the player\'s events, what the browser says it can play, and the file\'s headers. Compare a failing row with a "played" row of the same file.',
+      'Recorded talks are turned into AAC (.m4a) on the server, because some browsers refused freshly recorded WebM files ("The sound could not start").',
+    ]} />
+  </>;
+};
+
 export const HEALTH_PAGES = [
   { title: 'Endpoints + uptime', Page: EndpointsPage },
   { title: 'Errors + logs', Page: ErrorsPage },
@@ -918,6 +1132,8 @@ export const HEALTH_PAGES = [
   { title: 'UmiMatch', Page: UmiMatchPage }, // 13.046
   { title: 'MemeBox', Page: MemeBoxPage }, // 13.046
   { title: 'Databases + ports', Page: DbPortsPage }, // 13.046
+  { title: 'UnionRadio', Page: UnionRadioPage }, // 13.054
+  { title: 'unionTV + diagnostics', Page: UnionTvPage }, // 13.059
 ];
 
 const HealthPage = ({ index }: { index: number }) => {

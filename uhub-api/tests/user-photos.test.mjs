@@ -107,9 +107,10 @@ test('profile/cover/library: real sanitized upload, ownership, captions, limits,
       });
       return result;
     };
-    const exactBoundary = await boundary(25 * 1024 ** 3);
+    // ~~25 GB~~ (out of date, 13.059 Salem EE: pictures up to 15 MB)
+    const exactBoundary = await boundary(15 * 1024 ** 2);
     assert.equal(exactBoundary.status, 201);
-    assert.equal((await boundary(25 * 1024 ** 3 + 1)).status, 413);
+    assert.equal((await boundary(15 * 1024 ** 2 + 1)).status, 413);
     assert.equal((await fetch(`${base}/api/user-photos/${exactBoundary.body.photo.id}`, { method: 'DELETE', headers: headers(2) })).status, 200);
     const before = (await readdir(path.join(directory, 'uploads', 'user-photos'))).sort();
     const insert = photosSqlite.prepare('INSERT INTO photos(user_id,url,purpose) VALUES (?,?,?)');

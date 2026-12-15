@@ -6,6 +6,7 @@
 // When only private addresses are seen it returns null (see the end). After a push, check once in production that real
 // visitor addresses arrive (README 13.041 says how).
 import type { Request } from 'express';
+import { createHash } from 'crypto';
 
 const PRIVATE = [
   /^127\./, /^10\./, /^192\.168\./, /^172\.(1[6-9]|2\d|3[01])\./, /^169\.254\./, /^0\./,
@@ -27,3 +28,6 @@ export function clientAddress(req: Request): string | null {
   // nothing rather than a proxy's address, because banning a proxy's address would ban EVERY visitor behind it.
   return null;
 }
+
+/** 13.059: a one-way fingerprint of an address, so limits and anonymous posters never store the address itself. */
+export const hashAddress = (address: string | null) => (address ? createHash('sha256').update(`uminion:${address}`).digest('hex').slice(0, 32) : null);

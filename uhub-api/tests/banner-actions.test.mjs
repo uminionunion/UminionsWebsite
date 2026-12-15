@@ -81,6 +81,7 @@ test('ads invoke the actual shared button dispatcher independently of the visibl
     handleTopLeftButtonClick: value => events.push(['account', value]),
     setIsButton18Active: update => update(false), setIsSnakeModalOpen: value => events.push(['snake', value]),
     setIsQuadrantsModalOpen: value => events.push(['quadrants', value]),
+    openRadio: tab => events.push(['radio', tab]), // 13.059: the projector (slot 15) opens UnionRadio's upload form
     aboutPage: { page: { enabled: false } }, termsPage: { page: { enabled: false } },
     window: { open: (...args) => events.push(['external', ...args]) }, console: { error: (...args) => errors.push(args) },
     // 13.047: lib/ban-status.ts stand-ins (not banned unless a check below says so).
@@ -193,8 +194,13 @@ test('mobile cover appends bottom banner images after the top entries and plays 
   registered.length = 0;
   h.render(() => render({ ...props, appendedItems: undefined }));
   assert.equal(registered[0].sequential, false, 'Desktop cover keeps random rotation');
-  assert.ok(source.includes('appendedItems={mobileBottomBannerItems}'));
-  assert.ok(source.includes('{!isMobile && <CoverImageRotator userCoverUrl={user?.cover_photo_url || null} opacity={areProfileSurfacesOpaque ? 1 : 0.5} onButtonClick={activateBannerButton} />}'));
+  // 13.056: Advertise-downBottom off drops the bottom images from the phone cover; Advertise-upTop off freezes the cover.
+  // ~~appendedItems={mobileBottomBannerItems}~~ / ~~… onButtonClick={activateBannerButton} />}~~ (out of date)
+  // 13.058 (Salem E): ~~appendedItems={siteSettings.advertiseDownBottom ? mobileBottomBannerItems : undefined}~~ (out of date): the phone has
+  // its own upTop switch and its own extra banners, then the bottom banner's pictures (still only with downBottom on).
+  assert.ok(source.includes('appendedItems={mobileTopBannerItems} frozen={!siteSettings.advertiseUpTopMobile} />'));
+  assert.ok(source.includes('...(siteSettings.advertiseDownBottom ? mobileBottomBannerItems : [])'));
+  assert.ok(source.includes('{!isMobile && <CoverImageRotator userCoverUrl={user?.cover_photo_url || null} opacity={areProfileSurfacesOpaque ? 1 : 0.5} onButtonClick={activateBannerButton} frozen={!siteSettings.advertiseUpTop} />}'));
 });
 
 // Final lag batch (2026-12-12): the rotation hook was rewritten (own timer per carousel, random start offset, no flushSync

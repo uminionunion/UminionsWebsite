@@ -6,6 +6,7 @@ import { getBanState, showBanNotice, UMIMATCH_BAN_TEXT } from '@/lib/ban-status'
 // To give a button a job: add a branch below (check the page too, many numbers are only meant for one page), then its
 // look in ./CustomButtonGrid.tsx. Page/slot positions are in ./custom-button-pages.ts.
 import { CUSTOM_BUTTON_PAGE_COUNT, isNextPageButton, isPreviousPageButton } from './custom-button-pages';
+import { nextProjectorKind, requestUploadKind } from '../unionradio/radio-upload-pick';
 
 type Setter<T> = (value: T | ((current: T) => T)) => void;
 export type FeatureIcons = { heart: boolean; palm: boolean; lion: boolean; microphone: boolean; steeringWheel?: boolean; movie?: boolean; [key: string]: boolean | undefined };
@@ -26,6 +27,7 @@ export interface CustomButtonContext {
   setCenterView: (view: string) => void;
   setBroadcastView: Setter<string>;
   setIsQuadrantsModalOpen: (open: boolean) => void;
+  openRadio?: (tab: 'air' | 'schedule' | 'archive' | 'favorites' | 'mine') => void; // 13.059 (button 15)
 }
 
 /** Runs button `buttonNumber` as if it were clicked on button page `page`. */
@@ -91,6 +93,13 @@ export const runCustomButton = (buttonNumber: number | string, page: number, ctx
     ctx.setAreFeatureIconsActive(prev => ({ ...prev, heart: false, palm: false, lion: false, microphone: false, [key]: nextState }));
     ctx.setCenterView('broadcasts');
     ctx.setBroadcastView(nextState ? buttonNumber === 3 ? 'UmiMatch#22' : buttonNumber === 4 ? 'Million-Pixel#23' : 'Find-a-Pantry#13' : 'UnionNews#14');
+    return;
+  }
+  // 13.059 (Salem B.2.6): 15 = the projector: UnionRadio#15 → My Broadcasts with the form on Go-Live!; the next click unionTV#15, then
+  // Go-Live! again, and so on.
+  if (page === 1 && buttonNumber === 15) {
+    ctx.openRadio?.('mine');
+    requestUploadKind(nextProjectorKind());
     return;
   }
   // 10011 Beta Button (users 1 and 2 only)

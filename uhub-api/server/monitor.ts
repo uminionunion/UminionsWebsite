@@ -29,6 +29,7 @@ import {
 import { addDbHealthRoutes, checkSchemaOnStart, healthChecks } from './db-health.js';
 import { addMemeBoxStatsRoutes, noteMemeBoxEvent } from './memebox-stats.js';
 import { addUmiMatchStatsRoutes } from './umimatch-stats.js';
+import { addUnionRadioStatsRoutes } from './unionradio-stats.js';
 import { addExtraRoutes, backupsInfo, containerReadings, noteAuthAnswer, noteCheckResult, noteMemberRequest, openAlertCount, sampleContainers } from './monitor-extras.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -105,7 +106,10 @@ export function installMonitor(app: Express) {
         const now = Date.now();
         const who = req.user ? 'member' : req.cookies?.token ? 'member' : 'guest';
         totalRequests += 1;
-        logRequest([now, req.method, route, status, Math.round(ms * 10) / 10, who]);
+        // 13.056 (Salem F): the tiny repeating notes ("I'm here" every 30 s per tab, browser health every 60 s) are only counted in the
+        // daily/monthly totals below, never written as one raw row each (they were most of the 7-day request log).
+        // ~~logRequest(...) for every request~~ (out of date)
+        if (!QUIET_ROUTES.has(route)) logRequest([now, req.method, route, status, Math.round(ms * 10) / 10, who]);
         stat('req', `${req.method} ${route}`, ms);
         stat('req_all', 'all', ms);
         stat('req_class', `${Math.floor(status / 100)}xx`);
@@ -154,6 +158,7 @@ let lastCpu = process.cpuUsage();
 let lastCpuAt = Date.now();
 let lastCgroupCpu: { usec: number; at: number } | null = null;
 let ioRef: SocketIOServer | null = null;
+const QUIET_ROUTES = new Set(['/api/unionradio/presence', '/api/monitor/beacon', '/api/umimail/unread']); // 13.058: + umiMail's unread check // 13.056: totals only, no raw rows
 let presence: () => Record<string, number> = () => ({});
 let uploadsBytes: number | null = null;
 let uploadsCountedAt: number | null = null;
@@ -660,6 +665,7 @@ export function monitorRouter(app: Express) {
   addDbHealthRoutes(router, admin); // 13.046: databases + ports
   addMemeBoxStatsRoutes(router, admin); // 13.046: MemeBox page
   addUmiMatchStatsRoutes(router, admin); // 13.046: UmiMatch page
+  addUnionRadioStatsRoutes(router, admin); // 13.054: UnionRadio page
   return router;
 }
 

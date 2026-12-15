@@ -20,9 +20,15 @@ const CHAT_PAGES = new Set(CHAT_PAGE_NAMES);
 const CHAT_ROOM = /^(SisterUnion\d{3}[A-Za-z0-9]+)-chatroom-([1-7])$/;
 const LOGIN_ONLY_CHATROOMS = new Set([2, 4, 5, 6, 7]);
 export const CHAT_MESSAGE_MAX = 2000;
+// README 13.055 (Salem): member-made chat rooms (uHome-Hub chat #10 → "+ User Created Chatrooms") are `userroom-<id>`
+// (table user_chatrooms). Only signed-in members may use them; chat.ts also checks the room exists and its maker did not ban them.
+export const USER_ROOM = /^userroom-([1-9]\d{0,8})$/;
+export const userRoomId = (room) => (typeof room === 'string' && USER_ROOM.test(room) ? Number(USER_ROOM.exec(room)[1]) : null);
 export function chatRoomAccess(room, signedIn) {
     if (typeof room !== 'string')
         return 'unknown';
+    if (USER_ROOM.test(room))
+        return signedIn ? 'ok' : 'login';
     const match = CHAT_ROOM.exec(room);
     if (!match || !CHAT_PAGES.has(match[1]))
         return 'unknown';

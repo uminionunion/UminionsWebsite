@@ -16,6 +16,11 @@ import ProfilePhotoEditor, { ProfilePhotoSuccessToast } from './features/profile
 import { PROFILE_PHOTOS_CHANGED_EVENT, type ProfilePhotosChangedDetail } from './lib/profile-photo-events';
 import { trackFunnel } from './lib/site-monitor';
 import BanNotice from './components/BanNotice';
+// 13.056 (Salem C): ~~import RadioMiniBar from './features/unionradio/RadioMiniBar';~~ (out of date: the bottom-left mini bar is gone)
+// ~~import { radioPortalRoot } from './features/unionradio/radio-ui';~~ (out of date, only the mini bar used it here)
+import { setRadioHubOpen, setRadioSignedIn, startRadioPresence } from './lib/radio-engine';
+import { readSharedRadioFromUrl } from './features/unionradio/radio-share';
+import { loadSiteSettings } from './lib/site-settings';
 import { getBanState, PERMABAN_TEXT, refreshBanStatus, showBanNotice, useBanState } from './lib/ban-status';
 
 const MainUhubFeatureV001Layout = () => {
@@ -25,6 +30,11 @@ const MainUhubFeatureV001Layout = () => {
   const [isProfileModalOpen, setProfileModalOpen] = useState(false);
   // README 13.045: the sign-up funnel's "opened uHub" step (anonymous; counted once per visit per day by the server).
   useEffect(() => { if (isProfileModalOpen) trackFunnel('opened uHub'); }, [isProfileModalOpen]);
+  // 13.054 (Salem): the big U pulses with UnionRadio only while the uHub is closed (nothing runs behind an open uHub).
+  useEffect(() => { setRadioHubOpen(isProfileModalOpen); }, [isProfileModalOpen]);
+  useEffect(() => { startRadioPresence(); }, []); // 13.055: "I'm here" every 30 s (Traffic → UnionRadio audience)
+  useEffect(() => { void loadSiteSettings(); }, []); // 13.056: the Admin Hub's site settings (read once per page load)
+  useEffect(() => { setRadioSignedIn(!!user); }, [user]); // 13.056: was in RadioMiniBar (removed)
   const [sharedProfileUser, setSharedProfileUser] = useState<any>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -77,6 +87,16 @@ const MainUhubFeatureV001Layout = () => {
     console.log('[BADGE ZOOM] Opening badge zoom modal:', badge);
     setZoomedBadge(badge);
   };
+
+// 13.056 (Salem E): a shared UnionRadio link (?unionradio=e123 / b45) opens the uHub on UnionRadio#15 at that item.
+useEffect(() => {
+  if (!readSharedRadioFromUrl()) return;
+  openHub();
+  const params = new URLSearchParams(window.location.search);
+  params.delete('unionradio');
+  const rest = params.toString();
+  window.history.replaceState({}, document.title, window.location.pathname + (rest ? `?${rest}` : ''));
+}, []); // eslint-disable-line react-hooks/exhaustive-deps
 
 // Check for shared profile link in URL
 useEffect(() => {
@@ -228,6 +248,10 @@ useEffect(() => {
         )}
       </div>
       {bodyAvatar && createPortal(bodyAvatarImage, bodyAvatar)}
+      {/* README 13.053: UnionRadio keeps playing across the hub (and the big U pulses, lib/radio-engine.ts).
+          13.056 (Salem C: "looks ugly"): OUT OF DATE, COMMENTED OUT, the bottom-left radio mini bar. The unmute button (avatar
+          corner) and the "Live now" bar (far-right column) replace it. To be DELETED before the push (with RadioMiniBar.tsx).
+      {createPortal(<RadioMiniBar />, radioPortalRoot())} */}
 
       <Routes>
         <Route path="/*" element={<MainUhubFeatureV001ForSisterUnionRoutes />} />

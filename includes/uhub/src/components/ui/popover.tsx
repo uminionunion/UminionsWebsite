@@ -6,6 +6,7 @@ import * as PopoverPrimitive from '@radix-ui/react-popover';
 
 // Import the 'cn' utility function for merging class names.
 import { cn } from '@/lib/utils';
+import { uhubPortalRoot } from '@/lib/uhub-portal';
 
 // The main Popover container component from Radix.
 const Popover = PopoverPrimitive.Root;
@@ -22,7 +23,9 @@ const PopoverContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>
 >(({ className, align = 'center', sideOffset = 4, ...props }, ref) => (
   // Portal the content to the body to avoid z-index issues.
-  <PopoverPrimitive.Portal>
+  // README 13.055: into a `.uhub-root` box at the end of <body> (~~straight into <body>~~, out of date): outside `.uhub-root` none of
+  // the uHub's Tailwind classes apply, so every menu (chat names, World Feed posts, chat messages) showed as loose white/grey buttons.
+  <PopoverPrimitive.Portal container={typeof document === 'undefined' ? undefined : uhubPortalRoot()}>
     <PopoverPrimitive.Content
       ref={ref}
       align={align}

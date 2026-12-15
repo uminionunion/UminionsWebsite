@@ -1,9 +1,12 @@
-// README 13.044 (2026-12-13, Salem): the site-health LOGS DATABASE. One SQLite file of its own, `logs.sqlite`, next to the other
-// databases in DATA_DIRECTORY (the uhub-api Docker volume), so logs never slow down or fill the accounts database.
+// README 13.044 (2026-12-13, Salem): the site-health LOGS DATABASE. One SQLite file of its own, `logs.sqlite`, ~~next to the other
+// databases in DATA_DIRECTORY (the uhub-api Docker volume)~~ (out of date, 13.059: in its own volume, LOGS_DIRECTORY), so logs never
+// slow down or fill the accounts database.
 //
 //   Raw logs (deleted after 7 days):  requests, events (clicks / time on page / page speed), samples (server every minute),
 //                                     probes (endpoint + site checks), slow_queries
 //   Errors (deleted after 90 days):   errors (server errors, browser errors, failed checks, database errors)
+//   UnionRadio (13.054):              radio_events: normal rows 7 days, failed rows (ok = 0) 90 days
+//   UnionRadio audience (13.055):     radio_audience: one summary row per airing (counts only), 400 days
 //   Graph numbers (kept):             daily (one row per day + metric + key; kept 400 days) and monthly (kept for good).
 //                                     They are small sums (count, total, highest), so graphs keep growing month after month
 //                                     while the raw logs underneath are deleted.
@@ -19,7 +22,28 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const dataDir = process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data');
 if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
-export const logsPath = process.env.UMINION_LOGS_DB || path.join(dataDir, 'logs.sqlite');
+// README 13.059 (Salem B.2.4): the logs live in their OWN Docker volume (LOGS_DIRECTORY, e.g. /app/logs), never served, only read by
+// the Traffic pages. Without LOGS_DIRECTORY they stay next to the other databases (old behaviour). The first start with LOGS_DIRECTORY
+// moves an existing data/logs.sqlite over once (the old file is kept, renamed logs.sqlite.moved-<date>).
+const logsDir = process.env.LOGS_DIRECTORY || dataDir;
+if (!fs.existsSync(logsDir)) fs.mkdirSync(logsDir, { recursive: true });
+export const logsPath = process.env.UMINION_LOGS_DB || path.join(logsDir, 'logs.sqlite');
+const oldLogsPath = path.join(dataDir, 'logs.sqlite');
+if (!process.env.UMINION_LOGS_DB && logsDir !== dataDir && !fs.existsSync(logsPath) && fs.existsSync(oldLogsPath)) {
+  try {
+    const old = new Database(oldLogsPath);
+    old.pragma('wal_checkpoint(TRUNCATE)');
+    old.close();
+    fs.copyFileSync(oldLogsPath, logsPath);
+    const stamp = new Date().toISOString().slice(0, 10);
+    for (const suffix of ['', '-wal', '-shm']) {
+      if (fs.existsSync(oldLogsPath + suffix)) fs.renameSync(oldLogsPath + suffix, `${oldLogsPath}.moved-${stamp}${suffix}`);
+    }
+    process.stdout.write(`[MONITOR] logs.sqlite moved into its own volume (${logsDir}).\n`);
+  } catch (error) {
+    process.stderr.write(`[MONITOR] Moving logs.sqlite failed (a new one is started): ${String(error)}\n`);
+  }
+}
 
 const isNew = !fs.existsSync(logsPath);
 export const logsDb = new Database(logsPath);
@@ -49,6 +73,25 @@ logsDb.exec(`
   CREATE TABLE IF NOT EXISTS monthly (month TEXT NOT NULL, metric TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0,
     total REAL NOT NULL DEFAULT 0, max REAL NOT NULL DEFAULT 0, PRIMARY KEY (month, metric, key));
   CREATE TABLE IF NOT EXISTS cleanups (ts INTEGER PRIMARY KEY, deleted TEXT);
+  -- README 13.054: UnionRadio's own log (uploads, airings, problems). ok = 1 kept 7 days; ok = 0 (failed) kept 90 days.
+  CREATE TABLE IF NOT EXISTS radio_events (id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, kind TEXT NOT NULL, ok INTEGER NOT NULL DEFAULT 1,
+    episode_id INTEGER, broadcast_id INTEGER, user_id INTEGER, note TEXT);
+  CREATE INDEX IF NOT EXISTS radio_events_ts ON radio_events(ts);
+  CREATE INDEX IF NOT EXISTS radio_events_kind ON radio_events(kind, ts);
+  CREATE INDEX IF NOT EXISTS radio_events_episode ON radio_events(episode_id, kind);
+  -- README 13.055 (Salem, question G): who heard each airing, one summary row per airing (counts only, no accounts). Kept 400 days.
+  CREATE TABLE IF NOT EXISTS radio_audience (episode_id INTEGER PRIMARY KEY, kind TEXT, channel INTEGER, broadcast_id INTEGER, user_id INTEGER,
+    started_at INTEGER NOT NULL, ended_at INTEGER, partial INTEGER NOT NULL DEFAULT 0,
+    channel_at_start INTEGER NOT NULL DEFAULT 0, listeners_at_start INTEGER NOT NULL DEFAULT 0, listeners_total INTEGER NOT NULL DEFAULT 0,
+    listeners_peak INTEGER NOT NULL DEFAULT 0, listeners_at_end INTEGER NOT NULL DEFAULT 0,
+    site_at_start INTEGER NOT NULL DEFAULT 0, site_at_end INTEGER NOT NULL DEFAULT 0, site_total INTEGER NOT NULL DEFAULT 0,
+    site_peak INTEGER NOT NULL DEFAULT 0, site_joined INTEGER NOT NULL DEFAULT 0, site_left INTEGER NOT NULL DEFAULT 0, site_whole INTEGER NOT NULL DEFAULT 0);
+  CREATE INDEX IF NOT EXISTS radio_audience_started ON radio_audience(started_at);
+  -- README 13.059 (Salem A): playback + recording diagnostics, heavy on purpose (what the browser saw, what the file is).
+  -- ok = 1 rows 7 days, problems (ok = 0) 90 days. Read on Traffic page 15 / 16.
+  CREATE TABLE IF NOT EXISTS media_debug (id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, kind TEXT NOT NULL, ok INTEGER NOT NULL DEFAULT 1,
+    episode_id INTEGER, user_id INTEGER, summary TEXT, detail TEXT);
+  CREATE INDEX IF NOT EXISTS media_debug_ts ON media_debug(ts);
 `);
 
 // ---------- buffered writes ----------
@@ -153,7 +196,11 @@ export function cleanupLogs(now = Date.now()) {
     deleted[table] = logsDb.prepare(`DELETE FROM ${table} WHERE ts < ?`).run(rawBefore).changes;
   }
   deleted.errors = logsDb.prepare('DELETE FROM errors WHERE ts < ?').run(errorBefore).changes;
+  // README 13.054: UnionRadio log: normal rows 7 days, failed ones (ok = 0) 90 days, like the rest of the logs.
+  deleted.radio_events = logsDb.prepare('DELETE FROM radio_events WHERE (ok = 1 AND ts < ?) OR ts < ?').run(rawBefore, errorBefore).changes;
+  deleted.media_debug = logsDb.prepare('DELETE FROM media_debug WHERE (ok = 1 AND ts < ?) OR ts < ?').run(rawBefore, errorBefore).changes; // 13.059
   deleted.daily = logsDb.prepare('DELETE FROM daily WHERE day < ?').run(dayOf(now - DAILY_KEEP_DAYS * DAY_MS)).changes;
+  deleted.radio_audience = logsDb.prepare('DELETE FROM radio_audience WHERE started_at < ?').run(now - DAILY_KEEP_DAYS * DAY_MS).changes; // 13.055
   deleted.cleanups = logsDb.prepare('DELETE FROM cleanups WHERE ts < ?').run(errorBefore).changes;
   logsDb.prepare('INSERT OR REPLACE INTO cleanups (ts, deleted) VALUES (?, ?)').run(now, JSON.stringify(deleted));
   logsDb.pragma('incremental_vacuum(2000)');
