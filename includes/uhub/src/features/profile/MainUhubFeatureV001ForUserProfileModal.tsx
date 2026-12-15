@@ -14,6 +14,8 @@ import ShareProfileButton from './ShareProfileButton';
 import EditableUStoreBadgeBanner from './EditableUStoreBadgeBanner';
 import { usePaginatedFeed } from '../../hooks/usePaginatedFeed';
 import UserPhotoLibrary, { PhotoZoom, type PhotoSelection } from './UserPhotoLibrary';
+import { useSiteSettings } from '../../lib/site-settings';
+import { EpisodeQuickActions, FollowHeart, RadioFavorites, RadioShowcase, ShowcaseSettings, radioApi } from '../unionradio/radio-ui';
 
 interface MainUhubFeatureV001ForUserProfileModalProps {
   isOpen: boolean;
@@ -59,6 +61,7 @@ const MainUhubFeatureV001ForUserProfileModal: React.FC<MainUhubFeatureV001ForUse
   }, [isOpen]);
 
   const isOwnProfile = currentUser && user.id === currentUser.id;
+  const siteSettings = useSiteSettings(); // 13.056 (QQ)
 
   const toggleFriendsList = async () => {
     if (isFriendsListOpen) {
@@ -120,6 +123,21 @@ const MainUhubFeatureV001ForUserProfileModal: React.FC<MainUhubFeatureV001ForUse
   }, [user?.id]);
 
   const episodeFeed = usePaginatedFeed(fetchEpisodesPage, [user?.id], isOpen && !!user?.id);
+
+  // README 13.053: UnionRadio on profiles: Follow broadcaster (♥), favorite counts + hearts on hosted broadcasts,
+  // and "Favorited Broadcasts" opens your own favorites (13.054: other people's when they switch "show on profile" on).
+  const [radioHost, setRadioHost] = useState<{ following: boolean; followers: number; broadcasts: { id: number; favoriteCount: number; isFavorited: boolean; cover_image_url: string | null }[] } | null>(null);
+  const [isFavoritesOpen, setIsFavoritesOpen] = useState(false);
+  const loadRadioHost = useCallback(() => {
+    if (!user?.id) return;
+    radioApi(`/api/unionradio/hosts/${user.id}`).then(setRadioHost).catch(() => setRadioHost(null));
+  }, [user?.id]);
+  useEffect(() => { if (isOpen) loadRadioHost(); }, [isOpen, loadRadioHost]);
+  const favoriteHostedBroadcast = async (broadcastId: number) => {
+    if (!currentUser) return;
+    await radioApi(`/api/unionradio/broadcasts/${broadcastId}/favorite`, { method: 'POST' }).catch(() => undefined);
+    loadRadioHost();
+  };
 
   useEffect(() => {
     if (!isOpen || !user?.id) return;
@@ -243,7 +261,9 @@ const MainUhubFeatureV001ForUserProfileModal: React.FC<MainUhubFeatureV001ForUse
        <DialogHeader className="flex items-center justify-between pr-4">
   <div className="flex items-center gap-2">
     <DialogTitle>{user.username}'s Profile</DialogTitle>
-    <span className="text-xs text-gray-500 ml-2">#{user.id}</span>
+    {/* 13.056 (Salem QQ): members do not see account numbers unless user id 1 switches them on (Admin Hub → Site settings);
+        the top admins always do. */}
+    {(siteSettings.showAccountNumbers || currentUser?.is_high_high_high_admin === 1 || currentUser?.id === 1) && <span className="text-xs text-gray-500 ml-2" data-account-number>#{user.id}</span>}
   </div>
   <ShareProfileButton userId={user.id} username={user.username} />
 </DialogHeader>
@@ -275,7 +295,16 @@ const MainUhubFeatureV001ForUserProfileModal: React.FC<MainUhubFeatureV001ForUse
                   )}
                 </div>
               )}
-              <Button variant="outline" className="w-full justify-start">Favorited Broadcasts</Button>
+              {/* 13.053: ~~a Favorited Broadcasts button that did nothing~~ (out of date). */}
+              <Button variant="outline" className="w-full justify-start" aria-expanded={isFavoritesOpen} onClick={() => setIsFavoritesOpen(open => !open)}>Favorited Broadcasts</Button>
+              {isFavoritesOpen && (
+                <div className="max-h-[45vh] overflow-y-auto rounded border border-gray-700 p-2" data-profile-radio-favorites>
+                  {/* 13.054: ~~others' favorites were always private~~ (out of date): shown when the member switches it on. */}
+                  {isOwnProfile ? <RadioFavorites compact /> : <RadioShowcase memberId={user.id} username={user.username} />}
+                </div>
+              )}
+              {!isOwnProfile && <FollowHeart hostId={user.id} following={!!radioHost?.following} onChange={loadRadioHost} />}
+              {!!radioHost?.followers && <p className="text-xs text-muted-foreground">{radioHost.followers} following on UnionRadio</p>}
               <Button variant="outline" className="w-full justify-start">Created Chatrooms</Button>
               {/* 13.044: ~~a Direct Message button that did nothing~~ (out of date). Add Friend / Direct Message / Block / Report for this person. */}
               {!isOwnProfile && <PersonActions userId={user.id} username={user.username} onOpenedMessages={onClose} className="grid gap-1 rounded border border-gray-700 p-1" />}
@@ -455,6 +484,13 @@ const MainUhubFeatureV001ForUserProfileModal: React.FC<MainUhubFeatureV001ForUse
             </div>
             <div className="w-[34%] min-h-0 flex flex-col">
             <section className="h-1/2 min-h-0 p-4 overflow-y-auto border-b">
+              {/* README 13.054 (Salem): UnionRadio favorites + Top 3 (others see it only when this member switches it on;
+                  the switch and the Top 3 picker are in Edit? and in UnionRadio → Favorites). */}
+              <div className="mb-4" data-profile-radio-showcase>
+                <h3 className="font-bold mb-2">UnionRadio Favorites</h3>
+                {isOwnProfile && isEditMode && <div className="mb-2"><ShowcaseSettings /></div>}
+                <RadioShowcase key={`${user.id}-${isEditMode}`} memberId={user.id} username={user.username} />
+              </div>
               <h3 className="font-bold mb-4">Hosted Broadcasts</h3>
               {hostedBroadcasts.length ? (
                 <div className="space-y-3">
@@ -462,11 +498,23 @@ const MainUhubFeatureV001ForUserProfileModal: React.FC<MainUhubFeatureV001ForUse
                     const episodes = episodeFeed.items.filter((episode: any) => episode.broadcast_id === broadcast.id);
                     return (
                       <div key={broadcast.id} className="border rounded p-2 bg-gray-900/50">
-                        <p className="font-semibold text-sm truncate">{broadcast.name}</p>
+                        {(() => {
+                          const radio = radioHost?.broadcasts.find(b => b.id === broadcast.id);
+                          return <div className="flex items-center gap-2">
+                            {radio?.cover_image_url && <img src={radio.cover_image_url} alt="" className="h-7 w-7 rounded object-cover" />}
+                            <p className="min-w-0 flex-1 font-semibold text-sm truncate">{broadcast.name}</p>
+                            <button type="button" className="rounded border border-gray-700 bg-transparent px-2 py-0.5 text-xs text-gray-200 hover:bg-gray-800 disabled:opacity-60" disabled={!currentUser} onClick={() => void favoriteHostedBroadcast(broadcast.id)}
+                              aria-pressed={!!radio?.isFavorited} title={currentUser ? 'Favorite this broadcast' : 'Log in to favorite'}>
+                              <span className={radio?.isFavorited ? 'text-red-500' : ''}>{radio?.isFavorited ? '♥' : '♡'}</span> {radio?.favoriteCount || 0}
+                            </button>
+                          </div>;
+                        })()}
                         <div className="mt-2 space-y-1">
                           {episodes.length ? episodes.map((episode: any) => (
                             <div key={episode.id} className="flex items-center gap-1 text-xs">
                               <span className="min-w-0 flex-1 truncate">{episode.name}{episode.is_edited ? ' -edited' : ''}</span>
+                              {/* 13.055 (Salem, N): someone else's episodes: like, dislike or report (never delete). */}
+                              {!isOwnProfile && <EpisodeQuickActions episodeId={episode.id} broadcastId={broadcast.id} upvotes={episode.upvotes} downvotes={episode.downvotes} ownerId={user.id} />}
                               {isOwnProfile && <>
                                 <Button variant="ghost" size="icon" className="h-6 w-6 text-green-400 hover:text-green-300" title="Edit episode" onClick={() => setEditingEntry({ type: 'episode', id: episode.id, title: episode.name, description: episode.description || '' })}><Pencil className="h-3 w-3" /></Button>
                                 <Button variant="ghost" size="icon" className="h-6 w-6 text-red-400 hover:text-red-300" title="Delete episode" onClick={async () => { if (confirm('Delete this episode?')) { await fetch(`/api/episodes/${episode.id}`, { method: 'DELETE', credentials: 'include' }); window.dispatchEvent(new Event('uhub:episodes-changed')); episodeFeed.reload(); } }}><Trash2 className="h-3 w-3" /></Button>
@@ -595,6 +643,7 @@ const MainUhubFeatureV001ForUserProfileModal: React.FC<MainUhubFeatureV001ForUse
                         {episode.description && (
                           <p className="text-xs text-gray-500 truncate">{episode.description}</p>
                         )}
+                        {!isOwnProfile && <EpisodeQuickActions episodeId={episode.id} broadcastId={episode.broadcast_id} upvotes={episode.upvotes} downvotes={episode.downvotes} ownerId={user.id} />}
                       </div>
                       {isOwnProfile && (
                         <div className="flex gap-1">

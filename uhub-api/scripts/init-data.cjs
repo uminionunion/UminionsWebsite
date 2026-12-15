@@ -233,6 +233,253 @@ if (!episodeColumns.includes('last_played_at')) {
 if (!episodeColumns.includes('play_count')) {
   db.exec('ALTER TABLE UserBroadcastEpisodes ADD COLUMN play_count INTEGER NOT NULL DEFAULT 0');
 }
+// README 13.053 (UnionRadio): channels, talks, favorites of whole broadcasts, follows, reminders.
+// scheduled_at = when it airs (UTC ISO); duration_seconds = length, so the server knows when a channel ends.
+// kind 'talk' = "sharing thoughts" on the talk channel (broadcast_id 0); legacy 1 = preview-only test rows (Quest 78).
+for (const [name, type] of [
+  ['kind', "TEXT NOT NULL DEFAULT 'episode'"],
+  ['duration_seconds', 'REAL'],
+  ['legacy', 'INTEGER NOT NULL DEFAULT 0'],
+]) {
+  if (!episodeColumns.includes(name)) db.exec(`ALTER TABLE UserBroadcastEpisodes ADD COLUMN ${name} ${type}`);
+}
+const broadcastColumns = db.prepare('PRAGMA table_info(UserBroadcasts)').all().map((c) => c.name);
+for (const [name, type] of [['cover_image_url', 'TEXT'], ['legacy', 'INTEGER NOT NULL DEFAULT 0']]) {
+  if (!broadcastColumns.includes(name)) db.exec(`ALTER TABLE UserBroadcasts ADD COLUMN ${name} ${type}`);
+}
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_episodes_scheduled_at ON UserBroadcastEpisodes(scheduled_at);
+  CREATE TABLE IF NOT EXISTS UserBroadcastFavorites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    broadcast_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(broadcast_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS UserBroadcasterFollows (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    broadcaster_id INTEGER NOT NULL,
+    follower_id INTEGER NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(broadcaster_id, follower_id)
+  );
+  CREATE TABLE IF NOT EXISTS UnionRadioReminders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    episode_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(episode_id, user_id)
+  );
+`);
+// README 13.054 (Salem): reports carry the episode + broadcast ID numbers (admins look them up / delete by ID; the
+// public never sees the numbers); members can show their UnionRadio favorites on their profile (off by default) and
+// pin up to 3 favorite episodes or broadcasts as their "Top 3".
+// OUT OF DATE, COMMENTED OUT (README 13.055): UnionRadio reports now go into the one `reports` table (context episode /
+// talk / broadcast) with everything else, so every report is in one list. To be DELETED before the push.
+// db.exec(`
+//   CREATE TABLE IF NOT EXISTS UnionRadioReports (
+//     id INTEGER PRIMARY KEY AUTOINCREMENT,
+//     reporter_id INTEGER NOT NULL,
+//     episode_id INTEGER,
+//     broadcast_id INTEGER,
+//     reason TEXT NOT NULL,
+//     status TEXT NOT NULL DEFAULT 'open',
+//     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+//     handled_at TEXT
+//   );
+//   CREATE INDEX IF NOT EXISTS idx_unionradio_reports_status ON UnionRadioReports(status, created_at);
+// `);
+db.exec(`
+  CREATE TABLE IF NOT EXISTS UnionRadioTopPicks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    slot INTEGER NOT NULL,
+    episode_id INTEGER,
+    broadcast_id INTEGER,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, slot)
+  );
+`);
+{
+  const userColumns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  if (!userColumns.includes('radio_favorites_public')) db.exec('ALTER TABLE users ADD COLUMN radio_favorites_public INTEGER NOT NULL DEFAULT 0');
+}
+// README 13.055 (Salem, question K): green thumbs on chat messages, replies, automatic reports at 10 net thumbs down
+// (community-votes.ts), chat-room and World Feed bans, and bans from a member-made chat room by its maker.
+// (users.is_banned_from_chatrooms is an OLDER switch that blocks LOG-IN entirely (auth.ts); it is left as it is.)
+{
+  const addColumn = (table, column, definition) => {
+    if (!db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)) return;
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+    if (!columns.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  };
+  addColumn('users', 'is_banned_from_chats', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('users', 'is_banned_from_worldfeed', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('messages', 'upvotes', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('messages', 'downvotes', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('messages', 'reply_to_id', 'INTEGER');
+  addColumn('messages', 'auto_reported', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('SocialMediaPosts', 'auto_reported', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('UserBroadcastEpisodes', 'auto_reported', 'INTEGER NOT NULL DEFAULT 0');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS ChatMessageVotes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      message_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      vote_type INTEGER NOT NULL,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(message_id, user_id)
+    );
+    CREATE TABLE IF NOT EXISTS user_chatrooms (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, creator_id INTEGER NOT NULL REFERENCES users(id),
+      title TEXT NOT NULL, password TEXT, allow_anonymous INTEGER NOT NULL DEFAULT 1,
+      background_color TEXT, font_color TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      last_active_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS user_chatroom_bans (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      room_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      banned_by INTEGER NOT NULL,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(room_id, user_id)
+    );
+  `);
+  console.log('[init-data] 13.055 thumbs, replies, chat/World Feed bans and member chat-room bans verified.');
+}
+// README 13.056 (Salem F/GG/BB/QQ/JJ/A/MM): site settings that user id 1 switches in the Admin Hub (they apply on the next
+// page load), each member's "UnionRadio takes over the front page" switch, and the holding table for deleted things
+// (soft-delete.ts: is_deleted 1 = deleted and hidden; set it to 0 by hand and the thing comes back within a minute).
+{
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS SiteSettings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      updated_by INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS DeletedContent (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL,
+      item_id INTEGER NOT NULL,
+      title TEXT,
+      owner_id INTEGER,
+      reason TEXT,
+      deleted_by INTEGER,
+      deleted_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      is_deleted INTEGER NOT NULL DEFAULT 1,
+      restored_at TEXT,
+      restore_note TEXT,
+      saved_rows TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_deleted_content_kind_item ON DeletedContent(kind, item_id);
+    CREATE INDEX IF NOT EXISTS idx_deleted_content_flag ON DeletedContent(is_deleted, restored_at);
+  `);
+  const userColumns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  if (!userColumns.includes('unionradio_takeover')) db.exec('ALTER TABLE users ADD COLUMN unionradio_takeover INTEGER NOT NULL DEFAULT 1');
+  console.log('[init-data] 13.056 SiteSettings, DeletedContent and users.unionradio_takeover verified.');
+}
+// README 13.058 (Salem N): broadcast pictures (profile picture = cover_image_url, plus banner + logo), description, how many times its
+// title was changed (3 in its lifetime), an episode's "Description Edited" time, and umiMail (every member's username@umiMail.com:
+// notices from followed members/broadcasts + mail between members; kept 3 days, or 3 years while saved; see server/umimail.ts).
+{
+  const addColumn = (table, column, definition) => {
+    if (!db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)) return;
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+    if (!columns.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  };
+  addColumn('UserBroadcasts', 'description', 'TEXT');
+  addColumn('UserBroadcasts', 'banner_url', 'TEXT');
+  addColumn('UserBroadcasts', 'logo_url', 'TEXT');
+  addColumn('UserBroadcasts', 'title_edits', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('UserBroadcastEpisodes', 'description_edited_at', 'TEXT');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS UmiMail (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      owner_id INTEGER NOT NULL,
+      folder TEXT NOT NULL DEFAULT 'inbox',
+      kind TEXT NOT NULL DEFAULT 'mail',
+      from_user_id INTEGER,
+      to_user_id INTEGER,
+      subject TEXT NOT NULL,
+      body TEXT NOT NULL DEFAULT '',
+      link TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      read_at TEXT,
+      saved_at TEXT,
+      expires_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_umimail_owner ON UmiMail(owner_id, folder, created_at);
+    CREATE INDEX IF NOT EXISTS idx_umimail_expires ON UmiMail(expires_at);
+  `);
+  console.log('[init-data] 13.058 broadcast pictures/description/title edits, episode description edits and UmiMail verified.');
+}
+// README 13.059 (Salem round 6): unionTV#15 + Go-Live! (video) live in the SAME tables as UnionRadio#15 (Salem D: one volume, one
+// database for both; split later if we ever need to): UserBroadcasts.medium 'radio' | 'tv' (a unionTV Show), episode kinds
+// 'talk' (Share-A-Thought), 'episode' (unionRadio#15), 'golive' (Go-Live!), 'tv' (unionTV#15 episode). 18+ and "Post Anonymously?"
+// marks, videos still being turned into MP4 (processing), follows of shows + episodes, anonymous visitors' posts (when the
+// Admin Hub allows them), the login lockout + sign-ups per address, deleted accounts (username never re-created).
+{
+  const addColumn = (table, column, definition) => {
+    if (!db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)) return;
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+    if (!columns.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  };
+  addColumn('UserBroadcasts', 'medium', "TEXT NOT NULL DEFAULT 'radio'");
+  addColumn('UserBroadcasts', 'is_anonymous', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('UserBroadcastEpisodes', 'is_adult', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('UserBroadcastEpisodes', 'is_anonymous', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('UserBroadcastEpisodes', 'anon_poster_id', 'INTEGER');
+  addColumn('UserBroadcastEpisodes', 'processing', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('UserBroadcastEpisodes', 'processing_source', 'TEXT');
+  addColumn('UserBroadcastEpisodes', 'title_edits', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('users', 'account_deleted_at', 'TEXT');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS UserBroadcastFollows (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      broadcast_id INTEGER NOT NULL,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(user_id, broadcast_id)
+    );
+    CREATE TABLE IF NOT EXISTS UserEpisodeFollows (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      episode_id INTEGER NOT NULL,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(user_id, episode_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_broadcast_follows_b ON UserBroadcastFollows(broadcast_id);
+    CREATE INDEX IF NOT EXISTS idx_episode_follows_e ON UserEpisodeFollows(episode_id);
+    CREATE TABLE IF NOT EXISTS AnonymousPosters (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      visitor_key TEXT NOT NULL UNIQUE,
+      address_hash TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      last_post_at TEXT,
+      post_count INTEGER NOT NULL DEFAULT 0,
+      is_banned INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_anon_posters_address ON AnonymousPosters(address_hash);
+    CREATE TABLE IF NOT EXISTS LoginAttempts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      key TEXT NOT NULL UNIQUE,
+      failures INTEGER NOT NULL DEFAULT 0,
+      first_failure_at TEXT,
+      locked_until TEXT,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS SignupsByAddress (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      address_hash TEXT NOT NULL,
+      user_id INTEGER,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_signups_address ON SignupsByAddress(address_hash, created_at);
+    CREATE INDEX IF NOT EXISTS idx_episodes_kind_scheduled ON UserBroadcastEpisodes(kind, scheduled_at);
+  `);
+  console.log('[init-data] 13.059 unionTV/Go-Live columns, follows, anonymous posters, login lockout and deleted accounts verified.');
+}
 console.log('[init-data] UserBroadcasts/UserBroadcastEpisodes tables verified.');
 importLegacyEpisodes(db);
 

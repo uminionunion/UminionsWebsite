@@ -1,0 +1,242 @@
+// README 13.054 (Salem, questions B + L + M): the Traffic window's "UnionRadio" page (top admin only).
+//   GET  /api/monitor/unionradio                      numbers for 24 hours … 1 year, who uploads the most, problems, reports
+//   POST /api/monitor/unionradio/reports/:id/handled  marks a report handled
+//   POST /api/monitor/unionradio/episodes/:id/delete  deletes an episode (or talk) by its ID number, with its file
+// Uploads, favorites, votes… are counted from the radio tables; airings and problems from the UnionRadio log
+// (unionradio-log.ts: normal rows 7 days, failed rows 90 days; daily totals kept, so periods reach back a year).
+// Who uploads the most is shown by username on purpose (Salem: to check on someone sending thousands of talks);
+// it changes nothing for them.
+import { softDelete } from './soft-delete.js';
+import { promises as fs } from 'fs';
+import { sql } from 'kysely';
+import { db } from './db.js';
+import { dayOf, ERROR_KEEP_DAYS, logsDb, RAW_KEEP_DAYS } from './monitor-db.js';
+import { noteRadio, recentMediaDebug } from './unionradio-log.js';
+import { audienceNow } from './unionradio-audience.js';
+import { uploadedFilePath } from './unionradio.js';
+const PERIODS = [{ label: '24 hours', days: 1 }, { label: '7 days', days: 7 }, { label: '30 days', days: 30 }, { label: '90 days', days: 90 },
+    { label: '180 days', days: 180 }, { label: '1 year', days: 365 }];
+const DAY = 24 * 60 * 60 * 1000;
+const LOGGED = ['upload_episode', 'upload_talk', 'upload_refused', 'upload_failed', 'on_air', 'not_aired', 'aired', 'play_error', 'reported', 'admin_delete'];
+async function count(query) {
+    const result = await query.execute(db).catch(() => null);
+    return Number(result?.rows[0]?.n ?? 0);
+}
+const logged = (kind, days) => Number(logsDb.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM daily WHERE metric = 'radio' AND key = ? AND day >= ?").get(kind, dayOf(Date.now() - (days - 1) * DAY)).n);
+async function periodCounts(days) {
+    const since = sql.raw(`datetime('now', '-${days * 24} hours')`);
+    const sinceIso = new Date(Date.now() - days * DAY).toISOString();
+    const nowIso = new Date().toISOString();
+    return {
+        // From the radio tables (legacy preview test rows are left out).
+        episodes: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE kind = 'episode' AND legacy = 0 AND created_at >= ${since}`), // 13.059: sound only (unionTV has its own page)
+        talks: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE kind = 'talk' AND legacy = 0 AND created_at >= ${since}`),
+        uploaders: await count(sql `SELECT COUNT(DISTINCT user_id) AS n FROM UserBroadcastEpisodes WHERE legacy = 0 AND created_at >= ${since}`),
+        scheduled: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE scheduled_at >= ${sinceIso} AND scheduled_at <= ${nowIso} AND media_url IS NOT NULL`),
+        airedTables: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE last_played_at >= ${sinceIso} AND legacy = 0`),
+        couldNotMeasure: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE duration_seconds = 0 AND scheduled_at >= ${sinceIso} AND scheduled_at <= ${nowIso}`),
+        broadcastsMade: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcasts WHERE legacy = 0 AND created_at >= ${since}`),
+        favorites: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodeFavorites WHERE created_at >= ${since}`),
+        broadcastFavorites: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastFavorites WHERE created_at >= ${since}`),
+        follows: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcasterFollows WHERE created_at >= ${since}`),
+        reminders: await count(sql `SELECT COUNT(*) AS n FROM UnionRadioReminders WHERE created_at >= ${since}`),
+        votes: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodeVotes WHERE created_at >= ${since}`),
+        comments: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodeComments WHERE created_at >= ${since}`),
+        // 13.055: radio reports are in the one `reports` table (context episode / talk / broadcast).
+        reports: await count(sql `SELECT COUNT(*) AS n FROM reports WHERE context IN ('episode', 'talk', 'broadcast') AND created_at >= ${since}`),
+        // 13.055 (Salem, question J): the longest the shared talk queue got (daily highest, kept a year).
+        queuePeak: Number(logsDb.prepare("SELECT COALESCE(MAX(max), 0) AS n FROM daily WHERE metric = 'radio_queue' AND key = 'talks' AND day >= ?")
+            .get(dayOf(Date.now() - (days - 1) * DAY)).n),
+        // From the UnionRadio log's daily totals (counted from 13.054 on).
+        ...Object.fromEntries(LOGGED.map(kind => [kind, logged(kind, days)])),
+    };
+}
+async function topUploaders(days) {
+    const since = sql.raw(`datetime('now', '-${days * 24} hours')`);
+    const result = await sql `
+    SELECT e.user_id, u.username, SUM(e.kind = 'talk') AS talks, SUM(e.kind != 'talk') AS episodes, COUNT(*) AS total, MAX(e.created_at) AS last_at
+    FROM UserBroadcastEpisodes e LEFT JOIN users u ON u.id = e.user_id
+    WHERE e.legacy = 0 AND e.created_at >= ${since} GROUP BY e.user_id ORDER BY total DESC LIMIT 15`.execute(db).catch(() => ({ rows: [] }));
+    return result.rows.map(r => ({ ...r, talks: Number(r.talks), episodes: Number(r.episodes), total: Number(r.total) }));
+}
+async function unionRadioPage() {
+    const periods = [];
+    for (const p of PERIODS)
+        periods.push({ ...p, ...(await periodCounts(p.days)), top: await topUploaders(p.days) });
+    const nowIso = new Date().toISOString();
+    const now = {
+        onAir: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE scheduled_at <= ${nowIso} AND duration_seconds > 0 AND last_played_at IS NULL AND media_url IS NOT NULL`),
+        talksWaiting: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE kind = 'talk' AND scheduled_at > ${nowIso}`),
+        upcoming: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE kind != 'talk' AND scheduled_at > ${nowIso}`),
+        archive: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE play_count > 0`),
+        broadcasts: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcasts`),
+        legacy: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE legacy = 1`),
+        openReports: await count(sql `SELECT COUNT(*) AS n FROM reports WHERE context IN ('episode', 'talk', 'broadcast') AND coalesce(status, 'open') = 'open'`),
+        ...audienceNow(),
+        showcases: await count(sql `SELECT COUNT(*) AS n FROM users WHERE radio_favorites_public = 1`),
+    };
+    // Everything that went wrong (kept 90 days), newest first, with the ID numbers to look up.
+    const problems = logsDb.prepare(`SELECT id, ts, kind, episode_id, broadcast_id, user_id, note FROM radio_events WHERE ok = 0 AND kind != 'reported'
+    ORDER BY ts DESC LIMIT 80`).all();
+    const recent = logsDb.prepare('SELECT id, ts, kind, ok, episode_id, broadcast_id, user_id, note FROM radio_events ORDER BY ts DESC LIMIT 60').all();
+    const userIds = [...new Set([...problems, ...recent].map(p => p.user_id).filter((id) => !!id))];
+    const names = new Map((userIds.length ? await db.selectFrom('users').select(['id', 'username']).where('id', 'in', userIds).execute() : []).map(u => [u.id, u.username]));
+    const withName = (rows) => rows.map(r => ({ ...r, username: r.user_id ? names.get(r.user_id) || null : null }));
+    // 13.055: radio reports now live in `reports` (shown with every other report in the Reports list on this page).
+    const reports = (await sql `
+    SELECT r.id, u.username AS reporter, r.reporter_id, json_extract(r.evidence, '$.episodeId') AS episode_id, json_extract(r.evidence, '$.broadcastId') AS broadcast_id,
+      r.reason, coalesce(r.status, 'open') AS status, r.created_at, e.name AS episode_name, b.name AS broadcast_name, h.username AS host, (e.id IS NOT NULL) AS episode_exists
+    FROM reports r LEFT JOIN users u ON u.id = r.reporter_id LEFT JOIN UserBroadcastEpisodes e ON e.id = json_extract(r.evidence, '$.episodeId')
+    LEFT JOIN UserBroadcasts b ON b.id = json_extract(r.evidence, '$.broadcastId') LEFT JOIN users h ON h.id = r.reported_id
+    WHERE r.context IN ('episode', 'talk', 'broadcast')
+    ORDER BY (coalesce(r.status, 'open') = 'open') DESC, r.created_at DESC LIMIT 60`.execute(db).catch(() => ({ rows: [] }))).rows;
+    // 13.055 (Salem, question G): who heard each airing (newest 80), with the episode's name and host.
+    const audienceRows = logsDb.prepare('SELECT * FROM radio_audience ORDER BY started_at DESC LIMIT 80').all();
+    const audienceIds = audienceRows.map(a => a.episode_id);
+    const audienceNames = new Map((audienceIds.length ? await db.selectFrom('UserBroadcastEpisodes as e').leftJoin('users as u', 'u.id', 'e.user_id')
+        .select(['e.id', 'e.name', 'u.username']).where('e.id', 'in', audienceIds).execute() : []).map(e => [e.id, e]));
+    const audience = audienceRows.map(a => ({ ...a, name: audienceNames.get(a.episode_id)?.name ?? null, host: audienceNames.get(a.episode_id)?.username ?? null }));
+    // OUT OF DATE, COMMENTED OUT (README 13.055): the 13.054 list read UnionRadioReports. To be DELETED before the push.
+    //   const reports = (await sql<{ id: number; reporter: string | null; reporter_id: number; episode_id: number | null; broadcast_id: number | null; reason: string; status: string;
+    //     created_at: string; episode_name: string | null; broadcast_name: string | null; host: string | null; episode_exists: number }>`
+    //     SELECT r.id, u.username AS reporter, r.reporter_id, r.episode_id, r.broadcast_id, r.reason, r.status, r.created_at,
+    //       e.name AS episode_name, b.name AS broadcast_name, h.username AS host, (e.id IS NOT NULL) AS episode_exists
+    //     FROM UnionRadioReports r LEFT JOIN users u ON u.id = r.reporter_id LEFT JOIN UserBroadcastEpisodes e ON e.id = r.episode_id
+    //     LEFT JOIN UserBroadcasts b ON b.id = r.broadcast_id LEFT JOIN users h ON h.id = COALESCE(e.user_id, b.user_id)
+    //     ORDER BY (r.status = 'open') DESC, r.created_at DESC LIMIT 60`.execute(db).catch(() => ({ rows: [] }))).rows;
+    const daily = (await sql `
+    SELECT substr(created_at, 1, 10) AS day, SUM(kind != 'talk') AS episodes, SUM(kind = 'talk') AS talks FROM UserBroadcastEpisodes
+    WHERE legacy = 0 AND created_at >= datetime('now', '-30 days') GROUP BY day ORDER BY day`.execute(db).catch(() => ({ rows: [] }))).rows
+        .map(d => ({ day: d.day, episodes: Number(d.episodes), talks: Number(d.talks) }));
+    return { periods, now, problems: withName(problems), recent: withName(recent), reports, audience, daily, keep: { rawDays: RAW_KEEP_DAYS, errorDays: ERROR_KEEP_DAYS } };
+}
+/**
+ * Removes an episode and everything hanging off it (votes, comments, favorites, reminders, plays, top picks) and its file.
+ * 13.056 (Salem, MM): with `soft` (listeners' 30 👎, an admin) it is NOT really deleted: soft-delete.ts keeps a copy in
+ * DeletedContent (is_deleted = 1; set 0 to bring it back) and the sound file stays on disk. Only the owner's own delete is real.
+ */
+export async function deleteEpisodeById(episodeId, soft) {
+    const episode = await db.selectFrom('UserBroadcastEpisodes').select(['id', 'media_url', 'broadcast_id', 'user_id', 'name']).where('id', '=', episodeId).executeTakeFirst();
+    if (!episode)
+        return null;
+    if (soft) {
+        // 13.059 (Salem B.2.5): only a person's delete (an admin, the owner) closes the reports. A listeners' delete at 30 👎 leaves
+        // the automatic report open, so the admins see it and can Undelete it. (~~every soft delete archived them~~, 13.056.)
+        if (soft.deletedBy)
+            await db.updateTable('reports').set({ status: 'archived', handled_at: new Date().toISOString() })
+                .where('context', 'in', ['episode', 'talk', 'golive', 'tv']).where(sql `json_extract(evidence, '$.episodeId') = ${episodeId}`)
+                .where(sql `coalesce(status, 'open') = 'open'`).execute();
+        await softDelete('episode', episodeId, { reason: soft.reason, deletedBy: soft.deletedBy ?? null, title: episode.name, ownerId: episode.user_id });
+        return episode;
+    }
+    const media = await db.selectFrom('UserBroadcastEpisodeMedia').select('media_url').where('episode_id', '=', episodeId).execute();
+    await db.transaction().execute(async (trx) => {
+        for (const table of ['UserBroadcastEpisodeMedia', 'UserBroadcastEpisodePlays', 'UserBroadcastEpisodeVotes', 'UserBroadcastEpisodeFavorites',
+            'UserBroadcastEpisodeComments', 'UnionRadioReminders', 'UnionRadioTopPicks']) {
+            await trx.deleteFrom(table).where('episode_id', '=', episodeId).execute();
+        }
+        // 13.055: its open reports move to Archived (they keep their copy). ~~UnionRadioReports~~ (out of date)
+        await trx.updateTable('reports').set({ status: 'archived', handled_at: new Date().toISOString() })
+            .where('context', 'in', ['episode', 'talk']).where(sql `json_extract(evidence, '$.episodeId') = ${episodeId}`)
+            .where(sql `coalesce(status, 'open') = 'open'`).execute();
+        await trx.deleteFrom('UserBroadcastEpisodes').where('id', '=', episodeId).execute();
+    });
+    // Only files UnionRadio stored itself are removed (never pictures or files other things may share).
+    for (const url of new Set([episode.media_url, ...media.map(m => m.media_url)])) {
+        const file = uploadedFilePath(url);
+        if (file && /[\\/](unionradio|uniontv)[\\/]/.test(file))
+            await fs.rm(file, { force: true }).catch(() => undefined); // 13.059: + unionTV videos
+    }
+    return episode;
+}
+// ---------------------------------------------------------------- 13.059 (Salem B.2.4): the Traffic window's "unionTV" page
+// Go-Lives and unionTV#15 episodes + shows, views (who watched each airing, from radio_audience), problems (processing, playback),
+// the newest diagnostics rows (media_debug: 7 days, problems 90 days). Logs live in logs.sqlite, in its own volume (monitor-db.ts).
+const TV_LOGGED = ['upload_golive', 'upload_tv', 'processing', 'processing_failed'];
+async function unionTvPage() {
+    const periods = [];
+    for (const p of PERIODS) {
+        const since = sql.raw(`datetime('now', '-${p.days * 24} hours')`);
+        const sinceMs = Date.now() - p.days * DAY;
+        const views = logsDb.prepare("SELECT COALESCE(SUM(listeners_total), 0) AS n, COUNT(*) AS airings FROM radio_audience WHERE kind IN ('golive', 'tv') AND started_at >= ?")
+            .get(sinceMs);
+        periods.push({
+            ...p,
+            goLives: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE kind = 'golive' AND created_at >= ${since}`),
+            tvEpisodes: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE kind = 'tv' AND created_at >= ${since}`),
+            tvShows: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcasts WHERE medium = 'tv' AND created_at >= ${since}`),
+            anonymous: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE is_anonymous = 1 AND kind IN ('golive', 'tv') AND created_at >= ${since}`),
+            loggedOut: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE user_id = 0 AND created_at >= ${since}`),
+            adult: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE is_adult = 1 AND kind IN ('golive', 'tv') AND created_at >= ${since}`),
+            views: Number(views.n), airings: Number(views.airings),
+            playProblems: Number(logsDb.prepare("SELECT COUNT(*) AS n FROM media_debug WHERE kind = 'play' AND ok = 0 AND ts >= ?").get(sinceMs).n),
+            ...Object.fromEntries(TV_LOGGED.map(kind => [kind, logged(kind, p.days)])),
+        });
+    }
+    const nowIso = new Date().toISOString();
+    const now = {
+        processing: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE processing = 1`),
+        goLivesWaiting: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE kind = 'golive' AND scheduled_at > ${nowIso} AND media_url IS NOT NULL`),
+        tvUpcoming: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE kind = 'tv' AND scheduled_at > ${nowIso} AND media_url IS NOT NULL`),
+        tvShows: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcasts WHERE medium = 'tv'`),
+        videos: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE kind IN ('golive', 'tv') AND media_url IS NOT NULL`),
+        anonymousPosters: await count(sql `SELECT COUNT(*) AS n FROM AnonymousPosters`),
+    };
+    const mostWatched = logsDb.prepare("SELECT episode_id, kind, listeners_total, listeners_peak, started_at FROM radio_audience WHERE kind IN ('golive', 'tv') ORDER BY listeners_total DESC, started_at DESC LIMIT 20")
+        .all();
+    const ids = mostWatched.map(m => m.episode_id);
+    const names = new Map((ids.length ? await db.selectFrom('UserBroadcastEpisodes as e').leftJoin('users as u', 'u.id', 'e.user_id')
+        .select(['e.id', 'e.name', 'u.username', 'e.is_anonymous']).where('e.id', 'in', ids).execute() : []).map(e => [e.id, e]));
+    const problems = logsDb.prepare(`SELECT id, ts, kind, episode_id, broadcast_id, user_id, note FROM radio_events WHERE ok = 0 AND kind IN ('processing_failed', 'upload_refused', 'upload_failed', 'play_error')
+    ORDER BY ts DESC LIMIT 60`).all();
+    return {
+        periods, now, problems,
+        mostWatched: mostWatched.map(m => ({ ...m, name: names.get(m.episode_id)?.name ?? null, host: names.get(m.episode_id)?.username ?? null, anonymous: !!names.get(m.episode_id)?.is_anonymous })),
+        diagnostics: recentMediaDebug(80),
+        keep: { rawDays: RAW_KEEP_DAYS, errorDays: ERROR_KEEP_DAYS },
+    };
+}
+export function addUnionRadioStatsRoutes(router, admin) {
+    router.get('/api/monitor/uniontv', ...admin, async (_req, res, next) => {
+        try {
+            res.json(await unionTvPage());
+        }
+        catch (error) {
+            next(error);
+        }
+    });
+    // 13.059 (Salem A): the heavy playback/recording/upload diagnostics, newest first (?problems=1 = only the problems).
+    router.get('/api/monitor/media-debug', ...admin, (req, res) => {
+        res.set('Cache-Control', 'no-store').json({ rows: recentMediaDebug(Number(req.query.limit) || 100, req.query.problems === '1') });
+    });
+    router.get('/api/monitor/unionradio', ...admin, async (_req, res, next) => {
+        try {
+            res.json(await unionRadioPage());
+        }
+        catch (error) {
+            next(error);
+        }
+    });
+    // OUT OF DATE, COMMENTED OUT (README 13.055): reports are handled in the shared Reports list (friends.ts admin actions).
+    // To be DELETED before the push.
+    //  router.post('/api/monitor/unionradio/reports/:id/handled', ...admin, async (req: Request, res: Response, next: NextFunction) => {
+    //    try {
+    //      const id = Number.parseInt(String(req.params.id), 10);
+    //      const result = await db.updateTable('UnionRadioReports').set({ status: 'handled', handled_at: new Date().toISOString() }).where('id', '=', id).executeTakeFirst();
+    //      res.status(Number(result.numUpdatedRows) ? 200 : 404).json({ ok: !!Number(result.numUpdatedRows) });
+    //    } catch (error) { next(error); }
+    //  });
+    router.post('/api/monitor/unionradio/episodes/:id/delete', ...admin, async (req, res, next) => {
+        try {
+            const id = Number.parseInt(String(req.params.id), 10);
+            const deleted = Number.isFinite(id) ? await deleteEpisodeById(id, { reason: 'deleted by the top admin (Traffic → UnionRadio, by ID)', deletedBy: Number(req.user?.userId) || null }) : null;
+            if (!deleted)
+                return res.status(404).json({ error: `There is no episode #${req.params.id}.` });
+            noteRadio('admin_delete', true, { episodeId: deleted.id, broadcastId: deleted.broadcast_id, userId: deleted.user_id, note: `"${deleted.name}" deleted by the top admin` });
+            res.json({ ok: true, id: deleted.id, name: deleted.name });
+        }
+        catch (error) {
+            next(error);
+        }
+    });
+}

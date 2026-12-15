@@ -51,7 +51,8 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, mode, onSwitchMo
         login(data);
         onClose();
       } else {
-        setError(data.message || 'An error occurred.');
+        // 13.059: the server answers with `error` (e.g. the 3-hour lock after 5 wrong passwords, the sign-up limit); ~~data.message only~~ (out of date)
+        setError(data.error || data.message || 'An error occurred.');
       }
     } catch (err) {
       setError('Failed to connect to the server.');

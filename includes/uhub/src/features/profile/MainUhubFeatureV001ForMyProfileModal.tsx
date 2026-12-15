@@ -9,11 +9,12 @@ import MainUhubFeatureV001ForProductDetailModal from './MainUhubFeatureV001ForPr
 import MainUhubFeatureV001ForFriendsView from './MainUhubFeatureV001ForFriendsView';
 import { OPEN_FRIEND_CHAT_EVENT } from '../friends/friends-api';
 import MainUhubFeatureV001ForSettingsView from './MainUhubFeatureV001ForSettingsView';
-import { CreateBroadcastView } from './CreateBroadcastView';
+// 13.056: OUT OF DATE, COMMENTED OUT (My Broadcasts is a UnionRadio tab). To be DELETED before the push.
+// import { CreateBroadcastView } from './CreateBroadcastView';
 import ProductQueuedImage from '../../components/ProductQueuedImage';
 import ProductSkeletons from '../../components/ProductSkeletons';
 import { IMAGE_LOAD_PRIORITY } from '../../lib/image-load-queue';
-import { MoreHorizontal, Radio, Heart } from 'lucide-react';
+import { MoreHorizontal, Radio, Heart, Shield, Activity } from 'lucide-react';
 // Quest 3: enqueueProductImageBatch (bulk preload of every product picture) is no longer used here.
 import { addToMainCart, LOGIN_REQUEST_EVENT, MAIN_CART_OPEN_EVENT } from '../../lib/internal-cart';
 import MainCartView from './MainCartView';
@@ -37,14 +38,21 @@ import { pictureAsset } from '../../lib/picture-assets';
 import 'leaflet/dist/leaflet.css';
 // 13.041 (Salem): pieces of this file moved to their own files so each can be looked after on its own (README 13.041):
 import { useMobileViewport } from '../../hooks/useMobileViewport';
-import { BroadcastView } from '../hub/BroadcastView';
+import { BroadcastView, LazyUnionRadioView } from '../hub/BroadcastView';
 import { UnionPoliticCandidates } from '../hub/UnionPoliticCandidates';
 import { BottomPromoCarousel, CoverImageRotator, FooterPosterCarousel, HeaderProductCarousel, RotatingUnionEventCard, useManagedCarouselItems } from '../hub/carousels';
-import { AccountStatusButton, AdminHubButton, SiteWideMuteButton, TrafficButton } from '../hub/hub-buttons';
+import { AccountStatusButton, AdminHubButton, TrafficButton } from '../hub/hub-buttons'; // 13.056: ~~SiteWideMuteButton~~ → RadioUnmuteButton
 import { SitePageKey, WelcomeDescription, WelcomeTitleButton, useSitePage } from '../hub/site-pages';
 import { MainUhubFeatureV001ForSocialIcon, socialLinksLeft, socialLinksRight } from '../hub/social-links';
 import { CustomButtonGrid, CustomButtonPagesPanel, useCustomButtonPager } from '../custom-buttons/CustomButtonGrid';
 import { runCustomButton } from '../custom-buttons/custom-button-actions';
+import { setRadioHubSeeThrough } from '../../lib/radio-engine'; // 13.055
+// 13.056 (Salem A/E/F/GG/BB): unmute + takeover + live notes, share links, site settings (README 13.056)
+import { OnAirChip, RadioLiveBar, RadioUnmuteButton, snoozeTakeover, type RadioTab } from '../unionradio/radio-takeover';
+import { hasSharedRadio } from '../unionradio/radio-share';
+import { storeTitle, useSiteSettings, useSiteSettingsLoaded } from '../../lib/site-settings';
+import { NowPlayingBar, RadioControlGroup } from '../unionradio/NowPlayingBar';
+import { RadioHeaderTicker } from '../unionradio/radio-header-ticker'; // 13.058 (Salem G): also above Store 15 in the far-right UnionRadio#15
 import { pageOfButton } from '../custom-buttons/custom-button-pages';
 const HomeModal = React.lazy(() => import('../hub/HomeModal'));
 const SitePageModal = React.lazy(() => import('../hub/SitePageModal'));
@@ -189,6 +197,16 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   const [userStoreProducts, setUserStoreProducts] = useState<Product[]>([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
   const [centerRightView, setCenterRightView] = useState(ALL_STORES[20]);
+  // 13.056 (Salem F): the far-right column opens on the store user id 1 picks in the Admin Hub (1–30; it was always 20).
+  const siteSettings = useSiteSettings();
+  const siteSettingsLoaded = useSiteSettingsLoaded();
+  const defaultStoreApplied = useRef(false);
+  useEffect(() => {
+    if (!siteSettingsLoaded || defaultStoreApplied.current) return;
+    defaultStoreApplied.current = true;
+    const store = ALL_STORES.find(s => s.number === siteSettings.defaultStore);
+    if (store) setCenterRightView(current => (current.number === 20 ? store : current));
+  }, [siteSettingsLoaded, siteSettings.defaultStore]);
   const [isAddProductModalOpen, setAddProductModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [isProductDetailModalOpen, setProductDetailModalOpen] = useState(false);
@@ -213,6 +231,12 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   // 5-second switches redraw only the banner, not this whole hub (Quest 13).
   const { items: bottomPromoItems } = useManagedCarouselItems('bottom');
   const mobileBottomBannerItems = useMemo(() => bottomPromoItems.filter(item => item.image_url), [bottomPromoItems]);
+  // 13.058 (Salem E): the phone's top banner = cover pictures, then user id 1's extra phone banners, then (downBottom on) the bottom banner's.
+  const mobileTopBannerItems = useMemo(() => {
+    const extra = (siteSettings.mobileUpTopBanners || []).map(b => ({ image_url: b.image_url, website: b.website || null }));
+    const items = [...extra, ...(siteSettings.advertiseDownBottom ? mobileBottomBannerItems : [])];
+    return items.length ? items : undefined;
+  }, [siteSettings.mobileUpTopBanners, siteSettings.advertiseDownBottom, mobileBottomBannerItems]);
   const [leftWidthMobile, setLeftWidthMobile] = useState(25);
   const [centerWidthMobile, setCenterWidthMobile] = useState(50);
   const [rightWidthMobile, setRightWidthMobile] = useState(25);
@@ -226,6 +250,8 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   const [homeModalLoaded, setHomeModalLoaded] = useState(false);
   useEffect(() => { if (isHomeModalOpen) setHomeModalLoaded(true); }, [isHomeModalOpen]);
   const [areProfileSurfacesOpaque, setAreProfileSurfacesOpaque] = useState(true);
+  // 13.055 (Salem): while the hub is see-through ("Toggle transparency"), the big U behind it pulses with UnionRadio.
+  useEffect(() => { setRadioHubSeeThrough(!areProfileSurfacesOpaque); return () => setRadioHubSeeThrough(false); }, [areProfileSurfacesOpaque]);
   const [isButton18Active, setIsButton18Active] = useState(false);
   const [isSnakeModalOpen, setIsSnakeModalOpen] = useState(false);
   const [openSitePage, setOpenSitePage] = useState<SitePageKey | null>(null);
@@ -264,6 +290,27 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   const [isLoadingFriendsStores, setIsLoadingFriendsStores] = useState(false);  
   const [isQuadrantViewOpen, setQuadrantViewOpen] = useState(false);
   const [broadcastView, setBroadcastView] = useState('UnionNews#14');
+  const [radioTab, setRadioTab] = useState<RadioTab>('air'); // 13.056: which UnionRadio tab opens (takeover tabs, My Broadcasts)
+  // 13.056 (Salem E): a shared UnionRadio link opens the uHub on UnionRadio#15.
+  useEffect(() => {
+    if (!isOpen || !hasSharedRadio()) return;
+    setCenterView('broadcasts');
+    setRadioTab('air');
+    setBroadcastView('UnionRadio#15');
+  }, [isOpen]);
+  // 13.058 (Salem F): unmuting also turns the far-right column to UnionRadio#15 (its LIVE NOW bar + now playing live there).
+  const showRadioStore = useCallback(() => {
+    const store = ALL_STORES.find(s => s.number === 15);
+    if (store) setCenterRightView(store);
+    setIsRightSectionCollapsed(false);
+  }, []);
+  const openRadio = useCallback((tab: RadioTab = 'air') => {
+    setCenterView('broadcasts');
+    setMobileSection('front');
+    setRadioTab(tab);
+    setAreFeatureIconsActive(prev => ({ ...prev, heart: false, lion: false, microphone: true }));
+    setBroadcastView(tab === 'mine' ? 'MyBroadcasts' : 'UnionRadio#15');
+  }, []);
   const [broadcastLeftWidth, setBroadcastLeftWidth] = useState(33);
   const [broadcastRightWidth, setBroadcastRightWidth] = useState(67);
   const [broadcastCarouselImageCount, setBroadcastCarouselImageCount] = useState<number>(9);
@@ -1240,7 +1287,8 @@ const resetRightSection = () => {
         )}
       </div>
     </div>
-    <div className="mb-3 overflow-hidden border rounded-md"><FooterPosterCarousel /></div>
+    {/* 13.056 (Salem GG): ToggleRightCarouselAds (Admin Hub → Site settings) */}
+    {siteSettings.rightCarouselAds && <div className="mb-3 overflow-hidden border rounded-md"><FooterPosterCarousel /></div>}
     <div id="MainUhubFeatureV001ForUsersStores" className="border rounded-md p-2 flex flex-col h-full" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
   <div className="flex justify-between items-center mb-2 sticky top-0 z-10 uhub-users-stores-header" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
     <div className="flex items-center flex-1">
@@ -1342,10 +1390,12 @@ const resetRightSection = () => {
               <UnionPoliticCandidates filtersOpen={isPoliticFilterOpen} />
             )}
 
+            {/* 13.058 (Salem G): what you hear, above "Store 15" on the far-right UnionRadio#15 page (it left the middle screen). */}
+            {centerRightView.number === 15 && <div className="mb-2" data-far-right-now-playing><NowPlayingBar /></div>}
             {!isUnionSAM20 && !isUnionPolitic19 && (
   <div id="MainUhubFeatureV001ForStoreColumn" className="border rounded-md p-2 flex flex-col h-full" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
     <div className="flex justify-between items-center mb-2">
-      <h4 className="font-semibold text-center flex-1">Store {String(centerRightView.number).padStart(2, '0')}</h4>
+      <h4 className="font-semibold text-center flex-1" data-store-section-title>{storeTitle(siteSettings, centerRightView.number)}</h4> {/* 13.058 (Salem H): renamed in Admin Hub → Site settings → Page 2 */}
       <Button variant="ghost" size="icon" className="uhub-store-action h-7 w-7" onClick={showMainCart} aria-label={user ? 'View cart' : 'Log in to view your cart'} title={user ? 'View cart' : 'Log in to view your cart'}>
         <ShoppingCart className="h-4 w-4" />
       </Button>
@@ -1440,27 +1490,30 @@ const resetRightSection = () => {
 default:
     const currentBroadcast = broadcasts[broadcastView];
     const moveNavigationBelowMemeBox = isMobile && broadcastView === 'UnionNews#14';
-    const broadcastNavigation = <div className="uhub-broadcast-navigation flex items-center justify-between mb-4">
-  <div className="flex items-center gap-2">
-    <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }} onClick={() => {
+    // 13.056 (Salem B): left arrow far left, the title in the middle, extra buttons between the title and the right arrow,
+    // which sits at the far right. ~~arrows hugging the title on the left, extras far right~~ (out of date)
+    const broadcastNavigation = <div className="uhub-broadcast-navigation mb-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2" data-broadcast-header>
+  <div className="flex items-center justify-start">
+    <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }} aria-label="Previous section" onClick={() => {
       const currentIndex = broadcastKeys.indexOf(broadcastView);
       const nextIndex = (currentIndex - 1 + broadcastKeys.length) % broadcastKeys.length;
+      if (broadcastKeys[nextIndex] === 'MyBroadcasts') setRadioTab('mine');
       setBroadcastView(broadcastKeys[nextIndex]);
     }}>
       <ChevronLeft />
     </Button>
-    <h3 className="text-center font-bold">{currentBroadcast?.title || 'MyBroadcasts'}</h3>
-    <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }} onClick={() => {
-      const currentIndex = broadcastKeys.indexOf(broadcastView);
-      const nextIndex = (currentIndex + 1) % broadcastKeys.length;
-      setBroadcastView(broadcastKeys[nextIndex]);
-    }}>
-      <ChevronRight />
-    </Button>
   </div>
+  {/* 13.058 (Salem D.1/D.2, K): UnionRadio#15 + My Broadcasts: the purple controls (only while something plays) left of a title that
+      turns like a ticker (title → now playing → episode → broadcast). ~~plain <h3> title~~ (still used for the other sections). */}
+  {broadcastView === 'UnionRadio#15' || broadcastView === 'MyBroadcasts'
+    ? <div className="flex min-w-0 items-center justify-center gap-1" data-radio-header>
+        <RadioControlGroup />
+        <h3 className="min-w-0 flex-1 text-center font-bold leading-tight"><RadioHeaderTicker title={currentBroadcast?.title || 'My Broadcasts'} /></h3>
+      </div>
+    : <h3 className="min-w-0 text-center font-bold leading-tight">{currentBroadcast?.title || 'My Broadcasts'}</h3>}
 
-  {/* Show ALL collapsed section buttons in title bar */}
-  <div className="flex gap-1">
+  {/* Show ALL collapsed section buttons in title bar (between the title and the right arrow) */}
+  <div className="flex items-center justify-end gap-1">
     {/* LEFT SECTION (uHome-Hub) COLLAPSE BUTTON */}
     {isLeftSectionCollapsed && !isMobile && (
       <button
@@ -1549,6 +1602,14 @@ default:
 )}
       </>
     )}
+    <Button variant="ghost" size="icon" className="ml-1 h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }} aria-label="Next section" onClick={() => {
+      const currentIndex = broadcastKeys.indexOf(broadcastView);
+      const nextIndex = (currentIndex + 1) % broadcastKeys.length;
+      if (broadcastKeys[nextIndex] === 'MyBroadcasts') setRadioTab('mine');
+      setBroadcastView(broadcastKeys[nextIndex]);
+    }}>
+      <ChevronRight />
+    </Button>
   </div>
 </div>;
 return (
@@ -1562,8 +1623,11 @@ return (
         }}><X className="h-4 w-4" /></Button>
       </div>
     )}
+    {/* 13.056 (Salem E): My Broadcasts is UnionRadio's own tab now (what you aired + the upload form).
+        OUT OF DATE, COMMENTED OUT: {user ? <CreateBroadcastView /> : <p>You must be logged in to create a broadcast.</p>}
+        (the old My Broadcasts form, features/profile/CreateBroadcastView.tsx). To be DELETED before the push. */}
     {broadcastView === 'MyBroadcasts' ? 
-      (user ? <CreateBroadcastView /> : <p className="text-center text-muted-foreground">You must be logged in to create a broadcast.</p>) 
+      <React.Suspense fallback={<div className="uhub-skeleton h-full min-h-[50vh] w-full rounded-md" role="status" aria-label="Loading My Broadcasts" />}><LazyUnionRadioView initialTab="mine" /></React.Suspense>
       : (currentBroadcast ? <BroadcastView 
   broadcast={currentBroadcast} 
   user={user}
@@ -1572,6 +1636,9 @@ return (
   setUnionNews14Images={setUnionNews14Images}
   onOpenAdminHub={() => setIsAdminHubOpen(true)}
   onExitUmiMatch={() => { setAreFeatureIconsActive(prev => ({ ...prev, heart: false })); setBroadcastView('UnionNews#14'); }}
+  onOpenMyBroadcasts={() => openRadio('mine')}
+  radioTab={radioTab}
+  onOpenRadio={openRadio}
   onImageZoom={(imageUrl: string, title: string, items: BroadcastItem[], currentIndex: number) => {
     console.log('[PROFILE MODAL] Broadcast carousel image zoom:', title, 'Index:', currentIndex);
     setBroadcastZoomState({
@@ -1622,13 +1689,10 @@ return (
     setMobileSection('front');
   };
 
-  const handleMicrophoneButtonClick = () => {
-    const nextMicrophoneState = !areFeatureIconsActive.microphone;
-    setAreFeatureIconsActive(prev => ({ ...prev, heart: false, lion: false, microphone: nextMicrophoneState }));
-    setCenterView('broadcasts');
-    setMobileSection('front');
-    setBroadcastView(nextMicrophoneState ? 'UnionRadio#15' : 'MyBroadcasts');
-  };
+  // 13.056: always opens UnionRadio#15 (On Air). ~~toggled between UnionRadio#15 and the old My Broadcasts form~~ (out of date:
+  // My Broadcasts is a UnionRadio tab now).
+  const handleMicrophoneButtonClick = () => openRadio('air');
+  const isRadioOpen = centerView === 'broadcasts' && (broadcastView === 'UnionRadio#15' || broadcastView === 'MyBroadcasts');
 
   const handleProfileImageClick = () => {
   if (!user) {
@@ -1699,6 +1763,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
     user, aboutEnabled: aboutPage.page.enabled, termsEnabled: termsPage.page.enabled, areFeatureIconsActive,
     setCustomizableButtonPage, handleTopLeftButtonClick, setIsButton18Active, setIsSnakeModalOpen, setOpenSitePage,
     setAreProfileSurfacesOpaque, setAreFeatureIconsActive, setMobileSection, setCenterView, setBroadcastView, setIsQuadrantsModalOpen,
+    openRadio, // 13.059 (Salem B.2.6): button 15
   });
   const activateBannerButtonRef = useRef<(number: number) => void>(() => undefined);
   const activateBannerButton = (number: number) => {
@@ -1748,7 +1813,8 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
                   <Button type="button" size="sm" onClick={() => onOpenAuthModal('login')}>Log In</Button>
                   <Button type="button" size="sm" className="bg-orange-400 text-black hover:bg-orange-500" onClick={() => onOpenAuthModal('signup')}>Sign Up</Button>
                 </div>}
-              <SiteWideMuteButton />
+              {/* 13.056 (Salem A): ~~SiteWideMuteButton~~ (out of date): the unmute that plays what is live, with "ON AIR" beside it. */}
+              <div className="uhub-mobile-sound"><OnAirChip /><RadioUnmuteButton onFirstUnmute={() => openRadio('air')} onPlay={showRadioStore} /></div>
               {user && <div className="uhub-mobile-login-status"><AccountStatusButton showLogout={showLogout} onClick={() => { if (showLogout) void logout(); else setShowLogout(true); }} /></div>}
             </div>
             {user && <div className="uhub-mobile-account-actions">
@@ -1760,19 +1826,21 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
             <nav className="uhub-mobile-primary-actions" aria-label="Mobile shortcuts">
               <Button type="button" variant="outline" disabled={!user} onClick={() => setIsHomeModalOpen(true)}><Home /><span>Profile</span></Button>
               <Button type="button" variant="outline" aria-current={mobileSection === 'hub' ? 'page' : undefined} onClick={() => setMobileSection('hub')}><MessageSquare /><span>uHome-Hub</span>{unreadChatrooms.size > 0 && <span className="uhub-mobile-unread" aria-label="Unread chats" />}</Button>
-              <Button type="button" variant="outline" onClick={handleMicrophoneButtonClick}><Radio /><span>UnionRadio</span></Button>
+              {/* 13.056 (Salem I): gold on phones too; platinum while UnionRadio is open (same as desktop). */}
+              <Button type="button" variant="outline" className={`uhub-radio-top-button ${isRadioOpen ? 'uhub-radio-platinum' : 'uhub-radio-gold'}`} aria-pressed={isRadioOpen} onClick={handleMicrophoneButtonClick} data-mobile-radio-button><Radio /><span>UnionRadio</span></Button>
               {showTopAnvilFeature
                 ? <Button id="uhub-mobile-coming-soon-top" type="button" variant="outline" title="UmiMatch" style={{ backgroundColor: '#dc2626', borderColor: '#dc2626', color: '#ffffff' }} onClick={() => activateBannerButton(3)}><Heart fill="currentColor" /><span>UmiMatch</span></Button>
                 : <Button id="uhub-mobile-coming-soon-top" type="button" variant="outline" disabled><Anvil /><span>Coming Soon</span></Button>}
               <Button type="button" variant="outline" aria-current={mobileSection === 'features' ? 'page' : undefined} onClick={() => setMobileSection('features')}><img src="/uhub/dist/mobile-custom-buttons-logo.png" alt="" className="uhub-custom-buttons-logo exclude-zoom" /><span>10,000</span></Button>
             </nav>
             <div className="uhub-mobile-cover">
-              <CoverImageRotator userCoverUrl={user?.cover_photo_url || null} opacity={1} fallbackToDefault onButtonClick={activateBannerButton} appendedItems={mobileBottomBannerItems} />
+              <CoverImageRotator userCoverUrl={user?.cover_photo_url || null} opacity={1} fallbackToDefault onButtonClick={activateBannerButton} appendedItems={mobileTopBannerItems} frozen={!siteSettings.advertiseUpTopMobile} /> {/* 13.058 (Salem E): phones' own switch + own extra banners; ~~frozen={!siteSettings.advertiseUpTop}~~ (desktop switch, out of date here) */}
             </div>
           </header>
         )}
          {/* Top Section */}
-         <div className="uhub-dashboard-header md:flex md:flex-row hidden md:p-4 md:border-b md:gap-2" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
+         {/* 13.056 (Salem F): Advertise-upTop off (Admin Hub → Site settings) = this whole top half as tall, cover banner still. */}
+         <div className={`uhub-dashboard-header md:flex md:flex-row hidden md:p-4 md:border-b md:gap-2${siteSettings.advertiseUpTop ? '' : ' uhub-top-compact'}`} data-top-compact={siteSettings.advertiseUpTop ? undefined : 'true'} style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
            <div className="uhub-mobile-more-intro md:hidden">
              <h2 className="text-xl font-bold">Your 10,000 Customizable-Buttons:</h2>
              <a href={broadcasts['UnionNews#14'].website} target="_blank" rel="noopener noreferrer" className="text-sm text-orange-400 underline">Learn how to code (in less than 5min) for Free—over at our GitHub here</a>
@@ -1783,12 +1851,21 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
              </div>
            </div>
            <div id="MainUhubFeatureV001ForMyProfileSettingsTopLeftSection" className={`md:w-1/5 grid grid-cols-4 md:grid-cols-2 grid-rows-1 gap-2 md:pr-4 ${isAdmin ? 'uhub-top-left-admin md:grid-rows-3 md:gap-1' : 'md:grid-rows-2'}`} style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
-             <Button variant="outline" className="flex flex-col h-full items-center justify-center text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white" style={{ color: '#ffffff', backgroundColor: 'transparent' }} title="Broadcast" onClick={() => setCenterView('broadcasts')}><Megaphone className="h-4 w-4 mb-1" /> Broadcast</Button>
+             <Button variant="outline" className="flex flex-col h-full items-center justify-center text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white" style={{ color: '#ffffff', backgroundColor: 'transparent' }} title="Broadcast: UnionNews#14" data-top-broadcast-button onClick={() => {
+               // 13.056 (Salem A): opens UnionNews#14 (it only switched to the broadcasts area, so UnionRadio stayed open), and
+               // brings the normal UnionNews look back for 1 hour even while something is live (the takeover rests).
+               setAreFeatureIconsActive(prev => ({ ...prev, heart: false, lion: false, microphone: false }));
+               setCenterView('broadcasts');
+               setMobileSection('front');
+               setBroadcastView('UnionNews#14');
+               snoozeTakeover();
+             }}><Megaphone className="h-4 w-4 mb-1" /> Broadcast</Button>
              <Button variant="outline" className="flex flex-col h-full items-center justify-center text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white" style={{ color: '#ffffff', backgroundColor: 'transparent' }} title="HikingToAllStores" onClick={() => setIsQuadrantsModalOpen(true)}>
                <Mountain className="h-4 w-4 mb-1" /> Stores
              </Button>
-             <Button variant="outline" className="flex flex-col h-full items-center justify-center text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white" style={{ color: '#ffffff', backgroundColor: 'transparent' }} onClick={handleMicrophoneButtonClick} title="Microphone" aria-label="Microphone">
-               <span className="text-2xl leading-none">{areFeatureIconsActive.microphone ? '✌︎' : '🎙'}</span>
+             {/* 13.056 (Salem): bright gold with a moving shine (bottom-left → top-right); bright platinum while UnionRadio is open. */}
+             <Button variant="outline" className={`uhub-radio-top-button ${isRadioOpen ? 'uhub-radio-platinum' : 'uhub-radio-gold'} flex flex-col h-full items-center justify-center text-xs`} onClick={handleMicrophoneButtonClick} title="UnionRadio#15" aria-label="UnionRadio" aria-pressed={isRadioOpen} data-top-radio-button>
+               <span className="text-2xl leading-none">{isRadioOpen ? '✌︎' : '🎙'}</span>
                <span className="text-xs leading-none">UnionRadio</span>
              </Button>
              <Button variant="outline" className="flex flex-col h-full items-center justify-center text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white" style={{ color: '#ffffff', backgroundColor: 'transparent' }} title="Home" onClick={() => {
@@ -1805,7 +1882,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
              </>}
            </div>
            <div id="MainUhubFeatureV001ForMyProfileSettingsTopMiddleSection" className="md:w-2/5 h-32 md:h-40 bg-cover bg-center rounded-md relative overflow-hidden" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent', backgroundImage: 'none' }}>
-             {!isMobile && <CoverImageRotator userCoverUrl={user?.cover_photo_url || null} opacity={areProfileSurfacesOpaque ? 1 : 0.5} onButtonClick={activateBannerButton} />}
+             {!isMobile && <CoverImageRotator userCoverUrl={user?.cover_photo_url || null} opacity={areProfileSurfacesOpaque ? 1 : 0.5} onButtonClick={activateBannerButton} frozen={!siteSettings.advertiseUpTop} />}
              {user && <Button className="absolute bottom-2 right-2" size="sm" onClick={() => setPhotoEditorPurpose('cover')}>Change Cover</Button>}
            </div>
 
@@ -1816,6 +1893,8 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
 
           {/* Avatar (this is apparently how to modify avatar for users default image(? and then some? or thats it?) EXTRA EXTRA QUEST Do i want to remove avatar fallback)*/}
 <div id="MainUhubFeatureV001ForMyProfileSettingsTopRightSection" className="md:w-1/5 flex justify-center md:justify-end items-start md:pl-4 relative" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
+  {/* 13.056 (Salem A): the site-wide unmute, top-left of the avatar area (opposite the X). It plays what is live. */}
+  {!isMobile && <div className="absolute left-2 top-0 z-10" data-unmute-corner><RadioUnmuteButton onFirstUnmute={() => openRadio('air')} onPlay={showRadioStore} /></div>}
   <div onClick={handleProfileImageClick} className="cursor-pointer relative group">
     <Avatar className="h-24 w-24 md:h-32 md:w-32 border-2 border-orange-400 group-hover:border-orange-600 transition">
       <AvatarImage
@@ -1852,6 +1931,10 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
         ? <button id="uhub-mobile-coming-soon-footer" type="button" title="Find a Pantry" style={{ backgroundColor: '#2563eb', borderColor: '#2563eb', color: '#ffffff' }} onClick={() => activateBannerButton(5)}><span className="uhub-mobile-lion-icon" aria-hidden="true">𓃮</span><span>Find a Pantry</span></button>
         : <button id="uhub-mobile-coming-soon-footer" type="button" disabled><Anvil /><span>Coming Soon</span></button>}
       <button type="button" aria-current={mobileSection === 'more' ? 'page' : undefined} onClick={() => setMobileSection('more')}><MoreHorizontal /><span>More</span></button>
+      {/* 13.056 (Salem J): top admins (like user id 1) get the Admin Hub on phones too, right of More. Members never see it. */}
+      {isAdmin && <button type="button" className="uhub-mobile-admin-button" aria-current={isAdminHubOpen ? 'page' : undefined} onClick={() => setIsAdminHubOpen(true)} data-mobile-admin-hub><Shield /><span>Admin</span></button>}
+      {/* 13.058 (Salem CC): the Traffic window itself on phones too (top admins only), right of Admin. */}
+      {isAdmin && <button type="button" className="uhub-mobile-traffic-button" aria-current={isTrafficOpen ? 'page' : undefined} onClick={() => { setIsAdminHubOpen(false); setIsTrafficOpen(true); }} data-mobile-traffic><Activity /><span>Traffic</span></button>}
     </nav>
   )}
 
@@ -1901,7 +1984,8 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
             );
           })}
         </div>
-        {!isMobile && <div className="mt-4"><HeaderProductCarousel /></div>}
+        {/* 13.056 (Salem GG): ToggleLeftCarouselAds (Admin Hub → Site settings) */}
+        {!isMobile && siteSettings.leftCarouselAds && <div className="mt-4"><HeaderProductCarousel /></div>}
       </div>
       
       {/* LEFT DIVIDER - ONLY SHOW IF LEFT NOT COLLAPSED (DESKTOP ONLY) */}
@@ -1947,13 +2031,19 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
         <h2 className="text-xl font-bold">Stores</h2>
         <Button type="button" variant="outline" onClick={() => setIsQuadrantsModalOpen(true)}><Mountain className="mr-2 h-4 w-4" />Browse All Stores</Button>
       </div>}
-      {isMobile && <div className="uhub-mobile-stores-carousel mb-4"><HeaderProductCarousel /></div>}
+      {isMobile && siteSettings.leftCarouselAds && <div className="uhub-mobile-stores-carousel mb-4"><HeaderProductCarousel /></div>}
       <div className="flex items-center justify-center mb-2 md:mb-4 bg-black uhub-right-store-header">
         <Button variant="ghost" size="icon" className="h-7 w-7 md:h-8 md:w-8 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }} onClick={() => navigateCenterRight('left')}><ChevronLeft className="h-4 w-4" /></Button>
-        <h3 className="text-center font-bold mx-1 md:mx-2 text-xs md:text-base text-white">{centerRightView.displayName}</h3>
+        {/* 13.056 (Salem F): long names (UnionArchive&Education#17) wrap onto lines instead of running out of the column. */}
+        <h3 className="uhub-store-title min-w-0 flex-1 text-center font-bold mx-1 md:mx-2 text-xs md:text-base text-white leading-tight" title={centerRightView.displayName}>{centerRightView.displayName.replace(/&/g, '&\u200b').replace(/([a-z])([A-Z])/g, '$1\u200b$2').replace(/#/g, '\u200b#')}</h3>
         <Button variant="ghost" size="icon" className="h-7 w-7 md:h-8 md:w-8 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }} onClick={() => navigateCenterRight('right')}><ChevronRight className="h-4 w-4" /></Button>
-        {centerRightView.number === 19 && <Button variant="outline" size="sm" className={`h-7 ml-1 border-white text-xs ${isPoliticFilterPressed ? 'bg-blue-500 text-white' : 'bg-black text-white hover:bg-gray-800'}`} onClick={() => { setPoliticFilterOpen(open => !open); setPoliticFilterPressed(true); window.setTimeout(() => setPoliticFilterPressed(false), 220); }}>Filter</Button>}
+        {/* OUT OF DATE, COMMENTED OUT (README 13.058, Salem J): the UnionPolitic#19 "Filter" button pushed the header out of shape. Bring it back
+            after "Running for Office" is linked out of the Food Pantry into its own button + map (Quests file → "UnionPolitic#19 Quests").
+        {centerRightView.number === 19 && <Button variant="outline" size="sm" className={`h-7 ml-1 border-white text-xs ${isPoliticFilterPressed ? 'bg-blue-500 text-white' : 'bg-black text-white hover:bg-gray-800'}`} onClick={() => { setPoliticFilterOpen(open => !open); setPoliticFilterPressed(true); window.setTimeout(() => setPoliticFilterPressed(false), 220); }}>Filter</Button>} */}
       </div>
+      {/* 13.056 (Salem A): "Live now" under the column's header while something is live (desktop).
+          13.058 (Salem F): only on the far-right UnionRadio#15 page (leaving it hides the bar; the sound keeps playing unless muted). */}
+      {!isMobile && centerRightView.number === 15 && <RadioLiveBar onOpen={() => openRadio('air')} />}
       <div className="space-y-1 md:space-y-4">
         {renderCenterRightContent()}
       </div>
@@ -1961,16 +2051,18 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
   )}
 </div>
 
-          {/* Bottom Section */}
-          <div role={isMobile ? 'navigation' : undefined} aria-label={isMobile ? 'More options' : undefined} data-mobile-expanded={mobileFooterOpen} className="uhub-dashboard-footer flex border-t md:h-auto h-12">
+          {/* Bottom Section. 13.056 (Salem F): Advertise-downBottom off (Admin Hub → Site settings) = the whole bottom bar is gone
+              (social links left + right and the bottom banner); on phones the Friends + Close rows stay. */}
+          {(siteSettings.advertiseDownBottom || isMobile) && <div role={isMobile ? 'navigation' : undefined} aria-label={isMobile ? 'More options' : undefined} data-mobile-expanded={mobileFooterOpen} className="uhub-dashboard-footer flex border-t md:h-auto h-12">
             {isMobile && <button type="button" className="uhub-mobile-footer-toggle uhub-mobile-friends-row" disabled={!user} onClick={() => handleTopLeftButtonClick('friends')}>
               <span>Friends{pendingFriendRequests.length > 0 && <span className="ml-2 text-orange-400">{pendingFriendRequests.length}</span>}</span>
               <ChevronUp className="h-4 w-4" />
             </button>}
-            {isMobile && <button type="button" className="uhub-mobile-footer-toggle" aria-expanded={mobileFooterOpen} onClick={() => setMobileFooterOpen(open => !open)}>
+            {isMobile && siteSettings.advertiseDownBottom && <button type="button" className="uhub-mobile-footer-toggle" aria-expanded={mobileFooterOpen} onClick={() => setMobileFooterOpen(open => !open)}>
               Social Links & Promotions
               {mobileFooterOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
             </button>}
+            {siteSettings.advertiseDownBottom && <>
             <div id="MainUhubFeatureV001ForMyProfileSettingsBottomLeftSection" className="w-[20%] p-1 md:p-2 border-r flex items-center">
               <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }} onClick={() => handleSocialNavLeft('left')}><ChevronLeft className="h-4 w-4" /></Button>
               <div className="flex-grow hidden md:grid grid-cols-3 gap-0.5 md:gap-2 place-items-center">
@@ -2008,11 +2100,12 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
               </div>
               <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }} onClick={() => handleSocialNavRight('right')}><ChevronRight className="h-4 w-4" /></Button>
             </div>
+            </>}
             {isMobile && <button type="button" className="uhub-mobile-footer-toggle uhub-mobile-close-row" onClick={onClose}>
               Close uHub
               <X className="h-4 w-4" />
             </button>}
-          </div>
+          </div>}
         </div>
 
       
@@ -2228,6 +2321,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
     onClose={() => setIsAdminHubOpen(false)}
     onOpenUnionNews14Modal={() => setIsUnionNews14ModalOpen(true)}
     onOpenManagedCarouselAdmin={setManagedCarouselAdminSlot}
+    onOpenTraffic={isMobile ? () => { setIsAdminHubOpen(false); setIsTrafficOpen(true); } : undefined} // big test: Traffic opened behind the Admin Hub
   />
   </React.Suspense>
 )}

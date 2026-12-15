@@ -6,6 +6,7 @@ import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 
 // Import the 'cn' utility function for merging class names.
 import { cn } from '@/lib/utils';
+import { uhubPortalRoot } from '@/lib/uhub-portal'; // README 13.055: keep the uHub's styles (see lib/uhub-portal.ts)
 
 // The provider component that supplies context to all tooltips.
 const TooltipProvider = TooltipPrimitive.Provider;
@@ -22,7 +23,7 @@ const TooltipContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>
 >(({ className, sideOffset = 4, ...props }, ref) => (
   // Portal the content to the body to avoid z-index issues.
-  <TooltipPrimitive.Portal>
+  <TooltipPrimitive.Portal container={typeof document === 'undefined' ? undefined : uhubPortalRoot()}>
     <TooltipPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}

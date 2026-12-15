@@ -4,6 +4,16 @@ import { requireAuth } from './auth-middleware.js';
 import fs from 'fs';
 import path from 'path';
 import { sanitizeRichText } from './input-validation.js';
+import { noteRadio } from './unionradio-log.js';
+import { deleteEpisodeById } from './unionradio-stats.js';
+import { probeEpisodeDuration, uploadedFilePath } from './unionradio.js';
+import { EPISODE_MAX_SECONDS, MIN_UPLOAD_SECONDS, MIN_UPLOAD_TEXT, cleanRadioText, cleanWebsite, parseTags } from './unionradio-rules.js';
+import { accountBans, CHATS_BAN_TEXT } from './site-bans.js';
+import { applyVote, voteLevel } from './community-votes.js';
+import { autoReport } from './community.js';
+import { keptByAdmin } from './soft-delete.js';
+import { notifyEpisodeChange, notifyFollowers } from './umimail.js'; // 13.058 (Salem N): umiMail notices to followers; 13.059 episode followers
+import { MAX_RADIO_BROADCASTS, MAX_TV_SHOWS, TITLE_MAX } from './unionradio-rules.js';
 const router = Router();
 // 13.041 (Salem: carousels must not lag when lots of people arrive at once): the six carousel lists (top-left, bottom-left,
 // UnionSAM#20 right, cover, centre anchor, bottom banner) are the same for every visitor, so the server keeps each list in
@@ -459,23 +469,31 @@ router.post('/api/uhome-hub-buttons', requireAuth, async (req, res) => {
 router.post('/api/broadcasts', requireAuth, async (req, res) => {
     try {
         const userId = req.user?.userId;
-        const name = getString(req.body?.name || '');
+        // ~~at most 80 characters~~ (out of date, 13.059 Salem EE: 60)
+        const name = cleanRadioText(getString(req.body?.name || ''), TITLE_MAX); // 13.056 (Salem FF): cleaned
+        // 13.059 (Salem B.2.2): medium 'tv' = a unionTV#15 show (3 per member); 'radio' = a UnionRadio#15 broadcast (7 per member).
+        const medium = req.body?.medium === 'tv' ? 'tv' : 'radio';
+        const anonymous = req.body?.anonymous === true || req.body?.anonymous === '1';
         if (!name.trim()) {
-            return res.status(400).json({ error: 'Broadcast name is required' });
+            return res.status(400).json({ error: medium === 'tv' ? 'Give your unionTV show a name.' : 'Broadcast name is required' });
         }
         const { count } = await db
             .selectFrom('UserBroadcasts')
             .select(db.fn.countAll().as('count'))
             .where('user_id', '=', userId)
+            .where('medium', '=', medium)
             .executeTakeFirstOrThrow();
-        if (Number(count) >= 7) {
-            return res.status(400).json({ error: 'You can create up to 7 broadcasts.' });
+        const limit = medium === 'tv' ? MAX_TV_SHOWS : MAX_RADIO_BROADCASTS;
+        if (Number(count) >= limit) {
+            return res.status(400).json({ error: medium === 'tv' ? `You can create up to ${MAX_TV_SHOWS} unionTV shows.` : `You can create up to ${MAX_RADIO_BROADCASTS} broadcasts.` });
         }
         const result = await db
             .insertInto('UserBroadcasts')
-            .values({ user_id: userId, name: name.trim() })
+            .values({ user_id: userId, name: name.trim(), medium, is_anonymous: anonymous ? 1 : 0 })
             .returning('id')
             .executeTakeFirstOrThrow();
+        if (!anonymous)
+            void notifyFollowers(Number(userId), medium === 'tv' ? 'unionTV#15 show' : 'UnionRadio broadcast', name.trim(), `/?unionradio=b${result.id}`); // 13.058
         res.status(201).json({ id: result.id, message: 'Broadcast created' });
     }
     catch (error) {
@@ -508,11 +526,35 @@ router.post('/api/broadcasts/:broadcastId/episodes', requireAuth, async (req, re
     try {
         const broadcastId = parseInt(getString(req.params.broadcastId), 10);
         const userId = req.user?.userId;
-        const name = getString(req.body?.name || '');
-        const { description, media_url, media_type, cover_image_url, scheduled_at, tags, website } = req.body;
-        const media = Array.isArray(req.body?.media)
+        // 13.056 (Salem FF): this older entry point (the old My Broadcasts form) is cleaned like the UnionRadio upload: text is
+        // cleaned and cut, the sound and cover must be files uploaded HERE (/api/uploads/…, no outside links), the website must be a
+        // real http(s) link, tags go through parseTags, and the air time must be a real date (up to a year ahead).
+        // ~~every field was stored as sent~~ (out of date)
+        const name = cleanRadioText(getString(req.body?.name || ''), 120);
+        const description = cleanRadioText(req.body?.description, 2000);
+        const { media_url, media_type } = req.body;
+        const OWN_MEDIA = /^\/api\/uploads\/[A-Za-z0-9._\-/]+\.(mp3|m4a|aac|wav|ogg|opus|webm|mp4|mov)$/i;
+        const OWN_PICTURE = /^\/api\/uploads\/[A-Za-z0-9._\-/]+\.(jpe?g|png|gif|webp)$/i;
+        const sentMedia = (Array.isArray(req.body?.media)
             ? req.body.media.filter((item) => item?.url && item?.type)
-            : media_url ? [{ url: media_url, type: media_type || 'audio' }] : [];
+            : media_url ? [{ url: media_url, type: media_type || 'audio' }] : [])
+            .map((item) => ({ url: String(item.url), type: item.type === 'video' ? 'video' : 'audio' }));
+        const media = sentMedia.filter((item) => OWN_MEDIA.test(item.url) && !item.url.includes('..')).slice(0, 10);
+        // 13.056 big test: an outside sound link refuses the whole episode (it used to be dropped and the episode saved without sound).
+        if (media.length < Math.min(sentMedia.length, 10)) {
+            return res.status(400).json({ error: 'Upload the sound file here first (outside links are not accepted).' });
+        }
+        const coverRaw = String(req.body?.cover_image_url || '');
+        const cover_image_url = OWN_PICTURE.test(coverRaw) && !coverRaw.includes('..') ? coverRaw : null;
+        const tags = parseTags(req.body?.tags).join(', ');
+        const website = cleanWebsite(req.body?.website);
+        if (website === null)
+            return res.status(400).json({ error: 'The website must be a real link starting with http://, https:// or www.' });
+        const airsMs = req.body?.scheduled_at ? Date.parse(String(req.body.scheduled_at)) : NaN;
+        if (req.body?.scheduled_at && (!Number.isFinite(airsMs) || airsMs > Date.now() + 366 * 86400000)) {
+            return res.status(400).json({ error: 'Pick a real date and time (up to a year ahead).' });
+        }
+        const scheduled_at = Number.isFinite(airsMs) ? new Date(airsMs).toISOString() : null;
         if (!name.trim()) {
             return res.status(400).json({ error: 'Episode name is required' });
         }
@@ -533,6 +575,20 @@ router.post('/api/broadcasts/:broadcastId/episodes', requireAuth, async (req, re
         if (Number(count) >= 100) {
             return res.status(400).json({ error: 'Each broadcast can have up to 100 episodes.' });
         }
+        // README 13.053: UnionRadio needs each episode's length (a channel ends when the episode ends), and episodes are
+        // capped at 60 minutes. Files that are not ours (outside /api/uploads) are measured later, when they come up.
+        let durationSeconds = null;
+        if (media[0]?.url && uploadedFilePath(media[0].url) && /^(audio|video)/.test(String(media[0].type))) {
+            durationSeconds = await probeEpisodeDuration(media[0].url);
+            if (durationSeconds && durationSeconds < MIN_UPLOAD_SECONDS) { // 13.056 (Salem D)
+                noteRadio('upload_refused', false, { userId, broadcastId, note: `episode (My Broadcasts): shorter than ${MIN_UPLOAD_SECONDS} seconds` });
+                return res.status(400).json({ error: MIN_UPLOAD_TEXT });
+            }
+            if (durationSeconds && durationSeconds > EPISODE_MAX_SECONDS + 1) {
+                noteRadio('upload_refused', false, { userId, broadcastId, note: `episode (My Broadcasts): longer than 60 minutes (${Math.round(durationSeconds / 60)} min)` });
+                return res.status(400).json({ error: 'Episodes can be up to 60 minutes long.' });
+            }
+        }
         const result = await db.transaction().execute(async (trx) => {
             const episode = await trx
                 .insertInto('UserBroadcastEpisodes')
@@ -540,13 +596,14 @@ router.post('/api/broadcasts/:broadcastId/episodes', requireAuth, async (req, re
                 broadcast_id: broadcastId,
                 user_id: userId,
                 name: name.trim(),
-                description: description?.trim() || null,
+                description: description || null,
                 media_url: media[0]?.url || null,
                 media_type: media[0]?.type || null,
                 cover_image_url: cover_image_url || null,
                 scheduled_at: scheduled_at || null,
                 tags: tags || null,
                 website: website || null,
+                duration_seconds: durationSeconds,
             })
                 .returning('id')
                 .executeTakeFirstOrThrow();
@@ -560,6 +617,8 @@ router.post('/api/broadcasts/:broadcastId/episodes', requireAuth, async (req, re
             }
             return episode;
         });
+        // README 13.054: logged for the Traffic page's UnionRadio numbers.
+        noteRadio('upload_episode', true, { episodeId: result.id, broadcastId, userId, note: `My Broadcasts, ${durationSeconds ? `${Math.round(durationSeconds)} s` : 'length measured later'}, airs ${scheduled_at || 'not scheduled'}` });
         res.status(201).json({ id: result.id, message: 'Episode created' });
     }
     catch (error) {
@@ -615,110 +674,117 @@ router.get('/api/episodes/by-user/:userId', async (req, res) => {
         res.status(500).json({ error: 'Failed to fetch user episodes' });
     }
 });
-router.get('/api/episodes/scheduled', async (_req, res) => {
-    try {
-        const now = new Date().toISOString();
-        const episode = await db
-            .selectFrom('UserBroadcastEpisodes')
-            .selectAll()
-            .where('scheduled_at', '<=', now)
-            .where('last_played_at', 'is', null)
-            .where('media_url', 'is not', null)
-            .orderBy('scheduled_at', 'asc')
-            .executeTakeFirst();
-        // When nothing is due yet, tell the client when the next one is so it can set one timer instead of polling.
-        const upcoming = episode
-            ? null
-            : await db
-                .selectFrom('UserBroadcastEpisodes')
-                .select('scheduled_at')
-                .where('scheduled_at', '>', now)
-                .where('last_played_at', 'is', null)
-                .where('media_url', 'is not', null)
-                .orderBy('scheduled_at', 'asc')
-                .executeTakeFirst();
-        res.json({
-            episode: episode ? (await attachEpisodeMedia([episode]))[0] : null,
-            next_scheduled_at: upcoming?.scheduled_at ?? null,
-        });
-    }
-    catch (error) {
-        console.error('[BROADCASTS] Error fetching scheduled episode:', error);
-        res.status(500).json({ error: 'Failed to fetch scheduled episode' });
-    }
-});
-// Calendar entries include both future and completed episodes. The UI uses last_played_at to
-// decide whether replay and voting controls should be available.
-router.get('/api/episodes/calendar', async (_req, res) => {
-    try {
-        const episodes = await db
-            .selectFrom('UserBroadcastEpisodes')
-            .selectAll()
-            .where('scheduled_at', 'is not', null)
-            .orderBy('scheduled_at', 'asc')
-            .limit(500)
-            .execute();
-        res.json({ episodes: await attachEpisodeMedia(episodes) });
-    }
-    catch (error) {
-        console.error('[BROADCASTS] Error fetching calendar episodes:', error);
-        res.status(500).json({ error: 'Failed to fetch calendar episodes' });
-    }
-});
-// Record a completed playback so episodes are eligible for the user-broadcast archive.
-router.post('/api/episodes/:id/played', async (req, res) => {
-    try {
-        const episodeId = parseInt(getString(req.params.id), 10);
-        if (!Number.isFinite(episodeId)) {
-            return res.status(400).json({ error: 'Invalid episode id' });
-        }
-        const episode = await db.selectFrom('UserBroadcastEpisodes').select('id').where('id', '=', episodeId).executeTakeFirst();
-        if (!episode) {
-            return res.status(404).json({ error: 'Episode not found' });
-        }
-        await db.transaction().execute(async (trx) => {
-            await trx.insertInto('UserBroadcastEpisodePlays').values({ episode_id: episodeId }).execute();
-            await trx
-                .updateTable('UserBroadcastEpisodes')
-                .set((eb) => ({ last_played_at: new Date().toISOString(), play_count: eb('play_count', '+', 1) }))
-                .where('id', '=', episodeId)
-                .execute();
-        });
-        res.status(201).json({ message: 'Episode playback recorded' });
-    }
-    catch (error) {
-        console.error('[BROADCASTS] Error recording episode playback:', error);
-        res.status(500).json({ error: 'Failed to record episode playback' });
-    }
-});
-// The migrated episode archive contains completed plays only; voting remains authenticated.
-router.get('/api/episode-archive/:mode', async (req, res) => {
-    try {
-        const mode = getString(req.params.mode);
-        let query = db
-            .selectFrom('UserBroadcastEpisodes')
-            .selectAll()
-            .where('play_count', '>', 0);
-        if (mode === 'recent') {
-            query = query.orderBy('last_played_at', 'desc');
-        }
-        else if (mode === 'popular') {
-            query = query.orderBy('upvotes', 'desc').orderBy('downvotes', 'asc');
-        }
-        else if (mode === 'random') {
-            query = query.orderBy(db.fn('random', []));
-        }
-        else {
-            return res.status(400).json({ error: 'Archive mode must be recent, popular, or random' });
-        }
-        const episodes = await query.limit(100).execute();
-        res.json({ episodes: await attachEpisodeMedia(episodes) });
-    }
-    catch (error) {
-        console.error('[BROADCASTS] Error fetching episode archive:', error);
-        res.status(500).json({ error: 'Failed to fetch episode archive' });
-    }
-});
+// ===== OUT OF DATE, COMMENTED OUT (README 13.054) =====
+// The old paused UnionRadio player's four routes: /api/episodes/scheduled, /api/episodes/calendar, /api/episodes/:id/played,
+// /api/episode-archive/:mode. Only that player (UnionRadioPlayer.tsx, also commented out) called them; the new UnionRadio uses
+// /api/unionradio/* (unionradio.ts), which marks plays itself when an episode finishes airing. To be DELETED before the push.
+// router.get('/api/episodes/scheduled', async (_req: Request, res: Response) => {
+//   try {
+//     const now = new Date().toISOString();
+//     const episode = await db
+//       .selectFrom('UserBroadcastEpisodes')
+//       .selectAll()
+//       .where('scheduled_at', '<=', now)
+//       .where('last_played_at', 'is', null)
+//       .where('media_url', 'is not', null)
+//       .orderBy('scheduled_at', 'asc')
+//       .executeTakeFirst();
+//     // When nothing is due yet, tell the client when the next one is so it can set one timer instead of polling.
+//     const upcoming = episode
+//       ? null
+//       : await db
+//           .selectFrom('UserBroadcastEpisodes')
+//           .select('scheduled_at')
+//           .where('scheduled_at', '>', now)
+//           .where('last_played_at', 'is', null)
+//           .where('media_url', 'is not', null)
+//           .orderBy('scheduled_at', 'asc')
+//           .executeTakeFirst();
+//     res.json({
+//       episode: episode ? (await attachEpisodeMedia([episode]))[0] : null,
+//       next_scheduled_at: upcoming?.scheduled_at ?? null,
+//     });
+//   } catch (error) {
+//     console.error('[BROADCASTS] Error fetching scheduled episode:', error);
+//     res.status(500).json({ error: 'Failed to fetch scheduled episode' });
+//   }
+// });
+//
+// // Calendar entries include both future and completed episodes. The UI uses last_played_at to
+// // decide whether replay and voting controls should be available.
+// router.get('/api/episodes/calendar', async (_req: Request, res: Response) => {
+//   try {
+//     const episodes = await db
+//       .selectFrom('UserBroadcastEpisodes')
+//       .selectAll()
+//       .where('scheduled_at', 'is not', null)
+//       .orderBy('scheduled_at', 'asc')
+//       .limit(500)
+//       .execute();
+//     res.json({ episodes: await attachEpisodeMedia(episodes) });
+//   } catch (error) {
+//     console.error('[BROADCASTS] Error fetching calendar episodes:', error);
+//     res.status(500).json({ error: 'Failed to fetch calendar episodes' });
+//   }
+// });
+//
+// // Record a completed playback so episodes are eligible for the user-broadcast archive.
+// // README 13.053: needs a login now (anyone could add plays before). UnionRadio records plays itself when an episode
+// // finishes airing (unionradio.ts housekeeping); this stays for older pages.
+// router.post('/api/episodes/:id/played', requireAuth, async (req: Request, res: Response) => {
+//   try {
+//     const episodeId = parseInt(getString(req.params.id), 10);
+//     if (!Number.isFinite(episodeId)) {
+//       return res.status(400).json({ error: 'Invalid episode id' });
+//     }
+//
+//     const episode = await db.selectFrom('UserBroadcastEpisodes').select('id').where('id', '=', episodeId).executeTakeFirst();
+//     if (!episode) {
+//       return res.status(404).json({ error: 'Episode not found' });
+//     }
+//
+//     await db.transaction().execute(async (trx) => {
+//       await trx.insertInto('UserBroadcastEpisodePlays').values({ episode_id: episodeId }).execute();
+//       await trx
+//         .updateTable('UserBroadcastEpisodes')
+//         .set((eb) => ({ last_played_at: new Date().toISOString(), play_count: eb('play_count', '+', 1) }))
+//         .where('id', '=', episodeId)
+//         .execute();
+//     });
+//
+//     res.status(201).json({ message: 'Episode playback recorded' });
+//   } catch (error) {
+//     console.error('[BROADCASTS] Error recording episode playback:', error);
+//     res.status(500).json({ error: 'Failed to record episode playback' });
+//   }
+// });
+//
+// // The migrated episode archive contains completed plays only; voting remains authenticated.
+// router.get('/api/episode-archive/:mode', async (req: Request, res: Response) => {
+//   try {
+//     const mode = getString(req.params.mode);
+//     let query = db
+//       .selectFrom('UserBroadcastEpisodes')
+//       .selectAll()
+//       .where('play_count', '>', 0);
+//
+//     if (mode === 'recent') {
+//       query = query.orderBy('last_played_at', 'desc');
+//     } else if (mode === 'popular') {
+//       query = query.orderBy('upvotes', 'desc').orderBy('downvotes', 'asc');
+//     } else if (mode === 'random') {
+//       query = query.orderBy(db.fn('random', []));
+//     } else {
+//       return res.status(400).json({ error: 'Archive mode must be recent, popular, or random' });
+//     }
+//
+//     const episodes = await query.limit(100).execute();
+//     res.json({ episodes: await attachEpisodeMedia(episodes) });
+//   } catch (error) {
+//     console.error('[BROADCASTS] Error fetching episode archive:', error);
+//     res.status(500).json({ error: 'Failed to fetch episode archive' });
+//   }
+// });
 // Get a single episode (for detail view).
 router.get('/api/episodes/:id', async (req, res) => {
     try {
@@ -743,8 +809,9 @@ router.put('/api/episodes/:id', requireAuth, async (req, res) => {
     try {
         const episodeId = parseInt(getString(req.params.id), 10);
         const userId = req.user?.userId;
-        const name = getString(req.body?.name || '');
-        const { description } = req.body;
+        // 13.056 (Salem FF): cleaned + cut like the upload form (120 / 2000 characters).
+        const name = cleanRadioText(getString(req.body?.name || ''), 120);
+        const description = cleanRadioText(req.body?.description, 2000);
         if (!name.trim()) {
             return res.status(400).json({ error: 'Episode name is required' });
         }
@@ -752,7 +819,7 @@ router.put('/api/episodes/:id', requireAuth, async (req, res) => {
             .updateTable('UserBroadcastEpisodes')
             .set({
             name: name.trim(),
-            description: description?.trim() || null,
+            description: description || null,
             is_edited: 1,
         })
             .where('id', '=', episodeId)
@@ -773,11 +840,13 @@ router.delete('/api/episodes/:id', requireAuth, async (req, res) => {
     try {
         const episodeId = parseInt(getString(req.params.id), 10);
         const userId = req.user?.userId;
-        await db
-            .deleteFrom('UserBroadcastEpisodes')
-            .where('id', '=', episodeId)
-            .where('user_id', '=', userId)
-            .execute();
+        // README 13.054: the owner's delete also removes its votes, comments, favorites, reminders and its UnionRadio file
+        // (the same clean-up as the admin's delete by ID number), so nothing is left pointing at a missing episode.
+        const owned = await db.selectFrom('UserBroadcastEpisodes').select('id').where('id', '=', episodeId).where('user_id', '=', userId).executeTakeFirst();
+        // 13.054: someone else's (or a missing) episode is never deleted; say so instead of answering "Episode deleted".
+        if (!owned)
+            return res.status(404).json({ error: 'Episode not found, or not yours' });
+        await deleteEpisodeById(episodeId);
         res.json({ message: 'Episode deleted' });
     }
     catch (error) {
@@ -785,68 +854,118 @@ router.delete('/api/episodes/:id', requireAuth, async (req, res) => {
         res.status(500).json({ error: 'Failed to delete episode' });
     }
 });
-// Upvote an episode.
-router.post('/api/episodes/:id/upvote', requireAuth, async (req, res) => {
+// README 13.055 (Salem, question K): 👍 / 👎 on an episode or talk. Clicking the same thumb again takes it back. The total
+// (👎 − 👍, community-votes.ts): 5 = hidden (the radio skips its sound for listeners until they click to continue; it keeps its
+// time slot), 10 = an automatic report to the admins, 30 = deleted (with its file).
+async function voteEpisode(req, res, clicked) {
     try {
         const episodeId = parseInt(getString(req.params.id), 10);
         const userId = req.user?.userId;
-        const existingVote = await db
-            .selectFrom('UserBroadcastEpisodeVotes')
-            .selectAll()
-            .where('episode_id', '=', episodeId)
-            .where('user_id', '=', userId)
-            .executeTakeFirst();
-        if (existingVote?.vote_type === 1) {
-            await db.deleteFrom('UserBroadcastEpisodeVotes').where('id', '=', existingVote.id).execute();
-            await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ upvotes: eb('upvotes', '-', 1) })).where('id', '=', episodeId).execute();
+        const episode = await db.selectFrom('UserBroadcastEpisodes').select(['id', 'kind', 'user_id', 'name', 'broadcast_id', 'scheduled_at', 'description', 'auto_reported', 'anon_poster_id', 'is_anonymous'])
+            .where('id', '=', episodeId).executeTakeFirst();
+        if (!episode)
+            return res.status(404).json({ error: 'Episode not found' });
+        const result = await db.transaction().execute(async (trx) => {
+            const existing = await trx.selectFrom('UserBroadcastEpisodeVotes').select(['id', 'vote_type']).where('episode_id', '=', episodeId).where('user_id', '=', userId).executeTakeFirst();
+            const change = applyVote(Number(existing?.vote_type) || 0, clicked);
+            if (existing && change.next === 0)
+                await trx.deleteFrom('UserBroadcastEpisodeVotes').where('id', '=', existing.id).execute();
+            else if (existing)
+                await trx.updateTable('UserBroadcastEpisodeVotes').set({ vote_type: change.next }).where('id', '=', existing.id).execute();
+            else
+                await trx.insertInto('UserBroadcastEpisodeVotes').values({ episode_id: episodeId, user_id: userId, vote_type: change.next }).execute();
+            await trx.updateTable('UserBroadcastEpisodes').set(eb => ({ upvotes: eb('upvotes', '+', change.up), downvotes: eb('downvotes', '+', change.down) })).where('id', '=', episodeId).execute();
+            const counts = await trx.selectFrom('UserBroadcastEpisodes').select(['upvotes', 'downvotes']).where('id', '=', episodeId).executeTakeFirstOrThrow();
+            return { myVote: change.next, upvotes: Number(counts.upvotes) || 0, downvotes: Number(counts.downvotes) || 0 };
+        });
+        const level = voteLevel(result.upvotes, result.downvotes);
+        if (level === 'deleted' && !(await keptByAdmin('episode', episodeId))) { // 13.056 C: not again once an admin brought it back
+            // 13.056 (Salem MM): kept in DeletedContent (is_deleted 1), not really deleted; its file stays.
+            await deleteEpisodeById(episodeId, { reason: `listeners: ${result.downvotes} 👎, ${result.upvotes} 👍 (total 30 or more)` });
+            noteRadio('admin_delete', true, { episodeId, broadcastId: episode.broadcast_id || null, userId: episode.user_id,
+                note: `"${episode.name}" deleted automatically: ${result.downvotes} 👎, ${result.upvotes} 👍 (total 30 or more)` });
+            return res.json({ ...result, level, deleted: true });
         }
-        else if (existingVote?.vote_type === -1) {
-            await db.updateTable('UserBroadcastEpisodeVotes').set({ vote_type: 1 }).where('id', '=', existingVote.id).execute();
-            await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ upvotes: eb('upvotes', '+', 1), downvotes: eb('downvotes', '-', 1) })).where('id', '=', episodeId).execute();
+        if (level === 'reported' && !Number(episode.auto_reported)) {
+            await db.updateTable('UserBroadcastEpisodes').set({ auto_reported: 1 }).where('id', '=', episodeId).execute();
+            await autoReport(episode.kind === 'talk' || episode.kind === 'golive' || episode.kind === 'tv' ? episode.kind : 'episode', episode.user_id, // 13.059: + golive, tv
+            { episodeId, broadcastId: episode.broadcast_id || null, name: episode.name, scheduledAt: episode.scheduled_at, content: episode.description || episode.name,
+                anonymous: !!episode.is_anonymous, anonPosterId: episode.anon_poster_id || null }, // 13.059
+            result.upvotes, result.downvotes);
         }
-        else {
-            await db.insertInto('UserBroadcastEpisodeVotes').values({ episode_id: episodeId, user_id: userId, vote_type: 1 }).execute();
-            await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ upvotes: eb('upvotes', '+', 1) })).where('id', '=', episodeId).execute();
-        }
-        const episode = await db.selectFrom('UserBroadcastEpisodes').select(['upvotes', 'downvotes']).where('id', '=', episodeId).executeTakeFirst();
-        res.json({ upvotes: episode?.upvotes || 0, downvotes: episode?.downvotes || 0 });
+        res.json({ ...result, level });
     }
     catch (error) {
-        console.error('[BROADCASTS] Error upvoting episode:', error);
-        res.status(500).json({ error: 'Upvote failed' });
+        console.error('[BROADCASTS] Error voting on episode:', error);
+        res.status(500).json({ error: 'Vote failed' });
     }
-});
-// Downvote an episode.
-router.post('/api/episodes/:id/downvote', requireAuth, async (req, res) => {
-    try {
-        const episodeId = parseInt(getString(req.params.id), 10);
-        const userId = req.user?.userId;
-        const existingVote = await db
-            .selectFrom('UserBroadcastEpisodeVotes')
-            .selectAll()
-            .where('episode_id', '=', episodeId)
-            .where('user_id', '=', userId)
-            .executeTakeFirst();
-        if (existingVote?.vote_type === -1) {
-            await db.deleteFrom('UserBroadcastEpisodeVotes').where('id', '=', existingVote.id).execute();
-            await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ downvotes: eb('downvotes', '-', 1) })).where('id', '=', episodeId).execute();
-        }
-        else if (existingVote?.vote_type === 1) {
-            await db.updateTable('UserBroadcastEpisodeVotes').set({ vote_type: -1 }).where('id', '=', existingVote.id).execute();
-            await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ downvotes: eb('downvotes', '+', 1), upvotes: eb('upvotes', '-', 1) })).where('id', '=', episodeId).execute();
-        }
-        else {
-            await db.insertInto('UserBroadcastEpisodeVotes').values({ episode_id: episodeId, user_id: userId, vote_type: -1 }).execute();
-            await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ downvotes: eb('downvotes', '+', 1) })).where('id', '=', episodeId).execute();
-        }
-        const episode = await db.selectFrom('UserBroadcastEpisodes').select(['upvotes', 'downvotes']).where('id', '=', episodeId).executeTakeFirst();
-        res.json({ upvotes: episode?.upvotes || 0, downvotes: episode?.downvotes || 0 });
-    }
-    catch (error) {
-        console.error('[BROADCASTS] Error downvoting episode:', error);
-        res.status(500).json({ error: 'Downvote failed' });
-    }
-});
+}
+router.post('/api/episodes/:id/upvote', requireAuth, (req, res) => voteEpisode(req, res, 1));
+router.post('/api/episodes/:id/downvote', requireAuth, (req, res) => voteEpisode(req, res, -1));
+// OUT OF DATE, COMMENTED OUT (README 13.055): the vote routes before 13.055 (no hide/report/delete rule). To be DELETED before the push.
+// // Upvote an episode.
+// router.post('/api/episodes/:id/upvote', requireAuth, async (req: Request, res: Response) => {
+//   try {
+//     const episodeId = parseInt(getString(req.params.id), 10);
+//     const userId = (req as any).user?.userId;
+//
+//     const existingVote = await db
+//       .selectFrom('UserBroadcastEpisodeVotes')
+//       .selectAll()
+//       .where('episode_id', '=', episodeId)
+//       .where('user_id', '=', userId)
+//       .executeTakeFirst();
+//
+//     if (existingVote?.vote_type === 1) {
+//       await db.deleteFrom('UserBroadcastEpisodeVotes').where('id', '=', existingVote.id).execute();
+//       await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ upvotes: eb('upvotes', '-', 1) })).where('id', '=', episodeId).execute();
+//     } else if (existingVote?.vote_type === -1) {
+//       await db.updateTable('UserBroadcastEpisodeVotes').set({ vote_type: 1 }).where('id', '=', existingVote.id).execute();
+//       await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ upvotes: eb('upvotes', '+', 1), downvotes: eb('downvotes', '-', 1) })).where('id', '=', episodeId).execute();
+//     } else {
+//       await db.insertInto('UserBroadcastEpisodeVotes').values({ episode_id: episodeId, user_id: userId, vote_type: 1 }).execute();
+//       await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ upvotes: eb('upvotes', '+', 1) })).where('id', '=', episodeId).execute();
+//     }
+//
+//     const episode = await db.selectFrom('UserBroadcastEpisodes').select(['upvotes', 'downvotes']).where('id', '=', episodeId).executeTakeFirst();
+//     res.json({ upvotes: episode?.upvotes || 0, downvotes: episode?.downvotes || 0 });
+//   } catch (error) {
+//     console.error('[BROADCASTS] Error upvoting episode:', error);
+//     res.status(500).json({ error: 'Upvote failed' });
+//   }
+// });
+//
+// // Downvote an episode.
+// router.post('/api/episodes/:id/downvote', requireAuth, async (req: Request, res: Response) => {
+//   try {
+//     const episodeId = parseInt(getString(req.params.id), 10);
+//     const userId = (req as any).user?.userId;
+//
+//     const existingVote = await db
+//       .selectFrom('UserBroadcastEpisodeVotes')
+//       .selectAll()
+//       .where('episode_id', '=', episodeId)
+//       .where('user_id', '=', userId)
+//       .executeTakeFirst();
+//
+//     if (existingVote?.vote_type === -1) {
+//       await db.deleteFrom('UserBroadcastEpisodeVotes').where('id', '=', existingVote.id).execute();
+//       await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ downvotes: eb('downvotes', '-', 1) })).where('id', '=', episodeId).execute();
+//     } else if (existingVote?.vote_type === 1) {
+//       await db.updateTable('UserBroadcastEpisodeVotes').set({ vote_type: -1 }).where('id', '=', existingVote.id).execute();
+//       await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ downvotes: eb('downvotes', '+', 1), upvotes: eb('upvotes', '-', 1) })).where('id', '=', episodeId).execute();
+//     } else {
+//       await db.insertInto('UserBroadcastEpisodeVotes').values({ episode_id: episodeId, user_id: userId, vote_type: -1 }).execute();
+//       await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ downvotes: eb('downvotes', '+', 1) })).where('id', '=', episodeId).execute();
+//     }
+//
+//     const episode = await db.selectFrom('UserBroadcastEpisodes').select(['upvotes', 'downvotes']).where('id', '=', episodeId).executeTakeFirst();
+//     res.json({ upvotes: episode?.upvotes || 0, downvotes: episode?.downvotes || 0 });
+//   } catch (error) {
+//     console.error('[BROADCASTS] Error downvoting episode:', error);
+//     res.status(500).json({ error: 'Downvote failed' });
+//   }
+// });
 // Favorite an episode.
 router.post('/api/episodes/:id/favorite', requireAuth, async (req, res) => {
     try {
@@ -892,15 +1011,24 @@ router.post('/api/episodes/:id/comments', requireAuth, async (req, res) => {
     try {
         const episodeId = parseInt(getString(req.params.id), 10);
         const userId = req.user?.userId;
-        const content = getString(req.body?.content || '');
+        // 13.056 (Salem FF): cleaned, at most 1000 characters, only on an episode that exists, and not while banned from chats.
+        const content = cleanRadioText(getString(req.body?.content || ''), 1000);
         if (!content.trim()) {
             return res.status(400).json({ error: 'Comment content is required' });
         }
+        if (!Number.isFinite(episodeId) || !(await db.selectFrom('UserBroadcastEpisodes').select('id').where('id', '=', episodeId).executeTakeFirst())) {
+            return res.status(404).json({ error: 'Episode not found' });
+        }
+        if ((await accountBans(userId)).chatsBanned)
+            return res.status(403).json({ error: CHATS_BAN_TEXT });
         const result = await db
             .insertInto('UserBroadcastEpisodeComments')
             .values({ episode_id: episodeId, user_id: userId, content: content.trim() })
             .returning('id')
             .executeTakeFirstOrThrow();
+        // 13.059 (Salem B.2.2): followers of this episode get an umiMail about the new comment.
+        const episode = await db.selectFrom('UserBroadcastEpisodes').select('name').where('id', '=', episodeId).executeTakeFirst();
+        void notifyEpisodeChange(episodeId, Number(userId), `New comment on "${episode?.name || 'an episode you follow'}"`, content.trim().slice(0, 300));
         res.status(201).json({ id: result.id, message: 'Comment added' });
     }
     catch (error) {

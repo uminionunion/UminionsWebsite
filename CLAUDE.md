@@ -30,11 +30,40 @@ we make, update the "Change log" and any section below that the change affects.*
   PermaBanned requests + sockets); browser `lib/ban-status.ts` + `components/BanNotice.tsx` (black/orange notice). User 1 is never banned.
 - Friends/DMs/blocks/community reports (13.044): `server/friends.ts` + `community.ts` (talking ban), `features/friends/` (`PersonActions.tsx` =
   the buttons behind every clicked name). Chat room allow-list: `server/chat-rooms.ts` (sockets may only join the 30 pages' rooms 1–7).
+- UnionRadio (13.053): `uhub-api/server/unionradio.ts` (+ pure rules `unionradio-rules.ts`: channels, talk queue, caps), browser
+  `lib/radio-engine.ts` (always loaded: the one `<audio data-union-radio-player="engine">`, live sync, reminders, Media Session, U pulse) and
+  `features/unionradio/` (`UnionRadioView.tsx` lazy, `radio-ui.tsx`, `RadioMiniBar.tsx`). README 13.053. Legacy test rows: `legacy = 1`, preview only
+  (`local-preview/seed-legacy-unionradio.cjs`). ~~front-page.php's Quest 50 play-guard must keep letting the engine element play.~~ (out of date,
+  13.054: the guard and the whole old front-page radio are commented out, delete before the push.) 13.054: Traffic page 15 (`unionradio-stats.ts`,
+  log `unionradio-log.ts` → `logs.sqlite` `radio_events`), reports/delete by ID, profile Top 3 (`RadioShowcase`), body-level radio pieces go in
+  `radioPortalRoot()` (Tailwind only works inside `.uhub-root`; `preflight: false`), icons `GreenEmoji014–037Radio*.svg`.
+  13.055: likes/dislikes rules `server/community-votes.ts` (browser `components/GreenThumbs.tsx`), member rooms `server/user-chatrooms.ts`
+  (`userroom-<id>`), body-level popups `lib/uhub-portal.ts` (outside `.uhub-root` = no styles), airing audience `server/unionradio-audience.ts` (+ `POST /api/unionradio/presence`); reports all in `reports` (groups in friends.ts).
+  13.056: takeover/unmute/live bar `features/unionradio/radio-takeover.tsx`, share links `radio-share.ts`, tiles in `radio-ui.tsx`; Admin Hub
+  **Site settings** (user id 1 only) `server/site-settings.ts` + `lib/site-settings.ts` + `SiteSettingsPanel.tsx`; **deletions are moved into
+  `DeletedContent`** (`server/soft-delete.ts`; flip `is_deleted` to 0 = restored within ~30 s; never query `db` inside a `trx` there: one SQLite
+  connection = deadlock). README section 20 = "where things live".
+  13.057: README section 21 = WooCommerce game plan (next batch). **Lag goal (Salem): 0.33–0.50 s per click; measure it in every browser test.**
+  13.058: **umiMail** (`server/umimail.ts`, table `UmiMail`, `notifyFollowers()` from every new post/episode/item; browser `features/umimail/`,
+  `lib/umimail.ts`, red dot on the Settings gear); Broadcast editor `features/unionradio/BroadcastEditor.tsx` (+ `/details` routes, broadcast
+  soft-delete kind); purple `RadioControlGroup` (NowPlayingBar.tsx) + `radio-header-ticker.tsx`; Site settings page 2 store titles + phone banners.
+  **Radio engine: no hidden preload `<audio>` (it broke channel 2); warm-up = fetch into cache; one retry; ignore errors from a stale src.**
+  13.059: **Go-Live! / unionTV#15** = kinds `golive` / `tv` in the same engine + tables (shows: `UserBroadcasts.medium = 'tv'`; videos →
+  MP4 by a worker in `unionradio.ts`, `uploads/uniontv`); the engine's player is a `<video>`; picture boxes `features/unionradio/radio-video.tsx`
+  (`watchVideoMuted()` = airing video starts muted in the takeover spots). Recordings are stored as AAC `.m4a`. **Logs: own volume `/app/logs`
+  (`LOGS_DIRECTORY`)**, media diagnostics table `media_debug` (Traffic page 16). My stuff + account delete `server/my-stuff.ts`.
+  **Quest 40 guard: `UMINION_ENVIRONMENT` (production / preview) must match the data volume's `.uminion-environment` mark or the API won't start.**
 - Pantry Finder: `includes/pantry-finder` (also imported directly into uHub) + `pantry-api` (port 4000, own SQLite).
 - Apache proxies `/api`, `/socket.io`, `/data` → uhub-api and `/pantry-api` → pantry-api.
 
 ## Rules that bite
 
+- **Protected PHP (Salem, 13.055): never change without Salem's explicit OK:** `wp-content/themes/astra-child/front-page.php`, `functions.php`,
+  `inc/uminion-traffic.php`, `local-preview/db.Conn.Ver01.php`, `local-preview/mu-plugins/uminion-lag-trace.php`. If a fix needs one, report + ask.
+- **Picture uploads (13.059):** every picture goes through `uhub-api/server/safe-picture.ts` (15 MB, JPG/PNG/GIF/WebP, re-saved by sharp).
+  A new route that takes files must be added to `tests/upload-inventory.test.mjs` (it fails otherwise). Request bodies are 1 MB by default.
+- **Streamed uploads (13.054):** a route that reads its own upload as a stream (`createMediaUpload`/busboy) must be in `STREAMED_UPLOAD_PATHS`
+  (`uhub-api/server/streamed-uploads.ts`), or the general reader in `index.ts` eats the body and the upload hangs; `streamed-uploads.test.mjs` checks it.
 - **Frontend `dist/` is committed and is what ships.** After editing `includes/uhub/src` (or pantry components
   used by uHub) run `npm.cmd run build` in `includes/uhub` and commit `dist/`. Docker does not run Vite.
 - **`node_modules` is no longer tracked** (13.033, Quest 21; it used to be, and `npm ci` rewrote thousands of files).
@@ -60,9 +89,9 @@ we make, update the "Change log" and any section below that the change affects.*
   after Salem gives the go-ahead. Quest numbers are permanent IDs; file order = priority. Done in preview: 39, 44, 1, 50 (code),
   2, 8, 45, 46, 6, 7, 9; partly 3, 10, 13, 14, 42 (13.011–13.024; final lag batch = 13.024). Pictures: no queues, skeletons while loading
   (README section 7). Lag work called done for the birthday (13.027). Batch 1 pushed by Salem. 13.038 pushed (V3.4.04); Quest 42 done (Salem, production).
-  Quest 3 done (Salem, production). Quests 12 + 25 ticked (13.040). **UmiMatch done before UnionRadio (Quest 62, 13.040; also did 31–33):** next is UnionRadio (48), then WooCommerce, then security. Caching quests 5 + 11 are in Part 2 (WooCommerce); 47, 50, 10 in Optional Extras; 21 in Security. **Pictures architecture: README section 5 "Uploads and pictures"** (files not base64; WebP on screen,
-  original on click; originals in `DATA_DIRECTORY/originals`; `/data` serves picture folders only). UnionRadio is PAUSED until
-  Quest 48 (`UNIONRADIO_PAUSED` / `UNION_RADIO_PAUSED`). `db.Conn.Ver01.php` stays in the private folder until Quest 49. Security starts with Quest 51 (/data follow-up); firewall (36) is last.
+  Quest 3 done (Salem, production). Quests 12 + 25 ticked (13.040). **UmiMatch done before UnionRadio (Quest 62, 13.040; also did 31–33):** ~~next is UnionRadio (48)~~ (13.053: built in the preview, awaiting Salem's check + push), then WooCommerce, then security. Caching quests 5 + 11 are in Part 2 (WooCommerce); 47, 50, 10 in Optional Extras; 21 in Security. **Pictures architecture: README section 5 "Uploads and pictures"** (files not base64; WebP on screen,
+  original on click; originals in `DATA_DIRECTORY/originals`; `/data` serves picture folders only). ~~UnionRadio is PAUSED until
+  Quest 48~~ (out of date, 13.053: the new UnionRadio works in the preview; only the legacy front-page radio stays paused, `UNIONRADIO_PAUSED`; 13.054: commented out, delete before the push). `db.Conn.Ver01.php` stays in the private folder until Quest 49. Security starts with Quest 51 (/data follow-up); firewall (36) is last.
 - README 13.000 "Open warnings" (first in section 13) lists open dangers (no code-level preview/production guard → Quest 40;
   Million-Pixel free tickets → Quest 17). A quest that fixes a warning removes it in its section 13 entry.
 - Canonical domain is **uminion.com** (page001.uminion.com doesn't exist). No `page001` anywhere: links, DB rows,
@@ -75,7 +104,7 @@ we make, update the "Change log" and any section below that the change affects.*
 - **VPS map: README sections 14 + 15 (Salem's, authoritative).** Stack `uminionclassicv001` serves uminion.com incl.
   WordPress+WooCommerce (`uminiondb` in shared `container_uminionmysql`). Never prune volumes / `down -v`; never touch
   `/root/private-includes`. Later contributors start at README section 18 (16 = preview vs production, 17 = UmiMatch,
-  19 = production logs review, 13.047).
+  19 = production logs review, 13.047; 20 = where things live; 21 = WooCommerce game plan).
 - **Prod WordPress `/var/www/html` is an ANONYMOUS volume** (holds WooCommerce + Astra parent + uploads). `up -d` keeps it;
   `compose down` then `up` loses it → README 13.000 warning #3, Quest 41. deploy-vps.sh only uses `up -d` (safe).
 - **Preview currently holds a PRODUCTION DATA COPY** (README 13.010) for lag work. Never copy it into the repo; restore the
@@ -94,6 +123,57 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 13.060 2026-12-15 — Salem A–J after 13.059: Admin Hub switch "Logged-out visitors can read the World Feed" (user 1); +18 badge only on the
+  front page while the uHub is closed (engine checks `/now` every 60 s there); Quests 134 (fake visitor address), 135 (recordings from other
+  devices), 136 (5 GB videos, optional); preview restored again, Salem's host kept as user 1 (never write its name/password anywhere). Tests 145/145.
+
+- 13.059 2026-12-15 — Salem round 6 (A–II): recorded talks → `.m4a` + heavy media logs (play now verified); Go-Live! (camera, channel 1 alone /
+  else 3, muted takeover on phones) + unionTV#15 shows/episodes, follows, 18+ toggle + "+18" badge, Post Anonymously, visitor posting switches
+  (Admin Hub page 3), Admin Hub split into 3 pages, Draft uminionMail, projector button 15; net dislikes on Go-Live!/TV/MemeBox + Undelete/visitor
+  bans; My stuff + account delete (username kept taken); limits 60 / 5,000 / 15 MB via `safe-picture.ts`; 1 MB bodies, headers + report-only
+  CSP, login lock 5 tries / 3 h, sign-ups 10 per 30 days / 20 per connection; Quests 113, 34, 74, 35, 37, 40, 115, part 120/61/64/72; logs
+  volume. Tests 144/144; preview restored from the backup volumes (all throwaways gone).
+
+- 13.058 2026-12-15 — Salem round 5 (A–U, AA–GG): channel 2 "could not start" fixed (hidden preload player removed, fetch warm-up, one retry);
+  small live tiles grid; purple controls + vertical header ticker; unmute → far right #15 with LIVE NOW bar; umiMail (3 days / saved 3 years,
+  follower notices, block); Edit Br. & Ep. Imagery window (3 renames, delete → DeletedContent); Play All (> / <); Coming up tiles; store titles
+  (Site settings page 2); phone up-top banners; phone Traffic button; red heart; politics filter commented out. Quests: "Code it touches" on
+  every quest, 120 Accessibility (security top 10), 121 security audit, Part 6 UnionPolitic#19 (122), 123 welcome umiMail, 124–133 radio extras;
+  Optional = Part 7, very last = Part 8. Tests 137/137. Preview restored from the backup volumes (throwaways gone).
+
+- 13.057 2026-12-14 — Salem A–M after 13.056: uploads ≥ 7 s ("Min Upload Time: 7-Seconds Please" grey+orange toast, `lib/uhub-toast.ts`);
+  admin-restored items never auto-deleted again (`keptByAdmin`); "I'm here"/browser-health notes in totals only (`QUIET_ROUTES`), hidden idle
+  tabs quiet; My Broadcasts tab = mic + orange plus, tab row wraps; phone gold/platinum UnionRadio + Admin button (right of More) + Traffic in
+  Admin Hub; 5 skipped tests deleted; shared-link race + phone Traffic-behind-Admin-Hub fixed; Quests Part 5 = Apps (118), Optional = Part 6;
+  README section 21 WooCommerce game plan. Lag measured in every browser test (goal 0.33–0.50 s, fail > 0.75 s). Host for Salem `uur56hostx1gpm`.
+
+- 13.056 2026-12-14 — Salem A–G + AA–RR: unmute button (avatar corner / phone ON AIR chip) + UnionRadio takes the UnionNews top while live
+  (Broadcast button = UnionNews + 1 h rest; member switch `users.unionradio_takeover`); header layout; mini bar gone; one tab row + List/Tile
+  tiles + share links + My Broadcasts inside UnionRadio; thumbs after listening; Admin Hub Site settings (`SiteSettings`); gold/platinum radio
+  button; uploads cleaned (FF); deletions undoable (`DeletedContent`); no read receipts; ghost/link buttons; account numbers hidden; front-page
+  Logout link commented out (Salem's OK). Big-test fixes: soft-delete deadlock, old episode route, takeover tabs, squeezed compact top.
+  Quests 118 (app), 119 (tile colours), 117 done. Throwaways `uur56…` ids 844–974 (host for Salem: `uur56hostxim8c`).
+
+- 13.055 2026-12-14 — Salem A–P: green thumbs (net dislikes 5 hide / 10 auto-report / 30 delete; `server/community-votes.ts`) on chat, World Feed,
+  episodes + talks (hidden audio: "Play anyway"); message menu Reply/thumbs/Block/Report; member-made chat rooms + room bans (`user-chatrooms.ts`);
+  report groups + ban from chats / World Feed / PermaBan; World Feed "Log-in to: View & Use"; who heard each airing (`unionradio-audience.ts`,
+  logs `radio_audience`); talk queue cap 500 + peaks; U pulses while see-through; middle scrollbar TRIAL (`BOOK_SCROLLBAR`); 24 `includes/*.php`
+  COMMENTED OUT; Quests 113–117. Protected PHP files rule (below). Fixes from the big test: popovers/selects/tooltips go into the `.uhub-root`
+  box (`lib/uhub-portal.ts`; they were unstyled), book scrollbar snaps by itself (mandatory snap pinned it). 104 throwaways `uur55…` (740–843) kept.
+
+- 13.054 2026-12-14 — UnionRadio round 2 (Salem A–S): old front-page radio + pause guard + old `UnionRadioPlayer.tsx` + 4 old routes COMMENTED OUT
+  (delete before the push); streamed-upload list + test; Traffic page 15 UnionRadio (7 d / 90 d logs); U pulses only with the hub closed; <Rewind,
+  <<Rewind, Go live, own-time listening; 10 talks per member; reports carry IDs, admin delete by ID; profile favorites + Top 3 + preview window;
+  24 own radio emojis; 44 WAVs in the preview legacy archive; owner delete of someone else's episode now 404; Quest 112 (GIF rotation).
+
+- 13.053 2026-12-14 — UnionRadio rebuilt (Quests 48/78/80/81, most of 79): channels (most favorites = Ch 1, talks = Ch 2), talks FIFO ≤10 min,
+  episodes ≤60 min (air now / schedule), favorites of broadcasts, follows, reminders, archive search + tag stations, covers, Media Session, U pulse;
+  legacy URTesting rows in the preview only; optional Quests 90–111. Fixes: upload handler swallowed radio uploads; front-page play-guard blocked it.
+
+- 13.052 2026-12-14 — front-page.php loads `db.Conn.Ver01.php` softly (missing/refused/broken → page still loads; old PHP forms paused).
+
+- 13.051 2026-12-14 — Optional Quest 89: front-page `label { opacity: .4 … }` leaks into the uHub (where seen + files it can reach + fix).
 
 - 13.050 2026-12-14 — UmiMatch "Undiscoverable" switch (off by default; out of Discover/map/new swipes, matches + chats keep working);
   UmiMatch switches readable (front-page `label` opacity leak); **all 600 preview throwaway accounts (ids 23–622) and their data/files removed**.

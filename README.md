@@ -37,6 +37,8 @@ This is the single maintained project guide. [README-ARCHIVE.md](README-ARCHIVE.
 - [17. UmiMatch#22: how it works](#17-umimatch22-how-it-works)
   - [17.1 UmiMatch reactions and emojis: how to add more (grow this list)](#171-umimatch-reactions-and-emojis-how-to-add-more-grow-this-list)
 - [19. Bringing production logs into development, and reviewing them](#19-bringing-production-logs-into-development-and-reviewing-them)
+- [20. Where things live (a quick finder)](#20-where-things-live-a-quick-finder)
+- [21. WooCommerce game plan](#21-woocommerce-game-plan-salem-l-2026-12-14-13057)
 - [Outdated archive](README-ARCHIVE.md)
 - [Quests to Tackle on Before 3rd Birthday](Quests-To-Tackle-On-Before-3rd-Birthday.md) (prioritized to-do list, not a guide)
 
@@ -131,7 +133,9 @@ the hub's state, stores/products loading, Main Cart, the desktop and mobile layo
 | [features/hub/UnionPoliticCandidates.tsx](includes/uhub/src/features/hub/UnionPoliticCandidates.tsx) | UnionPolitic candidate cards | Data from the Pantry API (`/pantry-api/api/candidates`). |
 | [features/hub/social-links.tsx](includes/uhub/src/features/hub/social-links.tsx) | The footer social-link rows | Plain lists; the hub pages through them. |
 | [features/hub/hub-buttons.tsx](includes/uhub/src/features/hub/hub-buttons.tsx) | Logged In / Log Out?, site mute, Admin Hub buttons | Used by the hub and BroadcastView. |
-| [features/unionradio/UnionRadioPlayer.tsx](includes/uhub/src/features/unionradio/UnionRadioPlayer.tsx) | UnionRadio#15 player (paused) | Moved unchanged; its upgrade is Quest 48. |
+| ~~[features/unionradio/UnionRadioPlayer.tsx](includes/uhub/src/features/unionradio/UnionRadioPlayer.tsx) | UnionRadio#15 player (paused) | Moved unchanged; its upgrade is Quest 48.~~ (out of date, 13.054: commented out) |
+| [features/unionradio/](includes/uhub/src/features/unionradio/) | UnionRadio (13.053–13.058): `UnionRadioView.tsx` (tabs, My Broadcasts, Play All), `radio-ui.tsx` (tiles, icons, List/Tile), `radio-takeover.tsx` (unmute, LIVE NOW bar, tab row), `NowPlayingBar.tsx` (+ purple `RadioControlGroup`), `radio-header-ticker.tsx`, `BroadcastEditor.tsx`, `radio-share.ts`; engine `lib/radio-engine.ts` | Server `uhub-api/server/unionradio*.ts`. |
+| [features/umimail/UmiMailPanel.tsx](includes/uhub/src/features/umimail/UmiMailPanel.tsx) | umiMail inside Settings (13.058) | Server `umimail.ts`; unread count `lib/umimail.ts`. |
 | [features/umimatch/](includes/uhub/src/features/umimatch/) | UmiMatch#22 | Section 17. |
 | [hooks/useMobileViewport.ts](includes/uhub/src/hooks/useMobileViewport.ts) | "Is this a phone-sized screen?" (767px) | Shared by the hub and BroadcastView. |
 
@@ -185,7 +189,7 @@ Paths below are under [includes/uhub/src](includes/uhub/src), unless a backend i
 | World Feed / post rendering | [WorldFeed.tsx](includes/uhub/src/features/profile/WorldFeed.tsx), [FeedEntryCard.tsx](includes/uhub/src/features/profile/FeedEntryCard.tsx), [hooks/usePaginatedFeed.ts](includes/uhub/src/hooks/usePaginatedFeed.ts); backend [social-posts.ts](uhub-api/server/social-posts.ts) |
 | MemeBoxes | [TheMemeBoxRenderer.tsx](includes/uhub/src/TheMemeBoxRenderer.tsx), [TheMemeBoxImplementation001.jsx](includes/uhub/src/features/profile/TheMemeBoxImplementation001.jsx); backend [memes.ts](uhub-api/server/memes.ts) |
 | MyBroadcasts uploads/recording/schedule UI | [CreateBroadcastView.tsx](includes/uhub/src/features/profile/CreateBroadcastView.tsx); backend [broadcasts.ts](uhub-api/server/broadcasts.ts) |
-| UnionRadio playback/calendar | `UnionRadioPlayer` in the main hub file; backend [broadcasts.ts](uhub-api/server/broadcasts.ts) |
+| UnionRadio playback/calendar | ~~`UnionRadioPlayer` in the main hub file~~ (out of date, 13.053) `lib/radio-engine.ts` + `features/unionradio/`; backend [unionradio.ts](uhub-api/server/unionradio.ts), [broadcasts.ts](uhub-api/server/broadcasts.ts) |
 | Broadcast image gallery/zoom | [BroadcastCarousel.tsx](includes/uhub/src/features/profile/BroadcastCarousel.tsx), [BroadcastCarouselZoomModal.tsx](includes/uhub/src/features/profile/BroadcastCarouselZoomModal.tsx) |
 | Chat | [MainUhubFeatureV001ForChatModal.tsx](includes/uhub/src/features/uminion/MainUhubFeatureV001ForChatModal.tsx); backend [chat.ts](uhub-api/server/chat.ts) |
 | UmiMatch / Million-Pixel | UmiMatch: its own folder [features/umimatch/](includes/uhub/src/features/umimatch/) (13.040, [section 17](#17-umimatch22-how-it-works)); Million-Pixel: [MillionPixelView.tsx](includes/uhub/src/features/profile/MillionPixelView.tsx). Both load when opened. Backend [umimatch.ts](uhub-api/server/umimatch.ts), [million-pixel.ts](uhub-api/server/million-pixel.ts) |
@@ -829,7 +833,7 @@ Every entry records what changed, which files, how it was verified, and **how to
 
 > ⚠ **Read these before changing anything.** Each warning stays here until its quest is done. Then that quest's section 13 entry removes it.
 >
-> **1. Nothing in the code tells "preview" from "production" (fix: Quest 40).**
+> **1. ~~Nothing in the code tells "preview" from "production" (fix: Quest 40).~~** (out of date, 13.059: Quest 40 added a code-level guard: `UMINION_ENVIRONMENT` + a mark in each data volume; an API refuses to start on the other kind's volume. The notes below stay for the history; the separate computers and Compose files still apply.)
 > - The app code is identical everywhere. It always uses "whatever database and folders Docker gives me". Even the preview's API runs with `NODE_ENV: production`.
 > - What keeps your test clicks away from real member data:
 >   - **Different computers.** Real data lives in Docker volumes on the Hostinger VPS. The preview runs on a developer's PC, so it can't reach the VPS volumes at all.
@@ -1973,6 +1977,665 @@ archives, and the database passes its integrity check. A safety copy taken just 
 UmiMatchView.tsx,umimatch-shared.ts}` and rebuild both `dist/` folders (the column can stay). The clean-up: restore `database.sqlite` from
 that safety copy (preview only).
 
+### 13.051 (2026-12-14): optional Quest 89 (old front-page `label` style dims the uHub)
+
+Salem asked for a quest in case it keeps showing up. Quest 89 (Optional Extras) records the rule (`front-page.php` ~line 812), where it was seen
+(UmiMatch Settings, 13.050), every uHub file whose labels it can reach, and the one-place fix (best with Quest 79). Docs only.
+
+**To undo:** delete Quest 89 from the Quests file.
+
+### 13.052 (2026-12-14): the front page no longer depends on `db.Conn.Ver01.php` to load
+
+Salem: the `require_once('/app/includes/db.Conn.Ver01.php')` on the first lines of `front-page.php` has shut the whole site down several times
+(a missing file or a refused MySQL connection is a fatal error for `require_once`). It is now loaded softly: only if the file is there, inside
+a try/catch, with `mysqli_report(MYSQLI_REPORT_OFF)`; on any failure `$conn` stays null, a one-line note (no connection details) goes to the
+server log, and the page loads. The old PHP sign-up/login forms (legacy UnionRadio accounts) run only with a connection; without one they show
+"UnionRadio accounts are paused…". Tested in the preview by breaking the file four ways (missing, refused, throwing, broken PHP): the full
+page loaded every time (HTTP 200), and the original stand-in file was put back. Production's real file in `/root/private-includes` is not
+touched; nothing changes there while it works. The file and the old radio PHP go away with Quests 79 + 85.
+
+**To undo:** in `front-page.php` put back the single `require_once('/app/includes/db.Conn.Ver01.php');` (shown struck through in the comment)
+and remove the two `&& $conn` guards and the "accounts are paused" block.
+
+### 13.053 (2026-12-14): UnionRadio rebuilt (Quests 48, 78, 80, 81; most of 79): channels, talks, favorites, follows, reminders, archive search
+
+Salem's go-ahead (2026-12-14) with the full spec: channels for episodes airing at the same time, a talk channel, favorites of whole broadcasts,
+following broadcasters, reminders, a timezone-aware calendar, archive search and tag stations, cover art, lock-screen controls, the big U
+pulsing with the sound, and the old URTesting files as preview-only throwaways. Tested in the preview only; nothing pushed.
+
+**How it works now**
+- **Channels** (`uhub-api/server/unionradio-rules.ts`, `assignChannels`): every episode airing right now gets its own channel. Channel 1 = the
+  broadcast with the most favorites, then descending; ties and broadcasts with no favorites get a fixed random order (the same for every
+  listener). Channel 2 is the **talk channel** while any broadcast is on (broadcasts take 1, 3, 4, …); with no broadcast on, talks are Channel 1.
+  A channel disappears when its episode ends; the episode goes to the archive by itself (`last_played_at`, `play_count`, a play row).
+- **Talks** ("sharing thoughts", up to 10 minutes, `kind = 'talk'`, `broadcast_id = 0`): first come, first served, 3 seconds apart; at most
+  ~~3~~ waiting per member (out of date, 13.054: 10; the shared queue has no limit). **Episodes** (up to 60 minutes) belong to one of your broadcasts: "Air now" (airs 5 s after it is queued, so within
+  10 s) or a scheduled time (up to a year ahead).
+- **Nothing scheduled → silence** (Salem's earlier rule; Auto-DJ stays Quest 83).
+- **Listening** (`includes/uhub/src/lib/radio-engine.ts`, always loaded, small): one `<audio>` on the page, kept in step with the server clock
+  (you join live, not from the start; drift over 4 s is corrected). It never cuts an episode off; when one ends there are 3 quiet seconds while
+  the next loads, then your channel: a show from a broadcast you favorited or a broadcaster you follow, otherwise Channel 1. **Lock Channel 2**
+  (shown next to the talk channel only while talks exist, or while locked) keeps you on the talk channel even when it is quiet. Sound keeps
+  playing when you leave UnionRadio or close the hub (a small bar bottom-left: Pause / Stop). Pressing Listen turns the site-wide sound on.
+- **Reminders:** the bell on an upcoming episode; at air time, if you are on the site, you are switched to its channel with a notice.
+- **Lock screen / headphones** (Media Session): title, broadcast, "Channel N", cover; play/pause/stop; next/previous = channel up/down (or the
+  next episode in a replay list).
+- **Radio wall:** while UnionRadio plays, the big U on the front page (`#uhub-body-avatar`) grows and glows orange with the sound (measured
+  10 times a second, smoothed). On phones it breathes gently instead (measuring would stop the sound on the lock screen); "reduce motion" turns it off.
+- **Screens** (`features/unionradio/UnionRadioView.tsx`, loaded only when opened): **On Air** (channels, Listen, votes, ☆ episode, ♥ broadcast,
+  ♥ Follow, comments, Lock Channel 2, "Up next"), **Schedule** (next 14 days by day, in the listener's time zone, bells), **Archive** (All, Most
+  upvoted, Recently played, Random, This year, Last year; search by title, tag or broadcaster; tag stations: ▶ plays a tag's best one after
+  another), **Share** (Talk or Episode; choose a file or Record; title, description, tags, website, episode cover; make a broadcast and set its
+  cover; Air now or Schedule with the **open-slot strip** for the day), **Favorites** (followed broadcasters' + favorite broadcasts' newest
+  episodes with Play all, coming up, favorite broadcasts, favorite episodes, who you follow).
+- **Elsewhere:** Home window → "My UnionRadio Favorites"; profiles → "Favorited Broadcasts" opens your own favorites (other people's stay
+  private), "Follow broadcaster" heart, ♥ + count on each hosted broadcast (with its cover).
+- **Uploads** (`POST /api/unionradio/upload`, streamed, login needed): only the sound is kept (first audio track), **all hidden details are
+  removed** (title/artist/location/device tags), copied without re-encoding (AAC fallback if a file can't be copied); video files become
+  sound-only `.m4a` (unionTV is a later optional quest); files with no sound or fake files are refused; files are stored in
+  `DATA_DIRECTORY/uploads/unionradio/`. Cover pictures go through the existing `/api/upload` and must be one of our own `/api/uploads/…` pictures.
+- **Other routes** (`server/unionradio.ts`): `GET /api/unionradio/now`, `/schedule`, `/archive`, `/tags`, `/hosts/:id`, `/favorites`;
+  `POST /broadcasts/:id/favorite`, `/hosts/:id/follow`, `/episodes/:id/remind`; `PUT /broadcasts/:id/cover`, `/episodes/:id/cover`.
+- **Database** (`init-data.cjs`, idempotent): `UserBroadcastEpisodes` + `kind`, `duration_seconds`, `legacy`; `UserBroadcasts` +
+  `cover_image_url`, `legacy`; new tables `UserBroadcastFavorites`, `UserBroadcasterFollows`, `UnionRadioReminders`; index on `scheduled_at`.
+  Schema check: 71 tables / 488 columns OK.
+- **Changed on old routes:** `POST /api/episodes/:id/played` now needs a login (anyone could add plays); My Broadcasts episodes get their length
+  measured and are refused over 60 minutes (so they can air on a channel too). The general upload handler in `index.ts` now skips
+  `/api/unionradio/upload` (it swallowed the upload and the request hung, found in testing).
+- **front-page.php:** the Quest 50 "UnionRadio paused" guard still blocks the **legacy** radio, but lets the new engine's
+  `<audio data-union-radio-player="engine">` play (it blocked it: the radio looked like it played but stayed silent).
+  ~~`window.UNIONRADIO_PAUSED` stays `true`: the old front-page radio is still off.~~ (out of date, 13.054: the guard and the old radio are
+  commented out; to be deleted before the push.)
+- **Styling:** ~~the page's own white `button` style (same family as the `label` leak, Quest 89) hid text on buttons without a background~~
+  (out of date, 13.054: not a page style; the uHub's Tailwind has `preflight: false`, so such buttons get the browser's grey, see 13.054 P);
+  every UnionRadio button sets its own background.
+- **Old player:** `features/unionradio/UnionRadioPlayer.tsx` is no longer used (marked out of date, kept for reference). (13.054: commented out; to be deleted before the push.)
+
+**Quest 78: legacy test entries (preview only).** `local-preview/seed-legacy-unionradio.cjs` copies Salem's `URTesting001\uploads` (39 sound
+files, logos) into the preview's data volume and adds them as broadcast `legacyUnionRadioEntriesBeforeV3.4..5+` (owner: user 1), every row
+`legacy = 1`, aired on their old upload dates (from the file names), tagged `legacy` + the year; `--demo` also puts some on air now (3
+channels, 3 talks, 3 later on the calendar); `--remove` deletes them all (Quest 82). It refuses to run unless the container has
+`UMINION_SITE_COPY=preview`. Titles are "Legacy UnionRadio #N (date)" (the real titles are only in production MySQL). No audio is in git.
+
+**Tests:** unit 111 pass / 5 skipped / 0 fail (new `tests/unionradio.test.mjs`: channel numbers, talk queue, caps, tags, the upload-skip fix);
+API walk-through 58/58 (uploads, caps, refusals, hidden details removed, Range requests, channels, favorites → Channel 1, follows, shelf,
+reminders, schedule, covers, archive tabs/search/tags, auto-archive, My Broadcasts length); browser 26/26 at 1400×950, 840×900 and 390×844
+(open, channels, Listen plays live, LIVE · CH, lock-screen info, the U pulse, Lock Channel 2, bells, archive search, tag station, talk upload from
+the page, open slots, Record button, Favorites, mini bar, Stop, Home favorites, no page errors); q47-big 154/154; q47-ban 43/43. All throwaway
+accounts and their rows/files were deleted afterwards (preview back to 22 members; integrity ok).
+
+**To undo:** remove `app.use(unionRadioRouter)` + its import in `index.ts` and `unionradio\/upload` from the upload-skip list; in `broadcasts.ts`
+remove the length check and `requireAuth` on `/played`; in `BroadcastView.tsx` put back the struck `UnionRadioPlayer` import and line
+(`UNION_RADIO_PAUSED ? <UnionRadioPausedNotice/> : <UnionRadioPlayer/>`); remove `RadioMiniBar` from `App.tsx`, the favorites block from
+`HomeModal.tsx`, the radio parts of the user profile modal, `isNewUnionRadio` from `front-page.php`; rebuild. The new columns/tables can stay
+(nothing else reads them). Preview test rows: `node local-preview/seed-legacy-unionradio.cjs --remove`.
+
+### 13.054 (2026-12-14): UnionRadio round 2 (Salem's A–S): one radio only, Traffic page 15, rewind/restart, reports with ID numbers, profile Top 3, own emojis
+
+Salem's message A–S ("You now have my permission to continue upgrading with what was covered"). Preview only; nothing pushed.
+**Out-of-date code is commented out, not deleted** (Salem G): search `OUT OF DATE, COMMENTED OUT (README 13.054)`; **delete those blocks before the
+push** once Salem calls the UnionRadio upgrade done.
+
+**A. "The general upload handler swallowed the upload": a trap that can come back.** `index.ts` has a general multipart reader for every
+`/api/...` POST; routes that read the upload themselves as a stream (`createMediaUpload`, busboy) must be skipped, or the body is already read and
+the request hangs. It had bitten MemeBox, user photos and profile images before UnionRadio. Now: **one list** `uhub-api/server/streamed-uploads.ts`
+(`STREAMED_UPLOAD_PATHS`), used by `index.ts`; `createMediaUpload` answers **at once with a clear error** if the body was already read
+(`uploadAlreadyRead`), instead of hanging; and `tests/streamed-uploads.test.mjs` scans `server/*.ts` and **fails if a route that streams its upload
+is missing from the list**. Rule (also in CLAUDE.md "Rules that bite"): a new streamed upload route goes into `STREAMED_UPLOAD_PATHS`.
+
+**B. Traffic page 15 "UnionRadio"** (`features/hub/HealthPages.tsx` `UnionRadioPage`; server `uhub-api/server/unionradio-stats.ts`, log
+`unionradio-log.ts`). Tiles (on air, uploads 24 h, aired 7 days, problems 7 days); per period (24 h … 1 year): uploads (episodes, talks, members,
+broadcasts, turned away, failed on the server), **airing at the allotted time** (scheduled, on air at its time, finished, could not air, no
+measurable sound, listeners who could not play one), listeners (favorites, follows, reminders, votes, comments, reports); **who uploads the most**
+(period picker); uploads per day (30 days); **reports** with episode/broadcast ID numbers (Delete #ID, Mark handled); **delete any episode by ID**;
+problems (what failed and why) and the latest events. The server checks every 15 s what is starting (file there, length known → "on air at its
+time"; otherwise "could not air", also written to the error log). Events go into `logs.sqlite` table `radio_events`: **normal rows kept 7 days,
+problem rows 90 days**, then deleted automatically (same cleanup as the other logs); monthly/daily totals are kept.
+
+**C. The big U pulses only while the uHub is closed.** `setRadioHubOpen` (`App.tsx` → `lib/radio-engine.ts`): opening the hub stops the level
+meter loop completely (no animation frame, no CSS changes); closing it starts again if the radio plays.
+
+**D.** The old GIF logo rotation → optional **Quest 112** (commented out with the old radio).
+
+**E. PHP files in the repo.** `wp-content/themes/astra-child/`: `front-page.php` (the page), `functions.php` (theme setup), `inc/uminion-traffic.php`
+(Traffic counts + WooCommerce/email/health routes). `local-preview/`: `db.Conn.Ver01.php` (preview stand-in, no real secrets), `mu-plugins/uminion-lag-trace.php`
+(preview lag tracker). `includes/` (24, the **old radio's endpoints + the old PHP logout**, production serves `/root/private-includes` over this folder):
+AudioScheduledTimeBackUp, UpdateSkippedAudio, VideoSubmit, VoteDown, VoteUp, checkAudioPlayed, fetchFiles, filterExpiredEntries, getHistoricalArchive,
+getPopularityArchive, getRandomArchive, getRecentArchive, getScheduledMp3s, getScheduledVideos, getUpcomingVideos, logout, submitMp3,
+updateAudioPlayedStatus, updateAudioTimePlayed, updateAudioTimes, updateVideoAsPlayed, updateVideoPlayed, updateVideoStatus, uploadRecordedAudio
+(`.php`). Nothing in the page calls them any more; they were not changed.
+
+**F/O/S. One UnionRadio only.** In `front-page.php`, commented out (PHP `/* */` for markup, `//` per line for JS): the Quest 50 pause guard
+(`window.UNIONRADIO_PAUSED`, the fetch/XHR/play blocking), the `mp3Form` record/upload block, the header-right video form + camera buttons +
+Now Playing / Coming Up / Channels / Recently Played, the dropdown's UnionRadio and "clear calendar/archive" links, and the radio JS (Audio +
+Video implementation, ~5,480 lines; Parts 40–43; Parts 49–50). Kept: `#uhub-launcher-layout`, placards, cart, ads, logo bar, share modal, bug
+report, tooltips. Also commented out: the uHub's old `features/unionradio/UnionRadioPlayer.tsx` (nothing imported it) and the four old player
+routes in `broadcasts.ts` (`/api/episodes/scheduled`, `/calendar`, `/:id/played`, `/api/episode-archive/:mode`). Checked: `php -l` clean, the page
+script parses, the page loads with **no script errors** at 1400 and 400 px, layout unchanged (screenshots). The old radio CSS was left (it only
+styles elements that are gone; the page-wide `label` rule still styles other tabs, Quest 89).
+
+**H. "‹ › arrows, the Broadcast button, grid button 6 (still off)":** the ‹ › arrows switch the center view; the Broadcast and microphone buttons
+open My Broadcasts / UnionRadio. Button 6 on page 1 of the 10,000-button grid (ship wheel) only toggled the old microphone flag; Salem switched
+it off in V3.0.10 (2026-10-29). It is not an "is being upgraded" warning and has nothing to do with UnionRadio, so it was left as it is.
+
+**I.** My Broadcasts (`CreateBroadcastView.tsx`) shows "Max 60 min per uploaded episode" under Upload Media; recording stops by itself at 60 min.
+UnionRadio's Share tab shows "Max 10 min per talk" / "Max 60 min per uploaded episode" for the chosen kind.
+
+**J. Rewind, restart, never cut off, come back where you left.** Now-playing bar: **<Rewind** (back 10 s, keeps playing), **<<Rewind** (episode
+from the start), **Go live**, ‹ › channel arrows with a **NEW** badge when a show starts on another channel, "BEHIND LIVE" / "YOUR OWN TIME".
+Pausing, rewinding or restarting puts you on **your own time**: when the live channel moves on, your episode keeps playing to its end and is
+listed under "Still playing for you" (Continue). The position of each paused/rewound episode is remembered (up to 5) and you continue from
+there when you come back. Mini bar: rewind button + "behind live". Headphones/lock screen: seek back.
+
+**K.** Nothing scheduled → silence (unchanged, as Salem wants).
+
+**L.** **10 waiting talks per member** (was 3); the shared queue has no limit. Traffic page 15 lists who uploads the most.
+
+**M. Reports with ID numbers; delete by ID.** Members press **Report** on an episode (not on their own; a short reason; max 20 a day; no
+duplicates while one is open). The report stores the episode and broadcast IDs (`UnionRadioReports`); members never see ID numbers. The top admin
+deletes by ID on Traffic page 15 (`deleteEpisodeById`: file, plays, votes, comments, favorites, reminders, Top 3 picks; open reports marked
+handled). The owner's own delete (`DELETE /api/episodes/:id`) uses the same clean-up and now answers 404 for an episode that is not theirs
+(before it said "Episode deleted" without deleting anything).
+
+**N. Favorites on the profile.** UnionRadio → Favorites: switch "Show my UnionRadio favorites on my profile" (off by default,
+`users.radio_favorites_public`) and pick a **Top 3** (episodes or broadcasts, `UnionRadioTopPicks`). Profiles show it as "UnionRadio Favorites":
+Top 3 covers with a play button + favorites newest first. A cover opens a **preview window** (cover + info, muted). **Un-mute** plays that episode
+(a broadcast plays its newest aired one) and pauses the background radio and any other playing sound; **closing** brings back only what was
+playing. The window goes inside the profile dialog (a modal dialog blocks clicks outside itself).
+
+**P. White button backgrounds.** Not a front-page rule after all: the uHub's Tailwind runs with `preflight: false`, so a uHub button without its own
+background class shows the browser's light grey. Fixed for the radio's body-level pieces (mini bar, preview) with `radioPortalRoot()` (a
+`uhub-root dark` box with `display: contents`). Seen elsewhere: profile Add Friend / Block (Quest 89 has the one-line fix, waiting for Salem).
+
+**Q.** The stale cards fix from 13.053 (cards update from their own copy) is in and tested again.
+
+**R. Own emojis:** 24 original glossy-green SVGs, `includes/uhub/public/EmojisForUminionWebsite/GreenEmoji014…037Radio*.svg` (listen, pause, stop,
+rewind 10, restart, go live, remind/reminding, favorite episode/broadcast, follow, record, lock/unlock talk, report, search, tag station, website,
+volume, talk, radio set, Top 3, show on profile, new channel), plus Salem's GreenEmoji002/003/004/010/011/012/013 reused. **To change one, save a
+picture with the same file name** (SVG; or change the address in `RADIO_ICONS` in `radio-ui.tsx`), rebuild.
+
+**S2. The 44 WAVs** from `Folders4Claude\uploads` are in the preview's legacy archive (17 real WAV; 27 were WebM recordings named .wav with no length
+inside, copied once to `<name>.fixed.webm` with the same sound). Preview only, never in git.
+
+**Tests:** unit 114 pass / 5 skipped / 0 fail (new `streamed-uploads.test.mjs`; `meme-media` + `unionradio` tests updated for the retired player
+and routes); API walk-through 32/32 (talk cap 10, shared queue, reports + duplicates + visitors, Traffic data + admin only, play problems,
+showcase private/public/Top 3/≤3, owner/other/admin deletes, report handled, archive has legacy rows); browser 25/25 at 1400×950 with real mouse
+clicks for the preview window (emojis load, live, U still while hub open, <Rewind, BEHIND LIVE, pause → resume where left, <<Rewind, Go live,
+length note, Report form, keeps playing + U pulses with the hub closed, profile Top 3, preview muted → un-mute pauses the radio → close brings it
+back with the profile still open, Traffic page 15, no page errors); phone 390–420 px: playback, rewind, restart, go live, layout. Front page: no
+script errors at 1400/400 px. Served `uhub.js`, main chunk and CSS match `dist/`. Throwaway accounts (55) and their rows/files removed after a backup.
+
+**To undo:** `index.ts`: back to the inline skip list (13.053 entry) and drop the `streamed-uploads` import; remove the guard line in
+`meme-upload.ts`; delete `streamed-uploads.ts`, `unionradio-log.ts`, `unionradio-stats.ts` (+ the `addUnionRadioStatsRoutes` line in
+`monitor.ts`, the `radio_events` table lines in `monitor-db.ts`), the new routes in `unionradio.ts` (play-problem, report, showcase) and
+`startRadioHousekeeping`; `MAX_WAITING_TALKS_PER_MEMBER` back to 3; un-comment the four routes in `broadcasts.ts`; in the browser code remove
+`UnionRadioPage` + its title, `setRadioHubOpen` from `App.tsx`, the new buttons and `RadioShowcase`/`ShowcaseSettings`/`RadioPreviewModal`
+(radio-ui.tsx, UnionRadioView.tsx, RadioMiniBar.tsx, the user profile modal), the 24 SVGs; remove the `//` / `/* */` in `front-page.php`
+around the 13.054 blocks (a copy of the page before this entry: scratchpad `front-page.before54.php`, or `git diff`); rebuild both. New tables/
+column can stay (nothing else reads them). Preview rows: `node local-preview/seed-legacy-unionradio.cjs --remove`.
+
+### 13.055 (2026-12-14): Green thumbs everywhere, member-made chat rooms, report groups + bans, who heard each airing, middle scrollbar (Salem's A–P)
+
+**Why:** Salem's A–P message (UnionRadio big test round). Answers only (nothing changed): A (the 5 skipped tests), E (emoji folder), O (event date).
+
+**Answers.**
+- **A.** The 5 skipped tests are all in `uhub-api/tests/product-images.test.mjs`, kept as `test.skip` for history: they tested the product
+  picture loading queue that 13.024 removed (no picture queues). They can be deleted with that file whenever Salem wants.
+- **E.** Emojis live in `includes/uhub/public/EmojisForUminionWebsite/` (the build copies them to `includes/uhub/dist/EmojisForUminionWebsite/`),
+  served as `/EmojisForUminionWebsite/...`.
+- **O.** The front page's own date (front-page.php Parts 51/52, `#dateForAd001/002`) already moves itself: from the 25th it shows next month's
+  24th. The uHub's top-left carousel card is different: init-data.cjs wrote its title ONCE into `UhubManagedCarouselItems` (marker
+  `UhubCarouselDefaultsImported`), so it stays "Oct 24, 2026 (9am to 9pm)". Nothing changed; Salem will explain the wanted rule later.
+
+**What changed.**
+- **Protected PHP (Salem C):** `astra-child/front-page.php`, `functions.php`, `inc/uminion-traffic.php`, `local-preview/db.Conn.Ver01.php` and
+  `local-preview/mu-plugins/uminion-lag-trace.php` are never changed without Salem's explicit OK (none were changed here).
+- **Old PHP commented out (Salem D):** all 24 `includes/*.php` (old radio/video endpoints, VoteUp/Down, submitMp3, uploadRecordedAudio, logout…)
+  are wrapped in `<?php /* OUT OF DATE, COMMENTED OUT (README 13.055) … */` and answer 410. All pass `php -l`. Their only callers in
+  front-page.php are inside the 13.054 commented-out blocks, except the old "Logout" link in the old dropdown menu (front-page.php ~line 3733,
+  protected, left alone; logout.php itself redirected to the old `/URTesting001/` page). Production mounts `/root/private-includes` over
+  `includes/`, so production keeps its own copies until Quest 114.
+- **Green thumbs (Salem K):** new `uhub-api/server/community-votes.ts`: net = dislikes − likes; net 5 = hidden (click to show), net 10 =
+  reported to the admin automatically (reporter shown as "Automatic", stored as user 1 with `evidence.auto`), net 30 = deleted. One vote per
+  member; the same thumb again takes it back. Used by chat messages (`ChatMessageVotes`, socket `voteMessage`), World Feed posts and
+  episodes/talks (`voteEpisode` in broadcasts.ts; old up/down routes commented out). Hidden episodes/talks stop playing and keep their slot;
+  "Play anyway" continues (`radio-engine.ts` `playHiddenAnyway`, UnionRadioView + mini bar). Browser: `components/GreenThumbs.tsx`
+  (GreenEmoji002/003).
+- **Message menu (Salem K):** clicking a chat message or World Feed post opens Reply / 👍 / 👎 / Block / Report (+ "Ban from my room" for a
+  room maker). Replies show a quote of the message answered (`Messages.reply_to_id`, same room only). World Feed replies use the existing
+  comments (now members only). Members never see IDs.
+- **Member-made chat rooms (Salem K):** chat #10's "+ User Created Chatrooms" tab: signed-in members make a room (3–40 characters, unique
+  name, 5 per member) in the old `user_chatrooms` table; rooms are `userroom-<id>` sockets. The maker (or the top admin) can ban someone from the
+  message menu: they are pushed out and can't come back (`user_chatroom_bans`); the maker can lift it under "Banned people".
+  New `server/user-chatrooms.ts`; `chat-rooms.ts` lets signed-in people (only) into `userroom-N`.
+- **Logged out (Salem K + L):** likes, dislikes, replies, emojis, rooms, blocks and reports need an account. The World Feed shows
+  "Log-in to: View & Use" instead of "No posts yet" (and the API sends guests no posts); Quest 115 removes it later.
+- **Admin reports (Salem K):** Admin Hub → Reports has groups (UnionRadio, Chats, World Feed, People), shows reporter and reported with
+  username + user id, and buttons: delete the content, ban from chats, ban from World Feed, PermaBan (and lift each). New switches
+  `users.is_banned_from_chats` / `is_banned_from_worldfeed` (`site-bans.ts`). The OLD `users.is_banned_from_chatrooms` column blocks log-in
+  (auth.ts) and was left alone. UnionRadio reports now go into the same `reports` table (episode / talk / whole broadcast, with IDs);
+  `UnionRadioReports` is commented out; Traffic page 15 shows the same panel.
+- **Who heard each airing (Salem G):** `unionradio-audience.ts`: every open tab says "I'm here (+ what I play)" every 30 s
+  (`POST /api/unionradio/presence`, kept in memory 75 s). For each airing, logs.sqlite `radio_audience` keeps: listeners when it started,
+  people on its channel when it started, listeners in total / peak / at the end, people on the site at start / end / peak / in total,
+  joined and left during it, and on the whole time. Traffic page 15: "On the site now" and "Who heard each airing". Counts are of tabs.
+- **Talk queue (Salem J):** shared talk queue (no limit before) now holds at most **500** (a new talk is refused when full); Traffic page 15 shows its peak for 24 h / 7 / 30 / 90 / 180 days / 1 year
+  (daily max kept 400 days).
+- **Toggle Transparency (Salem H):** while the hub is see-through, the big U pulses with the radio like when the hub is closed
+  (`setRadioHubSeeThrough`).
+- **Middle scrollbar TRIAL (Salem I):** the 10,000-button grid looks like a book: 2 columns, the scrollbar, 2 columns; the one scrollbar scrolls
+  all four (desktop; phones unchanged). To turn it off: `BOOK_SCROLLBAR = false` in `features/custom-buttons/CustomButtonGrid.tsx` + rebuild.
+- **Grey buttons (Salem M):** the profile's Add Friend / Block / Report / … (`PersonActions.tsx`) now match the dark palette. Cause everywhere:
+  the `ghost`/`link` looks in `components/ui/button.tsx` have no background and the uHub has no reset, so the browser's grey shows (Quest 117).
+- **Other people's episodes (Salem N):** no delete button (the API refuses too); they get quick 👍 / 👎 / ☆ / Report (`EpisodeQuickActions`).
+- **Quests:** 113 (Security: audit uploads for the swallowed-upload failure), 114 (Security: delete the commented-out code once proven unused),
+  115–117 (Optional: remove the World Feed log-in text, more reaction emojis, grey buttons everywhere).
+- **Found + fixed during the big test:** (1) every popover (the menu behind clicked names, and the new chat / World Feed menus) was placed
+  straight into `<body>`, outside `.uhub-root`, so it showed as loose white/grey buttons: popovers, selects and tooltips now go into one
+  `.uhub-root` box (`lib/uhub-portal.ts`; UnionRadio's `radioPortalRoot()` uses it). (2) The 10,000-button box could not be scrolled at all
+  in the test browser (its only snap point is the sticky grid, so `scroll-snap-type: y mandatory` pulled it back to page 1; HEAD has the
+  same setting, so the old right-hand scrollbar is probably affected too): in the book look the browser snapping is off and the box settles
+  on the nearest page itself 160 ms after scrolling stops. (3) Menu buttons got the person-button look (`menuGhost`); a member room's name
+  has its own line in the room header.
+- **Tests:** new `uhub-api/tests/community-votes.test.mjs` (Salem's 28/30 and 24/30 examples, 5/10/30, vote toggling, room names, bans, cap 500,
+  presence). All: 124 tests, 5 skipped (A), 0 failed (the Testing01 migration test timed out once under load and passes alone).
+  Preview walk-through (scratchpad, not committed): API 88 checks (86 + 2 corrected test mistakes rechecked: both fine): World Feed thumbs/
+  replies/5/10/30 + Salem's two examples on the live route, reports with reporter + reported (#id), World Feed ban / chat ban / PermaBan and
+  their lifts, admins can't be banned, friends request/accept/DM, non-friends can't DM, block (no DMs, no posts either way), chat replies +
+  thumbs live + auto-report + delete at 30, member rooms (guests refused, unique names, maker-only ban, pushed out, can't come back, unban),
+  episode thumbs (hidden at 5, slot kept, auto-report at 10, taking back un-hides), episode + whole-broadcast reports, no self-reports, no
+  delete of others' episodes, favorites on/off show/disappear on the profile, 501st talk refused, presence, Traffic 15 data. Browser (headless
+  Edge, real clicks) 46/46 at 1400 px: logged-out "Log-in to: View & Use", hidden post + click to show, post menu, Like (green emojis),
+  reply, Toggle Transparency pulse on/off, middle scrollbar (drag + mouse wheel), no grey buttons, chat #10 rooms (make, go in, message menu
+  styled, Like, reply quote, ban pushes out, banned list), other profile (quick actions, no Delete, Add Friend colour), hidden episode stops +
+  Play anyway, Traffic 15 (on the site now, airings card, queue peaks, report groups), 0 page errors; phone 400 px: hub opens, no book
+  scrollbar, no page errors.
+- **Preview only:** 104 throwaway accounts `uur55…` (ids 740–843) with their posts, rooms, votes, reports and episodes, plus 30+ minutes of
+  programming from 2026-12-14 22:07 UTC (copies of the preview's legacy test recordings: 4 shows on channels 1/3/4/5, 27 talks on channel
+  2). They stay until Salem says to remove them (then: back up, delete ids 740–843 and their rows/files, like 13.054).
+
+**To undo:** delete `community-votes.ts`, `user-chatrooms.ts` (+ its line in `index.ts`), `unionradio-audience.ts`, `GreenThumbs.tsx`,
+`tests/community-votes.test.mjs`; un-comment the `// OUT OF DATE … 13.055` blocks (social-posts.ts guest votes + World Feed, broadcasts.ts
+up/down routes, unionradio.ts + unionradio-stats.ts report routes, `UnionRadioReports` in db-types.ts + init-data.cjs, HealthPages report
+table); remove the 13.055 parts of chat.ts, chat-rooms.ts, site-bans.ts, friends.ts, community.ts, unionradio.ts (presence route, cap check,
+`onAirNow`), monitor-db.ts (`radio_audience`), and in the browser the chat modal, WorldFeed.tsx, FriendReportsPanel.tsx, HealthPages.tsx,
+radio-engine.ts, radio-ui.tsx, UnionRadioView.tsx, RadioMiniBar.tsx, the profile modals, App.tsx, PersonActions.tsx, CustomButtonGrid.tsx +
+index.css book block, `lib/uhub-portal.ts` (+ the `container` lines in popover/select/tooltip.tsx and
+`radioPortalRoot` back to its own function), `menuGhost`; remove `MAX_SHARED_TALKS` and its check in unionradio.ts; `node scripts/schema-list.cjs`; rebuild both. For the 24 PHP files: `git checkout --
+includes/*.php`. New columns/tables can stay (nothing else reads them).
+
+### 13.056 (2026-12-14): UnionRadio takes the top while live, one-click unmute, tiles, share links, Admin Hub site settings, deletions you can undo (Salem's A–G + AA–RR)
+
+**Why:** Salem's round-4 message (A–G, AA–RR), all approved. Answers only (nothing changed): AA, DD, EE, HH.
+
+**Answers.**
+- **AA ("I'm here"):** every open tab sends `POST /api/unionradio/presence` every 30 s with a random tab number (not the account), the channel
+  and the episode it is playing. The server keeps it in memory for 75 s only; Traffic page 15 turns it into "on the site now" and the
+  per-airing counts (`radio_audience`, counts only).
+- **DD:** before 13.055 the **shared talk queue** (all members' talks waiting together) had no limit; each member was already capped at 10.
+  It now holds 500.
+- **EE:** CRLF vs LF are the two ways to end a line in a text file: Windows uses CR+LF (two characters), Linux/macOS only LF. Git and editors
+  can switch them, so a file can look "changed" while no visible text changed (the pantry `dist` noise). Many repo files are CRLF; PHP is LF.
+- **HH:** the 5 skipped tests (`uhub-api/tests/product-images.test.mjs`, `test.skip`) test the product-picture queue that 13.024 removed. They
+  are safe to delete; not deleted (waiting for Salem's OK).
+
+**What changed.**
+- **A. Unmute + takeover.** New `features/unionradio/radio-takeover.tsx`. A site-wide **unmute** button (desktop: top-left corner of the
+  avatar area, `data-unmute-corner`; phone: top right with an **ON AIR** chip) plays whatever is live; the first unmute of a visit opens
+  UnionRadio#15. While something is live, **UnionRadio (player + tabs) replaces the UnionNews top** (welcome, GitHub link, logo, carousel); the
+  World Feed and MemeBox stay. Desktop far-right column: a red **"Live now"** bar under its header. The old speaker moved into the unmute
+  button. The top-left **Broadcast** button now opens UnionNews#14 (it was broken) and rests the takeover for 1 hour (browser
+  `uhub:unionradio:takeover-snoozed-until`). Members can turn the takeover off (`users.unionradio_takeover`, on by default;
+  `GET/PUT /api/my/radio-takeover`; switch in Settings and in My Broadcasts).
+- **B. Section headers:** left arrow far left, title centred, extra buttons between the title and the right arrow, right arrow far right
+  (`data-broadcast-header`, a 3-part grid).
+- **C.** The bottom-left radio mini bar is gone (App.tsx portal commented out; `RadioMiniBar.tsx` kept until Quest 114).
+- **E. UnionRadio view:** no Share tab; one tab row **On Air / Schedule / Archive / Favorites / My Broadcasts** (green mic; only the emojis on
+  phones and in narrow boxes). **List / Tile** buttons replace the time-zone sentence; Tile is the default (browser `uhub:unionradio:view-mode`).
+  Tiles: cover = episode's, else broadcast's, else random colours per broadcast with a gradient per episode (new each visit); desktop hover
+  grows the tile, phone tap opens a small window; Play plays that episode ("Your pick") and the radio goes back to live afterwards
+  (`playPicked` in `radio-engine.ts`). **Thumbs only after listening** (the browser remembers up to 500 heard episodes,
+  `uhub:unionradio:heard`); comments, star and heart without listening. **Share links** per episode and broadcast
+  (`/?unionradio=e123` / `b45`, `radio-share.ts`; opens the hub on it, then cleans the address bar). **My Broadcasts** is now inside UnionRadio
+  (`MyBroadcastsTab`: your broadcasts with favourite counts, On air now / Coming up / Aired, the upload form; `GET /api/unionradio/my`). New
+  routes `GET /api/unionradio/episodes/:id` and `/broadcasts/:id`. New icons GreenEmoji038–041. Optional Quest 119 (members pick tile colours).
+- **F/GG/BB/QQ/JJ. Admin Hub → Site settings** (user id 1 only; new `server/site-settings.ts`, table `SiteSettings`, `GET/PUT
+  /api/site-settings`; browser `lib/site-settings.ts`, panel `features/profile/SiteSettingsPanel.tsx`; read on page load):
+  Advertise-upTop (off = the cover stops rotating and the top is about half height), Advertise-downBottom (off = the bottom bar is gone; on
+  phones Friends/Close stay), default far-right store 1–30, ToggleLeftCarouselAds / ToggleRightCarouselAds, ToggleScrollBar (book in the
+  middle, or the original right-hand scrollbar), account numbers for members (off by default; top admins always see them), and the
+  **Monthly24th** card: background picture + editable words with `{date}` = the next 24th (from 00:01 on the 25th, next month's). This fixes
+  the frozen "Next Union Event" card. Store titles now wrap instead of being cut.
+- **UnionRadio top-left button:** gold with a moving shine (bottom-left → top-right); platinum while UnionRadio is open.
+- **FF. Everything typed or uploaded into UnionRadio is cleaned** (`cleanRadioText`, `cleanWebsite` in `unionradio-rules.ts`): control,
+  direction-flipping and zero-width characters and HTML tags are removed, then cut to length; websites must be real http(s) links without a
+  login inside (`www.` gets `https://`); tags are cleaned. Covers go through the new `POST /api/unionradio/cover` (pictures only, 15 MB,
+  redrawn by sharp as WebP, at most 1600 px, hidden photo details dropped; on the streamed-upload list). The old
+  `POST /api/broadcasts/:id/episodes` accepts only files uploaded here (outside links refused) and real dates; episode comments are cleaned,
+  max 1000, 404 for a missing episode, and respect the chat ban.
+- **MM. Deletions can be undone.** Episodes, talks, chat messages, World Feed posts and comments deleted by votes (net 30), by the Admin Hub /
+  reports or by the top admin's delete-by-ID are moved (with their votes, favourites, comments, reminders…) into the new
+  **`DeletedContent`** table with `is_deleted = 1`, and disappear from the site. **To undo:** in uhub-sqlite-web set that row's `is_deleted`
+  to **0**; within about 30 s it is put back with the same ids (`restored_at` + `restore_note` say how it went). Sound/picture files are kept.
+  (A holding table instead of an `is_deleted` column on each table: 70+ queries read those tables and would each need a filter.) A member's
+  own delete of their own episode is still a real delete. Favorites show "This has been deleted." for deleted episodes. New
+  `server/soft-delete.ts`.
+- **NN. No read receipts:** the API no longer sends `read_at` to the sender of a direct message (no screen showed it, but it was sent).
+  UmiMatch already had none.
+- **PP.** `ghost` / `link` buttons have a transparent background with white / orange text (`components/ui/button.tsx`); chat tabs orange when
+  active. Quest 117 crossed out.
+- **QQ.** Members no longer see account numbers (`#id`) in profiles unless the switch is on.
+- **KK.** front-page.php's old "Logout" link is commented out (**Salem's OK for this one change**; `php -l` clean). `includes/logout.php` is
+  kept; Security note in Quest 38.
+- **Docs:** README section 20 "Where things live" (II); Quests 114 (CC: push the 24 PHP files once, then delete), 38 (KK), 63 (LL: what
+  the site measures + draft wording), 118 (OO: app for Apple and Android, top of the optional extras), 119 (E), 117 done.
+- **Found + fixed during the big test (RR):** (1) **the 30th dislike never answered** and nothing was deleted: the soft delete asked "does
+  this table exist?" on the main database connection while its own transaction held SQLite's only connection, so it waited forever. It now
+  asks through the transaction (and so does the undo). (2) The old episode route quietly dropped an outside sound link and saved an episode
+  with no sound: it now refuses. (3) In the takeover the tab row was cut off ("My B…"): the takeover box now counts as a narrow box (emojis
+  only). (4) With Advertise-upTop off, the top was squeezed to 37 px (buttons and avatar cut): it is now held at its half height.
+- **Tests:** new `uhub-api/tests/round4-13056.test.mjs` (9). Three older source-text tests updated to the new code (marked out of date). All:
+  133 tests, 128 pass, 0 fail, 5 skipped (HH). Preview walk-through (scratchpad, not committed): **API 57/57**: site settings (guests read;
+  members, other top admins and guests refused; user 1 saves all; store 31, outside pictures, unknown keys and HTML refused; uploaded
+  background accepted; back to defaults), takeover switch, FF (HTML / bidi / javascript: / login-in-link / tags / non-picture cover / outside
+  cover / outside sound / comment cap / missing episode), share-link routes, My Broadcasts, favourites + hearting, soft delete by votes
+  (episode, World Feed post, chat message live) and by admin ID with `deleted_by`, "This has been deleted", undo by flipping to 0 (episode +
+  post, favourite comes back), chat report → PermaBan → refused → lifted, friends DM, no `read_at` for the sender, hidden at net 5.
+  **Browser (headless Edge, real clicks) desktop 52/52, phone 44/44, 0 page errors:** mini bar gone, unmute corner / ON AIR chip, live bar,
+  takeover + its tab row fits, World Feed stays, header layout, gold → platinum, first unmute plays and opens UnionRadio, one tab row (words on
+  desktop, emojis on phone), List/Tile, tiles with covers/gradients, hover / tap window, thumbs locked until heard, share button, play → heard,
+  share links for an episode and a broadcast (address cleaned), Broadcast button → UnionNews + 1-hour rest, member switch off, My Broadcasts
+  as the host (+ form + switch), Admin Hub site-settings panel, every switch after a reload (compact top at half height, bottom bar gone,
+  carousels gone, store 7, right-hand scrollbar scrolls, event words + December 24, back to defaults), store title wraps, no light-grey buttons.
+  QQ checked in the code (the profile window is the only place showing `#id`).
+- **Preview only:** throwaway accounts `uur56…` (ids 844–974, 131 accounts; the final seed is ids 969–974, programming from 2026-12-15 01:19 to about 02:30 UTC) with their
+  posts, votes, reports, rooms, episodes and DeletedContent rows; one more hour of programming (copies of the preview's legacy test
+  recordings) and the hosts `uur56hostx2f06` (first seed) and `uur56hostxim8c` (final seed), whose password Salem sets with the prompt script. They stay until Salem says to remove them.
+  The site settings were put back to the defaults after the test.
+
+**To undo:** delete `server/site-settings.ts`, `server/soft-delete.ts` (+ their lines in `index.ts`), `tests/round4-13056.test.mjs`,
+`lib/site-settings.ts`, `features/unionradio/radio-takeover.tsx`, `radio-share.ts`, `NowPlayingBar.tsx`, `features/profile/SiteSettingsPanel.tsx`,
+GreenEmoji038–041; un-comment the `13.056` OUT OF DATE blocks (App.tsx RadioMiniBar, the hub's CreateBroadcastView, front-page.php Logout link);
+replace `softDelete(...)` calls with the old deletes (chat.ts, social-posts.ts, friends.ts, broadcasts.ts, unionradio-stats.ts); remove the
+13.056 parts of unionradio.ts (cover/episode/broadcast/my routes, cleaners), unionradio-rules.ts, broadcasts.ts, friends.ts (`read_at`),
+streamed-uploads.ts, radio-engine.ts (heard, playPicked), radio-ui.tsx, UnionRadioView.tsx, BroadcastView.tsx, carousels.tsx, the hub +
+profile + settings files, AdminHub.tsx, CustomButtonGrid.tsx (`BOOK_SCROLLBAR` back), button.tsx, index.css 13.056 block; `node
+scripts/schema-list.cjs`; rebuild both. Tables `SiteSettings`, `DeletedContent` and `users.unionradio_takeover` can stay (restore anything
+still in `DeletedContent` first by flipping it to 0).
+
+### 13.057 (2026-12-14): Salem's follow-up to 13.056 (A–M): 7-second minimum, admin-kept items stay, quiet "I'm here", mic-plus tab, phone admin + gold button, WooCommerce game plan
+
+**Why:** Salem's message after 13.056 (A–M), all approved. Answers: C, F (below).
+
+**Answers.**
+- **C.** Yes: likes have no limit. At net 30 dislikes something is moved to `DeletedContent` (the members' safety valve). When an admin brings
+  it back (flips `is_deleted` to 0), it is **never deleted automatically again**: people can keep liking and disliking it for ever (built now,
+  `keptByAdmin` in `soft-delete.ts`). It still shows the "hidden by members, click to show" cover while it has net 5+ dislikes, and is not
+  reported again (it was already reported once).
+- **F.** "Kept in memory for 75 s" = a small list in the uhub-api program's working memory (RAM), one line per open tab (about 100 bytes);
+  nothing about it is written to disk, and a tab drops off 75 s after its last note. 1,000 open tabs ≈ 0.1 MB. What is kept longer: one
+  summary row of counts per airing (`radio_audience`, 400 days) and the daily/monthly totals. The real cost was elsewhere and is fixed now:
+  every note was also written as one raw row in the 7-day request log (2,880 rows a day per open tab); now these notes (and the browser-health
+  notes) are only counted in the daily totals (`QUIET_ROUTES` in `monitor.ts`), and a hidden tab that plays nothing stays quiet.
+
+**What changed.**
+- **D. At least 7 seconds** for every episode and talk (upload, recording and the old My Broadcasts route): the server refuses with
+  "Min Upload Time: 7-Seconds Please" (`MIN_UPLOAD_SECONDS` in `unionradio-rules.ts`), and the form checks the length first and shows that text
+  in a grey + orange toast (`lib/uhub-toast.ts`, same box as the cart toast). The form's hint says "At least 7 seconds".
+- **E.** The My Broadcasts tab is the green mic + a bright orange **+** (no words; black + while its tab is open so it shows on the orange).
+  The tab row stays one row as long as it fits, then emojis only, then wraps into 2–3 rows (it no longer scrolls sideways).
+- **G.** The 5 skipped tests (and their helper) were deleted from `tests/product-images.test.mjs`.
+- **I.** The phone's top-row UnionRadio button is gold, platinum while UnionRadio is open (same as desktop).
+- **J.** Phones: top admins (like user id 1) get an **Admin** button right of **More** in the bottom bar (members never see it). It opens the Admin
+  Hub; the Admin Hub on phones also has **Traffic** (phones have no top-left Traffic button). Every Admin Hub button was clicked on a phone:
+  each window opens on top and fits the screen.
+- **M.** Quest 118 (apps) is its own **Part 5: Apps for Apple and Android**, after Security; Optional Extras is now Part 6, the very last quest Part 7.
+- **L.** README section 21 "WooCommerce game plan" + a pointer at the top of Quests Part 2.
+- **Found + fixed during the big test:** (1) a shared link (`?unionradio=e…`) lost its episode about 1 load in 6: the screen is built twice while
+  the page starts and the first copy took it alone; now every copy in the first 10 s gets it (12/12 after the fix). (2) On phones the Traffic
+  window opened behind the Admin Hub: the Admin Hub now closes first.
+- **Lag (Salem's goal 0.33–0.50 s per click; measured inside the page, click → screen updated):** desktop: open the uHub 0.03 s, unmute →
+  UnionRadio 0.34 s, List / Tile 0.14 / 0.09 s, Archive 0.08 s, tile window 0.14 s, Broadcast → UnionNews 0.20 s, My Broadcasts 0.19 s,
+  Admin Hub 0.14 s, Site settings 0.29 s; longest freeze 0.23 s. Phone: every click 0.02–0.12 s, longest freeze 0.14 s. Page: HTML ready
+  0.16–0.20 s, fully loaded 0.50 s (phone) / 0.77 s (desktop, the pictures). The browser test now fails any click slower than 0.75 s.
+- **Tests:** `round4-13056.test.mjs` 12 (7-second rule, admin-kept items, quiet notes); `mobile-dashboard.test.mjs` knows the new phone
+  Admin button and the gold UnionRadio button. All: **131 tests, 131 pass, 0 skipped**. Preview walk-through (scratchpad): API **63/63**,
+  browser desktop **57/57**, phone **65/65**, 0 page errors.
+- **Preview only:** more throwaways `uur56…` (up to id 1066). The host for Salem's check is `uur56hostx1gpm` (3 broadcasts, 12 episodes: aired,
+  on air, coming up; 2 talks); its password was given to Salem in the chat only (Salem's instruction), never written to a file. Fresh
+  programming from 2026-12-15 02:57 UTC.
+
+**To undo:** remove `MIN_UPLOAD_SECONDS`/`MIN_UPLOAD_TEXT` and their checks (unionradio-rules.ts, broadcasts.ts, UnionRadioView.tsx),
+`lib/uhub-toast.ts` + its CSS; `keptByAdmin` and its 3 uses; `QUIET_ROUTES` (monitor.ts) and the hidden-tab line in radio-engine.ts; the
+`data-radio-plus` tab + CSS (back to the word "My Broadcasts", `flex-nowrap overflow-x-auto`); the phone Admin button, `onOpenTraffic`, the
+phone gold classes; `clearSharedRadio` / the 10-s window in radio-share.ts; `git checkout` the two test files; move Quest 118 back and rename
+the parts. Rebuild both.
+
+
+### 13.058 (2026-12-15): Salem's round 5 (A–U, AA–GG): channel 2 fixed, purple controls + header ticker, umiMail, Broadcast editor, Play All, store titles, phone banners
+
+**Why:** Salem's message after 13.057 (A–U, AA–GG), all approved ("Please implement alllllll").
+
+**Answers.**
+- **D / R. Why channel 2 said "This sound could not start" and a queued talk played nothing.** The files were fine: real AAC `.m4a` and
+  Opus `.webm`, the server answers byte ranges (206), and a fresh browser played every one. The errors always came 1–3 s after a switch. The
+  engine kept a second, hidden `<audio>` that "pre-loaded" the same file at the same time, and the browser sometimes gave up on the real
+  player while the hidden one held the file. There was also no second try, and an error from the *previous* file (after switching) was
+  reported as a failure of the new one. Fix (`lib/radio-engine.ts`): the hidden preload player is gone (commented out); warming a file now
+  downloads it into the browser cache with `fetch` (files over 15 min are skipped); an error from a file that is no longer playing is
+  ignored; a real error gets **one retry** after 0.7 s (at the live point or the saved position); only then the message appears, now with the
+  browser's reason, the file and "after one retry". Checked: a freshly uploaded talk and the queued talk both played on channel 2 with 0
+  browser errors and 0 `play_error` rows.
+- **S. The three buttons:** palm tree = slot 4 **Million-Pixel#23** (user 1 only for now; turns into a skull while open); ship wheel = slot 6,
+  a placeholder (disabled); projector "lamp" = slot 15, a placeholder (disabled; toggles to a picture icon).
+- **AA.** Yes: an item an admin brings back still shows the "hidden by members, click to show" cover while it has net 5+ dislikes, and is never
+  deleted automatically again (13.057 `keptByAdmin`).
+- **BB.** Yes: one vote per member per item. Each votes table has one row per (member, item); clicking the same thumb again takes the vote back,
+  clicking the other thumb switches it.
+
+**What changed.**
+- **A.** On Air channel tiles are a grid of small tiles (about 66 % smaller; `uhub-radio-channel-grid`, 104–120 px wide).
+- **B.** The desktop unmute button has a see-through background.
+- **C.** List / Tile buttons are emoji-only on their own line at the right (words kept for screen readers); the tab words are back
+  (Live Now / On Air, Schedule, Archive, Favorites); the My Broadcasts tab shimmers gold ↔ platinum (`uhub-radio-tab-shimmer`), orange
+  gradient while open.
+- **D.1.** Purple controls left of the UnionRadio#15 / My Broadcasts header title, only while something plays: ◀ ▶ channel, Pause, Stop,
+  <Rewind, <<Restart (`RadioControlGroup` in `NowPlayingBar.tsx`).
+- **D.2.** The header title is a vertical ticker (`radio-header-ticker.tsx`): title → now playing → episode → broadcast, every 4.5 s; any purple
+  control jumps it to "now playing" (`jumpTickerToNowPlaying`).
+- **E.** Admin Hub → Site settings: "Advertise up top (phones)" switch and a phone banners list (up to 20, https links only; a banner with a link
+  opens it in a new tab).
+- **F / G / I.** Unmute (and Listen) switches the far right to **#15** and opens it; the LIVE NOW bar shows only there, with the purple controls;
+  a now-playing bar sits above Store 15.
+- **H.** Admin Hub → Site settings **page 2**: a title for each store 1–30 (60 characters; empty = "Store NN"). `storeTitle()` in
+  `lib/site-settings.ts`.
+- **J / K.** The UnionPolitic filter, the "No candidate cards" text and the empty boxes are commented out (the box hides when there are no cards);
+  they come back with the new **UnionPolitic#19** quest category.
+- **K / Q.** The takeover switch is gone from My Broadcasts (commented out; the member setting still exists). New icons: calendar (Schedule),
+  three stars (Favorites), easel (Edit) = `GreenEmoji042–044Radio*.svg`.
+- **L.** The heart button is red even when not clicked (black outline until clicked).
+- **M.** Orange gradient (`uhub-orange-gradient`); Pause buttons are see-through and turn orange only while pressed.
+- **N.** "Share Broadcast" works and is named so. **Edit Br. & Ep. Imagery** opens a window (`BroadcastEditor.tsx`): broadcast name (3 renames,
+  followers + favoriters are told by umiMail), description, cover, banner, logo (pictures up to 15 MB); pick an episode: before it airs = name,
+  description, cover; after = description (shows "Description Edited") and cover; delete a broadcast (moved to `DeletedContent` with its
+  episodes). Nothing can be edited while it is live (409). Server: `/api/unionradio/broadcasts/:id/details` (GET/PUT), `DELETE
+  /api/unionradio/broadcasts/:id`, `PUT /api/unionradio/episodes/:id/details`.
+- **N. umiMail** (new): every member has `u<name>@umiMail.com` inside the site (not real email). Settings (gear) → umiMail: Inbox, Saved, Sent,
+  write, reply, save, delete, block an address. The gear turns into a white envelope with a red dot when something is unread. Followers get a
+  notice when someone they follow posts an episode, broadcast, World Feed post, MemeBox post or store item. Mail is kept 3 days, saved mail 3
+  years; 50 sent per day; blocked members can't mail each other. Server `uhub-api/server/umimail.ts` (table `UmiMail`, hourly cleanup); browser
+  `features/umimail/UmiMailPanel.tsx`, `lib/umimail.ts` (unread count every 2 min, only while the tab is visible; `/api/umimail/unread` is
+  in `QUIET_ROUTES`).
+- **O.** **Play All** on each of your broadcasts, with a > / < toggle (oldest first or newest first); when it ends the radio goes back to live
+  (`playAll()` in the engine).
+- **P.** "Coming up" shows tiles by default, with its own List / Tile toggle.
+- **CC.** Phones: admins get a **Traffic** button in the bottom bar (6 columns).
+- **Schema** (`init-data.cjs`, 13.058 block): `UserBroadcasts.description`, `banner_url`, `logo_url`, `title_edits`;
+  `UserBroadcastEpisodes.description_edited_at`; new table `UmiMail` (2 indexes). The schema guard says 77 tables / 548 columns, all OK.
+- **Logs:** `broadcast_renamed`, `broadcast_deleted` radio events (Traffic page 15).
+- **Lag (goal 0.33–0.50 s; measured in the page, click → screen updated):** desktop: open the uHub 0.02 s, unmute 0.24, Pause → ticker 0.03,
+  gear → umiMail 0.10, open a mail 0.04, UnionRadio 0.24, My Broadcasts 0.28, editor 0.13, Admin Hub 0.10, Site settings page 2 0.21; longest
+  freeze 0.39 s. Phone: every click 0.02–0.15 s, longest freeze 0.17 s. Page: HTML ready 0.18 s, fully loaded 0.48 s.
+- **Tests:** new `round5-13058.test.mjs` (6); 5 test files updated for the new strings / a umiMail stub. All: **137 tests, 137 pass, 0
+  skipped**. Preview walk-through (scratchpad): API **49/49**, browser desktop **43/43**, phone **33/33**.
+- **Preview:** the throwaways of 13.053–13.058 were deleted by restoring the preview from the `uminion-preview-backup_*_before_proddata` volumes
+  (see the end of this entry).
+
+**To undo:** in `radio-engine.ts` bring back `preload` + the old `preloadFile` (commented out) and remove `retriedOnce` / the src check;
+delete `umimail.ts` (+ its 2 lines in `index.ts`, its `notifyFollowers` calls in broadcasts.ts, social-posts.ts, memes.ts, products.ts,
+unionradio.ts, and the QUIET_ROUTES line), `features/umimail/`, `lib/umimail.ts`, the gear mail icon in `CustomButtonGrid.tsx`;
+delete `BroadcastEditor.tsx`, `radio-header-ticker.tsx`, `RadioControlGroup`, the broadcast/episode details routes in `unionradio.ts`, the
+`broadcast` kind in `soft-delete.ts`; remove the 3 new site settings (+ page 2 and the phone banners manager); bring back the commented-out
+politics filter, takeover switch, NowPlayingBar and tab CSS; delete the 13.058 CSS block in `index.css` and the 3 SVGs; `git checkout` the
+changed tests. The new columns/table can stay (unused). Rebuild both.
+
+### 13.059 (2026-12-15): Salem's round 6 (A–II): recorded talks play, Go-Live! + unionTV#15, camera, 18+, My stuff + account delete, Admin Hub pages, logins locked after 5 tries, security headers
+
+**Why:** Salem's message after 13.058 (A–II), all approved. HH: nothing commented out earlier was deleted ("we havent pushed yet so dont delete").
+
+**Answers.**
+- **A. Why a recorded talk said "The sound could not start".** Recordings from the browser's microphone are WebM/Opus (Chrome, Edge,
+  Firefox) or MP4 (Safari), and some browsers could not play the WebM they had recorded themselves from the middle of the file (the live
+  point). Fix: the server now turns every recording (and any WebM/OGG upload) into AAC `.m4a` with ffmpeg before it airs
+  (`unionradio.ts`, the `aac m4a` step), and the player gets one more try with a fresh address after a "not supported" answer. Heavy logs
+  stay on, as Salem asked: every upload, play, error and retry is written with the browser's details (what it can play, the file's first
+  bytes, the player's state, a timeline of events) to the new `media_debug` table in `logs.sqlite`. Admins read them in Traffic → page 16
+  "unionTV + diagnostics". Checked in a real browser: a 9-second microphone recording uploaded, became `.m4a`, and played (time moving,
+  no message) on desktop and phone.
+- **B.2.1 Go-Live!** goes on **channel 1 when nothing else is on, otherwise channel 3** (other shows then start at 4). When something is
+  playing, the picture shows in UnionRadio's Live Now page and the takeover panel. **Someone who is not listening sees it start muted** in the
+  takeover spots: on phones the "Coming Soon This Week!!!" spot, on desktop the takeover panel (`watchVideoMuted()` in the engine). It never
+  interrupts something you chose, never unmutes, and stops when no video is on. "🔇 Tap for sound" unmutes it.
+- **The `+18` badge covers the phone's "More" button** (bottom-right, as asked). Taps go through it to "More".
+
+**What changed (by Salem's letters).**
+- **A.** The talk button says **"Add My Recording to the UnionRadio#15 Queue"**. Recordings → `.m4a`; diagnostics as above.
+- **B.1 / B.2 / B.2.8.** The upload form groups the kinds under **UnionRadio#15** (Share-A-Thought, unionRadio#15) and **unionTV#15**
+  (Go-Live!, unionTV#15); each kind's description sits in the yellow length note.
+- **B.2.1 / B.2.3 Go-Live!:** up to 10 minutes, from the camera: **Start camera** (permission is asked only then) → preview → **Record /
+  Stop / Retry / Switch camera**; max 600 s; MP4 when the browser can, otherwise WebM. Every video is turned into MP4 (H.264 + AAC,
+  "faststart") by a background worker, one at a time (`processing = 1` until done; it airs after that). 100 Go-Lives a week per member.
+- **B.2.2 unionTV#15:** shows (3 per member; radio broadcasts stay at 7) and episodes (MP4/MOV, up to 60 minutes). Shows and episodes can
+  be favorited and **followed**; title renames (3 each) send umiMail to followers and favoriters. Anyone can watch; creating needs log-in
+  (see B.2.9).
+- **B.2.4 Traffic page 16 "unionTV + diagnostics"** (admins only): Go-Lives, unionTV episodes and shows, anonymous / logged-out / 18+ counts, views (from who-heard-each-airing), play problems, what is processing or waiting, and the media diagnostics. Logs: raw
+  7 days, errors 90 days, as before. **Logs now live in their own Docker volume**: `uhub_logs` (production) / `preview_uhub_logs`
+  (preview), mounted at `/app/logs` (`LOGS_DIRECTORY`). The old `data/logs.sqlite` is moved there once, on the first start.
+- **B.2.5 Net dislikes** (−5 hides, −10 reports to the admins, −30 deletes into `DeletedContent`) now also cover **Go-Live!, unionTV#15 and
+  MemeBox posts** (MemeBox: "Show anyway" cover; `auto_reported` column). Admin Hub → Reports: groups "unionTV" and "MemeBox", **Undelete**,
+  **Ban visitor / Lift visitor ban** (for logged-out posters), plus the existing ban and PermaBan. A listeners' delete at −30 now leaves the
+  automatic report **open** so admins see it (an admin's or owner's delete still closes it).
+- **B.2.6** Button 15 (projector) is enabled: copper gradient, white icon; clicks alternate **Go-Live! → unionTV#15 → Go-Live! …** and open
+  My Broadcasts with the form on that kind (`radio-upload-pick.ts`).
+- **B.2.7 "Post Anonymously?"** on uploads and new shows: members see "Anonymous"; admins still see who it was (`anonymous_admin_view`).
+  Logged-out posters get a random browser mark (`AnonymousPosters`, cookie `uhubAnonPoster`; their address is stored only as a one-way hash).
+- **B.2.9 Admin Hub** is split into 3 pages: Pictures + carousels / Members + reports / Site + traffic. Site settings page 3 "Posting":
+  **"Only Logged in Users can use: Share-a-Thought"** and **"… Go-Live"** (both on by default). Off = logged-out visitors may post that kind
+  (at most 30 a day per connection); episodes and unionTV#15 always need log-in.
+- **C. "Is this 18+?"** toggle: yes by default for Share-A-Thought and Go-Live!, no for episodes and unionTV#15. While an 18+ item airs, or
+  an airing item drops to net −5, a big white **+18** with a black outline sits at the bottom-right of the page.
+- **D.** Radio and TV share one database and one uploads volume; the code keeps them apart by `kind` / `medium` (folders
+  `uploads/unionradio` and `uploads/uniontv`), so they can be split later.
+- **AA. Draft uminionMail** (Admin Hub → Members + reports, user 1 only): subject + message, confirmed twice, sent to every account's umiMail
+  (`POST /api/umimail/announce`).
+- **DD. Settings → My stuff:** everything you made (MemeBox, UnionRadio, unionTV, World Feed, comments, chat), newest first, each with
+  **Delete** (moved to `DeletedContent`). **Delete my account** asks "Are you sure you wanna delete everything? Please re-enter your Password
+  if so:" → everything is moved to `DeletedContent`, friends and UmiMatch are removed (a copy is kept in `DeletedUserAccounts`), email/phone/
+  pictures/password are blanked, and the username stays taken forever (sign-up now refuses a taken name in any upper/lower case). User 1
+  cannot delete itself. Server: `uhub-api/server/my-stuff.ts`; browser `features/profile/MyStuffPanel.tsx`. (The old delete is commented out.)
+- **EE. Limits:** titles 60 characters, descriptions 5,000, **pictures 15 MB** everywhere (store products, badges, banners, store images,
+  covers, profile photos, MemeBox pictures). Every picture upload now goes through one checker, `uhub-api/server/safe-picture.ts` (JPG, PNG,
+  GIF, WebP only; re-saved by sharp, so a fake or broken file is refused). Member MemeBox videos: up to 2 GB (user 3 keeps 50 GB).
+- **FF. Security:**
+  - Quest 121 #1: request bodies are limited to **1 MB** (they were 50 GB); MemeBox comments with a picture 21 MB.
+  - Quest 121 #3: `X-Content-Type-Options`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, no `X-Powered-By`, and a
+    **Content-Security-Policy in report-only mode** (nothing is blocked yet; reports go to `/api/csp-report` and the API log).
+  - Quest 121 #6: the World Feed cookie is `secure` in production.
+  - **Quest 29: 5 wrong passwords → that username AND that connection are locked for 3 hours** (even the right password is refused, with a
+    clear message). Table `LoginAttempts`.
+  - **Sign-ups: at most 10 accounts per connection in 30 days, 20 ever** (`SignupsByAddress`, address stored as a one-way hash). The
+    preview on your own computer is not counted (no public address).
+- **GG. Quests:** 113, 34, 74, 35 (Socket.IO only accepts uminion.com / www and, outside production, the preview's own address), 37 (pantry:
+  adding needs log-in, changing/deleting needs a high-high admin; it now asks uhub-api who you are instead of reading the token itself),
+  40 (preview/production guard, see below), 115 (logged-out visitors can read the World Feed; posting, replying, voting still need log-in),
+  120 (accessibility, part: a visible focus ring, less motion for people who ask their system for it), 61/64/72 (see "Code health").
+- **Quest 40 guard:** `UMINION_ENVIRONMENT` is `production` in `docker-compose.yml` and `preview` in `docker-compose.preview.yml` (uhub-api and
+  pantry-api). On start each API writes that word into its data volume (`.uminion-environment`) the first time, and **refuses to start** if
+  the volume says something else. So the preview can no longer run on production data or the other way round. A volume with no mark (the
+  production volume on its first start after the push) just gets one.
+- **BB.** Quests file: Part 6 is "unionDrive#16 & UnionPolitic#19: 122."; ship-wheel note added.
+- **II.** All throwaways from before Salem's message were removed by restoring the preview from the backup volumes; new ones were made for
+  this test and removed the same way at the end (see "Preview").
+
+**Code health.**
+- **Quest 61** (tests in the production image): the API tests run inside the Linux image's build stage (Node 22, the same native modules as
+  production): **132 pass; the 10 that fail are the deploy-script tests**, which drive `bash` and `git`, and the image has neither. On
+  Windows all **144 pass**.
+- **Quest 64:** `index.css` notes "THIS MIGHT NOT BE GETTING USED" on 5 rules whose classes nothing uses any more (nothing deleted).
+- **Quest 72:** the z-index ladder is written at the top of `index.css` (an inventory; nothing was moved).
+- **Upload inventory test** (`tests/upload-inventory.test.mjs`): lists the 14 routes that take files; a new upload route that isn't on the
+  list fails the test.
+
+**Compose changes (production needs them on the push).** `docker-compose.yml`: uhub-api gets `UMINION_ENVIRONMENT: production`,
+`LOGS_DIRECTORY: /app/logs` and the volume `uhub_logs:/app/logs` (+ top-level `uhub_logs:`); pantry-api gets `UMINION_ENVIRONMENT: production`.
+`docker compose up -d` creates the new volume by itself. The Dockerfile makes `/app/logs`.
+
+**Tests.** New `round6-13059.test.mjs` (5) and `upload-inventory.test.mjs` (2); 8 test files updated (new stubs, 15 MB, the projector
+icon). All: **144 tests, 144 pass**. Preview walk-through (scratchpad, fresh throwaways): API **63/63**, browser desktop **23/23**, phone
+**19/19**, phone takeover checked separately.
+
+**Lag (goal 0.33–0.50 s; click → screen updated, in the page).** Desktop: open the uHub 0.02 s, UnionRadio 0.01, projector → Go-Live! form
+0.05, → unionTV#15 form 0.04, Start camera → live picture 0.14, Settings 0.07, Admin Hub 0.05, its pages 0.03, Site settings 0.06, Traffic
+0.04; longest freeze 0.19 s. Phone: every click 0.02–0.18 s, longest freeze 0.15 s. Page: HTML ready 0.24–0.33 s, fully loaded
+0.39–0.49 s. API: sign-up 0.10 s, upload 0.16 s, everything else under 0.04 s.
+
+**Preview.** Restored from the `uminion-preview-backup_*_before_proddata` volumes (removes every throwaway), then one fresh host was made
+for Salem's check (its password was given in the chat only). ~~The restored preview has no user 1, so Site settings and Draft uminionMail
+can't be opened there without making one.~~ (out of date, 13.060: Salem's host is now user 1 in the preview.)
+
+**To undo:**
+- **Server:** delete `my-stuff.ts`, `safe-picture.ts`, `round6-13059.test.mjs` and `upload-inventory.test.mjs`.
+- In `index.ts`: bring back the commented-out 50 GB parsers, the old Socket.IO config and the old `/api/account/delete`; remove the
+  headers/CSP block, `/api/csp-report`, the environment guard and the `my-stuff` line.
+- In `auth.ts`: remove the lock / sign-up-limit code and the lower-case name check.
+- In `site-bans.ts`: remove the `deleted` flag.
+- Bring back the commented-out code in `unionradio.ts`, `products.ts`, `meme-upload.ts`, `user-photos.ts` and `pantry-api/server/index.ts`.
+- In `unionradio-rules.ts` the 13.059 kinds and limits can stay (unused once the form is back).
+- **Browser:** bring back the commented-out `UploadForm` and the `<audio>` player line in `radio-engine.ts`; remove `watchVideoMuted`,
+  the +18 badge, `radio-video.tsx`, `radio-upload-pick.ts`, `MyStuffPanel.tsx`, `DraftUminionMail.tsx`, the Admin Hub category tabs, Site
+  settings page 3 and Traffic page 16; set button 15 back to disabled.
+- **Compose:** remove `UMINION_ENVIRONMENT`, `LOGS_DIRECTORY` and `uhub_logs` (the logs then go back to `data/logs.sqlite`; copy the file
+  back from the volume first).
+- The new tables and columns can stay (unused). Rebuild both.
+
+---
+
+### 13.060 (2026-12-15): Salem's follow-up to 13.059 (A–J): World Feed visitors switch, +18 only on the front page, 3 new quests, preview = Salem's admin only
+
+**Why:** Salem's message after 13.059 (A–J).
+
+**What changed.**
+- **A. World Feed visitors switch** (Quest 115 made switchable): Admin Hub → Site settings → page 3 "Posting" → **"Logged-out visitors can
+  read the World Feed"** (user id 1 only; on by default = 13.059's behaviour). Off: visitors get "Log-in to: View & Use" and the server sends
+  them no posts (`worldFeedVisitorsCanRead` in `site-settings.ts`, checked in `social-posts.ts` `/api/feed/world` and `WorldFeed.tsx`).
+- **I. The +18 badge** shows only on the front page (by the big U) while the uHub is closed; the uHub covers it and it hides while the uHub
+  is open (`!state.hubOpen` in `updateAdultBadge`, layer 99000, below the uHub's 100000). So it no longer sits over the phone's "More" button.
+  For that, the radio engine now asks `/api/unionradio/now` once 3 s after the page loads (visitors too) and then every 60 s (and at the next
+  start / end of an airing) while the uHub is closed and the tab is visible. It never did that before for visitors; the answer is small
+  (about 15 ms).
+- **B / C / J. New quests:** 134 (make sure the visitor address used for limits can't be faked; security, top), 135 (which recordings from
+  other phones and computers to accept; security, "nowish"), 136 (optional: members' video limit 2 GB → 5 GB or more).
+- **F. Preview data:** the preview was restored from the backup volumes again (every throwaway and its files and logs removed); Salem's own
+  host account was put back as **user id 1 with all admin rights** (copied as it was, password unchanged; its name and password are not
+  written anywhere in the repo, Salem keeps them).
+- **Tests:** `round6-13059.test.mjs` +1 (the switch and the badge rule). All **145 / 145**. Preview: World Feed switch 6/6 (guest, member,
+  non-owner refused, page text both ways), badge 3/3 (hidden while the auto-opened uHub shows, shown after closing it, hidden again on open).
+
+**To undo:** remove `worldFeedVisitorsCanRead` (server + browser settings, the panel toggle, the check in `social-posts.ts` and
+`WorldFeed.tsx`); in `radio-engine.ts` remove `&& !state.hubOpen`, set the badge's z-index back to 2147483000, remove
+`FRONT_PAGE_CHECK_MS`, the `frontPage` lines in `schedulePoll`, the `schedulePoll()` in `setRadioHubOpen` and the 3-second start-up check at
+the end of the file; rebuild both.
+
 ---
 
 ## 14. Hostinger VPS explanation (by Salem)
@@ -2752,3 +3415,89 @@ samples and slow queries. It lives in the uHub data volume, so it comes along wh
 **First run (preview logs, 2026-12-14), as an example of the report:** the pantry checks failed while the preview's pantry-api was stopped
 during rebuilds (preview only; passing again); 15 MemeBox post failures on 2026-12-13 were the stale-member bug fixed in 13.045; many static-file
 404s are the product pictures the preview copy lacks (Quest 47); `check-now` is slow because it runs every check at once (expected).
+
+---
+
+## 20. Where things live (a quick finder)
+
+*Added 2026-12-14 (13.056, Salem II). Code is the final authority; section 4 has the full feature-to-file map.*
+
+| What | Where |
+|---|---|
+| The page itself (protected) | `wp-content/themes/astra-child/front-page.php`, `functions.php`, `inc/uminion-traffic.php` |
+| uHub (React) source / what ships | `includes/uhub/src` → build → `includes/uhub/dist` (committed; `uhub.js` is only a loader for `chunks/main-<hash>.js`) |
+| **Emojis** | `includes/uhub/public/EmojisForUminionWebsite/` (the build copies them to `dist/EmojisForUminionWebsite/`; served as `/EmojisForUminionWebsite/…`). UnionRadio's own: `GreenEmoji014–044Radio*.svg` (042 calendar, 043 three stars, 044 easel = 13.058) |
+| Site pictures | `includesUserPictures/` (WebP copies), originals kept separately (section 5) |
+| The hub window | `features/profile/MainUhubFeatureV001ForMyProfileModal.tsx` (+ `features/hub/`, `features/custom-buttons/`) |
+| UnionRadio | browser `lib/radio-engine.ts`, `features/unionradio/` (`UnionRadioView.tsx`, `radio-ui.tsx`, `radio-takeover.tsx`, `radio-share.ts`, `NowPlayingBar.tsx`); server `uhub-api/server/unionradio*.ts`, `broadcasts.ts` |
+| Admin Hub + Site settings | `features/profile/AdminHub.tsx`, `SiteSettingsPanel.tsx`; server `site-settings.ts` (table `SiteSettings`) |
+| Traffic / health pages | `features/hub/TrafficModal.tsx`, `HealthPages.tsx`; server `monitor*.ts`, `*-stats.ts` → `logs.sqlite` |
+| Friends, DMs, reports, bans | `features/friends/`; server `friends.ts`, `community.ts`, `site-bans.ts`, `community-votes.ts` |
+| Deleted things (undo) | table `DeletedContent` in `database.sqlite` (flip `is_deleted` to 0); server `soft-delete.ts` |
+| Chat | browser chat modal; server `chat.ts`, `chat-rooms.ts`, `user-chatrooms.ts` |
+| MemeBox | `TheMemeBoxRenderer.tsx` (own React root); server `memes.ts`, `memebox.sqlite` |
+| UmiMatch | `features/umimatch/`; server `umimatch*.ts` (section 17) |
+| Pantry Finder | `includes/pantry-finder` + `pantry-api` (port 4000) |
+| Databases | uHub data folder: `database.sqlite`, `memebox.sqlite`, `usersAddedProfileAndCoverImages.sqlite`, `logs.sqlite`; schema in `uhub-api/scripts/init-data.cjs` + `server/db-types.ts` |
+| Uploaded files | `DATA_DIRECTORY/uploads` (radio sound `uploads/unionradio`, covers `uploads/unionradio-covers`) |
+| Old PHP endpoints (commented out) | `includes/*.php` (production uses `/root/private-includes` instead; Quest 114) |
+| **umiMail** (13.058) | browser `features/umimail/UmiMailPanel.tsx` (inside Settings), `lib/umimail.ts` (unread dot on the gear in `CustomButtonGrid.tsx`); server `umimail.ts` (table `UmiMail`; `notifyFollowers` is called by broadcasts, episodes, World Feed, MemeBox, store items) |
+| **Broadcast editor** (13.058) | `features/unionradio/BroadcastEditor.tsx`; server `/api/unionradio/broadcasts/:id/details`, `/api/unionradio/episodes/:id/details` in `unionradio.ts` |
+| **Radio header** (13.058) | purple controls `RadioControlGroup` in `NowPlayingBar.tsx`; ticker `radio-header-ticker.tsx`; both placed in the hub file (`data-radio-header`) |
+| Store titles, phone banners (13.058) | Site settings page 2 / page 1 (`SiteSettingsPanel.tsx`); `storeTitles`, `mobileUpTopBanners`, `advertiseUpTopMobile` in `server/site-settings.ts`; `storeTitle()` in `lib/site-settings.ts` |
+| Followers / favorites of broadcasts | tables `UserBroadcasterFollows`, `UserBroadcastFavorites` (used by umiMail notices) |
+| **Go-Live! / unionTV#15** (13.059) | same engine + server as UnionRadio; kinds `golive` / `tv`, shows = `UserBroadcasts.medium = 'tv'`; videos in `uploads/uniontv` (made MP4 by the worker in `unionradio.ts`); picture boxes `features/unionradio/radio-video.tsx`; camera = `CameraRecorder` in `UnionRadioView.tsx`; projector button 15 = `radio-upload-pick.ts` |
+| **Logs volume** (13.059) | `logs.sqlite` lives in its own volume at `/app/logs` (`LOGS_DIRECTORY`; volumes `uhub_logs` / `preview_uhub_logs`); media diagnostics = table `media_debug` (Traffic page 16) |
+| **Preview / production guard** (13.059, Quest 40) | `UMINION_ENVIRONMENT` in both Compose files + `.uminion-environment` in each data volume; checked at the top of `uhub-api/server/index.ts` and `pantry-api/server/index.ts` |
+| **My stuff + account delete** (13.059) | browser `features/profile/MyStuffPanel.tsx` (in Settings); server `my-stuff.ts` (copy of deleted accounts in `DeletedUserAccounts`) |
+| **Picture uploads** (13.059) | every one goes through `uhub-api/server/safe-picture.ts` (15 MB, JPG/PNG/GIF/WebP, re-saved); the list of upload routes is checked by `tests/upload-inventory.test.mjs` |
+| **Login lock + sign-up limits** (13.059) | `uhub-api/server/auth.ts` (tables `LoginAttempts`, `SignupsByAddress`); address hash = `hashAddress()` in `client-address.ts` |
+| Tests | `uhub-api/tests/*.test.mjs` |
+| Plans | `Quests-To-Tackle-On-Before-3rd-Birthday.md`; this README section 13 = change log |
+
+---
+
+## 21. WooCommerce game plan (Salem L, 2026-12-14, 13.057)
+
+*The next batch after 13.057. Nothing here is built yet; each step starts on Salem's go-ahead, one at a time, tested in the preview first,
+with lag measured (goal 0.33–0.50 s per click). The quests are in Quests Part 2; this section puts them in order.*
+
+**Where things stand (checked 2026-12-14).**
+- Products, prices and pictures live in the uHub's own database (`MainHubUpgradeV001ForProducts`, with a WooCommerce **SKU** field already
+  in the product forms). The Main Cart (`internal-cart.ts`, `MainCartView.tsx`, `/api/products/cart`) works; only its Checkout is switched off.
+- Production WordPress has WooCommerce, inside the **anonymous** WordPress volume (README 13.000 warning #3). **The preview WordPress has no
+  WooCommerce** (only the default plugins), so step 1 installs it there in test mode.
+- No webhooks exist anywhere. Million-Pixel still gives every new account 1,000 free PixelTickets (only the user-1 gate stops spending).
+- No mail plugin: WordPress can't send order emails yet (Quest 73).
+- Many `page001.uminion.com` links are dead today (Quest 15).
+
+**Decisions Salem makes first (each changes what gets built).**
+1. **How checkout works:** Idea A "uHub bridge" (recommended: products synced to WooCommerce by SKU, checkout in a panel inside the uHub through
+   WooCommerce's Store API, nobody leaves the page), Idea B (a free marketplace plugin such as Dokan Lite), or Idea C (WooCommerce's own
+   checkout page in a pop-over; the quickest first step of A). Details in Quest 16.
+2. **Payment company:** WooCommerce Stripe or PayPal Payments (both free plugins); test mode first.
+3. **Seller money:** the Union receives everything and admin 1 releases each seller's share by hand at first (Idea A), or a marketplace
+   plugin / Stripe Connect later. Ask an accountant/lawyer before real money moves for other sellers.
+4. **PixelTickets:** pack sizes and prices; what happens to the 1,000 free tickets already saved (reset to 0 with a backup, or a launch gift);
+   refunds after tickets are spent.
+5. **Mail:** which SMTP plugin (FluentSMTP recommended) and mail service (Brevo, SES, Postmark…), entered by Salem in WordPress only.
+
+**Order of work.**
+| Step | What | Quests | Why this order |
+|---|---|---|---|
+| 0 | Safety net: automatic backups of the databases + uploads; production WordPress on a **named** volume; payment keys only in the VPS env | 20, 41, 27 (pull forward from later parts, Salem to OK) | real orders and money must never be lost; WooCommerce itself lives in the anonymous volume today |
+| 1 | Preview: restore the preview from the `…before_proddata` backup volumes (the production copy goes away), install WooCommerce + the chosen payment plugin in **test mode** | — | a clean, safe place to build; no real data, no real money |
+| 2 | Remove every `page001` (links, names, saved database links) | 15 | cart and picture links are dead today; every later step builds on correct links |
+| 3 | Mail: SMTP plugin + service, SPF/DKIM/DMARC | 73 | order emails must arrive before the first order |
+| 4 | Catalog: uhub-api creates/updates the WooCommerce product for each uHub product (by SKU; read/write key in the env, never in React); stores #01–#30 = categories; move stores + Main Cart out of the hub file into their own folder | 16 (steps 1–3) | one source of truth for price and stock |
+| 5 | Checkout: Main Cart → WooCommerce cart by SKU → checkout panel inside the uHub (Store API); per-product "buy now"; switch Checkout on | 16 (step 4) | members buy without leaving the page; lag goal applies to opening the panel |
+| 6 | Webhooks: signed "order paid / refunded" → uhub-api, each order recorded once (idempotent); seller told what sold; admin 1 releases payouts in the Admin Hub | 16 (steps 5–6) | the base PixelTickets and seller notices need |
+| 7 | PixelTickets: products for ticket packs, credited by the webhook exactly once; new balances start at 0; decide the old free tickets; remove the user-1 gate; send the canvas as a picture instead of every pixel | 17 | dangerous until 6 is proven |
+| 8 | Pictures + caching: bring in the 440 store photos (preview), nginx caching / brotli, cache store lists | 47, 5, 11 | speed once the shop is real |
+
+**How each step is tested.** API walk-through + headless browser (desktop + phone) like 13.056/13.057, test-mode payments only (Stripe/PayPal
+test cards), a webhook sent twice must credit once, a refund must undo it, lag table for every new click (fail over 0.75 s). Salem then tests
+in the preview with a throwaway account, and pushes.
+
+**Done when:** a member can buy from any store and from the Main Cart without leaving the uHub, the order email arrives, the seller sees the
+sale, admin 1 can release the payout, PixelTickets are only ever bought, and a full backup exists from before the first real order.

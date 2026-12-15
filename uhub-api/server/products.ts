@@ -3,6 +3,9 @@ import { db } from './db.js';
 import { authenticate } from './auth-middleware.js';
 import path from 'path';
 import { promises as fs } from 'fs';
+import { randomUUID } from 'crypto';
+import { storeUploadedPicture } from './safe-picture.js'; // 13.059 (Quest 34)
+import { notifyFollowers } from './umimail.js'; // 13.058 (Salem N): umiMail notices to followers
 
 const router = Router();
 const dataDirectory = process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data');
@@ -64,10 +67,16 @@ router.post('/', authenticate, async (req, res) => {
       await ensureUploadDir();
       const uploadedFile = (req as any).files.image;
       const uploadDir = path.join(dataDirectory, 'uploads');
-      const filename = `${Date.now()}-${uploadedFile.name}`;
-      const filepath = path.join(uploadDir, filename);
-
-      await uploadedFile.mv(filepath);
+      // OUT OF DATE, COMMENTED OUT (README 13.059, Quest 34): the visitor's own file name was kept and the file was never checked.
+      // To be DELETED before the push.
+      //       const filename = `${Date.now()}-${uploadedFile.name}`;
+      //       const filepath = path.join(uploadDir, filename);
+      //
+      //       await uploadedFile.mv(filepath);
+      //       imageUrl = `/api/uploads/${filename}`;
+      const stored = await storeUploadedPicture(uploadedFile, uploadDir, `${Date.now()}-${randomUUID().slice(0, 8)}`);
+      if ('error' in stored) { res.status(400).json({ message: stored.error, error: stored.error }); return; }
+      const filename = stored.fileName;
       imageUrl = `/api/uploads/${filename}`;
       console.log('[PRODUCTS] Image uploaded:', imageUrl);
     }
@@ -124,6 +133,7 @@ router.post('/', authenticate, async (req, res) => {
        .executeTakeFirstOrThrow();
 
     console.log(`[PRODUCTS] Product created: ID=${product.id}, type=${storeType}, store_id=${finalStoreId}, user_store_id=${user_store_id || 'none'}, sku=${sku_id || 'none'}`);
+    void notifyFollowers(Number(req.user.userId), 'store item', String(name).slice(0, 80), null); // 13.058
 
     res.status(201).json({
       message: 'Product created successfully',
@@ -173,7 +183,7 @@ router.patch('/:productId', authenticate, async (req, res) => {
 
     // Prepare update data
     const updateData: any = {};
-    
+
     if (req.body.name) updateData.name = req.body.name;
     if (req.body.subtitle !== undefined) updateData.subtitle = req.body.subtitle || null;
     if (req.body.description !== undefined) updateData.description = req.body.description || null;
@@ -188,11 +198,15 @@ router.patch('/:productId', authenticate, async (req, res) => {
       await ensureUploadDir();
       const uploadedFile = (req as any).files.image;
       const uploadDir = path.join(dataDirectory, 'uploads');
-      const filename = `${Date.now()}-${uploadedFile.name}`;
-      const filepath = path.join(uploadDir, filename);
-
-      await uploadedFile.mv(filepath);
-      updateData.image_url = `/api/uploads/${filename}`;
+      // OUT OF DATE, COMMENTED OUT (README 13.059, Quest 34). To be DELETED before the push.
+      //       const filename = `${Date.now()}-${uploadedFile.name}`;
+      //       const filepath = path.join(uploadDir, filename);
+      //
+      //       await uploadedFile.mv(filepath);
+      //       updateData.image_url = `/api/uploads/${filename}`;
+      const stored = await storeUploadedPicture(uploadedFile, uploadDir, `${Date.now()}-${randomUUID().slice(0, 8)}`);
+      if ('error' in stored) { res.status(400).json({ message: stored.error, error: stored.error }); return; }
+      updateData.image_url = `/api/uploads/${stored.fileName}`;
     }
 
     // Update the product
@@ -1017,7 +1031,7 @@ router.get('/user-stores/all', async (req, res) => {
   try {
     const stores = await db
   .selectFrom('user_stores')
-  .leftJoin('MainHubUpgradeV001ForProducts', 'user_stores.id', 'MainHubUpgradeV001ForProducts.user_store_id') 
+  .leftJoin('MainHubUpgradeV001ForProducts', 'user_stores.id', 'MainHubUpgradeV001ForProducts.user_store_id')
   .selectAll('user_stores')
   .select([
     'MainHubUpgradeV001ForProducts.id as product_id',
@@ -1145,16 +1159,16 @@ router.put('/:productId/user-store', authenticate, async (req, res) => {
       .execute();
 
     console.log(`[PRODUCTS] âœ… Product ${parsedProductId} assigned to user store ${userStoreId || 'null'} by user ${req.user.userId}`);
-    res.status(200).json({ 
-      message: 'Product updated successfully', 
+    res.status(200).json({
+      message: 'Product updated successfully',
       productId: parsedProductId,
       userStoreId: userStoreId ? parseInt(userStoreId) : null
     });
   } catch (error) {
     console.error('[PRODUCTS] âŒ Error updating product user store:', error);
-    res.status(500).json({ 
-      message: 'Failed to update product', 
-      error: error instanceof Error ? error.message : 'Unknown error' 
+    res.status(500).json({
+      message: 'Failed to update product',
+      error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
 });
@@ -1274,7 +1288,7 @@ router.get('/user/:userId/stores', async (req, res) => {
 
     // Transform flat results into nested structure: uStore â†’ products
     const storesMap = new Map<number, any>();
-    
+
     stores.forEach(row => {
       if (!storesMap.has(row.id)) {
         storesMap.set(row.id, {
@@ -1289,7 +1303,7 @@ router.get('/user/:userId/stores', async (req, res) => {
           products: [],
         });
       }
-      
+
       if (row.product_id) {
   storesMap.get(row.id)!.products.push({
     id: row.product_id,
@@ -1306,7 +1320,7 @@ router.get('/user/:userId/stores', async (req, res) => {
 
     const result = Array.from(storesMap.values());
 
-    
+
     res.json(result);
   } catch (error) {
     console.error('[PRODUCTS] âŒ Error fetching user stores:', error);
@@ -1364,13 +1378,17 @@ router.post('/user/:userId/stores', authenticate, async (req, res) => {
       const uploadedFile = (req as any).files.badgeImage;
       const uploadsDir = path.join(dataDirectory, 'uploads', 'store-images');
       await fs.mkdir(uploadsDir, { recursive: true });
-      
-      const ext = uploadedFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-      const filename = `badge-${parsedUserId}-${Date.now()}.${ext}`;
-      const filepath = path.join(uploadsDir, filename);
-      
-      await uploadedFile.mv(filepath);
-      badgeUrl = `/data/uploads/store-images/${filename}`;
+
+      // OUT OF DATE, COMMENTED OUT (README 13.059, Quest 34): the file was saved without checking it is a picture. To be DELETED before the push.
+      //       const ext = uploadedFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+      //       const filename = `badge-${parsedUserId}-${Date.now()}.${ext}`;
+      //       const filepath = path.join(uploadsDir, filename);
+      //
+      //       await uploadedFile.mv(filepath);
+      //       badgeUrl = `/data/uploads/store-images/${filename}`;
+      const stored = await storeUploadedPicture(uploadedFile, uploadsDir, `badge-${parsedUserId}-${Date.now()}`);
+      if ('error' in stored) { res.status(400).json({ message: stored.error, error: stored.error }); return; }
+      badgeUrl = `/data/uploads/store-images/${stored.fileName}`;
       console.log('[PRODUCTS] Badge image uploaded:', badgeUrl);
     }
 
@@ -1381,13 +1399,17 @@ router.post('/user/:userId/stores', authenticate, async (req, res) => {
       const uploadedFile = (req as any).files.bannerImage;
       const uploadsDir = path.join(dataDirectory, 'uploads', 'store-images');
       await fs.mkdir(uploadsDir, { recursive: true });
-      
-      const ext = uploadedFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-      const filename = `banner-${parsedUserId}-${Date.now()}.${ext}`;
-      const filepath = path.join(uploadsDir, filename);
-      
-      await uploadedFile.mv(filepath);
-      bannerUrl = `/data/uploads/store-images/${filename}`;
+
+      // OUT OF DATE, COMMENTED OUT (README 13.059, Quest 34): the file was saved without checking it is a picture. To be DELETED before the push.
+      //       const ext = uploadedFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+      //       const filename = `banner-${parsedUserId}-${Date.now()}.${ext}`;
+      //       const filepath = path.join(uploadsDir, filename);
+      //
+      //       await uploadedFile.mv(filepath);
+      //       bannerUrl = `/data/uploads/store-images/${filename}`;
+      const stored = await storeUploadedPicture(uploadedFile, uploadsDir, `banner-${parsedUserId}-${Date.now()}`);
+      if ('error' in stored) { res.status(400).json({ message: stored.error, error: stored.error }); return; }
+      bannerUrl = `/data/uploads/store-images/${stored.fileName}`;
       console.log('[PRODUCTS] Banner image uploaded:', bannerUrl);
     }
 
@@ -1404,7 +1426,7 @@ router.post('/user/:userId/stores', authenticate, async (req, res) => {
 
       if (currentCount >= MAX_STORES_FOR_NEW_USERS) {
         console.log(`[PRODUCTS] NEW USER ${parsedUserId} has reached max uStore limit (${MAX_STORES_FOR_NEW_USERS})`);
-        res.status(403).json({ 
+        res.status(403).json({
           message: `New users can only create a maximum of ${MAX_STORES_FOR_NEW_USERS} stores. You have reached the limit.`,
           current: currentCount,
           max: MAX_STORES_FOR_NEW_USERS
@@ -1429,7 +1451,7 @@ router.post('/user/:userId/stores', authenticate, async (req, res) => {
       .executeTakeFirstOrThrow();
 
     console.log(`[PRODUCTS] âœ… Store created successfully: ID=${newStore.id}, name="${newStore.name}", user=${parsedUserId}`);
-    
+
     res.status(201).json({
       id: newStore.id,
       user_id: newStore.user_id,
@@ -1441,8 +1463,8 @@ router.post('/user/:userId/stores', authenticate, async (req, res) => {
     });
   } catch (error) {
     console.error('[PRODUCTS] âŒ Error creating store:', error);
-    res.status(500).json({ 
-      message: 'Failed to create store', 
+    res.status(500).json({
+      message: 'Failed to create store',
       error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
@@ -1475,7 +1497,7 @@ router.get('/friends/stores/all', authenticate, async (req, res) => {
     console.log(`[FRIENDS STORES] Found ${friendships.length} friendships`);
 
     // Extract friend IDs
-    const friendIds = friendships.map(f => 
+    const friendIds = friendships.map(f =>
       f.user_id1 === req.user.userId ? f.user_id2 : f.user_id1
     );
 
@@ -1530,7 +1552,7 @@ router.get('/friends/stores/all', authenticate, async (req, res) => {
 
     // Transform flat results into hierarchical structure: friend â†’ uStore â†’ products
     const friendsMap = new Map<number, any>();
-    
+
     friendsUStoresData.forEach(row => {
       // Create friend entry if not exists
       if (!friendsMap.has(row.friend_id)) {
@@ -1647,13 +1669,17 @@ router.put('/user-stores/:userStoreId/:imageType', authenticate, async (req, res
     await fs.mkdir(uploadsDir, { recursive: true });
 
     // Generate filename
-    const ext = uploadedFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const fileName = `${userStoreId}-${imageType}-${Date.now()}.${ext}`;
-    const filePath = path.join(uploadsDir, fileName);
-
-    // Save file
-    await uploadedFile.mv(filePath);
-    const imageUrl = `/data/uploads/store-images/${fileName}`;
+    // OUT OF DATE, COMMENTED OUT (README 13.059, Quest 34). To be DELETED before the push.
+    //     const ext = uploadedFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+    //     const fileName = `${userStoreId}-${imageType}-${Date.now()}.${ext}`;
+    //     const filePath = path.join(uploadsDir, fileName);
+    //
+    //     // Save file
+    //     await uploadedFile.mv(filePath);
+    //     const imageUrl = `/data/uploads/store-images/${fileName}`;
+    const stored = await storeUploadedPicture(uploadedFile, uploadsDir, `${userStoreId}-${imageType}-${Date.now()}`);
+    if ('error' in stored) { res.status(400).json({ message: stored.error, error: stored.error }); return; }
+    const imageUrl = `/data/uploads/store-images/${stored.fileName}`;
 
     console.log(`[PRODUCTS] âœ… Store ${imageType} uploaded: ${imageUrl}`);
 

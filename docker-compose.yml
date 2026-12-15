@@ -32,6 +32,7 @@ services:
       dockerfile: Dockerfile
     environment:
       NODE_ENV: production
+      UMINION_ENVIRONMENT: production # 13.059 (Quest 40)
       PORT: 4000
       DATA_DIRECTORY: /app/data
     volumes:
@@ -51,11 +52,17 @@ services:
       dockerfile: Dockerfile
     environment:
       NODE_ENV: production
+      UMINION_ENVIRONMENT: production # 13.059 (Quest 40): marks the data volume; a mismatch refuses to start
       PORT: 4001
+      # README 13.059 (Salem B.2.4): the Traffic/health logs (logs.sqlite) live in their OWN volume. The first start moves the old
+      # /app/data/logs.sqlite over once (the old file is kept as logs.sqlite.moved-<date>). Kept apart from the JWT_SECRET line
+      # on purpose, so the server's own edit of that line still re-applies cleanly after a pull.
+      LOGS_DIRECTORY: /app/logs
       DATA_DIRECTORY: /app/data
       JWT_SECRET: secret004
     volumes:
       - uhub_data:/app/data
+      - uhub_logs:/app/logs
     restart: always
     networks:
       - uminionnet
@@ -112,6 +119,7 @@ services:
 volumes:
   pantry_data:
   uhub_data:
+  uhub_logs: # 13.059: logs.sqlite (Traffic pages), never served
 
 networks:
   uminionnet:

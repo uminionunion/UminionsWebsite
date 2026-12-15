@@ -89,6 +89,29 @@ export interface Messages {
   is_anonymous: Boolean;
   timestamp: Generated<string | null>;
   anonymous_username: string | null;
+  // 13.055: green thumbs (community-votes.ts), replies, and "an automatic report was already sent"
+  upvotes?: Generated<number>;
+  downvotes?: Generated<number>;
+  reply_to_id?: number | null;
+  auto_reported?: Generated<number>;
+}
+
+/** 13.055: one member's 👍 (1) or 👎 (-1) on a chat-room message. */
+export interface ChatMessageVotes {
+  id: Generated<number>;
+  message_id: number;
+  user_id: number;
+  vote_type: number;
+  created_at: Generated<string | null>;
+}
+
+/** 13.055: people the maker of a member-made chat room (user_chatrooms) banned from it. */
+export interface UserChatroomBans {
+  id: Generated<number>;
+  room_id: number;
+  user_id: number;
+  banned_by: number;
+  created_at: Generated<string | null>;
 }
 
 export interface Reports {
@@ -164,6 +187,11 @@ export interface Users {
   is_banned_from_chatrooms: Boolean;
   is_permabanned?: Generated<number>; // 13.047: 1 = PermaBanned (uHub closed); set to 0 by hand to undo (site-bans.ts)
   is_banned_from_umimatch?: Generated<number>; // 13.047: 1 = removed from UmiMatch
+  account_deleted_at?: string | null; // 13.059 (Salem DD): the member deleted their account (username kept so it is never re-created)
+  radio_favorites_public?: Generated<number>; // 13.054: 1 = show my UnionRadio favorites + Top 3 on my profile
+  is_banned_from_chats?: Generated<number>; // 13.055: 1 = may read but not write in the uHome-Hub chat rooms (site-bans.ts)
+  is_banned_from_worldfeed?: Generated<number>; // 13.055: 1 = may read but not post/reply/vote on the World Feed
+  unionradio_takeover?: Generated<number>; // 13.056: 1 (default) = while something is live, UnionRadio takes over the UnionNews top
   is_new_user: Boolean;
   signed_up_at?: string | null; // 13.045: sign-up time (UTC) for "came back after 1/7/30 days"; NULL for older accounts
 }
@@ -269,6 +297,7 @@ export interface MemeImplementation001Posts {
   downvotes: Generated<number>;
   created_at: Generated<string | null>;
   is_edited: Generated<Boolean>;
+  auto_reported: Generated<number>; // 13.059 (Salem B.2.5): an automatic report (10 net 👎) was already sent
 }
 
 export interface SocialMediaPosts {
@@ -279,6 +308,7 @@ export interface SocialMediaPosts {
   downvotes: Generated<number>;
   created_at: Generated<string | null>;
   is_edited: Generated<Boolean>;
+  auto_reported?: Generated<number>; // 13.055: an automatic report (10 net thumbs down) was already sent
 }
 
 export interface SocialMediaPostVotes {
@@ -324,6 +354,14 @@ export interface UserBroadcasts {
   user_id: number;
   name: string;
   created_at: Generated<string | null>;
+  cover_image_url: string | null; // README 13.053
+  legacy: Generated<number>; // README 13.053: 1 = preview-only test rows (Quest 78)
+  description: string | null; // README 13.058 (Salem N): the broadcast's own description
+  banner_url: string | null; // 13.058: cover banner
+  logo_url: string | null; // 13.058: cover logo
+  title_edits: Generated<number>; // 13.058: title changes so far (3 in the broadcast's lifetime)
+  medium: Generated<string>; // 13.059: 'radio' (UnionRadio#15 broadcast) | 'tv' (unionTV#15 show, 3 per member)
+  is_anonymous: Generated<number>; // 13.059: 1 = shown as "Anonymous" (admins still see who)
 }
 
 export interface UserBroadcastEpisodes {
@@ -344,6 +382,57 @@ export interface UserBroadcastEpisodes {
   last_played_at: string | null;
   play_count: Generated<number>;
   created_at: Generated<string | null>;
+  kind: Generated<string>; // README 13.053: 'episode' | 'talk' (talks: broadcast_id 0)
+  duration_seconds: number | null; // README 13.053
+  legacy: Generated<number>; // README 13.053: 1 = preview-only test rows (Quest 78)
+  auto_reported?: Generated<number>; // 13.055: an automatic report (10 net thumbs down) was already sent
+  description_edited_at: string | null; // 13.058 (Salem N): set when the description changed after it aired ("Description Edited")
+  is_adult: Generated<number>; // 13.059 (Salem C): 1 = "Is this 18+?" yes (the +18 sign shows while it airs)
+  is_anonymous: Generated<number>; // 13.059 (Salem B.2.7): "Post Anonymously?" (admins still see who)
+  anon_poster_id: number | null; // 13.059: AnonymousPosters.id when a logged-out visitor posted (user_id 0)
+  processing: Generated<number>; // 13.059: 1 = the video is still being turned into MP4 (not on air yet)
+  processing_source: string | null; // 13.059: the received file waiting to be processed (outside the served folders)
+  title_edits: Generated<number>; // 13.059: title changes after it aired (unionTV episodes: 3 in its lifetime)
+}
+
+export interface UserBroadcastFollows { // 13.059: following a show (radio or TV): umiMail when it gets a new episode or changes
+  id: Generated<number>;
+  user_id: number;
+  broadcast_id: number;
+  created_at: Generated<string | null>;
+}
+
+export interface UserEpisodeFollows { // 13.059: following one episode: umiMail on its comments and changes
+  id: Generated<number>;
+  user_id: number;
+  episode_id: number;
+  created_at: Generated<string | null>;
+}
+
+export interface AnonymousPosters { // 13.059: logged-out visitors who posted a Share-A-Thought / Go-Live! (when the Admin Hub allows it)
+  id: Generated<number>;
+  visitor_key: string;
+  address_hash: string | null;
+  created_at: Generated<string>;
+  last_post_at: string | null;
+  post_count: Generated<number>;
+  is_banned: Generated<number>;
+}
+
+export interface LoginAttempts { // 13.059 (Quest 29): 5 wrong passwords = locked 3 hours (per username and per address)
+  id: Generated<number>;
+  key: string;
+  failures: Generated<number>;
+  first_failure_at: string | null;
+  locked_until: string | null;
+  updated_at: Generated<string>;
+}
+
+export interface SignupsByAddress { // 13.059 (Quest 29): sign-ups per address (10 in 30 days, 20 ever)
+  id: Generated<number>;
+  address_hash: string;
+  user_id: number | null;
+  created_at: Generated<string>;
 }
 
 export interface UserBroadcastEpisodePlays {
@@ -624,6 +713,93 @@ export interface UserBroadcastEpisodeFavorites {
   created_at: Generated<string | null>;
 }
 
+// README 13.053 (UnionRadio)
+export interface UserBroadcastFavorites {
+  id: Generated<number>;
+  broadcast_id: number;
+  user_id: number;
+  created_at: Generated<string | null>;
+}
+
+export interface UserBroadcasterFollows {
+  id: Generated<number>;
+  broadcaster_id: number;
+  follower_id: number;
+  created_at: Generated<string | null>;
+}
+
+// README 13.054: reports name the episode/broadcast by ID (admins only); Top 3 picks on a member's profile.
+// OUT OF DATE, COMMENTED OUT (README 13.055): radio reports now use `reports`. To be DELETED before the push.
+// export interface UnionRadioReports {
+//   id: Generated<number>;
+//   reporter_id: number;
+//   episode_id: number | null;
+//   broadcast_id: number | null;
+//   reason: string;
+//   status: Generated<string>; // 'open' | 'handled'
+//   created_at: Generated<string | null>;
+//   handled_at: string | null;
+// }
+
+// 13.056: Admin Hub site settings (site-settings.ts), one row per setting; value is JSON.
+// README 13.058 (Salem N): umiMail. owner_id = whose mailbox; folder inbox | sent; kind notice (from Uminion: something new from a
+// member or broadcast you follow, a broadcast's new title) | mail (member to member). expires_at = created + 3 days, or saved + 3 years.
+export interface UmiMail {
+  id: Generated<number>;
+  owner_id: number;
+  folder: Generated<string>;
+  kind: Generated<string>;
+  from_user_id: number | null;
+  to_user_id: number | null;
+  subject: string;
+  body: Generated<string>;
+  link: string | null;
+  created_at: Generated<string>;
+  read_at: string | null;
+  saved_at: string | null;
+  expires_at: string;
+}
+
+export interface SiteSettings {
+  key: string;
+  value: string;
+  updated_at: Generated<string | null>;
+  updated_by: number | null;
+}
+
+// 13.056 (Salem MM): what was deleted (30 net thumbs down, or an admin). is_deleted 1 = gone from the site; set it to 0 and
+// soft-delete.ts puts the saved rows back (within a minute). saved_rows = JSON {table: rows[]}.
+export interface DeletedContent {
+  id: Generated<number>;
+  kind: string; // episode | chat | worldfeed | comment
+  item_id: number;
+  title: string | null;
+  owner_id: number | null;
+  reason: string | null;
+  deleted_by: number | null;
+  deleted_at: Generated<string | null>;
+  is_deleted: Generated<number>;
+  restored_at: string | null;
+  restore_note: string | null;
+  saved_rows: string;
+}
+
+export interface UnionRadioTopPicks {
+  id: Generated<number>;
+  user_id: number;
+  slot: number; // 1-3
+  episode_id: number | null;
+  broadcast_id: number | null;
+  created_at: Generated<string | null>;
+}
+
+export interface UnionRadioReminders {
+  id: Generated<number>;
+  episode_id: number;
+  user_id: number;
+  created_at: Generated<string | null>;
+}
+
 export interface UserBroadcastEpisodeComments {
   id: Generated<number>;
   episode_id: number;
@@ -733,6 +909,8 @@ export interface DB {
   CommunityBans: CommunityBans;
   CommunityModerationLog: CommunityModerationLog;
   user_chatrooms: UserChatrooms;
+  user_chatroom_bans: UserChatroomBans;
+  ChatMessageVotes: ChatMessageVotes;
   users: Users;
   user_stores: UserStores;
   MemeImplementation001Posts: MemeImplementation001Posts;
@@ -777,4 +955,17 @@ export interface DB {
   MillionPixelUserTickets: MillionPixelUserTickets;
   UserBroadcastEpisodeFavorites: UserBroadcastEpisodeFavorites;
   UserBroadcastEpisodeComments: UserBroadcastEpisodeComments;
+  UserBroadcastFavorites: UserBroadcastFavorites;
+  UserBroadcasterFollows: UserBroadcasterFollows;
+  UnionRadioReminders: UnionRadioReminders;
+  // UnionRadioReports: UnionRadioReports; // OUT OF DATE, COMMENTED OUT (README 13.055)
+  UnionRadioTopPicks: UnionRadioTopPicks;
+  SiteSettings: SiteSettings; // 13.056
+  UmiMail: UmiMail; // 13.058
+  UserBroadcastFollows: UserBroadcastFollows; // 13.059
+  UserEpisodeFollows: UserEpisodeFollows; // 13.059
+  AnonymousPosters: AnonymousPosters; // 13.059
+  LoginAttempts: LoginAttempts; // 13.059
+  SignupsByAddress: SignupsByAddress; // 13.059
+  DeletedContent: DeletedContent; // 13.056
 }

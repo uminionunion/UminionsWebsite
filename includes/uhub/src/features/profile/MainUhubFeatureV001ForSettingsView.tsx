@@ -8,6 +8,10 @@ import { Facebook, Youtube, Twitch, Instagram, Github, MessageSquare } from 'luc
 import { Switch } from '@/components/ui/switch';
 import { useAuth } from '@/hooks/useAuth';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { TakeoverSettingSwitch } from '../unionradio/radio-takeover';
+import { DeleteAccountBox, MyStuffPanel } from './MyStuffPanel'; // 13.059 (Salem DD)
+// 13.058 (Salem N): umiMail is the top half of Settings (loaded only when Settings opens).
+const UmiMailPanel = React.lazy(() => import('../umimail/UmiMailPanel'));
 
 const socialLinks = [
   { id: 'facebook', icon: <Facebook />, defaultLink: 'https://www.facebook.com/groups/1615679026489537' },
@@ -109,14 +113,16 @@ const MainUhubFeatureV001ForSettingsView = () => {
     if (response.ok) setIsUmiMatchEnrolled(false);
   };
 
-  const deleteMyAccount = async () => {
-    if (!window.confirm('Delete your uHub account? This archives your user record and logs you out.')) return;
-    const response = await fetch('/api/account/delete', { method: 'POST', credentials: 'include' });
-    if (response.ok) {
-      await logout();
-      window.location.reload();
-    }
-  };
+  // OUT OF DATE, COMMENTED OUT (README 13.059, Salem DD): asked only "OK?"; now DeleteAccountBox asks for the password. To be DELETED before the push.
+  // const deleteMyAccount = async () => {
+  //   if (!window.confirm('Delete your uHub account? This archives your user record and logs you out.')) return;
+  //   const response = await fetch('/api/account/delete', { method: 'POST', credentials: 'include' });
+  //   if (response.ok) {
+  //     await logout();
+  //     window.location.reload();
+  //   }
+  // };
+  const afterAccountDeleted = async () => { await logout().catch(() => undefined); window.location.reload(); };
 
   const handleAutoLaunchChange = (checked: boolean) => {
     setAutoLaunch(checked);
@@ -125,8 +131,12 @@ const MainUhubFeatureV001ForSettingsView = () => {
 
   return (
     <div className="space-y-8">
+      {user && <React.Suspense fallback={<div className="uhub-skeleton h-72 w-full rounded" role="status" aria-label="Loading umiMail" />}><UmiMailPanel /></React.Suspense>}
+      {user && <MyStuffPanel />}
       <div>
         <h4 className="font-bold text-lg mb-4">General Settings</h4>
+        {/* 13.056 (Salem A): your own switch for the UnionRadio takeover of the front page (on by default). */}
+        <div className="mb-4"><TakeoverSettingSwitch /></div>
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center space-x-2">
             <Switch id="auto-launch-toggle" checked={autoLaunch} onCheckedChange={handleAutoLaunchChange} />
@@ -233,7 +243,8 @@ const MainUhubFeatureV001ForSettingsView = () => {
 
       <div className="space-y-3">
         {isUmiMatchEnrolled && <Button variant="outline" onClick={removeUmiMatchAccount}>You are signed up for UmiMatch. Would you like to unSignUp/HaveYourAccountRemoved from UmiMatch?</Button>}
-        <Button variant="destructive" onClick={deleteMyAccount}>Delete My Account</Button>
+        {/* ~~<Button variant="destructive" onClick={deleteMyAccount}>Delete My Account</Button>~~ (out of date, 13.059) */}
+        {user && <DeleteAccountBox onDeleted={() => void afterAccountDeleted()} />}
       </div>
     </div>
   );

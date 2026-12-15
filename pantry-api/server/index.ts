@@ -16,6 +16,22 @@ import type { Express } from 'express';
 
 dotenv.config();
 
+// 13.059 (Quest 40): same guard as uhub-api. The data volume is marked production/preview on first start; a mismatch refuses to start.
+{
+  const wanted = String(process.env.UMINION_ENVIRONMENT || '').trim().toLowerCase();
+  const dataFolder = process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data');
+  const markFile = path.join(dataFolder, '.uminion-environment');
+  if (!wanted) console.warn('[ENVIRONMENT] UMINION_ENVIRONMENT is not set (production or preview). Set it in the Compose file (Quest 40).');
+  else if (!['production', 'preview'].includes(wanted)) { console.error(`[ENVIRONMENT] UMINION_ENVIRONMENT must be production or preview, not "${wanted}".`); process.exit(1); }
+  else {
+    fs.mkdirSync(dataFolder, { recursive: true });
+    const mark = fs.existsSync(markFile) ? fs.readFileSync(markFile, 'utf8').trim().toLowerCase() : '';
+    if (!mark) fs.writeFileSync(markFile, `${wanted}\n`);
+    else if (mark !== wanted) { console.error(`[ENVIRONMENT] ${wanted} code, but the data volume is marked "${mark}". Refusing to start.`); process.exit(1); }
+    console.log(`[ENVIRONMENT] ${wanted} (data volume mark matches)`);
+  }
+}
+
 const app = express();
 
 
@@ -60,15 +76,47 @@ const candidateImageUpload = multer({
   limits: { fileSize: 5 * 1024 * 1024 },
 });
 
-function requireUhubAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+// OUT OF DATE, COMMENTED OUT (README 13.059, Quest 37): pantry-api has no JWT_SECRET of its own in the Compose files, so this check used
+// a fallback secret. To be DELETED before the push.
+// function requireUhubAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+//   const token = req.cookies?.token;
+//   if (!token) return res.status(401).json({ message: 'Authentication required.' });
+//   try {
+//     (req as any).user = jwt.verify(token, process.env.JWT_SECRET || 'your-super-secret-key');
+//     next();
+//   } catch {
+//     return res.status(401).json({ message: 'Invalid or expired authentication.' });
+//   }
+// }
+
+// 13.059 (Quest 37): who is signed in is asked of uhub-api itself (inside Docker: http://uhub-api:4001/api/auth/me with the member's
+// login cookie), so pantry-api needs no copy of the secret. Adding a pantry or candidate needs an account; changing or deleting a
+// pantry needs an admin (high-high or high-high-high). Change UHUB_API_INTERNAL if uhub-api is somewhere else.
+const UHUB_API_INTERNAL = process.env.UHUB_API_INTERNAL || 'http://uhub-api:4001';
+async function signedInMember(req: express.Request) {
   const token = req.cookies?.token;
-  if (!token) return res.status(401).json({ message: 'Authentication required.' });
+  if (!token || typeof token !== 'string') return null;
   try {
-    (req as any).user = jwt.verify(token, process.env.JWT_SECRET || 'your-super-secret-key');
-    next();
-  } catch {
-    return res.status(401).json({ message: 'Invalid or expired authentication.' });
+    const answer = await fetch(`${UHUB_API_INTERNAL}/api/auth/me`, { headers: { cookie: `token=${encodeURIComponent(token)}` }, signal: AbortSignal.timeout(5000) });
+    if (!answer.ok) return null;
+    return await answer.json() as { id: number; username: string; is_high_high_high_admin?: number; is_high_high_admin?: number };
+  } catch (error) {
+    console.error('[PANTRY AUTH] uhub-api could not be asked who is signed in:', error);
+    return null;
   }
+}
+async function requireUhubAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const member = await signedInMember(req);
+  if (!member) return res.status(401).json({ message: 'Please log in first.' });
+  (req as any).user = { userId: member.id, username: member.username, member };
+  next();
+}
+async function requirePantryAdmin(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const member = await signedInMember(req);
+  if (!member) return res.status(401).json({ message: 'Please log in first.' });
+  if (!Number(member.is_high_high_high_admin) && !Number(member.is_high_high_admin)) return res.status(403).json({ message: 'Admins only.' });
+  (req as any).user = { userId: member.id, username: member.username, member };
+  next();
 }
 
 const stateMarkerAnchors: Record<string, { lat: number; lng: number; radius: number }> = {
@@ -209,7 +257,7 @@ router.get('/api/pantries/:id', async (req, res) => {
 });
 
 // Add new pantry
-router.post('/api/pantries', async (req, res) => {
+router.post('/api/pantries', requireUhubAuth, async (req, res) => { // 13.059 (Quest 37): members only
   try {
     const { name, address, country, state, notes, lat, lng, hours, type, repeating } = req.body;
     const pantry = await db
@@ -225,7 +273,7 @@ router.post('/api/pantries', async (req, res) => {
 });
 
 // Update pantry
-router.put('/api/pantries/:id', async (req, res) => {
+router.put('/api/pantries/:id', requirePantryAdmin, async (req, res) => { // 13.059 (Quest 37): admins only
   try {
     const { name, address, country, state, notes, lat, lng, hours, type, repeating } = req.body;
     await db
@@ -241,7 +289,7 @@ router.put('/api/pantries/:id', async (req, res) => {
 });
 
 // Delete pantry
-router.delete('/api/pantries/:id', async (req, res) => {
+router.delete('/api/pantries/:id', requirePantryAdmin, async (req, res) => { // 13.059 (Quest 37): admins only
   try {
     await db
       .updateTable('pantries')

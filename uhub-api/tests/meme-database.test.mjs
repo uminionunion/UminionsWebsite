@@ -70,6 +70,19 @@ async function loadMemeRouter(memeDb, fileSystem) {
     }
     // Quest 45 (13.017): small WebP copies are made in the background; the tests only need the helpers to exist.
     else if (specifier === './picture-assets.js') values = { pictureAssetUrl: url => url, queuePictureAsset() {}, removePictureAsset() {} };
+    // 13.058 (Salem N): umiMail notices to followers are not part of these tests (the real one opens database.sqlite).
+    else if (specifier === './umimail.js') values = { notifyFollowers: async () => 0 };
+    // 13.059: the vote rules are pure (real file); reports and soft deletes would open database.sqlite, so they are stand-ins here.
+    else if (specifier === './community-votes.js') {
+      const rules = new vm.SourceTextModule(ts.transpileModule(await readFile(path.join(api, 'server', 'community-votes.ts'), 'utf8'), {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      }).outputText, { context });
+      await rules.link(async () => { throw new Error('community-votes.ts should import nothing'); });
+      await rules.evaluate();
+      values = rules.namespace;
+    }
+    else if (specifier === './community.js') values = { autoReport: async () => undefined };
+    else if (specifier === './soft-delete.js') values = { keptByAdmin: async () => false, softDelete: async () => undefined };
     else if (specifier === './input-validation.js') values = {
       validateInput: value => typeof value !== 'string' || !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value),
     };
@@ -122,7 +135,9 @@ test('populated migration moves every record, IDs, sequences, schema, indexes an
     await module.memeDb.selectFrom(tables[0]).select('id').execute();
     const meme = new Database(memePath);
     try {
-      tables.forEach((table, index) => assert.deepEqual(meme.prepare(`SELECT * FROM ${table}`).all(), expected[index]));
+      // 13.059: MemeImplementation001Posts gained auto_reported (0 by default); the moved rows are otherwise identical.
+      const withoutNewColumns = rows => rows.map(({ auto_reported, ...rest }) => (auto_reported === 0 || auto_reported === undefined ? rest : { auto_reported, ...rest }));
+      tables.forEach((table, index) => assert.deepEqual(withoutNewColumns(meme.prepare(`SELECT * FROM ${table}`).all()), withoutNewColumns(expected[index])));
       assert.equal(main.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name GLOB 'MemeImplementation001*'").get().n, 0);
       assert.equal(main.prepare('SELECT username FROM users WHERE id = 7').get().username, 'original-user');
       assert.equal(main.prepare('SELECT value FROM unrelated').get().value, 'keep');

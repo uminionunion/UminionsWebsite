@@ -58,6 +58,7 @@ test('multipart media persists URLs, enforces limits, rolls back, serves ranges 
       fs: await import('node:fs'), os: { default: { tmpdir: () => directory } }, path: await import('node:path'),
       stream: await import('node:stream'), 'stream/promises': await import('node:stream/promises'),
       './input-validation.js': { validateInput: () => true },
+      './streamed-uploads.js': { uploadAlreadyRead: () => false, ALREADY_READ_MESSAGE: 'already read' }, // 13.054
     });
     assert.equal(upload.MAX_MEME_FILE_SIZE, 50 * 1024 ** 3);
     assert.equal(upload.MAX_MEME_FILES, 10);
@@ -71,6 +72,11 @@ test('multipart media persists URLs, enforces limits, rolls back, serves ranges 
       './meme-upload.js': upload,
       // Quest 45 (13.017): small WebP copies are made in the background; the tests only need the helpers to exist.
       './picture-assets.js': { pictureAssetUrl: url => url, queuePictureAsset() {}, removePictureAsset() {} },
+      './umimail.js': { notifyFollowers: async () => 0 }, // 13.058 (Salem N): umiMail notices are not part of this test
+      // 13.059 (Salem B.2.5): MemeBox uses the shared hide 5 / report 10 / delete 30 rules (the real, import-free rules file).
+      './community-votes.js': await moduleFrom(await readFile(path.join(serverSource, 'community-votes.ts'), 'utf8'), {}),
+      './community.js': { autoReport: async () => undefined },
+      './soft-delete.js': { keptByAdmin: async () => false, softDelete: async () => undefined },
       './media-sanitizer.js': {
         InvalidMediaError: class extends Error {},
         sanitizeUploadedMedia: async source => source,
@@ -276,7 +282,8 @@ test('all responsive mute buttons and playback surfaces use the correct independ
   const visit = node => {
     const previous = insidePlayer;
     if (ts.isVariableDeclaration(node) && node.name.getText(source) === 'UnionRadioPlayer') insidePlayer = true;
-    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(source) === 'SiteWideMuteButton') buttons++;
+    // 13.056 (Salem A): ~~3 SiteWideMuteButtons~~ (out of date): one RadioUnmuteButton on desktop (avatar corner), one on phones.
+    if (ts.isJsxSelfClosingElement(node) && ['SiteWideMuteButton', 'RadioUnmuteButton'].includes(node.tagName.getText(source))) buttons++;
     if (insidePlayer && ts.isJsxOpeningElement(node) && ['audio', 'video'].includes(node.tagName.getText(source))) {
       const attributes = node.attributes.properties.map(prop => prop.getText(source));
       assert.ok(attributes.includes('muted={muted}'));
@@ -288,8 +295,12 @@ test('all responsive mute buttons and playback surfaces use the correct independ
     insidePlayer = previous;
   };
   visit(source);
-  assert.equal(buttons, 3);
-  assert.equal(radioMedia, 6);
+  assert.equal(buttons, 2);
+  // 13.054: the old UnionRadioPlayer (6 <audio>/<video> elements) is commented out; the new UnionRadio has ONE
+  // <audio data-union-radio-player="engine"> in lib/radio-engine.ts, which obeys the site mute itself.
+  assert.equal(radioMedia, 0);
+  const engine = await readFile(path.join(root, 'includes', 'uhub', 'src', 'lib', 'radio-engine.ts'), 'utf8');
+  assert.match(engine, /data-union-radio-player/);
   const memes = await readFile(memeSource, 'utf8');
   assert.equal((memes.match(/data-meme-sound-owner=\{memeSoundOwner\}/g) || []).length, 3);
   assert.equal((memes.match(/aria-label=\{memeMuted \? "Unmute MemeBox" : "Mute MemeBox"\}/g) || []).length, 3);

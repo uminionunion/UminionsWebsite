@@ -16,7 +16,7 @@ import net from 'net';
 import path from 'path';
 import { EXPECTED_SCHEMA } from './schema-expected.js';
 import { containerReadings, sampleContainers } from './monitor-extras.js';
-import { logsDb } from './monitor-db.js';
+import { logsDb, logsPath } from './monitor-db.js';
 
 const dataDir = process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data');
 const isPreview = () => process.env.UMINION_SITE_COPY === 'preview';
@@ -168,6 +168,10 @@ export function addDbHealthRoutes(router: Router, admin: RequestHandler[]) {
       const containers = containerReadings() as any[];
       const wp = containers.find(c => c.name === 'wordpress');
       const pantry = containers.find(c => c.name === 'pantry-api');
+      const sqliteFileAt = (full: string) => {
+        const exists = fs.existsSync(full);
+        return { exists, bytes: exists ? fs.statSync(full).size : null, walBytes: fs.existsSync(`${full}-wal`) ? fs.statSync(`${full}-wal`).size : 0 };
+      };
       const sqliteFile = (file: string) => {
         const full = path.join(dataDir, file);
         const exists = fs.existsSync(full);
@@ -179,7 +183,8 @@ export function addDbHealthRoutes(router: Router, admin: RequestHandler[]) {
           name: file, kind: 'SQLite (a file)', container: 'uhub-api', where: `${path.join(dataDir, file)} (volume ${isPreview() ? 'preview_uhub_data' : 'uhub_data'})`,
           port: 'none (a file, opened directly by uhub-api)', viewer: viewer[file] || null, ...sqliteFile(file), check: withUptime(`Database: ${file}`),
         })),
-        { name: 'logs.sqlite', kind: 'SQLite (a file)', container: 'uhub-api', where: `${path.join(dataDir, 'logs.sqlite')} (the logs of these pages)`, port: 'none', viewer: null, ...sqliteFile('logs.sqlite'), check: null },
+        // 13.059: logs.sqlite has its own volume (LOGS_DIRECTORY); logsPath says where it really is.
+        { name: 'logs.sqlite', kind: 'SQLite (a file)', container: 'uhub-api', where: `${logsPath} (the logs of these pages; volume ${process.env.LOGS_DIRECTORY ? (isPreview() ? 'preview_uhub_logs' : 'uhub_logs') : (isPreview() ? 'preview_uhub_data' : 'uhub_data')})`, port: 'none', viewer: null, ...sqliteFileAt(logsPath), check: null },
         { name: 'pantry database.sqlite', kind: 'SQLite (a file)', container: 'pantry-api', where: `/app/data/database.sqlite (volume ${isPreview() ? 'preview_pantry_data' : 'pantry_data'})`,
           port: 'none (opened by pantry-api)', viewer: isPreview() ? null : '127.0.0.1:8091 (sqlite-web)', exists: pantry?.database ? true : null, bytes: pantry?.database?.bytes ?? null, walBytes: null,
           pantries: pantry?.database?.pantries ?? null, check: withUptime('Database: pantry (database.sqlite in pantry-api)') },

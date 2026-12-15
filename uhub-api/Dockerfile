@@ -16,7 +16,7 @@ RUN npm ci --omit=dev
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/scripts ./scripts
 COPY --from=builder /app/seed ./seed
-RUN mkdir -p /app/data
+RUN mkdir -p /app/data /app/logs
 VOLUME ["/app/data"]
 EXPOSE 4001
 CMD ["npm", "start"]

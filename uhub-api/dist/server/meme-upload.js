@@ -4,7 +4,13 @@ import { pipeline } from 'stream/promises';
 import os from 'os';
 import path from 'path';
 import { validateInput } from './input-validation.js';
-export const MAX_MEME_FILE_SIZE = 50 * 1024 * 1024 * 1024;
+import { ALREADY_READ_MESSAGE, uploadAlreadyRead } from './streamed-uploads.js';
+// ~~export const MAX_MEME_FILE_SIZE = 50 * 1024 * 1024 * 1024;~~ (out of date, 13.059: kept only for user 3, below)
+export const MAX_MEME_FILE_SIZE = 50 * 1024 * 1024 * 1024; // user 3 (no limits, Salem 13.045)
+// 13.059 (Quest 74, Salem EE): members' videos up to 2 GB each, pictures up to 15 MB each (any upload made with createMediaUpload).
+export const MAX_MEMBER_VIDEO_SIZE = 2 * 1024 * 1024 * 1024;
+export const PICTURE_UPLOAD_MAX = 15 * 1024 * 1024;
+const PICTURE_ENDINGS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp']);
 export const MAX_MEME_FILES = 10;
 // README 13.045: .mov (iPhone videos) is accepted and rewrapped as .mp4 by media-sanitizer.ts (no re-encoding).
 export const MEME_EXTENSIONS = new Set(['.mp4', '.mov', '.gif', '.jpg', '.jpeg', '.png']);
@@ -24,6 +30,12 @@ export async function storeMemeUpload(file, destination) {
 }
 export function createMediaUpload(options) {
     return async (req, res, next) => {
+        // README 13.054: if the site-wide upload reader got here first, say so at once instead of waiting forever.
+        if (uploadAlreadyRead(req)) {
+            console.error(`[UPLOADS] ${req.method} ${req.path}: ${ALREADY_READ_MESSAGE}`);
+            res.status(500).json({ error: 'The upload could not be read (server setup). The admin has been told.' });
+            return;
+        }
         if (!req.is('multipart/form-data')) {
             res.status(400).json({ error: 'Send meme media using multipart/form-data' });
             return;
@@ -114,7 +126,12 @@ export function createMediaUpload(options) {
                 files.push(file);
                 const output = createWriteStream(file.tempFilePath, { flags: 'wx', mode: 0o600 });
                 streams.add(output);
-                stream.on('data', chunk => { file.size += chunk.length; });
+                const pictureLimit = PICTURE_ENDINGS.has(path.extname(info.filename).toLowerCase()) ? (options.pictureMaxSize ?? PICTURE_UPLOAD_MAX) : Infinity;
+                stream.on('data', chunk => {
+                    file.size += chunk.length;
+                    if (file.size > pictureLimit && !stopped)
+                        fail(413, 'Pictures can be up to 15 MB each.'); // 13.059 (Salem EE)
+                });
                 stream.once('limit', () => fail(413, `Each media entry must be ${options.maxSize} bytes or smaller`));
                 writes.push(pipeline(stream, output).catch(error => {
                     if (stopped)
@@ -151,7 +168,7 @@ export function createMediaUpload(options) {
     };
 }
 const parseLimitedMemeUpload = createMediaUpload({
-    maxSize: MAX_MEME_FILE_SIZE,
+    maxSize: MAX_MEMBER_VIDEO_SIZE, // 13.059 (Quest 74): was MAX_MEME_FILE_SIZE (50 GB)
     maxFiles: MAX_MEME_FILES,
     extensions: MEME_EXTENSIONS,
     fields: ['title', 'description'],

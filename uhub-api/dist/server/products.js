@@ -3,6 +3,9 @@ import { db } from './db.js';
 import { authenticate } from './auth-middleware.js';
 import path from 'path';
 import { promises as fs } from 'fs';
+import { randomUUID } from 'crypto';
+import { storeUploadedPicture } from './safe-picture.js'; // 13.059 (Quest 34)
+import { notifyFollowers } from './umimail.js'; // 13.058 (Salem N): umiMail notices to followers
 const router = Router();
 const dataDirectory = process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data');
 // Ensure upload directory exists
@@ -56,9 +59,19 @@ router.post('/', authenticate, async (req, res) => {
             await ensureUploadDir();
             const uploadedFile = req.files.image;
             const uploadDir = path.join(dataDirectory, 'uploads');
-            const filename = `${Date.now()}-${uploadedFile.name}`;
-            const filepath = path.join(uploadDir, filename);
-            await uploadedFile.mv(filepath);
+            // OUT OF DATE, COMMENTED OUT (README 13.059, Quest 34): the visitor's own file name was kept and the file was never checked.
+            // To be DELETED before the push.
+            //       const filename = `${Date.now()}-${uploadedFile.name}`;
+            //       const filepath = path.join(uploadDir, filename);
+            //
+            //       await uploadedFile.mv(filepath);
+            //       imageUrl = `/api/uploads/${filename}`;
+            const stored = await storeUploadedPicture(uploadedFile, uploadDir, `${Date.now()}-${randomUUID().slice(0, 8)}`);
+            if ('error' in stored) {
+                res.status(400).json({ message: stored.error, error: stored.error });
+                return;
+            }
+            const filename = stored.fileName;
             imageUrl = `/api/uploads/${filename}`;
             console.log('[PRODUCTS] Image uploaded:', imageUrl);
         }
@@ -113,6 +126,7 @@ router.post('/', authenticate, async (req, res) => {
             .returning('id')
             .executeTakeFirstOrThrow();
         console.log(`[PRODUCTS] Product created: ID=${product.id}, type=${storeType}, store_id=${finalStoreId}, user_store_id=${user_store_id || 'none'}, sku=${sku_id || 'none'}`);
+        void notifyFollowers(Number(req.user.userId), 'store item', String(name).slice(0, 80), null); // 13.058
         res.status(201).json({
             message: 'Product created successfully',
             productId: product.id,
@@ -175,10 +189,18 @@ router.patch('/:productId', authenticate, async (req, res) => {
             await ensureUploadDir();
             const uploadedFile = req.files.image;
             const uploadDir = path.join(dataDirectory, 'uploads');
-            const filename = `${Date.now()}-${uploadedFile.name}`;
-            const filepath = path.join(uploadDir, filename);
-            await uploadedFile.mv(filepath);
-            updateData.image_url = `/api/uploads/${filename}`;
+            // OUT OF DATE, COMMENTED OUT (README 13.059, Quest 34). To be DELETED before the push.
+            //       const filename = `${Date.now()}-${uploadedFile.name}`;
+            //       const filepath = path.join(uploadDir, filename);
+            //
+            //       await uploadedFile.mv(filepath);
+            //       updateData.image_url = `/api/uploads/${filename}`;
+            const stored = await storeUploadedPicture(uploadedFile, uploadDir, `${Date.now()}-${randomUUID().slice(0, 8)}`);
+            if ('error' in stored) {
+                res.status(400).json({ message: stored.error, error: stored.error });
+                return;
+            }
+            updateData.image_url = `/api/uploads/${stored.fileName}`;
         }
         // Update the product
         await db
@@ -1184,11 +1206,19 @@ router.post('/user/:userId/stores', authenticate, async (req, res) => {
             const uploadedFile = req.files.badgeImage;
             const uploadsDir = path.join(dataDirectory, 'uploads', 'store-images');
             await fs.mkdir(uploadsDir, { recursive: true });
-            const ext = uploadedFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-            const filename = `badge-${parsedUserId}-${Date.now()}.${ext}`;
-            const filepath = path.join(uploadsDir, filename);
-            await uploadedFile.mv(filepath);
-            badgeUrl = `/data/uploads/store-images/${filename}`;
+            // OUT OF DATE, COMMENTED OUT (README 13.059, Quest 34): the file was saved without checking it is a picture. To be DELETED before the push.
+            //       const ext = uploadedFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+            //       const filename = `badge-${parsedUserId}-${Date.now()}.${ext}`;
+            //       const filepath = path.join(uploadsDir, filename);
+            //
+            //       await uploadedFile.mv(filepath);
+            //       badgeUrl = `/data/uploads/store-images/${filename}`;
+            const stored = await storeUploadedPicture(uploadedFile, uploadsDir, `badge-${parsedUserId}-${Date.now()}`);
+            if ('error' in stored) {
+                res.status(400).json({ message: stored.error, error: stored.error });
+                return;
+            }
+            badgeUrl = `/data/uploads/store-images/${stored.fileName}`;
             console.log('[PRODUCTS] Badge image uploaded:', badgeUrl);
         }
         // Handle banner image upload
@@ -1198,11 +1228,19 @@ router.post('/user/:userId/stores', authenticate, async (req, res) => {
             const uploadedFile = req.files.bannerImage;
             const uploadsDir = path.join(dataDirectory, 'uploads', 'store-images');
             await fs.mkdir(uploadsDir, { recursive: true });
-            const ext = uploadedFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-            const filename = `banner-${parsedUserId}-${Date.now()}.${ext}`;
-            const filepath = path.join(uploadsDir, filename);
-            await uploadedFile.mv(filepath);
-            bannerUrl = `/data/uploads/store-images/${filename}`;
+            // OUT OF DATE, COMMENTED OUT (README 13.059, Quest 34): the file was saved without checking it is a picture. To be DELETED before the push.
+            //       const ext = uploadedFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+            //       const filename = `banner-${parsedUserId}-${Date.now()}.${ext}`;
+            //       const filepath = path.join(uploadsDir, filename);
+            //
+            //       await uploadedFile.mv(filepath);
+            //       bannerUrl = `/data/uploads/store-images/${filename}`;
+            const stored = await storeUploadedPicture(uploadedFile, uploadsDir, `banner-${parsedUserId}-${Date.now()}`);
+            if ('error' in stored) {
+                res.status(400).json({ message: stored.error, error: stored.error });
+                return;
+            }
+            bannerUrl = `/data/uploads/store-images/${stored.fileName}`;
             console.log('[PRODUCTS] Banner image uploaded:', bannerUrl);
         }
         // NEW: Check uStore limit for NEW users (is_new_user = 1)
@@ -1415,12 +1453,20 @@ router.put('/user-stores/:userStoreId/:imageType', authenticate, async (req, res
         const uploadsDir = path.join(dataDirectory, 'uploads', 'store-images');
         await fs.mkdir(uploadsDir, { recursive: true });
         // Generate filename
-        const ext = uploadedFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-        const fileName = `${userStoreId}-${imageType}-${Date.now()}.${ext}`;
-        const filePath = path.join(uploadsDir, fileName);
-        // Save file
-        await uploadedFile.mv(filePath);
-        const imageUrl = `/data/uploads/store-images/${fileName}`;
+        // OUT OF DATE, COMMENTED OUT (README 13.059, Quest 34). To be DELETED before the push.
+        //     const ext = uploadedFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+        //     const fileName = `${userStoreId}-${imageType}-${Date.now()}.${ext}`;
+        //     const filePath = path.join(uploadsDir, fileName);
+        //
+        //     // Save file
+        //     await uploadedFile.mv(filePath);
+        //     const imageUrl = `/data/uploads/store-images/${fileName}`;
+        const stored = await storeUploadedPicture(uploadedFile, uploadsDir, `${userStoreId}-${imageType}-${Date.now()}`);
+        if ('error' in stored) {
+            res.status(400).json({ message: stored.error, error: stored.error });
+            return;
+        }
+        const imageUrl = `/data/uploads/store-images/${stored.fileName}`;
         console.log(`[PRODUCTS] âœ… Store ${imageType} uploaded: ${imageUrl}`);
         // Update database
         const updateData = {};

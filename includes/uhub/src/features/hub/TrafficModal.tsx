@@ -12,7 +12,9 @@ import { Button } from '../../components/ui/button';
 const HealthPage = React.lazy(() => import('./HealthPages'));
 // Same order as HEALTH_PAGES in HealthPages.tsx (written here too so the titles show before that file loads).
 const PAGE_TITLES = ['Traffic', 'Endpoints + uptime', 'Errors + logs', 'Speed', 'Clicks + time on page', 'Databases', 'Servers', 'Connections', 'Growth + capacity', 'Members + sign-ups', 'Store + email',
-  'UmiMatch', 'MemeBox', 'Databases + ports']; // 13.046: + pages 12–14
+  'UmiMatch', 'MemeBox', 'Databases + ports', // 13.046: + pages 12–14
+  'UnionRadio', // 13.054: + page 15
+  'unionTV + diagnostics']; // 13.059: + page 16
 
 type Period = { label: string; days: number; hits: number; mobile: number; logged: number; visitors: number };
 type Day = { day: string; hits: number; visitors: number };

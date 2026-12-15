@@ -43,6 +43,7 @@ function harness(sourceText, name) {
   const render = vm.runInNewContext(result.outputText, {
     React, useState, Button: 'button', QueuedImage: 'image', ChevronLeft: 'icon', ChevronRight: 'icon',
     ZoomIn: 'icon', ZoomOut: 'icon', Dialog: 'dialog', DialogContent: 'content', DialogTitle: 'title',
+    useRadioVideoShowing: () => false, RadioVideoStage: 'video-stage', useMutedVideoTakeover: () => {}, // 13.059: the Go-Live! takeover (off here)
     console, alert: message => assert.fail(message),
   });
   return props => {

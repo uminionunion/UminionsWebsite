@@ -133,11 +133,15 @@ export const EXPECTED_SCHEMA = {
         ],
         "messages": [
             "anonymous_username",
+            "auto_reported",
             "content",
+            "downvotes",
             "id",
             "is_anonymous",
+            "reply_to_id",
             "room",
             "timestamp",
+            "upvotes",
             "user_id"
         ],
         "reports": [
@@ -187,12 +191,29 @@ export const EXPECTED_SCHEMA = {
             "password",
             "title"
         ],
+        "user_chatroom_bans": [
+            "banned_by",
+            "created_at",
+            "id",
+            "room_id",
+            "user_id"
+        ],
+        "ChatMessageVotes": [
+            "created_at",
+            "id",
+            "message_id",
+            "user_id",
+            "vote_type"
+        ],
         "users": [
+            "account_deleted_at",
             "cover_photo_url",
             "email",
             "id",
             "is_banned_from_chatrooms",
+            "is_banned_from_chats",
             "is_banned_from_umimatch",
+            "is_banned_from_worldfeed",
             "is_blocked",
             "is_high_admin",
             "is_high_high_admin",
@@ -205,7 +226,9 @@ export const EXPECTED_SCHEMA = {
             "password",
             "phone_number",
             "profile_image_url",
+            "radio_favorites_public",
             "signed_up_at",
+            "unionradio_takeover",
             "username"
         ],
         "user_stores": [
@@ -219,6 +242,7 @@ export const EXPECTED_SCHEMA = {
             "user_id"
         ],
         "SocialMediaPosts": [
+            "auto_reported",
             "content",
             "created_at",
             "downvotes",
@@ -261,26 +285,45 @@ export const EXPECTED_SCHEMA = {
             "vote_type"
         ],
         "UserBroadcasts": [
+            "banner_url",
+            "cover_image_url",
             "created_at",
+            "description",
             "id",
+            "is_anonymous",
+            "legacy",
+            "logo_url",
+            "medium",
             "name",
+            "title_edits",
             "user_id"
         ],
         "UserBroadcastEpisodes": [
+            "anon_poster_id",
+            "auto_reported",
             "broadcast_id",
             "cover_image_url",
             "created_at",
             "description",
+            "description_edited_at",
             "downvotes",
+            "duration_seconds",
             "id",
+            "is_adult",
+            "is_anonymous",
             "is_edited",
+            "kind",
             "last_played_at",
+            "legacy",
             "media_type",
             "media_url",
             "name",
             "play_count",
+            "processing",
+            "processing_source",
             "scheduled_at",
             "tags",
+            "title_edits",
             "upvotes",
             "user_id",
             "website"
@@ -531,10 +574,107 @@ export const EXPECTED_SCHEMA = {
             "episode_id",
             "id",
             "user_id"
+        ],
+        "UserBroadcastFavorites": [
+            "broadcast_id",
+            "created_at",
+            "id",
+            "user_id"
+        ],
+        "UserBroadcasterFollows": [
+            "broadcaster_id",
+            "created_at",
+            "follower_id",
+            "id"
+        ],
+        "UnionRadioReminders": [
+            "created_at",
+            "episode_id",
+            "id",
+            "user_id"
+        ],
+        "UnionRadioTopPicks": [
+            "broadcast_id",
+            "created_at",
+            "episode_id",
+            "id",
+            "slot",
+            "user_id"
+        ],
+        "SiteSettings": [
+            "key",
+            "updated_at",
+            "updated_by",
+            "value"
+        ],
+        "UmiMail": [
+            "body",
+            "created_at",
+            "expires_at",
+            "folder",
+            "from_user_id",
+            "id",
+            "kind",
+            "link",
+            "owner_id",
+            "read_at",
+            "saved_at",
+            "subject",
+            "to_user_id"
+        ],
+        "UserBroadcastFollows": [
+            "broadcast_id",
+            "created_at",
+            "id",
+            "user_id"
+        ],
+        "UserEpisodeFollows": [
+            "created_at",
+            "episode_id",
+            "id",
+            "user_id"
+        ],
+        "AnonymousPosters": [
+            "address_hash",
+            "created_at",
+            "id",
+            "is_banned",
+            "last_post_at",
+            "post_count",
+            "visitor_key"
+        ],
+        "LoginAttempts": [
+            "failures",
+            "first_failure_at",
+            "id",
+            "key",
+            "locked_until",
+            "updated_at"
+        ],
+        "SignupsByAddress": [
+            "address_hash",
+            "created_at",
+            "id",
+            "user_id"
+        ],
+        "DeletedContent": [
+            "deleted_at",
+            "deleted_by",
+            "id",
+            "is_deleted",
+            "item_id",
+            "kind",
+            "owner_id",
+            "reason",
+            "restore_note",
+            "restored_at",
+            "saved_rows",
+            "title"
         ]
     },
     "memebox.sqlite": {
         "MemeImplementation001Posts": [
+            "auto_reported",
             "created_at",
             "description",
             "downvotes",

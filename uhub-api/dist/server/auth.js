@@ -3,8 +3,72 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { db } from './db.js';
+import { sql } from 'kysely';
 const router = Router();
 import { JWT_SECRET } from './auth-middleware.js'; // Quest 24: one place reads the secret
+import { clientAddress, hashAddress } from './client-address.js';
+// ---------------------------------------------------------------------------------------------------------------------------
+// 13.059 (Salem FF, Quest 29): "locked out after 5 attempts for 3 hours" and "the same IP can only create a new account
+// 10x a month, 20 max". Wrong passwords are counted twice: per username (someone guessing one account) and per address
+// (someone trying many accounts). Either one reaching 5 within 3 hours locks it for 3 hours. A right password clears the
+// username's count. Rows live in LoginAttempts / SignupsByAddress (database.sqlite); the address is stored only as a hash.
+// Undo: comment out the checkLock / noteFailure / signupLimit calls below.
+// ---------------------------------------------------------------------------------------------------------------------------
+const LOCK_AFTER_FAILURES = 5;
+const LOCK_MS = 3 * 60 * 60 * 1000;
+const SIGNUPS_PER_30_DAYS = 10;
+const SIGNUPS_EVER = 20;
+const LOCKED_TEXT = 'Too many wrong passwords. This log-in is locked for 3 hours; please try again later.';
+const lockKeys = (req, username) => {
+    const name = String(username).trim().toLowerCase();
+    const keys = [`user:${name.startsWith('u') ? name : 'u' + name}`];
+    const address = hashAddress(clientAddress(req));
+    if (address)
+        keys.push(`addr:${address}`);
+    return keys;
+};
+async function lockedUntil(keys) {
+    const now = new Date().toISOString();
+    const row = await db.selectFrom('LoginAttempts').select('locked_until').where('key', 'in', keys)
+        .where('locked_until', '>', now).orderBy('locked_until', 'desc').executeTakeFirst();
+    return row?.locked_until ?? null;
+}
+async function noteFailure(keys) {
+    const now = Date.now();
+    for (const key of keys) {
+        const row = await db.selectFrom('LoginAttempts').selectAll().where('key', '=', key).executeTakeFirst();
+        const fresh = !row || !row.first_failure_at || now - Date.parse(row.first_failure_at) > LOCK_MS;
+        const failures = fresh ? 1 : Number(row.failures) + 1;
+        const values = {
+            failures,
+            first_failure_at: fresh ? new Date(now).toISOString() : row.first_failure_at,
+            locked_until: failures >= LOCK_AFTER_FAILURES ? new Date(now + LOCK_MS).toISOString() : (fresh ? null : row.locked_until),
+            updated_at: new Date(now).toISOString(),
+        };
+        if (row)
+            await db.updateTable('LoginAttempts').set(values).where('id', '=', row.id).execute();
+        else
+            await db.insertInto('LoginAttempts').values({ key, ...values }).execute();
+        if (failures >= LOCK_AFTER_FAILURES)
+            console.warn(`[LOGIN] Locked for 3 hours after ${failures} wrong passwords (${key.split(':')[0]})`);
+    }
+    // Old rows are not needed once their 3 hours are over.
+    await db.deleteFrom('LoginAttempts').where('updated_at', '<', new Date(now - 2 * LOCK_MS).toISOString()).execute().catch(() => undefined);
+}
+async function signupLimit(req) {
+    const address = hashAddress(clientAddress(req));
+    if (!address)
+        return null; // no real address seen (the preview on your own computer): nothing to count
+    const month = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const counts = await db.selectFrom('SignupsByAddress')
+        .select([db.fn.countAll().as('ever'), db.fn.sum(db.case().when('created_at', '>=', month).then(1).else(0).end()).as('month')])
+        .where('address_hash', '=', address).executeTakeFirst();
+    if (Number(counts?.ever || 0) >= SIGNUPS_EVER)
+        return 'This connection has already made the most accounts allowed (20).';
+    if (Number(counts?.month || 0) >= SIGNUPS_PER_30_DAYS)
+        return 'This connection has made 10 accounts in the last 30 days. Please try again later.';
+    return null;
+}
 /**
  * POST /api/auth/signup
  * Create a new user account
@@ -28,6 +92,16 @@ router.post('/signup', async (req, res) => {
     }
     try {
         const prefixedUsername = 'u' + username;
+        if (String(username).length > 60) {
+            res.status(400).json({ error: 'Usernames can be up to 60 characters.' });
+            return;
+        }
+        const limited = await signupLimit(req);
+        if (limited) {
+            console.warn('[SIGNUP] Refused: too many accounts from one connection');
+            res.status(429).json({ error: limited });
+            return;
+        }
         console.log(`[SIGNUP] User attempting to sign up with: "${username}"`);
         console.log(`[SIGNUP] Will be stored as: "${prefixedUsername}"`);
         // Check if either the unprefixed OR prefixed username already exists
@@ -39,7 +113,11 @@ router.post('/signup', async (req, res) => {
             eb('username', '=', prefixedUsername)
         ]))
             .executeTakeFirst();
-        if (existingUser) {
+        // 13.059 (Salem DD): a deleted account keeps its username in the users table, so this check also stops it ever being re-created.
+        // Case is ignored too ("uSalem" and "usalem" count as the same name).
+        const caseTwin = existingUser ? null : await db.selectFrom('users').select('id')
+            .where(sql `lower(username) IN (lower(${username}), lower(${prefixedUsername}))`).executeTakeFirst();
+        if (existingUser || caseTwin) {
             console.log(`[SIGNUP] COLLISION: Username already taken (checked both "${username}" and "${prefixedUsername}")`);
             res.status(400).json({ error: 'Username already taken' });
             return;
@@ -75,6 +153,9 @@ router.post('/signup', async (req, res) => {
         // database without the column (init-data.cjs adds it) can never stop a sign-up.
         await db.updateTable('users').set({ signed_up_at: new Date().toISOString() }).where('id', '=', newUser.id).execute()
             .catch(() => undefined);
+        const signupAddress = hashAddress(clientAddress(req)); // 13.059: counted for the 10-a-month / 20-ever limit
+        if (signupAddress)
+            await db.insertInto('SignupsByAddress').values({ address_hash: signupAddress, user_id: newUser.id }).execute().catch(() => undefined);
         console.log(`[SIGNUP] Roles - HighHighHigh: ${isHighHighHighAdmin}, HighHigh: ${isHighHighAdmin}`);
         // Auto-assign default friends (IDs: 2, 9, 10)
         const defaultFriendIds = [2, 9, 10];
@@ -148,6 +229,12 @@ router.post('/login', async (req, res) => {
     }
     try {
         console.log(`[LOGIN] User attempting to log in with: "${username}"`);
+        const keys = lockKeys(req, username);
+        if (await lockedUntil(keys)) {
+            console.warn('[LOGIN] Refused: locked after too many wrong passwords');
+            res.status(429).json({ error: LOCKED_TEXT, locked: true });
+            return;
+        }
         // Step 1: Search for exact username as typed
         let user = await db
             .selectFrom('users')
@@ -165,8 +252,10 @@ router.post('/login', async (req, res) => {
                 .executeTakeFirst();
             console.log(`[LOGIN] Step 2 - Search with 'u' prefix "${prefixedUsername}": ${user ? 'FOUND' : 'NOT FOUND'}`);
         }
-        if (!user) {
+        if (!user || user.account_deleted_at) {
+            // 13.059 (Salem DD): a deleted account can't log in; it answers like a wrong password.
             console.log(`[LOGIN] FAILED: User not found`);
+            await noteFailure(keys);
             res.status(401).json({ error: 'Invalid username or password' });
             return;
         }
@@ -180,9 +269,11 @@ router.post('/login', async (req, res) => {
         const isPasswordValid = await bcrypt.compare(password, user.password);
         if (!isPasswordValid) {
             console.log(`[LOGIN] FAILED: Invalid password for user "${user.username}"`);
+            await noteFailure(keys);
             res.status(401).json({ error: 'Invalid username or password' });
             return;
         }
+        await db.deleteFrom('LoginAttempts').where('key', '=', keys[0]).execute().catch(() => undefined);
         // 13.047 (Salem): a PermaBanned account can't log in (users.is_permabanned = 1; set it back to 0 to undo). Checked after the
         // password, so the notice never tells a stranger whether an account is banned. User 1 is never treated as banned.
         if (Number(user.is_permabanned) === 1 && user.id !== 1) {

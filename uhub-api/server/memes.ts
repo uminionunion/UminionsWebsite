@@ -9,6 +9,10 @@ import { parseMemeUpload, storeMemeUpload, memeFileLimit, MAX_MEME_FILE_SIZE, ME
 import { InvalidMediaError, sanitizeUploadedMedia } from './media-sanitizer.js';
 import { validateInput } from './input-validation.js';
 import { pictureAssetUrl, queuePictureAsset, removePictureAsset } from './picture-assets.js';
+import { notifyFollowers } from './umimail.js'; // 13.058 (Salem N): umiMail notices to followers
+import { voteLevel } from './community-votes.js';
+import { autoReport } from './community.js';
+import { keptByAdmin, softDelete } from './soft-delete.js';
 
 const router = Router();
 const validText = (value: unknown) =>
@@ -368,6 +372,7 @@ router.post('/api/memes/posts', requireAuth, parseMemeUpload, async (req: Reques
 
     const postId = await insertPost(userId, typeof title === 'string' ? title.trim() : '', description || null, imagesToAdd);
     console.log('[MEME API] ✅ Post created with ID', postId, 'with', imagesToAdd.length, 'images');
+    void notifyFollowers(userId, 'MemeBox post', '', null); // 13.058
     res.status(201).json({ id: postId, images: imagesToAdd, message: 'Post created' });
   } catch (error) {
     await Promise.all(savedPaths.map(filename => fs.rm(filename, { force: true })
@@ -570,17 +575,28 @@ router.post('/api/memes/posts/:id/downvote', requireAuth, async (req: Request, r
         .execute();
     }
 
-    // Check if post should be auto-deleted (10+ downvotes)
+    // ~~Check if post should be auto-deleted (10+ downvotes)~~ (out of date, README 13.059, Salem B.2.5): MemeBox now follows the same
+    // rule as UnionRadio/World Feed/chat (community-votes.ts): total 👎 − 👍 ≥ 5 hidden (one click shows it), ≥ 10 an automatic report
+    // to the admins (once), ≥ 30 moved into DeletedContent (kept in the database; an admin can bring it back; never again after that).
     const post = await db
       .selectFrom('MemeImplementation001Posts')
-      .select(['id', 'downvotes'])
+      .select(['id', 'upvotes', 'downvotes', 'user_id', 'title', 'auto_reported'])
       .where('id', '=', postId)
       .executeTakeFirst();
 
-    if (post && post.downvotes >= 10) {
-      console.log('[MEME API] ⚠️ Auto-deleting post', postId, 'due to 10+ downvotes');
-      await deleteMemePost(postId);
-      return res.json({ message: 'Downvoted. Post auto-deleted due to too many downvotes' });
+    if (post) {
+      const level = voteLevel(post.upvotes, post.downvotes);
+      if (level === 'deleted' && !(await keptByAdmin('meme', postId))) {
+        console.log('[MEME API] post', postId, 'moved to DeletedContent (total 30 or more 👎)');
+        await softDelete('meme', postId, { reason: `members: ${post.downvotes} 👎, ${post.upvotes} 👍 (total 30 or more)`, title: post.title, ownerId: post.user_id });
+        return res.json({ message: 'Downvoted. The post was removed by members (total 30 or more).', level, deleted: true });
+      }
+      if (level === 'reported' && !Number(post.auto_reported)) {
+        await db.updateTable('MemeImplementation001Posts').set({ auto_reported: 1 }).where('id', '=', postId).execute();
+        await autoReport('meme', post.user_id ?? null, { postId, content: post.title }, Number(post.upvotes) || 0, Number(post.downvotes) || 0);
+      }
+      console.log('[MEME API] ✅ Downvote processed');
+      return res.json({ message: 'Downvote recorded', level, upvotes: post.upvotes, downvotes: post.downvotes });
     }
 
     console.log('[MEME API] ✅ Downvote processed');

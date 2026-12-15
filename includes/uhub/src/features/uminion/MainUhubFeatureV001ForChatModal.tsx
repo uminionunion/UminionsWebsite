@@ -22,8 +22,10 @@ import { ChevronLeft, ChevronRight, User as UserIcon, Palette, Type, Loader2 } f
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 // Import user profile modal component
 import MainUhubFeatureV001ForUserProfileModal from '../profile/MainUhubFeatureV001ForUserProfileModal';
-import PersonActions from '../friends/PersonActions';
+import PersonActions, { menuGhost } from '../friends/PersonActions';
 import { BLOCKS_CHANGED_EVENT } from '../friends/friends-api';
+import GreenThumbs, { HiddenByVotes, isHiddenByVotes } from '../../components/GreenThumbs';
+import { Reply, X as CloseIcon, Ban, DoorOpen, Plus as PlusIcon } from 'lucide-react';
 
 // Define the interface for component props passed from parent
 interface MainUhubFeatureV001ForChatModalProps {
@@ -45,7 +47,15 @@ interface Message {
   username: string;
   is_anonymous: boolean;
   timestamp: string;
+  // 13.055 (Salem, question K): green thumbs, the viewer's own vote, and what it replies to
+  upvotes?: number;
+  downvotes?: number;
+  myVote?: number;
+  replyTo?: { id: number; username: string; content: string } | null;
 }
+
+/** 13.055: a member-made room (uHome-Hub chat #10 → "+ User Created Chatrooms"). */
+interface UserRoom { id: number; title: string; creator: string; isMine: boolean; bannedMe: boolean; online: number }
 
 interface User {
   username: string;
@@ -133,7 +143,45 @@ const [chatNotice, setChatNotice] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
 
  const correctPassword = 'uminion';
- const roomName = `${pageName}-chatroom-${activeTab + 1}`;
+ // 13.055: in chat #10 the 4th tab is "+ User Created Chatrooms": the list of member-made rooms, or the one you went into.
+ const isUserRoomsTab = modalNumber === 10 && activeTab === 3;
+ const [userRooms, setUserRooms] = useState<UserRoom[] | null>(null);
+ const [activeUserRoom, setActiveUserRoom] = useState<UserRoom | null>(null);
+ const [newRoomTitle, setNewRoomTitle] = useState('');
+ const [roomNotice, setRoomNotice] = useState('');
+ const [roomBans, setRoomBans] = useState<{ userId: number; username: string | null }[] | null>(null);
+ const [replyTo, setReplyTo] = useState<Message | null>(null);
+ const [shownHidden, setShownHidden] = useState<Set<number>>(new Set());
+ const roomName = isUserRoomsTab ? (activeUserRoom ? `userroom-${activeUserRoom.id}` : '') : `${pageName}-chatroom-${activeTab + 1}`;
+ const loadUserRooms = () => fetch('/api/chatrooms', { credentials: 'include' }).then(r => (r.ok ? r.json() : { rooms: [] }))
+   .then((data: { rooms: UserRoom[] }) => setUserRooms(data.rooms)).catch(() => setUserRooms([]));
+ useEffect(() => { if (isOpen && isUserRoomsTab && !activeUserRoom) void loadUserRooms(); }, [isOpen, isUserRoomsTab, activeUserRoom]);
+ const makeRoom = async () => {
+   setRoomNotice('');
+   const response = await fetch('/api/chatrooms', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: newRoomTitle }) });
+   const data = await response.json().catch(() => ({}));
+   if (!response.ok) { setRoomNotice(data.error || 'The room could not be made.'); return; }
+   setNewRoomTitle('');
+   setActiveUserRoom({ id: data.id, title: data.title, creator: user?.username || '', isMine: true, bannedMe: false, online: 0 });
+ };
+ const banFromRoom = async (msg: Message) => {
+   if (!activeUserRoom || !confirm(`Ban ${msg.username} from "${activeUserRoom.title}"? They will be taken out and can't come back in.`)) return;
+   const response = await fetch(`/api/chatrooms/${activeUserRoom.id}/ban`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messageId: msg.id }) });
+   const data = await response.json().catch(() => ({}));
+   setChatNotice(data.message || data.error || (response.ok ? 'Banned.' : 'That did not work.'));
+   if (roomBans) void loadRoomBans();
+ };
+ const loadRoomBans = () => activeUserRoom && fetch(`/api/chatrooms/${activeUserRoom.id}/bans`, { credentials: 'include' }).then(r => (r.ok ? r.json() : { bans: [] }))
+   .then((data: { bans: { userId: number; username: string | null }[] }) => setRoomBans(data.bans)).catch(() => setRoomBans([]));
+ const unbanFromRoom = async (userId: number) => {
+   if (!activeUserRoom) return;
+   await fetch(`/api/chatrooms/${activeUserRoom.id}/unban`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId }) });
+   void loadRoomBans();
+ };
+ const voteMessage = (msg: Message, vote: 1 | -1) => {
+   if (!user) { setChatNotice('Log in to like or dislike messages.'); return; }
+   socketRef.current?.emit('voteMessage', { messageId: msg.id, vote });
+ };
 
  const restrictedTabs = [1, 3, 4, 5, 6];
 
@@ -171,7 +219,25 @@ const [chatNotice, setChatNotice] = useState('');
     // Joins the room on screen; also runs again after a reconnect.
     socket.on('connect', () => {
       console.log('[CHAT] Connected to socket server');
-      socket.emit('joinRoom', roomRef.current);
+      if (roomRef.current) socket.emit('joinRoom', roomRef.current);
+    });
+
+    // 13.055: thumbs changed / your own vote / a message deleted at 30 net 👎 / you were banned from a member-made room.
+    socket.on('messageVotes', (update: { id: number; upvotes: number; downvotes: number }) => {
+      setMessages(current => current.map(m => (m.id === update.id ? { ...m, upvotes: update.upvotes, downvotes: update.downvotes } : m)));
+    });
+    socket.on('myMessageVote', (update: { id: number; myVote: number }) => {
+      setMessages(current => current.map(m => (m.id === update.id ? { ...m, myVote: update.myVote } : m)));
+    });
+    socket.on('messageDeleted', (update: { id: number }) => {
+      setMessages(current => current.filter(m => m.id !== update.id));
+      recentRoomMessages.delete(roomRef.current);
+    });
+    socket.on('roomBanned', (info: { room: string; message: string }) => {
+      if (info.room !== roomRef.current) return;
+      setActiveUserRoom(null);
+      setMessages([]);
+      setRoomNotice(info.message);
     });
 
     socket.on('loadMessages', (payload: Message[] | { room?: string; messages: Message[]; hasMore: boolean }) => {
@@ -240,7 +306,7 @@ socket.on('chatroomUnreadNotification', (notification: { room: string; hasUnread
           
 
     return () => {
-      socket.emit('leaveRoom', roomRef.current);
+      if (roomRef.current) socket.emit('leaveRoom', roomRef.current);
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
     };
@@ -248,7 +314,8 @@ socket.on('chatroomUnreadNotification', (notification: { room: string; hasUnread
 
   // Switching rooms (tabs) reuses the open connection. Remembered messages show at once; the fresh ones replace them.
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !roomName) return; // 13.055: the member-made rooms list has no room of its own
+    setReplyTo(null);
     const remembered = recentRoomMessages.get(roomName);
     if (remembered) {
       setMessages(remembered.messages);
@@ -284,6 +351,8 @@ socket.on('chatroomUnreadNotification', (notification: { room: string; hasUnread
    if (index !== 2) {
      setIsUnlocked(false);
    }
+   setActiveUserRoom(null); // 13.055
+   setRoomBans(null);
  };
 
  const handlePasswordSubmit = () => {
@@ -296,13 +365,15 @@ socket.on('chatroomUnreadNotification', (notification: { room: string; hasUnread
  };
 
  const handleSendMessage = () => {
-   if (newMessage.trim() && socketRef.current) {
+   if (newMessage.trim() && socketRef.current && roomName) {
      socketRef.current.emit('sendMessage', {
        room: roomName,
        content: newMessage,
        isAnonymous,
+       ...(replyTo ? { replyToId: replyTo.id } : {}), // 13.055
      });
      setNewMessage('');
+     setReplyTo(null);
    }
  };
 
@@ -323,7 +394,7 @@ socket.on('chatroomUnreadNotification', (notification: { room: string; hasUnread
    }
  };
 
- const isChatDisabled = (activeTab === 2 && !isUnlocked) || (restrictedTabs.includes(activeTab) && !user);
+ const isChatDisabled = (activeTab === 2 && !isUnlocked) || (restrictedTabs.includes(activeTab) && !user) || (isUserRoomsTab && !activeUserRoom);
 
 const getChatroomDescription = (tabIndex: number): { title: string; access: string } | null => {
   // For Hub #10, only show descriptions for chatrooms 1-3 (indices 0-2)
@@ -520,8 +591,10 @@ const formatMessageTime = (isoString: string): string => {
               {getChatTabs().map((tab, i) => (
                 <Button
                   key={i}
-                  variant={activeTab === i ? 'secondary' : 'ghost'}
-                  className="rounded-none text-white flex-shrink-0"
+                  variant="ghost"
+                  // 13.056 (Salem PP): the site's own colours (the chosen room orange, the others clear); they showed browser grey.
+                  className={`rounded-none flex-shrink-0 ${activeTab === i ? 'bg-orange-600 text-black hover:bg-orange-500 hover:text-black' : 'text-white'}`}
+                  aria-pressed={activeTab === i}
                   onClick={() => handleTabClick(i)}
                   disabled={tab.isLoginRequired && !user}
                 >
@@ -532,7 +605,27 @@ const formatMessageTime = (isoString: string): string => {
 
             <div className="flex-grow flex overflow-hidden" ref={containerRef}>
               <div className="overflow-y-auto p-4" style={{ width: `${chatWidth}%`, color: currentFontColor }}>
-                {isChatDisabled ? (
+                {isUserRoomsTab && !activeUserRoom && user ? (
+  <div className="space-y-3" data-user-rooms>
+    {/* 13.055 (Salem): member-made chat rooms. Only signed-in members can make or go into them. */}
+    <h3 className="text-base font-semibold">Member-made chat rooms</h3>
+    <form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); void makeRoom(); }}>
+      <Input placeholder="Name your own chat room (3 to 40 characters)" value={newRoomTitle} maxLength={40} onChange={event => setNewRoomTitle(event.target.value)} className="min-w-[14rem] flex-1 text-white" />
+      <Button type="submit" className="bg-green-700 text-white hover:bg-green-600" disabled={newRoomTitle.trim().length < 3}><PlusIcon className="mr-1 h-4 w-4" />Make room</Button>
+    </form>
+    <p className="text-xs text-gray-300">You can make up to 5 rooms. In your own room you can ban someone: click one of their messages → "Ban from my room".</p>
+    {roomNotice && <p role="alert" className="text-xs text-orange-300">{roomNotice}</p>}
+    {!userRooms ? <div className="uhub-skeleton h-16 w-full rounded" role="status" aria-label="Loading chat rooms" />
+      : !userRooms.length ? <p className="text-sm text-white/60">No member-made rooms yet. Make the first one!</p>
+      : <ul className="space-y-1">{userRooms.map(room => (
+        <li key={room.id} className="flex items-center gap-2 rounded border border-white/15 bg-black/20 px-2 py-1 text-sm">
+          <span className="min-w-0 flex-1 truncate"><b>{room.title}</b> <span className="text-xs text-gray-300">· by {room.creator}{room.isMine ? ' (yours)' : ''} · {room.online} in it</span></span>
+          {room.bannedMe ? <span className="text-xs text-red-300">You were banned from this room</span>
+            : <Button size="sm" className="bg-cyan-700 text-white hover:bg-cyan-600" onClick={() => { setRoomNotice(''); setRoomBans(null); setActiveUserRoom(room); }}><DoorOpen className="mr-1 h-4 w-4" />Go in</Button>}
+        </li>
+      ))}</ul>}
+  </div>
+) : isChatDisabled ? (
   <div className="flex flex-col items-center justify-center h-full">
     {activeTab === 2 && !isUnlocked ? (
       <>
@@ -589,6 +682,13 @@ const formatMessageTime = (isoString: string): string => {
     )}
     {!showArchive && (
   <>
+    {isUserRoomsTab && activeUserRoom && <div className="flex flex-wrap items-center gap-2 rounded border border-white/15 bg-black/20 px-2 py-1 text-sm" data-user-room-header>
+      <b className="w-full truncate" title={activeUserRoom.title}>{activeUserRoom.title}{activeUserRoom.isMine ? ' (your room)' : ` · by ${activeUserRoom.creator}`}</b>
+      {activeUserRoom.isMine && <Button size="sm" variant="ghost" className="bg-transparent text-white hover:bg-white/10" onClick={() => (roomBans ? setRoomBans(null) : void loadRoomBans())}>{roomBans ? 'Hide banned list' : 'Banned people'}</Button>}
+      <Button size="sm" variant="ghost" className="bg-transparent text-white hover:bg-white/10" onClick={() => { setActiveUserRoom(null); setRoomBans(null); setMessages([]); }}>Back to rooms</Button>
+      {roomBans && <ul className="w-full space-y-1 text-xs">{roomBans.length ? roomBans.map(b => <li key={b.userId} className="flex items-center gap-2">{b.username || 'a member' /* 13.056 (QQ): ~~`#${b.userId}`~~ no account numbers for members */}
+        <Button size="sm" variant="ghost" className="h-6 bg-transparent px-2 text-xs text-white hover:bg-white/10" onClick={() => void unbanFromRoom(b.userId)}>Let back in</Button></li>) : <li className="text-gray-300">Nobody is banned from your room.</li>}</ul>}
+    </div>}
     {/* Quest 59: skeleton rows instead of a spinner; an empty room says so instead of loading forever. */}
     {isLoadingMessages && <div role="status" aria-label="Loading chat messages" className="space-y-3 py-2">
       {[0, 1, 2, 3].map(row => <div key={row} className="flex items-center gap-2"><span className="uhub-skeleton h-4 w-20 rounded" /><span className="uhub-skeleton h-4 flex-1 rounded" /></div>)}
@@ -613,7 +713,26 @@ const formatMessageTime = (isoString: string): string => {
       <span className="text-xs text-gray-400">-</span>
       <span className="text-xs text-gray-400">{formatMessageTime(msg.timestamp)}</span>
     </div>
-    <span className={msg.is_anonymous ? 'text-orange-400' : ''}>{msg.content}</span>
+    {/* 13.055 (Salem, question K): what it replies to; the message itself opens its menu (Reply · 👍 · 👎 · Block · Report · Ban);
+        5 more 👎 than 👍 hides it until clicked. */}
+    {msg.replyTo && <p className="mb-1 border-l-2 border-white/30 pl-2 text-xs text-gray-300" data-reply-quote>↳ {msg.replyTo.username ? <b>{msg.replyTo.username}: </b> : null}{msg.replyTo.content}</p>}
+    {isHiddenByVotes(msg.upvotes, msg.downvotes) && !shownHidden.has(msg.id)
+      ? <HiddenByVotes up={msg.upvotes || 0} down={msg.downvotes || 0} onShow={() => setShownHidden(prev => new Set(prev).add(msg.id))} />
+      : <Popover>
+        <PopoverTrigger asChild>
+          <button type="button" data-chat-message={msg.id} className={`block w-full cursor-pointer whitespace-pre-wrap break-words rounded border-0 bg-transparent p-0 text-left hover:bg-white/5 ${msg.is_anonymous ? 'text-orange-400' : ''}`} style={msg.is_anonymous ? undefined : { color: currentFontColor }}>{msg.content}</button>
+        </PopoverTrigger>
+        <PopoverContent className="w-60" data-chat-message-menu>
+          {user ? <div className="grid gap-1">
+            <Button variant="ghost" className={menuGhost} onClick={() => setReplyTo(msg)}><Reply className="mr-2 h-4 w-4" />Reply</Button>
+            <div className="flex items-center gap-2 px-2"><GreenThumbs up={msg.upvotes || 0} down={msg.downvotes || 0} myVote={msg.myVote} signedIn onVote={vote => voteMessage(msg, vote)} size={20} /></div>
+            {activeUserRoom?.isMine && msg.username !== user.username && <Button variant="ghost" className={`${menuGhost} text-red-300`} onClick={() => void banFromRoom(msg)}><Ban className="mr-2 h-4 w-4" />Ban from my room</Button>}
+            <PersonActions username={msg.username} onViewProfile={() => handleViewProfile(msg.username)} onOpenedMessages={onClose} className="grid gap-1"
+              report={{ context: 'chat', messageId: msg.id, what: `${msg.username}: ${msg.content}` }} />
+          </div> : <p className="text-xs text-gray-300">Log in to reply, like, dislike, block or report.</p>}
+        </PopoverContent>
+      </Popover>}
+    <div className="mt-0.5"><GreenThumbs up={msg.upvotes || 0} down={msg.downvotes || 0} myVote={msg.myVote} signedIn={!!user} onVote={vote => voteMessage(msg, vote)} size={14} /></div>
   </div>
 ))}
                     <div ref={messagesEndRef} />
@@ -655,6 +774,10 @@ const formatMessageTime = (isoString: string): string => {
 
             <div className="p-4 border-t border-white/20 flex flex-col gap-2 flex-shrink-0">
               {chatNotice && <p role="alert" className="text-xs text-orange-300" onClick={() => setChatNotice('')}>{chatNotice}</p>}
+              {replyTo && <div className="flex items-center gap-2 rounded border border-white/20 bg-black/20 px-2 py-1 text-xs" data-replying-to>
+                <Reply className="h-3 w-3" /><span className="min-w-0 flex-1 truncate">Replying to <b>{replyTo.username}</b>: {replyTo.content}</span>
+                <button type="button" className="border-0 bg-transparent p-0 text-white" aria-label="Cancel reply" onClick={() => setReplyTo(null)}><CloseIcon className="h-3 w-3" /></button>
+              </div>}
               <div className="flex gap-2">
                 <Input placeholder="Type a message..." maxLength={2000} value={newMessage} onChange={(e) => setNewMessage(e.target.value)} disabled={isChatDisabled} onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()} className="text-white" />
                 <Button onClick={handleSendMessage} disabled={isChatDisabled}>Send</Button>

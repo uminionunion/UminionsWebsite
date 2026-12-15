@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/button';
 import { Home, X } from 'lucide-react';
 import { pictureAsset } from '../../lib/picture-assets';
 import { usePaginatedFeed } from '../../hooks/usePaginatedFeed';
+import { RadioFavorites } from '../unionradio/radio-ui';
 
 // HOME MODAL
 const HomeModal = ({ isOpen, onClose, userProducts = [], user = null }: { isOpen: boolean; onClose: () => void; userProducts?: any[]; user?: any }) => {
@@ -176,6 +177,12 @@ const HomeModal = ({ isOpen, onClose, userProducts = [], user = null }: { isOpen
         </div>
 
         
+
+        {/* README 13.053 (Salem): UnionRadio favorites in Home: followed broadcasters' newest episodes, favorite broadcasts + episodes. */}
+        <div className="border rounded-lg p-4 mt-4 max-h-[60vh] overflow-auto" data-home-radio-favorites>
+          <h3 className="font-bold mb-3">My UnionRadio Favorites</h3>
+          <RadioFavorites compact />
+        </div>
 
         <div className="border rounded-lg p-4 mt-4 h-32 overflow-auto">
           <h3 className="font-bold mb-3">My Inventory</h3>

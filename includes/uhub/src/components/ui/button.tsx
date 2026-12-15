@@ -24,8 +24,10 @@ const buttonVariants = cva(
           'border border-input bg-background text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground',
         secondary:
           'bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80',
-        ghost: 'hover:bg-accent hover:text-accent-foreground',
-        link: 'text-primary underline-offset-4 hover:underline',
+        // 13.056 (Salem PP, Quest 117): the uHub has no Tailwind reset (preflight: false), so a button with no background showed
+        // the browser's light grey (and dark text). ~~ghost: 'hover:bg-accent hover:text-accent-foreground'~~ ~~link: 'text-primary …'~~
+        ghost: 'bg-transparent text-gray-100 hover:bg-gray-800 hover:text-white',
+        link: 'bg-transparent text-orange-400 underline-offset-4 hover:underline',
       },
       size: {
         default: 'h-9 px-4 py-2',

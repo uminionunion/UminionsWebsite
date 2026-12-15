@@ -26,8 +26,13 @@ export async function accountBans(userId) {
     const hit = accountCache.get(userId);
     if (hit && Date.now() - hit.at < CACHE_MS)
         return hit.flags;
-    const row = await db.selectFrom('users').select(['is_permabanned', 'is_banned_from_umimatch']).where('id', '=', userId).executeTakeFirst();
-    const flags = { permabanned: Number(row?.is_permabanned) === 1, umimatchBanned: Number(row?.is_banned_from_umimatch) === 1 };
+    const row = await db.selectFrom('users').select(['is_permabanned', 'is_banned_from_umimatch', 'is_banned_from_chats', 'is_banned_from_worldfeed', 'account_deleted_at'])
+        .where('id', '=', userId).executeTakeFirst();
+    const flags = {
+        permabanned: Number(row?.is_permabanned) === 1, umimatchBanned: Number(row?.is_banned_from_umimatch) === 1,
+        chatsBanned: Number(row?.is_banned_from_chats) === 1, worldFeedBanned: Number(row?.is_banned_from_worldfeed) === 1,
+        deleted: !row || !!row.account_deleted_at, // 13.059 (Salem DD): a deleted account's old login tokens stop working
+    };
     accountCache.set(userId, { flags, at: Date.now() });
     if (accountCache.size > 5000)
         accountCache.clear();
@@ -72,6 +77,16 @@ export async function setBanFlags(userId, kind) {
         .where('id', '=', userId).execute();
     forgetSiteBans(userId);
 }
+export const CHATS_BAN_TEXT = 'You have been banned from the uHome-Hub chat rooms. Please contact an admin if you think this is a mistake.';
+export const WORLDFEED_BAN_TEXT = 'You have been banned from the World Feed. Please contact an admin if you think this is a mistake.';
+/** 13.055: the switches Reports can flip (never for user 1). Returns false when nothing could be changed. */
+export async function setAccountSwitch(userId, column, on) {
+    if (!userId || userId === NEVER_BANNED_ID)
+        return false;
+    const result = await db.updateTable('users').set({ [column]: on ? 1 : 0 }).where('id', '=', userId).executeTakeFirst();
+    forgetSiteBans(userId);
+    return Number(result.numUpdatedRows) > 0;
+}
 /** What the page needs to know: is the uHub closed for this visitor, and is UmiMatch? */
 export async function banStatus(req) {
     const userId = readTokenUser(req.cookies?.token)?.userId ?? null;
@@ -92,7 +107,15 @@ export async function refusePermabanned(req, res, next) {
         if (!req.path.startsWith('/api/') || ALWAYS_ALLOWED.test(req.path))
             return next();
         const userId = readTokenUser(req.cookies?.token)?.userId ?? null;
-        if (userId && (await accountBans(userId)).permabanned)
+        const flags = userId ? await accountBans(userId) : null;
+        if (flags?.deleted && userId !== NEVER_BANNED_ID) {
+            // 13.059 (Salem DD): the account was deleted (maybe on another device): treat this browser as logged out from now on.
+            res.cookie('token', '', { expires: new Date(0), httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict' });
+            if (req.cookies)
+                delete req.cookies.token;
+            return next();
+        }
+        if (flags?.permabanned)
             return res.status(403).json({ error: PERMABAN_TEXT, permabanned: true });
         if (ENTRY_DOORS.test(req.path) && req.method === 'POST' && await addressPermabanned(clientAddress(req))) {
             // The admin can always log in, even from a banned address.

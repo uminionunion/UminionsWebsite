@@ -1,12 +1,14 @@
+import { keptByAdmin, softDelete } from './soft-delete.js';
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { db } from './db.js';
 import jwt from 'jsonwebtoken';
 import { validateInput } from './input-validation.js';
 
 import { JWT_SECRET } from './auth-middleware.js'; // Quest 24: one place reads the secret
-import { accountBans } from './site-bans.js';
-import { isTalkingBanned, TALKING_BANNED_TEXT } from './community.js';
-import { anonymousCode, chatRoomAccess, CHAT_MESSAGE_MAX } from './chat-rooms.js';
+import { accountBans, CHATS_BAN_TEXT } from './site-bans.js';
+import { autoReport, isTalkingBanned, TALKING_BANNED_TEXT } from './community.js';
+import { anonymousCode, chatRoomAccess, CHAT_MESSAGE_MAX, userRoomId } from './chat-rooms.js';
+import { applyVote, voteLevel } from './community-votes.js';
 
 interface UserPayload {
   userId: number;
@@ -190,7 +192,8 @@ async function checkAndArchiveIfNeeded(room: string): Promise<boolean> {
         
         console.log(`[CHAT ARCHIVE] Archived ${messages.length} messages for ${room}`);
         
-        // Delete messages from current table
+        // Delete messages from current table (13.055: and their thumbs)
+        await db.deleteFrom('ChatMessageVotes').where('message_id', 'in', messages.map(m => m.id)).execute();
         await db
           .deleteFrom('messages')
           .where('room', '=', room)
@@ -225,11 +228,77 @@ function getBaseRoom(room: string): string {
 }
 
 // ===============================================
+// README 13.055 (Salem, question K): thumbs, replies, member-made rooms
+// ===============================================
+let chatIo: SocketIOServer | null = null;
+
+/** A member-made room: exists, and its maker did not ban this member. */
+export async function userRoomRefusal(room: string, userId: number | null | undefined): Promise<string | null> {
+  const id = userRoomId(room);
+  if (!id) return null;
+  if (!userId) return 'You must be logged in to use member-made chat rooms.';
+  const found = await db.selectFrom('user_chatrooms').select('id').where('id', '=', id).executeTakeFirst();
+  if (!found) return 'That chat room no longer exists.';
+  const banned = await db.selectFrom('user_chatroom_bans').select('id').where('room_id', '=', id).where('user_id', '=', userId).executeTakeFirst();
+  return banned ? "This chat room's maker banned you from it." : null;
+}
+
+/** After a room ban: the banned member's open connections leave the room at once and are told why. */
+export async function kickFromUserRoom(roomId: number, userId: number) {
+  if (!chatIo) return;
+  const room = `userroom-${roomId}`;
+  for (const s of await chatIo.in(room).fetchSockets()) {
+    if ((s as unknown as SocketWithUser).user?.userId === userId) {
+      s.leave(room);
+      s.emit('roomBanned', { room, message: "This chat room's maker banned you from it." });
+    }
+  }
+}
+
+type ChatRow = {
+  id: number; content: string; is_anonymous: unknown; timestamp: string | null; username: string | null; anonymous_username: string | null;
+  upvotes?: number | null; downvotes?: number | null; reply_to_id?: number | null;
+};
+const shownName = (row: { is_anonymous: unknown; username: string | null; anonymous_username: string | null }) =>
+  (row.is_anonymous || !row.username ? row.anonymous_username || 'Anonymous' : row.username);
+
+/** Messages as the browser gets them: thumbs, the viewer's own vote, and a short copy of the message each one replies to. */
+async function formatChatRows(rows: ChatRow[], viewerId: number | null | undefined) {
+  const replyIds = [...new Set(rows.map(r => r.reply_to_id).filter((id): id is number => !!id))];
+  const replied = replyIds.length
+    ? await db.selectFrom('messages').leftJoin('users', 'users.id', 'messages.user_id')
+      .select(['messages.id', 'messages.content', 'messages.is_anonymous', 'messages.anonymous_username', 'users.username'])
+      .where('messages.id', 'in', replyIds).execute()
+    : [];
+  const replyMap = new Map(replied.map(r => [r.id, { id: r.id, username: shownName(r), content: r.content.slice(0, 140) }]));
+  const ids = rows.map(r => r.id);
+  const mine = viewerId && ids.length
+    ? await db.selectFrom('ChatMessageVotes').select(['message_id', 'vote_type']).where('user_id', '=', viewerId).where('message_id', 'in', ids).execute()
+    : [];
+  const myVotes = new Map(mine.map(v => [v.message_id, Number(v.vote_type)]));
+  return rows.map(msg => ({
+    id: msg.id,
+    content: msg.content,
+    username: shownName(msg),
+    is_anonymous: !!msg.is_anonymous,
+    timestamp: msg.timestamp,
+    upvotes: Number(msg.upvotes) || 0,
+    downvotes: Number(msg.downvotes) || 0,
+    myVote: myVotes.get(msg.id) || 0,
+    replyTo: msg.reply_to_id ? replyMap.get(msg.reply_to_id) || { id: msg.reply_to_id, username: '', content: '(this message was removed)' } : null,
+  }));
+}
+
+const CHAT_COLUMNS = ['messages.id', 'messages.content', 'messages.is_anonymous', 'messages.timestamp', 'users.username', 'messages.anonymous_username',
+  'messages.upvotes', 'messages.downvotes', 'messages.reply_to_id'] as const;
+
+// ===============================================
 // MAIN SETUP FUNCTION
 // ===============================================
 
 export function setupChat(io: SocketIOServer) {
   const usersInRooms: Record<string, Record<string, { username: string }>> = {};
+  chatIo = io; // 13.055
   presenceSource = usersInRooms; // 13.044: read (counts only) by the site-health Connections page
   
   // ✅ FIXED: Track anonymous IDs per socket (assigned at connection)
@@ -287,15 +356,24 @@ export function setupChat(io: SocketIOServer) {
     console.log('A user connected:', socket.id, 'as', socket.user?.username || 'Anonymous_PENDING');
     
     // 13.044: refuse unknown rooms and logged-in-only rooms for guests (see chatRoomAccess).
-    const refused = (room: unknown) => {
+    const refused = async (room: unknown) => {
       const access = chatRoomAccess(room, !!socket.user);
-      if (access === 'ok') return false;
-      socket.emit('error', { message: access === 'login' ? 'You must be logged in to use this chatroom.' : 'Unknown chatroom.' });
-      return true;
+      if (access !== 'ok') {
+        socket.emit('error', { message: access === 'login' ? 'You must be logged in to use this chatroom.' : 'Unknown chatroom.' });
+        return true;
+      }
+      // 13.055: member-made rooms: the room must exist and its maker must not have banned this member.
+      const userRoomProblem = await userRoomRefusal(room as string, socket.user?.userId);
+      if (userRoomProblem) {
+        socket.emit('error', { message: userRoomProblem });
+        socket.emit('roomBanned', { room, message: userRoomProblem });
+        return true;
+      }
+      return false;
     };
 
     socket.on('joinRoom', async (room) => {
-      if (refused(room)) return;
+      if (await refused(room)) return;
       socket.join(room);
       
       // ✅ FIXED: Assign anonymous ID when joining room (not at connection)
@@ -332,43 +410,17 @@ export function setupChat(io: SocketIOServer) {
       try {
         // Quest 59 (2026-12-12): the newest 10 of today (the table only holds today's messages; older days are archived),
         // asking for 11 to know whether "View More?" is needed. ~~Newest 3 plus a count of the whole room~~ (out of date).
-        const [messagesDescWithExtra] = await Promise.all([
-          db
+        // 13.055: + thumbs, replies and the viewer's own vote (formatChatRows).
+        const messagesDescWithExtra = await db
           .selectFrom('messages')
           .leftJoin('users', 'users.id', 'messages.user_id')
           .where('room', '=', room)
           .orderBy('messages.id', 'desc')
           .limit(FIRST_MESSAGES + 1)
-          .select([
-            'messages.id',
-            'messages.content',
-            'messages.is_anonymous',
-            'messages.timestamp',
-            'users.username',
-            'messages.anonymous_username'
-          ])
-          .execute(),
-        ]);
+          .select(CHAT_COLUMNS as any)
+          .execute() as unknown as ChatRow[];
         const hasMore = messagesDescWithExtra.length > FIRST_MESSAGES;
-        const messages = messagesDescWithExtra.slice(0, FIRST_MESSAGES).reverse();
-        
-        const formattedMessages = messages.map(msg => {
-          let displayUsername: string;
-          
-          if (msg.is_anonymous || !msg.username) {
-            displayUsername = msg.anonymous_username || 'Anonymous';
-          } else {
-            displayUsername = msg.username;
-          }
-          
-          return {
-            id: msg.id,
-            content: msg.content,
-            username: displayUsername,
-            is_anonymous: msg.is_anonymous,
-            timestamp: msg.timestamp,
-          };
-        });
+        const formattedMessages = await formatChatRows(messagesDescWithExtra.slice(0, FIRST_MESSAGES).reverse(), socket.user?.userId);
 
         socket.emit('loadMessages', { room, messages: formattedMessages, hasMore });
       } catch (error) {
@@ -378,31 +430,18 @@ export function setupChat(io: SocketIOServer) {
 
     socket.on('loadPreviousMessages', async (data: { room: string; beforeId: number }) => {
       const { room, beforeId } = data || ({} as any);
-      if (refused(room)) return;
+      if (await refused(room)) return;
       try {
         const messagesDesc = await db
           .selectFrom('messages')
           .leftJoin('users', 'users.id', 'messages.user_id')
           .where('room', '=', room)
-          .where('messages.id', '<', beforeId)
+          .where('messages.id', '<', Number(beforeId) || 0)
           .orderBy('messages.id', 'desc')
           .limit(50)
-          .select([
-            'messages.id',
-            'messages.content',
-            'messages.is_anonymous',
-            'messages.timestamp',
-            'users.username',
-            'messages.anonymous_username'
-          ])
-          .execute();
-        const formattedMessages = messagesDesc.reverse().map(msg => ({
-          id: msg.id,
-          content: msg.content,
-          username: msg.is_anonymous || !msg.username ? msg.anonymous_username || 'Anonymous' : msg.username,
-          is_anonymous: msg.is_anonymous,
-          timestamp: msg.timestamp,
-        }));
+          .select(CHAT_COLUMNS as any)
+          .execute() as unknown as ChatRow[];
+        const formattedMessages = await formatChatRows([...messagesDesc].reverse(), socket.user?.userId);
         socket.emit('loadedPreviousMessages', { messages: formattedMessages, hasMore: messagesDesc.length === 50 });
       } catch (error) {
         console.error(`Error loading previous messages for ${room}:`, error);
@@ -413,7 +452,7 @@ export function setupChat(io: SocketIOServer) {
     // NEW: Load archived messages
     socket.on('loadArchivedMessages', async (data: { room: string; offset: number }) => {
       const { room, offset } = data || ({} as any);
-      if (refused(room)) return;
+      if (await refused(room)) return;
       try {
         // Get archived messages for this room, ordered by date descending (most recent first)
         const archives = await db
@@ -457,9 +496,9 @@ export function setupChat(io: SocketIOServer) {
       }
     });
 
-    socket.on('sendMessage', async (data: { room: string; content: string; isAnonymous: boolean }) => {
+    socket.on('sendMessage', async (data: { room: string; content: string; isAnonymous: boolean; replyToId?: number }) => {
       const { room, isAnonymous } = data || ({} as any);
-      if (refused(room)) return;
+      if (await refused(room)) return;
       const content = typeof data?.content === 'string' ? data.content.trim() : '';
       if (!content || content.length > CHAT_MESSAGE_MAX) {
         socket.emit('error', { message: `Messages must be 1 to ${CHAT_MESSAGE_MAX} characters.` });
@@ -468,6 +507,17 @@ export function setupChat(io: SocketIOServer) {
       if (socket.user && await isTalkingBanned(socket.user.userId)) {
         socket.emit('error', { message: TALKING_BANNED_TEXT });
         return;
+      }
+      // 13.055: banned from the chat rooms (Reports → Ban from chats): may read, not write.
+      if (socket.user && (await accountBans(socket.user.userId)).chatsBanned) {
+        socket.emit('error', { message: CHATS_BAN_TEXT });
+        return;
+      }
+      // 13.055: a reply must point at a message in the same room.
+      let replyToId: number | null = Number.isInteger(data?.replyToId) && Number(data.replyToId) > 0 ? Number(data.replyToId) : null;
+      if (replyToId) {
+        const target = await db.selectFrom('messages').select('id').where('id', '=', replyToId).where('room', '=', room).executeTakeFirst();
+        if (!target) replyToId = null;
       }
       try {
         let userId: number | null = null;
@@ -505,11 +555,15 @@ export function setupChat(io: SocketIOServer) {
             user_id: userId,
             is_anonymous: isAnon as any,
             anonymous_username: anonymousUsername,
+            reply_to_id: replyToId,
           })
           .returningAll()
           .executeTakeFirst();
 
         if (newMessage) {
+          // 13.055: a member-made room moves to the top of the room list when someone writes in it.
+          const ownRoomId = userRoomId(room);
+          if (ownRoomId) await db.updateTable('user_chatrooms').set({ last_active_at: new Date().toISOString() }).where('id', '=', ownRoomId).execute();
           // Determine display username for clients
           let displayUsername: string;
           if (isAnon === 1 && anonymousUsername) {
@@ -520,13 +574,8 @@ export function setupChat(io: SocketIOServer) {
             displayUsername = 'Anonymous';
           }
 
-          const messageForClient = {
-            id: newMessage.id,
-            content: newMessage.content,
-            username: displayUsername,
-            is_anonymous: isAnon === 1,
-            timestamp: newMessage.timestamp,
-          };
+          const [formatted] = await formatChatRows([{ ...newMessage, username: socket.user?.username ?? null } as unknown as ChatRow], null);
+          const messageForClient = { ...formatted, username: displayUsername, is_anonymous: isAnon === 1 };
 
           console.log(`[CHAT] Message from: "${displayUsername}" | Anonymous: ${isAnon === 1 ? 'YES' : 'NO'} | UserID: ${userId}`);
           
@@ -577,6 +626,50 @@ export function setupChat(io: SocketIOServer) {
       } catch (error) {
         console.error('Error saving message:', error);
         socket.emit('error', { message: 'Failed to send message' });
+      }
+    });
+
+    // README 13.055 (Salem, question K): 👍 / 👎 on a message (signed-in members only, in a room they are in). Clicking the same
+    // thumb again takes it back. Total 👎 − 👍: 5 hidden (click to show), 10 an automatic report to the admins, 30 deleted.
+    socket.on('voteMessage', async (data: { messageId: number; vote: number }) => {
+      if (!socket.user) { socket.emit('error', { message: 'Log in to like or dislike messages.' }); return; }
+      const messageId = Number(data?.messageId);
+      const clicked = data?.vote === 1 ? 1 : data?.vote === -1 ? -1 : 0;
+      if (!Number.isInteger(messageId) || !clicked) return;
+      if ((await accountBans(socket.user.userId)).chatsBanned) { socket.emit('error', { message: CHATS_BAN_TEXT }); return; }
+      try {
+        const message = await db.selectFrom('messages').select(['id', 'room', 'user_id', 'content', 'timestamp', 'is_anonymous', 'anonymous_username', 'auto_reported'])
+          .where('id', '=', messageId).executeTakeFirst();
+        if (!message || !socket.rooms.has(message.room)) return;
+        const userId = socket.user.userId;
+        const result = await db.transaction().execute(async trx => {
+          const existing = await trx.selectFrom('ChatMessageVotes').select(['id', 'vote_type']).where('message_id', '=', messageId).where('user_id', '=', userId).executeTakeFirst();
+          const change = applyVote(Number(existing?.vote_type) || 0, clicked);
+          if (existing && change.next === 0) await trx.deleteFrom('ChatMessageVotes').where('id', '=', existing.id).execute();
+          else if (existing) await trx.updateTable('ChatMessageVotes').set({ vote_type: change.next }).where('id', '=', existing.id).execute();
+          else await trx.insertInto('ChatMessageVotes').values({ message_id: messageId, user_id: userId, vote_type: change.next }).execute();
+          await trx.updateTable('messages').set(eb => ({ upvotes: eb('upvotes', '+', change.up), downvotes: eb('downvotes', '+', change.down) }))
+            .where('id', '=', messageId).execute();
+          const counts = await trx.selectFrom('messages').select(['upvotes', 'downvotes']).where('id', '=', messageId).executeTakeFirstOrThrow();
+          return { next: change.next, upvotes: Number(counts.upvotes) || 0, downvotes: Number(counts.downvotes) || 0 };
+        });
+        const level = voteLevel(result.upvotes, result.downvotes);
+        if (level === 'deleted' && !(await keptByAdmin('chat', messageId))) { // 13.056 C: not again once an admin brought it back
+          // 13.056 (Salem MM): kept in DeletedContent (is_deleted 1; set 0 to bring it back), not really deleted.
+          await softDelete('chat', messageId, { reason: `listeners: ${result.downvotes} 👎, ${result.upvotes} 👍 (total 30 or more)` });
+          io.to(message.room).emit('messageDeleted', { id: messageId });
+          return;
+        }
+        if (level === 'reported' && !Number(message.auto_reported)) {
+          await db.updateTable('messages').set({ auto_reported: 1 }).where('id', '=', messageId).execute();
+          await autoReport('chat', message.user_id ?? null, { room: message.room, messageId, content: message.content, at: message.timestamp,
+            shownAs: message.is_anonymous ? message.anonymous_username : null }, result.upvotes, result.downvotes);
+        }
+        io.to(message.room).emit('messageVotes', { id: messageId, upvotes: result.upvotes, downvotes: result.downvotes });
+        socket.emit('myMessageVote', { id: messageId, myVote: result.next });
+      } catch (error) {
+        console.error('[CHAT] vote failed:', error);
+        socket.emit('error', { message: 'That did not work. Please try again.' });
       }
     });
 

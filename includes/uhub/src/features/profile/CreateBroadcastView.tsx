@@ -91,6 +91,8 @@ export const CreateBroadcastView = () => {
                 recorderRef.current = recorder;
                 recorder.start();
                 setRecordingMode(mode);
+                // README 13.054: episodes are capped at 60 minutes, so a recording stops by itself at 60:00.
+                window.setTimeout(() => { if (recorderRef.current === recorder && recorder.state === 'recording') recorder.stop(); }, 60 * 60 * 1000);
             } catch (error) {
                 console.error('[CREATE_BROADCAST] Recording permission or setup failed:', error);
                 alert(`Unable to access your ${mode === 'audio' ? 'microphone' : 'camera and microphone'}.`);
@@ -278,6 +280,10 @@ export const CreateBroadcastView = () => {
 
                 <div>
                     <Label>Upload Media</Label>
+                    {/* README 13.054 (Salem): the 60-minute limit is said before anyone uploads. */}
+                    <p className="my-1 rounded border border-yellow-700 bg-yellow-950/40 px-2 py-1 text-xs font-semibold text-yellow-100" data-episode-length-note>
+                        Max 60 min per uploaded episode. Longer files are turned away; a recording stops by itself at 60:00.
+                    </p>
                     <div className="flex gap-2">
                         <label className="flex-1">
                             <Button variant="outline" className="w-full cursor-pointer text-white" asChild>

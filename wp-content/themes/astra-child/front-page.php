@@ -1,7 +1,28 @@
 <?php
 // >didnt work?:> require 'includes/db.Conn.Ver01.php'; // This line of code includes the database connection script. ***BIG UPDATE ON THIS NOW THAT WE DOCKERIZING! instead of using: >>> require 'includes/db.Conn.Ver01.php'; <<< we now use:>>> require_once('/app/includes/db.Conn.Ver01.php'); <<< i believe. this is to make sure the dockercontainer hosting this code AND the DATABASE ON THE VPS is correctly connected. Which apparently now uses this connection:>>> 
 
-require_once('/app/includes/db.Conn.Ver01.php');
+// ~~require_once('/app/includes/db.Conn.Ver01.php');~~ Out of date (README 13.052, Salem, 2026-12-14): when that private file was missing,
+// or MySQL refused it, require_once stopped the WHOLE front page from loading (it has shut the site down several times). It is now
+// loaded softly: if it is missing or fails, the page loads anyway, $conn stays null, and only the old PHP sign-up/login forms below
+// (the legacy UnionRadio accounts) are switched off. The note in the server log never contains connection details.
+// The file and the old PHP radio go away completely with the UnionRadio upgrade (Quests 79 + 85).
+// Undo: put back the single require_once line above.
+$conn = null;
+$uminionDbConnFile = '/app/includes/db.Conn.Ver01.php';
+if (is_readable($uminionDbConnFile)) {
+    try {
+        mysqli_report(MYSQLI_REPORT_OFF); // a refused connection returns false instead of throwing
+        include_once $uminionDbConnFile;
+    } catch (Throwable $uminionDbError) {
+        error_log('[UMINION] db.Conn.Ver01.php failed (' . get_class($uminionDbError) . '); the page loads without the legacy radio login.');
+        $conn = null;
+    }
+    if (!($conn instanceof mysqli)) {
+        $conn = null;
+    }
+} else {
+    error_log('[UMINION] db.Conn.Ver01.php not found; the page loads without the legacy radio login.');
+}
 
 // README 13.038 (2026-12-12): site pictures are cached for 7 days (13.019). So that a picture replaced under the same
 // name is never shown stale, every address to /includesUserPictures/, /EmojisForUminionWebsite/ and
@@ -33,7 +54,11 @@ ob_start('uminion_site_picture_versions');
 
 
 
-if(isset($_POST["submit1"])) { // Check if the registration form was submitted.
+// 13.052: the old forms need the legacy database; without it they say so instead of stopping the page.
+if((isset($_POST["submit1"]) || isset($_POST["submit2"])) && !$conn) {
+    echo "<script>alert('UnionRadio accounts are paused while UnionRadio is upgraded. Please use the uHub Log In.');</script>";
+}
+if(isset($_POST["submit1"]) && $conn) { // Check if the registration form was submitted. (13.052: + && $conn)
     $username = $_POST['username']; // Get the username from the submitted form.
     $email = $_POST['email']; // Get the email from the submitted form.
     $pwd = $_POST['pwd']; // Get the password from the submitted form.
@@ -61,7 +86,7 @@ if(isset($_POST["submit1"])) { // Check if the registration form was submitted.
     }
 }
 
-if(isset($_POST["submit2"])) { // Check if the login form was submitted.
+if(isset($_POST["submit2"]) && $conn) { // Check if the login form was submitted. (13.052: + && $conn)
     $usernameemail = $_POST["usernameemail"]; // Get the username or email from the submitted form.
     $password = $_POST["pwd"]; // Get the password from the submitted form.
     
@@ -104,6 +129,7 @@ if(isset($_POST["submit2"])) { // Check if the login form was submitted.
     <html lang="en">
     <head>
         <meta charset="UTF-8">
+        <?php /* ===== OUT OF DATE, COMMENTED OUT (README 13.054): the Quest 50 "UnionRadio PAUSED" guard. The legacy front-page radio it blocked is commented out below, and the new uHub UnionRadio plays freely, so nothing is paused any more. To be DELETED before the push once the UnionRadio upgrade is concluded. =====
         <script>
         // ===== UnionRadio PAUSED (Quest 50, 2026-12-12; to be reopened in Quest 48) =====
         // Salem: UnionRadio "is not ready for prime time"; it must not upload, play or cause lag until Quest 48.
@@ -148,14 +174,18 @@ if(isset($_POST["submit2"])) { // Check if the login form was submitted.
                 if (target) { event.preventDefault(); event.stopImmediatePropagation(); alert(note); }
             }, true);
             // 2. Playback: legacy page audio/video (UnionRadio) won't start. Media inside the uHub and the MemeBox is not affected.
+            // README 13.053: the NEW UnionRadio (uHub lib/radio-engine.ts) keeps one <audio data-union-radio-player="engine">
+            // on <body> so it plays on across the hub; it is let through. Only the legacy front-page radio stays paused.
             var realPlay = HTMLMediaElement.prototype.play;
             HTMLMediaElement.prototype.play = function () {
                 var inReactApp = this.closest && this.closest('#emojiLineForGitHubQuest34onFrontPage001, #TheReactMemeImplementationConnection001, #root');
-                if (!inReactApp && this.id !== 'preview') { return Promise.resolve(); }
+                var isNewUnionRadio = this.getAttribute && this.getAttribute('data-union-radio-player') === 'engine';
+                if (!inReactApp && !isNewUnionRadio && this.id !== 'preview') { return Promise.resolve(); }
                 return realPlay.apply(this, arguments);
             };
         })();
         </script>
+        ===== END of out-of-date UnionRadio pause guard ===== */ ?>
          <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
         <title>Uminion Radio</title>
 
@@ -2497,6 +2527,7 @@ button {
 
 
         <div class="othertopleftbottomcontainer">
+<?php /* ===== OUT OF DATE, COMMENTED OUT (README 13.054): legacy front-page UnionRadio, replaced by the uHub UnionRadio (lib/radio-engine.ts + features/unionradio/). To be DELETED before the push once the UnionRadio upgrade is concluded. mp3Form: record button, MP3 upload form, upload status =====
             <!-- Form for uploading MP3 files -->
             <form id="mp3Form" action="includes/submitMp3.php" method="post" enctype="multipart/form-data">
                 
@@ -2557,6 +2588,7 @@ button {
             <!-- Container to display the upload status -->
             <div id="uploadStatus">
             </div>
+===== END of out-of-date legacy UnionRadio markup ===== */ ?>
 
 
 
@@ -3473,6 +3505,7 @@ button {
             <!-- Main container for the header-right section -->
             <div class="header-right-container" style="position: absolute; top: 0; right: 0; display: flex; flex-direction: column; justify-content: space-between; min-height: 500px;">
 
+<?php /* ===== OUT OF DATE, COMMENTED OUT (README 13.054): legacy front-page UnionRadio, replaced by the uHub UnionRadio (lib/radio-engine.ts + features/unionradio/). To be DELETED before the push once the UnionRadio upgrade is concluded. header-right: video record/upload form, camera buttons, Now Playing / Coming Up Next / Channels / Recently Played =====
 
 
                 <div id="headerRightContainerPre000" style="display: flex; flex-direction:column;">
@@ -3591,6 +3624,7 @@ button {
                                 <div id="headerRightContainer006">
                                 </div>
                             </div>
+===== END of out-of-date legacy UnionRadio markup ===== */ ?>
 					
                 </div>
 
@@ -3692,12 +3726,18 @@ button {
                 </div>
                 <!-- Dropdown menu with various links -->
                 <ul class="dropdown" id="dropdownMenu">
+<?php /* ===== OUT OF DATE, COMMENTED OUT (README 13.054): legacy front-page UnionRadio, replaced by the uHub UnionRadio (lib/radio-engine.ts + features/unionradio/). To be DELETED before the push once the UnionRadio upgrade is concluded. old UnionRadio menu link =====
                     <li><a href="">UnionRadio</a></li>
+===== END of out-of-date legacy UnionRadio markup ===== */ ?>
                     <li><a href="UnionChatRooms.php">*ChatRooms*</a></li>
+<?php /* ===== OUT OF DATE, COMMENTED OUT (README 13.056, Salem KK, the one front-page change Salem OK'd): the old PHP Logout link. Log In, Sign Up and Log Out all live in the uHub now (top right of the uHub, and Settings). includes/logout.php is KEPT until the Security quest looks at it (Quest 114). To be DELETED before the push. old Logout link =====
                     <li><a href="includes/logout.php">Logout</a></li>
+===== END of the out-of-date Logout link ===== */ ?>
+<?php /* ===== OUT OF DATE, COMMENTED OUT (README 13.054): legacy front-page UnionRadio, replaced by the uHub UnionRadio (lib/radio-engine.ts + features/unionradio/). To be DELETED before the push once the UnionRadio upgrade is concluded. old calendar/archive clear links =====
                     <li><a href="#" id="clearSingleEntry" onclick="enableSingleEntryDeletion()">Clear Single Calendar or Archive Entry?</a></li>
                     <li><a href="#" id="clearAllCalendar" onclick="clearAllCalendarEntries()">Clear All Calendar Entries?</a></li>
                     <li><a href="#" id="clearAllArchive" onclick="clearAllArchiveEntries()">Clear All Archive Entries?</a></li>
+===== END of out-of-date legacy UnionRadio markup ===== */ ?>
                 </ul>
                 <!-- Check if the user is logged in by verifying the session ID -->
                 <?php if (!empty($_SESSION["id"])): ?>
@@ -4972,225 +5012,1945 @@ Table of Contents for PLACARDS: (use this, to understsand what's connected to wh
 
 <script>
 
-
-// ***************************************** This area below, is for: "Audio implementation" (except, apparently: "Triggered AFTER DOM Loaded part 5,6,7,and 8, i believe, as of 11:53pm on 1/16/25") ******************************************************
-
-//This list of content, is in the working audio version of "MergeThisVersion024" -Part A: -5:31pm on -1/16/25
-
-let mp3Schedule = []; // This array helps you store scheduled audio entries
-let mediaStream = null; // Variable to store the media stream
-let mediaRecorder = null; // Declare a variable for the MediaRecorder (NOTE:> VIDEO DID NOT HAVE NULL; WORKING AUDIO DID; SO WE WENT WITH NULL; SINCE IT SEEMS TO COVER BOTH OR SO)
-let audioChunks = []; // Array to store audio chunks during recording
-let isMouseDown = false; // Flag to check if mouse button is pressed
-let gifIndex = 0; // Index to keep track of the current GIF in rotation
-const gifs = [ // Array of GIFs for recording animation
-    "/includesUserPictures/UminionRadioGIFversion01.webp",
-    "/includesUserPictures/UminionRadioGIFversion02.webp",
-    "/includesUserPictures/UminionRadioGIFversion03.webp",
-    "/includesUserPictures/UminionRadioGIFversion04.webp",
-    "/includesUserPictures/UminionRadioGIFversion05.webp"
-];
-let currentChannel = 1; // Variable to keep track of the current channel
-let recentlyPlayed = []; // Array to keep track of recently played audios
-let visibleCount = 10; // Initialize visibleCount with a default value
-
-
-
-// ********DOM001************** Part 00
-
-
-document.addEventListener("DOMContentLoaded", () => {
-    // Event listener for when the DOM content is fully loaded
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    // ********DOM001**************Part 1 (Checked: "Was, in, working audio")
-
-// ********DOM001**************Part 2 (Checked: "Was, in, working audio")
-
-
-    // Handle recording with image
-    const img = document.querySelector("#recordButton"); // Select the record button image
-    if (img) {
-        // Add event listener for mousedown event on the record button
-        img.addEventListener("mousedown", () => {
-            isMouseDown = true; // Set isMouseDown to true
-            startRecording(); // Start recording audio
-            playGifs(); // Play GIFs for recording animation
-        });
-
-        // Add event listener for mouseup event on the record button
-        img.addEventListener("mouseup", () => {
-            isMouseDown = false; // Set isMouseDown to false
-            if (mediaRecorder) {
-                mediaRecorder.stop(); // Stop the media recorder
-                mediaRecorder.addEventListener("stop", handleRecordingStop); // Handle the stop event of the recorder
-            }
-        });
-
-        // Add event listener for mouseleave event on the record button
-        img.addEventListener("mouseleave", () => {
-            if (isMouseDown) {
-                isMouseDown = false; // Set isMouseDown to false
-                if (mediaRecorder && mediaRecorder.state === "recording") {
-                    mediaRecorder.stop(); // Stop the media recorder if it's recording
-                }
-            }
-        });
-    } else {
-        console.error("Element with ID 'recordButton' not found."); // Handle case when record button is not found
-    }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********DOM001**************Part 3 (Checked: "Was, in, working audio")
-
-// Retired: UnionRadio is served by the SQLite-backed uHub API.
-if (false) fetch('includes/fetchFiles.php')
-    .then(response => response.json()) // Parse the response as JSON
-    .then(data => {
-        if (data.status === "success" && data.files) {
-            // Process the fetched files as needed
-            data.files.forEach(file => {
-                console.log('Fetched file:', file);
-                // Here, you can perform operations with the fetched file data
-            });
-        } else {
-            console.error('Failed to retrieve files: ' + data.message); // Log an error message if retrieval fails
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error); // Log an error message if there's an error during fetch
-    });
-
-
-
-
-
-
-
-
-
-
-// ********DOM001**************Part 4 (Checked: "Was, in, working audio")
-
-
-// Handle removing audio preview
-const removeAudioBtn = document.getElementById("removeAudioBtn"); // Select the remove audio button
-if (removeAudioBtn) {
-    removeAudioBtn.addEventListener("click", () => {
-        // Hide the audio preview
-        document.getElementById("audioPreview").style.display = "none";
-        // Enable the upload MP3 button
-        document.getElementById("uploadMp3Btn").disabled = false;
-        document.getElementById("uploadMp3Btn").style.backgroundColor = "";
-        // Clear the audio source
-        document.getElementById("recordedAudio").src = "";
-        // Hide the MP3 details section
-        document.getElementById("mp3Details").style.display = "none";
-    });
-} else {
-    console.error("Element with ID 'removeAudioBtn' not found."); // Log an error if the button is not found
-}
-
-
-
-
-
-
-
-
-
-
-
-// ********DOM001**************Part 5 (Checked: "Was, in, working audio")
-
-
-
-// i believe this is a repeat:>>>>>>>>> and only this line here:>>>>>>>>>>>>                    
-// >>>>>>>>removed as of 6:48am on 1/23/25 generateSchedule(); // Ensure the schedule is generated on page load
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********DOM001**************Part 6  (Checked: "Was, in, working audio") should i test this without it being commented out? ***Update:> Tested it. didnt work. didnt unwind or whatever. 
-
-
-
-// Note to self:> Hey my love, this stuff below is most likely really important. but right now, im looking for code thats creating duplicates. and this seems to be one of them. im looking for 2. lets call this XXX Part 1 of 3
-
-// Fetch and display the scheduled MP3s from the database
-// fetch('includes/getScheduledMp3s.php') // Fetch data from the specified URL
+// ===== OUT OF DATE, COMMENTED OUT (README 13.054): legacy front-page UnionRadio, replaced by the uHub UnionRadio (lib/radio-engine.ts + features/unionradio/). To be DELETED before the push once the UnionRadio upgrade is concluded.
+// ===== Audio + Video implementation (record/upload/schedule/play/channels/archive/votes, GIF logo rotation; GIF rotation idea kept as an Optional Extras quest) =====
+// 
+// // ***************************************** This area below, is for: "Audio implementation" (except, apparently: "Triggered AFTER DOM Loaded part 5,6,7,and 8, i believe, as of 11:53pm on 1/16/25") ******************************************************
+// 
+// //This list of content, is in the working audio version of "MergeThisVersion024" -Part A: -5:31pm on -1/16/25
+// 
+// let mp3Schedule = []; // This array helps you store scheduled audio entries
+// let mediaStream = null; // Variable to store the media stream
+// let mediaRecorder = null; // Declare a variable for the MediaRecorder (NOTE:> VIDEO DID NOT HAVE NULL; WORKING AUDIO DID; SO WE WENT WITH NULL; SINCE IT SEEMS TO COVER BOTH OR SO)
+// let audioChunks = []; // Array to store audio chunks during recording
+// let isMouseDown = false; // Flag to check if mouse button is pressed
+// let gifIndex = 0; // Index to keep track of the current GIF in rotation
+// const gifs = [ // Array of GIFs for recording animation
+//     "/includesUserPictures/UminionRadioGIFversion01.webp",
+//     "/includesUserPictures/UminionRadioGIFversion02.webp",
+//     "/includesUserPictures/UminionRadioGIFversion03.webp",
+//     "/includesUserPictures/UminionRadioGIFversion04.webp",
+//     "/includesUserPictures/UminionRadioGIFversion05.webp"
+// ];
+// let currentChannel = 1; // Variable to keep track of the current channel
+// let recentlyPlayed = []; // Array to keep track of recently played audios
+// let visibleCount = 10; // Initialize visibleCount with a default value
+// 
+// 
+// 
+// // ********DOM001************** Part 00
+// 
+// 
+// document.addEventListener("DOMContentLoaded", () => {
+//     // Event listener for when the DOM content is fully loaded
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+//     // ********DOM001**************Part 1 (Checked: "Was, in, working audio")
+// 
+// // ********DOM001**************Part 2 (Checked: "Was, in, working audio")
+// 
+// 
+//     // Handle recording with image
+//     const img = document.querySelector("#recordButton"); // Select the record button image
+//     if (img) {
+//         // Add event listener for mousedown event on the record button
+//         img.addEventListener("mousedown", () => {
+//             isMouseDown = true; // Set isMouseDown to true
+//             startRecording(); // Start recording audio
+//             playGifs(); // Play GIFs for recording animation
+//         });
+// 
+//         // Add event listener for mouseup event on the record button
+//         img.addEventListener("mouseup", () => {
+//             isMouseDown = false; // Set isMouseDown to false
+//             if (mediaRecorder) {
+//                 mediaRecorder.stop(); // Stop the media recorder
+//                 mediaRecorder.addEventListener("stop", handleRecordingStop); // Handle the stop event of the recorder
+//             }
+//         });
+// 
+//         // Add event listener for mouseleave event on the record button
+//         img.addEventListener("mouseleave", () => {
+//             if (isMouseDown) {
+//                 isMouseDown = false; // Set isMouseDown to false
+//                 if (mediaRecorder && mediaRecorder.state === "recording") {
+//                     mediaRecorder.stop(); // Stop the media recorder if it's recording
+//                 }
+//             }
+//         });
+//     } else {
+//         console.error("Element with ID 'recordButton' not found."); // Handle case when record button is not found
+//     }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********DOM001**************Part 3 (Checked: "Was, in, working audio")
+// 
+// // Retired: UnionRadio is served by the SQLite-backed uHub API.
+// if (false) fetch('includes/fetchFiles.php')
 //     .then(response => response.json()) // Parse the response as JSON
-//     .then(data => { // Handle the parsed data
+//     .then(data => {
+//         if (data.status === "success" && data.files) {
+//             // Process the fetched files as needed
+//             data.files.forEach(file => {
+//                 console.log('Fetched file:', file);
+//                 // Here, you can perform operations with the fetched file data
+//             });
+//         } else {
+//             console.error('Failed to retrieve files: ' + data.message); // Log an error message if retrieval fails
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Error:', error); // Log an error message if there's an error during fetch
+//     });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********DOM001**************Part 4 (Checked: "Was, in, working audio")
+// 
+// 
+// // Handle removing audio preview
+// const removeAudioBtn = document.getElementById("removeAudioBtn"); // Select the remove audio button
+// if (removeAudioBtn) {
+//     removeAudioBtn.addEventListener("click", () => {
+//         // Hide the audio preview
+//         document.getElementById("audioPreview").style.display = "none";
+//         // Enable the upload MP3 button
+//         document.getElementById("uploadMp3Btn").disabled = false;
+//         document.getElementById("uploadMp3Btn").style.backgroundColor = "";
+//         // Clear the audio source
+//         document.getElementById("recordedAudio").src = "";
+//         // Hide the MP3 details section
+//         document.getElementById("mp3Details").style.display = "none";
+//     });
+// } else {
+//     console.error("Element with ID 'removeAudioBtn' not found."); // Log an error if the button is not found
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********DOM001**************Part 5 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// // i believe this is a repeat:>>>>>>>>> and only this line here:>>>>>>>>>>>>                    
+// // >>>>>>>>removed as of 6:48am on 1/23/25 generateSchedule(); // Ensure the schedule is generated on page load
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********DOM001**************Part 6  (Checked: "Was, in, working audio") should i test this without it being commented out? ***Update:> Tested it. didnt work. didnt unwind or whatever. 
+// 
+// 
+// 
+// // Note to self:> Hey my love, this stuff below is most likely really important. but right now, im looking for code thats creating duplicates. and this seems to be one of them. im looking for 2. lets call this XXX Part 1 of 3
+// 
+// // Fetch and display the scheduled MP3s from the database
+// // fetch('includes/getScheduledMp3s.php') // Fetch data from the specified URL
+// //     .then(response => response.json()) // Parse the response as JSON
+// //     .then(data => { // Handle the parsed data
+// //         if (data.status === "success" && data.mp3s) { // Check if the status is "success" and there are MP3s
+// //             data.mp3s.forEach(mp3 => { // Loop through each MP3
+// //                 const playTime = new Date(mp3.audio_scheduled_time_to_play).getTime(); // Convert the scheduled play time to a timestamp
+// //                 addMp3ToSchedule(mp3.id, mp3.audio_url, mp3.audio_title_user_uploaded, mp3.audio_description, playTime, mp3.audio_logo_url); // Add the MP3 to the schedule
+// //             });
+// //             updateNextMp3(); // Ensure the next MP3 is scheduled to play
+// 
+// //             // Setup channels for MP3s scheduled at the same time
+// //             const groupedByTime = {}; // Initialize an object to group MP3s by their scheduled time
+// //             data.mp3s.forEach(mp3 => { // Loop through each MP3 again
+// //                 const time = new Date(mp3.audio_scheduled_time_to_play).getTime(); // Convert the scheduled play time to a timestamp
+// //                 if (!groupedByTime[time]) { // If there is no entry for this time, create an empty array
+// //                     groupedByTime[time] = [];
+// //                 }
+// //                 groupedByTime[time].push(mp3); // Add the MP3 to the array for this time
+// //             });
+// 
+// //             Object.keys(groupedByTime).forEach(time => { // Loop through each time in the groupedByTime object
+// //                 setupChannels(groupedByTime[time]); // Setup channels for the MP3s scheduled at this time
+// //             });
+// //         } else {
+// //             console.error('Failed to retrieve scheduled MP3s: ' + data.message); // Log an error message if retrieval fails
+// //         }
+// //     })
+// //     .catch(error => {
+// //         console.error('Error:', error); // Log an error message if there's an error during fetch
+// //     });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********DOM001**************Part 7 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+//  // Fetch the popularity archive data from the server
+//  if (false) fetch('includes/getPopularityArchive.php')
+//     .then(response => response.json()) // Parse the response as JSON
+//     .then(data => {
+//         if (data.status === "success" && data.audios) { // Check if the status is "success" and there are audio entries
+//             const popularityArchiveContainer = document.getElementById('bottomArchiveContainer002'); // Get the container for the popularity archive
+//             let visibleCount = 15; // Show first 15 entries by default
+// 
+//             function updatePopularityArchiveVisibility() {
+//                 console.log("Managing popularity archive visibility");
+//                 const archiveItems = document.querySelectorAll('#bottomArchiveContainer002 > div'); // Get all archive items
+//                 const showButtonId = 'showMoreButtonPopularity'; // Set the ID for the "Show More" button
+// 
+//                 archiveItems.forEach((item, index) => {
+//                     if (index < visibleCount) { // Show items within the visible count
+//                         item.style.display = 'block';
+//                     } else { // Hide items beyond the visible count
+//                         item.style.display = 'none';
+//                     }
+//                 });
+// 
+//                 const showMoreButton = document.getElementById(showButtonId); // Get the "Show More" button
+//                 if (showMoreButton) {
+//                     showMoreButton.remove(); // Remove the button if it exists
+//                 }
+// 
+//                 if (archiveItems.length > visibleCount) { // Check if there are more items to show
+//                     const showMoreButton = document.createElement('button'); // Create the "Show More" button
+//                     showMoreButton.id = showButtonId;
+//                     showMoreButton.innerText = 'Show Next 15?';
+//                     showMoreButton.className = 'button-style'; // Apply the same button styling
+//                     showMoreButton.onclick = () => {
+//                         visibleCount += 15; // Increase the visible count by 15
+//                         updatePopularityArchiveVisibility(); // Update the visibility of archive items
+//                     };
+//                     popularityArchiveContainer.appendChild(showMoreButton); // Append the "Show More" button to the container
+//                 }
+//             }
+// 
+//             // Populate the popularity archive
+//             data.audios.forEach(audio => {
+//                 const archiveItem = document.createElement('div'); // Create a div for each audio entry
+//                 const playedTime = audio.actualPlayedTime ? new Date(audio.actualPlayedTime).toLocaleString() : new Date(audio.scheduledTime).toLocaleString(); // Get the played time
+//                 const endTime = audio.actualEndTime ? new Date(audio.actualEndTime).toLocaleString() : ''; // Get the end time if available
+//                 
+//                 archiveItem.innerHTML = `
+//                     <div>
+//                         <p>ID: ${audio.id}</p>
+//                         <p>
+//                             <button class="upvote" onclick="voteUp(${audio.id}, this)">⬆️</button>
+//                             <button class="downvote" onclick="voteDown(${audio.id}, this)">⬇️</button>
+//                             ${audio.title ? audio.title : ''}
+//                             <span class="total-votes">(${audio.totalVotes} votes)</span>
+//                         </p>
+//                         ${audio.description ? `<p>${audio.description}</p>` : ""}
+//                         ${audio.logoUrl ? `<img loading="lazy" decoding="async" src="../uploads/${audio.logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""}
+//                         <p>Played Time: ${playedTime}</p>
+//                         ${endTime ? `<p>Ended Time: ${endTime}</p>` : ""}
+//                         <audio src="../uploads/${audio.audioUrl}" controls></audio>
+//                     </div>
+//                 `;
+//                 popularityArchiveContainer.appendChild(archiveItem); // Append the audio entry to the container
+//             });
+// 
+//             // Manage the visibility of the popularity archive items
+//             updatePopularityArchiveVisibility(); // Call the function to update visibility
+//         } else {
+//             console.error('Failed to retrieve audio entries: ' + data.message); // Log an error message if retrieval fails
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Error:', error); // Log an error message if there's an error during fetch
+//     });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********DOM001**************Part 8 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// // Fetch and display the Recent Archive on page load
+// if (false) fetch('includes/getRecentArchive.php')
+//     .then(response => response.json()) // Parse the response as JSON
+//     .then(data => {
+//         if (data.status === "success" && data.audios) { // Check if the status is "success" and there are audio entries
+//             const recentArchiveContainer = document.getElementById('bottomArchiveContainer003'); // Get the container for the recent archive
+// 
+//             // Populate the recent archive
+//             data.audios.forEach(audio => { // Loop through each audio entry
+//                 const archiveItem = document.createElement('div'); // Create a div for each audio entry
+//                 const scheduledTime = new Date(audio.scheduledTime).toLocaleString(); // Convert the scheduled time to a readable format
+//                 
+//                 archiveItem.innerHTML = `
+//                     <div>
+//                         <p>ID: ${audio.id}</p>
+//                         <p>${audio.title ? audio.title : ''}</p>
+//                         ${audio.description ? `<p>${audio.description}</p>` : ""}
+//                         ${audio.logoUrl ? `<img loading="lazy" decoding="async" src="../uploads/${audio.logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""}
+//                         <p>Scheduled Time: ${scheduledTime}</p>
+//                         <audio src="../uploads/${audio.audioUrl}" controls></audio>
+//                     </div>
+//                 `;
+//                 recentArchiveContainer.appendChild(archiveItem); // Append the audio entry to the container
+//             });
+//         } else {
+//             console.error('Failed to retrieve audio entries: ' + data.message); // Log an error message if retrieval fails
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Error:', error); // Log an error message if there's an error during fetch
+//     });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********DOM001**************Part 9 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// // Fetch and display the Random Archive on page load
+// if (false) fetch('includes/getRandomArchive.php')
+//     .then(response => response.json()) // Parse the response as JSON
+//     .then(data => {
+//         if (data.status === "success" && data.audios) { // Check if the status is "success" and there are audio entries
+//             const randomArchiveContainer = document.getElementById('bottomArchiveContainer010'); // Get the container for the random archive
+//             let visibleCount = 25; // Show first 25 entries by default
+// 
+//             function updateRandomArchiveVisibility() {
+//                 console.log("Managing random archive visibility");
+//                 const archiveItems = document.querySelectorAll('#bottomArchiveContainer010 > div'); // Get all archive items
+//                 const showButtonId = 'showMoreButtonRandom'; // Set the ID for the "Show More" button
+// 
+//                 archiveItems.forEach((item, index) => {
+//                     if (index < visibleCount) { // Show items within the visible count
+//                         item.style.display = 'block';
+//                     } else { // Hide items beyond the visible count
+//                         item.style.display = 'none';
+//                     }
+//                 });
+// 
+//                 const showMoreButton = document.getElementById(showButtonId); // Get the "Show More" button
+//                 if (showMoreButton) {
+//                     showMoreButton.remove(); // Remove the button if it exists
+//                 }
+// 
+//                 if (archiveItems.length > visibleCount) { // Check if there are more items to show
+//                     const showMoreButton = document.createElement('button'); // Create the "Show More" button
+//                     showMoreButton.id = showButtonId;
+//                     showMoreButton.innerText = 'Show Next 25?';
+//                     showMoreButton.className = 'button-style'; // Apply the same button styling
+//                     showMoreButton.onclick = () => {
+//                         visibleCount += 25; // Increase the visible count by 25
+//                         updateRandomArchiveVisibility(); // Update the visibility of archive items
+//                     };
+//                     randomArchiveContainer.appendChild(showMoreButton); // Append the "Show More" button to the container
+//                 }
+//             }
+// 
+//             // Populate the random archive
+//             data.audios.forEach(audio => { // Loop through each audio entry
+//                 const archiveItem = document.createElement('div'); // Create a div for each audio entry
+//                 const playedTime = audio.actualPlayedTime ? new Date(audio.actualPlayedTime).toLocaleString() : new Date(audio.scheduledTime).toLocaleString(); // Get the played time
+//                 const endTime = audio.actualEndTime ? new Date(audio.actualEndTime).toLocaleString() : ''; // Get the end time if available
+//                 
+//                 archiveItem.innerHTML = `
+//                     <div>
+//                         <p>ID: ${audio.id}</p>
+//                         <p>
+//                             <button class="upvote" onclick="voteUp(${audio.id}, this)">⬆️</button>
+//                             <button class="downvote" onclick="voteDown(${audio.id}, this)">⬇️</button>
+//                             ${audio.title ? audio.title : ''}
+//                         </p>
+//                         ${audio.description ? `<p>${audio.description}</p>` : ""}
+//                         ${audio.logoUrl ? `<img loading="lazy" decoding="async" src="../uploads/${audio.logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""}
+//                         <p>Played Time: ${playedTime}</p>
+//                         ${endTime ? `<p>Ended Time: ${endTime}</p>` : ""}
+//                         <audio src="../uploads/${audio.audioUrl}" controls></audio>
+//                     </div>
+//                 `;
+//                 randomArchiveContainer.appendChild(archiveItem); // Append the audio entry to the container
+//             });
+// 
+//             // Manage the visibility of the random archive items
+//             updateRandomArchiveVisibility(); // Call the function to update visibility
+//         } else {
+//             console.error('Failed to retrieve audio entries: ' + data.message); // Log an error message if retrieval fails
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Error:', error); // Log an error message if there's an error during fetch
+//     });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********DOM001**************Part 10 (Checked: "Was, in, working audio")
+// 
+// 
+// // Fetch and display the historical archive on page load
+// if (false) fetch('includes/getHistoricalArchive.php')
+//     .then(response => response.json()) // Parse the response as JSON
+//     .then(data => {
+//         if (data.status === "success" && data.audios) { // Check if the status is "success" and there are audio entries
+//             const historicalArchiveContainer = document.getElementById('bottomArchiveContainer006'); // Get the container for the historical archive
+//             let visibleCount = 25; // Show first 25 entries by default
+// 
+//             function updateHistoricalArchiveVisibility() {
+//                 console.log("Managing historical archive visibility");
+//                 const archiveItems = document.querySelectorAll('#bottomArchiveContainer006 > div'); // Get all archive items
+//                 const showButtonId = 'showMoreButtonHistorical'; // Set the ID for the "Show More" button
+// 
+//                 archiveItems.forEach((item, index) => {
+//                     if (index < visibleCount) { // Show items within the visible count
+//                         item.style.display = 'block';
+//                     } else { // Hide items beyond the visible count
+//                         item.style.display = 'none';
+//                     }
+//                 });
+// 
+//                 const showMoreButton = document.getElementById(showButtonId); // Get the "Show More" button
+//                 if (showMoreButton) {
+//                     showMoreButton.remove(); // Remove the button if it exists
+//                 }
+// 
+//                 if (archiveItems.length > visibleCount) { // Check if there are more items to show
+//                     const showMoreButton = document.createElement('button'); // Create the "Show More" button
+//                     showMoreButton.id = showButtonId;
+//                     showMoreButton.innerText = 'Show Next 25?';
+//                     showMoreButton.className = 'button-style'; // Apply the same button styling
+//                     showMoreButton.onclick = () => {
+//                         visibleCount += 25; // Increase the visible count by 25
+//                         updateHistoricalArchiveVisibility(); // Update the visibility of archive items
+//                     };
+//                     historicalArchiveContainer.appendChild(showMoreButton); // Append the "Show More" button to the container
+//                 }
+//             }
+// 
+//             // Populate the historical archive
+//             data.audios.forEach(audio => { // Loop through each audio entry
+//                 const archiveItem = document.createElement('div'); // Create a div for each audio entry
+//                 const playedTime = audio.actualPlayedTime ? new Date(audio.actualPlayedTime).toLocaleString() : new Date(audio.scheduledTime).toLocaleString(); // Get the played time
+//                 const endTime = audio.actualEndTime ? new Date(audio.actualEndTime).toLocaleString() : ''; // Get the end time if available
+//                 
+//                 console.log(audio.logoUrl); // Log the logo URL to the console for debugging
+// 
+//                 archiveItem.innerHTML = `
+//                     <div>
+//                         <p>ID: ${audio.id}</p>
+//                         <p>
+//                             <button class="upvote" onclick="voteUp(${audio.id}, this)">⬆️</button>
+//                             <button class="downvote" onclick="voteDown(${audio.id}, this)">⬇️</button>
+//                             ${audio.title ? audio.title : ''}
+//                         </p>
+//                         ${audio.description ? `<p>${audio.description}</p>` : ""}
+//                         ${audio.logoUrl ? `<img loading="lazy" decoding="async" src="../uploads/${audio.logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""}
+//                         <p>Played Time: ${playedTime}</p>
+//                         ${endTime ? `<p>Ended Time: ${endTime}</p>` : ""}
+//                         <audio src="../uploads/${audio.audioUrl}" controls></audio>
+//                     </div>
+//                 `;
+//                 historicalArchiveContainer.appendChild(archiveItem); // Append the audio entry to the container
+//             });
+// 
+//             // Manage the visibility of the historical archive items
+//             updateHistoricalArchiveVisibility(); // Call the function to update visibility
+//         } else {
+//             console.error('Failed to retrieve audio entries: ' + data.message); // Log an error message if retrieval fails
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Error:', error); // Log an error message if there's an error during fetch
+//     });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********DOM001**************Part 11 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// // Initialize channels setup on page load
+// setupPrePlaytimeChannels(); // Call the function to setup channels before playback starts
+// startScheduledPlayback(); // Call the function to start scheduled playback
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********DOM001**************Part 12  (Checked: "Was, in, working audio")
+// 
+// }); // <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<Where DOM Ends? it seems so.
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 1 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// function startRecording() {
+//     if (mediaStream) {
+//         // Create a new MediaRecorder instance with the media stream
+//         mediaRecorder = new MediaRecorder(mediaStream);
+//         // Start recording
+//         mediaRecorder.start();
+//         // Add event listener for when data is available
+//         mediaRecorder.addEventListener("dataavailable", (event) => {
+//             // Push the recorded data (audio chunk) to the audioChunks array
+//             audioChunks.push(event.data);
+//         });
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 2 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// function playGifs() {
+//     if (isMouseDown) {
+//         // Get a random index for the GIF array
+//         gifIndex = Math.floor(Math.random() * gifs.length);
+//         // Select the record button image
+//         const img = document.querySelector("#recordButton");
+//         // Set the source of the image to the selected GIF
+//         img.src = gifs[gifIndex];
+//         // Add an event listener for when the image is loaded
+//         img.onload = () => {
+//             // Set a timeout to continue playing GIFs if the mouse is still down
+//             setTimeout(() => {
+//                 if (isMouseDown) {
+//                     playGifs(); // Continue playing gifs if mouse is still down
+//                 }
+//             }, img.naturalHeight * 10); // Adjust the multiplier if needed
+//         };
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 3 (Checked: "Was, in, working audio")
+// 
+// 
+// async function handleRecordingStop() {
+//     // Create a Blob from the recorded audio chunks using WAV format
+//     const audioBlob = new Blob(audioChunks, { type: "audio/wav" });
+//     // Create a URL for the audio Blob
+//     const audioUrl = URL.createObjectURL(audioBlob);
+// 
+//     // Select the audio element and set its source to the audio URL
+//     const audioElement = document.getElementById("recordedAudio");
+//     audioElement.src = audioUrl;
+//     // Show the audio preview
+//     document.getElementById("audioPreview").style.display = "block";
+//     // Disable the upload MP3 button and change its background color to gray
+//     document.getElementById("uploadMp3Btn").disabled = true;
+//     document.getElementById("uploadMp3Btn").style.backgroundColor = "gray";
+//     // Clear the audio chunks array
+//     audioChunks = [];
+// 
+//     // Show the MP3 details section
+//     document.getElementById("mp3Details").style.display = "block";
+//     // Select the optional description field and show it
+//     const descriptionField = document.getElementById('OptionalDescriptionField');
+//     if (descriptionField) {
+//         descriptionField.style.display = 'block';
+//     }
+//     // Show the upload logo button
+//     document.getElementById("uploadLogoBtn").style.display = "inline";
+// 
+//     // Add an onclick event listener to the submit button
+//     document.getElementById("submitMp3").onclick = function() {
+//         console.log("Submitting recorded MP3");
+//         // Call the function to schedule the recorded MP3, passing the audio Blob
+//         scheduleRecordedMp3(audioBlob); // Pass the audioBlob
+//     };
+// 
+//     // Select the record button image and reset its source
+//     const img = document.querySelector("#recordButton");
+//     if (img) {
+//         img.src = '/includesUserPictures/UnionRadioLogoVersion003ForUnionRadioWebsite.webp';
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 4 (Checked: "Was, in, working audio") (Note: This handles the form to send data to the server)
+// 
+// function scheduleRecordedMp3(audioBlob) {
+//     // Get the scheduled time for the MP3, or use the current time if not provided
+//     const mp3Time = document.getElementById('mp3Time').value || new Date().toISOString();
+//     // Get the title of the MP3
+//     const mp3Title = document.getElementById('mp3Title').value;
+//     // Get the description of the MP3, if provided
+//     const mp3Description = document.getElementById('OptionalDescriptionField')?.value;
+// 
+//     // Create a new FormData object to hold the data to be sent
+//     const formData = new FormData();
+//     // Append the recorded audio blob to the form data
+//     formData.append('recordedAudio', audioBlob, 'recording.wav'); // Use the audioBlob in WAV format
+//     // Append the scheduled time to the form data
+//     formData.append('mp3Time', mp3Time);
+//     // Append the title to the form data
+//     formData.append('mp3Title', mp3Title);
+//     // Append the description to the form data
+//     formData.append('mp3Description', mp3Description);
+// 
+//     // Get the logo file, if provided
+//     const logoFile = document.getElementById('logoInput').files[0];
+//     if (logoFile) {
+//         // Append the logo file to the form data
+//         formData.append('logoFile', logoFile);
+//     }
+// 
+//     // Send the form data to the server using fetch
+//     fetch('includes/uploadRecordedAudio.php', {
+//         method: 'POST', // Use the POST method
+//         body: formData // Set the request body to the form data
+//     })
+//     .then(response => response.json()) // Parse the response as JSON
+//     .then(data => {
+//         if (data.status === "success") {
+//             // Get the play time as a timestamp
+//             const playTime = new Date(mp3Time).getTime();
+//             // Add the MP3 to the schedule
+//             addMp3ToSchedule(data.audio_id, data.audio_url, data.mp3Title, data.mp3Description, playTime, data.logo_url);
+// 
+//             // Clear the input fields
+//             document.getElementById('mp3Title').value = '';
+//             document.getElementById('logoInput').value = '';
+//             document.getElementById('OptionalDescriptionField').value = ''; 
+//             // Hide the MP3 details section
+//             document.getElementById('mp3Details').style.display = 'none';
+//             // Hide the upload logo button
+//             document.getElementById('uploadLogoBtn').style.display = 'none';
+//             // Hide the audio preview
+//             document.getElementById("audioPreview").style.display = "none"; 
+//             // Enable the upload MP3 button and reset its background color
+//             document.getElementById("uploadMp3Btn").disabled = false;
+//             document.getElementById("uploadMp3Btn").style.backgroundColor = "";
+// 
+//             // Clear the logo preview
+//             const existingImage = document.querySelector('#uploadLogoBtn + img');
+//             if (existingImage) {
+//                 existingImage.remove(); // Remove the existing image
+//             }
+//         } else {
+//             console.error('01Upload failed: ' + data.message); // Log an error message if the upload fails
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Error:', error); // Log an error message if there's an error during fetch
+//     });
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 5 (Checked: "Was, in, working audio") ***Update:> THERE WAS A PROBLEM AND SOLUTION, my code for some reason aint working perfectly ((with the: "02Upload failed") section) i need to learn how to access my php error logs to find out what the problem is). it aint playing the scheduled audios at their desired time. but, it is showing up on the calendar, with a playable 'play' button. that allows folks to play and see the thang. SO! we upgraded this code to 'refresh the page' (and have a toast saying its going to 'log the entry in <20sec' (via refreshing the page)); and that should be a temporary fix for now. -3:46pm on 1/24/25 ***Updated with sanitation & SQL Injection security(? did i do this?) as of 3:44pm on 2/5/25
+// 
+// 
+// // Sanitize function
+// function sanitize(input) {
+//     const div = document.createElement('div');
+//     div.appendChild(document.createTextNode(input));
+//     return div.innerHTML;
+// }
+// 
+// // Add an event listener to the submit button for the MP3 form
+// document.getElementById('submitMp3').addEventListener('click', function(event) {
+//     event.preventDefault(); // Prevent the default form submission
+//     const form = document.getElementById('mp3Form'); // Get the MP3 form
+//     const formData = new FormData(form); // Create a new FormData object with the form data
+// 
+//     // Get the scheduled time for the MP3
+//     const mp3Time = document.getElementById('mp3Time').value;
+//     formData.append('mp3Time', mp3Time); // Append the scheduled time to the form data
+//     // Get the title of the MP3 and sanitize it
+//     const mp3Title = sanitize(document.getElementById('mp3Title').value);
+//     formData.append('mp3Title', mp3Title); // Append the sanitized title to the form data
+//     // Get the description of the MP3 and sanitize it
+//     const mp3Description = sanitize(document.getElementById('OptionalDescriptionField').value);
+//     formData.append('mp3Description', mp3Description); // Append the sanitized description to the form data
+//     // Get the logo file, if provided
+//     const logoFile = document.getElementById('logoInput').files[0];
+//     if (logoFile) {
+//         formData.append('logoFile', logoFile); // Append the logo file to the form data
+//     }
+// 
+//     // Get the MP3 file input and its file, if provided
+//     const mp3FileInput = document.getElementById('fileInput');
+//     const mp3File = mp3FileInput ? mp3FileInput.files[0] : null;
+//     if (mp3File) {
+//         formData.append('my_audio', mp3File); // Append the MP3 file to the form data
+//     } else {
+//         // If no MP3 file, get the recorded audio file from the audio element
+//         const recordedAudioFile = document.getElementById('recordedAudio').src.split(',')[1];
+//         if (recordedAudioFile) {
+//             formData.append('recordedAudio', recordedAudioFile, 'recording.wav'); // Append the recorded audio file to the form data
+//         }
+//     }
+// 
+//     // If the upload MP3 button is disabled, indicate that this is a recorded audio
+//     if (document.getElementById("uploadMp3Btn").disabled) {
+//         formData.append('audioRecorded', '1'); // Indicate that this is a recorded audio
+//     }
+// 
+//     // Send the form data to the server using fetch
+//     console.log('Sending form data to server...');
+//     fetch(form.action, {
+//         method: 'POST', // Use the POST method
+//         body: formData // Set the request body to the form data
+//     })
+//     .then(response => response.text()) // Get the raw response text
+//     .then(text => {
+//         console.log('Raw server response:', text); // Log the raw server response
+//         try {
+//             const data = JSON.parse(text); // Try to parse the response as JSON
+//             console.log('Parsed response data:', data);
+// 
+//             if (data.status === "success") {
+//                 // Get the play time as a timestamp
+//                 const playTime = new Date(mp3Time).getTime();
+//                 // Add the MP3 to the schedule
+//                 addMp3ToSchedule(data.audio_id, data.audio_url, data.mp3Title, data.mp3Description, playTime, data.logo_url);
+// 
+//                 // Clear the input fields
+//                 document.getElementById('mp3Title').value = '';
+//                 document.getElementById('logoInput').value = '';
+//                 document.getElementById('OptionalDescriptionField').value = ''; 
+//                 // Hide the MP3 details section
+//                 document.getElementById('mp3Details').style.display = 'none';
+//                 // Hide the upload logo button
+//                 document.getElementById('uploadLogoBtn').style.display = 'none';
+//                 // Hide the audio preview
+//                 document.getElementById("audioPreview").style.display = "none"; 
+//                 // Enable the upload MP3 button and reset its background color
+//                 document.getElementById("uploadMp3Btn").disabled = false;
+//                 document.getElementById("uploadMp3Btn").style.backgroundColor = "";
+//             } else {
+//                 console.error('02Upload failed:', data.message); // Hey my love, i think i figured out why im getting this. ***A.) this error shows up because when i look through the logs. i see that both: "submitMp3.php" (also known as: "// ********NotDOMed**************Part 5" ) AAAAAAAAANNNNNNNDDDDDDD "uploadRecordedAudio.php" (also known as: // ********NotDOMed**************Part 4" (so one PRECEDING this) WHICH, (the one preceding this: uploadRecordedAudio.php" (also known as: // ********NotDOMed**************Part 4" SEEEEEEEEMS TO BEEEEEE, CLEARING THE INPUT FIELDS!!!!!!!!!!!!!! AND THIS "02Upload failed:" I THIIIIIIIIIIIIIIIIIIIIIIIIIIIIIINK~ IS TO REPRESENTTTTTTTTTTTTTTTTTTTTTT, that "it coulnt clear/delete any input fields. there was no success.' BECAUSEEEE IT WAS ALREADY COVERED (I THINK!!!!! BY:>) uploadRecordedAudio.php" (also known as: // ********NotDOMed**************Part 4))) I THINK!
+//             }
+//         } catch (error) {
+//             console.error('Error parsing JSON:', error); // Log any JSON parsing errors
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Error during fetch:', error); // Log an error message if there's an error during fetch
+//     });
+// });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 6 (Checked: "Was, in, working audio")
+// 
+// 
+// function addMp3ToSchedule(audioId, audioUrl, mp3Title, mp3Description, playTime, logoUrl) {
+//     console.log("Adding MP3 to schedule:", mp3Title); // Log the title of the MP3 being added
+//     const scheduleContainer = document.getElementById("scheduleContainer"); // Get the schedule container element
+//     const eventDate = new Date(playTime).toDateString(); // Convert the play time to a date string
+//     // Find a date slot in the schedule container that matches the event date
+//     let dateSlot = Array.from(scheduleContainer.children).find(child => child.dataset.date === eventDate);
+//     if (!dateSlot) { // If no matching date slot is found
+//         dateSlot = document.createElement('div'); // Create a new div element for the date slot
+//         dateSlot.dataset.date = eventDate; // Set the data-date attribute to the event date
+//         // Add a class based on whether the play time is in the past or future
+//         dateSlot.classList.add(playTime <= Date.now() ? "past-day" : "future-day");
+//         dateSlot.textContent = eventDate; // Set the text content to the event date
+//         scheduleContainer.appendChild(dateSlot); // Append the date slot to the schedule container
+//     }
+// 
+//     const newEvent = document.createElement('div'); // Create a new div element for the event
+//     newEvent.style.color = "white"; // Set the text color to white
+//     newEvent.innerHTML = `
+//         <div>${new Date(playTime).toLocaleTimeString()} 
+//         <span style="font-weight:bold; background: linear-gradient(10deg, #f7ec9c, #ff8651);-webkit-background-clip: text; color: transparent;">${mp3Title ? `${mp3Title}` : ""}</span>
+//         ${mp3Description ? `${mp3Description}` : ""}
+//         ${logoUrl ? `<p><img loading="lazy" decoding="async" src="../uploads/${logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
+//     </div>
+//     `;
+//     dateSlot.appendChild(newEvent); // Append the new event to the date slot
+// 
+//     const audioElement = document.createElement('audio'); // Create a new audio element
+//     audioElement.src = `../uploads/${audioUrl}`; // Set the source of the audio element to the audio URL
+//     audioElement.controls = true; // Enable audio controls
+// 
+//     // Add the MP3 details to the schedule array
+//     mp3Schedule.push({ 
+//         id: audioId,
+//         time: playTime, 
+//         title: mp3Title, 
+//         description: mp3Description,
+//         audioUrl: `../uploads/${audioUrl}`,
+//         logoUrl: `../uploads/${logoUrl}`, // Ensure logo URL is stored
+//         audio: audioElement 
+//     });
+// 
+//     // Sort the MP3 schedule by play time
+//     mp3Schedule.sort((a, b) => a.time - b.time);
+// 
+//     updateNextMp3(); // Update the next MP3 to be played
+// 
+//     const delay = playTime - Date.now(); // Calculate the delay until the play time
+// 
+//     // Check for multiple scheduled audios at the same time
+//     if (delay > 0) {
+//         // Create channels 5 seconds before the scheduled play time
+//         setTimeout(() => {
+//             setupChannels(mp3Schedule.filter(mp3 => mp3.time === playTime));
+//         }, delay - 5 * 1000);
+//     } else {
+//         playNextInQueue(0); // Play the next MP3 in the queue immediately if the delay is not positive
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 7 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// function updateNextMp3() {
+//     console.log("Updating next MP3 display"); // Log the action for debugging
+//     const now = new Date().getTime(); // Get the current time
+//     const upcomingMp3s = mp3Schedule.filter(mp3 => mp3.time > now); // Filter the MP3s that are scheduled to play in the future
+//     const nextMp3Container = document.getElementById('headerRightContainer004'); // Get the container element for displaying the next MP3
+// 
+//     nextMp3Container.innerHTML = ''; // Clear previous content
+// 
+//     if (upcomingMp3s.length > 0) { // Check if there are any upcoming MP3s
+//         const nextMp3 = upcomingMp3s[0]; // Get the next MP3 to be played
+//         nextMp3Container.innerHTML = `
+//             <p>${new Date(nextMp3.time).toLocaleString()} - ${nextMp3.title}</p>
+//         `; // Display the time and title of the next MP3
+//         if (upcomingMp3s.length > 1) { // Check if there is a second upcoming MP3
+//             const secondNextMp3 = upcomingMp3s[1]; // Get the second next MP3
+//             nextMp3Container.innerHTML += `
+//                 <p>${new Date(secondNextMp3.time).toLocaleString()} - ${secondNextMp3.title}</p>
+//             `; // Display the time and title of the second next MP3
+//         }
+//         if (upcomingMp3s.length > 2) { // Check if there is a third upcoming MP3
+//             const thirdNextMp3 = upcomingMp3s[2]; // Get the third next MP3
+//             nextMp3Container.innerHTML += `
+//                 <p>${new Date(thirdNextMp3.time).toLocaleString()} - ${thirdNextMp3.title}</p>
+//             `; // Display the time and title of the third next MP3
+//         }
+//     } else {
+//         // >>>>>>>>>>>>(this, IS, in audio that works but not here? -10:59pm on 1/16/25:>)>>>>>>>>>>>>reimplement if you so wish>>>>>>>>>>>>>>>>>>>>>>>>>>> nextMp3Container.innerHTML = '<p>No upcoming tracks</p>';  <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<< But, just so you know, it was comented out because of: //<<<<<<<<<<<<<< I commented this out as of 12/16/24 because (if you CTRL+F "No upcoming tracks" you'll notice its already covered elsewhere (around the: "function updateComingUpNext()")
+//     }
+// 
+//     const nextMp3Index = mp3Schedule.findIndex(mp3 => mp3.time > now); // Find the index of the next MP3 to be played
+//     if (nextMp3Index !== -1) { // If a next MP3 is found
+//         setTimeout(() => {
+//             playNextInQueue(nextMp3Index); // Schedule the next MP3 to play
+//         }, mp3Schedule[nextMp3Index].time - now); // Calculate the delay until the next MP3 should play
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 8 (Checked: "Was, in, working audio")
+// 
+// function playNextInQueue(index) {
+//     if (index < mp3Schedule.length) { // Check if the index is within the range of the schedule
+//         const nextMp3 = mp3Schedule[index]; // Get the next MP3 to be played
+//         const now = new Date().getTime(); // Get the current time
+//         if (nextMp3.time <= now) { // Check if it is time to play the next MP3
+//             playMp3(nextMp3.id, nextMp3.title, nextMp3.audioUrl, nextMp3.description, nextMp3.logoUrl, index + 1); // Play the next MP3
+//         } else {
+//             const delay = nextMp3.time - now; // Calculate the delay until the next MP3 should play
+//             setTimeout(() => {
+//                 playNextInQueue(index); // Schedule the next MP3 to play
+//             }, delay); // Set the timeout for the calculated delay
+//         }
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 9 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// function playMp3(audioId, mp3Title, audioUrl, mp3Description, logoUrl, nextIndex) {
+//     console.log("Playing MP3:", mp3Title, "URL:", audioUrl); // Log the MP3 title and URL being played
+//     const nowPlayingContainer = document.getElementById('headerRightContainer002'); // Get the container element for now playing
+//     nowPlayingContainer.innerHTML = `
+//         <p>${mp3Title}</p> <!-- Display the MP3 title -->
+//         ${mp3Description ? `<p>${mp3Description}</p>` : ""} <!-- Display the MP3 description if available -->
+//         ${logoUrl ? `<img loading="lazy" decoding="async" src="${logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""} <!-- Display the logo if available -->
+//     `;
+// 
+//     const audioElement = new Audio(audioUrl); // Create a new audio element with the audio URL
+//     audioElement.controls = true; // Enable audio controls
+//     nowPlayingContainer.appendChild(audioElement); // Append the audio element to the now playing container
+// 
+//     const playStartTime = new Date(); // Record the start time of the audio
+// 
+//     audioElement.play(); // Play the audio
+// 
+//     // Check if the audio is not playing after 10 seconds and skip if needed
+//     const checkPlayState = setTimeout(() => {
+//         if (audioElement.currentTime === 0 && !audioElement.paused) { // Check if the audio has not started playing
+//             console.warn("Audio failed to start, skipping to the next"); // Log a warning message
+//             updateSkippedAudio(audioId); // Mark the audio as skipped
+//             playNextInQueue(nextIndex); // Play the next MP3 in the queue
+//         }
+//     }, 10000); // 10 seconds
+// 
+//     audioElement.onended = function() {
+//         clearTimeout(checkPlayState); // Clear the timeout if the audio plays correctly
+//         console.log("MP3 ended:", mp3Title); // Log that the MP3 has ended
+//         const playEndTime = new Date(); // Record the end time of the audio
+//         const length = Math.round((playEndTime - playStartTime) / 1000); // Calculate length in seconds
+// 
+//         // Send the audio times to the server to update
+//         fetch('includes/updateAudioTimes.php', {
+//             method: 'POST',
+//             headers: {
+//                 'Content-Type': 'application/x-www-form-urlencoded' // Set the content type header
+//             },
+//             body: `audio_id=${audioId}&start_time=${playStartTime.toISOString()}&end_time=${playEndTime.toISOString()}&length=${length}` // Set the request body
+//         })
+//         .then(response => response.json()) // Parse the response as JSON
+//         .then(data => {
+//             if (data.status === 'success') {
+//                 console.log("Audio times updated successfully"); // Log success message
+//                 addMp3ToArchive(audioId, mp3Title, mp3Description, logoUrl, audioUrl); // Add to archive
+//             } else {
+//                 console.error("Failed to update audio times: " + data.message); // Log an error message if the update fails
+//             }
+//         })
+//         .catch(error => {
+//             console.error('Error:', error); // Log an error message if there's an error during fetch
+//         });
+// 
+//         // Add to recently played
+//         addRecentlyPlayed(audioId, mp3Title, mp3Description, logoUrl, audioUrl);
+// 
+//         // Continue playing the next MP3 in queue
+//         playNextInQueue(nextIndex);
+//     };
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 10 (Checked: "Was, in, working audio")
+// 
+// 
+// function updateSkippedAudio(audioId) {
+//     // Send a POST request to update the skipped audio status
+//     fetch('includes/updateSkippedAudio.php', {
+//         method: 'POST', // Use the POST method
+//         headers: {
+//             'Content-Type': 'application/x-www-form-urlencoded' // Set the content type header
+//         },
+//         body: `audio_id=${audioId}&skipped=1` // Set the request body with audio ID and skipped status
+//     })
+//     .then(response => response.json()) // Parse the response as JSON
+//     .then(data => {
+//         if (data.status === 'success') {
+//             console.log("Audio marked as skipped successfully"); // Log success message
+//         } else {
+//             console.error("Failed to mark audio as skipped: " + data.message); // Log an error message if the update fails
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Error:', error); // Log an error message if there's an error during fetch
+//     });
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 11 (Checked: "Was, in, working audio")
+// 
+// 
+// function setupChannels(audioEntries) {
+//     const channelsContainer = document.getElementById('Channels'); // Get the container element for channels
+//     if (audioEntries.length > 1) { // Check if there are multiple audio entries
+//         channelsContainer.innerHTML = `
+//             <h2 style="color: black;">
+//                 Ch: <span id="currentChannelNumber">1</span>
+//                 <button id="prevChannel" style="display:inline;">⬅️</button>
+//                 <button id="nextChannel">➡️</button>
+//             </h2>
+//         `; // Create the channel display with navigation buttons
+// 
+//         document.getElementById('nextChannel').addEventListener('click', () => {
+//             currentChannel = currentChannel === audioEntries.length ? 1 : currentChannel + 1; // Update to the next channel
+//             updateChannelDisplay(); // Update the channel display
+//         });
+// 
+//         document.getElementById('prevChannel').addEventListener('click', () => {
+//             currentChannel = currentChannel === 1 ? audioEntries.length : currentChannel - 1; // Update to the previous channel
+//             updateChannelDisplay(); // Update the channel display
+//         });
+// 
+//         // Initial display update
+//         updateChannelDisplay(); // Call the function to update the display initially
+//     } else {
+//         channelsContainer.innerHTML = ''; // Clear the container if there is only one audio entry
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 12 (Checked: "Was, in, working audio")
+// 
+// 
+// function updateChannelDisplay() {
+//     const channelsContainer = document.getElementById('Channels'); // Get the container element for channels
+//     // Loop through the children of the container and display the current channel
+//     Array.from(channelsContainer.children).forEach((child, index) => {
+//         child.style.display = (index + 1 === currentChannel) ? 'block' : 'none'; // Display only the current channel
+//     });
+// 
+//     const prevChannelButton = document.getElementById('prevChannel'); // Get the previous channel button
+//     const nextChannelButton = document.getElementById('nextChannel'); // Get the next channel button
+//     prevChannelButton.style.display = 'inline'; // Ensure the previous channel button is displayed
+//     nextChannelButton.style.display = 'inline'; // Ensure the next channel button is displayed
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 13 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// function addRecentlyPlayed(audioId, mp3Title, mp3Description, logoUrl, audioUrl) {
+//     const recentlyPlayedContainer = document.getElementById('headerRightContainer006'); // Get the container element for recently played MP3s
+// 
+//     // Add the most recently played MP3 to the beginning of the list
+//     recentlyPlayed.unshift({
+//         id: audioId,
+//         title: mp3Title,
+//         description: mp3Description,
+//         logoUrl: logoUrl,
+//         audioUrl: audioUrl
+//     });
+// 
+//     // Keep only the 3 most recent entries
+//     if (recentlyPlayed.length > 3) {
+//         recentlyPlayed.pop(); // Remove the oldest entry if there are more than 3
+//     }
+// 
+//     // Clear the container and add the recently played MP3s
+//     recentlyPlayedContainer.innerHTML = recentlyPlayed.map(mp3 => `
+//         <div>
+//             <button class="upvote" onclick="voteUp(${mp3.id}, this)">⬆️</button> <!-- Upvote button -->
+//             <button class="downvote" onclick="voteDown(${mp3.id}, this)">⬇️</button> <!-- Downvote button -->
+//             <p>${mp3.title}</p> <!-- Display the MP3 title -->
+//             ${mp3.description ? `<p>${mp3.description}</p>` : ""} <!-- Display the MP3 description if available -->
+//             ${mp3.logoUrl ? `<img loading="lazy" decoding="async" src="${mp3.logoUrl}" alt="Logo" style="max-width: 50px; max-height: 50px; object-fit: contain;">` : ""} <!-- Display the logo if available -->
+//         </div>
+//     `).join(''); // Join the HTML strings and set it as the innerHTML of the container
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 14 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// // Function to handle upvoting for MP3s
+// function voteUp(audioId, button) {
+//     fetch('includes/voteUp.php', {
+//         method: 'POST', // Use the POST method
+//         headers: {
+//             'Content-Type': 'application/x-www-form-urlencoded' // Set the content type header
+//         },
+//         body: `audio_id=${audioId}` // Set the request body with the audio ID
+//     })
+//     .then(response => {
+//         if (response.headers.get('content-type')?.includes('application/json')) {
+//             return response.json(); // Parse the response as JSON if the content type is JSON
+//         } else {
+//             return response.text().then(text => { throw new Error(text); }); // Otherwise, parse as text and throw an error
+//         }
+//     })
+//     .then(data => {
+//         if (data.status === 'success') {
+//             console.log("Upvote recorded successfully"); // Log success message
+//             button.classList.add('clicked'); // Add the 'clicked' class to the button
+//             button.nextSibling.classList.remove('clicked'); // Remove the 'clicked' state from the downvote button
+//         } else {
+//             console.error("Failed to record upvote: " + data.message); // Log an error message if the upvote fails
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Error:', error.message); // Log an error message if there's an error during fetch
+//     });
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 15 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// // Function to handle downvoting for MP3s
+// function voteDown(audioId, button) {
+//     fetch('includes/voteDown.php', {
+//         method: 'POST', // Use the POST method
+//         headers: {
+//             'Content-Type': 'application/x-www-form-urlencoded' // Set the content type header
+//         },
+//         body: `audio_id=${audioId}` // Set the request body with the audio ID
+//     })
+//     .then(response => {
+//         if (response.headers.get('content-type')?.includes('application/json')) {
+//             return response.json(); // Parse the response as JSON if the content type is JSON
+//         } else {
+//             return response.text().then(text => { throw new Error(text); }); // Otherwise, parse as text and throw an error
+//         }
+//     })
+//     .then(data => {
+//         if (data.status === 'success') {
+//             console.log("Downvote recorded successfully"); // Log success message
+//             button.classList.add('clicked'); // Add the 'clicked' class to the button
+//             button.previousSibling.classList.remove('clicked'); // Remove the 'clicked' state from the upvote button
+//         } else {
+//             console.error("Failed to record downvote: " + data.message); // Log an error message if the downvote fails
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Error:', error.message); // Log an error message if there's an error during fetch
+//     });
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 16 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// // Add an event listener to the upload logo button
+// document.getElementById('uploadLogoBtn').addEventListener('click', function(event) {
+//     event.preventDefault(); // Prevent any default action
+//     console.log("Upload logo button clicked"); // Log the action for debugging
+//     document.getElementById('logoInput').click(); // Trigger the logo input click
+// });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 17 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// 
+// // Add an event listener to the logo input change
+// document.getElementById('logoInput').addEventListener('change', function(event) {
+//     const file = event.target.files[0]; // Get the selected file
+//     console.log("Logo file selected:", file.name); // Log the file name for debugging
+//     if (file) {
+//         const reader = new FileReader(); // Create a new FileReader instance
+//         reader.onload = function(e) {
+//             // Clear any previous image previews
+//             const existingImage = document.querySelector('#uploadLogoBtn + img');
+//             if (existingImage) {
+//                 existingImage.remove(); // Remove the existing image
+//             }
+//             const img = document.createElement('img'); // Create a new image element
+//             img.src = e.target.result; // Set the source of the image to the file data
+//             img.style.maxWidth = '150px'; // Set the maximum width of the image
+//             img.style.maxHeight = '150px'; // Set the maximum height of the image
+//             img.style.objectFit = 'contain'; // Set the object-fit property to contain
+//             document.getElementById('uploadLogoBtn').insertAdjacentElement('afterend', img); // Insert the image after the upload logo button
+//         };
+//         reader.readAsDataURL(file); // Read the file as a data URL
+//     }
+// });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 18 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// 
+// // Function to manage Archive Visibility (showing only 10 archive entries at a time)
+// function manageArchiveVisibility() {
+//     // Retired debug output; uncomment when debugging archive visibility.
+//     // console.log("Managing archive visibility");
+//     const archiveItems = document.querySelectorAll('#bottomArchiveContainer > div'); // Get all archive items
+//     const showButtonId = 'showMoreButton'; // Set the ID for the "Show More" button
+// 
+//     archiveItems.forEach((item, index) => {
+//         if (index < visibleCount) { // Show items within the visible count
+//             item.style.display = 'block';
+//         } else { // Hide items beyond the visible count
+//             item.style.display = 'none';
+//         }
+//     });
+// 
+//     const showMoreButton = document.getElementById(showButtonId); // Get the "Show More" button
+//     if (showMoreButton) {
+//         showMoreButton.remove(); // Remove the button if it exists
+//     }
+// 
+//     if (archiveItems.length > visibleCount) { // Check if there are more items to show
+//         const showMoreButton = document.createElement('button'); // Create the "Show More" button
+//         showMoreButton.id = showButtonId;
+//         showMoreButton.innerText = 'Show Next 10?';
+//         showMoreButton.className = 'button-style'; // Apply the same button styling
+//         showMoreButton.onclick = () => {
+//             visibleCount += 10; // Increase the visible count by 10
+//             manageArchiveVisibility(); // Update the visibility of archive items
+//         };
+//         document.getElementById('bottomArchiveContainer').appendChild(showMoreButton); // Append the "Show More" button to the container
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 19 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// // Initialize archive visibility management on page load
+// manageArchiveVisibility(); // Call the function to manage archive visibility initially
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 20 (Checked: "Was, in, working audio") (NEVER TESTED ITS RE-IMPLEMENTATION! -11:10pm on 1/16/25)
+// 
+// 
+// 
+// 
+// // Function to generate schedule grid
+// //i believe this is a repeat                        function generateSchedule() {
+// //i believe this is a repeat                            const container = document.getElementById('scheduleContainer');
+// //i believe this is a repeat                            const currentDate = new Date();
+// //i believe this is a repeat                            currentDate.setDate(currentDate.getDate() - 14);
+// //i believe this is a repeat
+// //i believe this is a repeat                            for (let i = 0; i < 31; i++) {
+// //i believe this is a repeat                                const day = document.createElement('div');
+// //i believe this is a repeat                                if (i === 14) {
+// //i believe this is a repeat                                    day.classList.add('current-day');
+// //i believe this is a repeat                                } else if (i < 14) {
+// //i believe this is a repeat                                    day.classList.add('past-day');
+// //i believe this is a repeat                                } else {
+// //i believe this is a repeat                                    day.classList.add('future-day');
+// //i believe this is a repeat                                }
+// //i believe this is a repeat                                day.dataset.date = currentDate.toDateString();
+// //i believe this is a repeat                                day.textContent = currentDate.toDateString();
+// //i believe this is a repeat                                container.appendChild(day);
+// //i believe this is a repeat                                currentDate.setDate(currentDate.getDate() + 1);
+// //i believe this is a repeat                            }
+// //i believe this is a repeat                        }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Triggered AFTER DOM Loaded************** Part 0  (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// // Initialize the script after DOM content is loaded
+// document.addEventListener("DOMContentLoaded", () => {
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Triggered AFTER DOM Loaded************** Part 2 (Checked: "Was, in, working audio")
+// 
+//     // Handle recording with image
+//     const img = document.querySelector("#recordButton"); // Select the record button image
+//     if (img) {
+//         img.addEventListener("mousedown", () => {
+//             // Add an event listener for the mousedown event on the record button
+//             isMouseDown = true; // Set isMouseDown to true
+//             startRecording(); // Start recording audio
+//             playGifs(); // Play GIFs for recording animation
+//         });
+// 
+//         img.addEventListener("mouseup", () => {
+//             // Add an event listener for the mouseup event on the record button
+//             isMouseDown = false; // Set isMouseDown to false
+//             if (mediaRecorder) {
+//                 mediaRecorder.stop(); // Stop the media recorder
+//                 mediaRecorder.addEventListener("stop", handleRecordingStop); // Handle the stop event of the recorder
+//             }
+//         });
+// 
+//         img.addEventListener("mouseleave", () => {
+//             // Add an event listener for the mouseleave event on the record button
+//             if (isMouseDown) {
+//                 isMouseDown = false; // Set isMouseDown to false
+//                 if (mediaRecorder && mediaRecorder.state === "recording") {
+//                     mediaRecorder.stop(); // Stop the media recorder if it's recording
+//                 }
+//             }
+//         });
+//     } else {
+//         console.error("Element with ID 'recordButton' not found."); // Log an error message if the record button is not found
+//     }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Triggered AFTER DOM Loaded************** Part 3 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+//     // Handle removing audio preview
+//     const removeAudioBtn = document.getElementById("removeAudioBtn"); // Select the remove audio button
+//     if (removeAudioBtn) {
+//         removeAudioBtn.addEventListener("click", () => {
+//             // Add an event listener for the click event on the remove audio button
+//             document.getElementById("audioPreview").style.display = "none"; // Hide the audio preview
+//             document.getElementById("uploadMp3Btn").disabled = false; // Enable the upload MP3 button
+//             document.getElementById("uploadMp3Btn").style.backgroundColor = ""; // Reset the background color of the upload MP3 button
+//             document.getElementById("recordedAudio").src = ""; // Clear the audio source
+//             document.getElementById("mp3Details").style.display = "none"; // Hide the MP3 details section
+//         });
+//     } else {
+//         console.error("Element with ID 'removeAudioBtn' not found."); // Log an error message if the remove audio button is not found
+//     }
+// 
+// 
+// 
+// 
+//     // ********Triggered AFTER DOM Loaded************** Part 4 (Checked: "Was, in, working audio")
+// 
+//     //i believe this is a repeat:>>>>>>>>> and only this line here:>>>>>>>>>>>>            generateSchedule(); // Ensure the schedule is generated on page load
+// 
+// 
+// 
+// 
+// // ********Triggered AFTER DOM Loaded************** Part 5  (Checked: "Was, in, working audio" BUT:>>>>>>>>>>>>>> **********************THIS IS VERY DIFFERENT THAN MY AUDIO ONE, FOR EXAMPLE, I HAVE A FK TON OF LETS, THAT DOES, SEEM TO GIVE ME THE EASIEST SIGNAL OF MY WIRES BEING CROSSED HERE; ALSO; I HAVE ANOTHER PART CALLED XXX PART UNO OF 3, THAT USED TO BE ON, ALONG WITH THIS ONE('s older version) SO MAYBE BOTH OF THAT ONE AND THESE ONES ON ARE SUPPOSED TO BE THERE TOGETHER!? idk, maybe the first one fetches the data, and this one shows it? no clue if im reading that right; or i could be 100% wrong yo. ANYWHO! LETS CALL THIS QUEST ZZZ Part 1 of Z -11:17pm on 1/16/25)
+// 
+// //Note to self:> Hey my love, this stuff below is most likely really important. but right now, im looking for code thats creating duplicates. and this seems to be one of them. im looking for 2. lets call this XXX Part 2 of 3
+// //Extra Note, related to this ^^^^ well thats interesting. if you CTRL+F This line here ^^^ you'll see the same commented out thang twice. (the individual line above it. and the code below it. thats interesting. might be really important to figure it out my love but hey, this is interesting. XXX part 3 of 3)
+// //Extra Extra Note:> This stuff was commented out, cause, after i 'schedule a video' and it plays. and its in the calendar. and after it plays it goes bye bye. in the calendar, if it 'used to show (optional:) title,description, logo, ALONG WITH scheduled times? THIS CODE, only had it show scheduled time. which i suppose makes sense, cause, this php file is not equipped for that yo. and it sees to be a repeat. so to integrate it, i'd have to like, upgrade this type of php file or a whole other php file that brings these entries back after theyve played. you know? =D! 
+// 
+// // ***********************Fetch and display the scheduled MP3s from the database >>>>> HAS BEEN COMMENTED OUT AS OF 10:02pm on 1/19/25 DUE TO HOW CLOSE IT WAS TO WHAT PART 6 WAS DOING; SO I JUST MERGED ANY STUFF FROM PART 5 TO PART 6 AND COMMENTED OUT PART 5
+//  if (false) fetch('includes/getScheduledMp3s.php')
+//     .then(response => response.json()) // Parse the response as JSON
+//     .then(data => {
+//         console.log('Fetched MP3s Data:', data); // Log the entire response
+// 
 //         if (data.status === "success" && data.mp3s) { // Check if the status is "success" and there are MP3s
 //             data.mp3s.forEach(mp3 => { // Loop through each MP3
+//                 console.log('Processing MP3:', mp3); // Log each MP3 entry
+// 
 //                 const playTime = new Date(mp3.audio_scheduled_time_to_play).getTime(); // Convert the scheduled play time to a timestamp
-//                 addMp3ToSchedule(mp3.id, mp3.audio_url, mp3.audio_title_user_uploaded, mp3.audio_description, playTime, mp3.audio_logo_url); // Add the MP3 to the schedule
+// 
+//                 let id = mp3.id;
+//                 let url = mp3.audio_url ? mp3.audio_url : mp3.video_url; // Use audio URL if available, otherwise use video URL
+//                 let title = mp3.audio_title_user_uploaded ? mp3.audio_title_user_uploaded : mp3.video_title; // Use audio title if available, otherwise use video title
+//                 let description = mp3.audio_description ? mp3.audio_description : mp3.video_description; // Use audio description if available, otherwise use video description
+//                 let logoUrl = mp3.audio_logo_url ? mp3.audio_logo_url : mp3.video_logo_url; // Use audio logo URL if available, otherwise use video logo URL
+//                 let audioUrl = mp3.audio_url;
+//                 let videoUrl = mp3.video_url;
+// 
+//                 // Directly use the video details if audio details are not found
+//                 if (title || description || logoUrl) {
+//                     addMp3ToSchedule(id, url, title, description, playTime, logoUrl, audioUrl, videoUrl);
+//                 } else {
+//                     // Retry logic to ensure details are correctly assigned
+//                     let attempts = 0;
+//                     const intervalId = setInterval(() => {
+//                         attempts++;
+//                         console.log(`Attempt ${attempts}: Updating schedule for ID: ${id}`);
+//                         addMp3ToSchedule(id, url, title, description, playTime, logoUrl, audioUrl, videoUrl);
+// 
+//                         // Check if the update was successful
+//                         const eventElement = document.querySelector(`#event-${id}`);
+//                         if (eventElement && eventElement.innerHTML.includes(title)) {
+//                             clearInterval(intervalId); // Clear the interval if the update was successful
+//                             console.log('Successfully updated schedule for ID:', id);
+//                         }
+// 
+//                         if (attempts >= 10) {
+//                             clearInterval(intervalId); // Stop trying after 10 attempts
+//                             console.error('Failed to update schedule after 10 attempts for ID:', id);
+//                         }
+//                     }, 4000); // Retry every 4 seconds
+//                 }
 //             });
 //             updateNextMp3(); // Ensure the next MP3 is scheduled to play
-
+// 
+//             // Setup channels for MP3s scheduled at the same time
+//             const groupedByTime = {};
+//             data.mp3s.forEach(mp3 => {
+//                 const time = new Date(mp3.audio_scheduled_time_to_play).getTime(); // Convert the scheduled play time to a timestamp
+//                 if (!groupedByTime[time]) {
+//                     groupedByTime[time] = []; // Initialize an array if it doesn't exist for this time
+//                 }
+//                 groupedByTime[time].push(mp3); // Add the MP3 to the array for this time
+//             });
+// 
+//             Object.keys(groupedByTime).forEach(time => {
+//                 setupChannels(groupedByTime[time]); // Setup channels for MP3s scheduled at the same time
+//             });
+//         } else {
+//             console.error('Failed to retrieve scheduled MP3s: ' + data.message); // Log an error message if retrieval fails
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Error:', error); // Log an error message if there's an error during fetch
+//     });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+//     // ********Triggered AFTER DOM Loaded************** Part 6 NOT IN WORKING AUDIOS, I CHECKED -11:38pm on 1/16/25 ***Update:> PART 5 and PART 6 seemed very similar, so i combined them as of (and commented out part 5) -10:00pm on 1/19/25 ***Update:> Note:> this code block is more for: 'handles fetching and scheduling MP3s from a database'. -10:09pm on 1/19/25
+// 
+// // Fetch and display the scheduled MP3s from the database
+// if (false) fetch('includes/getScheduledMp3s.php')
+//     .then(response => response.json()) // Parse the response as JSON
+//     .then(data => {
+//         console.log('Fetched MP3s Data:', data); // Log the entire response
+// 
+//         if (data.status === "success" && data.mp3s) { // Check if the status is "success" and there are MP3s
+//             const dateEntries = {}; // Object to store entries by date
+// 
+//             data.mp3s.forEach(mp3 => { // Loop through each MP3
+//                 console.log('Processing MP3:', mp3); // Log each MP3 entry
+// 
+//                 // Periodically check and reorder entries
+// let reorderAttempts = 0;
+// const reorderIntervalId = setInterval(() => {
+//     // Increment reorder attempts
+//     reorderAttempts++;
+//     console.log(`Reorder Attempt ${reorderAttempts}: Checking and reordering calendar entries`);
+// 
+//     const scheduleContainer = document.getElementById('scheduleContainer'); // Get the schedule container element
+//     const dateSlots = Array.from(scheduleContainer.children); // Get all date slots as an array
+//     dateSlots.forEach(dateSlot => {
+//         const eventDate = dateSlot.dataset.date; // Get the date associated with the slot
+//         if (dateEntries[eventDate]) { // Check if there are entries for this date
+//             const entries = dateEntries[eventDate]; // Get the entries for this date
+// 
+//             // Sort entries by playTime in descending order
+//             entries.sort((a, b) => b.playTime - a.playTime);
+// 
+//             // Clone the date header
+//             const dateHeader = dateSlot.firstChild.cloneNode(true);
+// 
+//             // Remove all child nodes
+//             while (dateSlot.firstChild) {
+//                 dateSlot.removeChild(dateSlot.firstChild);
+//             }
+// 
+//             // Reappend the cloned date header
+//             dateSlot.appendChild(dateHeader);
+// 
+//             // Reappend sorted entries
+//             entries.forEach(entry => {
+//                 let existingEvent = document.createElement('p'); // Create a new paragraph element for the event
+//                 existingEvent.id = `event-${entry.id}`; // Set the event ID
+//                 existingEvent.style.color = "white"; // Set the text color to white
+//                 existingEvent.innerHTML = `
+//                     <div>${new Date(entry.playTime).toLocaleTimeString()} 
+//                     <span style="cursor: pointer;" onclick="playMedia('${entry.audioUrl}', '${entry.videoUrl}')">►</span> <span style="font-weight:bold; background: linear-gradient(10deg, #f7ec9c, #ff8651);-webkit-background-clip: text; color: transparent;">${entry.title ? `${entry.title}` : ""}</span>
+//                     ${entry.description ? `${entry.description}` : ""}
+//                     ${entry.logoUrl ? `<p id="logo-${entry.id}"><img loading="lazy" decoding="async" src="../uploads/${entry.logoUrl}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
+//                     
+//                         
+//                         umiumiumiID: ${entry.id} //Quest:> Let me know if you see this umiumiumi show up somewhere/ (bonus points for 'and how it showed up where it showed up' thank you! -Salem) [[[umiumiumi is our 'controlledBug' its here to help us find the code when we see it on the real world. if you see umiumiumi; this is what caused it; so you know what to do with it -2:25pm on 10/14/25]]]
+//                     
+//                 </div>
+//                 `;
+//                 dateSlot.appendChild(existingEvent); // Append the event to the date slot
+// 
+//                 // Add loading GIF if the logo file exists and image hasn't been loaded
+//                 if (entry.logoUrl && !loadedImages[entry.id]) {
+//                     const logoContainer = document.getElementById(`logo-${entry.id}`);
+//                     logoContainer.innerHTML = '<img loading="lazy" decoding="async" src="/includesUserPictures/UminionRadioGIFversion06.webp" alt="Loading..." style="width: 100px; height: 100px;">';
+//                     checkAndUpdateLogo(entry.id, entry.logoUrl, 0); // Check and update the logo
+//                 }
+//             });
+//         }
+//     });
+// 
+//     if (reorderAttempts >= 10) {
+//         clearInterval(reorderIntervalId); // Stop after 10 attempts
+//         console.log('Stopped reordering after 10 attempts');
+//     }
+// }, 6000); // Check and reorder every 6 seconds
+// 
+// 
+//                 const playTime = new Date(mp3.audio_scheduled_time_to_play).getTime(); // Convert the scheduled play time to a timestamp
+// 
+//                 let id = mp3.id;
+//                 let url = mp3.audio_url ? mp3.audio_url : mp3.video_url; // Use audio URL if available, otherwise use video URL
+//                 let title = mp3.audio_title_user_uploaded ? mp3.audio_title_user_uploaded : mp3.video_title; // Use audio title if available, otherwise use video title
+//                 let description = mp3.audio_description ? mp3.audio_description : mp3.video_description; // Use audio description if available, otherwise use video description
+//                 let logoUrl = mp3.audio_logo_url ? mp3.audio_logo_url : mp3.video_logo_url; // Use audio logo URL if available, otherwise use video logo URL
+//                 let audioUrl = mp3.audio_url;
+//                 let videoUrl = mp3.video_url;
+// 
+//                 // Directly use the video details if audio details are not found
+//                 if (title || description || logoUrl) {
+//                     addMp3ToSchedule(id, url, title, description, playTime, logoUrl, audioUrl, videoUrl); // Add MP3 to the schedule
+//                 } else {
+//                     // Retry logic to ensure details are correctly assigned
+//                     let attempts = 0;
+//                     const intervalId = setInterval(() => {
+//                         attempts++;
+//                         console.log(`Attempt ${attempts}: Updating schedule for ID: ${id}`);
+//                         addMp3ToSchedule(id, url, title, description, playTime, logoUrl, audioUrl, videoUrl); // Retry adding MP3 to the schedule
+// 
+//                         // Check if the update was successful
+//                         const eventElement = document.querySelector(`#event-${id}`);
+//                         if (eventElement && eventElement.innerHTML.includes(title)) {
+//                             clearInterval(intervalId); // Clear the interval if the update was successful
+//                             console.log('Successfully updated schedule for ID:', id);
+//                         }
+// 
+//                         if (attempts >= 10) {
+//                             clearInterval(intervalId); // Stop trying after 10 attempts
+//                             console.error('Failed to update schedule after 10 attempts for ID:', id);
+//                         }
+//                     }, 4000); // Retry every 4 seconds
+//                 }
+// 
+// 
+//                 // Add entry to dateEntries object
+//                 const eventDate = new Date(playTime).toDateString(); // Convert play time to a date string
+//                 if (!dateEntries[eventDate]) {
+//                     dateEntries[eventDate] = []; // Initialize an array if it doesn't exist for this date
+//                 }
+//                 dateEntries[eventDate].push({ id, url, title, description, playTime, logoUrl, audioUrl, videoUrl }); // Add the MP3 entry to the dateEntries object
+//             });
+//             // Periodically check and reorder entries
+//             let reorderAttempts = 0;
+//             const reorderIntervalId = setInterval(() => {
+//                 // Increment reorder attempts
+//                 reorderAttempts++;
+//                 console.log(`Reorder Attempt ${reorderAttempts}: Checking and reordering calendar entries`);
+// 
+//                 const scheduleContainer = document.getElementById('scheduleContainer'); // Get the schedule container element
+//                 const dateSlots = Array.from(scheduleContainer.children); // Get all date slots as an array
+//                 dateSlots.forEach(dateSlot => {
+//                     const eventDate = dateSlot.dataset.date; // Get the date associated with the slot
+//                     if (dateEntries[eventDate]) { // Check if there are entries for this date
+//                         const entries = dateEntries[eventDate]; // Get the entries for this date
+// 
+//                         // Sort entries by playTime in descending order
+//                         entries.sort((a, b) => b.playTime - a.playTime);
+// 
+//                         // Clone the date header
+//                         const dateHeader = dateSlot.firstChild.cloneNode(true);
+// 
+//                         // Remove all child nodes
+//                         while (dateSlot.firstChild) {
+//                             dateSlot.removeChild(dateSlot.firstChild);
+//                         }
+// 
+//                         // Reappend the cloned date header
+//                         dateSlot.appendChild(dateHeader);
+// 
+//                         // Reappend sorted entries
+//         entries.forEach(entry => {
+//   let existingEvent = document.createElement('p');
+//   existingEvent.id = `event-${entry.id}`;
+//   existingEvent.style.color = "white";
+//   existingEvent.innerHTML = `
+//     <div>
+//       ${new Date(entry.playTime).toLocaleTimeString()} 
+//       <span class="controlsRowForModalSharingSocials">
+//         <span class="playBtnForModalSharingSocials" onclick="playMedia('${entry.audioUrl}', '${entry.videoUrl}')">►</span>
+//         <button 
+//           class="shareBtnForModalSharingSocials" 
+//           onclick="openShareModalForModalSharingSocials('${entry.id}')">
+//         </button>
+//       </span>
+//       <span style="font-weight:bold; background: linear-gradient(10deg, #f7ec9c, #ff8651); -webkit-background-clip: text; color: transparent;">
+//         ${entry.title ? `${entry.title}` : ""}
+//       </span>
+//       ${entry.description ? `${entry.description}` : ""}
+//       ${entry.logoUrl ? `<p id="logo-${entry.id}"><img loading="lazy" decoding="async" src="../uploads/${entry.logoUrl}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
+//       
+//       ID: ${entry.id}
+//     </div>
+//   `;
+// 
+//   // append the event into your container
+//   dateSlot.appendChild(existingEvent);
+// 
+//   // 🔹 now initialize the share button cycling
+//   const shareBtn = existingEvent.querySelector(".shareBtnForModalSharingSocials");
+//   if (shareBtn) {
+//     initShareButton(shareBtn);
+//   }
+// 
+// 
+// 
+// 
+// 
+// 
+//     dateSlot.appendChild(existingEvent); // Append the event to the date slot // This modal^ share thang is part of github collab project 002 1of4 (found in github wiki) as of 2:10am on 10/15/25
+// 
+//     // Add loading GIF if the logo file exists and image hasn't been loaded
+//     if (entry.logoUrl && !loadedImages[entry.id]) {
+//         const logoContainer = document.getElementById(`logo-${entry.id}`);
+//         logoContainer.innerHTML = '<img loading="lazy" decoding="async" src="/includesUserPictures/UminionRadioGIFversion06.webp" alt="Loading..." style="width: 100px; height: 100px;">';
+//         checkAndUpdateLogo(entry.id, entry.logoUrl, 0); // Check and update the logo
+//     }
+// });
+// 
+//                     }
+//                 });
+// 
+//                 if (reorderAttempts >= 10) {
+//                     clearInterval(reorderIntervalId); // Stop after 10 attempts
+//                     console.log('Stopped reordering after 10 attempts');
+//                 }
+//             }, 6000); // Check and reorder every 6 seconds
+// 
+//             updateNextMp3(); // Ensure the next MP3 is scheduled to play
+// 
 //             // Setup channels for MP3s scheduled at the same time
 //             const groupedByTime = {}; // Initialize an object to group MP3s by their scheduled time
-//             data.mp3s.forEach(mp3 => { // Loop through each MP3 again
+//             data.mp3s.forEach(mp3 => { // Loop through each MP3
 //                 const time = new Date(mp3.audio_scheduled_time_to_play).getTime(); // Convert the scheduled play time to a timestamp
 //                 if (!groupedByTime[time]) { // If there is no entry for this time, create an empty array
 //                     groupedByTime[time] = [];
 //                 }
 //                 groupedByTime[time].push(mp3); // Add the MP3 to the array for this time
 //             });
-
-//             Object.keys(groupedByTime).forEach(time => { // Loop through each time in the groupedByTime object
+// 
+//             // Loop through each time in the groupedByTime object
+//             Object.keys(groupedByTime).forEach(time => {
 //                 setupChannels(groupedByTime[time]); // Setup channels for the MP3s scheduled at this time
 //             });
 //         } else {
@@ -5200,5255 +6960,3538 @@ if (removeAudioBtn) {
 //     .catch(error => {
 //         console.error('Error:', error); // Log an error message if there's an error during fetch
 //     });
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********DOM001**************Part 7 (Checked: "Was, in, working audio")
-
-
-
-
- // Fetch the popularity archive data from the server
- if (false) fetch('includes/getPopularityArchive.php')
-    .then(response => response.json()) // Parse the response as JSON
-    .then(data => {
-        if (data.status === "success" && data.audios) { // Check if the status is "success" and there are audio entries
-            const popularityArchiveContainer = document.getElementById('bottomArchiveContainer002'); // Get the container for the popularity archive
-            let visibleCount = 15; // Show first 15 entries by default
-
-            function updatePopularityArchiveVisibility() {
-                console.log("Managing popularity archive visibility");
-                const archiveItems = document.querySelectorAll('#bottomArchiveContainer002 > div'); // Get all archive items
-                const showButtonId = 'showMoreButtonPopularity'; // Set the ID for the "Show More" button
-
-                archiveItems.forEach((item, index) => {
-                    if (index < visibleCount) { // Show items within the visible count
-                        item.style.display = 'block';
-                    } else { // Hide items beyond the visible count
-                        item.style.display = 'none';
-                    }
-                });
-
-                const showMoreButton = document.getElementById(showButtonId); // Get the "Show More" button
-                if (showMoreButton) {
-                    showMoreButton.remove(); // Remove the button if it exists
-                }
-
-                if (archiveItems.length > visibleCount) { // Check if there are more items to show
-                    const showMoreButton = document.createElement('button'); // Create the "Show More" button
-                    showMoreButton.id = showButtonId;
-                    showMoreButton.innerText = 'Show Next 15?';
-                    showMoreButton.className = 'button-style'; // Apply the same button styling
-                    showMoreButton.onclick = () => {
-                        visibleCount += 15; // Increase the visible count by 15
-                        updatePopularityArchiveVisibility(); // Update the visibility of archive items
-                    };
-                    popularityArchiveContainer.appendChild(showMoreButton); // Append the "Show More" button to the container
-                }
-            }
-
-            // Populate the popularity archive
-            data.audios.forEach(audio => {
-                const archiveItem = document.createElement('div'); // Create a div for each audio entry
-                const playedTime = audio.actualPlayedTime ? new Date(audio.actualPlayedTime).toLocaleString() : new Date(audio.scheduledTime).toLocaleString(); // Get the played time
-                const endTime = audio.actualEndTime ? new Date(audio.actualEndTime).toLocaleString() : ''; // Get the end time if available
-                
-                archiveItem.innerHTML = `
-                    <div>
-                        <p>ID: ${audio.id}</p>
-                        <p>
-                            <button class="upvote" onclick="voteUp(${audio.id}, this)">⬆️</button>
-                            <button class="downvote" onclick="voteDown(${audio.id}, this)">⬇️</button>
-                            ${audio.title ? audio.title : ''}
-                            <span class="total-votes">(${audio.totalVotes} votes)</span>
-                        </p>
-                        ${audio.description ? `<p>${audio.description}</p>` : ""}
-                        ${audio.logoUrl ? `<img loading="lazy" decoding="async" src="../uploads/${audio.logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""}
-                        <p>Played Time: ${playedTime}</p>
-                        ${endTime ? `<p>Ended Time: ${endTime}</p>` : ""}
-                        <audio src="../uploads/${audio.audioUrl}" controls></audio>
-                    </div>
-                `;
-                popularityArchiveContainer.appendChild(archiveItem); // Append the audio entry to the container
-            });
-
-            // Manage the visibility of the popularity archive items
-            updatePopularityArchiveVisibility(); // Call the function to update visibility
-        } else {
-            console.error('Failed to retrieve audio entries: ' + data.message); // Log an error message if retrieval fails
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error); // Log an error message if there's an error during fetch
-    });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********DOM001**************Part 8 (Checked: "Was, in, working audio")
-
-
-
-
-// Fetch and display the Recent Archive on page load
-if (false) fetch('includes/getRecentArchive.php')
-    .then(response => response.json()) // Parse the response as JSON
-    .then(data => {
-        if (data.status === "success" && data.audios) { // Check if the status is "success" and there are audio entries
-            const recentArchiveContainer = document.getElementById('bottomArchiveContainer003'); // Get the container for the recent archive
-
-            // Populate the recent archive
-            data.audios.forEach(audio => { // Loop through each audio entry
-                const archiveItem = document.createElement('div'); // Create a div for each audio entry
-                const scheduledTime = new Date(audio.scheduledTime).toLocaleString(); // Convert the scheduled time to a readable format
-                
-                archiveItem.innerHTML = `
-                    <div>
-                        <p>ID: ${audio.id}</p>
-                        <p>${audio.title ? audio.title : ''}</p>
-                        ${audio.description ? `<p>${audio.description}</p>` : ""}
-                        ${audio.logoUrl ? `<img loading="lazy" decoding="async" src="../uploads/${audio.logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""}
-                        <p>Scheduled Time: ${scheduledTime}</p>
-                        <audio src="../uploads/${audio.audioUrl}" controls></audio>
-                    </div>
-                `;
-                recentArchiveContainer.appendChild(archiveItem); // Append the audio entry to the container
-            });
-        } else {
-            console.error('Failed to retrieve audio entries: ' + data.message); // Log an error message if retrieval fails
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error); // Log an error message if there's an error during fetch
-    });
-
-
-
-
-
-
-
-
-
-
-
-
-// ********DOM001**************Part 9 (Checked: "Was, in, working audio")
-
-
-
-
-// Fetch and display the Random Archive on page load
-if (false) fetch('includes/getRandomArchive.php')
-    .then(response => response.json()) // Parse the response as JSON
-    .then(data => {
-        if (data.status === "success" && data.audios) { // Check if the status is "success" and there are audio entries
-            const randomArchiveContainer = document.getElementById('bottomArchiveContainer010'); // Get the container for the random archive
-            let visibleCount = 25; // Show first 25 entries by default
-
-            function updateRandomArchiveVisibility() {
-                console.log("Managing random archive visibility");
-                const archiveItems = document.querySelectorAll('#bottomArchiveContainer010 > div'); // Get all archive items
-                const showButtonId = 'showMoreButtonRandom'; // Set the ID for the "Show More" button
-
-                archiveItems.forEach((item, index) => {
-                    if (index < visibleCount) { // Show items within the visible count
-                        item.style.display = 'block';
-                    } else { // Hide items beyond the visible count
-                        item.style.display = 'none';
-                    }
-                });
-
-                const showMoreButton = document.getElementById(showButtonId); // Get the "Show More" button
-                if (showMoreButton) {
-                    showMoreButton.remove(); // Remove the button if it exists
-                }
-
-                if (archiveItems.length > visibleCount) { // Check if there are more items to show
-                    const showMoreButton = document.createElement('button'); // Create the "Show More" button
-                    showMoreButton.id = showButtonId;
-                    showMoreButton.innerText = 'Show Next 25?';
-                    showMoreButton.className = 'button-style'; // Apply the same button styling
-                    showMoreButton.onclick = () => {
-                        visibleCount += 25; // Increase the visible count by 25
-                        updateRandomArchiveVisibility(); // Update the visibility of archive items
-                    };
-                    randomArchiveContainer.appendChild(showMoreButton); // Append the "Show More" button to the container
-                }
-            }
-
-            // Populate the random archive
-            data.audios.forEach(audio => { // Loop through each audio entry
-                const archiveItem = document.createElement('div'); // Create a div for each audio entry
-                const playedTime = audio.actualPlayedTime ? new Date(audio.actualPlayedTime).toLocaleString() : new Date(audio.scheduledTime).toLocaleString(); // Get the played time
-                const endTime = audio.actualEndTime ? new Date(audio.actualEndTime).toLocaleString() : ''; // Get the end time if available
-                
-                archiveItem.innerHTML = `
-                    <div>
-                        <p>ID: ${audio.id}</p>
-                        <p>
-                            <button class="upvote" onclick="voteUp(${audio.id}, this)">⬆️</button>
-                            <button class="downvote" onclick="voteDown(${audio.id}, this)">⬇️</button>
-                            ${audio.title ? audio.title : ''}
-                        </p>
-                        ${audio.description ? `<p>${audio.description}</p>` : ""}
-                        ${audio.logoUrl ? `<img loading="lazy" decoding="async" src="../uploads/${audio.logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""}
-                        <p>Played Time: ${playedTime}</p>
-                        ${endTime ? `<p>Ended Time: ${endTime}</p>` : ""}
-                        <audio src="../uploads/${audio.audioUrl}" controls></audio>
-                    </div>
-                `;
-                randomArchiveContainer.appendChild(archiveItem); // Append the audio entry to the container
-            });
-
-            // Manage the visibility of the random archive items
-            updateRandomArchiveVisibility(); // Call the function to update visibility
-        } else {
-            console.error('Failed to retrieve audio entries: ' + data.message); // Log an error message if retrieval fails
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error); // Log an error message if there's an error during fetch
-    });
-
-
-
-
-
-
-
-
-
-
-// ********DOM001**************Part 10 (Checked: "Was, in, working audio")
-
-
-// Fetch and display the historical archive on page load
-if (false) fetch('includes/getHistoricalArchive.php')
-    .then(response => response.json()) // Parse the response as JSON
-    .then(data => {
-        if (data.status === "success" && data.audios) { // Check if the status is "success" and there are audio entries
-            const historicalArchiveContainer = document.getElementById('bottomArchiveContainer006'); // Get the container for the historical archive
-            let visibleCount = 25; // Show first 25 entries by default
-
-            function updateHistoricalArchiveVisibility() {
-                console.log("Managing historical archive visibility");
-                const archiveItems = document.querySelectorAll('#bottomArchiveContainer006 > div'); // Get all archive items
-                const showButtonId = 'showMoreButtonHistorical'; // Set the ID for the "Show More" button
-
-                archiveItems.forEach((item, index) => {
-                    if (index < visibleCount) { // Show items within the visible count
-                        item.style.display = 'block';
-                    } else { // Hide items beyond the visible count
-                        item.style.display = 'none';
-                    }
-                });
-
-                const showMoreButton = document.getElementById(showButtonId); // Get the "Show More" button
-                if (showMoreButton) {
-                    showMoreButton.remove(); // Remove the button if it exists
-                }
-
-                if (archiveItems.length > visibleCount) { // Check if there are more items to show
-                    const showMoreButton = document.createElement('button'); // Create the "Show More" button
-                    showMoreButton.id = showButtonId;
-                    showMoreButton.innerText = 'Show Next 25?';
-                    showMoreButton.className = 'button-style'; // Apply the same button styling
-                    showMoreButton.onclick = () => {
-                        visibleCount += 25; // Increase the visible count by 25
-                        updateHistoricalArchiveVisibility(); // Update the visibility of archive items
-                    };
-                    historicalArchiveContainer.appendChild(showMoreButton); // Append the "Show More" button to the container
-                }
-            }
-
-            // Populate the historical archive
-            data.audios.forEach(audio => { // Loop through each audio entry
-                const archiveItem = document.createElement('div'); // Create a div for each audio entry
-                const playedTime = audio.actualPlayedTime ? new Date(audio.actualPlayedTime).toLocaleString() : new Date(audio.scheduledTime).toLocaleString(); // Get the played time
-                const endTime = audio.actualEndTime ? new Date(audio.actualEndTime).toLocaleString() : ''; // Get the end time if available
-                
-                console.log(audio.logoUrl); // Log the logo URL to the console for debugging
-
-                archiveItem.innerHTML = `
-                    <div>
-                        <p>ID: ${audio.id}</p>
-                        <p>
-                            <button class="upvote" onclick="voteUp(${audio.id}, this)">⬆️</button>
-                            <button class="downvote" onclick="voteDown(${audio.id}, this)">⬇️</button>
-                            ${audio.title ? audio.title : ''}
-                        </p>
-                        ${audio.description ? `<p>${audio.description}</p>` : ""}
-                        ${audio.logoUrl ? `<img loading="lazy" decoding="async" src="../uploads/${audio.logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""}
-                        <p>Played Time: ${playedTime}</p>
-                        ${endTime ? `<p>Ended Time: ${endTime}</p>` : ""}
-                        <audio src="../uploads/${audio.audioUrl}" controls></audio>
-                    </div>
-                `;
-                historicalArchiveContainer.appendChild(archiveItem); // Append the audio entry to the container
-            });
-
-            // Manage the visibility of the historical archive items
-            updateHistoricalArchiveVisibility(); // Call the function to update visibility
-        } else {
-            console.error('Failed to retrieve audio entries: ' + data.message); // Log an error message if retrieval fails
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error); // Log an error message if there's an error during fetch
-    });
-
-
-
-
-
-
-
-
-
-// ********DOM001**************Part 11 (Checked: "Was, in, working audio")
-
-
-
-
-// Initialize channels setup on page load
-setupPrePlaytimeChannels(); // Call the function to setup channels before playback starts
-startScheduledPlayback(); // Call the function to start scheduled playback
-
-
-
-
-
-
-// ********DOM001**************Part 12  (Checked: "Was, in, working audio")
-
-}); // <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<Where DOM Ends? it seems so.
-
-
-
-
-
-// ********NotDOMed**************Part 1 (Checked: "Was, in, working audio")
-
-
-
-function startRecording() {
-    if (mediaStream) {
-        // Create a new MediaRecorder instance with the media stream
-        mediaRecorder = new MediaRecorder(mediaStream);
-        // Start recording
-        mediaRecorder.start();
-        // Add event listener for when data is available
-        mediaRecorder.addEventListener("dataavailable", (event) => {
-            // Push the recorded data (audio chunk) to the audioChunks array
-            audioChunks.push(event.data);
-        });
-    }
-}
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 2 (Checked: "Was, in, working audio")
-
-
-
-function playGifs() {
-    if (isMouseDown) {
-        // Get a random index for the GIF array
-        gifIndex = Math.floor(Math.random() * gifs.length);
-        // Select the record button image
-        const img = document.querySelector("#recordButton");
-        // Set the source of the image to the selected GIF
-        img.src = gifs[gifIndex];
-        // Add an event listener for when the image is loaded
-        img.onload = () => {
-            // Set a timeout to continue playing GIFs if the mouse is still down
-            setTimeout(() => {
-                if (isMouseDown) {
-                    playGifs(); // Continue playing gifs if mouse is still down
-                }
-            }, img.naturalHeight * 10); // Adjust the multiplier if needed
-        };
-    }
-}
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 3 (Checked: "Was, in, working audio")
-
-
-async function handleRecordingStop() {
-    // Create a Blob from the recorded audio chunks using WAV format
-    const audioBlob = new Blob(audioChunks, { type: "audio/wav" });
-    // Create a URL for the audio Blob
-    const audioUrl = URL.createObjectURL(audioBlob);
-
-    // Select the audio element and set its source to the audio URL
-    const audioElement = document.getElementById("recordedAudio");
-    audioElement.src = audioUrl;
-    // Show the audio preview
-    document.getElementById("audioPreview").style.display = "block";
-    // Disable the upload MP3 button and change its background color to gray
-    document.getElementById("uploadMp3Btn").disabled = true;
-    document.getElementById("uploadMp3Btn").style.backgroundColor = "gray";
-    // Clear the audio chunks array
-    audioChunks = [];
-
-    // Show the MP3 details section
-    document.getElementById("mp3Details").style.display = "block";
-    // Select the optional description field and show it
-    const descriptionField = document.getElementById('OptionalDescriptionField');
-    if (descriptionField) {
-        descriptionField.style.display = 'block';
-    }
-    // Show the upload logo button
-    document.getElementById("uploadLogoBtn").style.display = "inline";
-
-    // Add an onclick event listener to the submit button
-    document.getElementById("submitMp3").onclick = function() {
-        console.log("Submitting recorded MP3");
-        // Call the function to schedule the recorded MP3, passing the audio Blob
-        scheduleRecordedMp3(audioBlob); // Pass the audioBlob
-    };
-
-    // Select the record button image and reset its source
-    const img = document.querySelector("#recordButton");
-    if (img) {
-        img.src = '/includesUserPictures/UnionRadioLogoVersion003ForUnionRadioWebsite.webp';
-    }
-}
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 4 (Checked: "Was, in, working audio") (Note: This handles the form to send data to the server)
-
-function scheduleRecordedMp3(audioBlob) {
-    // Get the scheduled time for the MP3, or use the current time if not provided
-    const mp3Time = document.getElementById('mp3Time').value || new Date().toISOString();
-    // Get the title of the MP3
-    const mp3Title = document.getElementById('mp3Title').value;
-    // Get the description of the MP3, if provided
-    const mp3Description = document.getElementById('OptionalDescriptionField')?.value;
-
-    // Create a new FormData object to hold the data to be sent
-    const formData = new FormData();
-    // Append the recorded audio blob to the form data
-    formData.append('recordedAudio', audioBlob, 'recording.wav'); // Use the audioBlob in WAV format
-    // Append the scheduled time to the form data
-    formData.append('mp3Time', mp3Time);
-    // Append the title to the form data
-    formData.append('mp3Title', mp3Title);
-    // Append the description to the form data
-    formData.append('mp3Description', mp3Description);
-
-    // Get the logo file, if provided
-    const logoFile = document.getElementById('logoInput').files[0];
-    if (logoFile) {
-        // Append the logo file to the form data
-        formData.append('logoFile', logoFile);
-    }
-
-    // Send the form data to the server using fetch
-    fetch('includes/uploadRecordedAudio.php', {
-        method: 'POST', // Use the POST method
-        body: formData // Set the request body to the form data
-    })
-    .then(response => response.json()) // Parse the response as JSON
-    .then(data => {
-        if (data.status === "success") {
-            // Get the play time as a timestamp
-            const playTime = new Date(mp3Time).getTime();
-            // Add the MP3 to the schedule
-            addMp3ToSchedule(data.audio_id, data.audio_url, data.mp3Title, data.mp3Description, playTime, data.logo_url);
-
-            // Clear the input fields
-            document.getElementById('mp3Title').value = '';
-            document.getElementById('logoInput').value = '';
-            document.getElementById('OptionalDescriptionField').value = ''; 
-            // Hide the MP3 details section
-            document.getElementById('mp3Details').style.display = 'none';
-            // Hide the upload logo button
-            document.getElementById('uploadLogoBtn').style.display = 'none';
-            // Hide the audio preview
-            document.getElementById("audioPreview").style.display = "none"; 
-            // Enable the upload MP3 button and reset its background color
-            document.getElementById("uploadMp3Btn").disabled = false;
-            document.getElementById("uploadMp3Btn").style.backgroundColor = "";
-
-            // Clear the logo preview
-            const existingImage = document.querySelector('#uploadLogoBtn + img');
-            if (existingImage) {
-                existingImage.remove(); // Remove the existing image
-            }
-        } else {
-            console.error('01Upload failed: ' + data.message); // Log an error message if the upload fails
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error); // Log an error message if there's an error during fetch
-    });
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 5 (Checked: "Was, in, working audio") ***Update:> THERE WAS A PROBLEM AND SOLUTION, my code for some reason aint working perfectly ((with the: "02Upload failed") section) i need to learn how to access my php error logs to find out what the problem is). it aint playing the scheduled audios at their desired time. but, it is showing up on the calendar, with a playable 'play' button. that allows folks to play and see the thang. SO! we upgraded this code to 'refresh the page' (and have a toast saying its going to 'log the entry in <20sec' (via refreshing the page)); and that should be a temporary fix for now. -3:46pm on 1/24/25 ***Updated with sanitation & SQL Injection security(? did i do this?) as of 3:44pm on 2/5/25
-
-
-// Sanitize function
-function sanitize(input) {
-    const div = document.createElement('div');
-    div.appendChild(document.createTextNode(input));
-    return div.innerHTML;
-}
-
-// Add an event listener to the submit button for the MP3 form
-document.getElementById('submitMp3').addEventListener('click', function(event) {
-    event.preventDefault(); // Prevent the default form submission
-    const form = document.getElementById('mp3Form'); // Get the MP3 form
-    const formData = new FormData(form); // Create a new FormData object with the form data
-
-    // Get the scheduled time for the MP3
-    const mp3Time = document.getElementById('mp3Time').value;
-    formData.append('mp3Time', mp3Time); // Append the scheduled time to the form data
-    // Get the title of the MP3 and sanitize it
-    const mp3Title = sanitize(document.getElementById('mp3Title').value);
-    formData.append('mp3Title', mp3Title); // Append the sanitized title to the form data
-    // Get the description of the MP3 and sanitize it
-    const mp3Description = sanitize(document.getElementById('OptionalDescriptionField').value);
-    formData.append('mp3Description', mp3Description); // Append the sanitized description to the form data
-    // Get the logo file, if provided
-    const logoFile = document.getElementById('logoInput').files[0];
-    if (logoFile) {
-        formData.append('logoFile', logoFile); // Append the logo file to the form data
-    }
-
-    // Get the MP3 file input and its file, if provided
-    const mp3FileInput = document.getElementById('fileInput');
-    const mp3File = mp3FileInput ? mp3FileInput.files[0] : null;
-    if (mp3File) {
-        formData.append('my_audio', mp3File); // Append the MP3 file to the form data
-    } else {
-        // If no MP3 file, get the recorded audio file from the audio element
-        const recordedAudioFile = document.getElementById('recordedAudio').src.split(',')[1];
-        if (recordedAudioFile) {
-            formData.append('recordedAudio', recordedAudioFile, 'recording.wav'); // Append the recorded audio file to the form data
-        }
-    }
-
-    // If the upload MP3 button is disabled, indicate that this is a recorded audio
-    if (document.getElementById("uploadMp3Btn").disabled) {
-        formData.append('audioRecorded', '1'); // Indicate that this is a recorded audio
-    }
-
-    // Send the form data to the server using fetch
-    console.log('Sending form data to server...');
-    fetch(form.action, {
-        method: 'POST', // Use the POST method
-        body: formData // Set the request body to the form data
-    })
-    .then(response => response.text()) // Get the raw response text
-    .then(text => {
-        console.log('Raw server response:', text); // Log the raw server response
-        try {
-            const data = JSON.parse(text); // Try to parse the response as JSON
-            console.log('Parsed response data:', data);
-
-            if (data.status === "success") {
-                // Get the play time as a timestamp
-                const playTime = new Date(mp3Time).getTime();
-                // Add the MP3 to the schedule
-                addMp3ToSchedule(data.audio_id, data.audio_url, data.mp3Title, data.mp3Description, playTime, data.logo_url);
-
-                // Clear the input fields
-                document.getElementById('mp3Title').value = '';
-                document.getElementById('logoInput').value = '';
-                document.getElementById('OptionalDescriptionField').value = ''; 
-                // Hide the MP3 details section
-                document.getElementById('mp3Details').style.display = 'none';
-                // Hide the upload logo button
-                document.getElementById('uploadLogoBtn').style.display = 'none';
-                // Hide the audio preview
-                document.getElementById("audioPreview").style.display = "none"; 
-                // Enable the upload MP3 button and reset its background color
-                document.getElementById("uploadMp3Btn").disabled = false;
-                document.getElementById("uploadMp3Btn").style.backgroundColor = "";
-            } else {
-                console.error('02Upload failed:', data.message); // Hey my love, i think i figured out why im getting this. ***A.) this error shows up because when i look through the logs. i see that both: "submitMp3.php" (also known as: "// ********NotDOMed**************Part 5" ) AAAAAAAAANNNNNNNDDDDDDD "uploadRecordedAudio.php" (also known as: // ********NotDOMed**************Part 4" (so one PRECEDING this) WHICH, (the one preceding this: uploadRecordedAudio.php" (also known as: // ********NotDOMed**************Part 4" SEEEEEEEEMS TO BEEEEEE, CLEARING THE INPUT FIELDS!!!!!!!!!!!!!! AND THIS "02Upload failed:" I THIIIIIIIIIIIIIIIIIIIIIIIIIIIIIINK~ IS TO REPRESENTTTTTTTTTTTTTTTTTTTTTT, that "it coulnt clear/delete any input fields. there was no success.' BECAUSEEEE IT WAS ALREADY COVERED (I THINK!!!!! BY:>) uploadRecordedAudio.php" (also known as: // ********NotDOMed**************Part 4))) I THINK!
-            }
-        } catch (error) {
-            console.error('Error parsing JSON:', error); // Log any JSON parsing errors
-        }
-    })
-    .catch(error => {
-        console.error('Error during fetch:', error); // Log an error message if there's an error during fetch
-    });
-});
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 6 (Checked: "Was, in, working audio")
-
-
-function addMp3ToSchedule(audioId, audioUrl, mp3Title, mp3Description, playTime, logoUrl) {
-    console.log("Adding MP3 to schedule:", mp3Title); // Log the title of the MP3 being added
-    const scheduleContainer = document.getElementById("scheduleContainer"); // Get the schedule container element
-    const eventDate = new Date(playTime).toDateString(); // Convert the play time to a date string
-    // Find a date slot in the schedule container that matches the event date
-    let dateSlot = Array.from(scheduleContainer.children).find(child => child.dataset.date === eventDate);
-    if (!dateSlot) { // If no matching date slot is found
-        dateSlot = document.createElement('div'); // Create a new div element for the date slot
-        dateSlot.dataset.date = eventDate; // Set the data-date attribute to the event date
-        // Add a class based on whether the play time is in the past or future
-        dateSlot.classList.add(playTime <= Date.now() ? "past-day" : "future-day");
-        dateSlot.textContent = eventDate; // Set the text content to the event date
-        scheduleContainer.appendChild(dateSlot); // Append the date slot to the schedule container
-    }
-
-    const newEvent = document.createElement('div'); // Create a new div element for the event
-    newEvent.style.color = "white"; // Set the text color to white
-    newEvent.innerHTML = `
-        <div>${new Date(playTime).toLocaleTimeString()} 
-        <span style="font-weight:bold; background: linear-gradient(10deg, #f7ec9c, #ff8651);-webkit-background-clip: text; color: transparent;">${mp3Title ? `${mp3Title}` : ""}</span>
-        ${mp3Description ? `${mp3Description}` : ""}
-        ${logoUrl ? `<p><img loading="lazy" decoding="async" src="../uploads/${logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
-    </div>
-    `;
-    dateSlot.appendChild(newEvent); // Append the new event to the date slot
-
-    const audioElement = document.createElement('audio'); // Create a new audio element
-    audioElement.src = `../uploads/${audioUrl}`; // Set the source of the audio element to the audio URL
-    audioElement.controls = true; // Enable audio controls
-
-    // Add the MP3 details to the schedule array
-    mp3Schedule.push({ 
-        id: audioId,
-        time: playTime, 
-        title: mp3Title, 
-        description: mp3Description,
-        audioUrl: `../uploads/${audioUrl}`,
-        logoUrl: `../uploads/${logoUrl}`, // Ensure logo URL is stored
-        audio: audioElement 
-    });
-
-    // Sort the MP3 schedule by play time
-    mp3Schedule.sort((a, b) => a.time - b.time);
-
-    updateNextMp3(); // Update the next MP3 to be played
-
-    const delay = playTime - Date.now(); // Calculate the delay until the play time
-
-    // Check for multiple scheduled audios at the same time
-    if (delay > 0) {
-        // Create channels 5 seconds before the scheduled play time
-        setTimeout(() => {
-            setupChannels(mp3Schedule.filter(mp3 => mp3.time === playTime));
-        }, delay - 5 * 1000);
-    } else {
-        playNextInQueue(0); // Play the next MP3 in the queue immediately if the delay is not positive
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 7 (Checked: "Was, in, working audio")
-
-
-
-function updateNextMp3() {
-    console.log("Updating next MP3 display"); // Log the action for debugging
-    const now = new Date().getTime(); // Get the current time
-    const upcomingMp3s = mp3Schedule.filter(mp3 => mp3.time > now); // Filter the MP3s that are scheduled to play in the future
-    const nextMp3Container = document.getElementById('headerRightContainer004'); // Get the container element for displaying the next MP3
-
-    nextMp3Container.innerHTML = ''; // Clear previous content
-
-    if (upcomingMp3s.length > 0) { // Check if there are any upcoming MP3s
-        const nextMp3 = upcomingMp3s[0]; // Get the next MP3 to be played
-        nextMp3Container.innerHTML = `
-            <p>${new Date(nextMp3.time).toLocaleString()} - ${nextMp3.title}</p>
-        `; // Display the time and title of the next MP3
-        if (upcomingMp3s.length > 1) { // Check if there is a second upcoming MP3
-            const secondNextMp3 = upcomingMp3s[1]; // Get the second next MP3
-            nextMp3Container.innerHTML += `
-                <p>${new Date(secondNextMp3.time).toLocaleString()} - ${secondNextMp3.title}</p>
-            `; // Display the time and title of the second next MP3
-        }
-        if (upcomingMp3s.length > 2) { // Check if there is a third upcoming MP3
-            const thirdNextMp3 = upcomingMp3s[2]; // Get the third next MP3
-            nextMp3Container.innerHTML += `
-                <p>${new Date(thirdNextMp3.time).toLocaleString()} - ${thirdNextMp3.title}</p>
-            `; // Display the time and title of the third next MP3
-        }
-    } else {
-        // >>>>>>>>>>>>(this, IS, in audio that works but not here? -10:59pm on 1/16/25:>)>>>>>>>>>>>>reimplement if you so wish>>>>>>>>>>>>>>>>>>>>>>>>>>> nextMp3Container.innerHTML = '<p>No upcoming tracks</p>';  <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<< But, just so you know, it was comented out because of: //<<<<<<<<<<<<<< I commented this out as of 12/16/24 because (if you CTRL+F "No upcoming tracks" you'll notice its already covered elsewhere (around the: "function updateComingUpNext()")
-    }
-
-    const nextMp3Index = mp3Schedule.findIndex(mp3 => mp3.time > now); // Find the index of the next MP3 to be played
-    if (nextMp3Index !== -1) { // If a next MP3 is found
-        setTimeout(() => {
-            playNextInQueue(nextMp3Index); // Schedule the next MP3 to play
-        }, mp3Schedule[nextMp3Index].time - now); // Calculate the delay until the next MP3 should play
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 8 (Checked: "Was, in, working audio")
-
-function playNextInQueue(index) {
-    if (index < mp3Schedule.length) { // Check if the index is within the range of the schedule
-        const nextMp3 = mp3Schedule[index]; // Get the next MP3 to be played
-        const now = new Date().getTime(); // Get the current time
-        if (nextMp3.time <= now) { // Check if it is time to play the next MP3
-            playMp3(nextMp3.id, nextMp3.title, nextMp3.audioUrl, nextMp3.description, nextMp3.logoUrl, index + 1); // Play the next MP3
-        } else {
-            const delay = nextMp3.time - now; // Calculate the delay until the next MP3 should play
-            setTimeout(() => {
-                playNextInQueue(index); // Schedule the next MP3 to play
-            }, delay); // Set the timeout for the calculated delay
-        }
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 9 (Checked: "Was, in, working audio")
-
-
-
-
-function playMp3(audioId, mp3Title, audioUrl, mp3Description, logoUrl, nextIndex) {
-    console.log("Playing MP3:", mp3Title, "URL:", audioUrl); // Log the MP3 title and URL being played
-    const nowPlayingContainer = document.getElementById('headerRightContainer002'); // Get the container element for now playing
-    nowPlayingContainer.innerHTML = `
-        <p>${mp3Title}</p> <!-- Display the MP3 title -->
-        ${mp3Description ? `<p>${mp3Description}</p>` : ""} <!-- Display the MP3 description if available -->
-        ${logoUrl ? `<img loading="lazy" decoding="async" src="${logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""} <!-- Display the logo if available -->
-    `;
-
-    const audioElement = new Audio(audioUrl); // Create a new audio element with the audio URL
-    audioElement.controls = true; // Enable audio controls
-    nowPlayingContainer.appendChild(audioElement); // Append the audio element to the now playing container
-
-    const playStartTime = new Date(); // Record the start time of the audio
-
-    audioElement.play(); // Play the audio
-
-    // Check if the audio is not playing after 10 seconds and skip if needed
-    const checkPlayState = setTimeout(() => {
-        if (audioElement.currentTime === 0 && !audioElement.paused) { // Check if the audio has not started playing
-            console.warn("Audio failed to start, skipping to the next"); // Log a warning message
-            updateSkippedAudio(audioId); // Mark the audio as skipped
-            playNextInQueue(nextIndex); // Play the next MP3 in the queue
-        }
-    }, 10000); // 10 seconds
-
-    audioElement.onended = function() {
-        clearTimeout(checkPlayState); // Clear the timeout if the audio plays correctly
-        console.log("MP3 ended:", mp3Title); // Log that the MP3 has ended
-        const playEndTime = new Date(); // Record the end time of the audio
-        const length = Math.round((playEndTime - playStartTime) / 1000); // Calculate length in seconds
-
-        // Send the audio times to the server to update
-        fetch('includes/updateAudioTimes.php', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded' // Set the content type header
-            },
-            body: `audio_id=${audioId}&start_time=${playStartTime.toISOString()}&end_time=${playEndTime.toISOString()}&length=${length}` // Set the request body
-        })
-        .then(response => response.json()) // Parse the response as JSON
-        .then(data => {
-            if (data.status === 'success') {
-                console.log("Audio times updated successfully"); // Log success message
-                addMp3ToArchive(audioId, mp3Title, mp3Description, logoUrl, audioUrl); // Add to archive
-            } else {
-                console.error("Failed to update audio times: " + data.message); // Log an error message if the update fails
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error); // Log an error message if there's an error during fetch
-        });
-
-        // Add to recently played
-        addRecentlyPlayed(audioId, mp3Title, mp3Description, logoUrl, audioUrl);
-
-        // Continue playing the next MP3 in queue
-        playNextInQueue(nextIndex);
-    };
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 10 (Checked: "Was, in, working audio")
-
-
-function updateSkippedAudio(audioId) {
-    // Send a POST request to update the skipped audio status
-    fetch('includes/updateSkippedAudio.php', {
-        method: 'POST', // Use the POST method
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded' // Set the content type header
-        },
-        body: `audio_id=${audioId}&skipped=1` // Set the request body with audio ID and skipped status
-    })
-    .then(response => response.json()) // Parse the response as JSON
-    .then(data => {
-        if (data.status === 'success') {
-            console.log("Audio marked as skipped successfully"); // Log success message
-        } else {
-            console.error("Failed to mark audio as skipped: " + data.message); // Log an error message if the update fails
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error); // Log an error message if there's an error during fetch
-    });
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 11 (Checked: "Was, in, working audio")
-
-
-function setupChannels(audioEntries) {
-    const channelsContainer = document.getElementById('Channels'); // Get the container element for channels
-    if (audioEntries.length > 1) { // Check if there are multiple audio entries
-        channelsContainer.innerHTML = `
-            <h2 style="color: black;">
-                Ch: <span id="currentChannelNumber">1</span>
-                <button id="prevChannel" style="display:inline;">⬅️</button>
-                <button id="nextChannel">➡️</button>
-            </h2>
-        `; // Create the channel display with navigation buttons
-
-        document.getElementById('nextChannel').addEventListener('click', () => {
-            currentChannel = currentChannel === audioEntries.length ? 1 : currentChannel + 1; // Update to the next channel
-            updateChannelDisplay(); // Update the channel display
-        });
-
-        document.getElementById('prevChannel').addEventListener('click', () => {
-            currentChannel = currentChannel === 1 ? audioEntries.length : currentChannel - 1; // Update to the previous channel
-            updateChannelDisplay(); // Update the channel display
-        });
-
-        // Initial display update
-        updateChannelDisplay(); // Call the function to update the display initially
-    } else {
-        channelsContainer.innerHTML = ''; // Clear the container if there is only one audio entry
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 12 (Checked: "Was, in, working audio")
-
-
-function updateChannelDisplay() {
-    const channelsContainer = document.getElementById('Channels'); // Get the container element for channels
-    // Loop through the children of the container and display the current channel
-    Array.from(channelsContainer.children).forEach((child, index) => {
-        child.style.display = (index + 1 === currentChannel) ? 'block' : 'none'; // Display only the current channel
-    });
-
-    const prevChannelButton = document.getElementById('prevChannel'); // Get the previous channel button
-    const nextChannelButton = document.getElementById('nextChannel'); // Get the next channel button
-    prevChannelButton.style.display = 'inline'; // Ensure the previous channel button is displayed
-    nextChannelButton.style.display = 'inline'; // Ensure the next channel button is displayed
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 13 (Checked: "Was, in, working audio")
-
-
-
-function addRecentlyPlayed(audioId, mp3Title, mp3Description, logoUrl, audioUrl) {
-    const recentlyPlayedContainer = document.getElementById('headerRightContainer006'); // Get the container element for recently played MP3s
-
-    // Add the most recently played MP3 to the beginning of the list
-    recentlyPlayed.unshift({
-        id: audioId,
-        title: mp3Title,
-        description: mp3Description,
-        logoUrl: logoUrl,
-        audioUrl: audioUrl
-    });
-
-    // Keep only the 3 most recent entries
-    if (recentlyPlayed.length > 3) {
-        recentlyPlayed.pop(); // Remove the oldest entry if there are more than 3
-    }
-
-    // Clear the container and add the recently played MP3s
-    recentlyPlayedContainer.innerHTML = recentlyPlayed.map(mp3 => `
-        <div>
-            <button class="upvote" onclick="voteUp(${mp3.id}, this)">⬆️</button> <!-- Upvote button -->
-            <button class="downvote" onclick="voteDown(${mp3.id}, this)">⬇️</button> <!-- Downvote button -->
-            <p>${mp3.title}</p> <!-- Display the MP3 title -->
-            ${mp3.description ? `<p>${mp3.description}</p>` : ""} <!-- Display the MP3 description if available -->
-            ${mp3.logoUrl ? `<img loading="lazy" decoding="async" src="${mp3.logoUrl}" alt="Logo" style="max-width: 50px; max-height: 50px; object-fit: contain;">` : ""} <!-- Display the logo if available -->
-        </div>
-    `).join(''); // Join the HTML strings and set it as the innerHTML of the container
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 14 (Checked: "Was, in, working audio")
-
-
-
-// Function to handle upvoting for MP3s
-function voteUp(audioId, button) {
-    fetch('includes/voteUp.php', {
-        method: 'POST', // Use the POST method
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded' // Set the content type header
-        },
-        body: `audio_id=${audioId}` // Set the request body with the audio ID
-    })
-    .then(response => {
-        if (response.headers.get('content-type')?.includes('application/json')) {
-            return response.json(); // Parse the response as JSON if the content type is JSON
-        } else {
-            return response.text().then(text => { throw new Error(text); }); // Otherwise, parse as text and throw an error
-        }
-    })
-    .then(data => {
-        if (data.status === 'success') {
-            console.log("Upvote recorded successfully"); // Log success message
-            button.classList.add('clicked'); // Add the 'clicked' class to the button
-            button.nextSibling.classList.remove('clicked'); // Remove the 'clicked' state from the downvote button
-        } else {
-            console.error("Failed to record upvote: " + data.message); // Log an error message if the upvote fails
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error.message); // Log an error message if there's an error during fetch
-    });
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 15 (Checked: "Was, in, working audio")
-
-
-
-// Function to handle downvoting for MP3s
-function voteDown(audioId, button) {
-    fetch('includes/voteDown.php', {
-        method: 'POST', // Use the POST method
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded' // Set the content type header
-        },
-        body: `audio_id=${audioId}` // Set the request body with the audio ID
-    })
-    .then(response => {
-        if (response.headers.get('content-type')?.includes('application/json')) {
-            return response.json(); // Parse the response as JSON if the content type is JSON
-        } else {
-            return response.text().then(text => { throw new Error(text); }); // Otherwise, parse as text and throw an error
-        }
-    })
-    .then(data => {
-        if (data.status === 'success') {
-            console.log("Downvote recorded successfully"); // Log success message
-            button.classList.add('clicked'); // Add the 'clicked' class to the button
-            button.previousSibling.classList.remove('clicked'); // Remove the 'clicked' state from the upvote button
-        } else {
-            console.error("Failed to record downvote: " + data.message); // Log an error message if the downvote fails
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error.message); // Log an error message if there's an error during fetch
-    });
-}
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 16 (Checked: "Was, in, working audio")
-
-
-
-// Add an event listener to the upload logo button
-document.getElementById('uploadLogoBtn').addEventListener('click', function(event) {
-    event.preventDefault(); // Prevent any default action
-    console.log("Upload logo button clicked"); // Log the action for debugging
-    document.getElementById('logoInput').click(); // Trigger the logo input click
-});
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 17 (Checked: "Was, in, working audio")
-
-
-
-
-
-// Add an event listener to the logo input change
-document.getElementById('logoInput').addEventListener('change', function(event) {
-    const file = event.target.files[0]; // Get the selected file
-    console.log("Logo file selected:", file.name); // Log the file name for debugging
-    if (file) {
-        const reader = new FileReader(); // Create a new FileReader instance
-        reader.onload = function(e) {
-            // Clear any previous image previews
-            const existingImage = document.querySelector('#uploadLogoBtn + img');
-            if (existingImage) {
-                existingImage.remove(); // Remove the existing image
-            }
-            const img = document.createElement('img'); // Create a new image element
-            img.src = e.target.result; // Set the source of the image to the file data
-            img.style.maxWidth = '150px'; // Set the maximum width of the image
-            img.style.maxHeight = '150px'; // Set the maximum height of the image
-            img.style.objectFit = 'contain'; // Set the object-fit property to contain
-            document.getElementById('uploadLogoBtn').insertAdjacentElement('afterend', img); // Insert the image after the upload logo button
-        };
-        reader.readAsDataURL(file); // Read the file as a data URL
-    }
-});
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 18 (Checked: "Was, in, working audio")
-
-
-
-
-
-// Function to manage Archive Visibility (showing only 10 archive entries at a time)
-function manageArchiveVisibility() {
-    // Retired debug output; uncomment when debugging archive visibility.
-    // console.log("Managing archive visibility");
-    const archiveItems = document.querySelectorAll('#bottomArchiveContainer > div'); // Get all archive items
-    const showButtonId = 'showMoreButton'; // Set the ID for the "Show More" button
-
-    archiveItems.forEach((item, index) => {
-        if (index < visibleCount) { // Show items within the visible count
-            item.style.display = 'block';
-        } else { // Hide items beyond the visible count
-            item.style.display = 'none';
-        }
-    });
-
-    const showMoreButton = document.getElementById(showButtonId); // Get the "Show More" button
-    if (showMoreButton) {
-        showMoreButton.remove(); // Remove the button if it exists
-    }
-
-    if (archiveItems.length > visibleCount) { // Check if there are more items to show
-        const showMoreButton = document.createElement('button'); // Create the "Show More" button
-        showMoreButton.id = showButtonId;
-        showMoreButton.innerText = 'Show Next 10?';
-        showMoreButton.className = 'button-style'; // Apply the same button styling
-        showMoreButton.onclick = () => {
-            visibleCount += 10; // Increase the visible count by 10
-            manageArchiveVisibility(); // Update the visibility of archive items
-        };
-        document.getElementById('bottomArchiveContainer').appendChild(showMoreButton); // Append the "Show More" button to the container
-    }
-}
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 19 (Checked: "Was, in, working audio")
-
-
-
-
-// Initialize archive visibility management on page load
-manageArchiveVisibility(); // Call the function to manage archive visibility initially
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 20 (Checked: "Was, in, working audio") (NEVER TESTED ITS RE-IMPLEMENTATION! -11:10pm on 1/16/25)
-
-
-
-
-// Function to generate schedule grid
-//i believe this is a repeat                        function generateSchedule() {
-//i believe this is a repeat                            const container = document.getElementById('scheduleContainer');
-//i believe this is a repeat                            const currentDate = new Date();
-//i believe this is a repeat                            currentDate.setDate(currentDate.getDate() - 14);
-//i believe this is a repeat
-//i believe this is a repeat                            for (let i = 0; i < 31; i++) {
-//i believe this is a repeat                                const day = document.createElement('div');
-//i believe this is a repeat                                if (i === 14) {
-//i believe this is a repeat                                    day.classList.add('current-day');
-//i believe this is a repeat                                } else if (i < 14) {
-//i believe this is a repeat                                    day.classList.add('past-day');
-//i believe this is a repeat                                } else {
-//i believe this is a repeat                                    day.classList.add('future-day');
-//i believe this is a repeat                                }
-//i believe this is a repeat                                day.dataset.date = currentDate.toDateString();
-//i believe this is a repeat                                day.textContent = currentDate.toDateString();
-//i believe this is a repeat                                container.appendChild(day);
-//i believe this is a repeat                                currentDate.setDate(currentDate.getDate() + 1);
-//i believe this is a repeat                            }
-//i believe this is a repeat                        }
-
-
-
-
-
-
-
-
-// ********Triggered AFTER DOM Loaded************** Part 0  (Checked: "Was, in, working audio")
-
-
-
-// Initialize the script after DOM content is loaded
-document.addEventListener("DOMContentLoaded", () => {
-
-
-
-
-
-
-// ********Triggered AFTER DOM Loaded************** Part 2 (Checked: "Was, in, working audio")
-
-    // Handle recording with image
-    const img = document.querySelector("#recordButton"); // Select the record button image
-    if (img) {
-        img.addEventListener("mousedown", () => {
-            // Add an event listener for the mousedown event on the record button
-            isMouseDown = true; // Set isMouseDown to true
-            startRecording(); // Start recording audio
-            playGifs(); // Play GIFs for recording animation
-        });
-
-        img.addEventListener("mouseup", () => {
-            // Add an event listener for the mouseup event on the record button
-            isMouseDown = false; // Set isMouseDown to false
-            if (mediaRecorder) {
-                mediaRecorder.stop(); // Stop the media recorder
-                mediaRecorder.addEventListener("stop", handleRecordingStop); // Handle the stop event of the recorder
-            }
-        });
-
-        img.addEventListener("mouseleave", () => {
-            // Add an event listener for the mouseleave event on the record button
-            if (isMouseDown) {
-                isMouseDown = false; // Set isMouseDown to false
-                if (mediaRecorder && mediaRecorder.state === "recording") {
-                    mediaRecorder.stop(); // Stop the media recorder if it's recording
-                }
-            }
-        });
-    } else {
-        console.error("Element with ID 'recordButton' not found."); // Log an error message if the record button is not found
-    }
-
-
-
-
-
-
-
-
-// ********Triggered AFTER DOM Loaded************** Part 3 (Checked: "Was, in, working audio")
-
-
-
-
-    // Handle removing audio preview
-    const removeAudioBtn = document.getElementById("removeAudioBtn"); // Select the remove audio button
-    if (removeAudioBtn) {
-        removeAudioBtn.addEventListener("click", () => {
-            // Add an event listener for the click event on the remove audio button
-            document.getElementById("audioPreview").style.display = "none"; // Hide the audio preview
-            document.getElementById("uploadMp3Btn").disabled = false; // Enable the upload MP3 button
-            document.getElementById("uploadMp3Btn").style.backgroundColor = ""; // Reset the background color of the upload MP3 button
-            document.getElementById("recordedAudio").src = ""; // Clear the audio source
-            document.getElementById("mp3Details").style.display = "none"; // Hide the MP3 details section
-        });
-    } else {
-        console.error("Element with ID 'removeAudioBtn' not found."); // Log an error message if the remove audio button is not found
-    }
-
-
-
-
-    // ********Triggered AFTER DOM Loaded************** Part 4 (Checked: "Was, in, working audio")
-
-    //i believe this is a repeat:>>>>>>>>> and only this line here:>>>>>>>>>>>>            generateSchedule(); // Ensure the schedule is generated on page load
-
-
-
-
-// ********Triggered AFTER DOM Loaded************** Part 5  (Checked: "Was, in, working audio" BUT:>>>>>>>>>>>>>> **********************THIS IS VERY DIFFERENT THAN MY AUDIO ONE, FOR EXAMPLE, I HAVE A FK TON OF LETS, THAT DOES, SEEM TO GIVE ME THE EASIEST SIGNAL OF MY WIRES BEING CROSSED HERE; ALSO; I HAVE ANOTHER PART CALLED XXX PART UNO OF 3, THAT USED TO BE ON, ALONG WITH THIS ONE('s older version) SO MAYBE BOTH OF THAT ONE AND THESE ONES ON ARE SUPPOSED TO BE THERE TOGETHER!? idk, maybe the first one fetches the data, and this one shows it? no clue if im reading that right; or i could be 100% wrong yo. ANYWHO! LETS CALL THIS QUEST ZZZ Part 1 of Z -11:17pm on 1/16/25)
-
-//Note to self:> Hey my love, this stuff below is most likely really important. but right now, im looking for code thats creating duplicates. and this seems to be one of them. im looking for 2. lets call this XXX Part 2 of 3
-//Extra Note, related to this ^^^^ well thats interesting. if you CTRL+F This line here ^^^ you'll see the same commented out thang twice. (the individual line above it. and the code below it. thats interesting. might be really important to figure it out my love but hey, this is interesting. XXX part 3 of 3)
-//Extra Extra Note:> This stuff was commented out, cause, after i 'schedule a video' and it plays. and its in the calendar. and after it plays it goes bye bye. in the calendar, if it 'used to show (optional:) title,description, logo, ALONG WITH scheduled times? THIS CODE, only had it show scheduled time. which i suppose makes sense, cause, this php file is not equipped for that yo. and it sees to be a repeat. so to integrate it, i'd have to like, upgrade this type of php file or a whole other php file that brings these entries back after theyve played. you know? =D! 
-
-// ***********************Fetch and display the scheduled MP3s from the database >>>>> HAS BEEN COMMENTED OUT AS OF 10:02pm on 1/19/25 DUE TO HOW CLOSE IT WAS TO WHAT PART 6 WAS DOING; SO I JUST MERGED ANY STUFF FROM PART 5 TO PART 6 AND COMMENTED OUT PART 5
- if (false) fetch('includes/getScheduledMp3s.php')
-    .then(response => response.json()) // Parse the response as JSON
-    .then(data => {
-        console.log('Fetched MP3s Data:', data); // Log the entire response
-
-        if (data.status === "success" && data.mp3s) { // Check if the status is "success" and there are MP3s
-            data.mp3s.forEach(mp3 => { // Loop through each MP3
-                console.log('Processing MP3:', mp3); // Log each MP3 entry
-
-                const playTime = new Date(mp3.audio_scheduled_time_to_play).getTime(); // Convert the scheduled play time to a timestamp
-
-                let id = mp3.id;
-                let url = mp3.audio_url ? mp3.audio_url : mp3.video_url; // Use audio URL if available, otherwise use video URL
-                let title = mp3.audio_title_user_uploaded ? mp3.audio_title_user_uploaded : mp3.video_title; // Use audio title if available, otherwise use video title
-                let description = mp3.audio_description ? mp3.audio_description : mp3.video_description; // Use audio description if available, otherwise use video description
-                let logoUrl = mp3.audio_logo_url ? mp3.audio_logo_url : mp3.video_logo_url; // Use audio logo URL if available, otherwise use video logo URL
-                let audioUrl = mp3.audio_url;
-                let videoUrl = mp3.video_url;
-
-                // Directly use the video details if audio details are not found
-                if (title || description || logoUrl) {
-                    addMp3ToSchedule(id, url, title, description, playTime, logoUrl, audioUrl, videoUrl);
-                } else {
-                    // Retry logic to ensure details are correctly assigned
-                    let attempts = 0;
-                    const intervalId = setInterval(() => {
-                        attempts++;
-                        console.log(`Attempt ${attempts}: Updating schedule for ID: ${id}`);
-                        addMp3ToSchedule(id, url, title, description, playTime, logoUrl, audioUrl, videoUrl);
-
-                        // Check if the update was successful
-                        const eventElement = document.querySelector(`#event-${id}`);
-                        if (eventElement && eventElement.innerHTML.includes(title)) {
-                            clearInterval(intervalId); // Clear the interval if the update was successful
-                            console.log('Successfully updated schedule for ID:', id);
-                        }
-
-                        if (attempts >= 10) {
-                            clearInterval(intervalId); // Stop trying after 10 attempts
-                            console.error('Failed to update schedule after 10 attempts for ID:', id);
-                        }
-                    }, 4000); // Retry every 4 seconds
-                }
-            });
-            updateNextMp3(); // Ensure the next MP3 is scheduled to play
-
-            // Setup channels for MP3s scheduled at the same time
-            const groupedByTime = {};
-            data.mp3s.forEach(mp3 => {
-                const time = new Date(mp3.audio_scheduled_time_to_play).getTime(); // Convert the scheduled play time to a timestamp
-                if (!groupedByTime[time]) {
-                    groupedByTime[time] = []; // Initialize an array if it doesn't exist for this time
-                }
-                groupedByTime[time].push(mp3); // Add the MP3 to the array for this time
-            });
-
-            Object.keys(groupedByTime).forEach(time => {
-                setupChannels(groupedByTime[time]); // Setup channels for MP3s scheduled at the same time
-            });
-        } else {
-            console.error('Failed to retrieve scheduled MP3s: ' + data.message); // Log an error message if retrieval fails
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error); // Log an error message if there's an error during fetch
-    });
-
-
-
-
-
-
-
-
-
-    // ********Triggered AFTER DOM Loaded************** Part 6 NOT IN WORKING AUDIOS, I CHECKED -11:38pm on 1/16/25 ***Update:> PART 5 and PART 6 seemed very similar, so i combined them as of (and commented out part 5) -10:00pm on 1/19/25 ***Update:> Note:> this code block is more for: 'handles fetching and scheduling MP3s from a database'. -10:09pm on 1/19/25
-
-// Fetch and display the scheduled MP3s from the database
-if (false) fetch('includes/getScheduledMp3s.php')
-    .then(response => response.json()) // Parse the response as JSON
-    .then(data => {
-        console.log('Fetched MP3s Data:', data); // Log the entire response
-
-        if (data.status === "success" && data.mp3s) { // Check if the status is "success" and there are MP3s
-            const dateEntries = {}; // Object to store entries by date
-
-            data.mp3s.forEach(mp3 => { // Loop through each MP3
-                console.log('Processing MP3:', mp3); // Log each MP3 entry
-
-                // Periodically check and reorder entries
-let reorderAttempts = 0;
-const reorderIntervalId = setInterval(() => {
-    // Increment reorder attempts
-    reorderAttempts++;
-    console.log(`Reorder Attempt ${reorderAttempts}: Checking and reordering calendar entries`);
-
-    const scheduleContainer = document.getElementById('scheduleContainer'); // Get the schedule container element
-    const dateSlots = Array.from(scheduleContainer.children); // Get all date slots as an array
-    dateSlots.forEach(dateSlot => {
-        const eventDate = dateSlot.dataset.date; // Get the date associated with the slot
-        if (dateEntries[eventDate]) { // Check if there are entries for this date
-            const entries = dateEntries[eventDate]; // Get the entries for this date
-
-            // Sort entries by playTime in descending order
-            entries.sort((a, b) => b.playTime - a.playTime);
-
-            // Clone the date header
-            const dateHeader = dateSlot.firstChild.cloneNode(true);
-
-            // Remove all child nodes
-            while (dateSlot.firstChild) {
-                dateSlot.removeChild(dateSlot.firstChild);
-            }
-
-            // Reappend the cloned date header
-            dateSlot.appendChild(dateHeader);
-
-            // Reappend sorted entries
-            entries.forEach(entry => {
-                let existingEvent = document.createElement('p'); // Create a new paragraph element for the event
-                existingEvent.id = `event-${entry.id}`; // Set the event ID
-                existingEvent.style.color = "white"; // Set the text color to white
-                existingEvent.innerHTML = `
-                    <div>${new Date(entry.playTime).toLocaleTimeString()} 
-                    <span style="cursor: pointer;" onclick="playMedia('${entry.audioUrl}', '${entry.videoUrl}')">►</span> <span style="font-weight:bold; background: linear-gradient(10deg, #f7ec9c, #ff8651);-webkit-background-clip: text; color: transparent;">${entry.title ? `${entry.title}` : ""}</span>
-                    ${entry.description ? `${entry.description}` : ""}
-                    ${entry.logoUrl ? `<p id="logo-${entry.id}"><img loading="lazy" decoding="async" src="../uploads/${entry.logoUrl}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
-                    
-                        
-                        umiumiumiID: ${entry.id} //Quest:> Let me know if you see this umiumiumi show up somewhere/ (bonus points for 'and how it showed up where it showed up' thank you! -Salem) [[[umiumiumi is our 'controlledBug' its here to help us find the code when we see it on the real world. if you see umiumiumi; this is what caused it; so you know what to do with it -2:25pm on 10/14/25]]]
-                    
-                </div>
-                `;
-                dateSlot.appendChild(existingEvent); // Append the event to the date slot
-
-                // Add loading GIF if the logo file exists and image hasn't been loaded
-                if (entry.logoUrl && !loadedImages[entry.id]) {
-                    const logoContainer = document.getElementById(`logo-${entry.id}`);
-                    logoContainer.innerHTML = '<img loading="lazy" decoding="async" src="/includesUserPictures/UminionRadioGIFversion06.webp" alt="Loading..." style="width: 100px; height: 100px;">';
-                    checkAndUpdateLogo(entry.id, entry.logoUrl, 0); // Check and update the logo
-                }
-            });
-        }
-    });
-
-    if (reorderAttempts >= 10) {
-        clearInterval(reorderIntervalId); // Stop after 10 attempts
-        console.log('Stopped reordering after 10 attempts');
-    }
-}, 6000); // Check and reorder every 6 seconds
-
-
-                const playTime = new Date(mp3.audio_scheduled_time_to_play).getTime(); // Convert the scheduled play time to a timestamp
-
-                let id = mp3.id;
-                let url = mp3.audio_url ? mp3.audio_url : mp3.video_url; // Use audio URL if available, otherwise use video URL
-                let title = mp3.audio_title_user_uploaded ? mp3.audio_title_user_uploaded : mp3.video_title; // Use audio title if available, otherwise use video title
-                let description = mp3.audio_description ? mp3.audio_description : mp3.video_description; // Use audio description if available, otherwise use video description
-                let logoUrl = mp3.audio_logo_url ? mp3.audio_logo_url : mp3.video_logo_url; // Use audio logo URL if available, otherwise use video logo URL
-                let audioUrl = mp3.audio_url;
-                let videoUrl = mp3.video_url;
-
-                // Directly use the video details if audio details are not found
-                if (title || description || logoUrl) {
-                    addMp3ToSchedule(id, url, title, description, playTime, logoUrl, audioUrl, videoUrl); // Add MP3 to the schedule
-                } else {
-                    // Retry logic to ensure details are correctly assigned
-                    let attempts = 0;
-                    const intervalId = setInterval(() => {
-                        attempts++;
-                        console.log(`Attempt ${attempts}: Updating schedule for ID: ${id}`);
-                        addMp3ToSchedule(id, url, title, description, playTime, logoUrl, audioUrl, videoUrl); // Retry adding MP3 to the schedule
-
-                        // Check if the update was successful
-                        const eventElement = document.querySelector(`#event-${id}`);
-                        if (eventElement && eventElement.innerHTML.includes(title)) {
-                            clearInterval(intervalId); // Clear the interval if the update was successful
-                            console.log('Successfully updated schedule for ID:', id);
-                        }
-
-                        if (attempts >= 10) {
-                            clearInterval(intervalId); // Stop trying after 10 attempts
-                            console.error('Failed to update schedule after 10 attempts for ID:', id);
-                        }
-                    }, 4000); // Retry every 4 seconds
-                }
-
-
-                // Add entry to dateEntries object
-                const eventDate = new Date(playTime).toDateString(); // Convert play time to a date string
-                if (!dateEntries[eventDate]) {
-                    dateEntries[eventDate] = []; // Initialize an array if it doesn't exist for this date
-                }
-                dateEntries[eventDate].push({ id, url, title, description, playTime, logoUrl, audioUrl, videoUrl }); // Add the MP3 entry to the dateEntries object
-            });
-            // Periodically check and reorder entries
-            let reorderAttempts = 0;
-            const reorderIntervalId = setInterval(() => {
-                // Increment reorder attempts
-                reorderAttempts++;
-                console.log(`Reorder Attempt ${reorderAttempts}: Checking and reordering calendar entries`);
-
-                const scheduleContainer = document.getElementById('scheduleContainer'); // Get the schedule container element
-                const dateSlots = Array.from(scheduleContainer.children); // Get all date slots as an array
-                dateSlots.forEach(dateSlot => {
-                    const eventDate = dateSlot.dataset.date; // Get the date associated with the slot
-                    if (dateEntries[eventDate]) { // Check if there are entries for this date
-                        const entries = dateEntries[eventDate]; // Get the entries for this date
-
-                        // Sort entries by playTime in descending order
-                        entries.sort((a, b) => b.playTime - a.playTime);
-
-                        // Clone the date header
-                        const dateHeader = dateSlot.firstChild.cloneNode(true);
-
-                        // Remove all child nodes
-                        while (dateSlot.firstChild) {
-                            dateSlot.removeChild(dateSlot.firstChild);
-                        }
-
-                        // Reappend the cloned date header
-                        dateSlot.appendChild(dateHeader);
-
-                        // Reappend sorted entries
-        entries.forEach(entry => {
-  let existingEvent = document.createElement('p');
-  existingEvent.id = `event-${entry.id}`;
-  existingEvent.style.color = "white";
-  existingEvent.innerHTML = `
-    <div>
-      ${new Date(entry.playTime).toLocaleTimeString()} 
-      <span class="controlsRowForModalSharingSocials">
-        <span class="playBtnForModalSharingSocials" onclick="playMedia('${entry.audioUrl}', '${entry.videoUrl}')">►</span>
-        <button 
-          class="shareBtnForModalSharingSocials" 
-          onclick="openShareModalForModalSharingSocials('${entry.id}')">
-        </button>
-      </span>
-      <span style="font-weight:bold; background: linear-gradient(10deg, #f7ec9c, #ff8651); -webkit-background-clip: text; color: transparent;">
-        ${entry.title ? `${entry.title}` : ""}
-      </span>
-      ${entry.description ? `${entry.description}` : ""}
-      ${entry.logoUrl ? `<p id="logo-${entry.id}"><img loading="lazy" decoding="async" src="../uploads/${entry.logoUrl}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
-      
-      ID: ${entry.id}
-    </div>
-  `;
-
-  // append the event into your container
-  dateSlot.appendChild(existingEvent);
-
-  // 🔹 now initialize the share button cycling
-  const shareBtn = existingEvent.querySelector(".shareBtnForModalSharingSocials");
-  if (shareBtn) {
-    initShareButton(shareBtn);
-  }
-
-
-
-
-
-
-    dateSlot.appendChild(existingEvent); // Append the event to the date slot // This modal^ share thang is part of github collab project 002 1of4 (found in github wiki) as of 2:10am on 10/15/25
-
-    // Add loading GIF if the logo file exists and image hasn't been loaded
-    if (entry.logoUrl && !loadedImages[entry.id]) {
-        const logoContainer = document.getElementById(`logo-${entry.id}`);
-        logoContainer.innerHTML = '<img loading="lazy" decoding="async" src="/includesUserPictures/UminionRadioGIFversion06.webp" alt="Loading..." style="width: 100px; height: 100px;">';
-        checkAndUpdateLogo(entry.id, entry.logoUrl, 0); // Check and update the logo
-    }
-});
-
-                    }
-                });
-
-                if (reorderAttempts >= 10) {
-                    clearInterval(reorderIntervalId); // Stop after 10 attempts
-                    console.log('Stopped reordering after 10 attempts');
-                }
-            }, 6000); // Check and reorder every 6 seconds
-
-            updateNextMp3(); // Ensure the next MP3 is scheduled to play
-
-            // Setup channels for MP3s scheduled at the same time
-            const groupedByTime = {}; // Initialize an object to group MP3s by their scheduled time
-            data.mp3s.forEach(mp3 => { // Loop through each MP3
-                const time = new Date(mp3.audio_scheduled_time_to_play).getTime(); // Convert the scheduled play time to a timestamp
-                if (!groupedByTime[time]) { // If there is no entry for this time, create an empty array
-                    groupedByTime[time] = [];
-                }
-                groupedByTime[time].push(mp3); // Add the MP3 to the array for this time
-            });
-
-            // Loop through each time in the groupedByTime object
-            Object.keys(groupedByTime).forEach(time => {
-                setupChannels(groupedByTime[time]); // Setup channels for the MP3s scheduled at this time
-            });
-        } else {
-            console.error('Failed to retrieve scheduled MP3s: ' + data.message); // Log an error message if retrieval fails
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error); // Log an error message if there's an error during fetch
-    });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    // ********Triggered AFTER DOM Loaded************** Part 7  NOT IN WORKING AUDIOS, I CHECKED -11:38pm on 1/16/25
-
-// Function to add MP3 or video to the schedule
-function addMp3ToSchedule(id, url, title, description, playTime, logoUrl, audioUrl, videoUrl) {
-    if (!id || !playTime) { // Check if ID or playTime is invalid
-        console.error('Invalid ID or playTime:', { id, playTime }); // Log an error message
-        return; // Exit the function
-    }
-
-    // Log the schedule details
-    console.log('Adding to schedule:', { id, url, title, description, playTime, logoUrl });
-
-    // Get the calendar container
-    const scheduleContainer = document.getElementById('scheduleContainer');
-    const eventDate = new Date(playTime).toDateString(); // Convert the play time to a date string
-    let dateSlot = Array.from(scheduleContainer.children).find(child => child.dataset.date === eventDate); // Find the date slot in the container
-
-    // Check if date slot exists, otherwise create it
-    if (!dateSlot) {
-        dateSlot = document.createElement('div'); // Create a new div for the date slot
-        dateSlot.dataset.date = eventDate; // Set the date attribute
-        dateSlot.classList.add(playTime <= Date.now() ? "past-day" : "future-day"); // Add appropriate class based on past or future
-        dateSlot.textContent = eventDate; // Set the date slot text
-        scheduleContainer.appendChild(dateSlot); // Append the date slot to the container
-    }
-
-    // Check if event already exists, otherwise create it
-    let existingEvent = dateSlot.querySelector(`#event-${id}`);
-    if (!existingEvent) {
-        existingEvent = document.createElement('p'); // Create a new paragraph for the event
-        existingEvent.id = `event-${id}`; // Set the event ID
-        existingEvent.style.color = "white"; // Set the text color
-        existingEvent.innerHTML = `
-            <div>${new Date(playTime).toLocaleTimeString()} 
-            <span style="cursor: pointer;" onclick="playMedia('${audioUrl}', '${videoUrl}')">►</span> <span style="font-weight:bold; background: linear-gradient(10deg, #f7ec9c, #ff8651);-webkit-background-clip: text; color: transparent;">${title ? `${title}` : ""}</span>
-            ${description ? `${description}` : ""}
-            ${logoUrl ? `<p id="logo-${id}"><img loading="lazy" decoding="async" src="../uploads/${logoUrl}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
-            
-                
-                ID: ${id}
-            
-        </div>
-        `;
-        dateSlot.appendChild(existingEvent); // Append the event to the date slot
-
-        // Add loading GIF if the logo file exists and image hasn't been loaded
-        if (logoUrl && !loadedImages[id]) {
-            const logoContainer = document.getElementById(`logo-${id}`);
-            logoContainer.innerHTML = '<img loading="lazy" decoding="async" src="/includesUserPictures/UminionRadioGIFversion06.webp" alt="Loading..." style="width: 100px; height: 100px;">';
-            checkAndUpdateLogo(id, logoUrl, 0); // Check and update the logo
-        }
-    }
-}
-
-
-
-
-
-
-
-
-
-// ********Triggered AFTER DOM Loaded************** Part 8  NOT IN WORKING AUDIOS, I CHECKED -11:38pm on 1/16/25
-
-// Function to play the media (attach to global window object)
-window.playMedia = function(audioUrl, videoUrl) {
-    const videoContainer = document.getElementById('headerRightContainer002.01'); // Get the video container element
-    if (!videoContainer) {
-        console.error('headerRightContainer002.01 element not found'); // Log an error message if the container is not found
-        return; // Exit the function
-    }
-    videoContainer.innerHTML = `
-        <video controls autoplay>
-            ${audioUrl ? `<source src="../uploads/${audioUrl}" type="audio/mpeg">` : ''} <!-- Add audio source if available -->
-            ${videoUrl ? `<source src="../uploads/${videoUrl}" type="video/webm">` : ''} <!-- Add video source in webm format if available -->
-            ${videoUrl ? `<source src="../uploads/${videoUrl.replace('.webm', '.mp4')}" type="video/mp4">` : ''} <!-- Add video source in mp4 format if available -->
-            Your browser does not support the video tag.
-        </video>
-    `;
-}
-
-
-
-
-
-
-
-// ********Triggered AFTER DOM Loaded************** Part 9
-
-  }); //<<<Dont delete these fellahs, i think (This is the ending of the "Triggered AFTER DOM Loaded")
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 21 (Checked: "Was, in, working audio")
-
-
-
-
-// Function to create channels for scheduled audios 5 seconds before playtime
-function createChannelsBeforePlaytime(playTime) {
-    const channelsContainer = document.getElementById('Channels'); // Get the channels container element
-    const channelsToCreate = mp3Schedule.filter(mp3 => mp3.time === playTime); // Filter MP3s scheduled at the specified play time
-    
-    channelsToCreate.forEach((mp3, index) => {
-        const channelNumber = index + 2; // Channel 1 is for sequential playback, so start from 2
-        const channelDiv = document.createElement('div'); // Create a new div for the channel
-        channelDiv.id = `channel${channelNumber}`; // Set the ID for the channel div
-        channelDiv.innerHTML = `
-            <h2 style="color: black;">
-                Ch: ${channelNumber}
-                <p>${new Date(mp3.time).toLocaleTimeString()} - ${mp3.title}</p>
-                <p>Starts in 5 seconds</p>
-                <audio id="audio${channelNumber}" src="${mp3.audioUrl}" controls style="display: none;"></audio>
-            </h2>
-        `; // Set the inner HTML for the channel div
-        channelsContainer.appendChild(channelDiv); // Append the channel div to the channels container
-    });
-
-    // Add navigation arrows if multiple channels exist
-    if (channelsToCreate.length > 1) {
-        channelsContainer.innerHTML += `
-            <button id="prevChannel" style="display:inline;">⬅️</button>
-            <button id="nextChannel">➡️</button>
-        `; // Add navigation arrows to the channels container
-
-        document.getElementById('nextChannel').addEventListener('click', () => {
-            currentChannel = currentChannel === channelsToCreate.length + 1 ? 1 : currentChannel + 1; // Update the current channel to the next one
-            updateChannelDisplay(); // Update the channel display
-        });
-
-        document.getElementById('prevChannel').addEventListener('click', () => {
-            currentChannel = currentChannel === 1 ? channelsToCreate.length + 1 : currentChannel - 1; // Update the current channel to the previous one
-            updateChannelDisplay(); // Update the channel display
-        });
-
-        // Initial display update
-        updateChannelDisplay(); // Call the function to update the display initially
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 22 (Checked: "Was, in, working audio")
-
-
-
-
-
-
-// Function to update the channel display based on currentChannel
-function updateChannelDisplay() {
-    const channelsContainer = document.getElementById('Channels');
-    Array.from(channelsContainer.children).forEach((child, index) => {
-        child.style.display = (index + 1 === currentChannel) ? 'block' : 'none';
-    });
-
-    const prevChannelButton = document.getElementById('prevChannel');
-    const nextChannelButton = document.getElementById('nextChannel');
-    prevChannelButton.style.display = 'inline';
-    nextChannelButton.style.display = 'inline';
-}
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 23 (Checked: "Was, in, working audio")
-
-
-
-
-
-
-
-
-// Function to start playing the scheduled MP3s at the scheduled time
-function startScheduledPlayback() {
-    const now = new Date().getTime();
-    mp3Schedule.forEach(mp3 => {
-        const playTime = mp3.time - now;
-        if (playTime > 0) {
-            setTimeout(() => {
-                playMp3(mp3.id, mp3.title, mp3.audioUrl, mp3.description, mp3.logoUrl, mp3Schedule.indexOf(mp3) + 1);
-                // Hide the channel after 10 minutes of audio end
-                setTimeout(() => {
-                    const channelDiv = document.getElementById(`channel${mp3Schedule.indexOf(mp3) + 2}`);
-                    if (channelDiv) {
-                        channelDiv.style.display = 'none';
-                    }
-                }, 10 * 60 * 1000); // 10 minutes after audio ends
-            }, playTime);
-        }
-    });
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 24 (Checked: "Was, in, working audio")
-
-
-
-
-
-// Function to handle setting up channels for scheduled audios 5 seconds before playtime
-function setupPrePlaytimeChannels() {
-    mp3Schedule.forEach(mp3 => {
-        const fiveSecondsBeforePlaytime = mp3.time - (5 * 1000);
-        const now = new Date().getTime();
-        const timeUntilShowChannel = fiveSecondsBeforePlaytime - now;
-        if (timeUntilShowChannel > 0) {
-            setTimeout(() => {
-                createChannelsBeforePlaytime(mp3.time);
-            }, timeUntilShowChannel);
-        }
-    });
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 25 (Checked: "Was, in, working audio")
-
-
-
-
-
-// Initialize channels setup on page load
-document.addEventListener("DOMContentLoaded", () => {
-    setupPrePlaytimeChannels();
-    startScheduledPlayback();
-});
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 26 (Checked: "Was, in, working audio")
-
-
-
-
-
-
-
-// Function to add completed MP3s to the archive
-function addMp3ToArchive(audioId, mp3Title, mp3Description, logoUrl, audioUrl) {
-    const archiveContainer = document.getElementById('bottomArchiveContainer'); // Get the container for the archive
-
-    const archiveItem = document.createElement('div'); // Create a new div element for the archive item
-    archiveItem.innerHTML = `
-        <div>
-            <p>ID: ${audioId}</p> <!-- Adding the audio ID to the archive -->
-            <p>${mp3Title}</p> <!-- Adding the MP3 title to the archive -->
-            ${mp3Description ? `<p>${mp3Description}</p>` : ""} <!-- Adding the MP3 description if available -->
-            ${logoUrl ? `<img loading="lazy" decoding="async" src="../uploads/${logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""} <!-- Adding the logo if available -->
-            <audio src="../uploads/${audioUrl}" controls></audio> <!-- Adding the audio player with the MP3 URL -->
-        </div>
-    `;
-    // Prepend the new item to the top of the archive list
-    archiveContainer.insertBefore(archiveItem, archiveContainer.firstChild); // Insert the new archive item at the beginning of the container
-
-    manageArchiveVisibility(); // Update visibility after adding new item
-}
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 27 (Checked: "Was, in, working audio")
-
-
-
-
-
-
-
-// Add an event listener to the upload MP3 button
-document.getElementById('uploadMp3Btn').addEventListener('click', function() {
-    console.log("Upload MP3 button clicked"); // Log the action for debugging
-
-    const input = document.getElementById('fileInput'); // Get the file input element
-    if (input) {
-        input.click(); // Trigger the file input click
-    } else {
-        console.error("Element with ID 'fileInput' not found."); // Log an error message if the file input is not found
-    }
-});
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 28 (Checked: "Was, in, working audio")
-
-
-
-
-// Ensure the file input changes properly
-document.getElementById('fileInput').addEventListener('change', function(event) {
-    const file = event.target.files[0]; // Get the selected file
-    if (file) {
-        console.log("MP3 file selected:", file.name); // Log the file name for debugging
-        document.getElementById("mp3Details").style.display = "block"; // Show additional fields
-        document.getElementById("uploadMp3Btn").disabled = true; // Disable upload button after selection
-        document.getElementById("uploadLogoBtn").style.display = "inline"; // Show the upload logo button
-    }
-});
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 29 (Checked: "Was, in, working audio")
-
-
-
-
-
-
-// Function to handle upvoting for Historical Archive MP3s
-function voteUp(audioId, button) {
-    fetch('includes/voteUp.php', {
-        method: 'POST', // Use the POST method
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded' // Set the content type header
-        },
-        body: `audio_id=${audioId}` // Set the request body with the audio ID
-    })
-    .then(response => {
-        if (response.headers.get('content-type')?.includes('application/json')) {
-            return response.json(); // Parse the response as JSON if the content type is JSON
-        } else {
-            return response.text().then(text => { throw new Error(text); }); // Otherwise, parse as text and throw an error
-        }
-    })
-    .then(data => {
-        if (data.status === 'success') {
-            console.log("Upvote recorded successfully"); // Log success message
-            button.classList.add('clicked'); // Add the 'clicked' class to the button
-            button.nextSibling.classList.remove('clicked'); // Remove the 'clicked' state from the downvote button
-        } else {
-            console.error("Failed to record upvote: " + data.message); // Log an error message if the upvote fails
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error.message); // Log an error message if there's an error during fetch
-    });
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 30 (Checked: "Was, in, working audio")
-
-
-
-
-// Function to handle downvoting for Historical Archive MP3s
-function voteDown(audioId, button) {
-    fetch('includes/voteDown.php', { // Send a POST request to voteDown.php
-        method: 'POST', // Use the POST method
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded' // Set the content type header
-        },
-        body: `audio_id=${audioId}` // Set the request body with the audio ID
-    })
-    .then(response => {
-        if (response.headers.get('content-type')?.includes('application/json')) {
-            return response.json(); // Parse the response as JSON if the content type is JSON
-        } else {
-            return response.text().then(text => { throw new Error(text); }); // Otherwise, parse as text and throw an error
-        }
-    })
-    .then(data => {
-        if (data.status === 'success') {
-            console.log("Downvote recorded successfully"); // Log success message
-            button.classList.add('clicked'); // Add the 'clicked' class to the button
-            button.previousSibling.classList.remove('clicked'); // Remove the 'clicked' state from the upvote button
-        } else {
-            console.error("Failed to record downvote: " + data.message); // Log an error message if the downvote fails
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error.message); // Log an error message if there's an error during fetch
-    });
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 31 (Checked: "Was, in, working audio")
-
-
-
-
-
-// Function to handle upvoting for Popularity Archive MP3s
-function voteUp(audioId, button) {
-    fetch('includes/voteUp.php', { // Send a POST request to voteUp.php
-        method: 'POST', // Use the POST method
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded' // Set the content type header
-        },
-        body: `audio_id=${audioId}` // Set the request body with the audio ID
-    })
-    .then(response => {
-        if (response.headers.get('content-type')?.includes('application/json')) {
-            return response.json(); // Parse the response as JSON if the content type is JSON
-        } else {
-            return response.text().then(text => { throw new Error(text); }); // Otherwise, parse as text and throw an error
-        }
-    })
-    .then(data => {
-        if (data.status === 'success') {
-            console.log("Upvote recorded successfully"); // Log success message
-            button.classList.add('clicked'); // Add the 'clicked' class to the button
-            button.nextSibling.classList.remove('clicked'); // Remove the 'clicked' state from the downvote button
-        } else {
-            console.error("Failed to record upvote: " + data.message); // Log an error message if the upvote fails
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error.message); // Log an error message if there's an error during fetch
-    });
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 32  (Checked: "Was, in, working audio")
-
-
-
-
-
-// Function to handle downvoting for Popularity Archive MP3s
-function voteDown(audioId, button) {
-    fetch('includes/voteDown.php', { // Send a POST request to voteDown.php
-        method: 'POST', // Use the POST method
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded' // Set the content type header
-        },
-        body: `audio_id=${audioId}` // Set the request body with the audio ID
-    })
-    .then(response => {
-        if (response.headers.get('content-type')?.includes('application/json')) {
-            return response.json(); // Parse the response as JSON if the content type is JSON
-        } else {
-            return response.text().then(text => { throw new Error(text); }); // Otherwise, parse as text and throw an error
-        }
-    })
-    .then(data => {
-        if (data.status === 'success') {
-            console.log("Downvote recorded successfully"); // Log success message
-            button.classList.add('clicked'); // Add the 'clicked' class to the button
-            button.previousSibling.classList.remove('clicked'); // Remove the 'clicked' state from the upvote button
-        } else {
-            console.error("Failed to record downvote: " + data.message); // Log an error message if the downvote fails
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error.message); // Log an error message if there's an error during fetch
-    });
-}
-
-
-
-
-
-
-// ***************************************** This area above, is for: "Video implementation" ******************************************************
-
-
-
-// ***************************************** This area below, is for: "Video implementation" ******************************************************
-
-// ********Video**************Part 0
-
-//>>>>>>>>> Commented out, cause its already declared in 'audio'>>>>>>>>> let mediarecorder = null; ((((((((((technically, it was over in video, but i moved it to audio so its showing up earlier -5:33pm on 1/16/25))))))))))
-let recordedChunks = []; // Initialize an array to store recorded chunks
-let isRecording = false; // Flag to check if recording is in progress
-let stream = null; // Variable to store the media stream
-let cameraIndex = 0; // Index to track the current camera
-let cameras = []; // Array to store available cameras
-let cameraStreams = []; // Array to store camera streams
-let videoSchedule = []; // Initialize empty array for scheduled video entries
-let recentlyPlayed002 = []; // Array to store recently played videos
-let gifInterval; // Variable to store the GIF interval
-const gifs002 = [ // Array of GIFs for recording animation
-    "/includesUserPictures/UminionVideoGIFversion01.webp",
-    "/includesUserPictures/UminionVideoGIFversion02.webp"
-];
-
-const BASE_PATH = '../uploads/'; // Base path for uploads
-window.isPlaying = false; // Initialize the isPlaying flag
-
-
-
-// ********VideoDOM**************Part 1
-
-// Initialize the schedule on page load
-document.addEventListener('DOMContentLoaded', () => {
-    // Retired: uHub UnionRadio owns the SQLite calendar and scheduled playback.
-    if (false) generateSchedule();
-    if (false) checkScheduledVideos();
-    // Retired: scheduled video playback now runs through the uHub UnionRadio player.
-    if (false) setInterval(checkScheduledVideos, 30000);
-    if (false) setInterval(updateCalendarEntriesDaily, 86400000);
-});
-
-
-
-// ********Video**************Part 2
-
-
-
-
-async function checkScheduledVideos() {
-    if (true) return;
-    const now = new Date().getTime(); // Get the current time in milliseconds
-    try {
-        const response = await fetch('includes/getScheduledVideos.php'); // Fetch scheduled videos from the server
-        const data = await response.json(); // Parse the response as JSON
-
-        if (data.length > 0) {
-            console.log('Fetched scheduled videos:', data); // Log the fetched data
-
-            // Apply filtering: Exclude entries older than 14 days from scheduled play time
-            const filteredData = data.filter(video => {
-                const scheduledTime = new Date(video.audio_scheduled_time_to_play).getTime();
-                return scheduledTime >= (now - (14 * 24 * 60 * 60 * 1000)); // Keep only valid entries
-            });
-
-            window.videoQueue = filteredData.sort((a, b) => new Date(a.audio_scheduled_time_to_play) - new Date(b.audio_scheduled_time_to_play)); // Sort videos by scheduled play time
-
-            // Update videoSchedule with the filtered data
-            window.videoSchedule = filteredData.map(video => ({
-                id: video.id, // Video ID
-                title: video.video_title || video.audio_title_user_uploaded || '', // Video title or audio title if video title is not available
-                description: video.video_description || video.audio_description || '', // Video description or audio description if video description is not available
-                scheduledTime: new Date(video.audio_scheduled_time_to_play).getTime(), // Convert to timestamp
-                logoFile: video.video_logo_url || '', // Ensure correct field for logo URL
-                played: false // Flag to indicate if the video has been played
-            }));
-
-            // Ensure past videos are properly removed
-            window.videoSchedule = window.videoSchedule.filter(entry => entry.scheduledTime > now); // Keep only future scheduled videos
-
-            // Update the calendar with the filtered data
-            updateCalendarEntries(); // Call the function to refresh the calendar
-        } else {
-            console.log('No scheduled videos fetched'); // Log if no scheduled videos are fetched
-            window.videoQueue = []; // Set the video queue to an empty array
-        }
-
-        // Update 'Coming Up Next' section
-        updateComingUpNext(); // Call the function to update the 'Coming Up Next' section
-    } catch (error) {
-        console.error('Error fetching scheduled videos:', error); // Log any errors during fetching
-    }
-}
-
-
-
-
-
-
-
-// ********Video**************Part 3
-
-
-
-
-
-
-
-
-function generateSchedule() {
-    const scheduleContainer = document.getElementById('scheduleContainer'); // Get the container for the schedule
-    const currentDate = new Date(); // Get the current date
-    currentDate.setDate(currentDate.getDate() - 17); // Start 17 days before the current date
-
-    for (let i = 0; i < 35; i++) { // 17 days before + 1 current day + 17 days after
-        const day = document.createElement('div'); // Create a new div for each day
-        day.classList.add('date-header'); // Add the date-header class
-        if (i === 17) { // Updated index for the current day
-            day.classList.add('current-day'); // Add the current-day class
-        } else if (i < 17) {
-            day.classList.add('past-day'); // Add the past-day class for days before the current day
-        } else {
-            day.classList.add('future-day'); // Add the future-day class for days after the current day
-        }
-        day.dataset.date = currentDate.toDateString(); // Set the data-date attribute to the current date
-        day.innerHTML = `<p class="header-text">${currentDate.toDateString()}</p><p class="user-entry"></p>`; // Set the inner HTML for the day div
-        scheduleContainer.appendChild(day); // Append the day div to the schedule container
-        currentDate.setDate(currentDate.getDate() + 1); // Move to the next date
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 4
-
-
-
-
-
-function updateCalendarEntries() {
-    const scheduleContainer = document.getElementById('scheduleContainer'); // Get the container for the schedule
-    const now = new Date().getTime(); // Get the current time in milliseconds
-
-    // Ensure the existing schedule (14 days before and after) remains intact
-    Array.from(scheduleContainer.children).forEach(dayDiv => { // Loop through each day div in the schedule container
-        const dayDate = new Date(dayDiv.dataset.date).getTime(); // Get the date of the day div in milliseconds
-        dayDiv.dataset.date = new Date(dayDate).toDateString(); // Set the data-date attribute to the date string
-        dayDiv.classList.add(dayDate <= now ? "past-day" : "future-day"); // Add the appropriate class based on past or future
-        dayDiv.textContent = new Date(dayDate).toDateString(); // Set the text content to the date string
-
-        // Find existing entries in the schedule (but exclude outdated ones)
-        const existingEntries = window.videoSchedule.filter(entry => {
-            const scheduledTime = new Date(entry.scheduledTime).getTime();
-            return scheduledTime >= (now - (14 * 24 * 60 * 60 * 1000)) && new Date(entry.scheduledTime).toDateString() === dayDiv.dataset.date;
-        });
-
-        existingEntries.forEach(existingEntry => { // Loop through each existing entry
-            // Check if the event already exists in the calendar
-            let existingEvent = dayDiv.querySelector(`#event-${existingEntry.id}`);
-            if (!existingEvent) { // If the event doesn't exist
-                // Create a new event div if it doesn't exist
-                existingEvent = document.createElement('div'); // Create a new div for the event
-                existingEvent.id = `event-${existingEntry.id}`; // Set the event ID
-                existingEvent.style.color = "white"; // Set the text color to white
-                existingEvent.innerHTML = `
-                    <div>${new Date(existingEntry.scheduledTime).toLocaleTimeString()} 
-                    <span style="font-weight:bold; background: linear-gradient(10deg, #f7ec9c, #ff8651);-webkit-background-clip: text; color: transparent;">${existingEntry.title ? `${existingEntry.title}` : ""}</span>
-                    ${existingEntry.description ? `${existingEntry.description}` : ""}
-                    ${existingEntry.logoFile ? `<p id="logo-${existingEntry.id}"><img loading="lazy" decoding="async" src="../uploads/${existingEntry.logoFile}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
-                </div>
-                `; // Set the inner HTML for the event div
-                dayDiv.appendChild(existingEvent); // Append the event div to the day div
-            }
-        });
-    });
-}
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 5
-
-
-
-function updateCalendarEntriesDaily() {
-    const scheduleContainer = document.getElementById('scheduleContainer'); // Get the container for the schedule
-    const now = new Date().getTime(); // Get the current time in milliseconds
-
-    Array.from(scheduleContainer.children).forEach(dayDiv => { // Loop through each day div in the schedule container
-        const dayDate = new Date(dayDiv.dataset.date).getTime(); // Get the date of the day div in milliseconds
-        const dayLimitField = dayDiv.querySelector('.day-limit'); // Get the day limit field element
-        let dayLimit = parseInt(dayLimitField.textContent, 10) || 0; // Parse the day limit as an integer or set to 0 if not available
-        dayLimit += 1; // Increment the day limit
-        dayLimitField.textContent = dayLimit; // Update the day limit text
-
-        // Ensure outdated days are removed
-        if (dayLimit >= 15 || dayDate < (now - (14 * 24 * 60 * 60 * 1000))) { // Check if the day limit exceeds 15 or if entry is older than 14 days
-            scheduleContainer.removeChild(dayDiv); // Remove the day div from the schedule container
-        }
-    });
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 6
-
-
-
-
-
-
-function playScheduledVideo() {
-    const now = new Date().getTime(); // Get the current time in milliseconds
-    const nextVideo = videoSchedule.find(entry => entry.scheduledTime <= now && !entry.played); // Find the next scheduled video that hasn't been played
-
-    if (nextVideo && !window.isPlaying) { // Check if a next video is found and no video is currently playing
-        playNextInQueue(); // Play the next video in the queue
-        nextVideo.played = true; // Mark this video as played
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 7
-
-
-
-
-// Set interval to check and play the scheduled video every 10 seconds
-// Retired: scheduled video playback now runs through the uHub UnionRadio player.
-if (false) setInterval(playScheduledVideo, 10000);
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 8 ***Update:> "(I believe this sometimes? is the one that shows up to play? i really got no clue. its either this one or: "// ********VideoBACKUP**************Part 5")
-
-
-
-
-
-function playNextInQueue() {
-    if (window.videoQueue.length > 0 && !window.isPlaying) { // Check if there are videos in the queue and no video is currently playing
-        const nextVideo = window.videoQueue.shift(); // Remove and get the next video from the queue
-        let videoOrders = nextVideo.video_orders ? JSON.parse(nextVideo.video_orders) : [0, 1]; // Parse video orders or set default
-
-        // Convert videoOrders to zero-based indices
-        videoOrders = videoOrders.map(order => order - 1); // Convert to zero-based indices
-
-        let videoUrl = nextVideo.audio_url ? `${BASE_PATH}${nextVideo.audio_url}` : null; // Get the video URL for audio
-        const fallbackUrl = nextVideo.video_url ? `${BASE_PATH}${nextVideo.video_url}` : null; // Get the fallback URL for video
-        let checkboxTwoVideoUrlWebm = nextVideo.checkbox_two_video_url_webm ? `${BASE_PATH}${nextVideo.checkbox_two_video_url_webm}` : null; // Get the WebM video URL
-        let checkboxTwoVideoUrlMp4 = nextVideo.checkbox_two_video_url_mp4 ? `${BASE_PATH}${nextVideo.checkbox_two_video_url_mp4}` : null; // Get the MP4 video URL
-
-        // Define primaryContainer
-        const container = document.getElementById('headerRightContainer002'); // Get the container for the video
-        container.innerHTML = ''; // Clear any existing content
-
-        const primaryContainer = document.createElement('div'); // Create a new div element for the primary container
-        primaryContainer.id = 'primaryContainer'; // Set the ID for the primary container
-        primaryContainer.style.display = 'flex'; // Use flexbox for layout
-        primaryContainer.style.flexDirection = 'row'; // Arrange items in a row
-        primaryContainer.style.maxWidth = '600px'; // Set the maximum width of the primary container
-        primaryContainer.style.margin = '0 auto'; // Center the primary container
-        primaryContainer.style.justifyContent = 'space-between'; // Ensure even spacing between items
-        primaryContainer.style.transform = 'scale(0.99) translate(-5px, -175px)'; // *********************** SPECIAL NOTE:> ZZZ001:> PART 1 of 4:>>>>>>>>>>>>>>>>>>>>>>>>>>>> CHANGE THIS (the two numbers in paranathases are X axis and Y axis) TO CHANGE WHERE THE PRIMARY CONTAINER & SECONDARY CONTAINER (and its size) SHOULD BE LOCATED (the ones that appear ABOVE and BELOW the SCHEDULED LIVE/PLAYING VIDEO! -12:13am on 2/25/25)
-        primaryContainer.style.transformOrigin = 'top left'; // Ensure scaling happens from the top-left corner
-
-
-        // Define primaryContainerLeft
-        const primaryContainerLeft = document.createElement('div'); // Create a new div element for the left container
-        primaryContainerLeft.id = 'primaryContainerLeft'; // Set the ID for the left container
-        primaryContainerLeft.style.display = 'flex'; // Use flexbox for layout
-        primaryContainerLeft.style.justifyContent = 'flex-start'; // Align items to the left
-        primaryContainerLeft.style.alignItems = 'flex-start'; // Align items to the top
-        primaryContainerLeft.style.flex = '0 0 150px'; // Fixed width for the left container
-
-        // Display main title, description, and logo above the video
-        if (nextVideo.video_logo_url) { // Check if the video has a logo URL
-            const logoElement = document.createElement('img'); // Create an img element for the logo
-            logoElement.src = `${BASE_PATH}${nextVideo.video_logo_url}`; // Set the source of the logo image
-            logoElement.style.maxWidth = '150px'; // Adjust size as needed
-            logoElement.style.maxHeight = '150px'; // Adjust size as needed
-            primaryContainerLeft.appendChild(logoElement); // Append the logo element to the left container
-        }
-
-        // Define primaryContainerCenter
-        const primaryContainerCenter = document.createElement('div'); // Create a new div element for the center container
-        primaryContainerCenter.id = 'primaryContainerCenter'; // Set the ID for the center container
-        primaryContainerCenter.style.display = 'flex'; // Use flexbox for layout
-        primaryContainerCenter.style.flexDirection = 'column'; // Arrange items in a column
-        primaryContainerCenter.style.alignItems = 'center'; // Center items horizontally
-        primaryContainerCenter.style.flex = '1'; // Take up remaining space
-        primaryContainerCenter.style.maxWidth = '300px'; // Set the maximum width for the center container
-
-        // Container for title and vote buttons
-        const titleVoteContainer = document.createElement('div'); // Create a new div element for the title and vote buttons container
-        titleVoteContainer.style.display = 'flex'; // Use flexbox for layout
-        titleVoteContainer.style.flexDirection = 'row'; // Arrange items in a row
-        titleVoteContainer.style.alignItems = 'center'; // Center items vertically
-
-        const titleContainer = document.createElement('div'); // Create a new div element for the title container
-        titleContainer.style.textAlign = 'center'; // Center title within its container
-        titleContainer.style.flex = '1'; // Allow the title to take up remaining space
-
-        if (nextVideo.video_title) { // Check if the video has a title
-            const titleElement = document.createElement('h2'); // Create an h2 element for the title
-            titleElement.textContent = nextVideo.video_title; // Set the text content of the title
-            titleContainer.appendChild(titleElement); // Append the title element to the title container
-        }
-        titleVoteContainer.appendChild(titleContainer); // Append the title container to the title and vote buttons container
-
-        // Function to add upvote and downvote arrows
-        function addUpvoteDownvoteButtons(titleVoteContainer, videoId) {
-            console.log('Adding upvote and downvote buttons for video ID:', videoId);
-
-            const upvoteButton = document.createElement('button'); // Create a button element for upvote
-            upvoteButton.innerHTML = '⬆️'; // Upvote arrow
-            upvoteButton.onclick = function () {
-                updateVote(videoId, 'upvote'); // Add onclick event to update the vote
-            };
-
-            const downvoteButton = document.createElement('button'); // Create a button element for downvote
-            downvoteButton.innerHTML = '⬇️'; // Downvote arrow
-            downvoteButton.onclick = function () {
-                updateVote(videoId, 'downvote'); // Add onclick event to update the vote
-            };
-
-            // Creating a container to hold the arrows
-            const voteContainer = document.createElement('div'); // Create a div element for the vote container
-            voteContainer.style.display = 'flex'; // Use flexbox for layout
-            voteContainer.style.flexDirection = 'column'; // Stack buttons vertically
-            voteContainer.style.marginRight = '10px'; // Add margin to the right of the buttons
-            voteContainer.appendChild(upvoteButton); // Append the upvote button to the vote container
-            voteContainer.appendChild(downvoteButton); // Append the downvote button to the vote container
-
-            // Adding the voteContainer to the left of the title
-            titleVoteContainer.insertBefore(voteContainer, titleContainer); // Insert the vote container before the title container
-        }
-
-        // Call the function with appropriate parameters
-        addUpvoteDownvoteButtons(titleVoteContainer, nextVideo.id); // Add upvote and downvote buttons to the titleVoteContainer
-        primaryContainerCenter.appendChild(titleVoteContainer); // Append the title and vote buttons container to the center container
-
-        if (nextVideo.video_description) { // Check if the video has a description
-            const descriptionElement = document.createElement('p'); // Create a p element for the description
-            descriptionElement.textContent = nextVideo.video_description; // Set the text content of the description
-            primaryContainerCenter.appendChild(descriptionElement); // Append the description element to the center container
-        }
-
-        // Define primaryContainerRight
-        const primaryContainerRight = document.createElement('div'); // Create a new div element for the right container
-        primaryContainerRight.id = 'primaryContainerRight'; // Set the ID for the right container
-        primaryContainerRight.style.display = 'flex'; // Use flexbox for layout
-        primaryContainerRight.style.justifyContent = 'flex-end'; // Align items to the right
-        primaryContainerRight.style.alignItems = 'flex-start'; // Align items to the top
-        primaryContainerRight.style.flex = '0 0 150px'; // Fixed width for the right container
-
-        // Display main title, description, and logo above the video
-        if (nextVideo.video_logo_url) { // Check if the video has a logo URL
-            const logoElement = document.createElement('img'); // Create an img element for the logo
-            logoElement.src = `${BASE_PATH}${nextVideo.video_logo_url}`; // Set the source of the logo image
-            logoElement.style.maxWidth = '150px'; // Adjust size as needed
-            logoElement.style.maxHeight = '150px'; // Adjust size as needed
-            primaryContainerRight.appendChild(logoElement); // Append the logo element to the right container
-        }
-
-        // Append containers to primaryContainer
-        primaryContainer.appendChild(primaryContainerLeft); // Append the left container to the primary container
-        primaryContainer.appendChild(primaryContainerCenter); // Append the center container to the primary container
-        primaryContainer.appendChild(primaryContainerRight); // Append the right container to the primary container
-
-        // Append primaryContainer to main container
-        container.appendChild(primaryContainer); // Append the primary container to the main container
-
-
-        // Function to update vote counts in the database
-        function updateVote(videoId, voteType) {
-            const xhr = new XMLHttpRequest(); // Create a new XMLHttpRequest object
-            let url;
-            if (voteType === 'upvote') {
-                url = 'includes/voteUp.php'; // Set the URL for upvote
-            } else if (voteType === 'downvote') {
-                url = 'includes/voteDown.php'; // Set the URL for downvote
-            } else {
-                console.error('Invalid vote type'); // Log an error message if the vote type is invalid
-                return; // Exit the function
-            }
-            xhr.open('POST', url, true); // Open a POST request to the URL
-            xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded'); // Set the request header
-            xhr.onload = function () {
-                if (xhr.status === 200) { // Check if the request was successful
-                    console.log('Vote updated successfully'); // Log success message
-                }
-            };
-            xhr.send(`audio_id=${videoId}&type=video`); // Send the request with the video ID and type as parameters
-        }
-
-        const videoElement = document.createElement('video'); // Create a new video element
-        videoElement.controls = true; // Enable video controls
-        videoElement.style.width = '100%'; // Make the video fit the container
-        videoElement.style.maxWidth = '300px'; // Set a maximum width of 300px to help control size of video
-        videoElement.style.transform = 'translate(25px, -175px)'; // *************************SPECIAL NOTE YYY001 PART 1 of 2:>>>>>>>>>>>>>>>>>>>>>>>  CHANGE BOTH THIS ENTRY, AND THE OTHER PART (part 1 of 2 AND part 2 of 2) TO CHANGE SIZE AND LOCATION OF WHERE THE VIDEO SHOWS UP) -12:10am on -2/5/25
-
-        const sources = [
-            { webm: videoUrl, mp4: fallbackUrl }, // Set sources for the primary video
-            { webm: checkboxTwoVideoUrlWebm, mp4: checkboxTwoVideoUrlMp4 } // Set sources for the secondary video
-        ];
-
-        // Move the image to the left by 30px
-const bannerImage = document.querySelector('.innerDivBelowPlacard');
-bannerImage.style.left = '20px'; // Adjust the left position by -30px from 50%
-
-// Change the min-height to 950px
-const topLeftSection = document.querySelector('.containerForTopLeftSection');
-topLeftSection.style.minHeight = '950px !important'; // Change the min-height to 950px <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 2 of 11  <<< 
-
-        // Append relevant secondary inputs for the playing video
-        const appendSecondaryInputs = (videoData, order) => {
-            const checkboxNumber = order === 0 ? 'one' : 'two'; // Determine the checkbox number
-            const secondaryTitleField = `checkbox_${checkboxNumber}_video_title`; // Set the secondary title field
-            const secondaryDescriptionField = `checkbox_${checkboxNumber}_video_description`; // Set the secondary description field
-            const secondaryLogoField = `checkbox_${checkboxNumber}_video_logo_url`; // Set the secondary logo field
-
-            // Create the secondary container with the new structure
-            const secondaryContainer = document.createElement('div'); // Create a new div for the secondary container
-            secondaryContainer.id = 'secondaryContainer'; // Set the ID for the secondary container
-            secondaryContainer.style.maxWidth = '600px'; // Set the maximum width for the secondary container
-            secondaryContainer.style.display = 'flex'; // Use flexbox for layout
-            secondaryContainer.style.flexDirection = 'column'; // Arrange items in a column
-            secondaryContainer.style.margin = '0 auto'; // Center the secondary container
-            secondaryContainer.style.transform = 'scale(0.99) translate(85px, -215px)'; // *********************** SPECIAL NOTE:> ZZZ001:> PART 2 of 4:>>>>>>>>>>>>>>>>>>>>>>>>>>>> CHANGE THIS (the two numbers in paranathases are X axis and Y axis) TO CHANGE WHERE THE PRIMARY CONTAINER & SECONDARY CONTAINER (and its size) SHOULD BE LOCATED (the ones that appear ABOVE and BELOW the SCHEDULED LIVE/PLAYING VIDEO! -12:13am on 2/25/25)
-            secondaryContainer.style.transformOrigin = 'top left'; // Ensure scaling happens from the top-left corner
-
-            const secondaryContainerTop = document.createElement('div'); // Create a new div for the top part of the secondary container
-            secondaryContainerTop.id = 'secondaryContainerTop'; // Set the ID for the top part
-            secondaryContainerTop.style.flex = '0 0 90%'; // Set the flex properties
-            secondaryContainerTop.style.display = 'flex'; // Use flexbox for layout
-            secondaryContainerTop.style.flexDirection = 'row'; // Arrange items in a row
-
-            // Define secondaryContainerBottom
-            const secondaryContainerBottom = document.createElement('div'); // Create a new div for the bottom part of the secondary container
-            secondaryContainerBottom.id = 'secondaryContainerBottom'; // Set the ID for the bottom part
-            secondaryContainerBottom.style.display = 'flex'; // Use flexbox for layout
-            secondaryContainerBottom.style.flexDirection = 'row'; // Arrange items in a row
-            secondaryContainerBottom.style.flex = '0 0 10%'; // Ensure the container takes up 10% of the available space
-
-            // Define secondaryContainerBottomLeft
-            const secondaryContainerBottomLeft = document.createElement('div'); // Create a new div for the left part of the bottom container
-            secondaryContainerBottomLeft.id = 'secondaryContainerBottomLeft'; // Set the ID for the left part
-            secondaryContainerBottomLeft.style.flex = '0 0 90%'; // Take up 90% of the width
-            secondaryContainerBottomLeft.style.display = 'flex'; // Use flexbox for layout
-            secondaryContainerBottomLeft.style.justifyContent = 'center'; // Center the content
-            secondaryContainerBottomLeft.style.alignItems = 'center'; // Center the content vertically
-
-            // Add the text to secondaryContainerBottomLeft
-            secondaryContainerBottomLeft.innerHTML = 'Coming Soon- Tags'; // Placeholder text for the tagsforchannel field, and WAS PREVIOUSLY CALLED: TagsForChannel but got changed to: "Coming Soon- Tags" as of -3:39am on 2/1/25
-
-            // Define secondaryContainerBottomRight
-            const secondaryContainerBottomRight = document.createElement('div'); // Create a new div element for the right part of the bottom container
-            secondaryContainerBottomRight.id = 'secondaryContainerBottomRight'; // Set the ID for the right part
-            secondaryContainerBottomRight.style.flex = '0 0 10%'; // Take up 10% of the width
-            secondaryContainerBottomRight.style.display = 'flex'; // Use flexbox for layout
-            secondaryContainerBottomRight.style.justifyContent = 'center'; // Center the content horizontally
-            secondaryContainerBottomRight.style.alignItems = 'center'; // Center the content vertically
-
-            // Assuming you have the audio_id variable
-            const audioId = nextVideo.id; // Replace this with the actual audio_id variable you have
-            secondaryContainerBottomRight.innerHTML = `ID: ${audioId}`; // Set the text content for the right part
-
-            // Append the left and right containers to secondaryContainerBottom
-            secondaryContainerBottom.appendChild(secondaryContainerBottomLeft); // Append the left part to the bottom container
-            secondaryContainerBottom.appendChild(secondaryContainerBottomRight); // Append the right part to the bottom container
-
-            // Assuming there's a parent container to append secondaryContainerBottom
-            document.body.appendChild(secondaryContainerBottom); // Replace with the appropriate parent container
-
-            const secondaryContainerLeft = document.createElement('div'); // Create a new div element for the left container
-            secondaryContainerLeft.id = 'secondaryContainerLeft'; // Set the ID for the left container
-            secondaryContainerLeft.style.flex = '0 0 75%'; // Take up 75% of the width
-            secondaryContainerLeft.style.display = 'flex'; // Use flexbox for layout
-            secondaryContainerLeft.style.flexDirection = 'column'; // Arrange items in a column
-
-            const secondaryContainerLeftTop = document.createElement('div'); // Create a new div element for the top part of the left container
-            secondaryContainerLeftTop.id = 'secondaryContainerLeftTop'; // Set the ID for the top part
-            secondaryContainerLeftTop.style.flex = '0 0 15%'; // Take up 15% of the height
-
-            const secondaryContainerLeftBottom = document.createElement('div'); // Create a new div element for the bottom part of the left container
-            secondaryContainerLeftBottom.id = 'secondaryContainerLeftBottom'; // Set the ID for the bottom part
-            secondaryContainerLeftBottom.style.flex = '0 0 85%'; // Take up 85% of the height
-
-            const secondaryContainerRight = document.createElement('div'); // Create a new div element for the right container
-            secondaryContainerRight.id = 'secondaryContainerRight'; // Set the ID for the right container
-            secondaryContainerRight.style.flex = '0 0 25%'; // Take up 25% of the width
-            secondaryContainerRight.style.display = 'flex'; // Use flexbox for layout
-            secondaryContainerRight.style.flexDirection = 'column'; // Arrange items in a column
-
-            const secondaryContainerRightTop = document.createElement('div'); // Create a new div element for the top part of the right container
-            secondaryContainerRightTop.id = 'secondaryContainerRightTop'; // Set the ID for the top part
-            secondaryContainerRightTop.style.flex = '0 0 25%'; // Take up 25% of the height
-            secondaryContainerRightTop.innerHTML = 'Coming Soon- Usernames'; // Placeholder text for the username field, and WAS PREVIOUSLY CALLED: URUsername but got changed to: "Coming Soon- Usernames" as of -3:36am on 2/1/25
-
-            const secondaryContainerRightBottom = document.createElement('div'); // Create a new div element for the bottom part of the right container
-            secondaryContainerRightBottom.id = 'secondaryContainerRightBottom'; // Set the ID for the bottom part
-            secondaryContainerRightBottom.style.flex = '0 0 75%'; // Take up 75% of the height
-            secondaryContainerRightBottom.innerHTML = 'Coming Soon- Broadcasting Channels'; // Placeholder text for the broadcasting channel field, and WAS PREVIOUSLY CALLED: BroadCastingChannel00X but got changed to: "Coming Soon- Broadcasting Channels" as of -3:37am on 2/1/25
-
-            // Append secondary title if available
-            if (videoData[secondaryTitleField]) { // Check if the secondary title field exists
-                const secondaryTitleElement = document.createElement('h3'); // Create an h3 element for the secondary title
-                secondaryTitleElement.textContent = videoData[secondaryTitleField]; // Set the text content of the secondary title
-                secondaryContainerLeftTop.appendChild(secondaryTitleElement); // Append the secondary title element to the left top container
-            }
-
-            // Append secondary description if available
-            if (videoData[secondaryDescriptionField]) { // Check if the secondary description field exists
-                const secondaryDescriptionElement = document.createElement('p'); // Create a p element for the secondary description
-                secondaryDescriptionElement.textContent = videoData[secondaryDescriptionField]; // Set the text content of the secondary description
-                secondaryContainerLeftBottom.appendChild(secondaryDescriptionElement); // Append the secondary description element to the left bottom container
-            }
-
-            // Append secondary logo if available
-            if (videoData[secondaryLogoField]) { // Check if the secondary logo field exists
-                primaryContainerRight.innerHTML = ''; // Clear any existing secondary logo content
-                const secondaryLogoElement = document.createElement('img'); // Create an img element for the secondary logo
-                secondaryLogoElement.src = `${BASE_PATH}${videoData[secondaryLogoField]}`; // Set the source of the secondary logo image
-                secondaryLogoElement.style.maxWidth = '150px'; // Adjust size as needed
-                secondaryLogoElement.style.maxHeight = '150px'; // Adjust size as needed
-                primaryContainerRight.appendChild(secondaryLogoElement); // Append the secondary logo element to the right container
-            }
-
-            secondaryContainerLeft.appendChild(secondaryContainerLeftTop); // Append the left top container to the left container
-            secondaryContainerLeft.appendChild(secondaryContainerLeftBottom); // Append the left bottom container to the left container
-
-            secondaryContainerRight.appendChild(secondaryContainerRightTop); // Append the right top container to the right container
-            secondaryContainerRight.appendChild(secondaryContainerRightBottom); // Append the right bottom container to the right container
-
-            secondaryContainerTop.appendChild(secondaryContainerLeft); // Append the left container to the top container
-            secondaryContainerTop.appendChild(secondaryContainerRight); // Append the right container to the top container
-
-            secondaryContainer.appendChild(secondaryContainerTop); // Append the top container to the secondary container
-            secondaryContainer.appendChild(secondaryContainerBottom); // Append the bottom container to the secondary container
-
-            container.appendChild(secondaryContainer); // Append the secondary container to the main container
-        };
-
-
-        // Function to play video by order
-        const playVideoByOrder = (index) => {
-            if (index < videoOrders.length) { // Check if the index is within the bounds of the video orders array
-                const order = videoOrders[index]; // Get the order at the current index
-                if (order >= 0 && order < sources.length) { // Check if the order is within the bounds of the sources array
-                    const source = sources[order]; // Get the source at the specified order
-                    if (source && source.webm) { // Check if the source and its webm property are valid
-                        videoElement.innerHTML = `<source src="${source.webm}" type="video/webm">`; // Set the webm source for the video element
-                        if (source.mp4) { // Check if the source has an mp4 property
-                            videoElement.innerHTML += `<source src="${source.mp4}" type="video/mp4">`; // Append the mp4 source to the video element
-                        }
-                        videoElement.load(); // Load the video element
-
-                        // Play the video and update secondary inputs after it starts
-                        videoElement.play().then(() => {
-                            container.innerHTML = ''; // Clear any existing secondary content
-                            container.appendChild(primaryContainer); // Re-append the primary container
-                            container.appendChild(videoElement); // Re-append the video element
-                            appendSecondaryInputs(nextVideo, order); // Append secondary inputs for the playing video
-                            window.isPlaying = true; // Mark as playing
-
-                            videoElement.onended = () => {
-                                updateVideoStatus(nextVideo.id); // Update video status after the video ends
-                                addToRecentlyPlayed002(nextVideo, 'video'); // Add to recently played
-                                window.isPlaying = false; // Mark as not playing
-                                playVideoByOrder(index + 1); // Play the next video in the order
-
-                                // Move the image back to its original position (right by 30px)
-    const bannerImage = document.querySelector('.innerDivBelowPlacard');
-    bannerImage.style.left = '50%'; // Reset the left position to 50%
-
-    // Change the min-height back to 650px
-    const topLeftSection = document.querySelector('.containerForTopLeftSection');
-    topLeftSection.style.minHeight = '650px'; // Change the min-height back to 650px <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 3 of 11  <<< 
-
-
-                            };
-                        }).catch(error => {
-                            console.error('Error playing video:', error); // Log an error message if there's an error playing the video
-                            if (source.mp4) { // Check if the source has an mp4 property
-                                videoElement.src = source.mp4; // Set the video element source to the mp4
-                                videoElement.play().then(() => {
-                                    container.innerHTML = ''; // Clear any existing secondary content
-                                    container.appendChild(primaryContainer); // Re-append the primary container
-                                    container.appendChild(videoElement); // Re-append the video element
-                                    appendSecondaryInputs(nextVideo, order); // Append secondary inputs for the playing video
-                                    window.isPlaying = true; // Mark as playing
-
-                                    videoElement.onended = () => {
-                                        updateVideoStatus(nextVideo.id); // Update video status after the video ends
-                                        addToRecentlyPlayed002(nextVideo, 'video'); // Add to recently played
-                                        window.isPlaying = false; // Mark as not playing
-                                        playVideoByOrder(index + 1); // Play the next video in the order
-                                        
-                                        // Move the image back to its original position (right by 30px)
-    const bannerImage = document.querySelector('.innerDivBelowPlacard');
-    bannerImage.style.left = '50%'; // Reset the left position to 50%
-
-    // Change the min-height back to 650px
-    const topLeftSection = document.querySelector('.containerForTopLeftSection');
-    topLeftSection.style.minHeight = '650px'; // Change the min-height back to 650px <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 4 of 11  <<< 
-
-                                    };
-                                }).catch(fallbackError => console.error('Error playing fallback video:', fallbackError)); // Log an error message if there's an error playing the fallback video
-                            }
-                        });
-                    } else {
-                        console.error('Invalid source for order:', order); // Log an error message if the source is invalid
-                    }
-                } else {
-                    console.error('Order out of bounds:', order); // Log an error message if the order is out of bounds
-                }
-            } else {
-                window.isPlaying = false; // No more videos to play, mark as not playing
-            }
-        };
-
-        // Start playing videos in specified order
-        container.appendChild(videoElement); // Append the video element to the container
-        playVideoByOrder(0); // Start playing the videos from the first order
-    } else {
-        // Check again after 10 seconds if no videos are in the queue
-        setTimeout(playScheduledVideo, 10000); // Set a timeout to check again after 10 seconds
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 9
-// ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 1
-
-
-document.addEventListener('DOMContentLoaded', async function() {
-
-// ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 2
-
-
-    const submitVideoButton = document.getElementById('submitVideo'); // Get the submit video button element
-
-// ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 3
-
-    const previewContainer = document.getElementById('previewContainer') || createPreviewContainer(); // Get the preview container or create it if it doesn't exist
-
-
-
-// ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 4
-
-    window.scheduledCheckActive = true; // To control the scheduled check
-
-
-
-
-    // ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 5
-
-    // Get available cameras
-    const devices = await navigator.mediaDevices.enumerateDevices(); // Enumerate available media devices
-    cameras = devices.filter(device => device.kind === 'videoinput'); // Filter out the video input devices (cameras)
-
-
-
-
-
-
-
-
-
-// ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 6
-
-
-
-
-    document.getElementById('recordButton02').addEventListener('click', async function() {
-        if (isRecording) { // Check if currently recording
-            await stopRecording(); // Stop recording if already recording
-            isRecording = false; // Set isRecording to false
-
-            // Show checkboxes and previews for each recorded segment
-            showVideoPreviews(); // Show video previews
-
-            // Show form fields
-            toggleFormFields(true); // Toggle form fields to be shown
-        } else {
-            await startRecording02(); // Start recording if not currently recording
-        }
-    });
-
-
-
-
-
-
-
-
-
-    // ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 7
-
-// Sanitize function for video inputs
-function sanitizeVideoInput(input) {
-    const div = document.createElement('div'); // Create a new HTML <div> element
-    div.appendChild(document.createTextNode(input)); // Insert the user's input as plain text inside the <div>
-    return div.innerHTML; // Return the sanitized version of the input
-}
-
-if (submitVideoButton) { // Check if submit video button exists
-    submitVideoButton.addEventListener('click', async function(event) {
-        event.preventDefault(); // Prevent default form submission
-
-        const selectedVideoIndexes = Array.from(document.querySelectorAll('input[name="videoSelection"]:checked')).map(cb => cb.value); // Get the selected video indexes
-        if (selectedVideoIndexes.length === 0) { // Check if no videos are selected
-            showToast00001('Please select at least one video to submit.'); // Display toast notification if no videos are selected
-            return; // Exit the function
-        }
-
-        const form = document.getElementById('videoForm'); // Get the video form element
-        const formData = new FormData(form); // Create a FormData object with the form data
-
-        // Handle the first selected video
-        const firstVideoIndex = selectedVideoIndexes[0]; // Get the index of the first selected video
-        const firstVideoBlob = new Blob(recordedChunks[firstVideoIndex], { type: 'video/webm' }); // Create a Blob object for the first selected video
-        const firstVideoFile = new File([firstVideoBlob], 'recordedVideo1.webm', { type: 'video/webm' }); // Create a File object for the first selected video
-
-        formData.append('videoFile', firstVideoFile); // Append the first selected video file to the FormData object
-
-        // Handle the second selected video, if present
-        if (selectedVideoIndexes.length > 1) { // Check if there is a second selected video
-            const secondVideoIndex = selectedVideoIndexes[1]; // Get the index of the second selected video
-            const secondVideoBlob = new Blob(recordedChunks[secondVideoIndex], { type: 'video/webm' }); // Create a Blob object for the second selected video
-            const secondVideoFile = new File([secondVideoBlob], 'recordedVideo2.webm', { type: 'video/webm' }); // Create a File object for the second selected video
-
-            formData.append('videoFile2', secondVideoFile); // Append the second selected video file to the FormData object
-        }
-
-        // Sanitize inputs
-        const videoTitle = sanitizeVideoInput(document.getElementById('videoTitle').value); // Sanitize the video title
-        const videoDescription = sanitizeVideoInput(document.getElementById('videoDescription').value); // Sanitize the video description
-        const scheduledTime = document.getElementById('scheduleTime').value; // Scheduled time does not need sanitization here as it's a datetime-local input
-        const logoFile = document.getElementById('logoFile').files[0]; // File inputs do not need sanitization
-
-        formData.set('videoTitle', videoTitle); // Append the sanitized video title to the FormData object
-        formData.set('videoDescription', videoDescription); // Append the sanitized video description to the FormData object
-        formData.set('scheduledTime', scheduledTime); // Append the scheduled time to the FormData object
-        formData.set('logoFile', logoFile); // Append the logo file to the FormData object
-
-        // Append video order
-        const videoOrders = Array.from(document.querySelectorAll('select[name="videoOrder"]')).map(select => select.value); // Get the video orders from the form
-        formData.append('videoOrders', JSON.stringify(videoOrders)); // Append the video orders to the FormData object as a JSON string
-
-        try {
-            const response = await fetch('includes/videosubmit.php', { // Submit the form data to the server
-                method: 'POST', // Use the POST method
-                body: formData // Set the request body to the FormData object
-            });
-            const data = await response.json(); // Parse the response as JSON
-            if (data.status === 'success') { // Check if the submission was successful
-                showToast00002('Video submitted successfully'); // Display toast notification for successful submission
-                clearFormFieldsAndPreview(); // Clear the form fields and preview
-                clearFormFieldsAndButtons(); // Clear the form fields and buttons
-                stopGif(); // Stop the GIF animation
-
-                // Add to calendar
-                const playTime = new Date(formData.get('scheduledTime')).getTime(); // Get the scheduled play time as a timestamp
-                addVideoToCalendar(data.video_id, formData.get('videoTitle'), formData.get('videoDescription'), formData.get('logoFile').name, playTime); // Add the video to the calendar
-
-                // Add to video schedule
-                videoSchedule.push({ // Add the video to the video schedule
-                    id: data.video_id,
-                    title: formData.get('videoTitle'),
-                    description: formData.get('videoDescription'),
-                    scheduledTime: playTime,
-                    logoFile: formData.get('logoFile').name
-                });
-
-                // Add to 'coming up next' section
-                updateComingUpNext(); // Update the 'coming up next' section
-
-                // Add loading spinner for the logo if provided
-                if (formData.get('logoFile')) { // Check if a logo file was provided
-                    const logoElementId = `logo-${data.video_id}`; // Create the ID for the logo element
-                    const logoContainer = document.getElementById(logoElementId); // Get the logo container element
-                    if (logoContainer) { // Check if the logo container element exists
-                        logoContainer.innerHTML = '<div class="spinner"></div>'; // Add a loading spinner to the logo container
-                        checkAndUpdateLogo(data.video_id, formData.get('logoFile').name); // Check and update the logo
-                    }
-                }
-            } else {
-                showToast00003('03Failed to submit video'); // Display toast notification if submission fails
-            }
-        } catch (error) {
-            console.error('Error:', error); // Log any errors that occur during submission
-            showToast00004('04Failed to submit video'); // Display toast notification if there's an error
-        }
-    });
-}
-
-
-
-
-
-// ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 8
-
-
-
-
-
-    checkScheduledVideos(); // Call this function to start checking for scheduled videos
-    // Retired: scheduled video playback now runs through the uHub UnionRadio player.
-    if (false) setInterval(checkScheduledVideos, 30000);
-    if (false) setInterval(playScheduledVideo, 10000);
-
-
-
-// ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 9
-
-
-}); //<<<<<<<<<<<<<<<This closes this DOM thing 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 10
-
-
-
-function toggleFormFields(show) {
-    const display = show ? 'block' : 'none'; // Set display style based on the 'show' parameter
-    if (document.querySelector('label[for="logoFile"]')) { // Check if the label for logoFile exists
-        document.querySelector('label[for="logoFile"]').style.display = display; // Toggle display style for the logoFile label
-    }
-    if (document.getElementById('logoFile')) { // Check if the logoFile input exists
-        document.getElementById('logoFile').style.display = display; // Toggle display style for the logoFile input
-    }
-    if (document.querySelector('label[for="videoTitle"]')) { // Check if the label for videoTitle exists
-        document.querySelector('label[for="videoTitle"]').style.display = display; // Toggle display style for the videoTitle label
-    }
-    if (document.getElementById('videoTitle')) { // Check if the videoTitle input exists
-        document.getElementById('videoTitle').style.display = display; // Toggle display style for the videoTitle input
-    }
-    if (document.querySelector('label[for="videoDescription"]')) { // Check if the label for videoDescription exists
-        document.querySelector('label[for="videoDescription"]').style.display = display; // Toggle display style for the videoDescription label
-    }
-    if (document.getElementById('videoDescription')) { // Check if the videoDescription input exists
-        document.getElementById('videoDescription').style.display = display; // Toggle display style for the videoDescription input
-    }
-    if (document.querySelector('label[for="scheduleTime"]')) { // Check if the label for scheduleTime exists
-        document.querySelector('label[for="scheduleTime"]').style.display = display; // Toggle display style for the scheduleTime label
-    }
-    if (document.getElementById('scheduleTime')) { // Check if the scheduleTime input exists
-        document.getElementById('scheduleTime').style.display = display; // Toggle display style for the scheduleTime input
-    }
-    if (document.getElementById('submitVideo')) { // Check if the submitVideo button exists
-        document.getElementById('submitVideo').style.display = display; // Toggle display style for the submitVideo button
-    }
-}
-
-
-
-
-
-
-
-// ********Video**************Part 11
-
-
-
-
-
-
-
-
-function createPreviewContainer() {
-    const previewContainer = document.createElement('div'); // Create a new div element for the preview container
-    previewContainer.id = 'previewContainer'; // Set the ID for the preview container
-    document.body.appendChild(previewContainer); // Append the preview container to the body
-    return previewContainer; // Return the created preview container
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 12
-
-
-
-
-
-
-
-
-
-
-
-function clearFormFieldsAndPreview() {
-    document.getElementById('videoTitle').value = ''; // Clear the value of the videoTitle input
-    document.getElementById('videoDescription').value = ''; // Clear the value of the videoDescription input
-    document.getElementById('scheduleTime').value = ''; // Clear the value of the scheduleTime input
-    document.getElementById('logoFile').value = ''; // Clear the value of the logoFile input
-    const previewContainer = document.getElementById('previewContainer') || createPreviewContainer(); // Get or create the preview container
-    previewContainer.innerHTML = ''; // Clear all previews in the preview container
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 13
-
-
-
-
-
-
-function clearFormFieldsAndButtons() {
-    document.querySelector('label[for="logoFile"]').style.display = 'none'; // Hide the label for logoFile
-    document.getElementById('logoFile').style.display = 'none'; // Hide the logoFile input
-    document.querySelector('label[for="videoTitle"]').style.display = 'none'; // Hide the label for videoTitle
-    document.getElementById('videoTitle').style.display = 'none'; // Hide the videoTitle input
-    document.querySelector('label[for="videoDescription"]').style.display = 'none'; // Hide the label for videoDescription
-    document.getElementById('videoDescription').style.display = 'none'; // Hide the videoDescription input
-    document.querySelector('label[for="scheduleTime"]').style.display = 'none'; // Hide the label for scheduleTime
-    document.getElementById('scheduleTime').style.display = 'none'; // Hide the scheduleTime input
-    document.getElementById('submitVideo').style.display = 'none'; // Hide the submitVideo button
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 14
-
-
-
-
-
-
-async function startRecording02() {
-    window.scheduledCheckActive = false; // Pause background tasks
-    if (!stream) { // Check if stream is not already initialized
-        stream = await navigator.mediaDevices.getUserMedia({
-            video: { deviceId: cameras[cameraIndex].deviceId }, // Get video stream from the current camera
-            audio: true // Include audio in the stream
-        });
-        cameraStreams.push({ stream, cameraIndex }); // Track streams with their indexes
-    }
-
-    const preview = document.getElementById('preview'); // Get the preview element
-    preview.srcObject = stream; // Set the stream as the source for the preview element
-    preview.muted = true; // Mute the preview
-    preview.style.display = 'block'; // Show the preview element
-    await preview.play(); // Play the preview
-
-    mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm; codecs=vp8' }); // Create a MediaRecorder instance with the stream
-    mediaRecorder.ondataavailable = function(event) {
-        if (event.data.size > 0) {
-            recordedChunks.push([event.data]); // Ensure each recording is wrapped in an array
-        }
-    };
-
-    // Show control buttons
-    document.getElementById('pauseButton').style.display = 'block'; // Show the pause button
-    document.getElementById('switchCameraButton').style.display = 'block'; // Show the switch camera button
-
-    // Start playing GIFs in random order
-    gifInterval = setInterval(playNextGif, 5000); // Change GIF every 5 seconds
-    mediaRecorder.start(); // Start the media recorder
-    isRecording = true; // Set the recording flag to true
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 15
-
-
-
-
-
-
-
-async function stopRecording() {
-    mediaRecorder.stop(); // Stop the media recorder
-    stream.getTracks().forEach(track => track.stop()); // Stop all tracks in the stream
-    clearInterval(gifInterval); // Clear the GIF interval
-
-    const preview = document.getElementById('preview'); // Get the preview element
-    preview.srcObject = null; // Clear the source of the preview element
-    preview.style.display = 'none'; // Hide the preview element
-
-    await new Promise(resolve => setTimeout(resolve, 100)); // Ensure media stream is fully stopped
-
-    // Reset the image back to the original
-    document.getElementById('recordButton02').src = '/includesUserPictures/UnionRadioLogoVersion002ForUnionRadioWebsite.webp';
-
-    // Hide control buttons
-    document.getElementById('pauseButton').style.display = 'none'; // Hide the pause button
-    document.getElementById('switchCameraButton').style.display = 'none'; // Hide the switch camera button
-
-    window.scheduledCheckActive = true; // Resume background tasks
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 16
-
-
-
-
-
-// Function to play next GIF in random order
-function playNextGif() {
-    const randomIndex = Math.floor(Math.random() * gifs002.length); // Get a random index for the GIFs array
-    document.getElementById('recordButton02').src = gifs002[randomIndex]; // Change the source of the record button to the next GIF
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 17
-
-
-
-
-
-
-// Function to stop GIF and revert to the original image
-function stopGif() {
-    clearInterval(gifInterval); // Clear the GIF interval
-    document.getElementById('recordButton02').src = '/includesUserPictures/UnionRadioLogoVersion002ForUnionRadioWebsite.webp'; // Revert to the original image
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 18
-
-
-
-
-
-
-
-
-// Function to switch camera and restart recording
-async function switchCamera() {
-    if (isRecording) { // Check if currently recording
-        cameraIndex = (cameraIndex + 1) % cameras.length; // Increment the camera index and wrap around if necessary
-        mediaRecorder.stop(); // Stop the media recorder
-        stream.getTracks().forEach(track => track.stop()); // Stop all tracks in the stream
-        stream = null; // Clear the stream
-        recordedChunks = []; // Clear previously recorded chunks
-        await startRecording02(); // Restart recording with the new camera
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 19
-
-
-
-
-
-document.getElementById('switchCameraButton').addEventListener('click', switchCamera); // Add click event listener to switch camera button
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 20
-
-
-
-
-
-// Function to pause and unpause recording
-function togglePause() {
-    if (mediaRecorder.state === 'recording') { // Check if the media recorder is recording
-        mediaRecorder.pause(); // Pause the media recorder
-        document.getElementById('pauseButton').textContent = 'Unpause'; // Change button text to 'Unpause'
-        document.getElementById('preview').pause(); // Pause the live feed preview
-    } else if (mediaRecorder.state === 'paused') { // Check if the media recorder is paused
-        mediaRecorder.resume(); // Resume the media recorder
-        document.getElementById('pauseButton').textContent = 'Pause'; // Change button text to 'Pause'
-        document.getElementById('preview').play(); // Resume the live feed preview
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 21
-
-
-
-document.getElementById('pauseButton').addEventListener('click', togglePause); // Add click event listener to the pause button
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 22
-
-
-
-
-
-// Function to show video previews with checkboxes, dropdowns, radio buttons, and a save button
-function showVideoPreviews() {
-    const previewContainer = document.getElementById('previewContainer') || createPreviewContainer(); // Get or create the preview container
-    previewContainer.innerHTML = ''; // Clear previous previews
-    recordedChunks.forEach((chunks, index) => { // Loop through each recorded chunk
-        const videoElement = document.createElement('video'); // Create a video element
-        videoElement.controls = true; // Enable video controls
-        videoElement.style.width = '160px'; // Set max width
-        videoElement.style.height = '80px'; // Set max height
-        videoElement.style.zIndex = '90000'; // Set z-index to 90,000
-        const blob = new Blob(chunks, { type: 'video/webm' }); // Create a Blob from the recorded chunks
-        const url = URL.createObjectURL(blob); // Create a URL for the Blob
-        videoElement.src = url; // Set the video source to the Blob URL
-
-
-
-// Change the min-height to 950px
-const topLeftSection = document.querySelector('.containerForTopLeftSection');
-topLeftSection.style.minHeight = '950px !important'; // Change the min-height to 950px <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 5 of 11  <<< 
-
-        const checkboxContainer = document.createElement('div'); // Create a div for the checkbox container
-        checkboxContainer.classList.add('checkboxContainer'); // Add class for identification
-        checkboxContainer.style.display = 'flex'; // Use flexbox for layout
-        checkboxContainer.style.alignItems = 'center'; // Center items vertically
-
-        const checkbox = document.createElement('input'); // Create a checkbox input element
-        checkbox.type = 'checkbox'; // Set input type to checkbox
-        checkbox.name = 'videoSelection'; // Set the checkbox name
-        checkbox.value = index; // Set the checkbox value to the current index
-        checkbox.onchange = function() { // Add onchange event handler
-            const checkedBoxes = document.querySelectorAll('input[name="videoSelection"]:checked'); // Get all checked checkboxes
-            // Create and insert related elements based on checkbox state
-            if (this.checked) { // If the checkbox is checked
-                createRelatedElementsContainer(this, index); // Create related elements
-            } else { // If the checkbox is unchecked
-                removeRelatedElementsContainer(this, index); // Remove related elements
-            }
-
-            // Ensure dropdowns appear dynamically based on checked checkboxes
-            showOrderDropdowns(); // Call function to show dropdowns
-
-            if (checkedBoxes.length > 2) { // If more than 2 checkboxes are checked
-                this.checked = false; // Uncheck the current checkbox
-                showToast00005('You can select up to 2 videos only.'); // Show toast message
-            }
-        };
-
-        const label = document.createElement('label'); // Create a label element
-        label.textContent = `Video Preview ${index + 1}`; // Set the label text
-
-        const checkboxLabel = document.createElement('span'); // Create a span for the checkbox label
-        checkboxLabel.textContent = 'Submit This Vid?'; // Set the checkbox label text
-
-        checkboxContainer.appendChild(checkboxLabel); // Append the checkbox label to the container
-        checkboxContainer.appendChild(checkbox); // Append the checkbox to the container
-        previewContainer.appendChild(label); // Append the label to the preview container
-        previewContainer.appendChild(checkboxContainer); // Append the checkbox container to the preview container
-        previewContainer.appendChild(videoElement); // Append the video element to the preview container
-    });
-
-    // Hide the image and update the container min-height when showing video previews
-    document.getElementById('BannerAtBottomOfPage').style.display = 'none';
-    document.querySelector('.containerForTopLeftSection').style.minHeight = '950px'; // <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 6 of 11  <<< 
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 23
-
-
-
-
-
-
-// Function to create related elements container based on checkbox state
-function createRelatedElementsContainer(checkbox, index) {
-    const parentContainer = checkbox.parentNode; // Get the parent container of the checkbox
-
-    // Remove any existing related elements container
-    removeRelatedElementsContainer(checkbox, index); // Call function to remove existing related elements container
-
-    const relatedElementsContainer = document.createElement('div'); // Create a new div for the related elements container
-    relatedElementsContainer.classList.add('relatedElementsContainer'); // Add class for identification
-
-    // Create dropdown menu
-    const dropdown = document.createElement('select'); // Create a dropdown select element
-    dropdown.name = 'videoOrder'; // Set the name attribute for the dropdown
-    dropdown.style.marginLeft = '10px'; // Add some spacing between checkbox and dropdown
-
-    const dropdownLabel = document.createElement('span'); // Create a span for the dropdown label
-    dropdownLabel.textContent = 'Order of Play:'; // Set the text content for the dropdown label
-    
-    const dropdownContainer = document.createElement('div'); // Create a div for the dropdown container
-    dropdownContainer.classList.add('dropdownContainer'); // Add class for identification
-    dropdownContainer.appendChild(dropdownLabel); // Append the dropdown label to the container
-    dropdownContainer.appendChild(dropdown); // Append the dropdown to the container
-
-    relatedElementsContainer.appendChild(dropdownContainer); // Append the dropdown container to the related elements container
-
-    const wrapperDiv = document.createElement('div'); // Create a wrapper div
-    wrapperDiv.style.marginTop = index === 1 ? '-150px' : '-300px'; // Apply margin based on index (this is talking about: the left number is (video preview 2) for where 'secondary title/description/logo' options (for users to fill in) SHOWS UP, IN COMPARISON TO (the 'right' number, being, video preview 1's:) 'secondary title/description/logo'. so the right number is higher, to make first video preview's numbers be higher on the webpage. while second is second higher, to make it appear second higher on the page. its negative, to help force it to move upward i guess. idk but it works -8:25pm on 2/4/25 )
-
-    const radioButtonContainer = document.createElement('div'); // Create a div for the radio buttons container
-    radioButtonContainer.style.display = 'flex'; // Use flexbox for layout
-    radioButtonContainer.style.flexDirection = 'column'; // Stack items vertically
-    radioButtonContainer.style.alignItems = 'flex-end'; // Align items to the end (right)
-    
-    const addSecondaryTitleRadio = document.createElement('input'); // Create a radio button for adding a secondary title
-    addSecondaryTitleRadio.type = 'radio'; // Set input type to radio
-    addSecondaryTitleRadio.name = `secondaryOptions${index}`; // Set the name attribute for the radio button
-    addSecondaryTitleRadio.value = 'addSecondaryTitle'; // Set the value attribute for the radio button
-
-    const addSecondaryTitleLabel = document.createElement('label'); // Create a label for the secondary title radio button
-    addSecondaryTitleLabel.textContent = "Add 'Secondary' Title?"; // Set the text content for the label
-    addSecondaryTitleLabel.style.marginRight = '10px'; // Add some spacing to the right of the label
-    addSecondaryTitleLabel.style.textAlign = 'right'; // Right-align the label
-    addSecondaryTitleLabel.appendChild(addSecondaryTitleRadio); // Append the radio button to the label
-
-    const addSecondaryDescriptionRadio = document.createElement('input'); // Create a radio button for adding a secondary description
-    addSecondaryDescriptionRadio.type = 'radio'; // Set input type to radio
-    addSecondaryDescriptionRadio.name = `secondaryOptions${index}`; // Set the name attribute for the radio button
-    addSecondaryDescriptionRadio.value = 'addSecondaryDescription'; // Set the value attribute for the radio button
-
-    const addSecondaryDescriptionLabel = document.createElement('label'); // Create a label for the secondary description radio button
-    addSecondaryDescriptionLabel.textContent = "Add 'Secondary' Description?"; // Set the text content for the label
-    addSecondaryDescriptionLabel.style.marginRight = '10px'; // Add some spacing to the right of the label
-    addSecondaryDescriptionLabel.style.textAlign = 'right'; // Right-align the label
-    addSecondaryDescriptionLabel.appendChild(addSecondaryDescriptionRadio); // Append the radio button to the label
-
-    const addSecondaryLogoRadio = document.createElement('input'); // Create a radio button for adding a secondary logo
-    addSecondaryLogoRadio.type = 'radio'; // Set input type to radio
-    addSecondaryLogoRadio.name = `secondaryOptions${index}`; // Set the name attribute for the radio button
-    addSecondaryLogoRadio.value = 'addSecondaryLogo'; // Set the value attribute for the radio button
-
-    const addSecondaryLogoLabel = document.createElement('label'); // Create a label for the secondary logo radio button
-    addSecondaryLogoLabel.textContent = "Add 'Secondary' Logo?"; // Set the text content for the label
-    addSecondaryLogoLabel.style.marginRight = '10px'; // Add some spacing to the right of the label
-    addSecondaryLogoLabel.style.textAlign = 'right'; // Right-align the label
-    addSecondaryLogoLabel.appendChild(addSecondaryLogoRadio); // Append the radio button to the label
-
-    // Add save button
-    const saveButton = document.createElement('button'); // Create a button element for saving
-    saveButton.textContent = 'Save? (Coming Soon)'; // Set the text content for the save button
-    saveButton.id = `SaveCheckBox${index + 1}`; // Set the ID attribute for the save button
-    saveButton.disabled = true; // Initially disable the save button
-
-    // Append radio buttons and save button to the radio button container
-    radioButtonContainer.appendChild(addSecondaryTitleLabel); // Append the secondary title label
-    radioButtonContainer.appendChild(addSecondaryDescriptionLabel); // Append the secondary description label
-    radioButtonContainer.appendChild(addSecondaryLogoLabel); // Append the secondary logo label
-    radioButtonContainer.appendChild(saveButton); // Append the save button
-
-    wrapperDiv.appendChild(radioButtonContainer); // Append the radioButtonContainer to the wrapper div
-    relatedElementsContainer.appendChild(wrapperDiv); // Append the wrapper div to the related elements container
-    parentContainer.appendChild(relatedElementsContainer); // Append the related elements container to the parent container
-
-    // Event listeners for radio buttons
-    addSecondaryTitleRadio.addEventListener('change', () => showSecondaryInput('title', addSecondaryTitleLabel)); // Add change event listener for secondary title radio button
-    addSecondaryDescriptionRadio.addEventListener('change', () => showSecondaryInput('description', addSecondaryDescriptionLabel)); // Add change event listener for secondary description radio button
-    addSecondaryLogoRadio.addEventListener('change', () => showSecondaryInput('logo', addSecondaryLogoLabel)); // Add change event listener for secondary logo radio button
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 24
-
-
-
-
-
-
-// Function to remove related elements container based on checkbox state
-function removeRelatedElementsContainer(checkbox, index) {
-    const parentContainer = checkbox.parentNode; // Get the parent container of the checkbox
-    const relatedElementsContainer = parentContainer.querySelector('.relatedElementsContainer'); // Get the related elements container within the parent container
-    
-    if (relatedElementsContainer) { // Check if the related elements container exists
-        relatedElementsContainer.remove(); // Remove the related elements container
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 25
-
-
-
-
-// Function to show order dropdowns based on checked checkboxes
-function showOrderDropdowns() {
-    const checkboxes = document.querySelectorAll('input[name="videoSelection"]:checked'); // Get all checked video selection checkboxes
-    checkboxes.forEach((checkbox, orderIndex) => { // Loop through each checked checkbox
-        const dropdown = checkbox.parentNode.querySelector('select[name="videoOrder"]'); // Get the dropdown menu related to the checkbox
-        if (dropdown) {
-            dropdown.innerHTML = ''; // Clear existing options
-            for (let j = 1; j <= checkboxes.length; j++) { // Create options based on the number of checked checkboxes
-                const option = document.createElement('option'); // Create an option element
-                option.value = j; // Set the value of the option
-                option.text = `${j}`; // Set the text of the option
-                dropdown.appendChild(option); // Append the option to the dropdown
-            }
-            dropdown.value = orderIndex + 1; // Set default order based on selection order
-        }
-    });
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 26
-
-
-
-
-
-
-function showSecondaryInput(type, element) {
-    const container = element.parentNode; // Get the parent container of the element
-
-    // Check if the secondary input already exists
-    const existingInput = container.querySelector(`.secondaryInput-${type}`); // Query for existing secondary input of the same type
-    if (existingInput) {
-        existingInput.remove(); // Remove the existing secondary input if it exists
-    } else {
-        const secondaryInput = document.createElement('div'); // Create a new div for the secondary input
-        secondaryInput.classList.add(`secondaryInput-${type}`); // Add a class based on the type
-        secondaryInput.style.display = 'flex'; // Use flexbox for layout
-        secondaryInput.style.alignItems = 'center'; // Center items vertically
-        secondaryInput.style.marginLeft = '10px'; // Add some spacing
-
-        if (type === 'title') {
-            const inputBox = document.createElement('input'); // Create an input box for the secondary title
-            inputBox.type = 'text'; // Set input type to text
-            inputBox.placeholder = 'Coming Soon- Video, like: Enter Secondary Title'; // Set placeholder text
-            secondaryInput.appendChild(inputBox); // Append the input box to the secondary input container
-        } else if (type === 'description') {
-            const descriptionBox = document.createElement('textarea'); // Create a textarea for the secondary description
-            descriptionBox.placeholder = 'Coming Soon- Video, like: Enter Secondary Description'; // Set placeholder text
-            descriptionBox.maxLength = 1000; // Set maximum length
-            secondaryInput.appendChild(descriptionBox); // Append the textarea to the secondary input container
-        } else if (type === 'logo') {
-            const fileInput = document.createElement('input'); // Create a file input for the secondary logo
-            fileInput.type = 'file'; // Set input type to file
-            const cancelButton = document.createElement('button'); // Create a cancel button
-            cancelButton.textContent = 'Cancel'; // Set the text content of the cancel button
-            secondaryInput.appendChild(fileInput); // Append the file input to the secondary input container
-            secondaryInput.appendChild(cancelButton); // Append the cancel button to the secondary input container
-
-            cancelButton.addEventListener('click', () => {
-                fileInput.value = ''; // Clear the file input when cancel button is clicked
-            });
-        }
-        element.parentNode.insertBefore(secondaryInput, element.nextSibling); // Insert the secondary input after the element
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 27 ***Updated with sanitation features (video submit form) from sql injections i believe -6:41pm on 2/5/25
-
-
-// Sanitize function for video inputs
-function sanitizeVideoInput(input) {
-    const div = document.createElement('div'); // Create a new HTML <div> element
-    div.appendChild(document.createTextNode(input)); // Insert the user's input as plain text inside the <div>
-    return div.innerHTML; // Return the sanitized version of the input
-}
-
-// Add an event listener to the submit button for the video form
-document.getElementById('submitVideo').addEventListener('click', function(event) {
-    event.preventDefault(); // Prevent default form submission
-
-    document.querySelector('.containerForTopLeftSection').style.minHeight = '650px'; //Note < This part <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 7 of 11  <<< and this part modifies the height of the header, there's atleast two places. each of the places, i will try to mark down as location:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 8 of 11 <<<<<<
-    document.getElementById('BannerAtBottomOfPage').style.display = 'block';
-
-    // Populate hidden fields with secondary inputs before submitting the form
-    const container = document.getElementById('previewContainer'); // Get the preview container
-    const checkboxOne = container.querySelector('input[name="videoSelection"][value="0"]'); // Get the first checkbox
-    const checkboxTwo = container.querySelector('input[name="videoSelection"][value="1"]'); // Get the second checkbox
-
-    if (checkboxOne && checkboxOne.checked) { // Check if the first checkbox is checked
-        const secondaryTitleInput = checkboxOne.parentNode.querySelector('input[type="text"]'); // Get the secondary title input
-        const secondaryDescriptionInput = checkboxOne.parentNode.querySelector('textarea'); // Get the secondary description input
-        const secondaryLogoInput = checkboxOne.parentNode.querySelector('input[type="file"]'); // Get the secondary logo input
-
-        document.getElementById('secondaryTitle1').value = secondaryTitleInput ? sanitizeVideoInput(secondaryTitleInput.value) : ''; // Set and sanitize the value of the secondary title
-        document.getElementById('secondaryDescription1').value = secondaryDescriptionInput ? sanitizeVideoInput(secondaryDescriptionInput.value) : ''; // Set and sanitize the value of the secondary description
-        if (secondaryLogoInput && secondaryLogoInput.files[0]) { // Check if the secondary logo input has a file
-            document.getElementById('secondaryLogo1').files = secondaryLogoInput.files; // Set the files of the secondary logo
-        }
-    }
-
-    if (checkboxTwo && checkboxTwo.checked) { // Check if the second checkbox is checked
-        const secondaryTitleInput = checkboxTwo.parentNode.querySelector('input[type="text"]'); // Get the secondary title input
-        const secondaryDescriptionInput = checkboxTwo.parentNode.querySelector('textarea'); // Get the secondary description input
-        const secondaryLogoInput = checkboxTwo.parentNode.querySelector('input[type="file"]'); // Get the secondary logo input
-
-        document.getElementById('secondaryTitle2').value = secondaryTitleInput ? sanitizeVideoInput(secondaryTitleInput.value) : ''; // Set and sanitize the value of the secondary title
-        document.getElementById('secondaryDescription2').value = secondaryDescriptionInput ? sanitizeVideoInput(secondaryDescriptionInput.value) : ''; // Set and sanitize the value of the secondary description
-        if (secondaryLogoInput && secondaryLogoInput.files[0]) { // Check if the secondary logo input has a file
-            document.getElementById('secondaryLogo2').files = secondaryLogoInput.files; // Set the files of the secondary logo
-        }
-    }
-
-    // Sanitize video form inputs
-    const videoTitle = sanitizeVideoInput(document.getElementById('videoTitle').value);
-    const videoDescription = sanitizeVideoInput(document.getElementById('videoDescription').value);
-    const scheduleTime = document.getElementById('scheduleTime').value;
-
-    // Submit the form
-    const form = document.getElementById('videoForm'); // Get the form element
-    const formData = new FormData(form); // Create a FormData object with the form data
-
-    // Append sanitized inputs to the form data
-    formData.set('videoTitle', videoTitle);
-    formData.set('videoDescription', videoDescription);
-    formData.set('scheduleTime', scheduleTime);
-
-    fetch('includes/videosubmit.php', { // Submit the form data to the server
-        method: 'POST', // Use the POST method
-        body: formData // Set the request body to the FormData object
-    })
-    .then(response => response.json()) // Parse the response as JSON
-    .then(data => {
-        if (data.status === 'success') { // Check if the submission was successful
-            showToast00006('Video submitted successfully'); // Display toast notification for successful submission
-            clearFormFieldsAndPreview(); // Clear the form fields and preview
-            clearFormFieldsAndButtons(); // Clear the form fields and buttons
-            stopGif(); // Stop the GIF animation
-        } else {
-            showToast('05Failed to submit video'); // Display toast notification if submission fails
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error); // Log any errors that occur during submission
-        showToast('06Failed to submit video'); // Display toast notification if there's an error
-    });
-});
-
-function showToast(message) {
-    const toast = document.createElement('div'); // Create a new div element for the toast
-    toast.className = 'toast'; // Add the toast class for styling
-    toast.textContent = message; // Set the text content of the toast
-    document.body.appendChild(toast); // Append the toast to the body of the document
-
-    // Remove the toast after 3 seconds
-    setTimeout(() => {
-        toast.remove();
-    }, 3000);
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 28
-
-
-
-
-
-
-function updateVideoStatus(videoId) {
-    // Placeholder implementation for updating video status
-    console.log(`Updating video status for video ID: ${videoId}`); // Log the video ID for which the status is being updated
-    
-    // Make an AJAX call to update the video_played field in the database
-    fetch('includes/updateVideoStatus.php', { // Send a POST request to updateVideoStatus.php
-        method: 'POST', // Use the POST method
-        headers: {
-            'Content-Type': 'application/json' // Set the content type to JSON
-        },
-        body: JSON.stringify({ id: videoId }) // Send the video ID as a JSON string in the request body
-    }).then(response => response.json()) // Parse the response as JSON
-    .then(data => {
-        console.log('Video status updated:', data); // Log the response data
-    }).catch(error => {
-        console.error('Error updating video status:', error); // Log any errors that occur during the request
-    });
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 29
-
-
-
-
-
-
-
-
-// Event listener to show logo image preview when a file is selected
-document.getElementById('logoFile').addEventListener('change', function(event) {
-    const file = event.target.files[0]; // Get the selected file
-    if (file) {
-        const reader = new FileReader(); // Create a FileReader to read the file
-        reader.onload = function(e) { // When the file is read
-            const logoPreview = document.getElementById('logoPreview'); // Get the logo preview element
-            if (!logoPreview) { // If the logo preview element doesn't exist
-                const img = document.createElement('img'); // Create a new img element
-                img.id = 'logoPreview'; // Set the ID for the img element
-                img.src = e.target.result; // Set the src to the file data
-                img.style.maxWidth = '150px'; // Set max width
-                img.style.maxHeight = '150px'; // Set max height
-                document.querySelector('label[for="logoFile"]').appendChild(img); // Append the img to the label
-            } else {
-                logoPreview.src = e.target.result; // If the logo preview element exists, update the src
-            }
-        };
-        reader.readAsDataURL(file); // Read the file as a data URL
-    }
-});
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 30
-
-
-
-
-
-// Function to clear and hide the logo image preview
-function clearLogoPreview() {
-    const logoPreview = document.getElementById('logoPreview'); // Get the logo preview element
-    if (logoPreview) { // If the logo preview element exists
-        logoPreview.remove(); // Remove the logo preview element
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 31
-
-
-
-
-
-
-// Ensure logo preview clears when video is submitted
-document.getElementById('submitVideo').addEventListener('click', clearLogoPreview); // Add click event listener to the submit video button to clear the logo preview
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********Video**************Part 32
-
-
-
-
-
-// Add the additional functions for calendar and recently played sections
-
-function addVideoToCalendar(videoId, videoTitle, videoDescription, videoLogo, playTime) {
-    const scheduleContainer = document.getElementById('scheduleContainer'); // Get the schedule container element
-    const eventDate = new Date(playTime).toDateString(); // Convert the play time to a date string
-    let dateSlot = Array.from(scheduleContainer.children).find(child => child.dataset.date === eventDate); // Find the date slot for the event date
-    if (!dateSlot) { // If the date slot doesn't exist
-        dateSlot = document.createElement('div'); // Create a new div for the date slot
-        dateSlot.dataset.date = eventDate; // Set the data-date attribute to the event date
-        dateSlot.classList.add(playTime <= Date.now() ? "past-day" : "future-day"); // Add the appropriate class based on whether the play time is in the past or future
-        dateSlot.textContent = eventDate; // Set the text content to the event date
-        scheduleContainer.appendChild(dateSlot); // Append the date slot to the schedule container
-    }
-
-    const newEvent = document.createElement('div'); // Create a new div for the event
-    newEvent.style.color = "white"; // Set the text color to white
-    newEvent.innerHTML = `
-        <div>${new Date(playTime).toLocaleTimeString()} 
-        <span style="font-weight:bold; background: linear-gradient(10deg, #f7ec9c, #ff8651);-webkit-background-clip: text; color: transparent;">${videoTitle ? `${videoTitle}` : ""}</span>
-        ${videoDescription ? `${videoDescription}` : ""}
-        ${videoLogo ? `<p id="logo-${videoId}"><img loading="lazy" decoding="async" src="../uploads/${videoLogo}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
-    </div>
-    `; // Set the inner HTML for the event, including the play time, title, description, and logo if available
-    dateSlot.appendChild(newEvent); // Append the new event to the date slot
-    
-    // Add loading spinner if the logo file exists
-    if (videoLogo) { // If a logo file is provided
-        const logoContainer = document.getElementById(`logo-${videoId}`); // Get the logo container element
-        if (logoContainer) { // If the logo container element exists
-            logoContainer.innerHTML = '<div class="spinner"></div>'; // Add a loading spinner to the logo container
-            checkAndUpdateLogo(videoId, videoLogo); // Call the function to check and update the logo
-        }
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********VideoBACKUP**************Part 0
-
-
-
-
-
-
-// *************************************** ALL THE CONTENT BELOW HERE IS FOR THE "just in case a video does NOT play at its scheduled time? this code will look for all audios(video_played) column in mysql, find what didnt play, and play it.  ***Update:> This is now part of " Quest ZZZZZZ Part 6Zs" =D! -9:15pm on 12/20/24
-
-let videoSchedule002 = []; // Initialize empty videoSchedule002 array
-let isPlaying = false; // Flag to check if a video is currently playing
-let isRecordingVideo = false; // Flag to check if a user is recording a video
-let isRecordingAudio = false; // Flag to check if a user is recording an audio
-
-
-
-
-
-
-
-// ********VideoBACKUP**************Part 1
-
-
-
-
-
-
-async function fetchUpcomingVideos() {
-    try {
-        const response = await fetch('includes/getUpcomingVideos.php'); // Fetch upcoming videos from the server
-        if (!response.ok) { // Check if the network response is not ok
-            console.error('Network response was not ok:', response.statusText); // Log an error message
-            return []; // Return an empty array
-        }
-        const data = await response.json(); // Parse the response as JSON
-        console.log('Fetched videos from server:', data); // Log the fetched data
-        return data; // Return the fetched data
-    } catch (error) {
-        console.error('Error fetching upcoming videos:', error); // Log any errors that occur during fetching
-        return []; // Return an empty array in case of error
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********VideoBACKUP**************Part 2
-
-
-
-
-
-
-function initializeVideoSchedule() {
-    console.log('Initializing videoSchedule002...'); // Log the initialization process
-    fetchUpcomingVideos().then(fetchedVideos => { // Fetch upcoming videos and handle the response
-        console.log('Fetched videos:', fetchedVideos); // Log the fetched videos
-        videoSchedule002 = fetchedVideos; // Direct assignment of fetched videos to videoSchedule002
-        console.log('Initialized videoSchedule002:', videoSchedule002); // Log the initialized video schedule
-    }).catch(error => {
-        console.error('Error initializing videoSchedule002:', error); // Log any errors that occur during initialization
-    });
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********VideoBACKUP**************Part 3
-
-
-
-
-
-
-function updateComingUpNext() {
-    console.log('Updating Coming Up Next section...'); // Log the update process
-    const now = new Date().getTime(); // Get the current time in milliseconds
-    const upcomingEntries = videoSchedule002
-        .sort((a, b) => new Date(a.scheduledTime).getTime() - new Date(b.scheduledTime).getTime()) // Sort the video schedule by scheduled time
-        .slice(0, 3); // Limit the upcoming entries to the top 3
-
-    const comingUpNextContainer = document.getElementById('comingUpNextEntries'); // Get the container for upcoming entries
-    const comingUpNextHeader = document.getElementById('comingUpNextHeader'); // Get the header for upcoming entries
-    comingUpNextContainer.innerHTML = ''; // Clear previous content
-
-    if (upcomingEntries.length === 0) { // Check if there are no upcoming entries
-        console.log('No upcoming entries found.'); // Log the absence of upcoming entries
-        comingUpNextHeader.style.display = 'none'; // Hide the header if no upcoming tracks
-    } else {
-        console.log('Upcoming entries found:', upcomingEntries); // Log the upcoming entries
-        comingUpNextHeader.style.display = 'block'; // Show the header if there are upcoming tracks
-        upcomingEntries.forEach(entry => { // Loop through each upcoming entry
-            const entryElement = document.createElement('div'); // Create a new div for each entry
-            entryElement.innerHTML = `
-                <p>${new Date(entry.scheduledTime).toLocaleString()} - ${entry.title || ''}</p>
-                ${entry.description ? `<p>${entry.description}</p>` : ""}
-            `; // Set the inner HTML of the entry element
-            comingUpNextContainer.appendChild(entryElement); // Append the entry element to the coming up next container
-        });
-    }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********VideoBACKUP**************Part 4
-
-
-
-
-
-
-
-function updateVideoPlayed(videoId) {
-    const xhr = new XMLHttpRequest(); // Create a new XMLHttpRequest object
-    xhr.open("POST", "includes/updateVideoPlayed.php", true); // Open a POST request to updateVideoPlayed.php
-    xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded"); // Set the request header to handle URL-encoded form data
-    xhr.onreadystatechange = function () { // Define a function to handle the state change of the request
-        if (xhr.readyState === 4 && xhr.status === 200) { // Check if the request is complete and successful
-            console.log("Video played count updated successfully."); // Log success message
-            console.log(xhr.responseText); // Log the response from the server
-        } else if (xhr.readyState === 4) { // Check if the request is complete but not successful
-            console.error("Error updating video played count."); // Log error message
-            console.error(xhr.responseText); // Log the response from the server
-        }
-    };
-    xhr.send("videoId=" + videoId); // Send the request with the video ID as a parameter
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********VideoBACKUP**************Part 5 (I believe this is the one that shows up to play. its either this one or: "// ********Video**************Part 8")
-
-
-
-
-
-function playScheduledVideos() {
-    const videoPlayerContainer = document.getElementById('headerRightContainer002'); // Get the video player container element
-    if (!isPlaying && videoSchedule002.length > 0 && !isRecordingVideo && !isRecordingAudio && !videoPlayerContainer.querySelector('video')) {
-        // Check if no video is currently playing, there are scheduled videos, not recording video or audio, and no video element in the container
-        const nextVideo = videoSchedule002[0]; // Take the first video to play from the schedule
-        console.log('Playing video:', nextVideo); // Log the video that will be played
-        isPlaying = true; // Set the isPlaying flag to true
-
-        videoPlayerContainer.innerHTML = ''; // Clear existing content in the video player container
-
-        // Create primaryContainer
-        const primaryContainer = document.createElement('div'); // Create a new div element for the primary container
-        primaryContainer.id = 'primaryContainer'; // Set the ID for the primary container
-        primaryContainer.style.display = 'flex'; // Use flexbox for layout
-        primaryContainer.style.flexDirection = 'row'; // Arrange items in a row
-        primaryContainer.style.maxWidth = '600px'; // Set the maximum width of the primary container
-        primaryContainer.style.margin = '0 auto'; // Center the primary container
-        primaryContainer.style.justifyContent = 'space-between'; // Ensure even spacing between items
-        primaryContainer.style.transform = 'scale(0.99) translate(-5px, -175px)'; // *********************** SPECIAL NOTE:> ZZZ001:> PART 3 of 4:>>>>>>>>>>>>>>>>>>>>>>>>>>>> CHANGE THIS (the two numbers in paranathases are X axis and Y axis) TO CHANGE WHERE THE PRIMARY CONTAINER & SECONDARY CONTAINER (and its size) SHOULD BE LOCATED (the ones that appear ABOVE and BELOW the SCHEDULED LIVE/PLAYING VIDEO! -12:13am on 2/25/25)
-        primaryContainer.style.transformOrigin = 'top left'; // Ensure scaling happens from the top-left corner
-
-
-        // Create and style primaryContainerLeft
-        const primaryContainerLeft = document.createElement('div'); // Create a new div element for the left container
-        primaryContainerLeft.id = 'primaryContainerLeft'; // Set the ID for the left container
-        primaryContainerLeft.style.display = 'flex'; // Use flexbox for layout
-        primaryContainerLeft.style.justifyContent = 'flex-start'; // Align items to the left
-        primaryContainerLeft.style.alignItems = 'flex-start'; // Align items to the top
-        primaryContainerLeft.style.flex = '0 0 150px'; // Fixed width for the left container
-
-        // Display main title, description, and logo above the video
-        if (nextVideo.video_logo_url) { // Check if the video has a logo URL
-            const logoElement = document.createElement('img'); // Create an img element for the logo
-            logoElement.src = `uploads/${nextVideo.video_logo_url}`; // Set the source of the logo image
-            logoElement.style.maxWidth = '150px'; // Adjust size as needed
-            logoElement.style.maxHeight = '150px'; // Adjust size as needed
-            primaryContainerLeft.appendChild(logoElement); // Append the logo element to the left container
-        }
-
-
-        // Create and style primaryContainerCenter
-        const primaryContainerCenter = document.createElement('div'); // Create a new div element for the center container
-        primaryContainerCenter.id = 'primaryContainerCenter'; // Set the ID for the center container
-        primaryContainerCenter.style.display = 'flex'; // Use flexbox for layout
-        primaryContainerCenter.style.flexDirection = 'column'; // Arrange items in a column
-        primaryContainerCenter.style.alignItems = 'center'; // Center items horizontally
-        primaryContainerCenter.style.flex = '1'; // Take up the remaining space
-        primaryContainerCenter.style.maxWidth = '300px'; // Set the maximum width for the center container
-
-        // Container for title and vote buttons
-        const titleVoteContainer = document.createElement('div'); // Create a new div for the title and vote buttons container
-        titleVoteContainer.style.display = 'flex'; // Use flexbox for layout
-        titleVoteContainer.style.flexDirection = 'row'; // Arrange items in a row
-        titleVoteContainer.style.alignItems = 'center'; // Center items vertically
-
-        const titleContainer = document.createElement('div'); // Create a new div for the title container
-        titleContainer.style.textAlign = 'center'; // Center the title within its container
-        titleContainer.style.flex = '1'; // Allow the title to take up the remaining space
-
-        if (nextVideo.video_title) { // Check if the video has a title
-            const titleElement = document.createElement('h2'); // Create an h2 element for the title
-            titleElement.textContent = nextVideo.video_title; // Set the text content of the title
-            titleContainer.appendChild(titleElement); // Append the title element to the title container
-        }
-        titleVoteContainer.appendChild(titleContainer); // Append the title container to the title and vote buttons container
-
-        // Function to add upvote and downvote buttons
-        function addUpvoteDownvoteButtons(titleVoteContainer, videoId) {
-            console.log('Adding upvote and downvote buttons for video ID:', videoId); // Log the video ID for which the buttons are being added
-
-            const upvoteButton = document.createElement('button'); // Create a button element for upvote
-            upvoteButton.innerHTML = '⬆️'; // Set the upvote arrow symbol
-            upvoteButton.onclick = function () { // Add an onclick event handler
-                updateVote(videoId, 'upvote'); // Call the updateVote function with 'upvote'
-            };
-
-            const downvoteButton = document.createElement('button'); // Create a button element for downvote
-            downvoteButton.innerHTML = '⬇️'; // Set the downvote arrow symbol
-            downvoteButton.onclick = function () { // Add an onclick event handler
-                updateVote(videoId, 'downvote'); // Call the updateVote function with 'downvote'
-            };
-
-            const voteContainer = document.createElement('div'); // Create a div element for the vote container
-            voteContainer.style.display = 'flex'; // Use flexbox for layout
-            voteContainer.style.flexDirection = 'column'; // Stack buttons vertically
-            voteContainer.style.marginRight = '10px'; // Add margin to the right of the buttons
-            voteContainer.appendChild(upvoteButton); // Append the upvote button to the vote container
-            voteContainer.appendChild(downvoteButton); // Append the downvote button to the vote container
-
-            // Adding the voteContainer to the left of the title
-            titleVoteContainer.insertBefore(voteContainer, titleContainer); // Insert the vote container before the title container
-        }
-
-        // Add upvote and downvote buttons
-        addUpvoteDownvoteButtons(titleVoteContainer, nextVideo.id); // Call the function to add upvote and downvote buttons
-        primaryContainerCenter.appendChild(titleVoteContainer); // Append the title and vote buttons container to the center container
-
-        if (nextVideo.video_description) { // Check if the video has a description
-            const descriptionElement = document.createElement('p'); // Create a p element for the description
-            descriptionElement.textContent = nextVideo.video_description; // Set the text content of the description
-            primaryContainerCenter.appendChild(descriptionElement); // Append the description element to the center container
-        }
-
-
-        // Create and style primaryContainerRight
-        const primaryContainerRight = document.createElement('div'); // Create a new div element for the right container
-        primaryContainerRight.id = 'primaryContainerRight'; // Set the ID for the right container
-        primaryContainerRight.style.display = 'flex'; // Use flexbox for layout
-        primaryContainerRight.style.justifyContent = 'flex-end'; // Align items to the right
-        primaryContainerRight.style.alignItems = 'flex-start'; // Align items to the top
-        primaryContainerRight.style.flex = '0 0 150px'; // Fixed width for the right container
-
-        if (nextVideo.video_logo_url) { // Check if the video has a logo URL
-            const logoElementRight = document.createElement('img'); // Create an img element for the logo
-            logoElementRight.src = `uploads/${nextVideo.video_logo_url}`; // Set the source of the logo image
-            logoElementRight.style.maxWidth = '150px'; // Adjust size as needed
-            logoElementRight.style.maxHeight = '150px'; // Adjust size as needed
-            primaryContainerRight.appendChild(logoElementRight); // Append the logo element to the right container
-        }
-
-        // Append subcontainers to primaryContainer
-        primaryContainer.appendChild(primaryContainerLeft); // Append the left container to the primary container
-        primaryContainer.appendChild(primaryContainerCenter); // Append the center container to the primary container
-        primaryContainer.appendChild(primaryContainerRight); // Append the right container to the primary container
-
-        // Append primaryContainer to videoPlayerContainer
-        videoPlayerContainer.appendChild(primaryContainer); // Append the primary container to the video player container
-
-const videoElement = document.createElement('video'); // Create a video element
-videoElement.controls = true; // Enable video controls
-videoElement.style.width = '100%'; // Make the video fit the container
-videoElement.style.maxWidth = '300px'; // Set a maximum width of 300px to help control size of video
-videoElement.src = `uploads/${nextVideo.video_url}`; // Set the source of the video to the uploaded file
-videoElement.style.transform = 'translate(25px, -175px)'; // *************************SPECIAL NOTE YYY001 PART 2 of 2:>>>>>>>>>>>>>>>>>>>>>>>  CHANGE BOTH THIS ENTRY, AND THE OTHER PART (part 1 of 2 AND part 2 of 2) TO CHANGE SIZE AND LOCATION OF WHERE THE VIDEO SHOWS UP) -12:10am on -2/5/25
-
-videoPlayerContainer.appendChild(videoElement); // Append the video element to the video player container
-videoElement.play(); // Play the video
-
-// Move the image to the left by 30px
-const bannerImage = document.querySelector('.innerDivBelowPlacard');
-bannerImage.style.left = '20px'; // Adjust the left position by -30px from 50%
-
-// Change the min-height to 950px
-const topLeftSection = document.querySelector('.containerForTopLeftSection');
-topLeftSection.style.minHeight = '950px !important'; // Change the min-height to 950px <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 9 of 11  <<< 
-
-videoElement.onended = () => { // Define an event handler for when the video ends
-    console.log('Finished playing video:', nextVideo); // Log the video that finished playing
-    nextVideo.video_played += 1; // Increment the video_played count locally
-    isPlaying = false; // Set the isPlaying flag to false
-    videoPlayerContainer.innerHTML = ''; // Clear the video player
-
-    // Move the image back to its original position (right by 30px)
-    const bannerImage = document.querySelector('.innerDivBelowPlacard');
-    bannerImage.style.left = '50%'; // Reset the left position to 50%
-
-    // Change the min-height back to 650px
-    const topLeftSection = document.querySelector('.containerForTopLeftSection');
-    topLeftSection.style.minHeight = '650px'; // Change the min-height back to 650px <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 10 of 11  <<< 
-
-
-    // Update the audio_played count in the database
-    updateVideoPlayed(nextVideo.id); // Call the function to update the video played count in the database
-
-    // Remove the played video from the schedule
-    videoSchedule002 = videoSchedule002.filter(entry => entry.id !== nextVideo.id); // Filter out the played video from the schedule
-    console.log('Updated videoSchedule002 after playing video:', videoSchedule002); // Log the updated video schedule
-    
-    // Schedule the next video to play in 20 seconds
-    setTimeout(playScheduledVideos, 20000); // Set a timeout to play the next scheduled video in 20 seconds
-};
-
-// Function to append secondary inputs
-function appendSecondaryInputs(videoData) {
-    const secondaryContainer = document.createElement('div'); // Create a new div for the secondary container
-    secondaryContainer.id = 'secondaryContainer'; // Set the ID for the secondary container
-    secondaryContainer.style.maxWidth = '600px'; // Set the maximum width of the secondary container
-    secondaryContainer.style.margin = '0 auto'; // Center the secondary container
-    secondaryContainer.style.display = 'flex'; // Use flexbox for layout
-    secondaryContainer.style.flexDirection = 'column'; // Arrange items in a column
-    secondaryContainer.style.transform = 'scale(0.99) translate(85px, -215px)'; // *********************** SPECIAL NOTE:> ZZZ001:> PART 4 of 4:>>>>>>>>>>>>>>>>>>>>>>>>>>>> CHANGE THIS (the two numbers in paranathases are X axis and Y axis) TO CHANGE WHERE THE PRIMARY CONTAINER & SECONDARY CONTAINER (and its size) SHOULD BE LOCATED (the ones that appear ABOVE and BELOW the SCHEDULED LIVE/PLAYING VIDEO! -12:13am on 2/25/25)
-    secondaryContainer.style.transformOrigin = 'top left'; // Ensure scaling happens from the top-left corner
-
-    const secondaryContainerTop = document.createElement('div'); // Create a new div for the top part of the secondary container
-    secondaryContainerTop.id = 'secondaryContainerTop'; // Set the ID for the top part
-    secondaryContainerTop.style.flex = '0 0 90%'; // Set the flex properties
-    secondaryContainerTop.style.display = 'flex'; // Use flexbox for layout
-    secondaryContainerTop.style.flexDirection = 'row'; // Arrange items in a row
-
-    const secondaryContainerLeft = document.createElement('div'); // Create a new div for the left part of the secondary container
-    secondaryContainerLeft.id = 'secondaryContainerLeft'; // Set the ID for the left part
-    secondaryContainerLeft.style.flex = '0 0 75%'; // Take up 75% of the width
-    secondaryContainerLeft.style.display = 'flex'; // Use flexbox for layout
-    secondaryContainerLeft.style.flexDirection = 'column'; // Arrange items in a column
-
-    const secondaryContainerLeftTop = document.createElement('div'); // Create a new div for the top part of the left container
-    secondaryContainerLeftTop.id = 'secondaryContainerLeftTop'; // Set the ID for the top part
-    secondaryContainerLeftTop.style.flex = '0 0 15%'; // Take up 15% of the height
-
-    const secondaryContainerLeftBottom = document.createElement('div'); // Create a new div for the bottom part of the left container
-    secondaryContainerLeftBottom.id = 'secondaryContainerLeftBottom'; // Set the ID for the bottom part
-    secondaryContainerLeftBottom.style.flex = '0 0 85%'; // Take up 85% of the height
-
-    const secondaryContainerRight = document.createElement('div'); // Create a new div for the right part of the secondary container
-    secondaryContainerRight.id = 'secondaryContainerRight'; // Set the ID for the right part
-    secondaryContainerRight.style.flex = '0 0 25%'; // Take up 25% of the width
-    secondaryContainerRight.style.display = 'flex'; // Use flexbox for layout
-    secondaryContainerRight.style.flexDirection = 'column'; // Arrange items in a column
-
-    const secondaryContainerRightTop = document.createElement('div'); // Create a new div for the top part of the right container
-    secondaryContainerRightTop.id = 'secondaryContainerRightTop'; // Set the ID for the top part
-    secondaryContainerRightTop.style.flex = '0 0 25%'; // Take up 25% of the height
-    secondaryContainerRightTop.innerHTML = 'Coming Soon- Usernames'; // Placeholder text for the username field, and WAS PREVIOUSLY CALLED: URUsername but got changed to: "Coming Soon- Usernames" as of -3:36am on 2/1/25
-
-    const secondaryContainerRightBottom = document.createElement('div'); // Create a new div for the bottom part of the right container
-    secondaryContainerRightBottom.id = 'secondaryContainerRightBottom'; // Set the ID for the bottom part
-    secondaryContainerRightBottom.style.flex = '0 0 75%'; // Take up 75% of the height
-    secondaryContainerRightBottom.innerHTML = 'Coming Soon- Broadcasting Channels'; // Placeholder text for the broadcasting channel field, and WAS PREVIOUSLY CALLED: BroadCastingChannel00X but got changed to: "Coming Soon- Broadcasting Channels" as of -3:37am on 2/1/25
-
-    const secondaryTitleField = ['checkbox_one_video_title', 'checkbox_two_video_title']; // Array for secondary title fields
-    const secondaryDescriptionField = ['checkbox_one_video_description', 'checkbox_two_video_description']; // Array for secondary description fields
-    const secondaryLogoField = ['checkbox_one_video_logo_url', 'checkbox_two_video_logo_url']; // Array for secondary logo fields
-
-
-    secondaryTitleField.forEach((field, index) => {
-        if (videoData[field]) { // Check if there is a value for the secondary title field
-            const secondaryTitleElement = document.createElement('h3'); // Create an h3 element for the secondary title
-            secondaryTitleElement.textContent = videoData[field]; // Set the text content of the secondary title
-            secondaryContainerLeftTop.appendChild(secondaryTitleElement); // Append the secondary title element to the left top container
-        }
-
-        if (videoData[secondaryDescriptionField[index]]) { // Check if there is a value for the secondary description field
-            const secondaryDescriptionElement = document.createElement('p'); // Create a p element for the secondary description
-            secondaryDescriptionElement.textContent = videoData[secondaryDescriptionField[index]]; // Set the text content of the secondary description
-            secondaryContainerLeftBottom.appendChild(secondaryDescriptionElement); // Append the secondary description element to the left bottom container
-        }
-
-        if (videoData[secondaryLogoField[index]]) { // Check if there is a value for the secondary logo field
-            const secondaryLogoElement = document.createElement('img'); // Create an img element for the secondary logo
-            secondaryLogoElement.src = `uploads/${videoData[secondaryLogoField[index]]}`; // Set the source of the secondary logo image
-            secondaryLogoElement.style.maxWidth = '150px'; // Adjust size as needed
-            secondaryLogoElement.style.maxHeight = '150px'; // Adjust size as needed
-            primaryContainerRight.innerHTML = ''; // Clear any existing secondary logo content
-            primaryContainerRight.appendChild(secondaryLogoElement); // Append the secondary logo element to the right container
-        }
-    });
-
-    secondaryContainerLeft.appendChild(secondaryContainerLeftTop); // Append the left top container to the left container
-    secondaryContainerLeft.appendChild(secondaryContainerLeftBottom); // Append the left bottom container to the left container
-
-    secondaryContainerRight.appendChild(secondaryContainerRightTop); // Append the right top container to the right container
-    secondaryContainerRight.appendChild(secondaryContainerRightBottom); // Append the right bottom container to the right container
-
-    secondaryContainerTop.appendChild(secondaryContainerLeft); // Append the left container to the top container
-    secondaryContainerTop.appendChild(secondaryContainerRight); // Append the right container to the top container
-
-    secondaryContainer.appendChild(secondaryContainerTop); // Append the top container to the secondary container
-
-    const secondaryContainerBottom = document.createElement('div'); // Create a new div for the bottom part of the secondary container
-    secondaryContainerBottom.id = 'secondaryContainerBottom'; // Set the ID for the bottom part
-    secondaryContainerBottom.style.display = 'flex'; // Use flexbox for layout
-    secondaryContainerBottom.style.flexDirection = 'row'; // Arrange items in a row
-    secondaryContainerBottom.style.flex = '0 0 10%'; // Take up 10% of the available space
-
-    const secondaryContainerBottomLeft = document.createElement('div'); // Create a new div for the left part of the bottom container
-    secondaryContainerBottomLeft.id = 'secondaryContainerBottomLeft'; // Set the ID for the left part
-    secondaryContainerBottomLeft.style.flex = '0 0 90%'; // Take up 90% of the width
-    secondaryContainerBottomLeft.style.display = 'flex'; // Use flexbox for layout
-    secondaryContainerBottomLeft.style.justifyContent = 'center'; // Center the content
-    secondaryContainerBottomLeft.style.alignItems = 'center'; // Center the content vertically
-    secondaryContainerBottomLeft.innerHTML = 'Coming Soon- Tags'; // Placeholder text for the tagsforchannel field, and WAS PREVIOUSLY CALLED: TagsForChannel but got changed to: "Coming Soon- Tags" as of -3:39am on 2/1/25
-
-    const secondaryContainerBottomRight = document.createElement('div'); // Create a new div for the right part of the bottom container
-    secondaryContainerBottomRight.id = 'secondaryContainerBottomRight'; // Set the ID for the right part
-    secondaryContainerBottomRight.style.flex = '0 0 10%'; // Take up 10% of the width
-    secondaryContainerBottomRight.style.display = 'flex'; // Use flexbox for layout
-    secondaryContainerBottomRight.style.justifyContent = 'center'; // Center the content horizontally
-    secondaryContainerBottomRight.style.alignItems = 'center'; // Center the content vertically
-    secondaryContainerBottomRight.innerHTML = `ID: ${videoData.id}`; // Set the text content to the video ID
-
-    secondaryContainerBottom.appendChild(secondaryContainerBottomLeft); // Append the left part to the bottom container
-    secondaryContainerBottom.appendChild(secondaryContainerBottomRight); // Append the right part to the bottom container
-
-    secondaryContainer.appendChild(secondaryContainerBottom); // Append the bottom container to the secondary container
-
-    videoPlayerContainer.appendChild(secondaryContainer); // Append the secondary container to the video player container
-}
-
-appendSecondaryInputs(nextVideo); // Call the function to append secondary inputs for the next video
-
-} else {
-console.log('No videos to play, a video is already playing, or recording is in progress.'); // Log a message if no videos to play or recording is in progress
-// Schedule the next check in 20 seconds
-setTimeout(playScheduledVideos, 20000); // Set a timeout to check for scheduled videos again in 20 seconds
-}
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********VideoBACKUP**************Part 6
-
-
-
-
-
-// Event listeners to handle recording video state
-document.getElementById('recordButton02').addEventListener('click', function() {
-    isRecordingVideo = !isRecordingVideo; // Toggle the recording video state
-    console.log('Recording video state:', isRecordingVideo); // Log the current recording video state
-    if (!isRecordingVideo) {
-        // Resume video playback checks when recording stops
-        setTimeout(playScheduledVideos, 20000); // Schedule the next video playback check in 20 seconds
-    }
-});
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********VideoBACKUP**************Part 7
-
-
-
-
-
-// Event listeners to handle recording audio state
-document.getElementById('recordButton').addEventListener('click', function() {
-    isRecordingAudio = true; // Set the recording audio state to true
-    console.log('Recording audio state:', isRecordingAudio); // Log the current recording audio state
-});
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// ********VideoBACKUP**************Part 8
-
-
-
-
-
-document.getElementById('submitMp3').addEventListener('click', function() {
-    isRecordingAudio = false; // Set the recording audio state to false
-    console.log('Recording audio state:', isRecordingAudio); // Log the current recording audio state
-    // Resume video playback checks when audio recording stops
-    setTimeout(playScheduledVideos, 20000); // Schedule the next video playback check in 20 seconds
-});
-
-
-
-
-
-
-
-
-
-
-// ********VideoBACKUP**************Part 9
-
-
-
-
-
-
-
-
-// Initialize videoSchedule002 and start playback 20 seconds after page load
-// RETIRED 10/15/26 by StorytellingSalem: the old .webm video schedule (getUpcomingVideos.php + playScheduledVideos re-arming every 20 seconds)
-// was replaced by the UnionRadio#15 player in uHub. Un-comment this block to bring it back.
-// setTimeout(() => {
-//     initializeVideoSchedule(); // Initialize the video schedule
-//     setTimeout(playScheduledVideos, 20000); // Schedule the first video playback check in 20 seconds
-// }, 20000); // Start the initialization process 20 seconds after the page loads
-
-
-// ***************************************** This area above, is for: "Video implementation" ******************************************************
-
-
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+//     // ********Triggered AFTER DOM Loaded************** Part 7  NOT IN WORKING AUDIOS, I CHECKED -11:38pm on 1/16/25
+// 
+// // Function to add MP3 or video to the schedule
+// function addMp3ToSchedule(id, url, title, description, playTime, logoUrl, audioUrl, videoUrl) {
+//     if (!id || !playTime) { // Check if ID or playTime is invalid
+//         console.error('Invalid ID or playTime:', { id, playTime }); // Log an error message
+//         return; // Exit the function
+//     }
+// 
+//     // Log the schedule details
+//     console.log('Adding to schedule:', { id, url, title, description, playTime, logoUrl });
+// 
+//     // Get the calendar container
+//     const scheduleContainer = document.getElementById('scheduleContainer');
+//     const eventDate = new Date(playTime).toDateString(); // Convert the play time to a date string
+//     let dateSlot = Array.from(scheduleContainer.children).find(child => child.dataset.date === eventDate); // Find the date slot in the container
+// 
+//     // Check if date slot exists, otherwise create it
+//     if (!dateSlot) {
+//         dateSlot = document.createElement('div'); // Create a new div for the date slot
+//         dateSlot.dataset.date = eventDate; // Set the date attribute
+//         dateSlot.classList.add(playTime <= Date.now() ? "past-day" : "future-day"); // Add appropriate class based on past or future
+//         dateSlot.textContent = eventDate; // Set the date slot text
+//         scheduleContainer.appendChild(dateSlot); // Append the date slot to the container
+//     }
+// 
+//     // Check if event already exists, otherwise create it
+//     let existingEvent = dateSlot.querySelector(`#event-${id}`);
+//     if (!existingEvent) {
+//         existingEvent = document.createElement('p'); // Create a new paragraph for the event
+//         existingEvent.id = `event-${id}`; // Set the event ID
+//         existingEvent.style.color = "white"; // Set the text color
+//         existingEvent.innerHTML = `
+//             <div>${new Date(playTime).toLocaleTimeString()} 
+//             <span style="cursor: pointer;" onclick="playMedia('${audioUrl}', '${videoUrl}')">►</span> <span style="font-weight:bold; background: linear-gradient(10deg, #f7ec9c, #ff8651);-webkit-background-clip: text; color: transparent;">${title ? `${title}` : ""}</span>
+//             ${description ? `${description}` : ""}
+//             ${logoUrl ? `<p id="logo-${id}"><img loading="lazy" decoding="async" src="../uploads/${logoUrl}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
+//             
+//                 
+//                 ID: ${id}
+//             
+//         </div>
+//         `;
+//         dateSlot.appendChild(existingEvent); // Append the event to the date slot
+// 
+//         // Add loading GIF if the logo file exists and image hasn't been loaded
+//         if (logoUrl && !loadedImages[id]) {
+//             const logoContainer = document.getElementById(`logo-${id}`);
+//             logoContainer.innerHTML = '<img loading="lazy" decoding="async" src="/includesUserPictures/UminionRadioGIFversion06.webp" alt="Loading..." style="width: 100px; height: 100px;">';
+//             checkAndUpdateLogo(id, logoUrl, 0); // Check and update the logo
+//         }
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Triggered AFTER DOM Loaded************** Part 8  NOT IN WORKING AUDIOS, I CHECKED -11:38pm on 1/16/25
+// 
+// // Function to play the media (attach to global window object)
+// window.playMedia = function(audioUrl, videoUrl) {
+//     const videoContainer = document.getElementById('headerRightContainer002.01'); // Get the video container element
+//     if (!videoContainer) {
+//         console.error('headerRightContainer002.01 element not found'); // Log an error message if the container is not found
+//         return; // Exit the function
+//     }
+//     videoContainer.innerHTML = `
+//         <video controls autoplay>
+//             ${audioUrl ? `<source src="../uploads/${audioUrl}" type="audio/mpeg">` : ''} <!-- Add audio source if available -->
+//             ${videoUrl ? `<source src="../uploads/${videoUrl}" type="video/webm">` : ''} <!-- Add video source in webm format if available -->
+//             ${videoUrl ? `<source src="../uploads/${videoUrl.replace('.webm', '.mp4')}" type="video/mp4">` : ''} <!-- Add video source in mp4 format if available -->
+//             Your browser does not support the video tag.
+//         </video>
+//     `;
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Triggered AFTER DOM Loaded************** Part 9
+// 
+//   }); //<<<Dont delete these fellahs, i think (This is the ending of the "Triggered AFTER DOM Loaded")
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 21 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// // Function to create channels for scheduled audios 5 seconds before playtime
+// function createChannelsBeforePlaytime(playTime) {
+//     const channelsContainer = document.getElementById('Channels'); // Get the channels container element
+//     const channelsToCreate = mp3Schedule.filter(mp3 => mp3.time === playTime); // Filter MP3s scheduled at the specified play time
+//     
+//     channelsToCreate.forEach((mp3, index) => {
+//         const channelNumber = index + 2; // Channel 1 is for sequential playback, so start from 2
+//         const channelDiv = document.createElement('div'); // Create a new div for the channel
+//         channelDiv.id = `channel${channelNumber}`; // Set the ID for the channel div
+//         channelDiv.innerHTML = `
+//             <h2 style="color: black;">
+//                 Ch: ${channelNumber}
+//                 <p>${new Date(mp3.time).toLocaleTimeString()} - ${mp3.title}</p>
+//                 <p>Starts in 5 seconds</p>
+//                 <audio id="audio${channelNumber}" src="${mp3.audioUrl}" controls style="display: none;"></audio>
+//             </h2>
+//         `; // Set the inner HTML for the channel div
+//         channelsContainer.appendChild(channelDiv); // Append the channel div to the channels container
+//     });
+// 
+//     // Add navigation arrows if multiple channels exist
+//     if (channelsToCreate.length > 1) {
+//         channelsContainer.innerHTML += `
+//             <button id="prevChannel" style="display:inline;">⬅️</button>
+//             <button id="nextChannel">➡️</button>
+//         `; // Add navigation arrows to the channels container
+// 
+//         document.getElementById('nextChannel').addEventListener('click', () => {
+//             currentChannel = currentChannel === channelsToCreate.length + 1 ? 1 : currentChannel + 1; // Update the current channel to the next one
+//             updateChannelDisplay(); // Update the channel display
+//         });
+// 
+//         document.getElementById('prevChannel').addEventListener('click', () => {
+//             currentChannel = currentChannel === 1 ? channelsToCreate.length + 1 : currentChannel - 1; // Update the current channel to the previous one
+//             updateChannelDisplay(); // Update the channel display
+//         });
+// 
+//         // Initial display update
+//         updateChannelDisplay(); // Call the function to update the display initially
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 22 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// 
+// 
+// // Function to update the channel display based on currentChannel
+// function updateChannelDisplay() {
+//     const channelsContainer = document.getElementById('Channels');
+//     Array.from(channelsContainer.children).forEach((child, index) => {
+//         child.style.display = (index + 1 === currentChannel) ? 'block' : 'none';
+//     });
+// 
+//     const prevChannelButton = document.getElementById('prevChannel');
+//     const nextChannelButton = document.getElementById('nextChannel');
+//     prevChannelButton.style.display = 'inline';
+//     nextChannelButton.style.display = 'inline';
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 23 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // Function to start playing the scheduled MP3s at the scheduled time
+// function startScheduledPlayback() {
+//     const now = new Date().getTime();
+//     mp3Schedule.forEach(mp3 => {
+//         const playTime = mp3.time - now;
+//         if (playTime > 0) {
+//             setTimeout(() => {
+//                 playMp3(mp3.id, mp3.title, mp3.audioUrl, mp3.description, mp3.logoUrl, mp3Schedule.indexOf(mp3) + 1);
+//                 // Hide the channel after 10 minutes of audio end
+//                 setTimeout(() => {
+//                     const channelDiv = document.getElementById(`channel${mp3Schedule.indexOf(mp3) + 2}`);
+//                     if (channelDiv) {
+//                         channelDiv.style.display = 'none';
+//                     }
+//                 }, 10 * 60 * 1000); // 10 minutes after audio ends
+//             }, playTime);
+//         }
+//     });
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 24 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// 
+// // Function to handle setting up channels for scheduled audios 5 seconds before playtime
+// function setupPrePlaytimeChannels() {
+//     mp3Schedule.forEach(mp3 => {
+//         const fiveSecondsBeforePlaytime = mp3.time - (5 * 1000);
+//         const now = new Date().getTime();
+//         const timeUntilShowChannel = fiveSecondsBeforePlaytime - now;
+//         if (timeUntilShowChannel > 0) {
+//             setTimeout(() => {
+//                 createChannelsBeforePlaytime(mp3.time);
+//             }, timeUntilShowChannel);
+//         }
+//     });
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 25 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// 
+// // Initialize channels setup on page load
+// document.addEventListener("DOMContentLoaded", () => {
+//     setupPrePlaytimeChannels();
+//     startScheduledPlayback();
+// });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 26 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // Function to add completed MP3s to the archive
+// function addMp3ToArchive(audioId, mp3Title, mp3Description, logoUrl, audioUrl) {
+//     const archiveContainer = document.getElementById('bottomArchiveContainer'); // Get the container for the archive
+// 
+//     const archiveItem = document.createElement('div'); // Create a new div element for the archive item
+//     archiveItem.innerHTML = `
+//         <div>
+//             <p>ID: ${audioId}</p> <!-- Adding the audio ID to the archive -->
+//             <p>${mp3Title}</p> <!-- Adding the MP3 title to the archive -->
+//             ${mp3Description ? `<p>${mp3Description}</p>` : ""} <!-- Adding the MP3 description if available -->
+//             ${logoUrl ? `<img loading="lazy" decoding="async" src="../uploads/${logoUrl}" alt="Logo" style="max-width: 100px; max-height: 100px; object-fit: contain;">` : ""} <!-- Adding the logo if available -->
+//             <audio src="../uploads/${audioUrl}" controls></audio> <!-- Adding the audio player with the MP3 URL -->
+//         </div>
+//     `;
+//     // Prepend the new item to the top of the archive list
+//     archiveContainer.insertBefore(archiveItem, archiveContainer.firstChild); // Insert the new archive item at the beginning of the container
+// 
+//     manageArchiveVisibility(); // Update visibility after adding new item
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 27 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // Add an event listener to the upload MP3 button
+// document.getElementById('uploadMp3Btn').addEventListener('click', function() {
+//     console.log("Upload MP3 button clicked"); // Log the action for debugging
+// 
+//     const input = document.getElementById('fileInput'); // Get the file input element
+//     if (input) {
+//         input.click(); // Trigger the file input click
+//     } else {
+//         console.error("Element with ID 'fileInput' not found."); // Log an error message if the file input is not found
+//     }
+// });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 28 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// // Ensure the file input changes properly
+// document.getElementById('fileInput').addEventListener('change', function(event) {
+//     const file = event.target.files[0]; // Get the selected file
+//     if (file) {
+//         console.log("MP3 file selected:", file.name); // Log the file name for debugging
+//         document.getElementById("mp3Details").style.display = "block"; // Show additional fields
+//         document.getElementById("uploadMp3Btn").disabled = true; // Disable upload button after selection
+//         document.getElementById("uploadLogoBtn").style.display = "inline"; // Show the upload logo button
+//     }
+// });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 29 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// 
+// 
+// // Function to handle upvoting for Historical Archive MP3s
+// function voteUp(audioId, button) {
+//     fetch('includes/voteUp.php', {
+//         method: 'POST', // Use the POST method
+//         headers: {
+//             'Content-Type': 'application/x-www-form-urlencoded' // Set the content type header
+//         },
+//         body: `audio_id=${audioId}` // Set the request body with the audio ID
+//     })
+//     .then(response => {
+//         if (response.headers.get('content-type')?.includes('application/json')) {
+//             return response.json(); // Parse the response as JSON if the content type is JSON
+//         } else {
+//             return response.text().then(text => { throw new Error(text); }); // Otherwise, parse as text and throw an error
+//         }
+//     })
+//     .then(data => {
+//         if (data.status === 'success') {
+//             console.log("Upvote recorded successfully"); // Log success message
+//             button.classList.add('clicked'); // Add the 'clicked' class to the button
+//             button.nextSibling.classList.remove('clicked'); // Remove the 'clicked' state from the downvote button
+//         } else {
+//             console.error("Failed to record upvote: " + data.message); // Log an error message if the upvote fails
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Error:', error.message); // Log an error message if there's an error during fetch
+//     });
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 30 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// // Function to handle downvoting for Historical Archive MP3s
+// function voteDown(audioId, button) {
+//     fetch('includes/voteDown.php', { // Send a POST request to voteDown.php
+//         method: 'POST', // Use the POST method
+//         headers: {
+//             'Content-Type': 'application/x-www-form-urlencoded' // Set the content type header
+//         },
+//         body: `audio_id=${audioId}` // Set the request body with the audio ID
+//     })
+//     .then(response => {
+//         if (response.headers.get('content-type')?.includes('application/json')) {
+//             return response.json(); // Parse the response as JSON if the content type is JSON
+//         } else {
+//             return response.text().then(text => { throw new Error(text); }); // Otherwise, parse as text and throw an error
+//         }
+//     })
+//     .then(data => {
+//         if (data.status === 'success') {
+//             console.log("Downvote recorded successfully"); // Log success message
+//             button.classList.add('clicked'); // Add the 'clicked' class to the button
+//             button.previousSibling.classList.remove('clicked'); // Remove the 'clicked' state from the upvote button
+//         } else {
+//             console.error("Failed to record downvote: " + data.message); // Log an error message if the downvote fails
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Error:', error.message); // Log an error message if there's an error during fetch
+//     });
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 31 (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// 
+// // Function to handle upvoting for Popularity Archive MP3s
+// function voteUp(audioId, button) {
+//     fetch('includes/voteUp.php', { // Send a POST request to voteUp.php
+//         method: 'POST', // Use the POST method
+//         headers: {
+//             'Content-Type': 'application/x-www-form-urlencoded' // Set the content type header
+//         },
+//         body: `audio_id=${audioId}` // Set the request body with the audio ID
+//     })
+//     .then(response => {
+//         if (response.headers.get('content-type')?.includes('application/json')) {
+//             return response.json(); // Parse the response as JSON if the content type is JSON
+//         } else {
+//             return response.text().then(text => { throw new Error(text); }); // Otherwise, parse as text and throw an error
+//         }
+//     })
+//     .then(data => {
+//         if (data.status === 'success') {
+//             console.log("Upvote recorded successfully"); // Log success message
+//             button.classList.add('clicked'); // Add the 'clicked' class to the button
+//             button.nextSibling.classList.remove('clicked'); // Remove the 'clicked' state from the downvote button
+//         } else {
+//             console.error("Failed to record upvote: " + data.message); // Log an error message if the upvote fails
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Error:', error.message); // Log an error message if there's an error during fetch
+//     });
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 32  (Checked: "Was, in, working audio")
+// 
+// 
+// 
+// 
+// 
+// // Function to handle downvoting for Popularity Archive MP3s
+// function voteDown(audioId, button) {
+//     fetch('includes/voteDown.php', { // Send a POST request to voteDown.php
+//         method: 'POST', // Use the POST method
+//         headers: {
+//             'Content-Type': 'application/x-www-form-urlencoded' // Set the content type header
+//         },
+//         body: `audio_id=${audioId}` // Set the request body with the audio ID
+//     })
+//     .then(response => {
+//         if (response.headers.get('content-type')?.includes('application/json')) {
+//             return response.json(); // Parse the response as JSON if the content type is JSON
+//         } else {
+//             return response.text().then(text => { throw new Error(text); }); // Otherwise, parse as text and throw an error
+//         }
+//     })
+//     .then(data => {
+//         if (data.status === 'success') {
+//             console.log("Downvote recorded successfully"); // Log success message
+//             button.classList.add('clicked'); // Add the 'clicked' class to the button
+//             button.previousSibling.classList.remove('clicked'); // Remove the 'clicked' state from the upvote button
+//         } else {
+//             console.error("Failed to record downvote: " + data.message); // Log an error message if the downvote fails
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Error:', error.message); // Log an error message if there's an error during fetch
+//     });
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// // ***************************************** This area above, is for: "Video implementation" ******************************************************
+// 
+// 
+// 
+// // ***************************************** This area below, is for: "Video implementation" ******************************************************
+// 
+// // ********Video**************Part 0
+// 
+// //>>>>>>>>> Commented out, cause its already declared in 'audio'>>>>>>>>> let mediarecorder = null; ((((((((((technically, it was over in video, but i moved it to audio so its showing up earlier -5:33pm on 1/16/25))))))))))
+// let recordedChunks = []; // Initialize an array to store recorded chunks
+// let isRecording = false; // Flag to check if recording is in progress
+// let stream = null; // Variable to store the media stream
+// let cameraIndex = 0; // Index to track the current camera
+// let cameras = []; // Array to store available cameras
+// let cameraStreams = []; // Array to store camera streams
+// let videoSchedule = []; // Initialize empty array for scheduled video entries
+// let recentlyPlayed002 = []; // Array to store recently played videos
+// let gifInterval; // Variable to store the GIF interval
+// const gifs002 = [ // Array of GIFs for recording animation
+//     "/includesUserPictures/UminionVideoGIFversion01.webp",
+//     "/includesUserPictures/UminionVideoGIFversion02.webp"
+// ];
+// 
+// const BASE_PATH = '../uploads/'; // Base path for uploads
+// window.isPlaying = false; // Initialize the isPlaying flag
+// 
+// 
+// 
+// // ********VideoDOM**************Part 1
+// 
+// // Initialize the schedule on page load
+// document.addEventListener('DOMContentLoaded', () => {
+//     // Retired: uHub UnionRadio owns the SQLite calendar and scheduled playback.
+//     if (false) generateSchedule();
+//     if (false) checkScheduledVideos();
+//     // Retired: scheduled video playback now runs through the uHub UnionRadio player.
+//     if (false) setInterval(checkScheduledVideos, 30000);
+//     if (false) setInterval(updateCalendarEntriesDaily, 86400000);
+// });
+// 
+// 
+// 
+// // ********Video**************Part 2
+// 
+// 
+// 
+// 
+// async function checkScheduledVideos() {
+//     if (true) return;
+//     const now = new Date().getTime(); // Get the current time in milliseconds
+//     try {
+//         const response = await fetch('includes/getScheduledVideos.php'); // Fetch scheduled videos from the server
+//         const data = await response.json(); // Parse the response as JSON
+// 
+//         if (data.length > 0) {
+//             console.log('Fetched scheduled videos:', data); // Log the fetched data
+// 
+//             // Apply filtering: Exclude entries older than 14 days from scheduled play time
+//             const filteredData = data.filter(video => {
+//                 const scheduledTime = new Date(video.audio_scheduled_time_to_play).getTime();
+//                 return scheduledTime >= (now - (14 * 24 * 60 * 60 * 1000)); // Keep only valid entries
+//             });
+// 
+//             window.videoQueue = filteredData.sort((a, b) => new Date(a.audio_scheduled_time_to_play) - new Date(b.audio_scheduled_time_to_play)); // Sort videos by scheduled play time
+// 
+//             // Update videoSchedule with the filtered data
+//             window.videoSchedule = filteredData.map(video => ({
+//                 id: video.id, // Video ID
+//                 title: video.video_title || video.audio_title_user_uploaded || '', // Video title or audio title if video title is not available
+//                 description: video.video_description || video.audio_description || '', // Video description or audio description if video description is not available
+//                 scheduledTime: new Date(video.audio_scheduled_time_to_play).getTime(), // Convert to timestamp
+//                 logoFile: video.video_logo_url || '', // Ensure correct field for logo URL
+//                 played: false // Flag to indicate if the video has been played
+//             }));
+// 
+//             // Ensure past videos are properly removed
+//             window.videoSchedule = window.videoSchedule.filter(entry => entry.scheduledTime > now); // Keep only future scheduled videos
+// 
+//             // Update the calendar with the filtered data
+//             updateCalendarEntries(); // Call the function to refresh the calendar
+//         } else {
+//             console.log('No scheduled videos fetched'); // Log if no scheduled videos are fetched
+//             window.videoQueue = []; // Set the video queue to an empty array
+//         }
+// 
+//         // Update 'Coming Up Next' section
+//         updateComingUpNext(); // Call the function to update the 'Coming Up Next' section
+//     } catch (error) {
+//         console.error('Error fetching scheduled videos:', error); // Log any errors during fetching
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 3
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// function generateSchedule() {
+//     const scheduleContainer = document.getElementById('scheduleContainer'); // Get the container for the schedule
+//     const currentDate = new Date(); // Get the current date
+//     currentDate.setDate(currentDate.getDate() - 17); // Start 17 days before the current date
+// 
+//     for (let i = 0; i < 35; i++) { // 17 days before + 1 current day + 17 days after
+//         const day = document.createElement('div'); // Create a new div for each day
+//         day.classList.add('date-header'); // Add the date-header class
+//         if (i === 17) { // Updated index for the current day
+//             day.classList.add('current-day'); // Add the current-day class
+//         } else if (i < 17) {
+//             day.classList.add('past-day'); // Add the past-day class for days before the current day
+//         } else {
+//             day.classList.add('future-day'); // Add the future-day class for days after the current day
+//         }
+//         day.dataset.date = currentDate.toDateString(); // Set the data-date attribute to the current date
+//         day.innerHTML = `<p class="header-text">${currentDate.toDateString()}</p><p class="user-entry"></p>`; // Set the inner HTML for the day div
+//         scheduleContainer.appendChild(day); // Append the day div to the schedule container
+//         currentDate.setDate(currentDate.getDate() + 1); // Move to the next date
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 4
+// 
+// 
+// 
+// 
+// 
+// function updateCalendarEntries() {
+//     const scheduleContainer = document.getElementById('scheduleContainer'); // Get the container for the schedule
+//     const now = new Date().getTime(); // Get the current time in milliseconds
+// 
+//     // Ensure the existing schedule (14 days before and after) remains intact
+//     Array.from(scheduleContainer.children).forEach(dayDiv => { // Loop through each day div in the schedule container
+//         const dayDate = new Date(dayDiv.dataset.date).getTime(); // Get the date of the day div in milliseconds
+//         dayDiv.dataset.date = new Date(dayDate).toDateString(); // Set the data-date attribute to the date string
+//         dayDiv.classList.add(dayDate <= now ? "past-day" : "future-day"); // Add the appropriate class based on past or future
+//         dayDiv.textContent = new Date(dayDate).toDateString(); // Set the text content to the date string
+// 
+//         // Find existing entries in the schedule (but exclude outdated ones)
+//         const existingEntries = window.videoSchedule.filter(entry => {
+//             const scheduledTime = new Date(entry.scheduledTime).getTime();
+//             return scheduledTime >= (now - (14 * 24 * 60 * 60 * 1000)) && new Date(entry.scheduledTime).toDateString() === dayDiv.dataset.date;
+//         });
+// 
+//         existingEntries.forEach(existingEntry => { // Loop through each existing entry
+//             // Check if the event already exists in the calendar
+//             let existingEvent = dayDiv.querySelector(`#event-${existingEntry.id}`);
+//             if (!existingEvent) { // If the event doesn't exist
+//                 // Create a new event div if it doesn't exist
+//                 existingEvent = document.createElement('div'); // Create a new div for the event
+//                 existingEvent.id = `event-${existingEntry.id}`; // Set the event ID
+//                 existingEvent.style.color = "white"; // Set the text color to white
+//                 existingEvent.innerHTML = `
+//                     <div>${new Date(existingEntry.scheduledTime).toLocaleTimeString()} 
+//                     <span style="font-weight:bold; background: linear-gradient(10deg, #f7ec9c, #ff8651);-webkit-background-clip: text; color: transparent;">${existingEntry.title ? `${existingEntry.title}` : ""}</span>
+//                     ${existingEntry.description ? `${existingEntry.description}` : ""}
+//                     ${existingEntry.logoFile ? `<p id="logo-${existingEntry.id}"><img loading="lazy" decoding="async" src="../uploads/${existingEntry.logoFile}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
+//                 </div>
+//                 `; // Set the inner HTML for the event div
+//                 dayDiv.appendChild(existingEvent); // Append the event div to the day div
+//             }
+//         });
+//     });
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 5
+// 
+// 
+// 
+// function updateCalendarEntriesDaily() {
+//     const scheduleContainer = document.getElementById('scheduleContainer'); // Get the container for the schedule
+//     const now = new Date().getTime(); // Get the current time in milliseconds
+// 
+//     Array.from(scheduleContainer.children).forEach(dayDiv => { // Loop through each day div in the schedule container
+//         const dayDate = new Date(dayDiv.dataset.date).getTime(); // Get the date of the day div in milliseconds
+//         const dayLimitField = dayDiv.querySelector('.day-limit'); // Get the day limit field element
+//         let dayLimit = parseInt(dayLimitField.textContent, 10) || 0; // Parse the day limit as an integer or set to 0 if not available
+//         dayLimit += 1; // Increment the day limit
+//         dayLimitField.textContent = dayLimit; // Update the day limit text
+// 
+//         // Ensure outdated days are removed
+//         if (dayLimit >= 15 || dayDate < (now - (14 * 24 * 60 * 60 * 1000))) { // Check if the day limit exceeds 15 or if entry is older than 14 days
+//             scheduleContainer.removeChild(dayDiv); // Remove the day div from the schedule container
+//         }
+//     });
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 6
+// 
+// 
+// 
+// 
+// 
+// 
+// function playScheduledVideo() {
+//     const now = new Date().getTime(); // Get the current time in milliseconds
+//     const nextVideo = videoSchedule.find(entry => entry.scheduledTime <= now && !entry.played); // Find the next scheduled video that hasn't been played
+// 
+//     if (nextVideo && !window.isPlaying) { // Check if a next video is found and no video is currently playing
+//         playNextInQueue(); // Play the next video in the queue
+//         nextVideo.played = true; // Mark this video as played
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 7
+// 
+// 
+// 
+// 
+// // Set interval to check and play the scheduled video every 10 seconds
+// // Retired: scheduled video playback now runs through the uHub UnionRadio player.
+// if (false) setInterval(playScheduledVideo, 10000);
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 8 ***Update:> "(I believe this sometimes? is the one that shows up to play? i really got no clue. its either this one or: "// ********VideoBACKUP**************Part 5")
+// 
+// 
+// 
+// 
+// 
+// function playNextInQueue() {
+//     if (window.videoQueue.length > 0 && !window.isPlaying) { // Check if there are videos in the queue and no video is currently playing
+//         const nextVideo = window.videoQueue.shift(); // Remove and get the next video from the queue
+//         let videoOrders = nextVideo.video_orders ? JSON.parse(nextVideo.video_orders) : [0, 1]; // Parse video orders or set default
+// 
+//         // Convert videoOrders to zero-based indices
+//         videoOrders = videoOrders.map(order => order - 1); // Convert to zero-based indices
+// 
+//         let videoUrl = nextVideo.audio_url ? `${BASE_PATH}${nextVideo.audio_url}` : null; // Get the video URL for audio
+//         const fallbackUrl = nextVideo.video_url ? `${BASE_PATH}${nextVideo.video_url}` : null; // Get the fallback URL for video
+//         let checkboxTwoVideoUrlWebm = nextVideo.checkbox_two_video_url_webm ? `${BASE_PATH}${nextVideo.checkbox_two_video_url_webm}` : null; // Get the WebM video URL
+//         let checkboxTwoVideoUrlMp4 = nextVideo.checkbox_two_video_url_mp4 ? `${BASE_PATH}${nextVideo.checkbox_two_video_url_mp4}` : null; // Get the MP4 video URL
+// 
+//         // Define primaryContainer
+//         const container = document.getElementById('headerRightContainer002'); // Get the container for the video
+//         container.innerHTML = ''; // Clear any existing content
+// 
+//         const primaryContainer = document.createElement('div'); // Create a new div element for the primary container
+//         primaryContainer.id = 'primaryContainer'; // Set the ID for the primary container
+//         primaryContainer.style.display = 'flex'; // Use flexbox for layout
+//         primaryContainer.style.flexDirection = 'row'; // Arrange items in a row
+//         primaryContainer.style.maxWidth = '600px'; // Set the maximum width of the primary container
+//         primaryContainer.style.margin = '0 auto'; // Center the primary container
+//         primaryContainer.style.justifyContent = 'space-between'; // Ensure even spacing between items
+//         primaryContainer.style.transform = 'scale(0.99) translate(-5px, -175px)'; // *********************** SPECIAL NOTE:> ZZZ001:> PART 1 of 4:>>>>>>>>>>>>>>>>>>>>>>>>>>>> CHANGE THIS (the two numbers in paranathases are X axis and Y axis) TO CHANGE WHERE THE PRIMARY CONTAINER & SECONDARY CONTAINER (and its size) SHOULD BE LOCATED (the ones that appear ABOVE and BELOW the SCHEDULED LIVE/PLAYING VIDEO! -12:13am on 2/25/25)
+//         primaryContainer.style.transformOrigin = 'top left'; // Ensure scaling happens from the top-left corner
+// 
+// 
+//         // Define primaryContainerLeft
+//         const primaryContainerLeft = document.createElement('div'); // Create a new div element for the left container
+//         primaryContainerLeft.id = 'primaryContainerLeft'; // Set the ID for the left container
+//         primaryContainerLeft.style.display = 'flex'; // Use flexbox for layout
+//         primaryContainerLeft.style.justifyContent = 'flex-start'; // Align items to the left
+//         primaryContainerLeft.style.alignItems = 'flex-start'; // Align items to the top
+//         primaryContainerLeft.style.flex = '0 0 150px'; // Fixed width for the left container
+// 
+//         // Display main title, description, and logo above the video
+//         if (nextVideo.video_logo_url) { // Check if the video has a logo URL
+//             const logoElement = document.createElement('img'); // Create an img element for the logo
+//             logoElement.src = `${BASE_PATH}${nextVideo.video_logo_url}`; // Set the source of the logo image
+//             logoElement.style.maxWidth = '150px'; // Adjust size as needed
+//             logoElement.style.maxHeight = '150px'; // Adjust size as needed
+//             primaryContainerLeft.appendChild(logoElement); // Append the logo element to the left container
+//         }
+// 
+//         // Define primaryContainerCenter
+//         const primaryContainerCenter = document.createElement('div'); // Create a new div element for the center container
+//         primaryContainerCenter.id = 'primaryContainerCenter'; // Set the ID for the center container
+//         primaryContainerCenter.style.display = 'flex'; // Use flexbox for layout
+//         primaryContainerCenter.style.flexDirection = 'column'; // Arrange items in a column
+//         primaryContainerCenter.style.alignItems = 'center'; // Center items horizontally
+//         primaryContainerCenter.style.flex = '1'; // Take up remaining space
+//         primaryContainerCenter.style.maxWidth = '300px'; // Set the maximum width for the center container
+// 
+//         // Container for title and vote buttons
+//         const titleVoteContainer = document.createElement('div'); // Create a new div element for the title and vote buttons container
+//         titleVoteContainer.style.display = 'flex'; // Use flexbox for layout
+//         titleVoteContainer.style.flexDirection = 'row'; // Arrange items in a row
+//         titleVoteContainer.style.alignItems = 'center'; // Center items vertically
+// 
+//         const titleContainer = document.createElement('div'); // Create a new div element for the title container
+//         titleContainer.style.textAlign = 'center'; // Center title within its container
+//         titleContainer.style.flex = '1'; // Allow the title to take up remaining space
+// 
+//         if (nextVideo.video_title) { // Check if the video has a title
+//             const titleElement = document.createElement('h2'); // Create an h2 element for the title
+//             titleElement.textContent = nextVideo.video_title; // Set the text content of the title
+//             titleContainer.appendChild(titleElement); // Append the title element to the title container
+//         }
+//         titleVoteContainer.appendChild(titleContainer); // Append the title container to the title and vote buttons container
+// 
+//         // Function to add upvote and downvote arrows
+//         function addUpvoteDownvoteButtons(titleVoteContainer, videoId) {
+//             console.log('Adding upvote and downvote buttons for video ID:', videoId);
+// 
+//             const upvoteButton = document.createElement('button'); // Create a button element for upvote
+//             upvoteButton.innerHTML = '⬆️'; // Upvote arrow
+//             upvoteButton.onclick = function () {
+//                 updateVote(videoId, 'upvote'); // Add onclick event to update the vote
+//             };
+// 
+//             const downvoteButton = document.createElement('button'); // Create a button element for downvote
+//             downvoteButton.innerHTML = '⬇️'; // Downvote arrow
+//             downvoteButton.onclick = function () {
+//                 updateVote(videoId, 'downvote'); // Add onclick event to update the vote
+//             };
+// 
+//             // Creating a container to hold the arrows
+//             const voteContainer = document.createElement('div'); // Create a div element for the vote container
+//             voteContainer.style.display = 'flex'; // Use flexbox for layout
+//             voteContainer.style.flexDirection = 'column'; // Stack buttons vertically
+//             voteContainer.style.marginRight = '10px'; // Add margin to the right of the buttons
+//             voteContainer.appendChild(upvoteButton); // Append the upvote button to the vote container
+//             voteContainer.appendChild(downvoteButton); // Append the downvote button to the vote container
+// 
+//             // Adding the voteContainer to the left of the title
+//             titleVoteContainer.insertBefore(voteContainer, titleContainer); // Insert the vote container before the title container
+//         }
+// 
+//         // Call the function with appropriate parameters
+//         addUpvoteDownvoteButtons(titleVoteContainer, nextVideo.id); // Add upvote and downvote buttons to the titleVoteContainer
+//         primaryContainerCenter.appendChild(titleVoteContainer); // Append the title and vote buttons container to the center container
+// 
+//         if (nextVideo.video_description) { // Check if the video has a description
+//             const descriptionElement = document.createElement('p'); // Create a p element for the description
+//             descriptionElement.textContent = nextVideo.video_description; // Set the text content of the description
+//             primaryContainerCenter.appendChild(descriptionElement); // Append the description element to the center container
+//         }
+// 
+//         // Define primaryContainerRight
+//         const primaryContainerRight = document.createElement('div'); // Create a new div element for the right container
+//         primaryContainerRight.id = 'primaryContainerRight'; // Set the ID for the right container
+//         primaryContainerRight.style.display = 'flex'; // Use flexbox for layout
+//         primaryContainerRight.style.justifyContent = 'flex-end'; // Align items to the right
+//         primaryContainerRight.style.alignItems = 'flex-start'; // Align items to the top
+//         primaryContainerRight.style.flex = '0 0 150px'; // Fixed width for the right container
+// 
+//         // Display main title, description, and logo above the video
+//         if (nextVideo.video_logo_url) { // Check if the video has a logo URL
+//             const logoElement = document.createElement('img'); // Create an img element for the logo
+//             logoElement.src = `${BASE_PATH}${nextVideo.video_logo_url}`; // Set the source of the logo image
+//             logoElement.style.maxWidth = '150px'; // Adjust size as needed
+//             logoElement.style.maxHeight = '150px'; // Adjust size as needed
+//             primaryContainerRight.appendChild(logoElement); // Append the logo element to the right container
+//         }
+// 
+//         // Append containers to primaryContainer
+//         primaryContainer.appendChild(primaryContainerLeft); // Append the left container to the primary container
+//         primaryContainer.appendChild(primaryContainerCenter); // Append the center container to the primary container
+//         primaryContainer.appendChild(primaryContainerRight); // Append the right container to the primary container
+// 
+//         // Append primaryContainer to main container
+//         container.appendChild(primaryContainer); // Append the primary container to the main container
+// 
+// 
+//         // Function to update vote counts in the database
+//         function updateVote(videoId, voteType) {
+//             const xhr = new XMLHttpRequest(); // Create a new XMLHttpRequest object
+//             let url;
+//             if (voteType === 'upvote') {
+//                 url = 'includes/voteUp.php'; // Set the URL for upvote
+//             } else if (voteType === 'downvote') {
+//                 url = 'includes/voteDown.php'; // Set the URL for downvote
+//             } else {
+//                 console.error('Invalid vote type'); // Log an error message if the vote type is invalid
+//                 return; // Exit the function
+//             }
+//             xhr.open('POST', url, true); // Open a POST request to the URL
+//             xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded'); // Set the request header
+//             xhr.onload = function () {
+//                 if (xhr.status === 200) { // Check if the request was successful
+//                     console.log('Vote updated successfully'); // Log success message
+//                 }
+//             };
+//             xhr.send(`audio_id=${videoId}&type=video`); // Send the request with the video ID and type as parameters
+//         }
+// 
+//         const videoElement = document.createElement('video'); // Create a new video element
+//         videoElement.controls = true; // Enable video controls
+//         videoElement.style.width = '100%'; // Make the video fit the container
+//         videoElement.style.maxWidth = '300px'; // Set a maximum width of 300px to help control size of video
+//         videoElement.style.transform = 'translate(25px, -175px)'; // *************************SPECIAL NOTE YYY001 PART 1 of 2:>>>>>>>>>>>>>>>>>>>>>>>  CHANGE BOTH THIS ENTRY, AND THE OTHER PART (part 1 of 2 AND part 2 of 2) TO CHANGE SIZE AND LOCATION OF WHERE THE VIDEO SHOWS UP) -12:10am on -2/5/25
+// 
+//         const sources = [
+//             { webm: videoUrl, mp4: fallbackUrl }, // Set sources for the primary video
+//             { webm: checkboxTwoVideoUrlWebm, mp4: checkboxTwoVideoUrlMp4 } // Set sources for the secondary video
+//         ];
+// 
+//         // Move the image to the left by 30px
+// const bannerImage = document.querySelector('.innerDivBelowPlacard');
+// bannerImage.style.left = '20px'; // Adjust the left position by -30px from 50%
+// 
+// // Change the min-height to 950px
+// const topLeftSection = document.querySelector('.containerForTopLeftSection');
+// topLeftSection.style.minHeight = '950px !important'; // Change the min-height to 950px <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 2 of 11  <<< 
+// 
+//         // Append relevant secondary inputs for the playing video
+//         const appendSecondaryInputs = (videoData, order) => {
+//             const checkboxNumber = order === 0 ? 'one' : 'two'; // Determine the checkbox number
+//             const secondaryTitleField = `checkbox_${checkboxNumber}_video_title`; // Set the secondary title field
+//             const secondaryDescriptionField = `checkbox_${checkboxNumber}_video_description`; // Set the secondary description field
+//             const secondaryLogoField = `checkbox_${checkboxNumber}_video_logo_url`; // Set the secondary logo field
+// 
+//             // Create the secondary container with the new structure
+//             const secondaryContainer = document.createElement('div'); // Create a new div for the secondary container
+//             secondaryContainer.id = 'secondaryContainer'; // Set the ID for the secondary container
+//             secondaryContainer.style.maxWidth = '600px'; // Set the maximum width for the secondary container
+//             secondaryContainer.style.display = 'flex'; // Use flexbox for layout
+//             secondaryContainer.style.flexDirection = 'column'; // Arrange items in a column
+//             secondaryContainer.style.margin = '0 auto'; // Center the secondary container
+//             secondaryContainer.style.transform = 'scale(0.99) translate(85px, -215px)'; // *********************** SPECIAL NOTE:> ZZZ001:> PART 2 of 4:>>>>>>>>>>>>>>>>>>>>>>>>>>>> CHANGE THIS (the two numbers in paranathases are X axis and Y axis) TO CHANGE WHERE THE PRIMARY CONTAINER & SECONDARY CONTAINER (and its size) SHOULD BE LOCATED (the ones that appear ABOVE and BELOW the SCHEDULED LIVE/PLAYING VIDEO! -12:13am on 2/25/25)
+//             secondaryContainer.style.transformOrigin = 'top left'; // Ensure scaling happens from the top-left corner
+// 
+//             const secondaryContainerTop = document.createElement('div'); // Create a new div for the top part of the secondary container
+//             secondaryContainerTop.id = 'secondaryContainerTop'; // Set the ID for the top part
+//             secondaryContainerTop.style.flex = '0 0 90%'; // Set the flex properties
+//             secondaryContainerTop.style.display = 'flex'; // Use flexbox for layout
+//             secondaryContainerTop.style.flexDirection = 'row'; // Arrange items in a row
+// 
+//             // Define secondaryContainerBottom
+//             const secondaryContainerBottom = document.createElement('div'); // Create a new div for the bottom part of the secondary container
+//             secondaryContainerBottom.id = 'secondaryContainerBottom'; // Set the ID for the bottom part
+//             secondaryContainerBottom.style.display = 'flex'; // Use flexbox for layout
+//             secondaryContainerBottom.style.flexDirection = 'row'; // Arrange items in a row
+//             secondaryContainerBottom.style.flex = '0 0 10%'; // Ensure the container takes up 10% of the available space
+// 
+//             // Define secondaryContainerBottomLeft
+//             const secondaryContainerBottomLeft = document.createElement('div'); // Create a new div for the left part of the bottom container
+//             secondaryContainerBottomLeft.id = 'secondaryContainerBottomLeft'; // Set the ID for the left part
+//             secondaryContainerBottomLeft.style.flex = '0 0 90%'; // Take up 90% of the width
+//             secondaryContainerBottomLeft.style.display = 'flex'; // Use flexbox for layout
+//             secondaryContainerBottomLeft.style.justifyContent = 'center'; // Center the content
+//             secondaryContainerBottomLeft.style.alignItems = 'center'; // Center the content vertically
+// 
+//             // Add the text to secondaryContainerBottomLeft
+//             secondaryContainerBottomLeft.innerHTML = 'Coming Soon- Tags'; // Placeholder text for the tagsforchannel field, and WAS PREVIOUSLY CALLED: TagsForChannel but got changed to: "Coming Soon- Tags" as of -3:39am on 2/1/25
+// 
+//             // Define secondaryContainerBottomRight
+//             const secondaryContainerBottomRight = document.createElement('div'); // Create a new div element for the right part of the bottom container
+//             secondaryContainerBottomRight.id = 'secondaryContainerBottomRight'; // Set the ID for the right part
+//             secondaryContainerBottomRight.style.flex = '0 0 10%'; // Take up 10% of the width
+//             secondaryContainerBottomRight.style.display = 'flex'; // Use flexbox for layout
+//             secondaryContainerBottomRight.style.justifyContent = 'center'; // Center the content horizontally
+//             secondaryContainerBottomRight.style.alignItems = 'center'; // Center the content vertically
+// 
+//             // Assuming you have the audio_id variable
+//             const audioId = nextVideo.id; // Replace this with the actual audio_id variable you have
+//             secondaryContainerBottomRight.innerHTML = `ID: ${audioId}`; // Set the text content for the right part
+// 
+//             // Append the left and right containers to secondaryContainerBottom
+//             secondaryContainerBottom.appendChild(secondaryContainerBottomLeft); // Append the left part to the bottom container
+//             secondaryContainerBottom.appendChild(secondaryContainerBottomRight); // Append the right part to the bottom container
+// 
+//             // Assuming there's a parent container to append secondaryContainerBottom
+//             document.body.appendChild(secondaryContainerBottom); // Replace with the appropriate parent container
+// 
+//             const secondaryContainerLeft = document.createElement('div'); // Create a new div element for the left container
+//             secondaryContainerLeft.id = 'secondaryContainerLeft'; // Set the ID for the left container
+//             secondaryContainerLeft.style.flex = '0 0 75%'; // Take up 75% of the width
+//             secondaryContainerLeft.style.display = 'flex'; // Use flexbox for layout
+//             secondaryContainerLeft.style.flexDirection = 'column'; // Arrange items in a column
+// 
+//             const secondaryContainerLeftTop = document.createElement('div'); // Create a new div element for the top part of the left container
+//             secondaryContainerLeftTop.id = 'secondaryContainerLeftTop'; // Set the ID for the top part
+//             secondaryContainerLeftTop.style.flex = '0 0 15%'; // Take up 15% of the height
+// 
+//             const secondaryContainerLeftBottom = document.createElement('div'); // Create a new div element for the bottom part of the left container
+//             secondaryContainerLeftBottom.id = 'secondaryContainerLeftBottom'; // Set the ID for the bottom part
+//             secondaryContainerLeftBottom.style.flex = '0 0 85%'; // Take up 85% of the height
+// 
+//             const secondaryContainerRight = document.createElement('div'); // Create a new div element for the right container
+//             secondaryContainerRight.id = 'secondaryContainerRight'; // Set the ID for the right container
+//             secondaryContainerRight.style.flex = '0 0 25%'; // Take up 25% of the width
+//             secondaryContainerRight.style.display = 'flex'; // Use flexbox for layout
+//             secondaryContainerRight.style.flexDirection = 'column'; // Arrange items in a column
+// 
+//             const secondaryContainerRightTop = document.createElement('div'); // Create a new div element for the top part of the right container
+//             secondaryContainerRightTop.id = 'secondaryContainerRightTop'; // Set the ID for the top part
+//             secondaryContainerRightTop.style.flex = '0 0 25%'; // Take up 25% of the height
+//             secondaryContainerRightTop.innerHTML = 'Coming Soon- Usernames'; // Placeholder text for the username field, and WAS PREVIOUSLY CALLED: URUsername but got changed to: "Coming Soon- Usernames" as of -3:36am on 2/1/25
+// 
+//             const secondaryContainerRightBottom = document.createElement('div'); // Create a new div element for the bottom part of the right container
+//             secondaryContainerRightBottom.id = 'secondaryContainerRightBottom'; // Set the ID for the bottom part
+//             secondaryContainerRightBottom.style.flex = '0 0 75%'; // Take up 75% of the height
+//             secondaryContainerRightBottom.innerHTML = 'Coming Soon- Broadcasting Channels'; // Placeholder text for the broadcasting channel field, and WAS PREVIOUSLY CALLED: BroadCastingChannel00X but got changed to: "Coming Soon- Broadcasting Channels" as of -3:37am on 2/1/25
+// 
+//             // Append secondary title if available
+//             if (videoData[secondaryTitleField]) { // Check if the secondary title field exists
+//                 const secondaryTitleElement = document.createElement('h3'); // Create an h3 element for the secondary title
+//                 secondaryTitleElement.textContent = videoData[secondaryTitleField]; // Set the text content of the secondary title
+//                 secondaryContainerLeftTop.appendChild(secondaryTitleElement); // Append the secondary title element to the left top container
+//             }
+// 
+//             // Append secondary description if available
+//             if (videoData[secondaryDescriptionField]) { // Check if the secondary description field exists
+//                 const secondaryDescriptionElement = document.createElement('p'); // Create a p element for the secondary description
+//                 secondaryDescriptionElement.textContent = videoData[secondaryDescriptionField]; // Set the text content of the secondary description
+//                 secondaryContainerLeftBottom.appendChild(secondaryDescriptionElement); // Append the secondary description element to the left bottom container
+//             }
+// 
+//             // Append secondary logo if available
+//             if (videoData[secondaryLogoField]) { // Check if the secondary logo field exists
+//                 primaryContainerRight.innerHTML = ''; // Clear any existing secondary logo content
+//                 const secondaryLogoElement = document.createElement('img'); // Create an img element for the secondary logo
+//                 secondaryLogoElement.src = `${BASE_PATH}${videoData[secondaryLogoField]}`; // Set the source of the secondary logo image
+//                 secondaryLogoElement.style.maxWidth = '150px'; // Adjust size as needed
+//                 secondaryLogoElement.style.maxHeight = '150px'; // Adjust size as needed
+//                 primaryContainerRight.appendChild(secondaryLogoElement); // Append the secondary logo element to the right container
+//             }
+// 
+//             secondaryContainerLeft.appendChild(secondaryContainerLeftTop); // Append the left top container to the left container
+//             secondaryContainerLeft.appendChild(secondaryContainerLeftBottom); // Append the left bottom container to the left container
+// 
+//             secondaryContainerRight.appendChild(secondaryContainerRightTop); // Append the right top container to the right container
+//             secondaryContainerRight.appendChild(secondaryContainerRightBottom); // Append the right bottom container to the right container
+// 
+//             secondaryContainerTop.appendChild(secondaryContainerLeft); // Append the left container to the top container
+//             secondaryContainerTop.appendChild(secondaryContainerRight); // Append the right container to the top container
+// 
+//             secondaryContainer.appendChild(secondaryContainerTop); // Append the top container to the secondary container
+//             secondaryContainer.appendChild(secondaryContainerBottom); // Append the bottom container to the secondary container
+// 
+//             container.appendChild(secondaryContainer); // Append the secondary container to the main container
+//         };
+// 
+// 
+//         // Function to play video by order
+//         const playVideoByOrder = (index) => {
+//             if (index < videoOrders.length) { // Check if the index is within the bounds of the video orders array
+//                 const order = videoOrders[index]; // Get the order at the current index
+//                 if (order >= 0 && order < sources.length) { // Check if the order is within the bounds of the sources array
+//                     const source = sources[order]; // Get the source at the specified order
+//                     if (source && source.webm) { // Check if the source and its webm property are valid
+//                         videoElement.innerHTML = `<source src="${source.webm}" type="video/webm">`; // Set the webm source for the video element
+//                         if (source.mp4) { // Check if the source has an mp4 property
+//                             videoElement.innerHTML += `<source src="${source.mp4}" type="video/mp4">`; // Append the mp4 source to the video element
+//                         }
+//                         videoElement.load(); // Load the video element
+// 
+//                         // Play the video and update secondary inputs after it starts
+//                         videoElement.play().then(() => {
+//                             container.innerHTML = ''; // Clear any existing secondary content
+//                             container.appendChild(primaryContainer); // Re-append the primary container
+//                             container.appendChild(videoElement); // Re-append the video element
+//                             appendSecondaryInputs(nextVideo, order); // Append secondary inputs for the playing video
+//                             window.isPlaying = true; // Mark as playing
+// 
+//                             videoElement.onended = () => {
+//                                 updateVideoStatus(nextVideo.id); // Update video status after the video ends
+//                                 addToRecentlyPlayed002(nextVideo, 'video'); // Add to recently played
+//                                 window.isPlaying = false; // Mark as not playing
+//                                 playVideoByOrder(index + 1); // Play the next video in the order
+// 
+//                                 // Move the image back to its original position (right by 30px)
+//     const bannerImage = document.querySelector('.innerDivBelowPlacard');
+//     bannerImage.style.left = '50%'; // Reset the left position to 50%
+// 
+//     // Change the min-height back to 650px
+//     const topLeftSection = document.querySelector('.containerForTopLeftSection');
+//     topLeftSection.style.minHeight = '650px'; // Change the min-height back to 650px <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 3 of 11  <<< 
+// 
+// 
+//                             };
+//                         }).catch(error => {
+//                             console.error('Error playing video:', error); // Log an error message if there's an error playing the video
+//                             if (source.mp4) { // Check if the source has an mp4 property
+//                                 videoElement.src = source.mp4; // Set the video element source to the mp4
+//                                 videoElement.play().then(() => {
+//                                     container.innerHTML = ''; // Clear any existing secondary content
+//                                     container.appendChild(primaryContainer); // Re-append the primary container
+//                                     container.appendChild(videoElement); // Re-append the video element
+//                                     appendSecondaryInputs(nextVideo, order); // Append secondary inputs for the playing video
+//                                     window.isPlaying = true; // Mark as playing
+// 
+//                                     videoElement.onended = () => {
+//                                         updateVideoStatus(nextVideo.id); // Update video status after the video ends
+//                                         addToRecentlyPlayed002(nextVideo, 'video'); // Add to recently played
+//                                         window.isPlaying = false; // Mark as not playing
+//                                         playVideoByOrder(index + 1); // Play the next video in the order
+//                                         
+//                                         // Move the image back to its original position (right by 30px)
+//     const bannerImage = document.querySelector('.innerDivBelowPlacard');
+//     bannerImage.style.left = '50%'; // Reset the left position to 50%
+// 
+//     // Change the min-height back to 650px
+//     const topLeftSection = document.querySelector('.containerForTopLeftSection');
+//     topLeftSection.style.minHeight = '650px'; // Change the min-height back to 650px <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 4 of 11  <<< 
+// 
+//                                     };
+//                                 }).catch(fallbackError => console.error('Error playing fallback video:', fallbackError)); // Log an error message if there's an error playing the fallback video
+//                             }
+//                         });
+//                     } else {
+//                         console.error('Invalid source for order:', order); // Log an error message if the source is invalid
+//                     }
+//                 } else {
+//                     console.error('Order out of bounds:', order); // Log an error message if the order is out of bounds
+//                 }
+//             } else {
+//                 window.isPlaying = false; // No more videos to play, mark as not playing
+//             }
+//         };
+// 
+//         // Start playing videos in specified order
+//         container.appendChild(videoElement); // Append the video element to the container
+//         playVideoByOrder(0); // Start playing the videos from the first order
+//     } else {
+//         // Check again after 10 seconds if no videos are in the queue
+//         setTimeout(playScheduledVideo, 10000); // Set a timeout to check again after 10 seconds
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 9
+// // ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 1
+// 
+// 
+// document.addEventListener('DOMContentLoaded', async function() {
+// 
+// // ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 2
+// 
+// 
+//     const submitVideoButton = document.getElementById('submitVideo'); // Get the submit video button element
+// 
+// // ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 3
+// 
+//     const previewContainer = document.getElementById('previewContainer') || createPreviewContainer(); // Get the preview container or create it if it doesn't exist
+// 
+// 
+// 
+// // ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 4
+// 
+//     window.scheduledCheckActive = true; // To control the scheduled check
+// 
+// 
+// 
+// 
+//     // ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 5
+// 
+//     // Get available cameras
+//     const devices = await navigator.mediaDevices.enumerateDevices(); // Enumerate available media devices
+//     cameras = devices.filter(device => device.kind === 'videoinput'); // Filter out the video input devices (cameras)
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 6
+// 
+// 
+// 
+// 
+//     document.getElementById('recordButton02').addEventListener('click', async function() {
+//         if (isRecording) { // Check if currently recording
+//             await stopRecording(); // Stop recording if already recording
+//             isRecording = false; // Set isRecording to false
+// 
+//             // Show checkboxes and previews for each recorded segment
+//             showVideoPreviews(); // Show video previews
+// 
+//             // Show form fields
+//             toggleFormFields(true); // Toggle form fields to be shown
+//         } else {
+//             await startRecording02(); // Start recording if not currently recording
+//         }
+//     });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+//     // ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 7
+// 
+// // Sanitize function for video inputs
+// function sanitizeVideoInput(input) {
+//     const div = document.createElement('div'); // Create a new HTML <div> element
+//     div.appendChild(document.createTextNode(input)); // Insert the user's input as plain text inside the <div>
+//     return div.innerHTML; // Return the sanitized version of the input
+// }
+// 
+// if (submitVideoButton) { // Check if submit video button exists
+//     submitVideoButton.addEventListener('click', async function(event) {
+//         event.preventDefault(); // Prevent default form submission
+// 
+//         const selectedVideoIndexes = Array.from(document.querySelectorAll('input[name="videoSelection"]:checked')).map(cb => cb.value); // Get the selected video indexes
+//         if (selectedVideoIndexes.length === 0) { // Check if no videos are selected
+//             showToast00001('Please select at least one video to submit.'); // Display toast notification if no videos are selected
+//             return; // Exit the function
+//         }
+// 
+//         const form = document.getElementById('videoForm'); // Get the video form element
+//         const formData = new FormData(form); // Create a FormData object with the form data
+// 
+//         // Handle the first selected video
+//         const firstVideoIndex = selectedVideoIndexes[0]; // Get the index of the first selected video
+//         const firstVideoBlob = new Blob(recordedChunks[firstVideoIndex], { type: 'video/webm' }); // Create a Blob object for the first selected video
+//         const firstVideoFile = new File([firstVideoBlob], 'recordedVideo1.webm', { type: 'video/webm' }); // Create a File object for the first selected video
+// 
+//         formData.append('videoFile', firstVideoFile); // Append the first selected video file to the FormData object
+// 
+//         // Handle the second selected video, if present
+//         if (selectedVideoIndexes.length > 1) { // Check if there is a second selected video
+//             const secondVideoIndex = selectedVideoIndexes[1]; // Get the index of the second selected video
+//             const secondVideoBlob = new Blob(recordedChunks[secondVideoIndex], { type: 'video/webm' }); // Create a Blob object for the second selected video
+//             const secondVideoFile = new File([secondVideoBlob], 'recordedVideo2.webm', { type: 'video/webm' }); // Create a File object for the second selected video
+// 
+//             formData.append('videoFile2', secondVideoFile); // Append the second selected video file to the FormData object
+//         }
+// 
+//         // Sanitize inputs
+//         const videoTitle = sanitizeVideoInput(document.getElementById('videoTitle').value); // Sanitize the video title
+//         const videoDescription = sanitizeVideoInput(document.getElementById('videoDescription').value); // Sanitize the video description
+//         const scheduledTime = document.getElementById('scheduleTime').value; // Scheduled time does not need sanitization here as it's a datetime-local input
+//         const logoFile = document.getElementById('logoFile').files[0]; // File inputs do not need sanitization
+// 
+//         formData.set('videoTitle', videoTitle); // Append the sanitized video title to the FormData object
+//         formData.set('videoDescription', videoDescription); // Append the sanitized video description to the FormData object
+//         formData.set('scheduledTime', scheduledTime); // Append the scheduled time to the FormData object
+//         formData.set('logoFile', logoFile); // Append the logo file to the FormData object
+// 
+//         // Append video order
+//         const videoOrders = Array.from(document.querySelectorAll('select[name="videoOrder"]')).map(select => select.value); // Get the video orders from the form
+//         formData.append('videoOrders', JSON.stringify(videoOrders)); // Append the video orders to the FormData object as a JSON string
+// 
+//         try {
+//             const response = await fetch('includes/videosubmit.php', { // Submit the form data to the server
+//                 method: 'POST', // Use the POST method
+//                 body: formData // Set the request body to the FormData object
+//             });
+//             const data = await response.json(); // Parse the response as JSON
+//             if (data.status === 'success') { // Check if the submission was successful
+//                 showToast00002('Video submitted successfully'); // Display toast notification for successful submission
+//                 clearFormFieldsAndPreview(); // Clear the form fields and preview
+//                 clearFormFieldsAndButtons(); // Clear the form fields and buttons
+//                 stopGif(); // Stop the GIF animation
+// 
+//                 // Add to calendar
+//                 const playTime = new Date(formData.get('scheduledTime')).getTime(); // Get the scheduled play time as a timestamp
+//                 addVideoToCalendar(data.video_id, formData.get('videoTitle'), formData.get('videoDescription'), formData.get('logoFile').name, playTime); // Add the video to the calendar
+// 
+//                 // Add to video schedule
+//                 videoSchedule.push({ // Add the video to the video schedule
+//                     id: data.video_id,
+//                     title: formData.get('videoTitle'),
+//                     description: formData.get('videoDescription'),
+//                     scheduledTime: playTime,
+//                     logoFile: formData.get('logoFile').name
+//                 });
+// 
+//                 // Add to 'coming up next' section
+//                 updateComingUpNext(); // Update the 'coming up next' section
+// 
+//                 // Add loading spinner for the logo if provided
+//                 if (formData.get('logoFile')) { // Check if a logo file was provided
+//                     const logoElementId = `logo-${data.video_id}`; // Create the ID for the logo element
+//                     const logoContainer = document.getElementById(logoElementId); // Get the logo container element
+//                     if (logoContainer) { // Check if the logo container element exists
+//                         logoContainer.innerHTML = '<div class="spinner"></div>'; // Add a loading spinner to the logo container
+//                         checkAndUpdateLogo(data.video_id, formData.get('logoFile').name); // Check and update the logo
+//                     }
+//                 }
+//             } else {
+//                 showToast00003('03Failed to submit video'); // Display toast notification if submission fails
+//             }
+//         } catch (error) {
+//             console.error('Error:', error); // Log any errors that occur during submission
+//             showToast00004('04Failed to submit video'); // Display toast notification if there's an error
+//         }
+//     });
+// }
+// 
+// 
+// 
+// 
+// 
+// // ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 8
+// 
+// 
+// 
+// 
+// 
+//     checkScheduledVideos(); // Call this function to start checking for scheduled videos
+//     // Retired: scheduled video playback now runs through the uHub UnionRadio player.
+//     if (false) setInterval(checkScheduledVideos, 30000);
+//     if (false) setInterval(playScheduledVideo, 10000);
+// 
+// 
+// 
+// // ********Triggered AFTER DOM Loaded A SECOND ASYNC ONE!?************** Part 9
+// 
+// 
+// }); //<<<<<<<<<<<<<<<This closes this DOM thing 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 10
+// 
+// 
+// 
+// function toggleFormFields(show) {
+//     const display = show ? 'block' : 'none'; // Set display style based on the 'show' parameter
+//     if (document.querySelector('label[for="logoFile"]')) { // Check if the label for logoFile exists
+//         document.querySelector('label[for="logoFile"]').style.display = display; // Toggle display style for the logoFile label
+//     }
+//     if (document.getElementById('logoFile')) { // Check if the logoFile input exists
+//         document.getElementById('logoFile').style.display = display; // Toggle display style for the logoFile input
+//     }
+//     if (document.querySelector('label[for="videoTitle"]')) { // Check if the label for videoTitle exists
+//         document.querySelector('label[for="videoTitle"]').style.display = display; // Toggle display style for the videoTitle label
+//     }
+//     if (document.getElementById('videoTitle')) { // Check if the videoTitle input exists
+//         document.getElementById('videoTitle').style.display = display; // Toggle display style for the videoTitle input
+//     }
+//     if (document.querySelector('label[for="videoDescription"]')) { // Check if the label for videoDescription exists
+//         document.querySelector('label[for="videoDescription"]').style.display = display; // Toggle display style for the videoDescription label
+//     }
+//     if (document.getElementById('videoDescription')) { // Check if the videoDescription input exists
+//         document.getElementById('videoDescription').style.display = display; // Toggle display style for the videoDescription input
+//     }
+//     if (document.querySelector('label[for="scheduleTime"]')) { // Check if the label for scheduleTime exists
+//         document.querySelector('label[for="scheduleTime"]').style.display = display; // Toggle display style for the scheduleTime label
+//     }
+//     if (document.getElementById('scheduleTime')) { // Check if the scheduleTime input exists
+//         document.getElementById('scheduleTime').style.display = display; // Toggle display style for the scheduleTime input
+//     }
+//     if (document.getElementById('submitVideo')) { // Check if the submitVideo button exists
+//         document.getElementById('submitVideo').style.display = display; // Toggle display style for the submitVideo button
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 11
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// function createPreviewContainer() {
+//     const previewContainer = document.createElement('div'); // Create a new div element for the preview container
+//     previewContainer.id = 'previewContainer'; // Set the ID for the preview container
+//     document.body.appendChild(previewContainer); // Append the preview container to the body
+//     return previewContainer; // Return the created preview container
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 12
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// function clearFormFieldsAndPreview() {
+//     document.getElementById('videoTitle').value = ''; // Clear the value of the videoTitle input
+//     document.getElementById('videoDescription').value = ''; // Clear the value of the videoDescription input
+//     document.getElementById('scheduleTime').value = ''; // Clear the value of the scheduleTime input
+//     document.getElementById('logoFile').value = ''; // Clear the value of the logoFile input
+//     const previewContainer = document.getElementById('previewContainer') || createPreviewContainer(); // Get or create the preview container
+//     previewContainer.innerHTML = ''; // Clear all previews in the preview container
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 13
+// 
+// 
+// 
+// 
+// 
+// 
+// function clearFormFieldsAndButtons() {
+//     document.querySelector('label[for="logoFile"]').style.display = 'none'; // Hide the label for logoFile
+//     document.getElementById('logoFile').style.display = 'none'; // Hide the logoFile input
+//     document.querySelector('label[for="videoTitle"]').style.display = 'none'; // Hide the label for videoTitle
+//     document.getElementById('videoTitle').style.display = 'none'; // Hide the videoTitle input
+//     document.querySelector('label[for="videoDescription"]').style.display = 'none'; // Hide the label for videoDescription
+//     document.getElementById('videoDescription').style.display = 'none'; // Hide the videoDescription input
+//     document.querySelector('label[for="scheduleTime"]').style.display = 'none'; // Hide the label for scheduleTime
+//     document.getElementById('scheduleTime').style.display = 'none'; // Hide the scheduleTime input
+//     document.getElementById('submitVideo').style.display = 'none'; // Hide the submitVideo button
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 14
+// 
+// 
+// 
+// 
+// 
+// 
+// async function startRecording02() {
+//     window.scheduledCheckActive = false; // Pause background tasks
+//     if (!stream) { // Check if stream is not already initialized
+//         stream = await navigator.mediaDevices.getUserMedia({
+//             video: { deviceId: cameras[cameraIndex].deviceId }, // Get video stream from the current camera
+//             audio: true // Include audio in the stream
+//         });
+//         cameraStreams.push({ stream, cameraIndex }); // Track streams with their indexes
+//     }
+// 
+//     const preview = document.getElementById('preview'); // Get the preview element
+//     preview.srcObject = stream; // Set the stream as the source for the preview element
+//     preview.muted = true; // Mute the preview
+//     preview.style.display = 'block'; // Show the preview element
+//     await preview.play(); // Play the preview
+// 
+//     mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm; codecs=vp8' }); // Create a MediaRecorder instance with the stream
+//     mediaRecorder.ondataavailable = function(event) {
+//         if (event.data.size > 0) {
+//             recordedChunks.push([event.data]); // Ensure each recording is wrapped in an array
+//         }
+//     };
+// 
+//     // Show control buttons
+//     document.getElementById('pauseButton').style.display = 'block'; // Show the pause button
+//     document.getElementById('switchCameraButton').style.display = 'block'; // Show the switch camera button
+// 
+//     // Start playing GIFs in random order
+//     gifInterval = setInterval(playNextGif, 5000); // Change GIF every 5 seconds
+//     mediaRecorder.start(); // Start the media recorder
+//     isRecording = true; // Set the recording flag to true
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 15
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// async function stopRecording() {
+//     mediaRecorder.stop(); // Stop the media recorder
+//     stream.getTracks().forEach(track => track.stop()); // Stop all tracks in the stream
+//     clearInterval(gifInterval); // Clear the GIF interval
+// 
+//     const preview = document.getElementById('preview'); // Get the preview element
+//     preview.srcObject = null; // Clear the source of the preview element
+//     preview.style.display = 'none'; // Hide the preview element
+// 
+//     await new Promise(resolve => setTimeout(resolve, 100)); // Ensure media stream is fully stopped
+// 
+//     // Reset the image back to the original
+//     document.getElementById('recordButton02').src = '/includesUserPictures/UnionRadioLogoVersion002ForUnionRadioWebsite.webp';
+// 
+//     // Hide control buttons
+//     document.getElementById('pauseButton').style.display = 'none'; // Hide the pause button
+//     document.getElementById('switchCameraButton').style.display = 'none'; // Hide the switch camera button
+// 
+//     window.scheduledCheckActive = true; // Resume background tasks
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 16
+// 
+// 
+// 
+// 
+// 
+// // Function to play next GIF in random order
+// function playNextGif() {
+//     const randomIndex = Math.floor(Math.random() * gifs002.length); // Get a random index for the GIFs array
+//     document.getElementById('recordButton02').src = gifs002[randomIndex]; // Change the source of the record button to the next GIF
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 17
+// 
+// 
+// 
+// 
+// 
+// 
+// // Function to stop GIF and revert to the original image
+// function stopGif() {
+//     clearInterval(gifInterval); // Clear the GIF interval
+//     document.getElementById('recordButton02').src = '/includesUserPictures/UnionRadioLogoVersion002ForUnionRadioWebsite.webp'; // Revert to the original image
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 18
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // Function to switch camera and restart recording
+// async function switchCamera() {
+//     if (isRecording) { // Check if currently recording
+//         cameraIndex = (cameraIndex + 1) % cameras.length; // Increment the camera index and wrap around if necessary
+//         mediaRecorder.stop(); // Stop the media recorder
+//         stream.getTracks().forEach(track => track.stop()); // Stop all tracks in the stream
+//         stream = null; // Clear the stream
+//         recordedChunks = []; // Clear previously recorded chunks
+//         await startRecording02(); // Restart recording with the new camera
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 19
+// 
+// 
+// 
+// 
+// 
+// document.getElementById('switchCameraButton').addEventListener('click', switchCamera); // Add click event listener to switch camera button
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 20
+// 
+// 
+// 
+// 
+// 
+// // Function to pause and unpause recording
+// function togglePause() {
+//     if (mediaRecorder.state === 'recording') { // Check if the media recorder is recording
+//         mediaRecorder.pause(); // Pause the media recorder
+//         document.getElementById('pauseButton').textContent = 'Unpause'; // Change button text to 'Unpause'
+//         document.getElementById('preview').pause(); // Pause the live feed preview
+//     } else if (mediaRecorder.state === 'paused') { // Check if the media recorder is paused
+//         mediaRecorder.resume(); // Resume the media recorder
+//         document.getElementById('pauseButton').textContent = 'Pause'; // Change button text to 'Pause'
+//         document.getElementById('preview').play(); // Resume the live feed preview
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 21
+// 
+// 
+// 
+// document.getElementById('pauseButton').addEventListener('click', togglePause); // Add click event listener to the pause button
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 22
+// 
+// 
+// 
+// 
+// 
+// // Function to show video previews with checkboxes, dropdowns, radio buttons, and a save button
+// function showVideoPreviews() {
+//     const previewContainer = document.getElementById('previewContainer') || createPreviewContainer(); // Get or create the preview container
+//     previewContainer.innerHTML = ''; // Clear previous previews
+//     recordedChunks.forEach((chunks, index) => { // Loop through each recorded chunk
+//         const videoElement = document.createElement('video'); // Create a video element
+//         videoElement.controls = true; // Enable video controls
+//         videoElement.style.width = '160px'; // Set max width
+//         videoElement.style.height = '80px'; // Set max height
+//         videoElement.style.zIndex = '90000'; // Set z-index to 90,000
+//         const blob = new Blob(chunks, { type: 'video/webm' }); // Create a Blob from the recorded chunks
+//         const url = URL.createObjectURL(blob); // Create a URL for the Blob
+//         videoElement.src = url; // Set the video source to the Blob URL
+// 
+// 
+// 
+// // Change the min-height to 950px
+// const topLeftSection = document.querySelector('.containerForTopLeftSection');
+// topLeftSection.style.minHeight = '950px !important'; // Change the min-height to 950px <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 5 of 11  <<< 
+// 
+//         const checkboxContainer = document.createElement('div'); // Create a div for the checkbox container
+//         checkboxContainer.classList.add('checkboxContainer'); // Add class for identification
+//         checkboxContainer.style.display = 'flex'; // Use flexbox for layout
+//         checkboxContainer.style.alignItems = 'center'; // Center items vertically
+// 
+//         const checkbox = document.createElement('input'); // Create a checkbox input element
+//         checkbox.type = 'checkbox'; // Set input type to checkbox
+//         checkbox.name = 'videoSelection'; // Set the checkbox name
+//         checkbox.value = index; // Set the checkbox value to the current index
+//         checkbox.onchange = function() { // Add onchange event handler
+//             const checkedBoxes = document.querySelectorAll('input[name="videoSelection"]:checked'); // Get all checked checkboxes
+//             // Create and insert related elements based on checkbox state
+//             if (this.checked) { // If the checkbox is checked
+//                 createRelatedElementsContainer(this, index); // Create related elements
+//             } else { // If the checkbox is unchecked
+//                 removeRelatedElementsContainer(this, index); // Remove related elements
+//             }
+// 
+//             // Ensure dropdowns appear dynamically based on checked checkboxes
+//             showOrderDropdowns(); // Call function to show dropdowns
+// 
+//             if (checkedBoxes.length > 2) { // If more than 2 checkboxes are checked
+//                 this.checked = false; // Uncheck the current checkbox
+//                 showToast00005('You can select up to 2 videos only.'); // Show toast message
+//             }
+//         };
+// 
+//         const label = document.createElement('label'); // Create a label element
+//         label.textContent = `Video Preview ${index + 1}`; // Set the label text
+// 
+//         const checkboxLabel = document.createElement('span'); // Create a span for the checkbox label
+//         checkboxLabel.textContent = 'Submit This Vid?'; // Set the checkbox label text
+// 
+//         checkboxContainer.appendChild(checkboxLabel); // Append the checkbox label to the container
+//         checkboxContainer.appendChild(checkbox); // Append the checkbox to the container
+//         previewContainer.appendChild(label); // Append the label to the preview container
+//         previewContainer.appendChild(checkboxContainer); // Append the checkbox container to the preview container
+//         previewContainer.appendChild(videoElement); // Append the video element to the preview container
+//     });
+// 
+//     // Hide the image and update the container min-height when showing video previews
+//     document.getElementById('BannerAtBottomOfPage').style.display = 'none';
+//     document.querySelector('.containerForTopLeftSection').style.minHeight = '950px'; // <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 6 of 11  <<< 
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 23
+// 
+// 
+// 
+// 
+// 
+// 
+// // Function to create related elements container based on checkbox state
+// function createRelatedElementsContainer(checkbox, index) {
+//     const parentContainer = checkbox.parentNode; // Get the parent container of the checkbox
+// 
+//     // Remove any existing related elements container
+//     removeRelatedElementsContainer(checkbox, index); // Call function to remove existing related elements container
+// 
+//     const relatedElementsContainer = document.createElement('div'); // Create a new div for the related elements container
+//     relatedElementsContainer.classList.add('relatedElementsContainer'); // Add class for identification
+// 
+//     // Create dropdown menu
+//     const dropdown = document.createElement('select'); // Create a dropdown select element
+//     dropdown.name = 'videoOrder'; // Set the name attribute for the dropdown
+//     dropdown.style.marginLeft = '10px'; // Add some spacing between checkbox and dropdown
+// 
+//     const dropdownLabel = document.createElement('span'); // Create a span for the dropdown label
+//     dropdownLabel.textContent = 'Order of Play:'; // Set the text content for the dropdown label
+//     
+//     const dropdownContainer = document.createElement('div'); // Create a div for the dropdown container
+//     dropdownContainer.classList.add('dropdownContainer'); // Add class for identification
+//     dropdownContainer.appendChild(dropdownLabel); // Append the dropdown label to the container
+//     dropdownContainer.appendChild(dropdown); // Append the dropdown to the container
+// 
+//     relatedElementsContainer.appendChild(dropdownContainer); // Append the dropdown container to the related elements container
+// 
+//     const wrapperDiv = document.createElement('div'); // Create a wrapper div
+//     wrapperDiv.style.marginTop = index === 1 ? '-150px' : '-300px'; // Apply margin based on index (this is talking about: the left number is (video preview 2) for where 'secondary title/description/logo' options (for users to fill in) SHOWS UP, IN COMPARISON TO (the 'right' number, being, video preview 1's:) 'secondary title/description/logo'. so the right number is higher, to make first video preview's numbers be higher on the webpage. while second is second higher, to make it appear second higher on the page. its negative, to help force it to move upward i guess. idk but it works -8:25pm on 2/4/25 )
+// 
+//     const radioButtonContainer = document.createElement('div'); // Create a div for the radio buttons container
+//     radioButtonContainer.style.display = 'flex'; // Use flexbox for layout
+//     radioButtonContainer.style.flexDirection = 'column'; // Stack items vertically
+//     radioButtonContainer.style.alignItems = 'flex-end'; // Align items to the end (right)
+//     
+//     const addSecondaryTitleRadio = document.createElement('input'); // Create a radio button for adding a secondary title
+//     addSecondaryTitleRadio.type = 'radio'; // Set input type to radio
+//     addSecondaryTitleRadio.name = `secondaryOptions${index}`; // Set the name attribute for the radio button
+//     addSecondaryTitleRadio.value = 'addSecondaryTitle'; // Set the value attribute for the radio button
+// 
+//     const addSecondaryTitleLabel = document.createElement('label'); // Create a label for the secondary title radio button
+//     addSecondaryTitleLabel.textContent = "Add 'Secondary' Title?"; // Set the text content for the label
+//     addSecondaryTitleLabel.style.marginRight = '10px'; // Add some spacing to the right of the label
+//     addSecondaryTitleLabel.style.textAlign = 'right'; // Right-align the label
+//     addSecondaryTitleLabel.appendChild(addSecondaryTitleRadio); // Append the radio button to the label
+// 
+//     const addSecondaryDescriptionRadio = document.createElement('input'); // Create a radio button for adding a secondary description
+//     addSecondaryDescriptionRadio.type = 'radio'; // Set input type to radio
+//     addSecondaryDescriptionRadio.name = `secondaryOptions${index}`; // Set the name attribute for the radio button
+//     addSecondaryDescriptionRadio.value = 'addSecondaryDescription'; // Set the value attribute for the radio button
+// 
+//     const addSecondaryDescriptionLabel = document.createElement('label'); // Create a label for the secondary description radio button
+//     addSecondaryDescriptionLabel.textContent = "Add 'Secondary' Description?"; // Set the text content for the label
+//     addSecondaryDescriptionLabel.style.marginRight = '10px'; // Add some spacing to the right of the label
+//     addSecondaryDescriptionLabel.style.textAlign = 'right'; // Right-align the label
+//     addSecondaryDescriptionLabel.appendChild(addSecondaryDescriptionRadio); // Append the radio button to the label
+// 
+//     const addSecondaryLogoRadio = document.createElement('input'); // Create a radio button for adding a secondary logo
+//     addSecondaryLogoRadio.type = 'radio'; // Set input type to radio
+//     addSecondaryLogoRadio.name = `secondaryOptions${index}`; // Set the name attribute for the radio button
+//     addSecondaryLogoRadio.value = 'addSecondaryLogo'; // Set the value attribute for the radio button
+// 
+//     const addSecondaryLogoLabel = document.createElement('label'); // Create a label for the secondary logo radio button
+//     addSecondaryLogoLabel.textContent = "Add 'Secondary' Logo?"; // Set the text content for the label
+//     addSecondaryLogoLabel.style.marginRight = '10px'; // Add some spacing to the right of the label
+//     addSecondaryLogoLabel.style.textAlign = 'right'; // Right-align the label
+//     addSecondaryLogoLabel.appendChild(addSecondaryLogoRadio); // Append the radio button to the label
+// 
+//     // Add save button
+//     const saveButton = document.createElement('button'); // Create a button element for saving
+//     saveButton.textContent = 'Save? (Coming Soon)'; // Set the text content for the save button
+//     saveButton.id = `SaveCheckBox${index + 1}`; // Set the ID attribute for the save button
+//     saveButton.disabled = true; // Initially disable the save button
+// 
+//     // Append radio buttons and save button to the radio button container
+//     radioButtonContainer.appendChild(addSecondaryTitleLabel); // Append the secondary title label
+//     radioButtonContainer.appendChild(addSecondaryDescriptionLabel); // Append the secondary description label
+//     radioButtonContainer.appendChild(addSecondaryLogoLabel); // Append the secondary logo label
+//     radioButtonContainer.appendChild(saveButton); // Append the save button
+// 
+//     wrapperDiv.appendChild(radioButtonContainer); // Append the radioButtonContainer to the wrapper div
+//     relatedElementsContainer.appendChild(wrapperDiv); // Append the wrapper div to the related elements container
+//     parentContainer.appendChild(relatedElementsContainer); // Append the related elements container to the parent container
+// 
+//     // Event listeners for radio buttons
+//     addSecondaryTitleRadio.addEventListener('change', () => showSecondaryInput('title', addSecondaryTitleLabel)); // Add change event listener for secondary title radio button
+//     addSecondaryDescriptionRadio.addEventListener('change', () => showSecondaryInput('description', addSecondaryDescriptionLabel)); // Add change event listener for secondary description radio button
+//     addSecondaryLogoRadio.addEventListener('change', () => showSecondaryInput('logo', addSecondaryLogoLabel)); // Add change event listener for secondary logo radio button
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 24
+// 
+// 
+// 
+// 
+// 
+// 
+// // Function to remove related elements container based on checkbox state
+// function removeRelatedElementsContainer(checkbox, index) {
+//     const parentContainer = checkbox.parentNode; // Get the parent container of the checkbox
+//     const relatedElementsContainer = parentContainer.querySelector('.relatedElementsContainer'); // Get the related elements container within the parent container
+//     
+//     if (relatedElementsContainer) { // Check if the related elements container exists
+//         relatedElementsContainer.remove(); // Remove the related elements container
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 25
+// 
+// 
+// 
+// 
+// // Function to show order dropdowns based on checked checkboxes
+// function showOrderDropdowns() {
+//     const checkboxes = document.querySelectorAll('input[name="videoSelection"]:checked'); // Get all checked video selection checkboxes
+//     checkboxes.forEach((checkbox, orderIndex) => { // Loop through each checked checkbox
+//         const dropdown = checkbox.parentNode.querySelector('select[name="videoOrder"]'); // Get the dropdown menu related to the checkbox
+//         if (dropdown) {
+//             dropdown.innerHTML = ''; // Clear existing options
+//             for (let j = 1; j <= checkboxes.length; j++) { // Create options based on the number of checked checkboxes
+//                 const option = document.createElement('option'); // Create an option element
+//                 option.value = j; // Set the value of the option
+//                 option.text = `${j}`; // Set the text of the option
+//                 dropdown.appendChild(option); // Append the option to the dropdown
+//             }
+//             dropdown.value = orderIndex + 1; // Set default order based on selection order
+//         }
+//     });
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 26
+// 
+// 
+// 
+// 
+// 
+// 
+// function showSecondaryInput(type, element) {
+//     const container = element.parentNode; // Get the parent container of the element
+// 
+//     // Check if the secondary input already exists
+//     const existingInput = container.querySelector(`.secondaryInput-${type}`); // Query for existing secondary input of the same type
+//     if (existingInput) {
+//         existingInput.remove(); // Remove the existing secondary input if it exists
+//     } else {
+//         const secondaryInput = document.createElement('div'); // Create a new div for the secondary input
+//         secondaryInput.classList.add(`secondaryInput-${type}`); // Add a class based on the type
+//         secondaryInput.style.display = 'flex'; // Use flexbox for layout
+//         secondaryInput.style.alignItems = 'center'; // Center items vertically
+//         secondaryInput.style.marginLeft = '10px'; // Add some spacing
+// 
+//         if (type === 'title') {
+//             const inputBox = document.createElement('input'); // Create an input box for the secondary title
+//             inputBox.type = 'text'; // Set input type to text
+//             inputBox.placeholder = 'Coming Soon- Video, like: Enter Secondary Title'; // Set placeholder text
+//             secondaryInput.appendChild(inputBox); // Append the input box to the secondary input container
+//         } else if (type === 'description') {
+//             const descriptionBox = document.createElement('textarea'); // Create a textarea for the secondary description
+//             descriptionBox.placeholder = 'Coming Soon- Video, like: Enter Secondary Description'; // Set placeholder text
+//             descriptionBox.maxLength = 1000; // Set maximum length
+//             secondaryInput.appendChild(descriptionBox); // Append the textarea to the secondary input container
+//         } else if (type === 'logo') {
+//             const fileInput = document.createElement('input'); // Create a file input for the secondary logo
+//             fileInput.type = 'file'; // Set input type to file
+//             const cancelButton = document.createElement('button'); // Create a cancel button
+//             cancelButton.textContent = 'Cancel'; // Set the text content of the cancel button
+//             secondaryInput.appendChild(fileInput); // Append the file input to the secondary input container
+//             secondaryInput.appendChild(cancelButton); // Append the cancel button to the secondary input container
+// 
+//             cancelButton.addEventListener('click', () => {
+//                 fileInput.value = ''; // Clear the file input when cancel button is clicked
+//             });
+//         }
+//         element.parentNode.insertBefore(secondaryInput, element.nextSibling); // Insert the secondary input after the element
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 27 ***Updated with sanitation features (video submit form) from sql injections i believe -6:41pm on 2/5/25
+// 
+// 
+// // Sanitize function for video inputs
+// function sanitizeVideoInput(input) {
+//     const div = document.createElement('div'); // Create a new HTML <div> element
+//     div.appendChild(document.createTextNode(input)); // Insert the user's input as plain text inside the <div>
+//     return div.innerHTML; // Return the sanitized version of the input
+// }
+// 
+// // Add an event listener to the submit button for the video form
+// document.getElementById('submitVideo').addEventListener('click', function(event) {
+//     event.preventDefault(); // Prevent default form submission
+// 
+//     document.querySelector('.containerForTopLeftSection').style.minHeight = '650px'; //Note < This part <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 7 of 11  <<< and this part modifies the height of the header, there's atleast two places. each of the places, i will try to mark down as location:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 8 of 11 <<<<<<
+//     document.getElementById('BannerAtBottomOfPage').style.display = 'block';
+// 
+//     // Populate hidden fields with secondary inputs before submitting the form
+//     const container = document.getElementById('previewContainer'); // Get the preview container
+//     const checkboxOne = container.querySelector('input[name="videoSelection"][value="0"]'); // Get the first checkbox
+//     const checkboxTwo = container.querySelector('input[name="videoSelection"][value="1"]'); // Get the second checkbox
+// 
+//     if (checkboxOne && checkboxOne.checked) { // Check if the first checkbox is checked
+//         const secondaryTitleInput = checkboxOne.parentNode.querySelector('input[type="text"]'); // Get the secondary title input
+//         const secondaryDescriptionInput = checkboxOne.parentNode.querySelector('textarea'); // Get the secondary description input
+//         const secondaryLogoInput = checkboxOne.parentNode.querySelector('input[type="file"]'); // Get the secondary logo input
+// 
+//         document.getElementById('secondaryTitle1').value = secondaryTitleInput ? sanitizeVideoInput(secondaryTitleInput.value) : ''; // Set and sanitize the value of the secondary title
+//         document.getElementById('secondaryDescription1').value = secondaryDescriptionInput ? sanitizeVideoInput(secondaryDescriptionInput.value) : ''; // Set and sanitize the value of the secondary description
+//         if (secondaryLogoInput && secondaryLogoInput.files[0]) { // Check if the secondary logo input has a file
+//             document.getElementById('secondaryLogo1').files = secondaryLogoInput.files; // Set the files of the secondary logo
+//         }
+//     }
+// 
+//     if (checkboxTwo && checkboxTwo.checked) { // Check if the second checkbox is checked
+//         const secondaryTitleInput = checkboxTwo.parentNode.querySelector('input[type="text"]'); // Get the secondary title input
+//         const secondaryDescriptionInput = checkboxTwo.parentNode.querySelector('textarea'); // Get the secondary description input
+//         const secondaryLogoInput = checkboxTwo.parentNode.querySelector('input[type="file"]'); // Get the secondary logo input
+// 
+//         document.getElementById('secondaryTitle2').value = secondaryTitleInput ? sanitizeVideoInput(secondaryTitleInput.value) : ''; // Set and sanitize the value of the secondary title
+//         document.getElementById('secondaryDescription2').value = secondaryDescriptionInput ? sanitizeVideoInput(secondaryDescriptionInput.value) : ''; // Set and sanitize the value of the secondary description
+//         if (secondaryLogoInput && secondaryLogoInput.files[0]) { // Check if the secondary logo input has a file
+//             document.getElementById('secondaryLogo2').files = secondaryLogoInput.files; // Set the files of the secondary logo
+//         }
+//     }
+// 
+//     // Sanitize video form inputs
+//     const videoTitle = sanitizeVideoInput(document.getElementById('videoTitle').value);
+//     const videoDescription = sanitizeVideoInput(document.getElementById('videoDescription').value);
+//     const scheduleTime = document.getElementById('scheduleTime').value;
+// 
+//     // Submit the form
+//     const form = document.getElementById('videoForm'); // Get the form element
+//     const formData = new FormData(form); // Create a FormData object with the form data
+// 
+//     // Append sanitized inputs to the form data
+//     formData.set('videoTitle', videoTitle);
+//     formData.set('videoDescription', videoDescription);
+//     formData.set('scheduleTime', scheduleTime);
+// 
+//     fetch('includes/videosubmit.php', { // Submit the form data to the server
+//         method: 'POST', // Use the POST method
+//         body: formData // Set the request body to the FormData object
+//     })
+//     .then(response => response.json()) // Parse the response as JSON
+//     .then(data => {
+//         if (data.status === 'success') { // Check if the submission was successful
+//             showToast00006('Video submitted successfully'); // Display toast notification for successful submission
+//             clearFormFieldsAndPreview(); // Clear the form fields and preview
+//             clearFormFieldsAndButtons(); // Clear the form fields and buttons
+//             stopGif(); // Stop the GIF animation
+//         } else {
+//             showToast('05Failed to submit video'); // Display toast notification if submission fails
+//         }
+//     })
+//     .catch(error => {
+//         console.error('Error:', error); // Log any errors that occur during submission
+//         showToast('06Failed to submit video'); // Display toast notification if there's an error
+//     });
+// });
+// 
+// function showToast(message) {
+//     const toast = document.createElement('div'); // Create a new div element for the toast
+//     toast.className = 'toast'; // Add the toast class for styling
+//     toast.textContent = message; // Set the text content of the toast
+//     document.body.appendChild(toast); // Append the toast to the body of the document
+// 
+//     // Remove the toast after 3 seconds
+//     setTimeout(() => {
+//         toast.remove();
+//     }, 3000);
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 28
+// 
+// 
+// 
+// 
+// 
+// 
+// function updateVideoStatus(videoId) {
+//     // Placeholder implementation for updating video status
+//     console.log(`Updating video status for video ID: ${videoId}`); // Log the video ID for which the status is being updated
+//     
+//     // Make an AJAX call to update the video_played field in the database
+//     fetch('includes/updateVideoStatus.php', { // Send a POST request to updateVideoStatus.php
+//         method: 'POST', // Use the POST method
+//         headers: {
+//             'Content-Type': 'application/json' // Set the content type to JSON
+//         },
+//         body: JSON.stringify({ id: videoId }) // Send the video ID as a JSON string in the request body
+//     }).then(response => response.json()) // Parse the response as JSON
+//     .then(data => {
+//         console.log('Video status updated:', data); // Log the response data
+//     }).catch(error => {
+//         console.error('Error updating video status:', error); // Log any errors that occur during the request
+//     });
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 29
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // Event listener to show logo image preview when a file is selected
+// document.getElementById('logoFile').addEventListener('change', function(event) {
+//     const file = event.target.files[0]; // Get the selected file
+//     if (file) {
+//         const reader = new FileReader(); // Create a FileReader to read the file
+//         reader.onload = function(e) { // When the file is read
+//             const logoPreview = document.getElementById('logoPreview'); // Get the logo preview element
+//             if (!logoPreview) { // If the logo preview element doesn't exist
+//                 const img = document.createElement('img'); // Create a new img element
+//                 img.id = 'logoPreview'; // Set the ID for the img element
+//                 img.src = e.target.result; // Set the src to the file data
+//                 img.style.maxWidth = '150px'; // Set max width
+//                 img.style.maxHeight = '150px'; // Set max height
+//                 document.querySelector('label[for="logoFile"]').appendChild(img); // Append the img to the label
+//             } else {
+//                 logoPreview.src = e.target.result; // If the logo preview element exists, update the src
+//             }
+//         };
+//         reader.readAsDataURL(file); // Read the file as a data URL
+//     }
+// });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 30
+// 
+// 
+// 
+// 
+// 
+// // Function to clear and hide the logo image preview
+// function clearLogoPreview() {
+//     const logoPreview = document.getElementById('logoPreview'); // Get the logo preview element
+//     if (logoPreview) { // If the logo preview element exists
+//         logoPreview.remove(); // Remove the logo preview element
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 31
+// 
+// 
+// 
+// 
+// 
+// 
+// // Ensure logo preview clears when video is submitted
+// document.getElementById('submitVideo').addEventListener('click', clearLogoPreview); // Add click event listener to the submit video button to clear the logo preview
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********Video**************Part 32
+// 
+// 
+// 
+// 
+// 
+// // Add the additional functions for calendar and recently played sections
+// 
+// function addVideoToCalendar(videoId, videoTitle, videoDescription, videoLogo, playTime) {
+//     const scheduleContainer = document.getElementById('scheduleContainer'); // Get the schedule container element
+//     const eventDate = new Date(playTime).toDateString(); // Convert the play time to a date string
+//     let dateSlot = Array.from(scheduleContainer.children).find(child => child.dataset.date === eventDate); // Find the date slot for the event date
+//     if (!dateSlot) { // If the date slot doesn't exist
+//         dateSlot = document.createElement('div'); // Create a new div for the date slot
+//         dateSlot.dataset.date = eventDate; // Set the data-date attribute to the event date
+//         dateSlot.classList.add(playTime <= Date.now() ? "past-day" : "future-day"); // Add the appropriate class based on whether the play time is in the past or future
+//         dateSlot.textContent = eventDate; // Set the text content to the event date
+//         scheduleContainer.appendChild(dateSlot); // Append the date slot to the schedule container
+//     }
+// 
+//     const newEvent = document.createElement('div'); // Create a new div for the event
+//     newEvent.style.color = "white"; // Set the text color to white
+//     newEvent.innerHTML = `
+//         <div>${new Date(playTime).toLocaleTimeString()} 
+//         <span style="font-weight:bold; background: linear-gradient(10deg, #f7ec9c, #ff8651);-webkit-background-clip: text; color: transparent;">${videoTitle ? `${videoTitle}` : ""}</span>
+//         ${videoDescription ? `${videoDescription}` : ""}
+//         ${videoLogo ? `<p id="logo-${videoId}"><img loading="lazy" decoding="async" src="../uploads/${videoLogo}" alt="Loading..." style="max-width: 100px; max-height: 100px; object-fit: contain; vertical-align: middle;"></p>` : ""}
+//     </div>
+//     `; // Set the inner HTML for the event, including the play time, title, description, and logo if available
+//     dateSlot.appendChild(newEvent); // Append the new event to the date slot
+//     
+//     // Add loading spinner if the logo file exists
+//     if (videoLogo) { // If a logo file is provided
+//         const logoContainer = document.getElementById(`logo-${videoId}`); // Get the logo container element
+//         if (logoContainer) { // If the logo container element exists
+//             logoContainer.innerHTML = '<div class="spinner"></div>'; // Add a loading spinner to the logo container
+//             checkAndUpdateLogo(videoId, videoLogo); // Call the function to check and update the logo
+//         }
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********VideoBACKUP**************Part 0
+// 
+// 
+// 
+// 
+// 
+// 
+// // *************************************** ALL THE CONTENT BELOW HERE IS FOR THE "just in case a video does NOT play at its scheduled time? this code will look for all audios(video_played) column in mysql, find what didnt play, and play it.  ***Update:> This is now part of " Quest ZZZZZZ Part 6Zs" =D! -9:15pm on 12/20/24
+// 
+// let videoSchedule002 = []; // Initialize empty videoSchedule002 array
+// let isPlaying = false; // Flag to check if a video is currently playing
+// let isRecordingVideo = false; // Flag to check if a user is recording a video
+// let isRecordingAudio = false; // Flag to check if a user is recording an audio
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********VideoBACKUP**************Part 1
+// 
+// 
+// 
+// 
+// 
+// 
+// async function fetchUpcomingVideos() {
+//     try {
+//         const response = await fetch('includes/getUpcomingVideos.php'); // Fetch upcoming videos from the server
+//         if (!response.ok) { // Check if the network response is not ok
+//             console.error('Network response was not ok:', response.statusText); // Log an error message
+//             return []; // Return an empty array
+//         }
+//         const data = await response.json(); // Parse the response as JSON
+//         console.log('Fetched videos from server:', data); // Log the fetched data
+//         return data; // Return the fetched data
+//     } catch (error) {
+//         console.error('Error fetching upcoming videos:', error); // Log any errors that occur during fetching
+//         return []; // Return an empty array in case of error
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********VideoBACKUP**************Part 2
+// 
+// 
+// 
+// 
+// 
+// 
+// function initializeVideoSchedule() {
+//     console.log('Initializing videoSchedule002...'); // Log the initialization process
+//     fetchUpcomingVideos().then(fetchedVideos => { // Fetch upcoming videos and handle the response
+//         console.log('Fetched videos:', fetchedVideos); // Log the fetched videos
+//         videoSchedule002 = fetchedVideos; // Direct assignment of fetched videos to videoSchedule002
+//         console.log('Initialized videoSchedule002:', videoSchedule002); // Log the initialized video schedule
+//     }).catch(error => {
+//         console.error('Error initializing videoSchedule002:', error); // Log any errors that occur during initialization
+//     });
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********VideoBACKUP**************Part 3
+// 
+// 
+// 
+// 
+// 
+// 
+// function updateComingUpNext() {
+//     console.log('Updating Coming Up Next section...'); // Log the update process
+//     const now = new Date().getTime(); // Get the current time in milliseconds
+//     const upcomingEntries = videoSchedule002
+//         .sort((a, b) => new Date(a.scheduledTime).getTime() - new Date(b.scheduledTime).getTime()) // Sort the video schedule by scheduled time
+//         .slice(0, 3); // Limit the upcoming entries to the top 3
+// 
+//     const comingUpNextContainer = document.getElementById('comingUpNextEntries'); // Get the container for upcoming entries
+//     const comingUpNextHeader = document.getElementById('comingUpNextHeader'); // Get the header for upcoming entries
+//     comingUpNextContainer.innerHTML = ''; // Clear previous content
+// 
+//     if (upcomingEntries.length === 0) { // Check if there are no upcoming entries
+//         console.log('No upcoming entries found.'); // Log the absence of upcoming entries
+//         comingUpNextHeader.style.display = 'none'; // Hide the header if no upcoming tracks
+//     } else {
+//         console.log('Upcoming entries found:', upcomingEntries); // Log the upcoming entries
+//         comingUpNextHeader.style.display = 'block'; // Show the header if there are upcoming tracks
+//         upcomingEntries.forEach(entry => { // Loop through each upcoming entry
+//             const entryElement = document.createElement('div'); // Create a new div for each entry
+//             entryElement.innerHTML = `
+//                 <p>${new Date(entry.scheduledTime).toLocaleString()} - ${entry.title || ''}</p>
+//                 ${entry.description ? `<p>${entry.description}</p>` : ""}
+//             `; // Set the inner HTML of the entry element
+//             comingUpNextContainer.appendChild(entryElement); // Append the entry element to the coming up next container
+//         });
+//     }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********VideoBACKUP**************Part 4
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// function updateVideoPlayed(videoId) {
+//     const xhr = new XMLHttpRequest(); // Create a new XMLHttpRequest object
+//     xhr.open("POST", "includes/updateVideoPlayed.php", true); // Open a POST request to updateVideoPlayed.php
+//     xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded"); // Set the request header to handle URL-encoded form data
+//     xhr.onreadystatechange = function () { // Define a function to handle the state change of the request
+//         if (xhr.readyState === 4 && xhr.status === 200) { // Check if the request is complete and successful
+//             console.log("Video played count updated successfully."); // Log success message
+//             console.log(xhr.responseText); // Log the response from the server
+//         } else if (xhr.readyState === 4) { // Check if the request is complete but not successful
+//             console.error("Error updating video played count."); // Log error message
+//             console.error(xhr.responseText); // Log the response from the server
+//         }
+//     };
+//     xhr.send("videoId=" + videoId); // Send the request with the video ID as a parameter
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********VideoBACKUP**************Part 5 (I believe this is the one that shows up to play. its either this one or: "// ********Video**************Part 8")
+// 
+// 
+// 
+// 
+// 
+// function playScheduledVideos() {
+//     const videoPlayerContainer = document.getElementById('headerRightContainer002'); // Get the video player container element
+//     if (!isPlaying && videoSchedule002.length > 0 && !isRecordingVideo && !isRecordingAudio && !videoPlayerContainer.querySelector('video')) {
+//         // Check if no video is currently playing, there are scheduled videos, not recording video or audio, and no video element in the container
+//         const nextVideo = videoSchedule002[0]; // Take the first video to play from the schedule
+//         console.log('Playing video:', nextVideo); // Log the video that will be played
+//         isPlaying = true; // Set the isPlaying flag to true
+// 
+//         videoPlayerContainer.innerHTML = ''; // Clear existing content in the video player container
+// 
+//         // Create primaryContainer
+//         const primaryContainer = document.createElement('div'); // Create a new div element for the primary container
+//         primaryContainer.id = 'primaryContainer'; // Set the ID for the primary container
+//         primaryContainer.style.display = 'flex'; // Use flexbox for layout
+//         primaryContainer.style.flexDirection = 'row'; // Arrange items in a row
+//         primaryContainer.style.maxWidth = '600px'; // Set the maximum width of the primary container
+//         primaryContainer.style.margin = '0 auto'; // Center the primary container
+//         primaryContainer.style.justifyContent = 'space-between'; // Ensure even spacing between items
+//         primaryContainer.style.transform = 'scale(0.99) translate(-5px, -175px)'; // *********************** SPECIAL NOTE:> ZZZ001:> PART 3 of 4:>>>>>>>>>>>>>>>>>>>>>>>>>>>> CHANGE THIS (the two numbers in paranathases are X axis and Y axis) TO CHANGE WHERE THE PRIMARY CONTAINER & SECONDARY CONTAINER (and its size) SHOULD BE LOCATED (the ones that appear ABOVE and BELOW the SCHEDULED LIVE/PLAYING VIDEO! -12:13am on 2/25/25)
+//         primaryContainer.style.transformOrigin = 'top left'; // Ensure scaling happens from the top-left corner
+// 
+// 
+//         // Create and style primaryContainerLeft
+//         const primaryContainerLeft = document.createElement('div'); // Create a new div element for the left container
+//         primaryContainerLeft.id = 'primaryContainerLeft'; // Set the ID for the left container
+//         primaryContainerLeft.style.display = 'flex'; // Use flexbox for layout
+//         primaryContainerLeft.style.justifyContent = 'flex-start'; // Align items to the left
+//         primaryContainerLeft.style.alignItems = 'flex-start'; // Align items to the top
+//         primaryContainerLeft.style.flex = '0 0 150px'; // Fixed width for the left container
+// 
+//         // Display main title, description, and logo above the video
+//         if (nextVideo.video_logo_url) { // Check if the video has a logo URL
+//             const logoElement = document.createElement('img'); // Create an img element for the logo
+//             logoElement.src = `uploads/${nextVideo.video_logo_url}`; // Set the source of the logo image
+//             logoElement.style.maxWidth = '150px'; // Adjust size as needed
+//             logoElement.style.maxHeight = '150px'; // Adjust size as needed
+//             primaryContainerLeft.appendChild(logoElement); // Append the logo element to the left container
+//         }
+// 
+// 
+//         // Create and style primaryContainerCenter
+//         const primaryContainerCenter = document.createElement('div'); // Create a new div element for the center container
+//         primaryContainerCenter.id = 'primaryContainerCenter'; // Set the ID for the center container
+//         primaryContainerCenter.style.display = 'flex'; // Use flexbox for layout
+//         primaryContainerCenter.style.flexDirection = 'column'; // Arrange items in a column
+//         primaryContainerCenter.style.alignItems = 'center'; // Center items horizontally
+//         primaryContainerCenter.style.flex = '1'; // Take up the remaining space
+//         primaryContainerCenter.style.maxWidth = '300px'; // Set the maximum width for the center container
+// 
+//         // Container for title and vote buttons
+//         const titleVoteContainer = document.createElement('div'); // Create a new div for the title and vote buttons container
+//         titleVoteContainer.style.display = 'flex'; // Use flexbox for layout
+//         titleVoteContainer.style.flexDirection = 'row'; // Arrange items in a row
+//         titleVoteContainer.style.alignItems = 'center'; // Center items vertically
+// 
+//         const titleContainer = document.createElement('div'); // Create a new div for the title container
+//         titleContainer.style.textAlign = 'center'; // Center the title within its container
+//         titleContainer.style.flex = '1'; // Allow the title to take up the remaining space
+// 
+//         if (nextVideo.video_title) { // Check if the video has a title
+//             const titleElement = document.createElement('h2'); // Create an h2 element for the title
+//             titleElement.textContent = nextVideo.video_title; // Set the text content of the title
+//             titleContainer.appendChild(titleElement); // Append the title element to the title container
+//         }
+//         titleVoteContainer.appendChild(titleContainer); // Append the title container to the title and vote buttons container
+// 
+//         // Function to add upvote and downvote buttons
+//         function addUpvoteDownvoteButtons(titleVoteContainer, videoId) {
+//             console.log('Adding upvote and downvote buttons for video ID:', videoId); // Log the video ID for which the buttons are being added
+// 
+//             const upvoteButton = document.createElement('button'); // Create a button element for upvote
+//             upvoteButton.innerHTML = '⬆️'; // Set the upvote arrow symbol
+//             upvoteButton.onclick = function () { // Add an onclick event handler
+//                 updateVote(videoId, 'upvote'); // Call the updateVote function with 'upvote'
+//             };
+// 
+//             const downvoteButton = document.createElement('button'); // Create a button element for downvote
+//             downvoteButton.innerHTML = '⬇️'; // Set the downvote arrow symbol
+//             downvoteButton.onclick = function () { // Add an onclick event handler
+//                 updateVote(videoId, 'downvote'); // Call the updateVote function with 'downvote'
+//             };
+// 
+//             const voteContainer = document.createElement('div'); // Create a div element for the vote container
+//             voteContainer.style.display = 'flex'; // Use flexbox for layout
+//             voteContainer.style.flexDirection = 'column'; // Stack buttons vertically
+//             voteContainer.style.marginRight = '10px'; // Add margin to the right of the buttons
+//             voteContainer.appendChild(upvoteButton); // Append the upvote button to the vote container
+//             voteContainer.appendChild(downvoteButton); // Append the downvote button to the vote container
+// 
+//             // Adding the voteContainer to the left of the title
+//             titleVoteContainer.insertBefore(voteContainer, titleContainer); // Insert the vote container before the title container
+//         }
+// 
+//         // Add upvote and downvote buttons
+//         addUpvoteDownvoteButtons(titleVoteContainer, nextVideo.id); // Call the function to add upvote and downvote buttons
+//         primaryContainerCenter.appendChild(titleVoteContainer); // Append the title and vote buttons container to the center container
+// 
+//         if (nextVideo.video_description) { // Check if the video has a description
+//             const descriptionElement = document.createElement('p'); // Create a p element for the description
+//             descriptionElement.textContent = nextVideo.video_description; // Set the text content of the description
+//             primaryContainerCenter.appendChild(descriptionElement); // Append the description element to the center container
+//         }
+// 
+// 
+//         // Create and style primaryContainerRight
+//         const primaryContainerRight = document.createElement('div'); // Create a new div element for the right container
+//         primaryContainerRight.id = 'primaryContainerRight'; // Set the ID for the right container
+//         primaryContainerRight.style.display = 'flex'; // Use flexbox for layout
+//         primaryContainerRight.style.justifyContent = 'flex-end'; // Align items to the right
+//         primaryContainerRight.style.alignItems = 'flex-start'; // Align items to the top
+//         primaryContainerRight.style.flex = '0 0 150px'; // Fixed width for the right container
+// 
+//         if (nextVideo.video_logo_url) { // Check if the video has a logo URL
+//             const logoElementRight = document.createElement('img'); // Create an img element for the logo
+//             logoElementRight.src = `uploads/${nextVideo.video_logo_url}`; // Set the source of the logo image
+//             logoElementRight.style.maxWidth = '150px'; // Adjust size as needed
+//             logoElementRight.style.maxHeight = '150px'; // Adjust size as needed
+//             primaryContainerRight.appendChild(logoElementRight); // Append the logo element to the right container
+//         }
+// 
+//         // Append subcontainers to primaryContainer
+//         primaryContainer.appendChild(primaryContainerLeft); // Append the left container to the primary container
+//         primaryContainer.appendChild(primaryContainerCenter); // Append the center container to the primary container
+//         primaryContainer.appendChild(primaryContainerRight); // Append the right container to the primary container
+// 
+//         // Append primaryContainer to videoPlayerContainer
+//         videoPlayerContainer.appendChild(primaryContainer); // Append the primary container to the video player container
+// 
+// const videoElement = document.createElement('video'); // Create a video element
+// videoElement.controls = true; // Enable video controls
+// videoElement.style.width = '100%'; // Make the video fit the container
+// videoElement.style.maxWidth = '300px'; // Set a maximum width of 300px to help control size of video
+// videoElement.src = `uploads/${nextVideo.video_url}`; // Set the source of the video to the uploaded file
+// videoElement.style.transform = 'translate(25px, -175px)'; // *************************SPECIAL NOTE YYY001 PART 2 of 2:>>>>>>>>>>>>>>>>>>>>>>>  CHANGE BOTH THIS ENTRY, AND THE OTHER PART (part 1 of 2 AND part 2 of 2) TO CHANGE SIZE AND LOCATION OF WHERE THE VIDEO SHOWS UP) -12:10am on -2/5/25
+// 
+// videoPlayerContainer.appendChild(videoElement); // Append the video element to the video player container
+// videoElement.play(); // Play the video
+// 
+// // Move the image to the left by 30px
+// const bannerImage = document.querySelector('.innerDivBelowPlacard');
+// bannerImage.style.left = '20px'; // Adjust the left position by -30px from 50%
+// 
+// // Change the min-height to 950px
+// const topLeftSection = document.querySelector('.containerForTopLeftSection');
+// topLeftSection.style.minHeight = '950px !important'; // Change the min-height to 950px <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 9 of 11  <<< 
+// 
+// videoElement.onended = () => { // Define an event handler for when the video ends
+//     console.log('Finished playing video:', nextVideo); // Log the video that finished playing
+//     nextVideo.video_played += 1; // Increment the video_played count locally
+//     isPlaying = false; // Set the isPlaying flag to false
+//     videoPlayerContainer.innerHTML = ''; // Clear the video player
+// 
+//     // Move the image back to its original position (right by 30px)
+//     const bannerImage = document.querySelector('.innerDivBelowPlacard');
+//     bannerImage.style.left = '50%'; // Reset the left position to 50%
+// 
+//     // Change the min-height back to 650px
+//     const topLeftSection = document.querySelector('.containerForTopLeftSection');
+//     topLeftSection.style.minHeight = '650px'; // Change the min-height back to 650px <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 10 of 11  <<< 
+// 
+// 
+//     // Update the audio_played count in the database
+//     updateVideoPlayed(nextVideo.id); // Call the function to update the video played count in the database
+// 
+//     // Remove the played video from the schedule
+//     videoSchedule002 = videoSchedule002.filter(entry => entry.id !== nextVideo.id); // Filter out the played video from the schedule
+//     console.log('Updated videoSchedule002 after playing video:', videoSchedule002); // Log the updated video schedule
+//     
+//     // Schedule the next video to play in 20 seconds
+//     setTimeout(playScheduledVideos, 20000); // Set a timeout to play the next scheduled video in 20 seconds
+// };
+// 
+// // Function to append secondary inputs
+// function appendSecondaryInputs(videoData) {
+//     const secondaryContainer = document.createElement('div'); // Create a new div for the secondary container
+//     secondaryContainer.id = 'secondaryContainer'; // Set the ID for the secondary container
+//     secondaryContainer.style.maxWidth = '600px'; // Set the maximum width of the secondary container
+//     secondaryContainer.style.margin = '0 auto'; // Center the secondary container
+//     secondaryContainer.style.display = 'flex'; // Use flexbox for layout
+//     secondaryContainer.style.flexDirection = 'column'; // Arrange items in a column
+//     secondaryContainer.style.transform = 'scale(0.99) translate(85px, -215px)'; // *********************** SPECIAL NOTE:> ZZZ001:> PART 4 of 4:>>>>>>>>>>>>>>>>>>>>>>>>>>>> CHANGE THIS (the two numbers in paranathases are X axis and Y axis) TO CHANGE WHERE THE PRIMARY CONTAINER & SECONDARY CONTAINER (and its size) SHOULD BE LOCATED (the ones that appear ABOVE and BELOW the SCHEDULED LIVE/PLAYING VIDEO! -12:13am on 2/25/25)
+//     secondaryContainer.style.transformOrigin = 'top left'; // Ensure scaling happens from the top-left corner
+// 
+//     const secondaryContainerTop = document.createElement('div'); // Create a new div for the top part of the secondary container
+//     secondaryContainerTop.id = 'secondaryContainerTop'; // Set the ID for the top part
+//     secondaryContainerTop.style.flex = '0 0 90%'; // Set the flex properties
+//     secondaryContainerTop.style.display = 'flex'; // Use flexbox for layout
+//     secondaryContainerTop.style.flexDirection = 'row'; // Arrange items in a row
+// 
+//     const secondaryContainerLeft = document.createElement('div'); // Create a new div for the left part of the secondary container
+//     secondaryContainerLeft.id = 'secondaryContainerLeft'; // Set the ID for the left part
+//     secondaryContainerLeft.style.flex = '0 0 75%'; // Take up 75% of the width
+//     secondaryContainerLeft.style.display = 'flex'; // Use flexbox for layout
+//     secondaryContainerLeft.style.flexDirection = 'column'; // Arrange items in a column
+// 
+//     const secondaryContainerLeftTop = document.createElement('div'); // Create a new div for the top part of the left container
+//     secondaryContainerLeftTop.id = 'secondaryContainerLeftTop'; // Set the ID for the top part
+//     secondaryContainerLeftTop.style.flex = '0 0 15%'; // Take up 15% of the height
+// 
+//     const secondaryContainerLeftBottom = document.createElement('div'); // Create a new div for the bottom part of the left container
+//     secondaryContainerLeftBottom.id = 'secondaryContainerLeftBottom'; // Set the ID for the bottom part
+//     secondaryContainerLeftBottom.style.flex = '0 0 85%'; // Take up 85% of the height
+// 
+//     const secondaryContainerRight = document.createElement('div'); // Create a new div for the right part of the secondary container
+//     secondaryContainerRight.id = 'secondaryContainerRight'; // Set the ID for the right part
+//     secondaryContainerRight.style.flex = '0 0 25%'; // Take up 25% of the width
+//     secondaryContainerRight.style.display = 'flex'; // Use flexbox for layout
+//     secondaryContainerRight.style.flexDirection = 'column'; // Arrange items in a column
+// 
+//     const secondaryContainerRightTop = document.createElement('div'); // Create a new div for the top part of the right container
+//     secondaryContainerRightTop.id = 'secondaryContainerRightTop'; // Set the ID for the top part
+//     secondaryContainerRightTop.style.flex = '0 0 25%'; // Take up 25% of the height
+//     secondaryContainerRightTop.innerHTML = 'Coming Soon- Usernames'; // Placeholder text for the username field, and WAS PREVIOUSLY CALLED: URUsername but got changed to: "Coming Soon- Usernames" as of -3:36am on 2/1/25
+// 
+//     const secondaryContainerRightBottom = document.createElement('div'); // Create a new div for the bottom part of the right container
+//     secondaryContainerRightBottom.id = 'secondaryContainerRightBottom'; // Set the ID for the bottom part
+//     secondaryContainerRightBottom.style.flex = '0 0 75%'; // Take up 75% of the height
+//     secondaryContainerRightBottom.innerHTML = 'Coming Soon- Broadcasting Channels'; // Placeholder text for the broadcasting channel field, and WAS PREVIOUSLY CALLED: BroadCastingChannel00X but got changed to: "Coming Soon- Broadcasting Channels" as of -3:37am on 2/1/25
+// 
+//     const secondaryTitleField = ['checkbox_one_video_title', 'checkbox_two_video_title']; // Array for secondary title fields
+//     const secondaryDescriptionField = ['checkbox_one_video_description', 'checkbox_two_video_description']; // Array for secondary description fields
+//     const secondaryLogoField = ['checkbox_one_video_logo_url', 'checkbox_two_video_logo_url']; // Array for secondary logo fields
+// 
+// 
+//     secondaryTitleField.forEach((field, index) => {
+//         if (videoData[field]) { // Check if there is a value for the secondary title field
+//             const secondaryTitleElement = document.createElement('h3'); // Create an h3 element for the secondary title
+//             secondaryTitleElement.textContent = videoData[field]; // Set the text content of the secondary title
+//             secondaryContainerLeftTop.appendChild(secondaryTitleElement); // Append the secondary title element to the left top container
+//         }
+// 
+//         if (videoData[secondaryDescriptionField[index]]) { // Check if there is a value for the secondary description field
+//             const secondaryDescriptionElement = document.createElement('p'); // Create a p element for the secondary description
+//             secondaryDescriptionElement.textContent = videoData[secondaryDescriptionField[index]]; // Set the text content of the secondary description
+//             secondaryContainerLeftBottom.appendChild(secondaryDescriptionElement); // Append the secondary description element to the left bottom container
+//         }
+// 
+//         if (videoData[secondaryLogoField[index]]) { // Check if there is a value for the secondary logo field
+//             const secondaryLogoElement = document.createElement('img'); // Create an img element for the secondary logo
+//             secondaryLogoElement.src = `uploads/${videoData[secondaryLogoField[index]]}`; // Set the source of the secondary logo image
+//             secondaryLogoElement.style.maxWidth = '150px'; // Adjust size as needed
+//             secondaryLogoElement.style.maxHeight = '150px'; // Adjust size as needed
+//             primaryContainerRight.innerHTML = ''; // Clear any existing secondary logo content
+//             primaryContainerRight.appendChild(secondaryLogoElement); // Append the secondary logo element to the right container
+//         }
+//     });
+// 
+//     secondaryContainerLeft.appendChild(secondaryContainerLeftTop); // Append the left top container to the left container
+//     secondaryContainerLeft.appendChild(secondaryContainerLeftBottom); // Append the left bottom container to the left container
+// 
+//     secondaryContainerRight.appendChild(secondaryContainerRightTop); // Append the right top container to the right container
+//     secondaryContainerRight.appendChild(secondaryContainerRightBottom); // Append the right bottom container to the right container
+// 
+//     secondaryContainerTop.appendChild(secondaryContainerLeft); // Append the left container to the top container
+//     secondaryContainerTop.appendChild(secondaryContainerRight); // Append the right container to the top container
+// 
+//     secondaryContainer.appendChild(secondaryContainerTop); // Append the top container to the secondary container
+// 
+//     const secondaryContainerBottom = document.createElement('div'); // Create a new div for the bottom part of the secondary container
+//     secondaryContainerBottom.id = 'secondaryContainerBottom'; // Set the ID for the bottom part
+//     secondaryContainerBottom.style.display = 'flex'; // Use flexbox for layout
+//     secondaryContainerBottom.style.flexDirection = 'row'; // Arrange items in a row
+//     secondaryContainerBottom.style.flex = '0 0 10%'; // Take up 10% of the available space
+// 
+//     const secondaryContainerBottomLeft = document.createElement('div'); // Create a new div for the left part of the bottom container
+//     secondaryContainerBottomLeft.id = 'secondaryContainerBottomLeft'; // Set the ID for the left part
+//     secondaryContainerBottomLeft.style.flex = '0 0 90%'; // Take up 90% of the width
+//     secondaryContainerBottomLeft.style.display = 'flex'; // Use flexbox for layout
+//     secondaryContainerBottomLeft.style.justifyContent = 'center'; // Center the content
+//     secondaryContainerBottomLeft.style.alignItems = 'center'; // Center the content vertically
+//     secondaryContainerBottomLeft.innerHTML = 'Coming Soon- Tags'; // Placeholder text for the tagsforchannel field, and WAS PREVIOUSLY CALLED: TagsForChannel but got changed to: "Coming Soon- Tags" as of -3:39am on 2/1/25
+// 
+//     const secondaryContainerBottomRight = document.createElement('div'); // Create a new div for the right part of the bottom container
+//     secondaryContainerBottomRight.id = 'secondaryContainerBottomRight'; // Set the ID for the right part
+//     secondaryContainerBottomRight.style.flex = '0 0 10%'; // Take up 10% of the width
+//     secondaryContainerBottomRight.style.display = 'flex'; // Use flexbox for layout
+//     secondaryContainerBottomRight.style.justifyContent = 'center'; // Center the content horizontally
+//     secondaryContainerBottomRight.style.alignItems = 'center'; // Center the content vertically
+//     secondaryContainerBottomRight.innerHTML = `ID: ${videoData.id}`; // Set the text content to the video ID
+// 
+//     secondaryContainerBottom.appendChild(secondaryContainerBottomLeft); // Append the left part to the bottom container
+//     secondaryContainerBottom.appendChild(secondaryContainerBottomRight); // Append the right part to the bottom container
+// 
+//     secondaryContainer.appendChild(secondaryContainerBottom); // Append the bottom container to the secondary container
+// 
+//     videoPlayerContainer.appendChild(secondaryContainer); // Append the secondary container to the video player container
+// }
+// 
+// appendSecondaryInputs(nextVideo); // Call the function to append secondary inputs for the next video
+// 
+// } else {
+// console.log('No videos to play, a video is already playing, or recording is in progress.'); // Log a message if no videos to play or recording is in progress
+// // Schedule the next check in 20 seconds
+// setTimeout(playScheduledVideos, 20000); // Set a timeout to check for scheduled videos again in 20 seconds
+// }
+// }
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********VideoBACKUP**************Part 6
+// 
+// 
+// 
+// 
+// 
+// // Event listeners to handle recording video state
+// document.getElementById('recordButton02').addEventListener('click', function() {
+//     isRecordingVideo = !isRecordingVideo; // Toggle the recording video state
+//     console.log('Recording video state:', isRecordingVideo); // Log the current recording video state
+//     if (!isRecordingVideo) {
+//         // Resume video playback checks when recording stops
+//         setTimeout(playScheduledVideos, 20000); // Schedule the next video playback check in 20 seconds
+//     }
+// });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********VideoBACKUP**************Part 7
+// 
+// 
+// 
+// 
+// 
+// // Event listeners to handle recording audio state
+// document.getElementById('recordButton').addEventListener('click', function() {
+//     isRecordingAudio = true; // Set the recording audio state to true
+//     console.log('Recording audio state:', isRecordingAudio); // Log the current recording audio state
+// });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********VideoBACKUP**************Part 8
+// 
+// 
+// 
+// 
+// 
+// document.getElementById('submitMp3').addEventListener('click', function() {
+//     isRecordingAudio = false; // Set the recording audio state to false
+//     console.log('Recording audio state:', isRecordingAudio); // Log the current recording audio state
+//     // Resume video playback checks when audio recording stops
+//     setTimeout(playScheduledVideos, 20000); // Schedule the next video playback check in 20 seconds
+// });
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********VideoBACKUP**************Part 9
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // Initialize videoSchedule002 and start playback 20 seconds after page load
+// // RETIRED 10/15/26 by StorytellingSalem: the old .webm video schedule (getUpcomingVideos.php + playScheduledVideos re-arming every 20 seconds)
+// // was replaced by the UnionRadio#15 player in uHub. Un-comment this block to bring it back.
+// // setTimeout(() => {
+// //     initializeVideoSchedule(); // Initialize the video schedule
+// //     setTimeout(playScheduledVideos, 20000); // Schedule the first video playback check in 20 seconds
+// // }, 20000); // Start the initialization process 20 seconds after the page loads
+// 
+// 
+// // ***************************************** This area above, is for: "Video implementation" ******************************************************
+// 
+// 
+// ===== END of out-of-date legacy UnionRadio block (Audio + Video implementation (record/upload/schedule/play/channels/archive/votes, GIF logo rotation; GIF rotation idea kept as an Optional Extras quest)) =====
 
 
 
@@ -11828,441 +11871,444 @@ document.querySelector('.footer-link').addEventListener('click', (event) => {
 
 
 
-// ********NotDOMed**************Part 40 Note:> This stuff seems missing for some reason? its in MergeThisVersion027.04 but not here for some reason?
-
-
-
-    let replayMedia = null;
-    let pausedMediaForReplay = null;
-
-    function getRecentlyPlayedSource(item) {
-        const source = item.audioUrl || item.audio_url || item.video_url || item.videoUrl || '';
-        return source && !source.startsWith('http') && !source.startsWith('/') ? `uploads/${source}` : source;
-    }
-
-    function renderRecentlyPlayed() {
-        const recentlyPlayedContainer = document.getElementById('headerRightContainer005');
-        const header = document.getElementById('recentlyPlayedHeader');
-        if (!recentlyPlayedContainer) return;
-
-        if (header) header.style.display = recentlyPlayed.length ? 'block' : 'none';
-        recentlyPlayedContainer.querySelectorAll('.recently-played-item').forEach(item => item.remove());
-
-        recentlyPlayed.forEach((item, index) => {
-            const row = document.createElement('div');
-            row.className = 'recently-played-item';
-
-            const playButton = document.createElement('button');
-            playButton.type = 'button';
-            playButton.textContent = '▶';
-            playButton.title = `Replay ${item.title}`;
-            playButton.onclick = () => replayRecentlyPlayed(index);
-
-            const upvoteButton = document.createElement('button');
-            upvoteButton.type = 'button';
-            upvoteButton.className = 'upvote';
-            upvoteButton.textContent = '⬆️';
-            upvoteButton.onclick = () => voteUp(item.id, upvoteButton);
-
-            const downvoteButton = document.createElement('button');
-            downvoteButton.type = 'button';
-            downvoteButton.className = 'downvote';
-            downvoteButton.textContent = '⬇️';
-            downvoteButton.onclick = () => voteDown(item.id, downvoteButton);
-
-            const title = document.createElement('span');
-            title.textContent = item.title || item.audio_title_user_uploaded || item.video_title || 'Untitled';
-
-            row.append(playButton, upvoteButton, downvoteButton, title);
-            recentlyPlayedContainer.appendChild(row);
-        });
-    }
-
-    function addToRecentlyPlayed002(entry, type) {
-        addToRecentlyPlayed(entry, type);
-    }
-
-
-
-
-function playVideo(video) {
-    const nowPlayingContainer = document.getElementById('nowPlayingContainer');
-    nowPlayingContainer.innerHTML = `
-        <div class="primaryContainerCenter">
-            <p>${video.title}</p>
-            ${video.description ? `<p>${video.description}</p>` : ""}
-            <video src="${video.audioUrl}" controls></video>
-            <button class="upvote" onclick="voteUp(${video.id}, this)">⬆️</button>
-            <button class="downvote" onclick="voteDown(${video.id}, this)">⬇️</button>
-        </div>
-    `;
-    video.playing = true;
-
-    const videoElement = nowPlayingContainer.querySelector('video');
-    videoElement.play();
-    videoElement.onended = () => {
-        video.playing = false;
-        addToRecentlyPlayed(video, 'video');
-        updateComingUpNext();
-        checkAndPlayScheduledMedia();
-
-        // Move the image back to its original position (right by 30px)
-    const bannerImage = document.querySelector('.innerDivBelowPlacard');
-    bannerImage.style.left = '50%'; // Reset the left position to 50%
-
-    // Change the min-height back to 650px
-    const topLeftSection = document.querySelector('.containerForTopLeftSection');
-    topLeftSection.style.minHeight = '650px'; // Change the min-height back to 650px <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 11 of 11  <<< 
-
-    };
-}
-
-
-
-
-function addToRecentlyPlayed(entry, type, description, logoUrl, audioUrl) {
-    // The oldest MP3 queue passes positional fields; audio/video broadcast paths pass an entry object.
-    const item = typeof entry === 'object'
-        ? { ...entry, type }
-        : { id: entry, title: type, description, logoUrl, audioUrl, type: 'audio' };
-    recentlyPlayed.unshift(item);
-    if (recentlyPlayed.length > 3) {
-        recentlyPlayed.pop();
-    }
-    renderRecentlyPlayed();
-}
-
-function replayRecentlyPlayed(index) {
-    const item = recentlyPlayed[index];
-    const source = item && getRecentlyPlayedSource(item);
-    if (!source) return;
-
-    if (replayMedia) {
-        replayMedia.pause();
-        replayMedia.remove();
-    }
-
-    pausedMediaForReplay = Array.from(document.querySelectorAll('audio, video')).find((media) => !media.paused && !media.muted) || null;
-    if (pausedMediaForReplay) pausedMediaForReplay.pause();
-
-    replayMedia = document.createElement(item.type === 'video' ? 'video' : 'audio');
-    replayMedia.src = source;
-    replayMedia.preload = 'auto';
-    replayMedia.style.display = 'none';
-    document.body.appendChild(replayMedia);
-
-    replayMedia.onended = () => {
-        replayMedia.remove();
-        replayMedia = null;
-        if (pausedMediaForReplay && !pausedMediaForReplay.ended && !pausedMediaForReplay.muted) {
-            pausedMediaForReplay.play().catch(() => {});
-        }
-        pausedMediaForReplay = null;
-    };
-    replayMedia.play().catch(() => {
-        replayMedia.remove();
-        replayMedia = null;
-        if (pausedMediaForReplay && !pausedMediaForReplay.muted) pausedMediaForReplay.play().catch(() => {});
-        pausedMediaForReplay = null;
-    });
-}
-
-
-// Store state for successful image loads
-const loadedImages = {};
-
-function checkAndUpdateLogo(videoId, logoFile, retryCount = 0) {
-    const maxRetries = 10; // Maximum number of retries
-    const retryInterval = 5000; // Retry every 5 seconds
-    const logoContainer = document.getElementById(`logo-${videoId}`);
-    if (logoContainer) {
-        // Check if the image has been successfully loaded already
-        if (loadedImages[videoId]) {
-            return; // Do not attempt to reload the image if it's already loaded
-        }
-
-        const logoElement = new Image();
-        logoElement.src = `${BASE_PATH}${logoFile}?t=${new Date().getTime()}`; // Force reload with a timestamp
-        logoElement.onload = function() {
-            loadedImages[videoId] = true; // Mark as successfully loaded
-            logoContainer.innerHTML = ''; // Clear spinner or GIF
-            logoContainer.appendChild(logoElement); // Append the loaded image
-        };
-        logoElement.onerror = function() {
-            if (retryCount < maxRetries) {
-                // Retry after 5 seconds if the image fails to load
-                setTimeout(() => checkAndUpdateLogo(videoId, logoFile, retryCount + 1), retryInterval);
-            } else {
-                // Stop retrying and handle the error appropriately
-                logoContainer.innerHTML = 'Failed to load logo';
-            }
-        };
-        // Display loading GIF
-        logoContainer.innerHTML = '<img loading="lazy" decoding="async" src="/includesUserPictures/UminionRadioGIFversion06.webp" alt="Loading..." style="width: 100px; height: 100px;">';
-    }
-}
-
-// Call this function right after the video is submitted and added to the calendar
-function initiateLogoCheck(videoId, logoFile) {
-    checkAndUpdateLogo(videoId, logoFile);
-
-    // Perform an immediate check to see if the image file exists on the server
-    const image = new Image();
-    image.src = `${BASE_PATH}${logoFile}?t=${new Date().getTime()}`;
-    image.onload = function() {
-        // Image exists, stop further retries
-        const logoContainer = document.getElementById(`logo-${videoId}`);
-        if (logoContainer) {
-            loadedImages[videoId] = true; // Mark as successfully loaded
-            logoContainer.innerHTML = ''; // Clear spinner or GIF
-            logoContainer.appendChild(image);
-        }
-    };
-    image.onerror = function() {
-        // Continue with retries if the initial check fails
-        checkAndUpdateLogo(videoId, logoFile, 1);
-    };
-}
-
-// ********NotDOMed**************Part 41 Note:> i upgraded this area as a 'backup' to make sure audios work at their scheduled time. -4:58pm on 1/24/25
-
-function checkDatabaseForScheduledMedia() {
-    if (true) return;
-    fetch('includes/AudioScheduledTimeBackUp.php')
-        .then(response => response.json())
-        .then(data => {
-            if (data.status === "success") {
-                const now = new Date().getTime();
-                const scheduledAudios = data.scheduledAudios;
-
-                scheduledAudios.forEach(audio => {
-                    if (!audio.playing && new Date(audio.audio_scheduled_time_to_play).getTime() <= now - 5000) { // 5 seconds past scheduled time
-                        playAudio(audio);
-                    }
-                });
-            } else {
-                console.error('Error fetching scheduled media:', data.message);
-            }
-        })
-        .catch(error => {
-            console.error('Error during fetch:', error);
-        });
-}
-
-// Retired: scheduled audio playback now runs through the uHub UnionRadio player.
-if (false) setInterval(checkDatabaseForScheduledMedia, 8000);
-
-
-
-
-
-
-
-// ********NotDOMed**************Part 41.01 this section may have been causing me issues. i upgraded it to fix the issue (of it playing when other stuff was already playing; interrupting what was playing; and making it start playing all over again at the beginning.) -12:37am on 2/1/25
-
-function isAnyMediaPlaying() {
-    const mediaElements = document.querySelectorAll('audio, video');
-    for (const media of mediaElements) {
-        if (!media.paused) {
-            return true; // Media is currently playing
-        }
-    }
-    return false; // No media is playing
-}
-
-function playAudio(audio) {
-    const nowPlayingContainer = document.getElementById('headerRightContainer002');
-    if (!nowPlayingContainer) {
-        console.error('headerRightContainer002 element not found');
-        return; // Exit the function if the element is not found
-    }
-
-    // Ensure the audioSrc includes the /uploads/ directory
-    const audioSrc = `uploads/${audio.audio_url || audio.audioUrl}`; // Handle both property names
-
-    console.log('Playing Audio Source URL:', audioSrc); // Log the URL
-
-    function startPlayingAudio() {
-        if (isAnyMediaPlaying()) {
-            console.log('Another media is playing. Retrying in 20 seconds...');
-            setTimeout(startPlayingAudio, 20000); // Retry after 20 seconds
-            return;
-        }
-
-        // Check if the audio has already been played
-        fetch('includes/checkAudioPlayed.php', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ audio_id: audio.id })
-        })
-            .then(response => response.json())
-            .then(data => {
-                if (data.played_already === 1) {
-                    console.log('Audio has already been played. Skipping playback.');
-                    return;
-                }
-
-                // Update Played_Already in the database
-                fetch('includes/updateAudioPlayedStatus.php', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ audio_id: audio.id, played_already: 1 })
-                });
-
-                nowPlayingContainer.innerHTML = `
-    <div style="margin-top: -250px;"> <!-- Wrap the content and apply negative margin TO MOVE THE HEIGHT OF THIS STUFF WHEN IT SHOWS UP TO PLAY AT ITS SCHEDULED TIME!-->
-        <div class="primaryContainerCenter" style="display: flex; align-items: center; justify-content: space-between;">
-            <div style="display: flex; flex-direction: column; align-items: flex-end;">
-                <p style="text-align: right;">${audio.audio_title_user_uploaded}</p>
-                ${audio.audio_description ? `<p style="text-align: right;">${audio.audio_description}</p>` : ""}
-                <div style="display: flex; align-items: center;">
-                    <div style="margin-right: 10px;">
-                        <button class="upvote" onclick="voteUp(${audio.id}, this)">⬆️</button>
-                        <button class="downvote" onclick="voteDown(${audio.id}, this)">⬇️</button>
-                    </div>
-                    <audio src="${audioSrc}" controls style="max-width: 150px;"></audio>
-                    ${audio.audio_logo_url || audio.video_logo_url ? `<img loading="lazy" decoding="async" src="uploads/${audio.audio_logo_url || audio.video_logo_url}" alt="Logo" style="max-width: 100px; max-height: 100px; margin-left: 10px;">` : ""}
-                </div>
-            </div>
-        </div>
-    </div>
-`;
-
-                audio.playing = true;
-
-                const audioElement = nowPlayingContainer.querySelector('audio');
-                audioElement.play();
-
-                audioElement.onended = () => {
-                    audio.playing = false;
-                    addToRecentlyPlayed(audio, 'audio');
-                    updateComingUpNext();
-
-                    // Add timestamp to `audio_time_actually_played`
-                    fetch('includes/updateAudioTimePlayed.php', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json'
-                        },
-                        body: JSON.stringify({ audio_id: audio.id })
-                    })
-                        .then(response => response.json())
-                        .then(data => {
-                            if (data.status !== 'success') {
-                                console.error('Error updating play time:', data.message);
-                            }
-                        })
-                        .catch(error => {
-                            console.error('Error during fetch:', error);
-                        });
-                };
-            })
-            .catch(error => {
-                console.error('Error during fetch:', error);
-            });
-    }
-
-    startPlayingAudio();
-}
-
-
-
-
-// ********NotDOMed**************Part 42 The ALERTS being changed to TOASTS were added in here:
-
-function showToast00001(message) {
-    const toast = document.createElement('div');
-    toast.className = 'toast toast-1';
-    toast.textContent = message;
-    document.body.appendChild(toast);
-
-    setTimeout(() => {
-        toast.remove();
-    }, 3000);
-}
-
-function showToast00002(message) {
-    const toast = document.createElement('div');
-    toast.className = 'toast toast-2';
-    toast.textContent = message;
-    document.body.appendChild(toast);
-
-    setTimeout(() => {
-        toast.remove();
-    }, 3000);
-}
-
-function showToast00003(message) {
-    const toast = document.createElement('div');
-    toast.className = 'toast toast-3';
-    toast.textContent = message;
-    document.body.appendChild(toast);
-
-    setTimeout(() => {
-        toast.remove();
-    }, 3000);
-}
-
-function showToast00004(message) {
-    const toast = document.createElement('div');
-    toast.className = 'toast toast-4';
-    toast.textContent = message;
-    document.body.appendChild(toast);
-
-    setTimeout(() => {
-        toast.remove();
-    }, 3000);
-}
-
-function showToast00005(message) {
-    const toast = document.createElement('div');
-    toast.className = 'toast toast-5';
-    toast.textContent = message;
-    document.body.appendChild(toast);
-
-    setTimeout(() => {
-        toast.remove();
-    }, 3000);
-}
-
-function showToast00006(message) {
-    const toast = document.createElement('div');
-    toast.className = 'toast toast-6';
-    toast.textContent = message;
-    document.body.appendChild(toast);
-
-    setTimeout(() => {
-        toast.remove();
-    }, 3000);
-}
-
-
-
-// ********NotDOMed**************Part 43 a way to stop the X button from changing the page when clicked to 'remove a recorded audio' -2:01pm on 1/31/25
-
-
-document.getElementById('removeAudioBtn').addEventListener('click', function(event) {
-    event.preventDefault(); // Prevent the default form submission
-
-    // Clear the recorded audio and reset the preview
-    const audioPreview = document.getElementById('audioPreview');
-    const recordedAudio = document.getElementById('recordedAudio');
-    
-    // Clear the audio source
-    recordedAudio.src = '';
-    recordedAudio.load();
-
-    // Hide the audio preview container
-    audioPreview.style.display = 'none';
-
-    // Optionally, reset the file input if you want to clear the selected file
-    const fileInput = document.getElementById('fileInput');
-    fileInput.value = '';
-});
+// ===== OUT OF DATE, COMMENTED OUT (README 13.054): legacy front-page UnionRadio, replaced by the uHub UnionRadio (lib/radio-engine.ts + features/unionradio/). To be DELETED before the push once the UnionRadio upgrade is concluded.
+// ===== Parts 40-43: recently played, playVideo/playAudio, logo checks, backup schedule poller, video toasts, removeAudioBtn =====
+// // ********NotDOMed**************Part 40 Note:> This stuff seems missing for some reason? its in MergeThisVersion027.04 but not here for some reason?
+// 
+// 
+// 
+//     let replayMedia = null;
+//     let pausedMediaForReplay = null;
+// 
+//     function getRecentlyPlayedSource(item) {
+//         const source = item.audioUrl || item.audio_url || item.video_url || item.videoUrl || '';
+//         return source && !source.startsWith('http') && !source.startsWith('/') ? `uploads/${source}` : source;
+//     }
+// 
+//     function renderRecentlyPlayed() {
+//         const recentlyPlayedContainer = document.getElementById('headerRightContainer005');
+//         const header = document.getElementById('recentlyPlayedHeader');
+//         if (!recentlyPlayedContainer) return;
+// 
+//         if (header) header.style.display = recentlyPlayed.length ? 'block' : 'none';
+//         recentlyPlayedContainer.querySelectorAll('.recently-played-item').forEach(item => item.remove());
+// 
+//         recentlyPlayed.forEach((item, index) => {
+//             const row = document.createElement('div');
+//             row.className = 'recently-played-item';
+// 
+//             const playButton = document.createElement('button');
+//             playButton.type = 'button';
+//             playButton.textContent = '▶';
+//             playButton.title = `Replay ${item.title}`;
+//             playButton.onclick = () => replayRecentlyPlayed(index);
+// 
+//             const upvoteButton = document.createElement('button');
+//             upvoteButton.type = 'button';
+//             upvoteButton.className = 'upvote';
+//             upvoteButton.textContent = '⬆️';
+//             upvoteButton.onclick = () => voteUp(item.id, upvoteButton);
+// 
+//             const downvoteButton = document.createElement('button');
+//             downvoteButton.type = 'button';
+//             downvoteButton.className = 'downvote';
+//             downvoteButton.textContent = '⬇️';
+//             downvoteButton.onclick = () => voteDown(item.id, downvoteButton);
+// 
+//             const title = document.createElement('span');
+//             title.textContent = item.title || item.audio_title_user_uploaded || item.video_title || 'Untitled';
+// 
+//             row.append(playButton, upvoteButton, downvoteButton, title);
+//             recentlyPlayedContainer.appendChild(row);
+//         });
+//     }
+// 
+//     function addToRecentlyPlayed002(entry, type) {
+//         addToRecentlyPlayed(entry, type);
+//     }
+// 
+// 
+// 
+// 
+// function playVideo(video) {
+//     const nowPlayingContainer = document.getElementById('nowPlayingContainer');
+//     nowPlayingContainer.innerHTML = `
+//         <div class="primaryContainerCenter">
+//             <p>${video.title}</p>
+//             ${video.description ? `<p>${video.description}</p>` : ""}
+//             <video src="${video.audioUrl}" controls></video>
+//             <button class="upvote" onclick="voteUp(${video.id}, this)">⬆️</button>
+//             <button class="downvote" onclick="voteDown(${video.id}, this)">⬇️</button>
+//         </div>
+//     `;
+//     video.playing = true;
+// 
+//     const videoElement = nowPlayingContainer.querySelector('video');
+//     videoElement.play();
+//     videoElement.onended = () => {
+//         video.playing = false;
+//         addToRecentlyPlayed(video, 'video');
+//         updateComingUpNext();
+//         checkAndPlayScheduledMedia();
+// 
+//         // Move the image back to its original position (right by 30px)
+//     const bannerImage = document.querySelector('.innerDivBelowPlacard');
+//     bannerImage.style.left = '50%'; // Reset the left position to 50%
+// 
+//     // Change the min-height back to 650px
+//     const topLeftSection = document.querySelector('.containerForTopLeftSection');
+//     topLeftSection.style.minHeight = '650px'; // Change the min-height back to 650px <!-- This is related to:>>> HHHHHHHHHHHHHHHHHHHEEEEEEEEEEAAAAAAADDDDDDERRRRRRRRRRRRRRR Part 11 of 11  <<< 
+// 
+//     };
+// }
+// 
+// 
+// 
+// 
+// function addToRecentlyPlayed(entry, type, description, logoUrl, audioUrl) {
+//     // The oldest MP3 queue passes positional fields; audio/video broadcast paths pass an entry object.
+//     const item = typeof entry === 'object'
+//         ? { ...entry, type }
+//         : { id: entry, title: type, description, logoUrl, audioUrl, type: 'audio' };
+//     recentlyPlayed.unshift(item);
+//     if (recentlyPlayed.length > 3) {
+//         recentlyPlayed.pop();
+//     }
+//     renderRecentlyPlayed();
+// }
+// 
+// function replayRecentlyPlayed(index) {
+//     const item = recentlyPlayed[index];
+//     const source = item && getRecentlyPlayedSource(item);
+//     if (!source) return;
+// 
+//     if (replayMedia) {
+//         replayMedia.pause();
+//         replayMedia.remove();
+//     }
+// 
+//     pausedMediaForReplay = Array.from(document.querySelectorAll('audio, video')).find((media) => !media.paused && !media.muted) || null;
+//     if (pausedMediaForReplay) pausedMediaForReplay.pause();
+// 
+//     replayMedia = document.createElement(item.type === 'video' ? 'video' : 'audio');
+//     replayMedia.src = source;
+//     replayMedia.preload = 'auto';
+//     replayMedia.style.display = 'none';
+//     document.body.appendChild(replayMedia);
+// 
+//     replayMedia.onended = () => {
+//         replayMedia.remove();
+//         replayMedia = null;
+//         if (pausedMediaForReplay && !pausedMediaForReplay.ended && !pausedMediaForReplay.muted) {
+//             pausedMediaForReplay.play().catch(() => {});
+//         }
+//         pausedMediaForReplay = null;
+//     };
+//     replayMedia.play().catch(() => {
+//         replayMedia.remove();
+//         replayMedia = null;
+//         if (pausedMediaForReplay && !pausedMediaForReplay.muted) pausedMediaForReplay.play().catch(() => {});
+//         pausedMediaForReplay = null;
+//     });
+// }
+// 
+// 
+// // Store state for successful image loads
+// const loadedImages = {};
+// 
+// function checkAndUpdateLogo(videoId, logoFile, retryCount = 0) {
+//     const maxRetries = 10; // Maximum number of retries
+//     const retryInterval = 5000; // Retry every 5 seconds
+//     const logoContainer = document.getElementById(`logo-${videoId}`);
+//     if (logoContainer) {
+//         // Check if the image has been successfully loaded already
+//         if (loadedImages[videoId]) {
+//             return; // Do not attempt to reload the image if it's already loaded
+//         }
+// 
+//         const logoElement = new Image();
+//         logoElement.src = `${BASE_PATH}${logoFile}?t=${new Date().getTime()}`; // Force reload with a timestamp
+//         logoElement.onload = function() {
+//             loadedImages[videoId] = true; // Mark as successfully loaded
+//             logoContainer.innerHTML = ''; // Clear spinner or GIF
+//             logoContainer.appendChild(logoElement); // Append the loaded image
+//         };
+//         logoElement.onerror = function() {
+//             if (retryCount < maxRetries) {
+//                 // Retry after 5 seconds if the image fails to load
+//                 setTimeout(() => checkAndUpdateLogo(videoId, logoFile, retryCount + 1), retryInterval);
+//             } else {
+//                 // Stop retrying and handle the error appropriately
+//                 logoContainer.innerHTML = 'Failed to load logo';
+//             }
+//         };
+//         // Display loading GIF
+//         logoContainer.innerHTML = '<img loading="lazy" decoding="async" src="/includesUserPictures/UminionRadioGIFversion06.webp" alt="Loading..." style="width: 100px; height: 100px;">';
+//     }
+// }
+// 
+// // Call this function right after the video is submitted and added to the calendar
+// function initiateLogoCheck(videoId, logoFile) {
+//     checkAndUpdateLogo(videoId, logoFile);
+// 
+//     // Perform an immediate check to see if the image file exists on the server
+//     const image = new Image();
+//     image.src = `${BASE_PATH}${logoFile}?t=${new Date().getTime()}`;
+//     image.onload = function() {
+//         // Image exists, stop further retries
+//         const logoContainer = document.getElementById(`logo-${videoId}`);
+//         if (logoContainer) {
+//             loadedImages[videoId] = true; // Mark as successfully loaded
+//             logoContainer.innerHTML = ''; // Clear spinner or GIF
+//             logoContainer.appendChild(image);
+//         }
+//     };
+//     image.onerror = function() {
+//         // Continue with retries if the initial check fails
+//         checkAndUpdateLogo(videoId, logoFile, 1);
+//     };
+// }
+// 
+// // ********NotDOMed**************Part 41 Note:> i upgraded this area as a 'backup' to make sure audios work at their scheduled time. -4:58pm on 1/24/25
+// 
+// function checkDatabaseForScheduledMedia() {
+//     if (true) return;
+//     fetch('includes/AudioScheduledTimeBackUp.php')
+//         .then(response => response.json())
+//         .then(data => {
+//             if (data.status === "success") {
+//                 const now = new Date().getTime();
+//                 const scheduledAudios = data.scheduledAudios;
+// 
+//                 scheduledAudios.forEach(audio => {
+//                     if (!audio.playing && new Date(audio.audio_scheduled_time_to_play).getTime() <= now - 5000) { // 5 seconds past scheduled time
+//                         playAudio(audio);
+//                     }
+//                 });
+//             } else {
+//                 console.error('Error fetching scheduled media:', data.message);
+//             }
+//         })
+//         .catch(error => {
+//             console.error('Error during fetch:', error);
+//         });
+// }
+// 
+// // Retired: scheduled audio playback now runs through the uHub UnionRadio player.
+// if (false) setInterval(checkDatabaseForScheduledMedia, 8000);
+// 
+// 
+// 
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 41.01 this section may have been causing me issues. i upgraded it to fix the issue (of it playing when other stuff was already playing; interrupting what was playing; and making it start playing all over again at the beginning.) -12:37am on 2/1/25
+// 
+// function isAnyMediaPlaying() {
+//     const mediaElements = document.querySelectorAll('audio, video');
+//     for (const media of mediaElements) {
+//         if (!media.paused) {
+//             return true; // Media is currently playing
+//         }
+//     }
+//     return false; // No media is playing
+// }
+// 
+// function playAudio(audio) {
+//     const nowPlayingContainer = document.getElementById('headerRightContainer002');
+//     if (!nowPlayingContainer) {
+//         console.error('headerRightContainer002 element not found');
+//         return; // Exit the function if the element is not found
+//     }
+// 
+//     // Ensure the audioSrc includes the /uploads/ directory
+//     const audioSrc = `uploads/${audio.audio_url || audio.audioUrl}`; // Handle both property names
+// 
+//     console.log('Playing Audio Source URL:', audioSrc); // Log the URL
+// 
+//     function startPlayingAudio() {
+//         if (isAnyMediaPlaying()) {
+//             console.log('Another media is playing. Retrying in 20 seconds...');
+//             setTimeout(startPlayingAudio, 20000); // Retry after 20 seconds
+//             return;
+//         }
+// 
+//         // Check if the audio has already been played
+//         fetch('includes/checkAudioPlayed.php', {
+//             method: 'POST',
+//             headers: {
+//                 'Content-Type': 'application/json'
+//             },
+//             body: JSON.stringify({ audio_id: audio.id })
+//         })
+//             .then(response => response.json())
+//             .then(data => {
+//                 if (data.played_already === 1) {
+//                     console.log('Audio has already been played. Skipping playback.');
+//                     return;
+//                 }
+// 
+//                 // Update Played_Already in the database
+//                 fetch('includes/updateAudioPlayedStatus.php', {
+//                     method: 'POST',
+//                     headers: {
+//                         'Content-Type': 'application/json'
+//                     },
+//                     body: JSON.stringify({ audio_id: audio.id, played_already: 1 })
+//                 });
+// 
+//                 nowPlayingContainer.innerHTML = `
+//     <div style="margin-top: -250px;"> <!-- Wrap the content and apply negative margin TO MOVE THE HEIGHT OF THIS STUFF WHEN IT SHOWS UP TO PLAY AT ITS SCHEDULED TIME!-->
+//         <div class="primaryContainerCenter" style="display: flex; align-items: center; justify-content: space-between;">
+//             <div style="display: flex; flex-direction: column; align-items: flex-end;">
+//                 <p style="text-align: right;">${audio.audio_title_user_uploaded}</p>
+//                 ${audio.audio_description ? `<p style="text-align: right;">${audio.audio_description}</p>` : ""}
+//                 <div style="display: flex; align-items: center;">
+//                     <div style="margin-right: 10px;">
+//                         <button class="upvote" onclick="voteUp(${audio.id}, this)">⬆️</button>
+//                         <button class="downvote" onclick="voteDown(${audio.id}, this)">⬇️</button>
+//                     </div>
+//                     <audio src="${audioSrc}" controls style="max-width: 150px;"></audio>
+//                     ${audio.audio_logo_url || audio.video_logo_url ? `<img loading="lazy" decoding="async" src="uploads/${audio.audio_logo_url || audio.video_logo_url}" alt="Logo" style="max-width: 100px; max-height: 100px; margin-left: 10px;">` : ""}
+//                 </div>
+//             </div>
+//         </div>
+//     </div>
+// `;
+// 
+//                 audio.playing = true;
+// 
+//                 const audioElement = nowPlayingContainer.querySelector('audio');
+//                 audioElement.play();
+// 
+//                 audioElement.onended = () => {
+//                     audio.playing = false;
+//                     addToRecentlyPlayed(audio, 'audio');
+//                     updateComingUpNext();
+// 
+//                     // Add timestamp to `audio_time_actually_played`
+//                     fetch('includes/updateAudioTimePlayed.php', {
+//                         method: 'POST',
+//                         headers: {
+//                             'Content-Type': 'application/json'
+//                         },
+//                         body: JSON.stringify({ audio_id: audio.id })
+//                     })
+//                         .then(response => response.json())
+//                         .then(data => {
+//                             if (data.status !== 'success') {
+//                                 console.error('Error updating play time:', data.message);
+//                             }
+//                         })
+//                         .catch(error => {
+//                             console.error('Error during fetch:', error);
+//                         });
+//                 };
+//             })
+//             .catch(error => {
+//                 console.error('Error during fetch:', error);
+//             });
+//     }
+// 
+//     startPlayingAudio();
+// }
+// 
+// 
+// 
+// 
+// // ********NotDOMed**************Part 42 The ALERTS being changed to TOASTS were added in here:
+// 
+// function showToast00001(message) {
+//     const toast = document.createElement('div');
+//     toast.className = 'toast toast-1';
+//     toast.textContent = message;
+//     document.body.appendChild(toast);
+// 
+//     setTimeout(() => {
+//         toast.remove();
+//     }, 3000);
+// }
+// 
+// function showToast00002(message) {
+//     const toast = document.createElement('div');
+//     toast.className = 'toast toast-2';
+//     toast.textContent = message;
+//     document.body.appendChild(toast);
+// 
+//     setTimeout(() => {
+//         toast.remove();
+//     }, 3000);
+// }
+// 
+// function showToast00003(message) {
+//     const toast = document.createElement('div');
+//     toast.className = 'toast toast-3';
+//     toast.textContent = message;
+//     document.body.appendChild(toast);
+// 
+//     setTimeout(() => {
+//         toast.remove();
+//     }, 3000);
+// }
+// 
+// function showToast00004(message) {
+//     const toast = document.createElement('div');
+//     toast.className = 'toast toast-4';
+//     toast.textContent = message;
+//     document.body.appendChild(toast);
+// 
+//     setTimeout(() => {
+//         toast.remove();
+//     }, 3000);
+// }
+// 
+// function showToast00005(message) {
+//     const toast = document.createElement('div');
+//     toast.className = 'toast toast-5';
+//     toast.textContent = message;
+//     document.body.appendChild(toast);
+// 
+//     setTimeout(() => {
+//         toast.remove();
+//     }, 3000);
+// }
+// 
+// function showToast00006(message) {
+//     const toast = document.createElement('div');
+//     toast.className = 'toast toast-6';
+//     toast.textContent = message;
+//     document.body.appendChild(toast);
+// 
+//     setTimeout(() => {
+//         toast.remove();
+//     }, 3000);
+// }
+// 
+// 
+// 
+// // ********NotDOMed**************Part 43 a way to stop the X button from changing the page when clicked to 'remove a recorded audio' -2:01pm on 1/31/25
+// 
+// 
+// document.getElementById('removeAudioBtn').addEventListener('click', function(event) {
+//     event.preventDefault(); // Prevent the default form submission
+// 
+//     // Clear the recorded audio and reset the preview
+//     const audioPreview = document.getElementById('audioPreview');
+//     const recordedAudio = document.getElementById('recordedAudio');
+//     
+//     // Clear the audio source
+//     recordedAudio.src = '';
+//     recordedAudio.load();
+// 
+//     // Hide the audio preview container
+//     audioPreview.style.display = 'none';
+// 
+//     // Optionally, reset the file input if you want to clear the selected file
+//     const fileInput = document.getElementById('fileInput');
+//     fileInput.value = '';
+// });
+// ===== END of out-of-date legacy UnionRadio block (Parts 40-43) =====
 
 
 // ********NotDOMed**************Part 44 Adding the bug report image and button thang in the footer =) -5:25pm on 1/31/25
@@ -12552,144 +12598,147 @@ button.addEventListener('click', () => {
 
 
 
-// ********NotDOMed**************Part 49 (Note:> This code here, is part of CELLPHONECODEXXXPart002of003 in where we make sure the click and hold to record button works for cellphones; if you change width, change for all CELLPHONECODEXXXPartXofY please) 
-
-
-  if (window.innerWidth <= 775) {
-    const recordButton = document.getElementById("recordButton");
-
-    if (recordButton) {
-      // Disable the default context menu (so the save image prompt doesn’t appear)
-      recordButton.addEventListener("contextmenu", (e) => {
-        e.preventDefault();
-      });
-      
-      // Set CSS properties to further disable native touch callouts and image dragging
-      recordButton.style.webkitTouchCallout = "none"; // iOS Safari disables callout
-      recordButton.style.webkitUserDrag = "none";       // Prevents default image drag behavior
-      recordButton.style.userSelect = "none";           // Disables selection
-      // Also prevent default touch actions
-      recordButton.style.touchAction = "none"; 
-
-      // Use pointer events for mobile devices to handle click & hold recording
-      recordButton.addEventListener("pointerdown", (e) => {
-        e.preventDefault();  // Prevent any default behaviors
-        isMouseDown = true;
-        startRecording();
-        playGifs();
-      });
-
-      recordButton.addEventListener("pointerup", (e) => {
-        e.preventDefault();
-        isMouseDown = false;
-        if (mediaRecorder) {
-          mediaRecorder.stop();
-          mediaRecorder.addEventListener("stop", handleRecordingStop);
-        }
-      });
-
-      recordButton.addEventListener("pointerleave", (e) => {
-        e.preventDefault();
-        if (isMouseDown) {
-          isMouseDown = false;
-          if (mediaRecorder && mediaRecorder.state === "recording") {
-            mediaRecorder.stop();
-          }
-        }
-      });
-    } else {
-      console.error("Element with ID 'recordButton' not found.");
-    }
-  }
-
-	
-	
-	// ********NotDOMed**************Part 50 (Note:> This code here, is part of CELLPHONECODEXXXPart003of003 in where we make sure all the buttons works for cellphones; if you change width, change for all CELLPHONECODEXXXPartXofY please) 
-
-
-  if (window.innerWidth <= 775) {
-    // Helper function that attaches the mobile-friendly pointer event fix.
-    // It listens for pointerdown/up events, measures pointer movement to detect a tap,
-    // dispatches a synthetic click if appropriate, and suppresses any duplicate native click quickly fired afterward.
-    function attachMobileFix(element) {
-      if (!element) return;
-
-      // Bring the element to the front and optimize for touch.
-      element.style.position = "relative";
-      element.style.zIndex = "9999";
-      element.style.touchAction = "manipulation";
-
-      let pointerDownX = null;
-      let pointerDownY = null;
-      let lastPointerUpTs = 0; // Used to record the pointerup event time
-
-      // Capturing click listener to block any native click event that fires too soon after our synthetic click.
-      element.addEventListener(
-        "click",
-        function (e) {
-          // If a native (trusted) click occurs within 300ms after our pointerup, block it.
-          if (e.isTrusted && Date.now() - lastPointerUpTs < 300) {
-            console.log("Blocking duplicate native click event on", element.id);
-            e.preventDefault();
-            e.stopImmediatePropagation();
-          }
-        },
-        true
-      );
-
-      element.addEventListener("pointerdown", function (e) {
-        console.log(element.id + " pointerdown");
-        e.preventDefault();
-        e.stopPropagation();
-        pointerDownX = e.clientX;
-        pointerDownY = e.clientY;
-      });
-
-      element.addEventListener("pointerup", function (e) {
-        console.log(element.id + " pointerup");
-        e.preventDefault();
-        e.stopPropagation();
-        // Determine if the pointer moved slightly – if not, it's interpreted as a tap.
-        const deltaX = Math.abs(e.clientX - pointerDownX);
-        const deltaY = Math.abs(e.clientY - pointerDownY);
-        if (deltaX < 10 && deltaY < 10) {
-          lastPointerUpTs = Date.now(); // Record this pointerup time.
-          console.log("Dispatching synthetic click event on", element.id);
-          // Dispatch a synthetic click event to activate the element's attached click handlers.
-          element.dispatchEvent(new MouseEvent("click", {
-            bubbles: true,
-            cancelable: true,
-            view: window
-          }));
-        }
-        pointerDownX = null;
-        pointerDownY = null;
-      });
-
-      element.addEventListener("pointercancel", function () {
-        pointerDownX = null;
-        pointerDownY = null;
-      });
-
-      // Prevent long-press context menu (e.g. the "save image" prompt) on this element.
-      element.addEventListener("contextmenu", function (e) {
-        e.preventDefault();
-        console.log("Preventing contextmenu on", element.id);
-      });
-    }
-
-    // List of element IDs that need the mobile click fix.
-    // Adding "recordedAudio" to also fix the audio preview play button.
-    const elementIds = ["submitMp3", "uploadMp3Btn", "uploadLogoBtn", "removeAudioBtn", "recordedAudio"];
-    elementIds.forEach(function (id) {
-      const el = document.getElementById(id);
-      if (el) {
-        attachMobileFix(el);
-      } else {
-        console.error("Element with ID '" + id + "' not found.");
-      }
-    });
-  }
+// ===== OUT OF DATE, COMMENTED OUT (README 13.054): legacy front-page UnionRadio, replaced by the uHub UnionRadio (lib/radio-engine.ts + features/unionradio/). To be DELETED before the push once the UnionRadio upgrade is concluded.
+// ===== Parts 49-50: phone click-and-hold record button + phone tap fix for the old radio form buttons =====
+// // ********NotDOMed**************Part 49 (Note:> This code here, is part of CELLPHONECODEXXXPart002of003 in where we make sure the click and hold to record button works for cellphones; if you change width, change for all CELLPHONECODEXXXPartXofY please) 
+// 
+// 
+//   if (window.innerWidth <= 775) {
+//     const recordButton = document.getElementById("recordButton");
+// 
+//     if (recordButton) {
+//       // Disable the default context menu (so the save image prompt doesn’t appear)
+//       recordButton.addEventListener("contextmenu", (e) => {
+//         e.preventDefault();
+//       });
+//       
+//       // Set CSS properties to further disable native touch callouts and image dragging
+//       recordButton.style.webkitTouchCallout = "none"; // iOS Safari disables callout
+//       recordButton.style.webkitUserDrag = "none";       // Prevents default image drag behavior
+//       recordButton.style.userSelect = "none";           // Disables selection
+//       // Also prevent default touch actions
+//       recordButton.style.touchAction = "none"; 
+// 
+//       // Use pointer events for mobile devices to handle click & hold recording
+//       recordButton.addEventListener("pointerdown", (e) => {
+//         e.preventDefault();  // Prevent any default behaviors
+//         isMouseDown = true;
+//         startRecording();
+//         playGifs();
+//       });
+// 
+//       recordButton.addEventListener("pointerup", (e) => {
+//         e.preventDefault();
+//         isMouseDown = false;
+//         if (mediaRecorder) {
+//           mediaRecorder.stop();
+//           mediaRecorder.addEventListener("stop", handleRecordingStop);
+//         }
+//       });
+// 
+//       recordButton.addEventListener("pointerleave", (e) => {
+//         e.preventDefault();
+//         if (isMouseDown) {
+//           isMouseDown = false;
+//           if (mediaRecorder && mediaRecorder.state === "recording") {
+//             mediaRecorder.stop();
+//           }
+//         }
+//       });
+//     } else {
+//       console.error("Element with ID 'recordButton' not found.");
+//     }
+//   }
+// 
+// 	
+// 	
+// 	// ********NotDOMed**************Part 50 (Note:> This code here, is part of CELLPHONECODEXXXPart003of003 in where we make sure all the buttons works for cellphones; if you change width, change for all CELLPHONECODEXXXPartXofY please) 
+// 
+// 
+//   if (window.innerWidth <= 775) {
+//     // Helper function that attaches the mobile-friendly pointer event fix.
+//     // It listens for pointerdown/up events, measures pointer movement to detect a tap,
+//     // dispatches a synthetic click if appropriate, and suppresses any duplicate native click quickly fired afterward.
+//     function attachMobileFix(element) {
+//       if (!element) return;
+// 
+//       // Bring the element to the front and optimize for touch.
+//       element.style.position = "relative";
+//       element.style.zIndex = "9999";
+//       element.style.touchAction = "manipulation";
+// 
+//       let pointerDownX = null;
+//       let pointerDownY = null;
+//       let lastPointerUpTs = 0; // Used to record the pointerup event time
+// 
+//       // Capturing click listener to block any native click event that fires too soon after our synthetic click.
+//       element.addEventListener(
+//         "click",
+//         function (e) {
+//           // If a native (trusted) click occurs within 300ms after our pointerup, block it.
+//           if (e.isTrusted && Date.now() - lastPointerUpTs < 300) {
+//             console.log("Blocking duplicate native click event on", element.id);
+//             e.preventDefault();
+//             e.stopImmediatePropagation();
+//           }
+//         },
+//         true
+//       );
+// 
+//       element.addEventListener("pointerdown", function (e) {
+//         console.log(element.id + " pointerdown");
+//         e.preventDefault();
+//         e.stopPropagation();
+//         pointerDownX = e.clientX;
+//         pointerDownY = e.clientY;
+//       });
+// 
+//       element.addEventListener("pointerup", function (e) {
+//         console.log(element.id + " pointerup");
+//         e.preventDefault();
+//         e.stopPropagation();
+//         // Determine if the pointer moved slightly – if not, it's interpreted as a tap.
+//         const deltaX = Math.abs(e.clientX - pointerDownX);
+//         const deltaY = Math.abs(e.clientY - pointerDownY);
+//         if (deltaX < 10 && deltaY < 10) {
+//           lastPointerUpTs = Date.now(); // Record this pointerup time.
+//           console.log("Dispatching synthetic click event on", element.id);
+//           // Dispatch a synthetic click event to activate the element's attached click handlers.
+//           element.dispatchEvent(new MouseEvent("click", {
+//             bubbles: true,
+//             cancelable: true,
+//             view: window
+//           }));
+//         }
+//         pointerDownX = null;
+//         pointerDownY = null;
+//       });
+// 
+//       element.addEventListener("pointercancel", function () {
+//         pointerDownX = null;
+//         pointerDownY = null;
+//       });
+// 
+//       // Prevent long-press context menu (e.g. the "save image" prompt) on this element.
+//       element.addEventListener("contextmenu", function (e) {
+//         e.preventDefault();
+//         console.log("Preventing contextmenu on", element.id);
+//       });
+//     }
+// 
+//     // List of element IDs that need the mobile click fix.
+//     // Adding "recordedAudio" to also fix the audio preview play button.
+//     const elementIds = ["submitMp3", "uploadMp3Btn", "uploadLogoBtn", "removeAudioBtn", "recordedAudio"];
+//     elementIds.forEach(function (id) {
+//       const el = document.getElementById(id);
+//       if (el) {
+//         attachMobileFix(el);
+//       } else {
+//         console.error("Element with ID '" + id + "' not found.");
+//       }
+//     });
+//   }
+// ===== END of out-of-date legacy UnionRadio block (Parts 49-50) =====
 	
 	
 	// ********NotDOMed**************Part 51 This code below, is the code for: "turning the DATE for an Ad's Image01 section (ad of top right of uminion website) into a 'date that updates itself' -8:38pm(sh) on 5/5/25

@@ -17,9 +17,10 @@ let started = false;
 const queue: Ev[] = [];
 
 const nav = navigator as Navigator & { globalPrivacyControl?: boolean; doNotTrack?: string };
-const optedOut = () => nav.globalPrivacyControl === true || nav.doNotTrack === '1';
+export const optedOut = () => nav.globalPrivacyControl === true || nav.doNotTrack === '1';
 
-function sessionId() {
+/** 13.055: also used by UnionRadio's "I'm here" note (radio-engine.ts), so both count the same tab once. */
+export function sessionId() {
   try {
     let id = sessionStorage.getItem('uhub-health-session');
     if (!id) {

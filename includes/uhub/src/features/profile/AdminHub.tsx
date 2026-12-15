@@ -7,6 +7,8 @@ import { useAuth } from '../../hooks/useAuth';
 // 13.044: Reports (chat rooms, World Feed, direct messages, profiles) and the reactionEmojisButton (moved here from UmiMatch → Reports).
 const FriendReportsPanel = React.lazy(() => import('../friends/FriendReportsPanel'));
 const ReactionEmojisPanel = React.lazy(() => import('../umimatch/ReactionEmojisPanel'));
+const SiteSettingsPanel = React.lazy(() => import('./SiteSettingsPanel')); // 13.056 (Salem F/GG/BB/QQ/JJ), user id 1 only
+const DraftUminionMail = React.lazy(() => import('./DraftUminionMail')); // 13.059 (Salem AA)
 const UMIMATCH_ADMIN_ID = 1; // the reaction-emoji upload is UmiMatch's admin (user id 1) only, as before
 import { Button } from '../../components/ui/button';
 import {
@@ -117,14 +119,16 @@ const UHomeHubButtonsAdminButton = ({ small = false }: { small?: boolean }) => {
 };
 
 // Admin Hub: the one place for every high-high-high admin editor button. Each button opens the same editor it always has.
-const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenManagedCarouselAdmin }: {
+const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenManagedCarouselAdmin, onOpenTraffic }: {
   welcomeButton: React.ReactNode; // the "T" welcome-title button, made in the hub (it needs the hub's SitePageModal)
   onClose: () => void;
   onOpenUnionNews14Modal: () => void;
   onOpenManagedCarouselAdmin: (slot: ManagedCarouselAdminTarget) => void;
+  onOpenTraffic?: () => void; // 13.056 (Salem J): phones have no top-left Traffic button, so it is here
 }) => {
   const { user } = useAuth();
-  const [panel, setPanel] = useState<'reports' | 'emojis' | null>(null);
+  const [panel, setPanel] = useState<'reports' | 'emojis' | 'settings' | 'mail' | null>(null);
+  const [category, setCategory] = useState<'pictures' | 'people' | 'site'>('pictures'); // 13.059 (Salem B.2.9): category pages
   return <>
   <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 p-4">
     <div role="dialog" aria-modal="true" aria-label="Admin Hub" className="uhub-admin-hub w-[92vw] max-w-xl rounded-md border bg-black p-4 text-white">
@@ -132,7 +136,14 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
         <h3 className="font-bold">Admin Hub</h3>
         <Button type="button" variant="outline" size="icon" aria-label="Close Admin Hub" onClick={onClose}><X className="h-4 w-4" /></Button>
       </div>
-      <div className="uhub-admin-button-row flex min-w-0 flex-wrap items-center gap-2">
+      {/* 13.059 (Salem B.2.9): the buttons are split into category pages. ~~one row of every button~~ (out of date) */}
+      <div className="mb-3 flex flex-wrap gap-1" role="tablist" aria-label="Admin Hub pages">
+        {([['pictures', 'Pictures + carousels'], ['people', 'Members + reports'], ['site', 'Site + traffic']] as const).map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={category === key} onClick={() => setCategory(key)} data-admin-category={key}
+            className={`rounded px-3 py-1 text-xs font-semibold ${category === key ? 'bg-orange-600 text-black' : 'border border-gray-700 bg-transparent text-gray-200'}`}>{label}</button>
+        ))}
+      </div>
+      {category === 'pictures' && <div className="uhub-admin-button-row flex min-w-0 flex-wrap items-center gap-2">
         <Button className="bg-green-700 hover:bg-green-800 text-white text-sm" onClick={onOpenUnionNews14Modal}>Add Images?</Button>
         <Button className="bg-yellow-400 hover:bg-yellow-500 text-black text-sm" onClick={() => onOpenManagedCarouselAdmin('left')}>L</Button>
         <Button className="bg-gray-300 hover:bg-gray-200 text-[#b87333] font-extrabold text-sm" title="CenterImageCarousel" onClick={() => onOpenManagedCarouselAdmin('center')}>C</Button>
@@ -141,14 +152,24 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
         <Button className="bg-purple-600 hover:bg-purple-700 text-white text-sm" onClick={() => onOpenManagedCarouselAdmin('bottom')}>Down</Button>
         {welcomeButton}
         <UHomeHubButtonsAdminButton />
+      </div>}
+      {category === 'people' && <div className="uhub-admin-button-row flex min-w-0 flex-wrap items-center gap-2">
         <Button className="bg-red-700 hover:bg-red-800 text-white text-sm" onClick={() => setPanel('reports')}>Reports</Button>
+        <Button className="bg-amber-500 hover:bg-amber-600 text-black text-sm font-bold" onClick={() => setPanel('mail')} data-admin-draft-mail>Draft uminionMail</Button>
         {user?.id === UMIMATCH_ADMIN_ID && <Button className="bg-green-600 hover:bg-green-700 text-white text-sm" onClick={() => setPanel('emojis')}>reactionEmojisButton</Button>}
-      </div>
+      </div>}
+      {category === 'site' && <div className="uhub-admin-button-row flex min-w-0 flex-wrap items-center gap-2">
+        {user?.id === UMIMATCH_ADMIN_ID && <Button className="bg-sky-600 hover:bg-sky-700 text-white text-sm" onClick={() => setPanel('settings')} data-admin-site-settings>Site settings</Button>}
+        {onOpenTraffic && <Button className="bg-orange-600 hover:bg-orange-700 text-black text-sm font-bold" onClick={onOpenTraffic} data-admin-traffic>Traffic</Button>}
+        {user?.id !== UMIMATCH_ADMIN_ID && !onOpenTraffic && <p className="text-xs text-gray-400">Site settings are for user id 1; Traffic is the top-left button.</p>}
+      </div>}
     </div>
   </div>
   <Suspense fallback={null}>
     {panel === 'reports' && <FriendReportsPanel onClose={() => setPanel(null)} />}
     {panel === 'emojis' && <ReactionEmojisPanel onClose={() => setPanel(null)} />}
+    {panel === 'settings' && <SiteSettingsPanel onClose={() => setPanel(null)} />}
+    {panel === 'mail' && <DraftUminionMail onClose={() => setPanel(null)} />}
   </Suspense>
   </>;
 };

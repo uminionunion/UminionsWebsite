@@ -194,6 +194,10 @@ export function initializeMemeDatabase(main: Database.Database, mainPath: string
     if (!columns.some(column => column.name === 'is_edited')) {
       sqlite.exec('ALTER TABLE MemeImplementation001Posts ADD COLUMN is_edited INTEGER NOT NULL DEFAULT 0');
     }
+    // 13.059 (Salem B.2.5): MemeBox follows the 5 / 10 / 30 rule; "an automatic report was already sent".
+    if (!columns.some(column => column.name === 'auto_reported')) {
+      sqlite.exec('ALTER TABLE MemeImplementation001Posts ADD COLUMN auto_reported INTEGER NOT NULL DEFAULT 0');
+    }
     dropStaleUserReferences(sqlite, memePath); // 13.045: new members could not post/comment/vote (see the function)
     // 13.046 (Salem): views per post per day (counts only, never who), and user 3's big uploads waiting to be posted 20 at a time.
     sqlite.exec(`
