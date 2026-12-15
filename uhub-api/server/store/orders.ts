@@ -1,0 +1,235 @@
+// README 21.008 (V3.06, Salem L, GG, HH): orders from WooCommerce, seller money held in escrow, PixelTickets.
+//
+// WooCommerce takes the payment (Stripe, or any gateway added later). We never trust what a nudge or webhook SAYS about an order:
+// every time, we ask WordPress for the order itself (pull-on-notify), and every hour we ask for all orders changed since the last
+// look (reconciliation), so a missed nudge is caught.
+//
+// For a PAID order (WooCommerce status processing or completed), each line is handled once (action keys in StoreActionLog):
+//   - a Union product (store 0-30, or a WooCommerce product the uHub does not know) → Union money, nothing to pay out;
+//   - a member's product (store_type 'user') → SellerEscrow row: gross = line + its tax + its share of shipping;
+//     97% is the seller's, 3% the Union's. The seller is paid only after they send proof of shipping and user id 1 approves;
+//   - a PixelTickets product → the buyer's uHub account gets N PixelTickets per item (once per order line).
+// Then "delivered" is written back to WooCommerce (an order note + _uhub_delivered), so both databases know.
+// A refunded line: escrow → refunded (if not paid out yet), PixelTickets taken back (once). A failed payment: the buyer gets a
+// umiMail asking them to try again; we never retry a payment ourselves.
+import { sql } from 'kysely';
+import { db } from '../db.js';
+import { wpStore } from './wp-bridge.js';
+import { logAction, setActionState, onceAction, reached, PURCHASE_RETAIN } from './store-log.js';
+import { PIXELTICKET_SKU, normalizeSku } from './catalog.js';
+import { sendSystemNotice } from '../umimail.js';
+
+export const SELLER_SHARE = 0.97; // Salem L: 97% to the seller, 3% to the Union (on the whole sale: item + tax + shipping share)
+const ADMIN_ID = 1;
+const cents = (value: unknown) => Math.round((Number(value) || 0) * 100);
+const money = (c: number, currency = 'USD') => `${(c / 100).toFixed(2)} ${currency}`;
+
+type WcLine = {
+  item_id: number; product_id: number; variation_id: number; sku: string; name: string; quantity: number; total: string; total_tax: string;
+  refunded_total: string; refunded_qty: number; uhub_product_id: number | null; seller_user_id: number | null; pixeltickets: number;
+};
+type WcOrder = {
+  id: number; status: string; is_paid: boolean; currency: string; total: string; total_tax: string; shipping_total: string; shipping_tax: string;
+  total_refunded: string; payment_method: string; date_created: string | null; date_paid: string | null; uhub_user_id: number | null;
+  delivered: boolean; lines: WcLine[];
+};
+
+const PAID = new Set(['processing', 'completed']);
+const FAILED = new Set(['failed']);
+
+/** Asks WordPress for one order and brings our copy and its effects up to date. Safe to call any number of times. */
+export async function syncOrder(wcOrderId: number): Promise<{ status: string; paid: boolean } | null> {
+  if (!Number.isInteger(wcOrderId) || wcOrderId <= 0) return null;
+  const answer = await wpStore<{ order: WcOrder | null }>('order', { id: wcOrderId });
+  const order = answer.order;
+  if (!order) return null;
+  const now = new Date().toISOString();
+  const lines = order.lines || [];
+  const shippingCents = cents(order.shipping_total) + cents(order.shipping_tax);
+  const linesTotal = lines.reduce((sum, l) => sum + Math.max(0, cents(l.total)), 0);
+  // Shipping is shared between the lines by their price (the last line takes the rounding cents).
+  let shippingLeft = shippingCents;
+  const shares = lines.map((l, index) => {
+    if (index === lines.length - 1) return shippingLeft;
+    const share = linesTotal > 0 ? Math.floor(shippingCents * Math.max(0, cents(l.total)) / linesTotal) : 0;
+    shippingLeft -= share;
+    return share;
+  });
+
+  const paid = !!order.is_paid || PAID.has(order.status);
+  const orderValues = {
+    status: order.status, is_paid: paid ? 1 : 0, currency: order.currency || 'USD', total_cents: cents(order.total), tax_cents: cents(order.total_tax),
+    shipping_cents: shippingCents, refunded_cents: cents(order.total_refunded), payment_method: order.payment_method || null,
+    buyer_user_id: order.uhub_user_id || null, created_at: order.date_created, paid_at: order.date_paid, synced_at: now, retain_until: PURCHASE_RETAIN(),
+  };
+  await db.insertInto('StoreOrders').values({ wc_order_id: order.id, ...orderValues, delivered_at: null })
+    .onConflict(oc => oc.column('wc_order_id').doUpdateSet(orderValues)).execute();
+
+  for (const [index, line] of lines.entries()) {
+    // Who is this line's money for? The uHub product linked to this WooCommerce product decides (WooCommerce meta first, SKU second).
+    let uhubProductId = line.uhub_product_id || null;
+    let product = uhubProductId ? await db.selectFrom('MainHubUpgradeV001ForProducts').select(['id', 'store_type', 'user_id']).where('id', '=', uhubProductId).executeTakeFirst() : undefined;
+    if (!product && line.sku) {
+      product = await db.selectFrom('MainHubUpgradeV001ForProducts').select(['id', 'store_type', 'user_id'])
+        .where(sql<boolean>`lower(trim(sku_id)) = lower(${normalizeSku(line.sku)})`).executeTakeFirst();
+      uhubProductId = product?.id ?? null;
+    }
+    const pixelMatch = PIXELTICKET_SKU.exec(line.sku || '');
+    const pixeltickets = line.pixeltickets > 0 ? line.pixeltickets : pixelMatch ? Number(pixelMatch[1]) : 0;
+    const sellerId = product?.store_type === 'user' && product.user_id ? product.user_id : null;
+    const kind = pixeltickets > 0 ? 'pixeltickets' : sellerId ? 'seller' : 'union';
+    const lineValues = {
+      wc_product_id: line.product_id || null, wc_variation_id: line.variation_id || null, sku: line.sku || null, name: String(line.name || '').slice(0, 300),
+      quantity: Number(line.quantity) || 1, line_cents: cents(line.total), tax_cents: cents(line.total_tax), shipping_share_cents: shares[index] || 0,
+      refunded_cents: Math.abs(cents(line.refunded_total)), uhub_product_id: uhubProductId, seller_user_id: sellerId, kind, pixeltickets_each: pixeltickets,
+    };
+    await db.insertInto('StoreOrderLines').values({ wc_order_id: order.id, wc_item_id: line.item_id, ...lineValues })
+      .onConflict(oc => oc.columns(['wc_order_id', 'wc_item_id']).doUpdateSet(lineValues)).execute();
+  }
+
+  if (paid) await deliverPaidOrder(order.id);
+  if (FAILED.has(order.status)) await tellBuyerPaymentFailed(order.id);
+  await handleRefunds(order.id);
+  return { status: order.status, paid };
+}
+
+/** Everything a paid order sets off, each step once. Delivery steps are tried again later if they fail. */
+export async function deliverPaidOrder(wcOrderId: number) {
+  const order = await db.selectFrom('StoreOrders').selectAll().where('wc_order_id', '=', wcOrderId).executeTakeFirst();
+  if (!order || !order.is_paid) return;
+  // The purchase itself, kept 27 years.
+  const purchaseKey = `order:${wcOrderId}:paid`;
+  const purchase = await logAction(purchaseKey, 'order-paid', String(wcOrderId), 'purchase', { total_cents: order.total_cents, currency: order.currency });
+  if (!reached(purchase.state, 'confirmed')) { await setActionState(purchaseKey, 'doing'); await setActionState(purchaseKey, 'done'); await setActionState(purchaseKey, 'confirmed'); }
+
+  const lines = await db.selectFrom('StoreOrderLines').selectAll().where('wc_order_id', '=', wcOrderId).execute();
+  let allDelivered = true;
+  for (const line of lines) {
+    if (line.kind === 'seller' && line.seller_user_id) {
+      const result = await onceAction(`escrow:${wcOrderId}:${line.wc_item_id}`, 'escrow-hold', `${wcOrderId}/${line.wc_item_id}`, 'purchase', async () => {
+        const gross = line.line_cents + line.tax_cents + line.shipping_share_cents;
+        const seller = Math.floor(gross * SELLER_SHARE);
+        await db.insertInto('SellerEscrow').values({
+          wc_order_id: wcOrderId, wc_item_id: line.wc_item_id, seller_user_id: line.seller_user_id!, uhub_product_id: line.uhub_product_id,
+          gross_cents: gross, seller_cents: seller, union_cents: gross - seller, state: 'awaiting_shipment', retain_until: PURCHASE_RETAIN(),
+        }).onConflict(oc => oc.columns(['wc_order_id', 'wc_item_id']).doNothing()).execute();
+        await sendSystemNotice([line.seller_user_id!], `You sold: ${line.name || 'an item'}`,
+          `Order #${wcOrderId}: ${line.quantity} × ${line.name}.\nYour share (97%): ${money(seller, order.currency || 'USD')}.\n\nShip it, then open uHub → Store → My sales and send the tracking number (and a photo if you like). An admin checks it, then your money is sent.`,
+          null, true, true);
+        return { gross, seller };
+      }, { seller: line.seller_user_id });
+      if (result.error) allDelivered = false;
+    }
+    if (line.kind === 'pixeltickets' && line.pixeltickets_each > 0) {
+      if (!order.buyer_user_id) {
+        await logAction(`pixeltickets:${wcOrderId}:${line.wc_item_id}:no-account`, 'pixeltickets-credit', `${wcOrderId}/${line.wc_item_id}`, 'purchase',
+          { reason: 'The order has no uHub account (bought while logged out). User id 1 can credit it in Admin Hub → Store.' });
+        allDelivered = false;
+        continue;
+      }
+      const amount = line.pixeltickets_each * line.quantity;
+      const result = await onceAction(`pixeltickets:${wcOrderId}:${line.wc_item_id}`, 'pixeltickets-credit', `${wcOrderId}/${line.wc_item_id}`, 'purchase', async () => {
+        await creditPixelTickets(order.buyer_user_id!, amount, `wc:${wcOrderId}:${line.wc_item_id}`, `bought (order #${wcOrderId})`);
+        await sendSystemNotice([order.buyer_user_id!], `${amount} PixelTicket${amount === 1 ? '' : 's'} added`, `Thank you! Order #${wcOrderId} added ${amount} PixelTicket${amount === 1 ? '' : 's'} to your Million-Pixel inventory.`, null, true, true);
+        return { amount };
+      }, { user: order.buyer_user_id, amount });
+      if (result.error) allDelivered = false;
+    }
+  }
+  if (order.buyer_user_id) {
+    await onceAction(`order:${wcOrderId}:receipt`, 'order-receipt', String(wcOrderId), 'purchase', async () => {
+      await sendSystemNotice([order.buyer_user_id!], `Thank you for your order #${wcOrderId}`, `Total: ${money(order.total_cents, order.currency || 'USD')}. Payment received.\nYou can follow it in uHub → Store → My orders.`, null, false, true);
+    });
+  }
+  if (!allDelivered) return;
+  // Both databases learn it was delivered (so it is never done twice, and WooCommerce shows it in the order notes).
+  const deliveredKey = `order:${wcOrderId}:delivered`;
+  const row = await logAction(deliveredKey, 'order-delivered', String(wcOrderId), 'purchase');
+  if (reached(row.state, 'delivered')) return;
+  try {
+    await setActionState(deliveredKey, 'doing');
+    await wpStore('order-note', { id: wcOrderId, delivered: true, note: `uHub: order taken in and delivered (${lines.length} line${lines.length === 1 ? '' : 's'}).` });
+    await db.updateTable('StoreOrders').set({ delivered_at: new Date().toISOString() }).where('wc_order_id', '=', wcOrderId).execute();
+    await setActionState(deliveredKey, 'delivered');
+  } catch (error) {
+    await setActionState(deliveredKey, 'failed', String((error as Error)?.message || error)); // tried again by the hourly check
+  }
+}
+
+async function tellBuyerPaymentFailed(wcOrderId: number) {
+  const order = await db.selectFrom('StoreOrders').select(['buyer_user_id']).where('wc_order_id', '=', wcOrderId).executeTakeFirst();
+  if (!order?.buyer_user_id) return;
+  await onceAction(`order:${wcOrderId}:payment-failed-notice`, 'payment-failed', String(wcOrderId), 'error', async () => {
+    await sendSystemNotice([order.buyer_user_id!], `Your payment did not go through (order #${wcOrderId})`,
+      'Nothing was charged for this order. Please open the cart and try again, or use another card.', null, true);
+  });
+}
+
+async function handleRefunds(wcOrderId: number) {
+  const lines = await db.selectFrom('StoreOrderLines').selectAll().where('wc_order_id', '=', wcOrderId).where('refunded_cents', '>', 0).execute();
+  const order = await db.selectFrom('StoreOrders').select(['buyer_user_id', 'status']).where('wc_order_id', '=', wcOrderId).executeTakeFirst();
+  const fullyRefunded = order?.status === 'refunded';
+  for (const line of lines) {
+    const whole = fullyRefunded || line.refunded_cents >= line.line_cents;
+    if (line.kind === 'seller') {
+      const escrow = await db.selectFrom('SellerEscrow').selectAll().where('wc_order_id', '=', wcOrderId).where('wc_item_id', '=', line.wc_item_id).executeTakeFirst();
+      if (!escrow || escrow.state === 'refunded') continue;
+      await onceAction(`escrow:${wcOrderId}:${line.wc_item_id}:refund:${line.refunded_cents}`, 'escrow-refund', `${wcOrderId}/${line.wc_item_id}`, 'purchase', async () => {
+        if (escrow.state === 'payout_sent') {
+          await sendSystemNotice([ADMIN_ID], `Refund AFTER payout: order #${wcOrderId}`, `Line ${line.wc_item_id} (${line.name}) was refunded after the seller was paid. Please settle it with the seller by hand.`, null, true);
+          return;
+        }
+        if (whole) {
+          await db.updateTable('SellerEscrow').set({ state: 'refunded', refunded_at: new Date().toISOString(), updated_at: new Date().toISOString() }).where('id', '=', escrow.id).execute();
+        } else {
+          const gross = Math.max(0, line.line_cents + line.tax_cents + line.shipping_share_cents - line.refunded_cents);
+          const seller = Math.floor(gross * SELLER_SHARE);
+          await db.updateTable('SellerEscrow').set({ gross_cents: gross, seller_cents: seller, union_cents: gross - seller, updated_at: new Date().toISOString() }).where('id', '=', escrow.id).execute();
+        }
+        await sendSystemNotice([escrow.seller_user_id], `Refund on order #${wcOrderId}`, `${line.name}: ${whole ? 'refunded in full, so there is nothing to ship or pay out' : 'partly refunded; your share was lowered to match'}.`, null, true);
+      });
+    }
+    if (line.kind === 'pixeltickets' && whole && order?.buyer_user_id) {
+      const amount = line.pixeltickets_each * line.quantity;
+      await onceAction(`pixeltickets:${wcOrderId}:${line.wc_item_id}:refund`, 'pixeltickets-refund', `${wcOrderId}/${line.wc_item_id}`, 'purchase', async () => {
+        await creditPixelTickets(order.buyer_user_id!, -amount, `wc-refund:${wcOrderId}:${line.wc_item_id}`, `refunded (order #${wcOrderId})`);
+      });
+    }
+  }
+}
+
+/** Adds (or, negative, takes back) PixelTickets once per ref. The balance never goes below 0. */
+export async function creditPixelTickets(userId: number, delta: number, ref: string, reason: string) {
+  await db.transaction().execute(async trx => {
+    const inserted = await trx.insertInto('PixelTicketLedger').values({ user_id: userId, delta, reason, ref })
+      .onConflict(oc => oc.column('ref').doNothing()).executeTakeFirst();
+    if (!Number(inserted.numInsertedOrUpdatedRows)) return; // this ref was already counted
+    const current = await trx.selectFrom('MillionPixelUserTickets').select('total_pixeltickets').where('user_id', '=', userId).executeTakeFirst();
+    const next = Math.max(0, (current?.total_pixeltickets || 0) + delta);
+    if (current) await trx.updateTable('MillionPixelUserTickets').set({ total_pixeltickets: next }).where('user_id', '=', userId).execute();
+    else await trx.insertInto('MillionPixelUserTickets').values({ user_id: userId, total_pixeltickets: next }).execute();
+  });
+}
+
+const LAST_SYNC_KEY = 'store_orders_last_sync';
+/** Hourly: every order changed since the last look; and delivery steps that failed are tried again. */
+export async function reconcileOrders() {
+  const row = await db.selectFrom('SecretSettings').select('value').where('key', '=', LAST_SYNC_KEY).executeTakeFirst();
+  const since = row?.value || new Date(Date.now() - 30 * 86400_000).toISOString();
+  const started = new Date().toISOString();
+  const answer = await wpStore<{ ids: number[] }>('orders-changed', { since }, 60_000);
+  let done = 0;
+  for (const id of answer.ids || []) {
+    try { await syncOrder(Number(id)); done += 1; } catch (error) { console.warn(`[STORE] order ${id} sync failed:`, (error as Error).message); }
+  }
+  // Delivery steps that failed (never payments): try again.
+  const failed = await db.selectFrom('StoreActionLog').select(['ref']).where('state', '=', 'failed')
+    .where('kind', 'in', ['order-delivered', 'escrow-hold', 'pixeltickets-credit', 'order-receipt']).limit(100).execute();
+  // onceAction runs a step again when its last try failed (delivery is retried; a payment never is: payouts are not here).
+  for (const orderId of new Set(failed.map(f => Number(String(f.ref || '').split('/')[0])).filter(Boolean))) {
+    await deliverPaidOrder(orderId).catch(() => undefined);
+  }
+  await db.insertInto('SecretSettings').values({ key: LAST_SYNC_KEY, value: started, updated_at: started })
+    .onConflict(oc => oc.column('key').doUpdateSet({ value: started, updated_at: started })).execute();
+  return { orders: done };
+}

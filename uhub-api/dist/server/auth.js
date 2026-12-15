@@ -6,6 +6,7 @@ import { sql } from 'kysely';
 const router = Router();
 import { readTokenUser } from './auth-middleware.js'; // Quest 24: one place reads the secret
 import { issueLoginCookie, clearLoginCookie, tokenVersionOk } from './session-cookie.js'; // 21.002
+import { cleanEmail, cleanPhone } from './account-settings.js'; // 21.004
 import { clientAddress, hashAddress } from './client-address.js';
 // ---------------------------------------------------------------------------------------------------------------------------
 // 13.059 (Salem FF, Quest 29): "locked out after 5 attempts for 3 hours" and "the same IP can only create a new account
@@ -90,6 +91,17 @@ router.post('/signup', async (req, res) => {
         res.status(400).json({ error: 'Username and password required' });
         return;
     }
+    // 21.004 (Salem N): the email and phone number the sign-up form asks for are saved now (both optional; checked if given).
+    const signupEmail = cleanEmail(req.body?.email);
+    const signupPhone = cleanPhone(req.body?.phoneNumber ?? req.body?.phone);
+    if (signupEmail === undefined) {
+        res.status(400).json({ error: 'That email address does not look right.' });
+        return;
+    }
+    if (signupPhone === undefined) {
+        res.status(400).json({ error: 'That phone number does not look right (7 to 20 digits).' });
+        return;
+    }
     try {
         const prefixedUsername = 'u' + username;
         if (String(username).length > 60) {
@@ -136,6 +148,8 @@ router.post('/signup', async (req, res) => {
             .values({
             username: prefixedUsername,
             password: hashedPassword,
+            email: signupEmail, // 21.004
+            phone_number: signupPhone, // 21.004
             is_high_high_high_admin: isHighHighHighAdmin,
             is_high_admin: 0, // Only assign via database/admin panel
             is_high_high_admin: isHighHighAdmin,

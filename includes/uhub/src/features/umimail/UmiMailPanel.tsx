@@ -30,11 +30,15 @@ export default function UmiMailPanel() {
   const [composing, setComposing] = useState(false);
   const [draft, setDraft] = useState({ to: '', subject: '', body: '' });
   const [note, setNote] = useState('');
+  // 21.006 (Salem T): Immediate puts the mail at the top of the queue. A few a week; the switch turns off when none is left.
+  const [immediate, setImmediate] = useState(false);
+  const [immediateAvailable, setImmediateAvailable] = useState(false);
   const [error, setError] = useState('');
   const load = useCallback(async (which: Folder = folder) => {
     try {
-      const d = await api<{ mails: UmiMail[]; address: string; unread: number }>(`/api/umimail?folder=${which}`);
+      const d = await api<{ mails: UmiMail[]; address: string; unread: number; immediate_available?: boolean }>(`/api/umimail?folder=${which}`);
       setMails(d.mails); setAddress(d.address || ''); setUnread(d.unread); setUmiMailUnread(d.unread);
+      setImmediateAvailable(!!d.immediate_available); if (!d.immediate_available) setImmediate(false);
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not open umiMail'); }
   }, [folder]);
   useEffect(() => { setMails(null); setOpenId(null); void load(folder); }, [folder, load]);
@@ -59,9 +63,10 @@ export default function UmiMailPanel() {
     await api('/api/umimail/block', { method: 'POST', json: { address: addr } }); setOpenId(null); await load(); return `${addr} is blocked.`;
   });
   const send = (e: React.FormEvent) => { e.preventDefault(); void act(async () => {
-    const d = await api<{ to: string }>('/api/umimail', { method: 'POST', json: draft });
+    const d = await api<{ to: string; immediate?: boolean; immediate_available?: boolean }>('/api/umimail', { method: 'POST', json: { ...draft, immediate: immediate && immediateAvailable } });
     setDraft({ to: '', subject: '', body: '' }); setComposing(false); if (folder === 'sent') await load('sent');
-    return `Sent to ${d.to}.`;
+    setImmediateAvailable(!!d.immediate_available); setImmediate(false);
+    return d.immediate ? `Sent to ${d.to} right away.` : `Sent to ${d.to}. It arrives within a few minutes.`;
   }); };
   const reply = (m: UmiMail) => { setDraft({ to: m.from_address || '', subject: m.subject.startsWith('Re: ') ? m.subject : `Re: ${m.subject}`, body: '' }); setComposing(true); setOpenId(null); };
   const folderButton = (key: Folder, label: string, icon: React.ReactNode) => (
@@ -110,6 +115,10 @@ export default function UmiMailPanel() {
               <input className={input} placeholder="To: uName@umiMail.com" value={draft.to} onChange={e => setDraft({ ...draft, to: e.target.value })} aria-label="To" required maxLength={60} />
               <input className={input} placeholder="Subject" value={draft.subject} onChange={e => setDraft({ ...draft, subject: e.target.value })} aria-label="Subject" required maxLength={150} />
               <textarea className={input} rows={6} placeholder="Write your umiMail…" value={draft.body} onChange={e => setDraft({ ...draft, body: e.target.value })} aria-label="Message" required maxLength={5000} />
+              <label className={`flex items-center gap-2 text-xs ${immediateAvailable ? 'text-gray-200' : 'text-gray-500'}`} data-umimail-immediate>
+                <input type="checkbox" checked={immediate && immediateAvailable} disabled={!immediateAvailable} onChange={e => setImmediate(e.target.checked)} />
+                Immediate {immediateAvailable ? '(delivered right away)' : '(not available until next week)'}
+              </label>
               <div className="flex gap-2">
                 <button type="submit" className="uhub-orange-gradient inline-flex items-center gap-1 rounded px-3 py-1 text-sm font-bold text-black" data-umimail-send><Send className="h-4 w-4" /> Send</button>
                 <button type="button" className="rounded border border-gray-700 bg-transparent px-3 py-1 text-sm text-gray-200" onClick={() => setComposing(false)}>Cancel</button>

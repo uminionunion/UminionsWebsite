@@ -9,6 +9,7 @@ import { Router } from 'express';
 import { db } from './db.js';
 import { requireAuth } from './auth-middleware.js';
 import { isTopAdmin } from './community.js';
+import { queueUmiMail, useImmediate, immediateAvailable } from './umimail-queue.js'; // 21.006
 export const UMIMAIL_DOMAIN = 'umiMail.com';
 export const KEEP_DAYS = 3;
 export const SAVED_KEEP_DAYS = 3 * 365;
@@ -40,15 +41,19 @@ export async function sendNotices(recipientIds, authorId, subject, body, link) {
         const blocked = new Set(blocks.map(b => (b.blocker_id === authorId ? b.blocked_id : b.blocker_id)));
         ids = ids.filter(id => !blocked.has(id));
     }
-    const now = new Date().toISOString();
-    const expires = expiresFor(false);
-    for (let i = 0; i < ids.length; i += 200) {
-        await db.insertInto('UmiMail').values(ids.slice(i, i + 200).map(id => ({
-            owner_id: id, folder: 'inbox', kind: 'notice', from_user_id: authorId, to_user_id: id,
-            subject: clean(subject, 150), body: clean(body, 2000), link: link ? clean(link, 300) : null, created_at: now, expires_at: expires,
-        }))).execute();
-    }
+    // 21.006 (V3.06): notices go through the umiMail queue (delivered when the server is quiet). ~~Written straight into UmiMail~~.
+    await queueUmiMail({ kind: 'notice', fromUserId: authorId, toUserIds: ids, subject: clean(subject, 150), body: clean(body, 2000), link: link ? clean(link, 300) : null });
     return ids.length;
+}
+/** 21.006: a store / admin notice from Uminion (no author). immediate = delivered at once (does not use anyone's weekly immediates). */
+export async function sendSystemNotice(recipientIds, subject, body, link = null, immediate = false, keepSaved = false) {
+    try {
+        return await queueUmiMail({ kind: 'notice', fromUserId: null, toUserIds: recipientIds, subject: clean(subject, 150), body: clean(body, 5000), link: link ? clean(link, 300) : null, immediate, keepSaved });
+    }
+    catch (error) {
+        console.error('[UMIMAIL] system notice failed:', error);
+        return 0;
+    }
 }
 /** Something new from a member: a notice to everyone who follows them on UnionRadio (UserBroadcasterFollows). Never throws. */
 export async function notifyFollowers(authorId, what, title, link) {
@@ -123,15 +128,9 @@ export async function notifyEpisodeChange(episodeId, actorId, subject, body, als
 /** 13.059 (Salem AA): "Draft uminionMail" in the Admin Hub: one umiMail to every account's inbox (deleted accounts skipped). */
 export async function sendToEveryone(subject, body) {
     const rows = await db.selectFrom('users').select('id').where(eb => eb.or([eb('account_deleted_at', 'is', null)])).execute();
-    const now = new Date().toISOString();
-    const expires = expiresFor(true); // kept like saved mail (3 years) so nobody misses it
     const ids = rows.map(r => r.id);
-    for (let i = 0; i < ids.length; i += 200) {
-        await db.insertInto('UmiMail').values(ids.slice(i, i + 200).map(id => ({
-            owner_id: id, folder: 'inbox', kind: 'announcement', from_user_id: null, to_user_id: id,
-            subject: clean(subject, 150), body: clean(body, 5000), link: null, created_at: now, expires_at: expires,
-        }))).execute();
-    }
+    // 21.006: through the queue, kept like saved mail (3 years) so nobody misses it.
+    await queueUmiMail({ kind: 'announcement', fromUserId: null, toUserIds: ids, subject: clean(subject, 150), body: clean(body, 5000), link: null, keepSaved: true });
     return ids.length;
 }
 /** Deletes what was kept long enough (3 days, or 3 years while saved). Runs every hour. */
@@ -171,6 +170,7 @@ router.get('/api/umimail', requireAuth, async (req, res) => {
         res.set('Cache-Control', 'no-store');
         res.json({
             address: user ? addressOf(user.username) : null, unread: Number(n), keepDays: KEEP_DAYS, savedKeepDays: SAVED_KEEP_DAYS,
+            immediate_available: await immediateAvailable(userId), // 21.006: only yes/no, never how many are left
             mails: rows.map(r => ({ ...r, from_address: (r.kind === 'notice' || r.kind === 'announcement') && !r.from_username ? `uminion@${UMIMAIL_DOMAIN}` : r.from_username ? addressOf(r.from_username) : null,
                 to_address: r.to_username ? addressOf(r.to_username) : null })),
         });
@@ -216,11 +216,12 @@ router.post('/api/umimail', requireAuth, async (req, res) => {
             return res.status(429).json({ error: `You can send ${MAX_SENT_PER_DAY} umiMails a day. Try again tomorrow.` });
         const now = new Date().toISOString();
         const expires = expiresFor(false);
-        await db.insertInto('UmiMail').values([
-            { owner_id: to.id, folder: 'inbox', kind: 'mail', from_user_id: userId, to_user_id: to.id, subject, body, link: null, created_at: now, expires_at: expires },
-            { owner_id: userId, folder: 'sent', kind: 'mail', from_user_id: userId, to_user_id: to.id, subject, body, link: null, created_at: now, read_at: now, expires_at: expires },
-        ]).execute();
-        res.status(201).json({ ok: true, to: addressOf(to.username) });
+        // 21.006 (V3.06): the sender's Sent copy now; the recipient's copy through the queue (when quiet, or at once if Immediate).
+        // ~~Both copies were written here at once~~ (out of date).
+        await db.insertInto('UmiMail').values({ owner_id: userId, folder: 'sent', kind: 'mail', from_user_id: userId, to_user_id: to.id, subject, body, link: null, created_at: now, read_at: now, expires_at: expires }).execute();
+        const immediate = req.body?.immediate === true && await useImmediate(userId);
+        await queueUmiMail({ kind: 'mail', fromUserId: userId, toUserIds: [to.id], subject, body, link: null, immediate });
+        res.status(201).json({ ok: true, to: addressOf(to.username), immediate, immediate_available: await immediateAvailable(userId) });
     }
     catch (error) {
         console.error('[UMIMAIL] send failed:', error);

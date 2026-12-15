@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { TakeoverSettingSwitch } from '../unionradio/radio-takeover';
 import { DeleteAccountBox, MyStuffPanel } from './MyStuffPanel'; // 13.059 (Salem DD)
+import { AccountSecurityPanel } from './AccountSecurityPanel'; // 21.004 (V3.06)
 // 13.058 (Salem N): umiMail is the top half of Settings (loaded only when Settings opens).
 const UmiMailPanel = React.lazy(() => import('../umimail/UmiMailPanel'));
 
@@ -133,6 +134,7 @@ const MainUhubFeatureV001ForSettingsView = () => {
     <div className="space-y-8">
       {user && <React.Suspense fallback={<div className="uhub-skeleton h-72 w-full rounded" role="status" aria-label="Loading umiMail" />}><UmiMailPanel /></React.Suspense>}
       {user && <MyStuffPanel />}
+      {user && <AccountSecurityPanel />}
       <div>
         <h4 className="font-bold text-lg mb-4">General Settings</h4>
         {/* 13.056 (Salem A): your own switch for the UnionRadio takeover of the front page (on by default). */}

@@ -126,6 +126,11 @@ const io = new SocketIOServer(server, {
 // app.use(express.json({ limit: "50gb" }));
 // app.use(express.urlencoded({ limit: "50gb", extended: true }));
 
+// 21.011 (V3.06): WooCommerce webhooks need the exact bytes they were signed over, so this one route reads the raw body BEFORE the
+// JSON reader below (which then skips it). Optional: it answers 503 until WOOCOMMERCE_WEBHOOK_SECRET is set.
+const storeModule = await import('./store/index.js');
+app.post('/api/store/webhooks', express.raw({ type: '*/*', limit: '2mb' }), storeModule.storeWebhookHandler);
+
 // 13.059 (Quest 121 items 1 + 3). Forms and JSON may be up to 1 MB (uploads are streamed separately, streamed-uploads.ts).
 // The one exception is a MemeBox comment, which carries its picture inside the JSON: up to 15 MB pictures (Salem EE) = ~21 MB.
 // To change a limit, change the numbers here.
@@ -161,6 +166,7 @@ app.post('/api/csp-report', express.json({ type: ['application/csp-report', 'app
   res.status(204).end();
 });
 app.use(cookieParser());
+app.use((await import('./umimail-queue.js')).countRequestForQueue); // 21.006: how busy the server is (umiMail waits for quiet)
 // 21.002 (V3.06): CSRF guard: a signed-in request that changes something must come from our own page (request-guards.ts).
 const { csrfOriginGuard, hasSignedInToken } = await import('./request-guards.js');
 app.use(csrfOriginGuard);
@@ -256,9 +262,13 @@ app.use(unionRadioRouter);
 startRadioHousekeeping(); // 13.054: airings are checked + archived every 15 s, even with nobody listening
 startSoftDeleteRestorer(); // 13.056: DeletedContent rows set back to is_deleted 0 by hand come back within a minute
 startUmiMailCleanup(); // 13.058: umiMail kept 3 days (3 years while saved)
+(await import('./umimail-queue.js')).startUmiMailQueue(); // 21.006: deliver queued umiMail when the server is quiet
 app.use(siteSettingsRouter); // 13.056: Admin Hub site settings + each member's UnionRadio takeover switch
 app.use(umiMailRouter); // 13.058 (Salem N): umiMail
 app.use((await import('./chatroom-lock.js')).default); // 21.005: Chatroom 3 password (user 1 sets it)
+app.use((await import('./account-settings.js')).default); // 21.004: email, phone, password, log out everywhere
+app.use(storeModule.storeRouter); // 21.007-21.011: WooCommerce store bridge, orders, seller escrow, payouts
+storeModule.startStore();
 
 // Register UmiMatch routes
 app.use(umiMatchRouter);
