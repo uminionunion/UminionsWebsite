@@ -4389,7 +4389,8 @@ files, how it was checked, and how to undo it. Entries continue 22.0NN. Security
 [22.024 Alerts button](#22024-admin-hub-alerts-button) ·
 [22.025 Anonymous Ppl](#22025-quest-149-anonymous-people-leave-users-online-anonymous-ppl-n) ·
 [22.026 Emoji cache](#22026-emoji-pictures-kept-24-hours) ·
-[22.027 Tests + Salem steps](#22027-v3601-minipatch-quest-moves-tests-and-steps-only-salem-can-do)
+[22.027 Tests + Salem steps](#22027-v3601-minipatch-quest-moves-tests-and-steps-only-salem-can-do) ·
+[22.028 Secondary Optional Quests](#22028-secondary-optional-quests-part-8-of-the-quests-file)
 
 ### 22.001 How to read section 22, and the map
 
@@ -4688,3 +4689,14 @@ called 'Anonymous Ppl: ___'".*
   2. Admin Hub → Store → SKU report: look at the preview box, then press **Send the rest to WooCommerce** once.
   3. Admin Hub → Store → WooCommerce items → "SKU starts with 2026": recheck price, picture, name and URL slug of each, and save.
   4. Admin Hub → Site + traffic → **Alerts**: choose the alerts (mail needs Quest 73).
+
+### 22.028 Secondary Optional Quests (Part 8 of the Quests file)
+
+- **What (Salem, 2026-12-16):** the 11 quests that can only be finished with Salem on the VPS, in WordPress or Hostinger, or in an outside
+  account moved into a new category, **Part 8: Secondary Optional Quests**: 73 (WordPress mail), 11 (LiteSpeed/CDN), 88 (room for more
+  visitors), 51 (`/data` follow-up), 134 (visitor address), 86 (volumes and databases), 49 (database settings file), 27 (VPS env), 36
+  (firewall), 118 (app store accounts and builds) and 43 (private folder, still the very last quest). Each keeps its full text, number and
+  status, plus a "Moved to Part 8" line; its old place keeps a struck-out "was here" line. The old "Part 8: The very last quest" heading became
+  the new part. Part 4 (Security) now starts with Quest 121 and ends with Quest 150; Part 5 (Apps) holds no open quest for now.
+- **Files:** `Quests-To-Tackle-On-Before-3rd-Birthday.md`, `CLAUDE.md`, this entry. No code changed.
+- **Undo:** `git revert` this commit (it only moves text).

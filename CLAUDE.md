@@ -116,7 +116,7 @@ we make, update the "Change log" and any section below that the change affects.*
   (README section 7). Lag work called done for the birthday (13.027). Batch 1 pushed by Salem. 13.038 pushed (V3.4.04); Quest 42 done (Salem, production).
   Quest 3 done (Salem, production). Quests 12 + 25 ticked (13.040). **UmiMatch done before UnionRadio (Quest 62, 13.040; also did 31–33):** ~~next is UnionRadio (48)~~ (13.053: built in the preview, awaiting Salem's check + push), then WooCommerce, then security. Caching quests 5 + 11 are in Part 2 (WooCommerce); 47, 50, 10 in Optional Extras; 21 in Security. **Pictures architecture: README section 5 "Uploads and pictures"** (files not base64; WebP on screen,
   original on click; originals in `DATA_DIRECTORY/originals`; `/data` serves picture folders only). ~~UnionRadio is PAUSED until
-  Quest 48~~ (out of date, 13.053: the new UnionRadio works in the preview; only the legacy front-page radio stays paused, `UNIONRADIO_PAUSED`; 13.054 commented out; 22.010: deleted). `db.Conn.Ver01.php` stays in the private folder until Quest 49. Security starts with Quest 51 (/data follow-up); firewall (36) is last.
+  Quest 48~~ (out of date, 13.053: the new UnionRadio works in the preview; only the legacy front-page radio stays paused, `UNIONRADIO_PAUSED`; 13.054 commented out; 22.010: deleted). `db.Conn.Ver01.php` stays in the private folder until Quest 49. ~~Security starts with Quest 51 (/data follow-up); firewall (36) is last.~~ (out of date, 22.028: 51, 134, 86, 49, 27, 36, 88, 118, 73, 11, 43 moved to Part 8 "Secondary Optional Quests" = need Salem on the server or in an account; security now runs 121 → 150.)
 - README 13.000 "Open warnings" (first in section 13) lists open dangers (no code-level preview/production guard → Quest 40;
   Million-Pixel free tickets → Quest 17). A quest that fixes a warning removes it in its section 13 entry.
 - Canonical domain is **uminion.com** (page001.uminion.com doesn't exist). No `page001` anywhere: links, DB rows,
@@ -148,6 +148,9 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 22.028 2026-12-16 — Quests file: new Part 8 "Secondary Optional Quests" (Salem): 73, 11, 88, 51, 134, 86, 49, 27, 36, 118, 43 moved there
+  whole (they need Salem on the VPS or in an account); old places keep a "was here" line. Text only, no code.
 
 - v3.6.01 miniPatch 2026-12-16 — README 22.021–22.027 (same section 22): Admin Hub → Store (user id 1) "Send the rest to WooCommerce" (new SKUs
   `2026_<NameInCamelCase>`, exact-name joins, missing pictures copied) + WooCommerce items editor (name, SKU, slug, prices, shipping, descriptions,

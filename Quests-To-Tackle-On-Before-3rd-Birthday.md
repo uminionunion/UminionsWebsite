@@ -417,32 +417,7 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
     taxes, seller tax forms). Payment companies' marketplace products (PayPal/Stripe marketplace features) handle much of this; check with an
     accountant or lawyer before launch. Backups (Quest 20) must be running first.
 
-### [~] Quest 73: WooCommerce email: let WordPress send email (an SMTP mail plugin) (Part 2; moved from Optional Extras by Salem, 2026-12-14; first added 2026-12-13: "we have no mail or email plugin right now")
-- **Replaced in V3.06 (Salem T): no mail plugin; the site's own umiMail queue sends store notices (README 21.006, 21.008).**
-- **Code it touches (13.058):** WordPress plugins only (SMTP plugin on the VPS); `astra-child/inc/uminion-traffic.php` `alert-mail` route (protected) reads it.
-- **Why:** the 13.045 alert emails, WooCommerce order emails ("thank you for your order", "new order" to the shop), and WordPress password
-  resets all use WordPress's `wp_mail`. With no mail plugin, WordPress hands mail to the server's own mail program, which **the preview does not
-  have, and production most likely does not either** (Docker WordPress images ship without one). Traffic → Store + email then shows the
-  emails as failed, with the reason ("WordPress could not send mail").
-  > Salem's note (13.045): "The emails don't actually arrive yet. The preview can't send mail, and production WordPress probably can't
-  > either until an email-sending service (SMTP) is set up. The page says so when it happens."
-- **Two parts:** (1) a plugin that sends WordPress mail through a proper mail service, and (2) the mail service itself (an account that
-  sends mail for `@uminion.com`). Salem enters the account details in WordPress (never in chat, code or GitHub).
-- **Recommended plugins (pick one):**
-  - **FluentSMTP** (free, fully open source, no paid version holding features back): works with most mail services, can keep a **backup
-    service** that takes over when the first one fails, keeps an email log with resend, and its own failure alerts. First choice for Uminion.
-  - **WP Mail SMTP** (by WPForms; the most installed): very easy setup wizard and good guides; the free version covers the basics, and the
-    email log, alerts and backup connection are paid extras.
-  - **Post SMTP**: free email log with resend, and failure notifications (also to a phone app); a good choice if seeing every sent email matters most.
-- **Recommended mail services (check each one's current free allowance and price when choosing):**
-  - **Brevo** (formerly Sendinblue): a free daily allowance that fits a small site; simple SMTP or API setup; works with all three plugins.
-  - **Amazon SES**: very cheap per email and very reliable, but setup is more technical (AWS account, leaving its "sandbox").
-  - **Postmark** or **Mailgun**: built for site emails (orders, resets, alerts), very good delivery, paid after a trial or small free tier.
-  - **Hostinger email** (the mailbox that comes with the hosting plan, if `@uminion.com` mail is set up there): no new company, but mailbox
-    sending limits are low and it is not made for shop emails.
-- **Also needed (in the domain's DNS):** SPF, DKIM and DMARC records for `uminion.com`, given by the mail service, so mail is not marked as spam.
-- **Done when:** a plugin and a service are chosen and set up in production WordPress, a test email arrives, WooCommerce order emails arrive,
-  and Traffic → Store + email shows emails as sent. Then Quest 75 (more alerts, choose the addresses) can start.
+~~Quest 73 was here.~~ Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16).
 
 ### [x] Quest 17: ⚠ DANGEROUS. Million-Pixel: no free PixelTickets; tickets only by purchase (2-I, 3-B)
 - **Done in V3.06 (README 21.010): new accounts start at 0, the first 300 got 1, tickets are WooCommerce products PIXELTICKETS-<N>; the board opens only by user 1's switch (the `userId !== 1` line stays).**
@@ -527,22 +502,7 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
 - **Production check (2026-12-12, read-only, 13.035):** nginx already serves **HTTP/2** and **gzips `uhub.js`**; the 7-day picture cache (13.019) is live. JSON API answers are not compressed (small; Quest 55). So the nginx part shrinks to optional `proxy_cache` and JSON compression.
 - **Moved to Part 2 (stores, cart, WooCommerce) by Salem (2026-12-12, README 13.038)**, together with every caching quest (Quest 11 too).
 
-### [ ] Quest 11: WordPress-side caching with LiteSpeed and Hostinger CDN (2-C)
-- **Code it touches (13.058):** Hostinger panel / LiteSpeed only (no repo code), maybe `astra-child/functions.php` (protected).
-- **(13.009) Mostly moot:** Quest 4 showed uminion.com is served by the VPS, not the LiteSpeed hosting plan. The LiteSpeed/Hostinger-CDN parts only matter if the site ever moves there. The `session_start()` point below still applies to any future page caching on the VPS.
-- **Wait until:** Quest 4 is done **and** the current WooCommerce/content recovery is finished. Kodee advises keeping the server cache off during recovery, so stale pages don't confuse the checks.
-- **Plan** (only the parts Quest 4 shows actually serve `uminion.com`):
-  - **LiteSpeed Cache** (keep it as the *only* WordPress cache plugin):
-    - Cache pages for visitors who aren't logged in.
-    - Turn on browser cache for static files.
-    - Keep WooCommerce cart, checkout and my-account uncached (its defaults).
-    - **Exclude `/uhub/dist/` from LiteSpeed's CSS/JS combine and minify**; Vite already minifies it, and combining can break the module script.
-  - **Hostinger server-side cache:** turn it on after recovery, with the same cart/checkout/account exclusions.
-  - **Hostinger CDN** (free): use it for images, CSS, JS and fonts. Keep image optimization and WebP on. Leave CDN CSS/JS minify **off** for the same reason as above.
-  - **Watch out:** [functions.php](wp-content/themes/astra-child/functions.php) calls `session_start()` on every request, and `front-page.php` shows login state from `$_SESSION`. A session cookie on every visit can stop full-page caching from working, or show one visitor's page to another. Decide whether the legacy PHP session can be limited to the pages that need it (ties in with Quest 38).
-  - **Add to the deploy checklist:** after a WordPress-side change, purge LiteSpeed → flush the Hostinger CDN → hard refresh / private window. The VPS app is checked directly through its API instead.
-- ~~**Moved to Optional Extras by Salem (2026-12-12), at the end).**~~ (out of date)
-- **Moved to Part 2 with Quest 5 (Salem, 2026-12-12, README 13.038):** all caching quests now sit with the WooCommerce work.
+~~Quest 11 was here.~~ Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16).
 
 ---
 
@@ -713,34 +673,17 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
 - Delete all `legacy` rows and their files from the preview (and from any other development copy), and confirm production never had them.
 - **Done when:** a search for the legacy mark and the legacy file names finds nothing anywhere.
 
-### [ ] Quest 88: Room for more visitors at once (Apache workers and the proxy path) (from the 13.047 heavy test; Salem decides)
-- **Code it touches (13.058):** VPS Apache `mpm_prefork` settings / production nginx site config (README 14–15); no app code.
-- **Found (preview, 13.047):** every open uHub keeps one live connection (Socket.IO), and in the WordPress container's Apache (prefork) each one
-  holds one of 150 workers. About 150 open uHubs at once could leave no worker for anyone, including WordPress and WooCommerce pages. With only 5–10
-  spare workers, bursts of messages waited for Apache to start more (send p95 2.9 s, worst 13 s); with 40 spares the same test gave p95 0.25 s.
-  The API itself answered every route in about 10 ms of work.
-- **Options (Salem picks; each is a server change):** (1) raise Apache's spare and maximum workers; (2) let production nginx send `/api` and
-  `/socket.io` straight to uhub-api, skipping Apache (the bigger win); (3) both. Measure with the 13.047 load test before and after.
-- **Done when:** the chosen change is live and a load test of at least 200 open uHubs stays smooth.
+~~Quest 88 was here.~~ Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16).
 
 ## Part 4: Security (last, by Salem's choice)
 
 **13.058 (Salem DD + FF):** Quest 121 (the 2026-12-15 security audit) sits right under Quest 51; the new **Accessibility** category
 (Quest 120) is in the top 10, after Quest 52. **Every quest now has a "Code it touches" line** (Salem T).
 
-### [ ] Quest 51: ⚠ TOP OF SECURITY. Follow-up to the `/data` database leak (found 2026-12-12)
-- **Code it touches (13.058):** `uhub-api/server/index.ts` (`/data` static folders), VPS access logs, `auth-middleware.ts` (`JWT_SECRET`).
-- **What happened:** the website address `/data` served the whole uHub data folder, including the database files, not only pictures. The code fix
-  (13.021: `/data` serves picture folders only) is in the 2026-12-12 batch. **Push it as soon as possible, ahead of the rest of security; that closes the hole.**
-- **Check right after the push:** the database files under `/data` answer 404 on uminion.com; pictures still load. Then remove README 13.000 warning #4.
-- **Decide with Salem (first thing in security):**
-  1. Whether anything was downloaded before the fix (check the nginx/Apache access logs on the VPS, if they still go back far enough).
-  2. Whether to change the app's sign-in secret (`JWT_SECRET`, see Quest 27). This signs everyone out once and makes old tokens useless.
-  3. Whether to ask admins (and possibly all members) to change their passwords. Passwords are stored as bcrypt hashes, not plain text, but weak
-     ones can be guessed offline from a copied file.
-  4. What the members deserve to be told.
-- **Related quests:** 52 (find and close every other opening), 53 (databases in their own never-served folder), 36 (firewall, last).
-- **Done when:** the push is confirmed in production and each decision above is made and carried out.
+**2026-12-16 (Salem):** Quests 51, 134, 86, 49, 27 and 36 moved to Part 8, Secondary Optional Quests (they need Salem on the server
+or in an account). Security now starts with Quest 121 and ends with Quest 150.
+
+~~Quest 51 was here.~~ Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16).
 
 ### [~] Quest 121: Security audit of 2026-12-15: the findings, fixed in one go (security, top 3; Salem DD, 13.058)
 - **22.005 (2026-12-16):** log-in and sign-up logs no longer carry the typed username (#7). Token version (#4) was done in V3.06 (21.002). **Still open (VPS, Salem):** HSTS at nginx, and turning the CSP on for real after reading its reports.
@@ -796,15 +739,7 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
 Salem asked for an accessibility category near the top of security: a site that people with low vision, colour blindness, or only a keyboard
 or a screen reader can't use locks members out just like a bug would.
 
-### [ ] Quest 134: Make sure the visitor address used for limits can't be faked (security, top; Salem B, 2026-12-15, 13.060)
-- **Code it touches:** `uhub-api/server/client-address.ts` (`clientAddress`, `hashAddress`), everything that uses it (`auth.ts` login lock +
-  sign-up limits, `site-bans.ts`, `unionradio.ts` logged-out posters, `community.ts`), the nginx + Apache proxy settings on the VPS.
-- **Why:** in the preview test (13.059), a made-up address in a request header was taken as the visitor's address, which is how the sign-up
-  limits could be tested from one computer. In production the real proxies should add the true address, but this has not been checked there.
-- **What:** confirm on the VPS which proxy adds the address and in what order; trust only our own proxies (nginx → Apache) and ignore
-  anything a visitor sends; make sure uhub-api can't be reached except through them; add a test that a made-up header can't dodge the
-  sign-up limit, the login lock or a ban. (Details are kept short on purpose: the repo is public.)
-- **Done when:** a made-up address header changes nothing in production, checked after a push.
+~~Quest 134 was here.~~ Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16).
 
 ### [x] Quest 135: Which recordings from other phones and computers should UnionRadio#15 / unionTV#15 accept? (security; Salem C, 2026-12-15, 13.060; "nowish if not soon")
 - **Done (README 22.012, 2026-12-16):** accepted now: .mp3 .m4a .aac .wav .ogg .opus .webm .flac .aif/.aiff .caf .amr .3gp/.3g2 .wma .mp4 .mov (sound) and .mp4 .mov .m4v .webm .mkv .3gp (video). Each file's first bytes must match its ending, and ffmpeg still re-makes every file. **Salem:** try one real file from an iPhone and an Android phone in the preview.
@@ -931,20 +866,7 @@ or a screen reader can't use locks members out just like a bug would.
 - **Needs first:** WordPress must be able to send mail (Quest 73).
 - **Done when:** Salem has chosen the alerts and the addresses, they are settable in the Admin Hub, and each one was tested in the preview.
 
-### [ ] Quest 86: Walk through every volume and database: what each holds, how to protect it, speed and redundancy (security; Salem DD, 2026-12-14)
-- **Code it touches (13.058):** `docker-compose.yml` volumes, `uhub-api/scripts/init-data.cjs`, the 4 SQLite files + pantry DB, README 14–15.
-- **Salem asked:** "go through all my volumes and databases; tell me which ones hold what; and give me ideas on how to secure them better or
-  what i can do for faster or redundancy or both and if i need to do kubernetes with my servers as docker containers and which volumes or
-  databases would be better merged together."
-- **Starting map (from the code and README sections 14–15; confirm on the VPS read-only):** MySQL volume (`uminiondb`: WordPress, WooCommerce
-  orders, the old radio's `audios` tables); WordPress's anonymous `/var/www/html` volume (Quest 41); the uHub data volume (`database.sqlite`
-  accounts and most data, `memebox.sqlite`, `usersAddedProfileAndCoverImages.sqlite`, `logs.sqlite`, `uploads/`, `originals/`, backups);
-  the pantry data volume (its own SQLite); `/root/private-includes` (PHP + media; never touched by Claude).
-- **Questions to answer:** who can read each (files, ports, users); encrypted backups off the server (Quest 20); which could merge (for example
-  `usersAddedProfileAndCoverImages.sqlite` into `database.sqlite`; the pantry DB stays apart because it is a separate service); faster disks or
-  WAL settings; whether Kubernetes is worth it. **First view: not for one VPS.** Docker Compose fits one server; Kubernetes helps once there are
-  several servers to fail over between, and adds a lot to run. A second VPS with copies (Litestream, MySQL replica) is the simpler step.
-- **Done when:** Salem has a written table (volume → contents → risk → recommendation) and has picked what to do.
+~~Quest 86 was here.~~ Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16).
 
 ### ~~Quest 53: Move the databases into their own never-served folder~~ (moved to Part 7, Optional Extras, by Salem L, 2026-12-15, V3.06)
 
@@ -1029,12 +951,7 @@ Neither login nor signup has any limit today. **Salem's rules:**
     git deletes the two working-tree copies (nothing uses them), the untracked `memebox.sqlite` stays. Because the VPS copy has local changes, the pull may
     need the same `git stash` steps as before; the backup in step 1 makes that safe.
 
-### [ ] Quest 49: Move the database connection settings off the private server folder (~~FIRST security quest~~ out of date: right after Quests 51–53; 6-E)
-- **Code it touches (13.058):** `local-preview/db.Conn.Ver01.php` (protected) and the private copy on the VPS, front-page.php loader (protected), compose env.
-- **What:** `db.Conn.Ver01.php` (in `/root/private-includes`, never in git because the repo is public) holds the legacy PHP database connection.
-  Salem likes where it is for now; it stays untouched until this quest.
-- **Plan:** move the settings into the VPS environment / secrets, out of Hostinger's private folder, and deal with everything this brings up (Quests 38, 43).
-- ~~**Start of Part 4:** this is the quest that begins security.~~ Out of date (2026-12-12): Salem moved Quest 51 (the `/data` follow-up) to the top of security, then 52 and 53. This quest comes right after them.
+~~Quest 49 was here.~~ Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16).
 
 ### [x] Quest 55: Compress and secure every API answer (security; added 2026-12-12, item I of the final lag batch)
 - **Done (README 22.004 + 22.007, 2026-12-16):** JSON answers of 1 KB or more are squeezed (br or gzip; `server/compress-answers.ts`); log-in, account and webhook answers and answers that set cookies are never squeezed (BREACH). Every route file was read for who may call it and what it returns; the fixes are in 22.004.
@@ -1050,22 +967,7 @@ Neither login nor signup has any limit today. **Salem's rules:**
 
 ~~Quest 26 was here.~~ Moved to Part 7 (Optional Extras) by Salem, 2026-12-16.
 
-### [ ] Quest 27: Review the VPS env together (1-E, 1-F)
-- **Code it touches (13.058):** `.env` on the VPS, `docker-compose.yml` `environment:`, `auth-middleware.ts` (`JWT_SECRET`).
-- **What:** go through every environment value with Salem:
-  - `JWT_SECRET`;
-  - the database credentials (placeholders in [docker-compose.yml](docker-compose.yml), filled in on the server);
-  - `.env.migration`;
-  - future WooCommerce/Stripe keys and webhook secrets (Quests 16 and 17);
-  - the admin list (Quest 26).
-- **Fix:** `JWT_SECRET` falls back to the hard-coded `'your-super-secret-key'` if missing. Fail at startup instead.
-- **Credential rotation:** follow the 8-step order in [README section 14](README.md#14-hostinger-vps-explanation-by-salem) ("Credential rotation dependencies"): external backup first, add the new credential before removing the old one, test every app, and never paste secrets into chat, logs or shell history.
-- **Compose file in git vs the server (section 15):** the repo's [docker-compose.yml](docker-compose.yml) still holds placeholder values (`secret001`–`secret004`), while the server uses `${VARIABLE}` references with values in Docker Manager Environment plus a root-only `.env`. Commit the `${VARIABLE}` form (names only, never values), so the server has no uncommitted edits for the deploy script to stash and reapply. Also check that the server's `JWT_SECRET` isn't literally `secret004`; section 15 says the application signing secret hasn't been rotated yet.
-- **Webhooks note (1-F, 2-I):** as of 2026-12-10 there are no webhooks in the code. Million-Pixel's free-ticket behavior is in Quest 17.
-
-~~Quest 150 was here.~~ Moved to just before Quest 36 (firewall), Salem 2026-12-16.
-
-~~Quest 28 and Quest 29 were here.~~ Out of date (2026-12-13): moved up, right after Quest 60, next to the database quests (Salem).
+~~Quest 27 was here.~~ Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16).
 
 ### [x] Quest 30: Make chat "anonymous" actually anonymous (1-U)
 - **Done (README 22.003, 2026-12-16):** anonymous chat posts, room bans, episodes, shows and feed answers no longer carry the account; tested in `security-sweep.test.mjs`. ~~**Still open (Salem):** the chat's "Users Online" list still shows usernames.~~ Settled in Quest 149 (README 22.025).
@@ -1257,16 +1159,7 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
   it in the order of README section 14 ("Credential rotation dependencies").
 - **Done when:** Salem confirms none of those passwords is in use anywhere.
 
-### [~] Quest 36: Firewalls so bots can't reach Docker services (1-AA, 2-C) ← LAST security quest (Salem, 2026-12-12)
-- **V3.06 (README 21.015, 21.022): port 4002 now on 127.0.0.1; the firewall guide and steps are in README 21.022 and 21.023 step 10.**
-- **Code it touches (13.058):** VPS firewall (ufw/Hostinger), `docker-compose.yml` `ports:` (bind to 127.0.0.1).
-- **Plan:**
-  - VPS firewall: allow only SSH (key-only, ideally with fail2ban), 80 and 443.
-  - **Note:** production [docker-compose.yml](docker-compose.yml) publishes `"4002:80"` on **all** interfaces, and Docker-published ports bypass `ufw`. Bind it to `127.0.0.1:4002:80` so only the host's nginx reaches it. Then check from outside that `http://<VPS IP>:4002/` no longer answers (the IP is in README section 15).
-  - The sqlite-web ports are already loopback-only.
-  - Also use Hostinger's VPS firewall.
-  - **Hostinger CDN WAF** (free, currently **off** per Kodee): turn it on for the WordPress site once Quest 4 confirms the setup.
-  - Moved to the end of security at Salem's request (2026-12-12). A firewall does not fix leaks through the website port itself (see Quests 51–52), so it comes after them.
+~~Quest 36 was here.~~ Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16).
 
 ---
 
@@ -1275,18 +1168,7 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
 Added by Salem on 2026-12-14 (13.057, Salem M): turning the site into an app is its own category, after Part 4 (Security) and before the
 optional extras. ~~Quest 118 at the top of the optional extras~~ (out of date, 13.056 → moved here in 13.057).
 
-### [~] Quest 118: Turn this site into an app for Apple and Android (Salem OO, 2026-12-14, 13.056)
-- **Built in V3.06 (README 21.017, 21.021): install-as-app, Android and iPhone projects, Android build action. Store accounts and builds: README 21.023 step 13.**
-- **Code it touches (13.058):** New `includes/uhub/public/manifest.webmanifest` + icons + service worker, `includes/uhub/src/main.tsx` (register), front-page.php `<head>` link (protected); later a Capacitor wrapper.
-- **What:** members install uminion.com like an app on iPhone/iPad and Android phones.
-- **Look into (in this order, cheapest first):** (1) an installable web app (PWA: a manifest + icons + a service worker; Android installs it
-  from the browser, iPhone via "Add to Home Screen"; push notifications work on both since iOS 16.4 for installed web apps, ties in with
-  Quest 65); (2) a thin app wrapper (for example Capacitor) to be in the App Store / Google Play, which needs developer accounts, store reviews
-  and privacy labels (Quest 63); (3) a fully native app (much more work). The uHub is already a React app, so (1) and (2) reuse it.
-- **Watch out:** audio while the phone is locked (UnionRadio uses Media Session already), sign-in cookies inside a wrapper, and the store
-  rules about user content (reports, blocking and removal already exist).
-- **13.057 note:** the uHub already works at phone width (Admin Hub too since 13.057), so an installable web app (step 1) mostly needs the
-  manifest, icons, a service worker that never caches API answers, and a test on a real iPhone + Android phone.
+~~Quest 118 was here.~~ Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16).
 
 ---
 
@@ -1878,9 +1760,165 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **13.047 (Salem GG):** `npm ci` run in `uhub-api` on this computer (lock file unchanged; `node_modules` is not tracked). `sharp` 0.34.5 and
   `sanitize-html` now load, and the whole test folder passes here: 106 tests, 101 pass, 5 skipped, 0 fail. Done when Salem agrees.
 
-## Part 8: The very last quest (after security) <!-- was Part 6 until 13.057, Part 7 until 13.058 -->
+## Part 8: Secondary Optional Quests (need Salem on the server or in an account) <!-- was "Part 8: The very last quest" (Quest 43 alone) until 2026-12-16 -->
+
+Added by Salem on 2026-12-16: these 11 quests can only be finished with Salem on the VPS, in WordPress or Hostinger, or in an outside
+account (mail service, app stores), so they wait here until Salem is ready. Each keeps its full text, its number and its old status.
+They are in the order they had in this file. Quest 43 stays the very last quest of the whole list.
+
+### [~] Quest 73: WooCommerce email: let WordPress send email (an SMTP mail plugin) (Part 2; moved from Optional Extras by Salem, 2026-12-14; first added 2026-12-13: "we have no mail or email plugin right now")
+- **Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16):** needs Salem on the server or in an account, so it waits until Salem is ready.
+- **Replaced in V3.06 (Salem T): no mail plugin; the site's own umiMail queue sends store notices (README 21.006, 21.008).**
+- **Code it touches (13.058):** WordPress plugins only (SMTP plugin on the VPS); `astra-child/inc/uminion-traffic.php` `alert-mail` route (protected) reads it.
+- **Why:** the 13.045 alert emails, WooCommerce order emails ("thank you for your order", "new order" to the shop), and WordPress password
+  resets all use WordPress's `wp_mail`. With no mail plugin, WordPress hands mail to the server's own mail program, which **the preview does not
+  have, and production most likely does not either** (Docker WordPress images ship without one). Traffic → Store + email then shows the
+  emails as failed, with the reason ("WordPress could not send mail").
+  > Salem's note (13.045): "The emails don't actually arrive yet. The preview can't send mail, and production WordPress probably can't
+  > either until an email-sending service (SMTP) is set up. The page says so when it happens."
+- **Two parts:** (1) a plugin that sends WordPress mail through a proper mail service, and (2) the mail service itself (an account that
+  sends mail for `@uminion.com`). Salem enters the account details in WordPress (never in chat, code or GitHub).
+- **Recommended plugins (pick one):**
+  - **FluentSMTP** (free, fully open source, no paid version holding features back): works with most mail services, can keep a **backup
+    service** that takes over when the first one fails, keeps an email log with resend, and its own failure alerts. First choice for Uminion.
+  - **WP Mail SMTP** (by WPForms; the most installed): very easy setup wizard and good guides; the free version covers the basics, and the
+    email log, alerts and backup connection are paid extras.
+  - **Post SMTP**: free email log with resend, and failure notifications (also to a phone app); a good choice if seeing every sent email matters most.
+- **Recommended mail services (check each one's current free allowance and price when choosing):**
+  - **Brevo** (formerly Sendinblue): a free daily allowance that fits a small site; simple SMTP or API setup; works with all three plugins.
+  - **Amazon SES**: very cheap per email and very reliable, but setup is more technical (AWS account, leaving its "sandbox").
+  - **Postmark** or **Mailgun**: built for site emails (orders, resets, alerts), very good delivery, paid after a trial or small free tier.
+  - **Hostinger email** (the mailbox that comes with the hosting plan, if `@uminion.com` mail is set up there): no new company, but mailbox
+    sending limits are low and it is not made for shop emails.
+- **Also needed (in the domain's DNS):** SPF, DKIM and DMARC records for `uminion.com`, given by the mail service, so mail is not marked as spam.
+- **Done when:** a plugin and a service are chosen and set up in production WordPress, a test email arrives, WooCommerce order emails arrive,
+  and Traffic → Store + email shows emails as sent. Then Quest 75 (more alerts, choose the addresses) can start.
+
+### [ ] Quest 11: WordPress-side caching with LiteSpeed and Hostinger CDN (2-C)
+- **Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16):** needs Salem on the server or in an account, so it waits until Salem is ready.
+- **Code it touches (13.058):** Hostinger panel / LiteSpeed only (no repo code), maybe `astra-child/functions.php` (protected).
+- **(13.009) Mostly moot:** Quest 4 showed uminion.com is served by the VPS, not the LiteSpeed hosting plan. The LiteSpeed/Hostinger-CDN parts only matter if the site ever moves there. The `session_start()` point below still applies to any future page caching on the VPS.
+- **Wait until:** Quest 4 is done **and** the current WooCommerce/content recovery is finished. Kodee advises keeping the server cache off during recovery, so stale pages don't confuse the checks.
+- **Plan** (only the parts Quest 4 shows actually serve `uminion.com`):
+  - **LiteSpeed Cache** (keep it as the *only* WordPress cache plugin):
+    - Cache pages for visitors who aren't logged in.
+    - Turn on browser cache for static files.
+    - Keep WooCommerce cart, checkout and my-account uncached (its defaults).
+    - **Exclude `/uhub/dist/` from LiteSpeed's CSS/JS combine and minify**; Vite already minifies it, and combining can break the module script.
+  - **Hostinger server-side cache:** turn it on after recovery, with the same cart/checkout/account exclusions.
+  - **Hostinger CDN** (free): use it for images, CSS, JS and fonts. Keep image optimization and WebP on. Leave CDN CSS/JS minify **off** for the same reason as above.
+  - **Watch out:** [functions.php](wp-content/themes/astra-child/functions.php) calls `session_start()` on every request, and `front-page.php` shows login state from `$_SESSION`. A session cookie on every visit can stop full-page caching from working, or show one visitor's page to another. Decide whether the legacy PHP session can be limited to the pages that need it (ties in with Quest 38).
+  - **Add to the deploy checklist:** after a WordPress-side change, purge LiteSpeed → flush the Hostinger CDN → hard refresh / private window. The VPS app is checked directly through its API instead.
+- ~~**Moved to Optional Extras by Salem (2026-12-12), at the end).**~~ (out of date)
+- **Moved to Part 2 with Quest 5 (Salem, 2026-12-12, README 13.038):** all caching quests now sit with the WooCommerce work.
+
+### [ ] Quest 88: Room for more visitors at once (Apache workers and the proxy path) (from the 13.047 heavy test; Salem decides)
+- **Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16):** needs Salem on the server or in an account, so it waits until Salem is ready.
+- **Code it touches (13.058):** VPS Apache `mpm_prefork` settings / production nginx site config (README 14–15); no app code.
+- **Found (preview, 13.047):** every open uHub keeps one live connection (Socket.IO), and in the WordPress container's Apache (prefork) each one
+  holds one of 150 workers. About 150 open uHubs at once could leave no worker for anyone, including WordPress and WooCommerce pages. With only 5–10
+  spare workers, bursts of messages waited for Apache to start more (send p95 2.9 s, worst 13 s); with 40 spares the same test gave p95 0.25 s.
+  The API itself answered every route in about 10 ms of work.
+- **Options (Salem picks; each is a server change):** (1) raise Apache's spare and maximum workers; (2) let production nginx send `/api` and
+  `/socket.io` straight to uhub-api, skipping Apache (the bigger win); (3) both. Measure with the 13.047 load test before and after.
+- **Done when:** the chosen change is live and a load test of at least 200 open uHubs stays smooth.
+
+### [ ] Quest 51: ⚠ TOP OF SECURITY. Follow-up to the `/data` database leak (found 2026-12-12)
+- **Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16):** needs Salem on the server or in an account, so it waits until Salem is ready.
+- **Code it touches (13.058):** `uhub-api/server/index.ts` (`/data` static folders), VPS access logs, `auth-middleware.ts` (`JWT_SECRET`).
+- **What happened:** the website address `/data` served the whole uHub data folder, including the database files, not only pictures. The code fix
+  (13.021: `/data` serves picture folders only) is in the 2026-12-12 batch. **Push it as soon as possible, ahead of the rest of security; that closes the hole.**
+- **Check right after the push:** the database files under `/data` answer 404 on uminion.com; pictures still load. Then remove README 13.000 warning #4.
+- **Decide with Salem (first thing in security):**
+  1. Whether anything was downloaded before the fix (check the nginx/Apache access logs on the VPS, if they still go back far enough).
+  2. Whether to change the app's sign-in secret (`JWT_SECRET`, see Quest 27). This signs everyone out once and makes old tokens useless.
+  3. Whether to ask admins (and possibly all members) to change their passwords. Passwords are stored as bcrypt hashes, not plain text, but weak
+     ones can be guessed offline from a copied file.
+  4. What the members deserve to be told.
+- **Related quests:** 52 (find and close every other opening), 53 (databases in their own never-served folder), 36 (firewall, last).
+- **Done when:** the push is confirmed in production and each decision above is made and carried out.
+
+### [ ] Quest 134: Make sure the visitor address used for limits can't be faked (security, top; Salem B, 2026-12-15, 13.060)
+- **Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16):** needs Salem on the server or in an account, so it waits until Salem is ready.
+- **Code it touches:** `uhub-api/server/client-address.ts` (`clientAddress`, `hashAddress`), everything that uses it (`auth.ts` login lock +
+  sign-up limits, `site-bans.ts`, `unionradio.ts` logged-out posters, `community.ts`), the nginx + Apache proxy settings on the VPS.
+- **Why:** in the preview test (13.059), a made-up address in a request header was taken as the visitor's address, which is how the sign-up
+  limits could be tested from one computer. In production the real proxies should add the true address, but this has not been checked there.
+- **What:** confirm on the VPS which proxy adds the address and in what order; trust only our own proxies (nginx → Apache) and ignore
+  anything a visitor sends; make sure uhub-api can't be reached except through them; add a test that a made-up header can't dodge the
+  sign-up limit, the login lock or a ban. (Details are kept short on purpose: the repo is public.)
+- **Done when:** a made-up address header changes nothing in production, checked after a push.
+
+### [ ] Quest 86: Walk through every volume and database: what each holds, how to protect it, speed and redundancy (security; Salem DD, 2026-12-14)
+- **Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16):** needs Salem on the server or in an account, so it waits until Salem is ready.
+- **Code it touches (13.058):** `docker-compose.yml` volumes, `uhub-api/scripts/init-data.cjs`, the 4 SQLite files + pantry DB, README 14–15.
+- **Salem asked:** "go through all my volumes and databases; tell me which ones hold what; and give me ideas on how to secure them better or
+  what i can do for faster or redundancy or both and if i need to do kubernetes with my servers as docker containers and which volumes or
+  databases would be better merged together."
+- **Starting map (from the code and README sections 14–15; confirm on the VPS read-only):** MySQL volume (`uminiondb`: WordPress, WooCommerce
+  orders, the old radio's `audios` tables); WordPress's anonymous `/var/www/html` volume (Quest 41); the uHub data volume (`database.sqlite`
+  accounts and most data, `memebox.sqlite`, `usersAddedProfileAndCoverImages.sqlite`, `logs.sqlite`, `uploads/`, `originals/`, backups);
+  the pantry data volume (its own SQLite); `/root/private-includes` (PHP + media; never touched by Claude).
+- **Questions to answer:** who can read each (files, ports, users); encrypted backups off the server (Quest 20); which could merge (for example
+  `usersAddedProfileAndCoverImages.sqlite` into `database.sqlite`; the pantry DB stays apart because it is a separate service); faster disks or
+  WAL settings; whether Kubernetes is worth it. **First view: not for one VPS.** Docker Compose fits one server; Kubernetes helps once there are
+  several servers to fail over between, and adds a lot to run. A second VPS with copies (Litestream, MySQL replica) is the simpler step.
+- **Done when:** Salem has a written table (volume → contents → risk → recommendation) and has picked what to do.
+
+### [ ] Quest 49: Move the database connection settings off the private server folder (~~FIRST security quest~~ out of date: right after Quests 51–53; 6-E)
+- **Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16):** needs Salem on the server or in an account, so it waits until Salem is ready.
+- **Code it touches (13.058):** `local-preview/db.Conn.Ver01.php` (protected) and the private copy on the VPS, front-page.php loader (protected), compose env.
+- **What:** `db.Conn.Ver01.php` (in `/root/private-includes`, never in git because the repo is public) holds the legacy PHP database connection.
+  Salem likes where it is for now; it stays untouched until this quest.
+- **Plan:** move the settings into the VPS environment / secrets, out of Hostinger's private folder, and deal with everything this brings up (Quests 38, 43).
+- ~~**Start of Part 4:** this is the quest that begins security.~~ Out of date (2026-12-12): Salem moved Quest 51 (the `/data` follow-up) to the top of security, then 52 and 53. This quest comes right after them.
+
+### [ ] Quest 27: Review the VPS env together (1-E, 1-F)
+- **Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16):** needs Salem on the server or in an account, so it waits until Salem is ready.
+- **Code it touches (13.058):** `.env` on the VPS, `docker-compose.yml` `environment:`, `auth-middleware.ts` (`JWT_SECRET`).
+- **What:** go through every environment value with Salem:
+  - `JWT_SECRET`;
+  - the database credentials (placeholders in [docker-compose.yml](docker-compose.yml), filled in on the server);
+  - `.env.migration`;
+  - future WooCommerce/Stripe keys and webhook secrets (Quests 16 and 17);
+  - the admin list (Quest 26).
+- **Fix:** `JWT_SECRET` falls back to the hard-coded `'your-super-secret-key'` if missing. Fail at startup instead.
+- **Credential rotation:** follow the 8-step order in [README section 14](README.md#14-hostinger-vps-explanation-by-salem) ("Credential rotation dependencies"): external backup first, add the new credential before removing the old one, test every app, and never paste secrets into chat, logs or shell history.
+- **Compose file in git vs the server (section 15):** the repo's [docker-compose.yml](docker-compose.yml) still holds placeholder values (`secret001`–`secret004`), while the server uses `${VARIABLE}` references with values in Docker Manager Environment plus a root-only `.env`. Commit the `${VARIABLE}` form (names only, never values), so the server has no uncommitted edits for the deploy script to stash and reapply. Also check that the server's `JWT_SECRET` isn't literally `secret004`; section 15 says the application signing secret hasn't been rotated yet.
+- **Webhooks note (1-F, 2-I):** as of 2026-12-10 there are no webhooks in the code. Million-Pixel's free-ticket behavior is in Quest 17.
+
+~~Quest 150 was here.~~ Moved to just before Quest 36 (firewall), Salem 2026-12-16.
+
+~~Quest 28 and Quest 29 were here.~~ Out of date (2026-12-13): moved up, right after Quest 60, next to the database quests (Salem).
+
+### [~] Quest 36: Firewalls so bots can't reach Docker services (1-AA, 2-C) ← LAST security quest (Salem, 2026-12-12)
+- **Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16):** needs Salem on the server or in an account, so it waits until Salem is ready.
+- **V3.06 (README 21.015, 21.022): port 4002 now on 127.0.0.1; the firewall guide and steps are in README 21.022 and 21.023 step 10.**
+- **Code it touches (13.058):** VPS firewall (ufw/Hostinger), `docker-compose.yml` `ports:` (bind to 127.0.0.1).
+- **Plan:**
+  - VPS firewall: allow only SSH (key-only, ideally with fail2ban), 80 and 443.
+  - **Note:** production [docker-compose.yml](docker-compose.yml) publishes `"4002:80"` on **all** interfaces, and Docker-published ports bypass `ufw`. Bind it to `127.0.0.1:4002:80` so only the host's nginx reaches it. Then check from outside that `http://<VPS IP>:4002/` no longer answers (the IP is in README section 15).
+  - The sqlite-web ports are already loopback-only.
+  - Also use Hostinger's VPS firewall.
+  - **Hostinger CDN WAF** (free, currently **off** per Kodee): turn it on for the WordPress site once Quest 4 confirms the setup.
+  - Moved to the end of security at Salem's request (2026-12-12). A firewall does not fix leaks through the website port itself (see Quests 51–52), so it comes after them.
+
+### [~] Quest 118: Turn this site into an app for Apple and Android (Salem OO, 2026-12-14, 13.056)
+- **Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16):** needs Salem on the server or in an account, so it waits until Salem is ready.
+- **Built in V3.06 (README 21.017, 21.021): install-as-app, Android and iPhone projects, Android build action. Store accounts and builds: README 21.023 step 13.**
+- **Code it touches (13.058):** New `includes/uhub/public/manifest.webmanifest` + icons + service worker, `includes/uhub/src/main.tsx` (register), front-page.php `<head>` link (protected); later a Capacitor wrapper.
+- **What:** members install uminion.com like an app on iPhone/iPad and Android phones.
+- **Look into (in this order, cheapest first):** (1) an installable web app (PWA: a manifest + icons + a service worker; Android installs it
+  from the browser, iPhone via "Add to Home Screen"; push notifications work on both since iOS 16.4 for installed web apps, ties in with
+  Quest 65); (2) a thin app wrapper (for example Capacitor) to be in the App Store / Google Play, which needs developer accounts, store reviews
+  and privacy labels (Quest 63); (3) a fully native app (much more work). The uHub is already a React app, so (1) and (2) reuse it.
+- **Watch out:** audio while the phone is locked (UnionRadio uses Media Session already), sign-in cookies inside a wrapper, and the store
+  rules about user content (reports, blocking and removal already exist).
+- **13.057 note:** the uHub already works at phone width (Admin Hub too since 13.057), so an installable web app (step 1) mostly needs the
+  manifest, icons, a service worker that never caches API answers, and a test on a real iPhone + Android phone.
 
 ### [ ] Quest 43: Move content out of the server's private folder into proper, versioned places (4-C)
+- **Moved to Part 8, Secondary Optional Quests, by Salem (2026-12-16):** needs Salem on the server or in an account, so it waits until Salem is ready.
 - **Code it touches (13.058):** `/root/private-includes` (VPS), `docker-compose.yml`, Dockerfiles, `db.Conn.Ver01.php` (private), README 14–15.
 - **Why last (Salem's choice):** it works fine in production today, so it waits until everything else is done.
 - **What:** production WordPress gets several folders from `/root/private-includes` on the VPS (README sections 14–15), so they exist only on the server, outside git:
