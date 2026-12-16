@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { db } from './db.js';
-import { requireAuth } from './auth-middleware.js';
+import { requireAuth, authenticateOptional } from './auth-middleware.js';
 import fs from 'fs';
 import path from 'path';
 import { sanitizeRichText } from './input-validation.js';
@@ -10,7 +10,7 @@ import { probeEpisodeDuration, uploadedFilePath } from './unionradio.js';
 import { EPISODE_MAX_SECONDS, MIN_UPLOAD_SECONDS, MIN_UPLOAD_TEXT, cleanRadioText, cleanWebsite, parseTags } from './unionradio-rules.js';
 import { accountBans, CHATS_BAN_TEXT } from './site-bans.js';
 import { applyVote, voteLevel } from './community-votes.js';
-import { autoReport } from './community.js';
+import { autoReport, isTopAdmin } from './community.js';
 import { keptByAdmin } from './soft-delete.js';
 import { notifyEpisodeChange, notifyFollowers } from './umimail.js'; // 13.058 (Salem N): umiMail notices to followers; 13.059 episode followers
 import { MAX_RADIO_BROADCASTS, MAX_TV_SHOWS, TITLE_MAX } from './unionradio-rules.js';
@@ -485,20 +485,33 @@ router.post('/api/broadcasts', requireAuth, async (req: Request, res: Response) 
   }
 });
 
+// 22.003 (Quest 30 + 71): these older public routes answered whole database rows. Now a "Post Anonymously?" show or episode never
+// names its poster to anyone but the poster and the top admin, and server-only columns (the anonymous visitor's number, the
+// file path of a video still being made) are never sent at all.
+const SERVER_ONLY_EPISODE_COLUMNS = ['anon_poster_id', 'processing_source'] as const;
+async function viewerOf(req: Request) {
+  const id = Number((req as any).user?.userId) || 0;
+  return { id, admin: id ? await isTopAdmin(id) : false };
+}
+function shownEpisode<T extends Record<string, any>>(row: T, viewer: { id: number; admin: boolean }) {
+  const out: Record<string, any> = { ...row };
+  for (const column of SERVER_ONLY_EPISODE_COLUMNS) delete out[column];
+  if (Number(row.is_anonymous) && !viewer.admin && !(row.user_id && row.user_id === viewer.id)) out.user_id = 0;
+  return out as T;
+}
+
 // List user's broadcasts.
-router.get('/api/broadcasts/by-user/:userId', async (req: Request, res: Response) => {
+router.get('/api/broadcasts/by-user/:userId', authenticateOptional, async (req: Request, res: Response) => {
   try {
     const userId = parseInt(getString(req.params.userId), 10);
     if (!Number.isFinite(userId)) {
       return res.status(400).json({ error: 'Invalid userId' });
     }
 
-    const broadcasts = await db
-      .selectFrom('UserBroadcasts')
-      .selectAll()
-      .where('user_id', '=', userId)
-      .orderBy('created_at', 'desc')
-      .execute();
+    const viewer = await viewerOf(req);
+    let query = db.selectFrom('UserBroadcasts').selectAll().where('user_id', '=', userId);
+    if (viewer.id !== userId && !viewer.admin) query = query.where('is_anonymous', '=', 0); // 22.003: anonymous shows stay unlinked
+    const broadcasts = await query.orderBy('created_at', 'desc').execute();
 
     res.json(broadcasts);
   } catch (error) {
@@ -621,7 +634,7 @@ router.post('/api/broadcasts/:broadcastId/episodes', requireAuth, async (req: Re
 });
 
 // List episodes for a specific broadcast.
-router.get('/api/broadcasts/:broadcastId/episodes', async (req: Request, res: Response) => {
+router.get('/api/broadcasts/:broadcastId/episodes', authenticateOptional, async (req: Request, res: Response) => {
   try {
     const broadcastId = parseInt(getString(req.params.broadcastId), 10);
     const offset = parseInt(getString(req.query.offset || '0'), 10);
@@ -647,145 +660,38 @@ router.get('/api/broadcasts/:broadcastId/episodes', async (req: Request, res: Re
       .offset(offset)
       .execute();
 
-    res.json({ episodes: await attachEpisodeMedia(episodes), total: Number(count) });
+    const viewer = await viewerOf(req);
+    res.json({ episodes: (await attachEpisodeMedia(episodes)).map((e: any) => shownEpisode(e, viewer)), total: Number(count) });
   } catch (error) {
     console.error('[BROADCASTS] Error fetching episodes:', error);
     res.status(500).json({ error: 'Failed to fetch episodes' });
   }
 });
 
-router.get('/api/episodes/by-user/:userId', async (req: Request, res: Response) => {
+router.get('/api/episodes/by-user/:userId', authenticateOptional, async (req: Request, res: Response) => {
   try {
     const userId = parseInt(getString(req.params.userId), 10);
     const offset = Math.max(0, parseInt(getString(req.query.offset || '0'), 10) || 0);
     const limit = Math.min(100, Math.max(1, parseInt(getString(req.query.limit || '3'), 10) || 3));
     if (!Number.isFinite(userId)) return res.status(400).json({ error: 'Invalid user id' });
+    const viewer = await viewerOf(req);
+    const own = viewer.id === userId || viewer.admin; // 22.003 (Quest 30): others never see a member's anonymous posts listed here
 
     const [{ count }, episodes] = await Promise.all([
-      db.selectFrom('UserBroadcastEpisodes').select(db.fn.countAll().as('count')).where('user_id', '=', userId).executeTakeFirstOrThrow(),
-      db.selectFrom('UserBroadcastEpisodes').selectAll().where('user_id', '=', userId).orderBy('created_at', 'desc').limit(limit).offset(offset).execute(),
+      db.selectFrom('UserBroadcastEpisodes').select(db.fn.countAll().as('count')).where('user_id', '=', userId)
+        .where(eb => (own ? eb.val(true) : eb('is_anonymous', '=', 0)) as any).executeTakeFirstOrThrow(),
+      db.selectFrom('UserBroadcastEpisodes').selectAll().where('user_id', '=', userId)
+        .where(eb => (own ? eb.val(true) : eb('is_anonymous', '=', 0)) as any).orderBy('created_at', 'desc').limit(limit).offset(offset).execute(),
     ]);
-    res.json({ episodes: await attachEpisodeMedia(episodes), total: Number(count) });
+    res.json({ episodes: (await attachEpisodeMedia(episodes)).map((e: any) => shownEpisode(e, viewer)), total: Number(count) });
   } catch (error) {
     console.error('[BROADCASTS] Error fetching user episodes:', error);
     res.status(500).json({ error: 'Failed to fetch user episodes' });
   }
 });
 
-// ===== OUT OF DATE, COMMENTED OUT (README 13.054) =====
-// The old paused UnionRadio player's four routes: /api/episodes/scheduled, /api/episodes/calendar, /api/episodes/:id/played,
-// /api/episode-archive/:mode. Only that player (UnionRadioPlayer.tsx, also commented out) called them; the new UnionRadio uses
-// /api/unionradio/* (unionradio.ts), which marks plays itself when an episode finishes airing. To be DELETED before the push.
-// router.get('/api/episodes/scheduled', async (_req: Request, res: Response) => {
-//   try {
-//     const now = new Date().toISOString();
-//     const episode = await db
-//       .selectFrom('UserBroadcastEpisodes')
-//       .selectAll()
-//       .where('scheduled_at', '<=', now)
-//       .where('last_played_at', 'is', null)
-//       .where('media_url', 'is not', null)
-//       .orderBy('scheduled_at', 'asc')
-//       .executeTakeFirst();
-//     // When nothing is due yet, tell the client when the next one is so it can set one timer instead of polling.
-//     const upcoming = episode
-//       ? null
-//       : await db
-//           .selectFrom('UserBroadcastEpisodes')
-//           .select('scheduled_at')
-//           .where('scheduled_at', '>', now)
-//           .where('last_played_at', 'is', null)
-//           .where('media_url', 'is not', null)
-//           .orderBy('scheduled_at', 'asc')
-//           .executeTakeFirst();
-//     res.json({
-//       episode: episode ? (await attachEpisodeMedia([episode]))[0] : null,
-//       next_scheduled_at: upcoming?.scheduled_at ?? null,
-//     });
-//   } catch (error) {
-//     console.error('[BROADCASTS] Error fetching scheduled episode:', error);
-//     res.status(500).json({ error: 'Failed to fetch scheduled episode' });
-//   }
-// });
-//
-// // Calendar entries include both future and completed episodes. The UI uses last_played_at to
-// // decide whether replay and voting controls should be available.
-// router.get('/api/episodes/calendar', async (_req: Request, res: Response) => {
-//   try {
-//     const episodes = await db
-//       .selectFrom('UserBroadcastEpisodes')
-//       .selectAll()
-//       .where('scheduled_at', 'is not', null)
-//       .orderBy('scheduled_at', 'asc')
-//       .limit(500)
-//       .execute();
-//     res.json({ episodes: await attachEpisodeMedia(episodes) });
-//   } catch (error) {
-//     console.error('[BROADCASTS] Error fetching calendar episodes:', error);
-//     res.status(500).json({ error: 'Failed to fetch calendar episodes' });
-//   }
-// });
-//
-// // Record a completed playback so episodes are eligible for the user-broadcast archive.
-// // README 13.053: needs a login now (anyone could add plays before). UnionRadio records plays itself when an episode
-// // finishes airing (unionradio.ts housekeeping); this stays for older pages.
-// router.post('/api/episodes/:id/played', requireAuth, async (req: Request, res: Response) => {
-//   try {
-//     const episodeId = parseInt(getString(req.params.id), 10);
-//     if (!Number.isFinite(episodeId)) {
-//       return res.status(400).json({ error: 'Invalid episode id' });
-//     }
-//
-//     const episode = await db.selectFrom('UserBroadcastEpisodes').select('id').where('id', '=', episodeId).executeTakeFirst();
-//     if (!episode) {
-//       return res.status(404).json({ error: 'Episode not found' });
-//     }
-//
-//     await db.transaction().execute(async (trx) => {
-//       await trx.insertInto('UserBroadcastEpisodePlays').values({ episode_id: episodeId }).execute();
-//       await trx
-//         .updateTable('UserBroadcastEpisodes')
-//         .set((eb) => ({ last_played_at: new Date().toISOString(), play_count: eb('play_count', '+', 1) }))
-//         .where('id', '=', episodeId)
-//         .execute();
-//     });
-//
-//     res.status(201).json({ message: 'Episode playback recorded' });
-//   } catch (error) {
-//     console.error('[BROADCASTS] Error recording episode playback:', error);
-//     res.status(500).json({ error: 'Failed to record episode playback' });
-//   }
-// });
-//
-// // The migrated episode archive contains completed plays only; voting remains authenticated.
-// router.get('/api/episode-archive/:mode', async (req: Request, res: Response) => {
-//   try {
-//     const mode = getString(req.params.mode);
-//     let query = db
-//       .selectFrom('UserBroadcastEpisodes')
-//       .selectAll()
-//       .where('play_count', '>', 0);
-//
-//     if (mode === 'recent') {
-//       query = query.orderBy('last_played_at', 'desc');
-//     } else if (mode === 'popular') {
-//       query = query.orderBy('upvotes', 'desc').orderBy('downvotes', 'asc');
-//     } else if (mode === 'random') {
-//       query = query.orderBy(db.fn('random', []));
-//     } else {
-//       return res.status(400).json({ error: 'Archive mode must be recent, popular, or random' });
-//     }
-//
-//     const episodes = await query.limit(100).execute();
-//     res.json({ episodes: await attachEpisodeMedia(episodes) });
-//   } catch (error) {
-//     console.error('[BROADCASTS] Error fetching episode archive:', error);
-//     res.status(500).json({ error: 'Failed to fetch episode archive' });
-//   }
-// });
-
 // Get a single episode (for detail view).
-router.get('/api/episodes/:id', async (req: Request, res: Response) => {
+router.get('/api/episodes/:id', authenticateOptional, async (req: Request, res: Response) => {
   try {
     const episodeId = parseInt(getString(req.params.id), 10);
 
@@ -799,7 +705,7 @@ router.get('/api/episodes/:id', async (req: Request, res: Response) => {
       return res.status(404).json({ error: 'Episode not found' });
     }
 
-    res.json(episode);
+    res.json(shownEpisode(episode, await viewerOf(req))); // 22.003
   } catch (error) {
     console.error('[BROADCASTS] Error fetching episode:', error);
     res.status(500).json({ error: 'Failed to fetch episode' });
@@ -904,71 +810,6 @@ async function voteEpisode(req: Request, res: Response, clicked: 1 | -1) {
 }
 router.post('/api/episodes/:id/upvote', requireAuth, (req: Request, res: Response) => voteEpisode(req, res, 1));
 router.post('/api/episodes/:id/downvote', requireAuth, (req: Request, res: Response) => voteEpisode(req, res, -1));
-
-// OUT OF DATE, COMMENTED OUT (README 13.055): the vote routes before 13.055 (no hide/report/delete rule). To be DELETED before the push.
-// // Upvote an episode.
-// router.post('/api/episodes/:id/upvote', requireAuth, async (req: Request, res: Response) => {
-//   try {
-//     const episodeId = parseInt(getString(req.params.id), 10);
-//     const userId = (req as any).user?.userId;
-//
-//     const existingVote = await db
-//       .selectFrom('UserBroadcastEpisodeVotes')
-//       .selectAll()
-//       .where('episode_id', '=', episodeId)
-//       .where('user_id', '=', userId)
-//       .executeTakeFirst();
-//
-//     if (existingVote?.vote_type === 1) {
-//       await db.deleteFrom('UserBroadcastEpisodeVotes').where('id', '=', existingVote.id).execute();
-//       await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ upvotes: eb('upvotes', '-', 1) })).where('id', '=', episodeId).execute();
-//     } else if (existingVote?.vote_type === -1) {
-//       await db.updateTable('UserBroadcastEpisodeVotes').set({ vote_type: 1 }).where('id', '=', existingVote.id).execute();
-//       await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ upvotes: eb('upvotes', '+', 1), downvotes: eb('downvotes', '-', 1) })).where('id', '=', episodeId).execute();
-//     } else {
-//       await db.insertInto('UserBroadcastEpisodeVotes').values({ episode_id: episodeId, user_id: userId, vote_type: 1 }).execute();
-//       await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ upvotes: eb('upvotes', '+', 1) })).where('id', '=', episodeId).execute();
-//     }
-//
-//     const episode = await db.selectFrom('UserBroadcastEpisodes').select(['upvotes', 'downvotes']).where('id', '=', episodeId).executeTakeFirst();
-//     res.json({ upvotes: episode?.upvotes || 0, downvotes: episode?.downvotes || 0 });
-//   } catch (error) {
-//     console.error('[BROADCASTS] Error upvoting episode:', error);
-//     res.status(500).json({ error: 'Upvote failed' });
-//   }
-// });
-//
-// // Downvote an episode.
-// router.post('/api/episodes/:id/downvote', requireAuth, async (req: Request, res: Response) => {
-//   try {
-//     const episodeId = parseInt(getString(req.params.id), 10);
-//     const userId = (req as any).user?.userId;
-//
-//     const existingVote = await db
-//       .selectFrom('UserBroadcastEpisodeVotes')
-//       .selectAll()
-//       .where('episode_id', '=', episodeId)
-//       .where('user_id', '=', userId)
-//       .executeTakeFirst();
-//
-//     if (existingVote?.vote_type === -1) {
-//       await db.deleteFrom('UserBroadcastEpisodeVotes').where('id', '=', existingVote.id).execute();
-//       await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ downvotes: eb('downvotes', '-', 1) })).where('id', '=', episodeId).execute();
-//     } else if (existingVote?.vote_type === 1) {
-//       await db.updateTable('UserBroadcastEpisodeVotes').set({ vote_type: -1 }).where('id', '=', existingVote.id).execute();
-//       await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ downvotes: eb('downvotes', '+', 1), upvotes: eb('upvotes', '-', 1) })).where('id', '=', episodeId).execute();
-//     } else {
-//       await db.insertInto('UserBroadcastEpisodeVotes').values({ episode_id: episodeId, user_id: userId, vote_type: -1 }).execute();
-//       await db.updateTable('UserBroadcastEpisodes').set((eb) => ({ downvotes: eb('downvotes', '+', 1) })).where('id', '=', episodeId).execute();
-//     }
-//
-//     const episode = await db.selectFrom('UserBroadcastEpisodes').select(['upvotes', 'downvotes']).where('id', '=', episodeId).executeTakeFirst();
-//     res.json({ upvotes: episode?.upvotes || 0, downvotes: episode?.downvotes || 0 });
-//   } catch (error) {
-//     console.error('[BROADCASTS] Error downvoting episode:', error);
-//     res.status(500).json({ error: 'Downvote failed' });
-//   }
-// });
 
 // Favorite an episode.
 router.post('/api/episodes/:id/favorite', requireAuth, async (req: Request, res: Response) => {

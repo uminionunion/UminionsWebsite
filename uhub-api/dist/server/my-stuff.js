@@ -28,8 +28,8 @@ async function myStuff(userId) {
     const [memes, memeComments, broadcasts, episodes, posts, postComments, episodeComments, chats] = await Promise.all([
         memeDb.selectFrom('MemeImplementation001Posts').select(['id', 'title', 'created_at']).where('user_id', '=', userId).orderBy('id', 'desc').limit(LIMIT).execute(),
         memeDb.selectFrom('MemeImplementation001Comments').select(['id', 'title', 'description', 'created_at']).where('user_id', '=', userId).orderBy('id', 'desc').limit(LIMIT).execute(),
-        db.selectFrom('UserBroadcasts').select(['id', 'name', 'medium', 'created_at']).where('user_id', '=', userId).where('legacy', '=', 0).orderBy('id', 'desc').limit(LIMIT).execute(),
-        db.selectFrom('UserBroadcastEpisodes').select(['id', 'name', 'kind', 'created_at']).where('user_id', '=', userId).where('legacy', '=', 0).orderBy('id', 'desc').limit(LIMIT).execute(),
+        db.selectFrom('UserBroadcasts').select(['id', 'name', 'medium', 'created_at']).where('user_id', '=', userId).orderBy('id', 'desc').limit(LIMIT).execute(),
+        db.selectFrom('UserBroadcastEpisodes').select(['id', 'name', 'kind', 'created_at']).where('user_id', '=', userId).orderBy('id', 'desc').limit(LIMIT).execute(),
         db.selectFrom('SocialMediaPosts').select(['id', 'content', 'created_at']).where('user_id', '=', userId).orderBy('id', 'desc').limit(LIMIT).execute(),
         db.selectFrom('SocialMediaPostComments').select(['id', 'content', 'created_at']).where('user_id', '=', userId).orderBy('id', 'desc').limit(LIMIT).execute(),
         db.selectFrom('UserBroadcastEpisodeComments').select(['id', 'content', 'created_at']).where('user_id', '=', userId).orderBy('id', 'desc').limit(LIMIT).execute(),

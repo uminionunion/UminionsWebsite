@@ -17,6 +17,7 @@ import { storeUploadedPicture } from '../safe-picture.js';
 import { sendSystemNotice } from '../umimail.js';
 import { fromInsideDockerOnly, verifyCode } from './wp-bridge.js';
 import { syncCatalog, skuReport, wooInfoFor, linkBySku } from './catalog.js';
+import { sendRestPreview, startSendRest, copyMissingPicturesNow, wooItems, wooItemDetail, editWooItem } from './woo-editor.js';
 import { syncOrder, reconcileOrders, creditPixelTickets, shipByOf, UNION_HOUSE } from './orders.js';
 import { logAction, setActionState, reached, onceAction, PURCHASE_RETAIN } from './store-log.js';
 import { wpStore } from './wp-bridge.js';
@@ -282,6 +283,126 @@ storeRouter.post('/api/store/admin/sync-now', requireAuth, topAdmin, async (_req
 });
 storeRouter.post('/api/store/admin/relink', requireAuth, topAdmin, async (_req, res) => {
     res.json({ ok: true, linked: await linkBySku() });
+});
+// ---------- v3.6.01 miniPatch (README 22.021–22.023): Send the rest to WooCommerce + the WooCommerce item editor, user id 1 only ----------
+storeRouter.get('/api/store/admin/send-rest', requireAuth, userOne, async (_req, res) => {
+    res.set('Cache-Control', 'no-store').json(await sendRestPreview());
+});
+storeRouter.post('/api/store/admin/send-rest', requireAuth, userOne, async (req, res) => {
+    if (!startSendRest(me(req))) {
+        res.status(409).json({ error: 'Send the rest is already running.' });
+        return;
+    }
+    res.json({ ok: true, started: true });
+});
+storeRouter.post('/api/store/admin/fill-pictures', requireAuth, userOne, async (_req, res) => {
+    try {
+        res.json({ ok: true, ...(await copyMissingPicturesNow()) });
+    }
+    catch (error) {
+        res.status(502).json({ error: `WordPress/WooCommerce did not answer: ${error.message}` });
+    }
+});
+storeRouter.get('/api/store/admin/woo-items', requireAuth, userOne, async (req, res) => {
+    const page = Math.min(500, Math.max(1, Number(req.query.page) || 1));
+    res.set('Cache-Control', 'no-store').json(await wooItems(String(req.query.q || ''), String(req.query.only || ''), page));
+});
+storeRouter.get('/api/store/admin/woo-items/:wcId', requireAuth, userOne, async (req, res) => {
+    const wcId = Number(req.params.wcId);
+    if (!Number.isInteger(wcId) || wcId <= 0) {
+        res.status(400).json({ error: 'Bad product number' });
+        return;
+    }
+    try {
+        res.set('Cache-Control', 'no-store').json(await wooItemDetail(wcId));
+    }
+    catch (error) {
+        res.status(502).json({ error: `WooCommerce did not answer: ${error.message}` });
+    }
+});
+// Pictures come in as files (main_picture: 1 file; gallery: up to 5), each checked by safe-picture.ts (15 MB, JPG/PNG/GIF/WebP), saved under
+// /api/uploads like every product picture, then WordPress fetches them from the uHub (inside Docker). Text fields come as form fields.
+storeRouter.post('/api/store/admin/woo-items/:wcId', requireAuth, userOne, async (req, res) => {
+    const wcId = Number(req.params.wcId);
+    if (!Number.isInteger(wcId) || wcId <= 0) {
+        res.status(400).json({ error: 'Bad product number' });
+        return;
+    }
+    const body = req.body || {};
+    const edit = {};
+    const text = (field, max, keepLines = false) => {
+        if (body[field] === undefined)
+            return;
+        const value = String(body[field] ?? '');
+        edit[field] = (keepLines ? value.replace(/\u0000/g, '') : clean(value, max)).slice(0, max).trim();
+    };
+    text('name', 300);
+    text('slug', 200);
+    text('sku', 64);
+    text('regular_price', 20);
+    text('sale_price', 20);
+    text('weight', 20);
+    text('length', 20);
+    text('width', 20);
+    text('height', 20);
+    text('shipping_class', 100);
+    text('description', 20000, true);
+    text('short_description', 4000, true);
+    if (edit.slug !== undefined)
+        edit.slug = edit.slug.toLowerCase();
+    const ids = (value) => String(value ?? '').split(',').map(Number).filter(n => Number.isInteger(n) && n > 0).slice(0, 40);
+    if (body.main_image_id)
+        edit.main_image_id = ids(body.main_image_id)[0];
+    if (body.remove_image_ids)
+        edit.remove_image_ids = ids(body.remove_image_ids);
+    // "Use the uHub picture": the linked uHub product's own picture (read here, never a link typed by the visitor).
+    if (body.use_uhub_picture === '1') {
+        const linked = await db.selectFrom('MainHubUpgradeV001ForProducts').select('image_url').where('wc_product_id', '=', wcId).orderBy('id').executeTakeFirst();
+        if (!linked?.image_url) {
+            res.status(400).json({ error: 'The linked uHub product has no picture.' });
+            return;
+        }
+        edit.main_image_url = linked.image_url;
+    }
+    const files = req.files || {};
+    const asList = (value) => (value ? (Array.isArray(value) ? value : [value]) : []);
+    const main = asList(files.main_picture).slice(0, 1);
+    const gallery = asList(files.gallery);
+    if (gallery.length > 5) {
+        res.status(400).json({ error: 'Up to 5 gallery pictures at a time.' });
+        return;
+    }
+    const uploadDir = path.join(dataDir(), 'uploads');
+    await fs.promises.mkdir(uploadDir, { recursive: true });
+    const save = async (file) => {
+        const stored = await storeUploadedPicture(file, uploadDir, `woo-${wcId}-${Date.now()}-${randomUUID().slice(0, 8)}`);
+        if ('error' in stored)
+            throw new Error(stored.error);
+        return `/api/uploads/${stored.fileName}`;
+    };
+    try {
+        if (main.length)
+            edit.main_image_url = await save(main[0]);
+        if (gallery.length) {
+            edit.gallery_add_urls = [];
+            for (const file of gallery)
+                edit.gallery_add_urls.push(await save(file));
+        }
+    }
+    catch (error) {
+        res.status(400).json({ error: error.message });
+        return;
+    }
+    if (!Object.keys(edit).length) {
+        res.status(400).json({ error: 'Nothing to change.' });
+        return;
+    }
+    const result = await editWooItem(wcId, edit, me(req));
+    if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+    }
+    res.json(result);
 });
 storeRouter.get('/api/store/admin/escrow', requireAuth, topAdmin, async (req, res) => {
     const state = String(req.query.state || '');

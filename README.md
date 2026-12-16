@@ -42,6 +42,10 @@ This is the single maintained project guide. [README-ARCHIVE.md](README-ARCHIVE.
   - [21.001 Map and the deploy-survival rule](#21001-how-to-read-section-21-and-the-v306-map)
   - [21.023 Steps only Salem can do (VPS, accounts)](#21023-steps-only-salem-can-do-on-the-vps-and-in-accounts-step-by-step)
   - [21.024 Optional quests (key rotation first)](#21024-optional-quests-after-v306)
+- [22. Security sweep, UnionRadio clean-up, polish and speed (2026-12-16)](#22-security-sweep-unionradio-clean-up-polish-and-speed-four-batches-2026-12-16)
+  - [22.020 Tests and steps only Salem can do](#22020-tests-and-steps-only-salem-can-do)
+  - [22.021 v3.6.01 miniPatch: Send the rest to WooCommerce](#22021-v3601-minipatch-send-the-rest-to-woocommerce-2026_-skus)
+  - [22.027 miniPatch tests and steps only Salem can do](#22027-v3601-minipatch-quest-moves-tests-and-steps-only-salem-can-do)
 - [Outdated archive](README-ARCHIVE.md)
 - [Quests to Tackle on Before 3rd Birthday](Quests-To-Tackle-On-Before-3rd-Birthday.md) (prioritized to-do list, not a guide)
 
@@ -725,7 +729,7 @@ Use these search terms within the [main hub](includes/uhub/src/features/profile/
 | Surface / state | Search terms and behavior |
 |---|---|
 | Selected center feature | `centerView`, `broadcastView`, `renderCenterContent`, `BroadcastView` |
-| Front page / radio / uploads | `UnionNews#14`, `UnionRadio#15`, `MyBroadcasts`, `UnionRadioPlayer` |
+| Front page / radio / uploads | `UnionNews#14`, `UnionRadio#15`, `MyBroadcasts`, ~~`UnionRadioPlayer`~~ (deleted, 22.010) |
 | Embedded tools | `PantryFinderBroadcastView`, `UmiMatchView` (a lazy import of [UmiMatchView.tsx](includes/uhub/src/features/umimatch/UmiMatchView.tsx) since 13.040), `MillionPixelView` |
 | Right store selection | `ALL_STORES`, `centerRightView`; UnionSAM#20 is the union/users-store surface, UnionPolitic#19 includes filtering |
 | Desktop layout widths | `leftWidthDesktop`, `centerWidthDesktop`, `rightWidthDesktop` and divider handlers |
@@ -3443,7 +3447,7 @@ during rebuilds (preview only; passing again); 15 MemeBox post failures on 2026-
 | Pantry Finder | `includes/pantry-finder` + `pantry-api` (port 4000) |
 | Databases | uHub data folder: `database.sqlite`, `memebox.sqlite`, `usersAddedProfileAndCoverImages.sqlite`, `logs.sqlite`; schema in `uhub-api/scripts/init-data.cjs` + `server/db-types.ts` |
 | Uploaded files | `DATA_DIRECTORY/uploads` (radio sound `uploads/unionradio`, covers `uploads/unionradio-covers`) |
-| Old PHP endpoints (commented out) | `includes/*.php` (production uses `/root/private-includes` instead; Quest 114) |
+| ~~Old PHP endpoints (commented out)~~ | deleted from the repo (22.010, Quest 114); production still mounts `/root/private-includes` over `includes/`, and Apache refuses `/includes/*.php` |
 | **umiMail** (13.058) | browser `features/umimail/UmiMailPanel.tsx` (inside Settings), `lib/umimail.ts` (unread dot on the gear in `CustomButtonGrid.tsx`); server `umimail.ts` (table `UmiMail`; `notifyFollowers` is called by broadcasts, episodes, World Feed, MemeBox, store items) |
 | **Broadcast editor** (13.058) | `features/unionradio/BroadcastEditor.tsx`; server `/api/unionradio/broadcasts/:id/details`, `/api/unionradio/episodes/:id/details` in `unionradio.ts` |
 | **Radio header** (13.058) | purple controls `RadioControlGroup` in `NowPlayingBar.tsx`; ticker `radio-header-ticker.tsx`; both placed in the hub file (`data-radio-header`) |
@@ -4349,3 +4353,338 @@ in the preview with a throwaway account, and pushes.
 
 **Done when:** a member can buy from any store and from the Main Cart without leaving the uHub, the order email arrives, the seller sees the
 sale, admin 1 can release the payout, PixelTickets are only ever bought, and a full backup exists from before the first real order.
+
+---
+
+## 22. Security sweep, UnionRadio clean-up, polish and speed (four batches, 2026-12-16)
+
+*Four batches Salem asked for on 2026-12-16 (branch picked by Salem at the end): **1** security sweep (Quests 52, 71, 70, 30, 55 and the
+code parts of 121; Quest 26 moved to the optional quests), **2** UnionRadio (79, 135, 114, 82), **3** polish (120, 87, 75, 63, plus a
+password for each private chat room), **4** speed (Quest 5 code side, written options for Quest 88). Each entry is one patch: what changed,
+files, how it was checked, and how to undo it. Entries continue 22.0NN. Security details are kept short on purpose (the repo is public).*
+
+**Jump to:** [22.001 Map](#22001-how-to-read-section-22-and-the-map) ·
+[22.002 Start-up file](#22002-one-start-up-file-for-these-batches) ·
+[22.003 Anonymity](#22003-quest-30-anonymous-really-is-anonymous) ·
+[22.004 Routes](#22004-quests-71--55-every-route-read-for-who-may-call-it-and-what-it-returns) ·
+[22.005 Logs](#22005-quest-121-item-7-no-typed-names-in-the-log-in-logs) ·
+[22.006 Private files](#22006-quest-52-private-files-can-never-be-downloaded) ·
+[22.007 Squeezed answers](#22007-quest-55-json-answers-are-squeezed) ·
+[22.008 Secret scan](#22008-quest-70-no-keys-in-the-repo-now-or-in-its-history) ·
+[22.009 Quest 26](#22009-quest-26-moved-what-batch-1-left-for-salem) ·
+[22.010 Old code deleted](#22010-quest-114-the-commented-out-old-code-is-deleted) ·
+[22.011 Legacy radio](#22011-quests-82--79-legacy-unionradio-removed-everywhere) ·
+[22.012 Recordings](#22012-quest-135-recordings-from-phones-and-computers) ·
+[22.013 Email or phone](#22013-quest-87-email-or-phone-at-sign-up-and-the-nudge) ·
+[22.014 Alerts](#22014-quest-75-more-alerts-chosen-in-the-admin-hub) ·
+[22.015 Room passwords](#22015-a-password-for-each-private-chat-room-salem-2026-12-16) ·
+[22.016 Privacy page](#22016-quest-63-the-privacy-page-lists-what-the-browser-keeps) ·
+[22.017 Accessibility](#22017-quest-120-accessibility-fixes) ·
+[22.018 Caching](#22018-quest-5-code-side-caching) ·
+[22.019 Quest 88 options](#22019-quest-88-room-for-more-visitors-at-once-written-options-nothing-changed) ·
+[22.020 Tests + Salem steps](#22020-tests-and-steps-only-salem-can-do) ·
+**v3.6.01 miniPatch:** [22.021 Send the rest](#22021-v3601-minipatch-send-the-rest-to-woocommerce-2026_-skus) ·
+[22.022 WooCommerce editor](#22022-the-woocommerce-item-editor-in-the-admin-hub) ·
+[22.023 Pictures](#22023-missing-woocommerce-pictures-copied-from-the-uhub) ·
+[22.024 Alerts button](#22024-admin-hub-alerts-button) ·
+[22.025 Anonymous Ppl](#22025-quest-149-anonymous-people-leave-users-online-anonymous-ppl-n) ·
+[22.026 Emoji cache](#22026-emoji-pictures-kept-24-hours) ·
+[22.027 Tests + Salem steps](#22027-v3601-minipatch-quest-moves-tests-and-steps-only-salem-can-do)
+
+### 22.001 How to read section 22, and the map
+
+| Area | Files |
+|---|---|
+| Start-up database steps | `uhub-api/scripts/init-sweep-batches.cjs` (called from `init-data.cjs`) |
+| Anonymity + owner checks | `user-chatrooms.ts`, `chat.ts`, `broadcasts.ts`, `unionradio.ts`, `social-posts.ts`, `umimail.ts`, `products.ts`, `site-bans.ts`, `auth.ts` |
+| Private files never served | `uhub-api/server/private-paths.ts`, `apache-uminion-security.conf` |
+| Squeezed answers + caching | `uhub-api/server/compress-answers.ts`, `public-read-cache.ts`, `static-serve.ts` (`UPLOAD_CACHE`), `index.ts` |
+| Secret scan | `uhub-api/scripts/secret-scan.mjs`, `.github/workflows/secret-scan.yml`; preview secret in the git-ignored `.env` (`local-preview/launch.ps1`) |
+| Radio uploads | `uhub-api/server/media-signature.ts`, `unionradio.ts`, `UnionRadioView.tsx` |
+| Alerts | `uhub-api/server/alert-settings.ts`, `monitor-extras.ts`, `monitor.ts`; browser `features/profile/AlertSettingsPage.tsx`; WordPress `inc/uminion-security.php` (list route) |
+| Chat room passwords | `uhub-api/server/chatroom-lock.ts`, `chat.ts`; browser `features/store/StoreAdminPanel.tsx` (Switches), chat modal |
+| Privacy page | `app-web/privacy-policy.html` |
+| Tests | `uhub-api/tests/security-sweep.test.mjs`, `radio-recordings.test.mjs`, `sweep-batch3.test.mjs`, `sweep-batch4.test.mjs` |
+
+No protected PHP file was changed (front-page.php, functions.php, inc/uminion-traffic.php and the two local-preview PHP files), and no
+`docker-compose.yml` line. **Undo all of section 22:** `git revert` its commit; the database steps only add a column and remove legacy rows (22.011).
+
+### 22.002 One start-up file for these batches
+
+- **What:** `uhub-api/scripts/init-sweep-batches.cjs`, called at the end of `init-data.cjs`, holds every database change of section 22: the
+  `user_chatroom_bans.banned_anonymously` column (22.003) and the legacy UnionRadio removal (22.011). Each step is safe to run again.
+- **Undo:** remove the call in `init-data.cjs`. The extra column is ignored by older code.
+
+### 22.003 Quest 30: "Anonymous" really is anonymous
+
+- **Chat:** a ban made from an anonymous message never shows who was banned (`banned_anonymously`); the room owner lets them back in by the
+  ban's own number. Every refusal on an anonymous message reads the same, so the answer can't hint at who wrote it.
+- **UnionRadio / unionTV:** anonymous shows and episodes no longer carry the account in favorites, showcase, broadcast and episode answers
+  (`maskBroadcast`, `shownEpisode`); only the poster and user id 1 see who it is. Notices about anonymous episodes name no host, and a
+  followed host's anonymous episodes are not put on the "followed" shelf.
+- **World Feed:** anonymous episodes never appear under their poster's name; logged-out visitors see only members who allow public viewing.
+- **Still open (new Quest 149):** the chat's "Users Online" list still shows usernames. Salem decides.
+- **Checked:** `security-sweep.test.mjs`. **Undo:** revert the 22.003 lines (each is marked).
+
+### 22.004 Quests 71 + 55: every route read for who may call it and what it returns
+
+- **How:** every route file in `uhub-api/server/` was read for its login check, owner check and what its answer holds.
+- **Fixed:** a product the top admin deleted (or WooCommerce deleted) can no longer be "restored" by its seller; trashed products are no
+  longer in the all-stores list; a log-in refused because of a chat ban now says so only after the right password; a deleted account's old token joins
+  chat as a visitor; a PermaBanned account can't open a chat connection; if the ban check itself fails, the request goes on as logged out
+  (it used to go on as the member).
+- **Checked:** `security-sweep.test.mjs` and the existing V3.06 tests. **Undo:** revert the 22.004 lines.
+
+### 22.005 Quest 121 item 7: no typed names in the log-in logs
+
+- Log-in and sign-up log lines no longer carry what was typed in the name box (a password typed in the wrong box would have landed in the logs).
+- **Undo:** put the old `console.log` lines back in `auth.ts`.
+
+### 22.006 Quest 52: private files can never be downloaded
+
+- **What:** databases, backups, logs, keys, archives, `.env` and hidden files are refused under `/data` and `/api/uploads` by the API itself
+  (`server/private-paths.ts`), whatever folder they land in, and again by Apache before the request reaches the API. Apache also refuses
+  any `.php` under the theme and upload folders (they only run inside WordPress). WordPress's own pages are not affected.
+- **Public paths (the written list the quest asked for):** `/data/{broadcast-images, profile-images, uploads, originals}` (pictures),
+  `/api/uploads/...` (members' media), `/includesUserPictures/`, `/EmojisForUminionWebsite/`, the uHub `dist/` files, `app-web/` pages and
+  WordPress. Everything else under `/data` answers 404.
+- **Checked:** `security-sweep.test.mjs` asks for each private kind and gets 404. **VPS:** the Apache part applies after the next rebuild.
+- **Undo:** remove `refusePrivatePaths` from `index.ts` and the two 22.006 blocks in `apache-uminion-security.conf`.
+
+### 22.007 Quest 55: JSON answers are squeezed
+
+- **What:** JSON answers of 1 KB or more are sent squeezed (brotli, else gzip; about 5–8 times smaller), with `Vary: Accept-Encoding`.
+  Never squeezed: log-in, account and webhook answers, answers that set a cookie, and empty answers. This keeps secret tokens out of
+  squeezed answers (the BREACH risk the quest named).
+- **Checked:** `security-sweep.test.mjs`. **Undo:** remove the `compressJsonAnswers` line in `index.ts`.
+
+### 22.008 Quest 70: no keys in the repo, now or in its history
+
+- **What:** `uhub-api/scripts/secret-scan.mjs` looks in every tracked file (`node scripts/secret-scan.mjs`) and in the whole history
+  (`--history`). It prints only where something is, never the value. GitHub runs it on every push (`.github/workflows/secret-scan.yml`).
+- **Found:** 0 live keys. One 2025 commit holds the database passwords tutorials use as defaults (new Quest 150: Salem confirms production
+  never used them).
+- **Preview secret:** the preview's sign-in secret is no longer written in `docker-compose.preview.yml`. `local-preview/launch.ps1` writes
+  a random one into a git-ignored `.env` the first time; Compose refuses to start the preview without it.
+- **Undo:** delete the workflow; put the old `JWT_SECRET` line back in `docker-compose.preview.yml`.
+
+### 22.009 Quest 26 moved; what batch 1 left for Salem
+
+- Quest 26 (admin roles by username) moved to Part 7 of the Quests file, as Salem asked. ~~Until it is done, the reserved names must all be
+  registered in production (the quest's "immediate check").~~ (out of date, 22.027: Salem holds all those names; Quest 26 is only an optional tidy-up.)
+- Quest 121 is done in code; HSTS at nginx and turning the CSP on for real (after reading its reports) are VPS steps (22.020).
+
+### 22.010 Quest 114: the commented-out old code is deleted
+
+- **Deleted:** every "OUT OF DATE, COMMENTED OUT … To be DELETED" block, the 24 old `includes/*.php` files, `UnionRadioPlayer.tsx`,
+  `RadioMiniBar.tsx`, the old Create Broadcast view, the old radio routes and `local-preview/seed-legacy-unionradio.cjs`.
+- **Kept on purpose:** the UnionPolitic candidate blocks (Part 6 will use them) and the hub's Filter-button marker a test checks.
+- **Note:** production mounts `/root/private-includes` over `includes/`, so the live `includes/*.php` there are untouched; Apache already
+  refuses them (21.015).
+- **Two old tests** matched text inside the deleted commented-out blocks; they now check the live code (`round5-13058`, `unionradio`).
+- **Undo:** `git revert` (the files come back from the previous commit).
+
+### 22.011 Quests 82 + 79: legacy UnionRadio removed everywhere
+
+- **What:** a start-up step (22.002) deletes legacy episodes and broadcasts with their linked rows, drops the `legacy` columns and removes
+  the `uploads/legacy-unionradio` folder; every legacy filter, badge and stat is gone from the code. A search for the legacy mark finds
+  nothing. Quest 79 had nothing left to build.
+- **Production:** never had legacy rows (they were preview-only, 13.053); the start log says how many rows the step removed (expect 0).
+- **Undo:** none needed for production; for the preview, restore from the backup volumes.
+
+### 22.012 Quest 135: recordings from phones and computers
+
+- **Accepted now:** sound `.mp3 .m4a .aac .wav .ogg .opus .webm .flac .aif .aiff .caf .amr .3gp .3g2 .wma .mp4 .mov`; video `.mp4 .mov
+  .m4v .webm .mkv .3gp` (iPhone Voice Memos and video, Android recorders, Samsung, Windows, Mac).
+- **Safety:** the file's first bytes must match its ending (`server/media-signature.ts`), and ffmpeg still re-makes every file (sound →
+  `.m4a`, video → MP4), so an original is never served as it came. A refused file gets a message naming what is allowed.
+- **Checked:** `radio-recordings.test.mjs`. **Salem:** try one real file from an iPhone and an Android phone in the preview.
+- **Undo:** shorten the lists in `media-signature.ts` and remove the `matchesSignature` check in `unionradio.ts`.
+
+### 22.013 Quest 87: email or phone at sign-up, and the nudge
+
+- **Sign-up** needs an email or a phone (the form checks first, the server always). The form says why, with a link to the privacy page.
+- **Settings → Account security:** members with neither see "Add an email or phone so you can get back in if you forget your password" in
+  both boxes; it goes away once one is saved.
+- **Checked:** `v306-account-mail.test.mjs` (sign-up with neither → refused; no other member can read them).
+- **Undo:** remove the 22.013 check in `auth.ts`.
+
+### 22.014 Quest 75: more alerts, chosen in the Admin Hub
+
+- **Where:** Admin Hub → Site settings → **Page 4: Alerts** (user id 1 only). Saved in `SiteSettings` under its own key, never in the
+  public settings answer.
+- **The alerts:** site checks (on, as before), and, off until Salem switches them on: many failed log-ins in an hour, disk fuller than a
+  limit, memory, newest backup older than N days, a burst of server errors, a jump in reports, the MemeBox post queue running late. Each has
+  its own limit and goes to the admin address, the list, or both.
+- **Addresses, quiet hours, cap:** up to 10 addresses; quiet hours in New York time (opening mails wait until they end; "OK again" mails are
+  skipped); at most N mails per problem per day.
+- **How mail is sent:** the API asks WordPress to send. The admin address uses the existing route; the list uses a new route in
+  `inc/uminion-security.php` that answers only from inside Docker and fetches the mail with a one-time code.
+- **Checked:** `sweep-batch3.test.mjs` (with a stand-in WordPress): access rules, wrong values refused, addresses never public, an alert
+  mails the admin and the list once, a used code is refused, switching off closes it, quiet hours. **Needs first:** WordPress must be able
+  to send mail (Quest 73).
+- **Undo:** remove `alertSettingsRouter` from `index.ts` and the `runAlertRules` call in `monitor.ts`; the site-check alerts work as before.
+
+### 22.015 A password for each private chat room (Salem, 2026-12-16)
+
+- **What Salem asked:** "i should be able to choose password for all the rooms #01-#30 that have private rooms."
+- **Where:** Admin Hub → Store → Switches: pick "All rooms" (the shared password) or one store #01–#30, type the password, Save. A room with
+  its own password is marked "(own password)"; "Use the shared password" removes a room's own one.
+- **How it checks:** a room's own password first, else the shared one (else the old default until a shared one is saved). Opening one room
+  never opens another room that has its own password. Passwords are stored only as hashes.
+- **Checked:** `sweep-batch3.test.mjs`. **Undo:** revert `chatroom-lock.ts`, `chat.ts`, the chat modal and the Switches block; saved
+  per-room hashes are then ignored.
+
+### 22.016 Quest 63: the privacy page lists what the browser keeps
+
+- Added "What we keep in your browser" (the log-in cookie, World Feed visitor cookie, anonymous-poster cookie, WordPress/WooCommerce
+  cookies, saved choices, the tab id, the app's offline files) and "Other websites your browser contacts" (map tiles and town lookup,
+  two code/picture hosts, Stripe, social links). Linked from Sign up and Settings → Account security.
+- **Still Salem's call:** a check by someone qualified. **Undo:** revert `app-web/privacy-policy.html`.
+
+### 22.017 Quest 120: accessibility fixes
+
+- Names a screen reader can say on the chat colour buttons, Close buttons and picture arrows; dead arrows hidden from screen readers and
+  Tab; carousels and the header ticker stop moving when the visitor's system asks for less motion; the Traffic button says when alerts are open.
+- **Found, not fixed yet:** hand-made windows (Site settings and others) don't keep Tab inside or close on Escape (new Quest 151); a contrast
+  check and a real screen-reader walk-through need a person; front-page.php is protected.
+- **Undo:** revert the 22.017 lines.
+
+### 22.018 Quest 5 (code side): caching
+
+- **Uploads and originals** (`/api/uploads`, `/data/originals`, `/data/uploads`, `/data/broadcast-images`): kept a year, "immutable" (every
+  file name is unique and never reused). Profile pictures and the photo library stay as they were (no-store where deliberate).
+- **Public lists** (store products, UnionNews#14 images, home buttons, site pages): the visitor's own browser keeps them 60 seconds
+  (`private`, never a shared cache), then asks again; an unchanged answer is a tiny 304, squeezed or not. After an admin edit, a visitor may
+  see the old list for up to a minute.
+- **Checked:** `sweep-batch4.test.mjs`. **Left for the VPS:** nginx/Apache cache rules, and the emoji cache length (Salem picks).
+- **Undo:** remove `publicReadCache` from `index.ts`; put the old `maxAge` values back in `static-serve.ts` and `index.ts`.
+
+### 22.019 Quest 88: room for more visitors at once (written options, nothing changed)
+
+Every open uHub keeps one live connection. Through Apache's prefork workers, about 150 open uHubs can use up every worker (13.047).
+1. **Raise Apache's spare and maximum workers** (`mpm_prefork`: more `MinSpareServers` / `MaxSpareServers` and a higher
+   `MaxRequestWorkers`, within the VPS's memory). Quick, but each worker costs memory, and live connections still hold workers.
+2. **Let nginx send `/api` and `/socket.io` straight to uhub-api**, skipping Apache. The bigger win: live connections no longer hold
+   Apache workers at all. Needs WebSocket upgrade headers in that nginx block and the same security headers Apache adds today.
+3. **Both** (recommended): option 2 for the app, option 1 as headroom for WordPress and WooCommerce.
+- **Measure** before and after with the 13.047 load test, and aim for 200 open uHubs staying smooth (Quest 88's "done when").
+
+### 22.020 Tests and steps only Salem can do
+
+- **Tests:** the full API suite passed twice, **173/173** both times (164 before section 22, plus 9 new: `security-sweep` 4,
+  `radio-recordings` 2, `sweep-batch3` 1, `sweep-batch4` 2). The type check is clean, the API and the uHub were rebuilt, and the secret scan
+  finds no live keys. Not tested here: real phone recordings (Salem, 22.012) and real alert mail (needs Quest 73).
+- **Steps only Salem can do:**
+  1. Run `local-preview/launch.ps1` once (it writes the preview's secret into `.env`), then check the preview.
+  2. Push, then rebuild on the VPS so the new Apache rules (22.006) and the WordPress list route (22.014) apply.
+  3. After the deploy, read the uhub-api start log: the legacy step should report 0 rows removed (22.011).
+  4. Admin Hub → Store → Switches: set a new shared chat password and any per-room passwords (22.015).
+  5. Admin Hub → Site settings → Page 4: choose the alerts and addresses once WordPress can send mail (Quest 73) (22.014).
+  6. nginx on the VPS: HSTS, and the cache and Quest 88 choices (22.018, 22.019). Turn the CSP on for real after reading its reports.
+  7. ~~Confirm the reserved admin names are registered in production (Quest 26) and the old default database passwords are not used (Quest 150).~~
+     (out of date, 22.027: the names are Salem's; Quest 150 moved to just before the firewall quest and is done together with Claude then.)
+
+### 22.021 v3.6.01 miniPatch: Send the rest to WooCommerce (2026_ SKUs)
+
+*Salem, 2026-12-16: "gives each product with no SKU a new one and creates it in WooCommerce", with SKUs that start with `2026_` "that way i know
+every SKU prefixed with 2026 would be one i have to recheck and fix any prices or pics or names or slugs". Commit "v3.6.01 miniPatch".*
+
+- **Where:** Admin Hub → Site + traffic → Store → SKU report (and the WooCommerce items tab), logged in as user id 1 only. A box shows what it would do
+  now (new, joined, sent with their own SKU, pictures to copy, and the first few), then **Send the rest to WooCommerce** runs in the background
+  with a progress line, a summary and a list of problems.
+- **What it does, in order:** reads WooCommerce fresh (Sync); then for every uHub product not in the trash and not yet in WooCommerce:
+  1. **No SKU and exactly one WooCommerce product with the same name** (case, dashes, punctuation and extra spaces ignored), where no other uHub
+     product has that name and the WooCommerce one is linked to nothing: the two are **joined** instead of making a twin. The uHub product takes the
+     WooCommerce SKU, or, when the WooCommerce product has none, both get the new `2026_` SKU (WordPress route `product-set-sku`, only on a
+     product with no SKU). This is the "link matching names" idea, done only where it can't be a guess.
+  2. **No SKU otherwise:** a new SKU `2026_` + the name in CamelCase (letters and numbers only, e.g. `2026_SisterUnion06Tee`), with `_2`, `_3` …
+     when taken by any uHub or WooCommerce product, then created in WooCommerce as before (`product-upsert`, marked made by the uHub).
+  3. **A SKU WooCommerce doesn't know yet:** sent as it is (it keeps its SKU).
+  Then reads WooCommerce again and copies missing pictures (22.023). Every run is logged first (`StoreActionLog`, kind `send-rest`), and each
+  product push is logged as before. Running it twice does nothing new.
+- **Files:** `uhub-api/server/store/woo-editor.ts` (new: `makeNewSku`, `nameKey`, `startSendRest`, `sendRestPreview`), `catalog.ts` (`saveWooItem`
+  shared by the sync and the editor), `store/routes.ts` (`GET`/`POST /api/store/admin/send-rest`, `POST /api/store/admin/fill-pictures`, all
+  `userOne`), `inc/uminion-store-bridge.php` (`product-set-sku`), browser `features/store/WooItemsEditor.tsx` (`SendRestBox`) + `StoreAdminPanel.tsx`.
+- **Checked:** `minipatch-36001.test.mjs` part 1 (a stand-in WooCommerce): members are refused; the preview counts; joins both ways; `_2` for a
+  repeated name; a name two WooCommerce products share is not joined; the trash is left alone; every WordPress call carries a one-time code.
+- **Undo:** remove the two `send-rest` routes and `SendRestBox`. SKUs already given stay (each is a normal SKU; Salem can rename it in the editor).
+
+### 22.022 The WooCommerce item editor in the Admin Hub
+
+*Salem: "let me also have the ability to edit names pics sku items url-slugs descriptions price and shipping from that same admin hub … whatever i
+modify as admin; gets modified on the real woocommerce products list too."*
+
+- **Where:** Admin Hub → Store → **WooCommerce items** (user id 1 only). A searchable list (name or SKU) with filters: SKU starts with 2026, no
+  picture, no SKU, not linked to the uHub. **Edit** reads the product live from WooCommerce and shows: name, SKU, URL slug, price and sale price,
+  weight, length, width, height and shipping class (WooCommerce's own units and classes), short description, description, and the pictures
+  (make main, remove, a new main picture, up to 5 more gallery pictures, or "use the uHub product's picture").
+- **Saving** changes WooCommerce itself (WordPress route `product-edit`), for any product, also one made in WooCommerce (it is the admin's own
+  edit; the uHub's automatic pushes still never overwrite those). Then the linked uHub product follows: name, SKU, price (the regular price),
+  description (as plain text) and the new main picture. The old main picture stays in the gallery; removing a picture never deletes the file.
+  A product with variations keeps its prices in WooCommerce (the editor says so).
+- **Checks (both sides):** a SKU is 2–64 letters, numbers, dots, dashes or underscores and used by no other uHub or WooCommerce product; a slug is
+  lower-case letters, numbers and dashes (WordPress makes it unique); prices and sizes are numbers; the sale price is lower than the price.
+  Pictures go through `safe-picture.ts` (JPG/PNG/GIF/WebP, 15 MB, re-saved), are kept under `/api/uploads`, and WordPress fetches them inside Docker.
+- **Files:** `woo-editor.ts` (`wooItems`, `wooItemDetail`, `editProblem`, `editWooItem`), `store/routes.ts` (`/api/store/admin/woo-items…`, user
+  id 1), `inc/uminion-store-bridge.php` (`product-get`, `product-edit`), `WooItemsEditor.tsx`, `StoreAdminPanel.tsx` (tab), and
+  `tests/upload-inventory.test.mjs` (now also reads `server/store/`, with the two shipping-photo routes and this one listed).
+- **Checked:** `minipatch-36001.test.mjs` part 2: list, filters and search; refused edits (bad SKU, a SKU another product has, sale ≥ price,
+  bad slug, a member); a saved edit with a real uploaded picture reaches WooCommerce, the copy in `WooProducts` and the linked uHub product.
+- **Undo:** remove the tab and the `woo-items` routes, and the two `case` lines in the PHP switch. Nothing is stored that needs cleaning.
+
+### 22.023 Missing WooCommerce pictures copied from the uHub
+
+*Salem: "if theres missing pics from that woocommerce store but theres a pic in unionStore or userStore just add it in".*
+
+- A linked WooCommerce product (not a variation) with no picture, whose uHub product has one, gets it (WordPress route `product-picture`, which
+  never replaces a picture and skips one Salem removed in the editor). Runs at the end of Send the rest, and alone with **Copy missing pictures only**.
+- **Pictures WordPress now takes** (was `/api/uploads/<file>` only): `/api/uploads/…` and `/data/uploads|originals/…` (fetched from the uHub inside
+  Docker), `/includesUserPictures/…`, `/StoreProductsAndImagery/…` and `/wp-content/uploads/…` (read on the WordPress server, never outside that
+  folder; a picture already in the media library is reused), and the same on `uminion.com` addresses. Pictures on other websites are never
+  fetched and are listed as problems. Each picture enters the media library once (`_uhub_image_source`).
+- **Checked:** a stand-in PHP run of `uminion_store_picture_source` refused `..`, `%2e%2e`, a link pointing out of the folder, other websites and
+  non-pictures (`php -l` clean); `minipatch-36001.test.mjs` checks the copy and that only picture-less products are asked.
+- **Undo:** remove `fillMissingPictures` from `startSendRest` and the `product-picture` case.
+
+### 22.024 Admin Hub Alerts button
+
+*Salem: "add … to admin hub as a button that opens up all the alert toggles so as a logged in admin user id 1 i can just choose the alerts".*
+
+- Admin Hub → Site + traffic → **Alerts** (red, user id 1 only) opens every alert switch in its own window: the same page as Site settings →
+  page 4 (22.014), so both places save the same settings. File: `features/profile/AdminHub.tsx`. **Undo:** remove the button and the window.
+
+### 22.025 Quest 149: anonymous people leave Users Online, "Anonymous Ppl: N"
+
+*Salem: "if someone clicks that they want to post anonymously; they should be removed from that list in chat; but there should be a new user tally
+called 'Anonymous Ppl: ___'".*
+
+- A member with **Post Anonymously?** on, and every logged-out visitor, is left out of a room's Users Online list. The list ends with
+  **Anonymous Ppl: N**, the running count of anonymous people in that room, updated for everyone as people come, go or switch.
+- **How:** the browser tells the server when the switch changes (socket event `chatAnonymous`, sent again after a reconnect); an older page that
+  only says it when posting is handled too. The server sends the named list (`updateUserList`) and the count (`updateAnonymousCount`).
+- **Files:** `uhub-api/server/chat.ts` (`sendRoomPeople`, `setPostsAnonymously`), `features/uminion/MainUhubFeatureV001ForChatModal.tsx`.
+- **Checked:** `minipatch-36001.test.mjs` part 3 (two real Socket.IO connections): a visitor is counted, not named; a member who switches on
+  leaves the list and is counted; switching off brings the name back; posting anonymously counts too.
+- **Undo:** in `chat.ts`, make `sendRoomPeople` send every person again and drop the count; remove the count line in the chat window.
+
+### 22.026 Emoji pictures kept 24 hours
+
+- Salem chose 24 hours (was 7 days with the other site pictures): `apache-uhub-proxy.conf` sends `max-age=86400` for `/EmojisForUminionWebsite/`
+  and `/uhub/dist/EmojisForUminionWebsite/`. The privacy page (`app-web/privacy-policy.html`, "Saved copies of site files") now lists the emoji
+  pictures (24 hours) and the 1-minute lists (22.018). Applies after the VPS rebuild. **Undo:** put `EmojisForUminionWebsite` back in the 7-day line.
+
+### 22.027 v3.6.01 miniPatch: quest moves, tests and steps only Salem can do
+
+- **Quests:** 149 done (22.025). 150 (old default database passwords in the git history) moved to just before Quest 36, the firewall quest, with
+  plain words; Claude walks through it with Salem then. Quest 26 is an optional tidy-up only (Salem holds every admin name); its old "immediate
+  check" is struck out here and in the Quests file. Quest 5: the emoji length is settled (22.026).
+- **Tests:** the full API suite passed twice, **174/174** both times (173 before, plus `minipatch-36001` 1, which drives a running API, a
+  stand-in WooCommerce and two chat connections; `upload-inventory` now also reads the store folder). Type checks clean, the API and the uHub
+  rebuilt, `php -l` clean, the secret scan finds no live keys. Not tested here: a real WordPress/WooCommerce (no Docker here), so the PHP routes
+  are checked by syntax and by the stand-in; Salem's first Send the rest run is the real check (step 2).
+- **Steps only Salem can do:**
+  1. Push (when Salem says so), then rebuild on the VPS: the WordPress store file (22.021–22.023) and the Apache emoji line (22.026) apply then.
+  2. Admin Hub → Store → SKU report: look at the preview box, then press **Send the rest to WooCommerce** once.
+  3. Admin Hub → Store → WooCommerce items → "SKU starts with 2026": recheck price, picture, name and URL slug of each, and save.
+  4. Admin Hub → Site + traffic → **Alerts**: choose the alerts (mail needs Quest 73).

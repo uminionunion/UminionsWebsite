@@ -120,6 +120,9 @@ const [newMessage, setNewMessage] = useState('');
 const [chatNotice, setChatNotice] = useState('');
   const [users, setUsers] = useState<User[]>([]);
   const [isAnonymous, setIsAnonymous] = useState(false);
+  // 22.025 (v3.6.01, Salem): people who post anonymously are not in Users Online; this counts them (and logged-out visitors) instead.
+  const [anonymousCount, setAnonymousCount] = useState(0);
+  const isAnonymousRef = useRef(false);
   const [modalOptionPage, setModalOptionPage] = useState(0);
   const [currentBg, setCurrentBg] = useState(backgroundColor);
   const [currentFontColor, setCurrentFontColor] = useState('#FFFFFF');
@@ -144,14 +147,16 @@ const [chatNotice, setChatNotice] = useState('');
 
  // 21.005 (V3.06): the Chatroom 3 password is checked on the server now (uhub-api chatroom-lock.ts); it is no longer in this file.
  // ~~const correctPassword = 'uminion';~~ (removed)
- const chatroom3PasswordRef = useRef<string | null>(null); // kept in memory only, so a reconnect can unlock again
+ // 22.015 (Salem, 2026-12-16): each Sister Union page's Chatroom 3 can have its own password, so they are remembered per room.
+ // ~~const chatroom3PasswordRef = useRef<string | null>(null);~~ (out of date)
+ const chatroom3PasswordRef = useRef<Map<string, string>>(new Map()); // room → password, in memory only, so a reconnect can unlock again
  // 13.055: in chat #10 the 4th tab is "+ User Created Chatrooms": the list of member-made rooms, or the one you went into.
  const isUserRoomsTab = modalNumber === 10 && activeTab === 3;
  const [userRooms, setUserRooms] = useState<UserRoom[] | null>(null);
  const [activeUserRoom, setActiveUserRoom] = useState<UserRoom | null>(null);
  const [newRoomTitle, setNewRoomTitle] = useState('');
  const [roomNotice, setRoomNotice] = useState('');
- const [roomBans, setRoomBans] = useState<{ userId: number; username: string | null }[] | null>(null);
+ const [roomBans, setRoomBans] = useState<{ banId: number; userId: number | null; username: string | null }[] | null>(null); // 22.003: anonymous bans carry no userId
  const [replyTo, setReplyTo] = useState<Message | null>(null);
  const [shownHidden, setShownHidden] = useState<Set<number>>(new Set());
  const roomName = isUserRoomsTab ? (activeUserRoom ? `userroom-${activeUserRoom.id}` : '') : `${pageName}-chatroom-${activeTab + 1}`;
@@ -174,10 +179,11 @@ const [chatNotice, setChatNotice] = useState('');
    if (roomBans) void loadRoomBans();
  };
  const loadRoomBans = () => activeUserRoom && fetch(`/api/chatrooms/${activeUserRoom.id}/bans`, { credentials: 'include' }).then(r => (r.ok ? r.json() : { bans: [] }))
-   .then((data: { bans: { userId: number; username: string | null }[] }) => setRoomBans(data.bans)).catch(() => setRoomBans([]));
- const unbanFromRoom = async (userId: number) => {
+   .then((data: { bans: { banId: number; userId: number | null; username: string | null }[] }) => setRoomBans(data.bans)).catch(() => setRoomBans([]));
+ const unbanFromRoom = async (banId: number) => {
    if (!activeUserRoom) return;
-   await fetch(`/api/chatrooms/${activeUserRoom.id}/unban`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId }) });
+   // 22.003 (Quest 30): let back in by the ban's own number, so an anonymous poster's account is never sent to the room's maker.
+   await fetch(`/api/chatrooms/${activeUserRoom.id}/unban`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ banId }) });
    void loadRoomBans();
  };
  const voteMessage = (msg: Message, vote: 1 | -1) => {
@@ -221,11 +227,17 @@ const [chatNotice, setChatNotice] = useState('');
     // Joins the room on screen; also runs again after a reconnect.
     socket.on('connect', () => {
       console.log('[CHAT] Connected to socket server');
+      if (isAnonymousRef.current) socket.emit('chatAnonymous', true); // 22.025: the new connection starts named
       // 21.005: after a reconnect the server has forgotten the Chatroom 3 unlock: send the remembered password first.
-      if (chatroom3PasswordRef.current) {
-        socket.emit('unlockChatroom3', { password: chatroom3PasswordRef.current }, () => {
-          if (roomRef.current) socket.emit('joinRoom', roomRef.current);
-        });
+      const remembered = [...chatroom3PasswordRef.current];
+      if (remembered.length) {
+        let left = remembered.length;
+        for (const [lockedRoom, password] of remembered) {
+          socket.emit('unlockChatroom3', { password, room: lockedRoom }, () => {
+            left -= 1;
+            if (left === 0 && roomRef.current) socket.emit('joinRoom', roomRef.current);
+          });
+        }
         return;
       }
       if (roomRef.current) socket.emit('joinRoom', roomRef.current);
@@ -284,6 +296,12 @@ socket.on('updateUserList', (userList: User[]) => {
   setUsers(userList);
   if (userList.length > 0) setIsLoadingUsers(false);
 });
+// 22.025: "Anonymous Ppl: N" for the room on screen (a room with only anonymous people has an empty name list, so stop the spinner here too).
+socket.on('updateAnonymousCount', (info: { room: string; count: number }) => {
+  if (info?.room !== roomRef.current) return;
+  setAnonymousCount(Math.max(0, Number(info.count) || 0));
+  setIsLoadingUsers(false);
+});
 
 socket.on('messagesCleared', () => {
   recentRoomMessages.delete(roomRef.current);
@@ -336,7 +354,8 @@ socket.on('chatroomUnreadNotification', (notification: { room: string; hasUnread
     setIsLoadingUsers(true);
     const socket = socketRef.current;
     // 21.005: Chatroom 3 is joined only after the server accepted its password (handlePasswordSubmit).
-    const lockedRoom = /-chatroom-3$/.test(roomName) && !chatroom3PasswordRef.current;
+    const lockedRoom = /-chatroom-3$/.test(roomName) && !chatroom3PasswordRef.current.has(roomName);
+    if (/-chatroom-3$/.test(roomName)) setIsUnlocked(chatroom3PasswordRef.current.has(roomName)); // 22.015: another page's room 3 asks again
     if (socket?.connected && !lockedRoom) socket.emit('joinRoom', roomName);
     return () => {
       if (socketRef.current?.connected) socketRef.current.emit('leaveRoom', roomName);
@@ -371,9 +390,10 @@ socket.on('chatroomUnreadNotification', (notification: { room: string; hasUnread
    const tried = password;
    setPassword('');
    if (!socket?.connected) { alert('Not connected yet. Try again in a moment.'); return; }
-   socket.emit('unlockChatroom3', { password: tried }, (answer: { ok: boolean; error?: string }) => {
+   const lockedRoom = roomRef.current || '';
+   socket.emit('unlockChatroom3', { password: tried, room: lockedRoom }, (answer: { ok: boolean; error?: string }) => {
      if (answer?.ok) {
-       chatroom3PasswordRef.current = tried;
+       chatroom3PasswordRef.current.set(lockedRoom, tried);
        setIsUnlocked(true);
        if (roomRef.current) socket.emit('joinRoom', roomRef.current);
      } else {
@@ -411,6 +431,11 @@ socket.on('chatroomUnreadNotification', (notification: { room: string; hasUnread
      setIsAnonymous(prev => !prev);
    }
  };
+ // 22.025: tell the server when "Post Anonymously?" changes, so Users Online and "Anonymous Ppl" are right for everyone in the room.
+ useEffect(() => {
+   isAnonymousRef.current = isAnonymous;
+   if (socketRef.current?.connected) socketRef.current.emit('chatAnonymous', isAnonymous);
+ }, [isAnonymous]);
 
  const isChatDisabled = (activeTab === 2 && !isUnlocked) || (restrictedTabs.includes(activeTab) && !user) || (isUserRoomsTab && !activeUserRoom);
 
@@ -600,8 +625,8 @@ const formatMessageTime = (isoString: string): string => {
           <DialogHeader className="p-4 border-b border-white/20 flex-row justify-between items-center flex-shrink-0">
             <DialogTitle style={{ color: currentFontColor }}>{pageName} Chat</DialogTitle>
             <div className="flex gap-2">
-              <Button variant="ghost" size="icon" onClick={changeFontColor}><Type className="h-4 w-4" /></Button>
-              <Button variant="ghost" size="icon" onClick={changeBackgroundColor}><Palette className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" onClick={changeFontColor} aria-label="Change the text colour" title="Change the text colour"><Type className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" onClick={changeBackgroundColor} aria-label="Change the background colour" title="Change the background colour"><Palette className="h-4 w-4" /></Button>
             </div>
           </DialogHeader>
           <div className="flex-grow flex flex-col overflow-hidden">
@@ -704,8 +729,8 @@ const formatMessageTime = (isoString: string): string => {
       <b className="w-full truncate" title={activeUserRoom.title}>{activeUserRoom.title}{activeUserRoom.isMine ? ' (your room)' : ` · by ${activeUserRoom.creator}`}</b>
       {activeUserRoom.isMine && <Button size="sm" variant="ghost" className="bg-transparent text-white hover:bg-white/10" onClick={() => (roomBans ? setRoomBans(null) : void loadRoomBans())}>{roomBans ? 'Hide banned list' : 'Banned people'}</Button>}
       <Button size="sm" variant="ghost" className="bg-transparent text-white hover:bg-white/10" onClick={() => { setActiveUserRoom(null); setRoomBans(null); setMessages([]); }}>Back to rooms</Button>
-      {roomBans && <ul className="w-full space-y-1 text-xs">{roomBans.length ? roomBans.map(b => <li key={b.userId} className="flex items-center gap-2">{b.username || 'a member' /* 13.056 (QQ): ~~`#${b.userId}`~~ no account numbers for members */}
-        <Button size="sm" variant="ghost" className="h-6 bg-transparent px-2 text-xs text-white hover:bg-white/10" onClick={() => void unbanFromRoom(b.userId)}>Let back in</Button></li>) : <li className="text-gray-300">Nobody is banned from your room.</li>}</ul>}
+      {roomBans && <ul className="w-full space-y-1 text-xs">{roomBans.length ? roomBans.map(b => <li key={b.banId} className="flex items-center gap-2">{b.username || 'a member' /* 13.056 (QQ): ~~`#${b.userId}`~~ no account numbers for members */}
+        <Button size="sm" variant="ghost" className="h-6 bg-transparent px-2 text-xs text-white hover:bg-white/10" onClick={() => void unbanFromRoom(b.banId)}>Let back in</Button></li>) : <li className="text-gray-300">Nobody is banned from your room.</li>}</ul>}
     </div>}
     {/* Quest 59: skeleton rows instead of a spinner; an empty room says so instead of loading forever. */}
     {isLoadingMessages && <div role="status" aria-label="Loading chat messages" className="space-y-3 py-2">
@@ -786,6 +811,8 @@ const formatMessageTime = (isoString: string): string => {
         {u.username}
       </div>
     ))}
+    {/* 22.025 (Salem): a running count of the anonymous people in this room */}
+    {!isLoadingUsers && <div className="text-sm p-2 opacity-80" data-anonymous-count aria-live="polite">Anonymous Ppl: {anonymousCount}</div>}
   </div>
 </div>
             </div>

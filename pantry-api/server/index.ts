@@ -34,7 +34,6 @@ dotenv.config();
 
 const app = express();
 
-
 // Body parsing middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -75,19 +74,6 @@ const candidateImageUpload = multer({
   fileFilter: (_req, file, callback) => callback(null, ['image/jpeg', 'image/png'].includes(file.mimetype)),
   limits: { fileSize: 5 * 1024 * 1024 },
 });
-
-// OUT OF DATE, COMMENTED OUT (README 13.059, Quest 37): pantry-api has no JWT_SECRET of its own in the Compose files, so this check used
-// a fallback secret. To be DELETED before the push.
-// function requireUhubAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
-//   const token = req.cookies?.token;
-//   if (!token) return res.status(401).json({ message: 'Authentication required.' });
-//   try {
-//     (req as any).user = jwt.verify(token, process.env.JWT_SECRET || 'your-super-secret-key');
-//     next();
-//   } catch {
-//     return res.status(401).json({ message: 'Invalid or expired authentication.' });
-//   }
-// }
 
 // 13.059 (Quest 37): who is signed in is asked of uhub-api itself (inside Docker: http://uhub-api:4001/api/auth/me with the member's
 // login cookie), so pantry-api needs no copy of the secret. Adding a pantry or candidate needs an account; changing or deleting a

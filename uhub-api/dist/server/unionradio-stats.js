@@ -28,14 +28,14 @@ async function periodCounts(days) {
     const sinceIso = new Date(Date.now() - days * DAY).toISOString();
     const nowIso = new Date().toISOString();
     return {
-        // From the radio tables (legacy preview test rows are left out).
-        episodes: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE kind = 'episode' AND legacy = 0 AND created_at >= ${since}`), // 13.059: sound only (unionTV has its own page)
-        talks: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE kind = 'talk' AND legacy = 0 AND created_at >= ${since}`),
-        uploaders: await count(sql `SELECT COUNT(DISTINCT user_id) AS n FROM UserBroadcastEpisodes WHERE legacy = 0 AND created_at >= ${since}`),
+        // From the radio tables.
+        episodes: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE kind = 'episode' AND created_at >= ${since}`), // 13.059: sound only (unionTV has its own page)
+        talks: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE kind = 'talk' AND created_at >= ${since}`),
+        uploaders: await count(sql `SELECT COUNT(DISTINCT user_id) AS n FROM UserBroadcastEpisodes WHERE created_at >= ${since}`),
         scheduled: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE scheduled_at >= ${sinceIso} AND scheduled_at <= ${nowIso} AND media_url IS NOT NULL`),
-        airedTables: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE last_played_at >= ${sinceIso} AND legacy = 0`),
+        airedTables: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE last_played_at >= ${sinceIso}`),
         couldNotMeasure: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE duration_seconds = 0 AND scheduled_at >= ${sinceIso} AND scheduled_at <= ${nowIso}`),
-        broadcastsMade: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcasts WHERE legacy = 0 AND created_at >= ${since}`),
+        broadcastsMade: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcasts WHERE created_at >= ${since}`),
         favorites: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodeFavorites WHERE created_at >= ${since}`),
         broadcastFavorites: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastFavorites WHERE created_at >= ${since}`),
         follows: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcasterFollows WHERE created_at >= ${since}`),
@@ -56,7 +56,7 @@ async function topUploaders(days) {
     const result = await sql `
     SELECT e.user_id, u.username, SUM(e.kind = 'talk') AS talks, SUM(e.kind != 'talk') AS episodes, COUNT(*) AS total, MAX(e.created_at) AS last_at
     FROM UserBroadcastEpisodes e LEFT JOIN users u ON u.id = e.user_id
-    WHERE e.legacy = 0 AND e.created_at >= ${since} GROUP BY e.user_id ORDER BY total DESC LIMIT 15`.execute(db).catch(() => ({ rows: [] }));
+    WHERE e.created_at >= ${since} GROUP BY e.user_id ORDER BY total DESC LIMIT 15`.execute(db).catch(() => ({ rows: [] }));
     return result.rows.map(r => ({ ...r, talks: Number(r.talks), episodes: Number(r.episodes), total: Number(r.total) }));
 }
 async function unionRadioPage() {
@@ -70,7 +70,6 @@ async function unionRadioPage() {
         upcoming: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE kind != 'talk' AND scheduled_at > ${nowIso}`),
         archive: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE play_count > 0`),
         broadcasts: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcasts`),
-        legacy: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE legacy = 1`),
         openReports: await count(sql `SELECT COUNT(*) AS n FROM reports WHERE context IN ('episode', 'talk', 'broadcast') AND coalesce(status, 'open') = 'open'`),
         ...audienceNow(),
         showcases: await count(sql `SELECT COUNT(*) AS n FROM users WHERE radio_favorites_public = 1`),
@@ -96,17 +95,9 @@ async function unionRadioPage() {
     const audienceNames = new Map((audienceIds.length ? await db.selectFrom('UserBroadcastEpisodes as e').leftJoin('users as u', 'u.id', 'e.user_id')
         .select(['e.id', 'e.name', 'u.username']).where('e.id', 'in', audienceIds).execute() : []).map(e => [e.id, e]));
     const audience = audienceRows.map(a => ({ ...a, name: audienceNames.get(a.episode_id)?.name ?? null, host: audienceNames.get(a.episode_id)?.username ?? null }));
-    // OUT OF DATE, COMMENTED OUT (README 13.055): the 13.054 list read UnionRadioReports. To be DELETED before the push.
-    //   const reports = (await sql<{ id: number; reporter: string | null; reporter_id: number; episode_id: number | null; broadcast_id: number | null; reason: string; status: string;
-    //     created_at: string; episode_name: string | null; broadcast_name: string | null; host: string | null; episode_exists: number }>`
-    //     SELECT r.id, u.username AS reporter, r.reporter_id, r.episode_id, r.broadcast_id, r.reason, r.status, r.created_at,
-    //       e.name AS episode_name, b.name AS broadcast_name, h.username AS host, (e.id IS NOT NULL) AS episode_exists
-    //     FROM UnionRadioReports r LEFT JOIN users u ON u.id = r.reporter_id LEFT JOIN UserBroadcastEpisodes e ON e.id = r.episode_id
-    //     LEFT JOIN UserBroadcasts b ON b.id = r.broadcast_id LEFT JOIN users h ON h.id = COALESCE(e.user_id, b.user_id)
-    //     ORDER BY (r.status = 'open') DESC, r.created_at DESC LIMIT 60`.execute(db).catch(() => ({ rows: [] }))).rows;
     const daily = (await sql `
     SELECT substr(created_at, 1, 10) AS day, SUM(kind != 'talk') AS episodes, SUM(kind = 'talk') AS talks FROM UserBroadcastEpisodes
-    WHERE legacy = 0 AND created_at >= datetime('now', '-30 days') GROUP BY day ORDER BY day`.execute(db).catch(() => ({ rows: [] }))).rows
+    WHERE created_at >= datetime('now', '-30 days') GROUP BY day ORDER BY day`.execute(db).catch(() => ({ rows: [] }))).rows
         .map(d => ({ day: d.day, episodes: Number(d.episodes), talks: Number(d.talks) }));
     return { periods, now, problems: withName(problems), recent: withName(recent), reports, audience, daily, keep: { rawDays: RAW_KEEP_DAYS, errorDays: ERROR_KEEP_DAYS } };
 }
@@ -217,15 +208,6 @@ export function addUnionRadioStatsRoutes(router, admin) {
             next(error);
         }
     });
-    // OUT OF DATE, COMMENTED OUT (README 13.055): reports are handled in the shared Reports list (friends.ts admin actions).
-    // To be DELETED before the push.
-    //  router.post('/api/monitor/unionradio/reports/:id/handled', ...admin, async (req: Request, res: Response, next: NextFunction) => {
-    //    try {
-    //      const id = Number.parseInt(String(req.params.id), 10);
-    //      const result = await db.updateTable('UnionRadioReports').set({ status: 'handled', handled_at: new Date().toISOString() }).where('id', '=', id).executeTakeFirst();
-    //      res.status(Number(result.numUpdatedRows) ? 200 : 404).json({ ok: !!Number(result.numUpdatedRows) });
-    //    } catch (error) { next(error); }
-    //  });
     router.post('/api/monitor/unionradio/episodes/:id/delete', ...admin, async (req, res, next) => {
         try {
             const id = Number.parseInt(String(req.params.id), 10);

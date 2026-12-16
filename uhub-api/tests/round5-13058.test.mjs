@@ -23,7 +23,10 @@ test('umiMail: username@umiMail.com, kept 3 days, saved = 3 years, a block stops
 });
 
 test('followers get an umiMail for new episodes, broadcasts, World Feed + MemeBox posts, store items and broadcast renames', () => {
-  assert.match(api('unionradio.ts'), /if \(kind === 'episode'\) void notifyFollowers\(/);
+  // 22.010 (Quest 114): this used to match the old commented-out upload route (now deleted). The live route tells followers
+  // through notifyNewInShow (umimail.ts), which calls notifyFollowers unless the episode was posted anonymously.
+  assert.match(api('unionradio.ts'), /else if \(isShowKind\(kind\)\) void notifyNewInShow\(/);
+  assert.match(api('umimail.ts'), /if \(!anonymous\) sent \+= await notifyFollowers\(hostId, what, title, link\)/);
   assert.match(api('unionradio.ts'), /void notifyBroadcastRenamed\(/);
   assert.match(api('broadcasts.ts'), /notifyFollowers\(Number\(userId\), medium === 'tv' \? 'unionTV#15 show' : 'UnionRadio broadcast'/);
   assert.match(api('social-posts.ts'), /notifyFollowers\(userId, 'World Feed post'/);

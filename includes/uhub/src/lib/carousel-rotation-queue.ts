@@ -13,6 +13,8 @@ import { pictureAsset } from './picture-assets';
 // so typing and clicking always come first. Nothing rotates while the tab is hidden or the carousel is paused.
 // The hook keeps its old name and options so callers don't change; it always reports the picture as visible.
 const STEP_MS = 5000;
+// 22.017 (Quest 120 item 5): when the visitor's system asks for less motion, carousels stay on their picture (the arrows still work).
+export const wantsLessMotion = () => { try { return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true; } catch { return false; } };
 const LOAD_TIMEOUT_MS = 4000;
 
 interface QueuedImageSlotOptions {
@@ -49,7 +51,7 @@ export function useQueuedImageSlot({ carouselId: _carouselId, urls, index, setIn
     async function step() {
       const entry = latest.current;
       if (cancelled) return;
-      if (entry.paused || document.hidden || entry.urls.length < 2) { schedule(STEP_MS); return; }
+      if (entry.paused || document.hidden || entry.urls.length < 2 || wantsLessMotion()) { schedule(STEP_MS); return; }
       const choices = entry.urls.map((_, position) => position).filter(position => position !== entry.index);
       const next = entry.sequential ? (entry.index + 1) % entry.urls.length
         : entry.firstNextIndex !== undefined && choices.includes(entry.firstNextIndex)

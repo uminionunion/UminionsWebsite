@@ -249,109 +249,6 @@ export async function removeWorldFeedPost(postId, soft) {
 }
 router.post('/api/social-posts/:id/upvote', requireAuth, (req, res) => votePost(req, res, 1));
 router.post('/api/social-posts/:id/downvote', requireAuth, (req, res) => votePost(req, res, -1));
-/* OUT OF DATE, COMMENTED OUT (README 13.055): the two vote routes below let guests vote (when the poster allowed it) and had no
-   hide/report/delete rule. Replaced by votePost above. To be DELETED before the push.
-router.post('/api/social-posts/:id/upvote', authenticateOptional, async (req: Request, res: Response) => {
-  try {
-    const postId = parseRouteId(req.params.id);
-    const { post: targetPost, allowed } = await canInteractWithSocialPost(postId, req);
-    if (!targetPost) return res.status(404).json({ error: 'Post not found' });
-    if (!allowed) return res.status(403).json({ error: 'This post owner does not allow guest interactions' });
-    if (!req.user) {
-      const visitorId = getVisitorId(req, res);
-      const existingVote = await db.selectFrom('SocialMediaPostAnonymousVotes').selectAll().where('post_id', '=', postId).where('visitor_id', '=', visitorId).executeTakeFirst();
-      if (existingVote?.vote_type === 1) {
-        await db.deleteFrom('SocialMediaPostAnonymousVotes').where('id', '=', existingVote.id).execute();
-        await db.updateTable('SocialMediaPosts').set((eb) => ({ upvotes: eb('upvotes', '-', 1) })).where('id', '=', postId).execute();
-      } else if (existingVote) {
-        await db.updateTable('SocialMediaPostAnonymousVotes').set({ vote_type: 1 }).where('id', '=', existingVote.id).execute();
-        await db.updateTable('SocialMediaPosts').set((eb) => ({ upvotes: eb('upvotes', '+', 1), downvotes: eb('downvotes', '-', 1) })).where('id', '=', postId).execute();
-      } else {
-        await db.insertInto('SocialMediaPostAnonymousVotes').values({ post_id: postId, visitor_id: visitorId, vote_type: 1 }).execute();
-        await db.updateTable('SocialMediaPosts').set((eb) => ({ upvotes: eb('upvotes', '+', 1) })).where('id', '=', postId).execute();
-      }
-      const guestPost = await db.selectFrom('SocialMediaPosts').select(['upvotes', 'downvotes']).where('id', '=', postId).executeTakeFirst();
-      return res.json({ upvotes: guestPost?.upvotes || 0, downvotes: guestPost?.downvotes || 0 });
-    }
-    const userId = req.user.userId;
-
-    const existingVote = await db
-      .selectFrom('SocialMediaPostVotes')
-      .selectAll()
-      .where('post_id', '=', postId)
-      .where('user_id', '=', userId)
-      .executeTakeFirst();
-
-    if (existingVote?.vote_type === 1) {
-      await db.deleteFrom('SocialMediaPostVotes').where('id', '=', existingVote.id).execute();
-      await db.updateTable('SocialMediaPosts').set((eb) => ({ upvotes: eb('upvotes', '-', 1) })).where('id', '=', postId).execute();
-    } else if (existingVote?.vote_type === -1) {
-      await db.updateTable('SocialMediaPostVotes').set({ vote_type: 1 }).where('id', '=', existingVote.id).execute();
-      await db.updateTable('SocialMediaPosts').set((eb) => ({ upvotes: eb('upvotes', '+', 1), downvotes: eb('downvotes', '-', 1) })).where('id', '=', postId).execute();
-    } else {
-      await db.insertInto('SocialMediaPostVotes').values({ post_id: postId, user_id: userId, vote_type: 1 }).execute();
-      await db.updateTable('SocialMediaPosts').set((eb) => ({ upvotes: eb('upvotes', '+', 1) })).where('id', '=', postId).execute();
-    }
-
-    const post = await db.selectFrom('SocialMediaPosts').select(['upvotes', 'downvotes']).where('id', '=', postId).executeTakeFirst();
-    res.json({ upvotes: post?.upvotes || 0, downvotes: post?.downvotes || 0 });
-  } catch (error) {
-    console.error('[SOCIAL POSTS] Error upvoting post:', error);
-    res.status(500).json({ error: 'Upvote failed' });
-  }
-});
-
-router.post('/api/social-posts/:id/downvote', authenticateOptional, async (req: Request, res: Response) => {
-  try {
-    const postId = parseRouteId(req.params.id);
-    const { post: targetPost, allowed } = await canInteractWithSocialPost(postId, req);
-    if (!targetPost) return res.status(404).json({ error: 'Post not found' });
-    if (!allowed) return res.status(403).json({ error: 'This post owner does not allow guest interactions' });
-    if (!req.user) {
-      const visitorId = getVisitorId(req, res);
-      const existingVote = await db.selectFrom('SocialMediaPostAnonymousVotes').selectAll().where('post_id', '=', postId).where('visitor_id', '=', visitorId).executeTakeFirst();
-      if (existingVote?.vote_type === -1) {
-        await db.deleteFrom('SocialMediaPostAnonymousVotes').where('id', '=', existingVote.id).execute();
-        await db.updateTable('SocialMediaPosts').set((eb) => ({ downvotes: eb('downvotes', '-', 1) })).where('id', '=', postId).execute();
-      } else if (existingVote) {
-        await db.updateTable('SocialMediaPostAnonymousVotes').set({ vote_type: -1 }).where('id', '=', existingVote.id).execute();
-        await db.updateTable('SocialMediaPosts').set((eb) => ({ downvotes: eb('downvotes', '+', 1), upvotes: eb('upvotes', '-', 1) })).where('id', '=', postId).execute();
-      } else {
-        await db.insertInto('SocialMediaPostAnonymousVotes').values({ post_id: postId, visitor_id: visitorId, vote_type: -1 }).execute();
-        await db.updateTable('SocialMediaPosts').set((eb) => ({ downvotes: eb('downvotes', '+', 1) })).where('id', '=', postId).execute();
-      }
-      const guestPost = await db.selectFrom('SocialMediaPosts').select(['upvotes', 'downvotes']).where('id', '=', postId).executeTakeFirst();
-      return res.json({ upvotes: guestPost?.upvotes || 0, downvotes: guestPost?.downvotes || 0 });
-    }
-    const userId = req.user.userId;
-
-    const existingVote = await db
-      .selectFrom('SocialMediaPostVotes')
-      .selectAll()
-      .where('post_id', '=', postId)
-      .where('user_id', '=', userId)
-      .executeTakeFirst();
-
-    if (existingVote?.vote_type === -1) {
-      await db.deleteFrom('SocialMediaPostVotes').where('id', '=', existingVote.id).execute();
-      await db.updateTable('SocialMediaPosts').set((eb) => ({ downvotes: eb('downvotes', '-', 1) })).where('id', '=', postId).execute();
-    } else if (existingVote?.vote_type === 1) {
-      await db.updateTable('SocialMediaPostVotes').set({ vote_type: -1 }).where('id', '=', existingVote.id).execute();
-      await db.updateTable('SocialMediaPosts').set((eb) => ({ downvotes: eb('downvotes', '+', 1), upvotes: eb('upvotes', '-', 1) })).where('id', '=', postId).execute();
-    } else {
-      await db.insertInto('SocialMediaPostVotes').values({ post_id: postId, user_id: userId, vote_type: -1 }).execute();
-      await db.updateTable('SocialMediaPosts').set((eb) => ({ downvotes: eb('downvotes', '+', 1) })).where('id', '=', postId).execute();
-    }
-
-    const post = await db.selectFrom('SocialMediaPosts').select(['upvotes', 'downvotes']).where('id', '=', postId).executeTakeFirst();
-    res.json({ upvotes: post?.upvotes || 0, downvotes: post?.downvotes || 0 });
-  } catch (error) {
-    console.error('[SOCIAL POSTS] Error downvoting post:', error);
-    res.status(500).json({ error: 'Downvote failed' });
-  }
-});
-
-*/
 router.post('/api/social-posts/:id/favorite', requireAuth, async (req, res) => {
     try {
         const postId = parseRouteId(req.params.id);
@@ -454,13 +351,14 @@ async function buildMergedFeed(userIds, offset, limit, viewerUserId) {
             .selectFrom('UserBroadcastEpisodes')
             .selectAll()
             .where('user_id', 'in', userIds)
+            .where('is_anonymous', '=', 0) // 22.003 (Quest 30): an anonymous episode never shows up under its poster's name in a feed
             .orderBy('scheduled_at', 'desc')
             .orderBy('created_at', 'desc')
             .limit(FEED_SOURCE_FETCH_CAP)
             .execute(),
         memeDb.selectFrom('MemeImplementation001Posts').select(memeDb.fn.countAll().as('count')).where('user_id', 'in', userIds).executeTakeFirstOrThrow(),
         db.selectFrom('SocialMediaPosts').select(db.fn.countAll().as('count')).where('user_id', 'in', userIds).executeTakeFirstOrThrow(),
-        db.selectFrom('UserBroadcastEpisodes').select(db.fn.countAll().as('count')).where('user_id', 'in', userIds).executeTakeFirstOrThrow(),
+        db.selectFrom('UserBroadcastEpisodes').select(db.fn.countAll().as('count')).where('user_id', 'in', userIds).where('is_anonymous', '=', 0).executeTakeFirstOrThrow(),
     ]);
     const memeItems = await Promise.all(memePosts.map(async (post) => {
         const images = await memeDb
@@ -617,6 +515,15 @@ router.get('/api/feed/world', authenticateOptional, async (req, res) => {
         ]);
         if (hiddenPeople.length)
             query = query.where('SocialMediaPosts.user_id', 'not in', hiddenPeople);
+        // 22.004 (Quest 71): a logged-out visitor sees only members who allow public viewing (Settings → privacy), as /by-user does.
+        if (!req.user) {
+            query = query.where(eb => eb.or([
+                eb.not(eb.exists(eb.selectFrom('UserPrivacySettings').select('UserPrivacySettings.user_id')
+                    .whereRef('UserPrivacySettings.user_id', '=', 'SocialMediaPosts.user_id'))),
+                eb.exists(eb.selectFrom('UserPrivacySettings').select('UserPrivacySettings.user_id')
+                    .whereRef('UserPrivacySettings.user_id', '=', 'SocialMediaPosts.user_id').where('UserPrivacySettings.allow_anonymous_posts', '=', 1)),
+            ]));
+        }
         if (beforeCreatedAt && Number.isFinite(beforeId) && beforeId > 0) {
             query = query.where((eb) => eb.or([
                 eb('SocialMediaPosts.created_at', '<', beforeCreatedAt),
@@ -648,60 +555,5 @@ router.get('/api/feed/world', authenticateOptional, async (req, res) => {
         res.status(500).json({ error: 'Failed to fetch World Feed posts' });
     }
 });
-/* OUT OF DATE, COMMENTED OUT (README 13.055): the World Feed list before 13.055 (guests could read it; no thumbs or replies).
-   To be DELETED before the push.
-router.get('/api/feed/world', authenticateOptional, async (req: Request, res: Response) => {
-  try {
-    const beforeCreatedAt = typeof req.query.beforeCreatedAt === 'string' ? req.query.beforeCreatedAt : null;
-    const beforeId = Number.parseInt(String(req.query.beforeId ?? ''), 10);
-    const rawLimit = Number.parseInt(String(req.query.limit ?? '50'), 10);
-    const limit = Number.isFinite(rawLimit) ? Math.min(50, Math.max(1, rawLimit)) : 50;
-
-    let query = db.selectFrom('SocialMediaPosts')
-      .innerJoin('users', 'users.id', 'SocialMediaPosts.user_id')
-      .select([
-        'SocialMediaPosts.id as id',
-        'SocialMediaPosts.user_id as userId',
-        'users.username as username',
-        'SocialMediaPosts.content as content',
-        'SocialMediaPosts.created_at as createdAt',
-      ]);
-    if (!req.user) {
-      query = db.selectFrom('SocialMediaPosts')
-        .innerJoin('users', 'users.id', 'SocialMediaPosts.user_id')
-        .leftJoin('UserPrivacySettings', 'UserPrivacySettings.user_id', 'SocialMediaPosts.user_id')
-        .select([
-          'SocialMediaPosts.id as id',
-          'SocialMediaPosts.user_id as userId',
-          'users.username as username',
-          'SocialMediaPosts.content as content',
-          'SocialMediaPosts.created_at as createdAt',
-        ])
-        .where((eb) => eb.or([
-          eb('UserPrivacySettings.allow_anonymous_posts', '=', 1),
-          eb('UserPrivacySettings.user_id', 'is', null),
-        ]));
-    }
-    if (beforeCreatedAt && Number.isFinite(beforeId) && beforeId > 0) {
-      query = query.where((eb) => eb.or([
-        eb('SocialMediaPosts.created_at', '<', beforeCreatedAt),
-        eb.and([
-          eb('SocialMediaPosts.created_at', '=', beforeCreatedAt),
-          eb('SocialMediaPosts.id', '<', beforeId),
-        ]),
-      ]));
-    }
-    const rows = await query.orderBy('SocialMediaPosts.created_at', 'desc')
-      .orderBy('SocialMediaPosts.id', 'desc')
-      .limit(limit + 1)
-      .execute();
-    res.json({ items: rows.slice(0, limit).reverse(), hasMore: rows.length > limit });
-  } catch (error) {
-    console.error('[WORLD FEED] Failed to fetch posts:', error);
-    res.status(500).json({ error: 'Failed to fetch World Feed posts' });
-  }
-});
-
-*/
 export default router;
 //# sourceMappingURL=social-posts.js.map

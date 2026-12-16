@@ -5,6 +5,7 @@
 // right-side buttons stay put; only this box turns. Small and always loaded (the header is part of the hub).
 import React, { useEffect, useState } from 'react';
 import { formatAirTime, formatLength, radioPosition, serverNow, useRadio } from '../../lib/radio-engine';
+import { wantsLessMotion } from '../../lib/carousel-rotation-queue'; // 22.017
 
 const TURN_MS = 4500;
 let jumpCount = 0;
@@ -30,6 +31,8 @@ export function RadioHeaderTicker({ title }: { title: string }) {
   }, []);
   useEffect(() => {
     if (slides === 1) { setIndex(0); return; }
+    // 22.017 (Quest 120 item 5): less motion asked for = the ticker stays on "now playing" (the controls still move it).
+    if (wantsLessMotion()) { setIndex(Math.min(1, slides - 1)); return; }
     const id = window.setInterval(() => setIndex(i => (i + 1) % slides), TURN_MS);
     return () => window.clearInterval(id);
   }, [slides, current?.id, jumpCount]);

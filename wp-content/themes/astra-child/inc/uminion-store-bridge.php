@@ -79,6 +79,11 @@ function uminion_store_route(WP_REST_Request $request) {
             case 'order-note':        return uminion_store_order_note($body);
             case 'refund-line':       return uminion_store_refund_line($body);
             case 'ensure-categories': return new WP_REST_Response(['ok' => true, 'categories' => uminion_store_ensure_categories()]);
+            // v3.6.01 miniPatch (README 22.021–22.023): the Admin Hub's WooCommerce editor and "Send the rest" (user id 1 only, on the uHub side).
+            case 'product-get':       return uminion_store_product_get($body);
+            case 'product-edit':      return uminion_store_product_edit($body);
+            case 'product-set-sku':   return uminion_store_product_set_sku($body);
+            case 'product-picture':   return uminion_store_product_picture($body);
         }
         return new WP_REST_Response(['ok' => false, 'error' => 'Unknown store route'], 404);
     } catch (Throwable $e) {
@@ -172,21 +177,86 @@ function uminion_store_category_id($slug) {
     return $term ? (int) $term->term_id : 0;
 }
 
-/** Copies a uHub product picture (only uHub's own /api/uploads/... pictures) into the WordPress media library, once per picture. */
-function uminion_store_picture($product_id, $image_url) {
-    $image_url = (string) $image_url;
-    if ($image_url === '' || !preg_match('#^/api/uploads/[A-Za-z0-9._-]{1,200}$#', $image_url)) { return; }
-    if (get_post_meta($product_id, '_uhub_image_source', true) === $image_url) { return; }
+/**
+ * Where a uHub picture lives (v3.6.01: union-store pictures too, not only /api/uploads). Returns an array, or a reason string:
+ *   /api/uploads/<file>, /data/uploads|originals/<file>          → fetched from uhub-api (inside Docker)
+ *   /wp-content/uploads/...                                       → the picture already in the media library (or its file)
+ *   /includesUserPictures/<file>, /StoreProductsAndImagery/<file> → the file on this WordPress (never outside that folder)
+ *   https://uminion.com/... (or this site's own address)          → the same, by its path
+ *   any other website                                             → 'outside' (never fetched)
+ */
+function uminion_store_picture_source($image_url) {
+    $url = trim((string) $image_url);
+    if ($url === '') { return 'not-found'; }
+    if (preg_match('#^https?://#i', $url)) {
+        $host = strtolower((string) wp_parse_url($url, PHP_URL_HOST));
+        $home = strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST));
+        $ours = in_array($host, ['uminion.com', 'www.uminion.com'], true) || ($home !== '' && $host === $home);
+        if (!$ours) { return 'outside'; }
+        $url = (string) wp_parse_url($url, PHP_URL_PATH);
+    }
+    $url = rawurldecode((string) strtok($url, '?#'));
+    if ($url === '' || strpos($url, '..') !== false || strpos($url, "\0") !== false || strpos($url, '\\') !== false) { return 'not-found'; }
+    if (!preg_match('/\.(jpe?g|png|gif|webp)$/i', $url)) { return 'not-a-picture'; }
+    if (preg_match('#^/api/uploads/([A-Za-z0-9._-]{1,200}(?:/[A-Za-z0-9._-]{1,200})?)$#', $url, $m)) {
+        return ['kind' => 'api', 'path' => '/api/uploads/' . $m[1]];
+    }
+    if (preg_match('#^/data/(uploads|originals)/([A-Za-z0-9._-]{1,200}(?:/[A-Za-z0-9._-]{1,200})?)$#', $url, $m)) {
+        return ['kind' => 'api', 'path' => '/data/' . $m[1] . '/' . $m[2]];
+    }
+    if (strpos($url, '/wp-content/uploads/') === 0) {
+        $known = attachment_url_to_postid(home_url($url));
+        if ($known) { return ['kind' => 'media', 'id' => (int) $known]; }
+    }
+    if (preg_match('#^/(includesUserPictures|StoreProductsAndImagery|wp-content/uploads)/[A-Za-z0-9 ._()+/-]{1,300}$#', $url, $m)) {
+        $base = realpath(ABSPATH . $m[1]);
+        $file = realpath(ABSPATH . ltrim($url, '/'));
+        if (!$base || !$file || strpos($file, $base . DIRECTORY_SEPARATOR) !== 0 || !is_file($file)) { return 'not-found'; }
+        return ['kind' => 'local', 'file' => $file];
+    }
+    return 'not-found';
+}
+
+/** Puts a uHub picture in the media library (once per picture) and returns [result, attachment id]; result 'set' when it worked. */
+function uminion_store_attach_picture($product_id, $image_url) {
+    $source = uminion_store_picture_source($image_url);
+    if (is_string($source)) { return [$source, 0]; }
+    if ($source['kind'] === 'media') { return ['set', (int) $source['id']]; }
+    $already = get_posts(['post_type' => 'attachment', 'post_status' => 'inherit', 'numberposts' => 1, 'fields' => 'ids',
+        'meta_key' => '_uhub_image_source', 'meta_value' => (string) $image_url]);
+    if (!empty($already)) { return ['set', (int) $already[0]]; }
     require_once ABSPATH . 'wp-admin/includes/file.php';
     require_once ABSPATH . 'wp-admin/includes/media.php';
     require_once ABSPATH . 'wp-admin/includes/image.php';
-    $tmp = download_url(uminion_store_api_base() . $image_url, 20);
-    if (is_wp_error($tmp)) { return; }
-    $file = ['name' => basename($image_url), 'tmp_name' => $tmp];
-    $attachment = media_handle_sideload($file, $product_id);
-    if (is_wp_error($attachment)) { @unlink($tmp); return; }
+    if ($source['kind'] === 'api') {
+        $parts = array_map('rawurlencode', explode('/', ltrim($source['path'], '/')));
+        $tmp = download_url(uminion_store_api_base() . '/' . implode('/', $parts), 30);
+        if (is_wp_error($tmp)) { return ['download-failed', 0]; }
+        $name = basename($source['path']);
+    } else {
+        $name = basename($source['file']);
+        $tmp = wp_tempnam($name);
+        if (!$tmp || !@copy($source['file'], $tmp)) { if ($tmp) { @unlink($tmp); } return ['save-failed', 0]; }
+    }
+    $check = wp_check_filetype_and_ext($tmp, $name);
+    if (empty($check['type']) || strpos((string) $check['type'], 'image/') !== 0) { @unlink($tmp); return ['not-a-picture', 0]; }
+    $attachment = media_handle_sideload(['name' => sanitize_file_name($name), 'tmp_name' => $tmp], $product_id);
+    if (is_wp_error($attachment)) { @unlink($tmp); return ['save-failed', 0]; }
+    update_post_meta($attachment, '_uhub_image_source', (string) $image_url);
+    return ['set', (int) $attachment];
+}
+
+/** Makes a uHub picture the product's main picture, once per picture. Returns 'set', 'same' or the reason it could not. */
+function uminion_store_picture($product_id, $image_url) {
+    $image_url = (string) $image_url;
+    if ($image_url === '') { return 'not-found'; }
+    if (get_post_meta($product_id, '_uhub_image_source', true) === $image_url && get_post_thumbnail_id($product_id)) { return 'same'; }
+    list($result, $attachment) = uminion_store_attach_picture($product_id, $image_url);
+    if ($result !== 'set') { return $result; }
     set_post_thumbnail($product_id, $attachment);
     update_post_meta($product_id, '_uhub_image_source', $image_url);
+    delete_post_meta($product_id, '_uhub_picture_removed');
+    return 'set';
 }
 
 /**
@@ -259,6 +329,190 @@ function uminion_store_product_status($body) {
         wp_trash_post($root);
     } else { return new WP_REST_Response(['ok' => false, 'error' => 'Unknown action'], 400); }
     return new WP_REST_Response(['ok' => true, 'id' => $root, 'action' => $action]);
+}
+
+/* -------------------------------- v3.6.01 miniPatch: the Admin Hub's WooCommerce editor (README 22.021–22.023) -------------------------------- */
+// uhub-api lets only the logged-in user id 1 reach these (and only from inside Docker, with a one-time code, like every route here).
+// Unlike product-upsert, product-edit changes ANY product, also one made in WooCommerce: it is the admin's own edit.
+
+function uminion_store_product_by_id($body) {
+    $id = (int) ($body['wc_id'] ?? 0);
+    if ($id <= 0) { return null; }
+    $product = wc_get_product($id);
+    if (!$product || $product->is_type('variation') || $product->get_status() === 'trash') { return null; }
+    return $product;
+}
+
+function uminion_store_product_detail($product) {
+    $id = $product->get_id();
+    $main = (int) $product->get_image_id();
+    $images = [];
+    if ($main) { $images[] = ['id' => $main, 'url' => wp_get_attachment_image_url($main, 'medium'), 'main' => true]; }
+    foreach ($product->get_gallery_image_ids() as $g) {
+        if ((int) $g === $main) { continue; }
+        $images[] = ['id' => (int) $g, 'url' => wp_get_attachment_image_url((int) $g, 'medium'), 'main' => false];
+    }
+    $classes = [];
+    $terms = get_terms(['taxonomy' => 'product_shipping_class', 'hide_empty' => false]);
+    if (is_array($terms)) { foreach ($terms as $t) { $classes[] = ['slug' => $t->slug, 'name' => $t->name]; } }
+    return [
+        'id' => $id,
+        'type' => $product->get_type(),
+        'status' => $product->get_status(),
+        'name' => wp_strip_all_tags($product->get_name()),
+        'slug' => $product->get_slug(),
+        'sku' => (string) $product->get_sku(),
+        'permalink' => get_permalink($id),
+        'description' => (string) $product->get_description(),
+        'short_description' => (string) $product->get_short_description(),
+        'regular_price' => (string) $product->get_regular_price(),
+        'sale_price' => (string) $product->get_sale_price(),
+        'price' => (string) $product->get_price(),
+        'price_editable' => !$product->is_type('variable') && !$product->is_type('grouped'),
+        'weight' => (string) $product->get_weight(),
+        'length' => (string) $product->get_length(),
+        'width' => (string) $product->get_width(),
+        'height' => (string) $product->get_height(),
+        'shipping_class' => (string) $product->get_shipping_class(),
+        'shipping_classes' => $classes,
+        'virtual' => (bool) $product->is_virtual(),
+        'weight_unit' => (string) get_option('woocommerce_weight_unit', 'lbs'),
+        'dimension_unit' => (string) get_option('woocommerce_dimension_unit', 'in'),
+        'managed' => get_post_meta($id, '_uhub_managed', true) === '1',
+        'images' => $images,
+    ];
+}
+
+function uminion_store_product_get($body) {
+    $product = uminion_store_product_by_id($body);
+    if (!$product) { return new WP_REST_Response(['ok' => false, 'error' => 'No such product in WooCommerce (or it is in the trash).'], 404); }
+    return new WP_REST_Response(['ok' => true, 'product' => uminion_store_product_detail($product), 'item' => uminion_store_item($product)]);
+}
+
+function uminion_store_decimal($value) {
+    $text = trim((string) $value);
+    if ($text === '') { return ''; }
+    return preg_match('/^\d{1,9}(\.\d{1,4})?$/', $text) ? wc_format_decimal($text) : null;
+}
+
+function uminion_store_product_edit($body) {
+    $product = uminion_store_product_by_id($body);
+    if (!$product) { return new WP_REST_Response(['ok' => false, 'error' => 'No such product in WooCommerce (or it is in the trash).'], 404); }
+    $id = $product->get_id();
+    $pictures = [];
+    try {
+        if (isset($body['name'])) {
+            $name = sanitize_text_field((string) $body['name']);
+            if ($name === '') { return new WP_REST_Response(['ok' => false, 'error' => 'The name cannot be empty.'], 400); }
+            $product->set_name($name);
+        }
+        if (isset($body['slug']) && trim((string) $body['slug']) !== '') { $product->set_slug(sanitize_title((string) $body['slug'])); }
+        if (isset($body['sku'])) {
+            $sku = trim((string) $body['sku']);
+            if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$/', $sku)) { return new WP_REST_Response(['ok' => false, 'error' => 'Bad SKU'], 400); }
+            $other = (int) wc_get_product_id_by_sku($sku);
+            if ($other && $other !== $id) { return new WP_REST_Response(['ok' => false, 'error' => 'Another WooCommerce product already has that SKU.'], 409); }
+            $product->set_sku($sku);
+        }
+        if (isset($body['description'])) { $product->set_description(wp_kses_post((string) $body['description'])); }
+        if (isset($body['short_description'])) { $product->set_short_description(wp_kses_post((string) $body['short_description'])); }
+        $can_price = !$product->is_type('variable') && !$product->is_type('grouped');
+        if ($can_price && (isset($body['regular_price']) || isset($body['sale_price']))) {
+            $regular = isset($body['regular_price']) ? uminion_store_decimal($body['regular_price']) : (string) $product->get_regular_price();
+            $sale = isset($body['sale_price']) ? uminion_store_decimal($body['sale_price']) : (string) $product->get_sale_price();
+            if ($regular === null || $sale === null) { return new WP_REST_Response(['ok' => false, 'error' => 'Prices must be numbers like 12.50.'], 400); }
+            if ($sale !== '' && $regular !== '' && (float) $sale >= (float) $regular) {
+                return new WP_REST_Response(['ok' => false, 'error' => 'The sale price must be lower than the regular price.'], 400);
+            }
+            $product->set_regular_price($regular);
+            $product->set_sale_price($sale);
+        }
+        foreach (['weight', 'length', 'width', 'height'] as $field) {
+            if (!isset($body[$field])) { continue; }
+            $value = uminion_store_decimal($body[$field]);
+            if ($value === null) { return new WP_REST_Response(['ok' => false, 'error' => ucfirst($field) . ' must be a number.'], 400); }
+            $product->{'set_' . $field}($value);
+        }
+        if (isset($body['shipping_class'])) {
+            $slug = sanitize_title((string) $body['shipping_class']);
+            if ($slug === '') { $product->set_shipping_class_id(0); }
+            else {
+                $term = get_term_by('slug', $slug, 'product_shipping_class');
+                if (!$term) { return new WP_REST_Response(['ok' => false, 'error' => 'No such shipping class.'], 400); }
+                $product->set_shipping_class_id((int) $term->term_id);
+            }
+        }
+        // Pictures: remove, choose another main one, a new main one, more for the gallery. The old main picture is kept in the gallery.
+        $main = (int) $product->get_image_id();
+        $gallery = array_map('intval', $product->get_gallery_image_ids());
+        $all = array_merge($main ? [$main] : [], $gallery);
+        $removed = array_map('intval', (array) ($body['remove_image_ids'] ?? []));
+        if ($removed) {
+            $gallery = array_values(array_diff($gallery, $removed));
+            if ($main && in_array($main, $removed, true)) { $main = 0; update_post_meta($id, '_uhub_picture_removed', '1'); }
+        }
+        $chosen = (int) ($body['main_image_id'] ?? 0);
+        if ($chosen && in_array($chosen, $all, true) && !in_array($chosen, $removed, true)) {
+            if ($main && $main !== $chosen) { $gallery[] = $main; }
+            $main = $chosen;
+        }
+        if (!empty($body['main_image_url'])) {
+            $url = (string) $body['main_image_url'];
+            list($result, $attachment) = uminion_store_attach_picture($id, $url);
+            $pictures[$url] = $result;
+            if ($result === 'set') {
+                if ($main && $main !== $attachment) { $gallery[] = $main; }
+                $main = $attachment;
+                update_post_meta($id, '_uhub_image_source', $url);
+                delete_post_meta($id, '_uhub_picture_removed');
+            }
+        }
+        foreach (array_slice((array) ($body['gallery_add_urls'] ?? []), 0, 10) as $url) {
+            list($result, $attachment) = uminion_store_attach_picture($id, (string) $url);
+            $pictures[(string) $url] = $result;
+            if ($result === 'set') { $gallery[] = $attachment; }
+        }
+        if ($main) { delete_post_meta($id, '_uhub_picture_removed'); }
+        $product->set_image_id($main ? $main : '');
+        $product->set_gallery_image_ids(array_values(array_unique(array_diff($gallery, [$main]))));
+        $uhub = (int) ($body['uhub_product_id'] ?? 0);
+        if ($uhub > 0) { update_post_meta($id, '_uhub_product_id', (string) $uhub); }
+        $product->save();
+    } catch (WC_Data_Exception $e) {
+        return new WP_REST_Response(['ok' => false, 'error' => substr($e->getMessage(), 0, 300)], 400);
+    }
+    $product = wc_get_product($id);
+    return new WP_REST_Response(['ok' => true, 'product' => uminion_store_product_detail($product), 'item' => uminion_store_item($product), 'pictures' => (object) $pictures]);
+}
+
+/** "Send the rest": a WooCommerce product with no SKU and the same name as a uHub product gets the uHub product's new SKU. */
+function uminion_store_product_set_sku($body) {
+    $product = uminion_store_product_by_id($body);
+    if (!$product) { return new WP_REST_Response(['ok' => false, 'error' => 'No such product in WooCommerce (or it is in the trash).'], 404); }
+    $sku = trim((string) ($body['sku'] ?? ''));
+    if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$/', $sku)) { return new WP_REST_Response(['ok' => false, 'error' => 'Bad SKU'], 400); }
+    if ((string) $product->get_sku() !== '') { return new WP_REST_Response(['ok' => false, 'error' => 'That WooCommerce product already has a SKU.'], 409); }
+    $other = (int) wc_get_product_id_by_sku($sku);
+    if ($other && $other !== $product->get_id()) { return new WP_REST_Response(['ok' => false, 'error' => 'Another WooCommerce product already has that SKU.'], 409); }
+    try { $product->set_sku($sku); } catch (WC_Data_Exception $e) { return new WP_REST_Response(['ok' => false, 'error' => substr($e->getMessage(), 0, 300)], 400); }
+    $uhub = (int) ($body['uhub_product_id'] ?? 0);
+    if ($uhub > 0) { update_post_meta($product->get_id(), '_uhub_product_id', (string) $uhub); }
+    $product->save();
+    return new WP_REST_Response(['ok' => true, 'item' => uminion_store_item(wc_get_product($product->get_id()))]);
+}
+
+/** "Send the rest": a WooCommerce product with no picture gets its uHub product's picture (never replaces one, never one the admin removed). */
+function uminion_store_product_picture($body) {
+    $product = uminion_store_product_by_id($body);
+    if (!$product) { return new WP_REST_Response(['ok' => false, 'error' => 'No such product in WooCommerce (or it is in the trash).'], 404); }
+    $id = $product->get_id();
+    if ($product->get_image_id()) { $result = 'has-picture'; }
+    elseif (get_post_meta($id, '_uhub_picture_removed', true) === '1') { $result = 'removed-by-admin'; }
+    else {
+        delete_post_meta($id, '_uhub_image_source');
+        $result = uminion_store_picture($id, (string) ($body['image_url'] ?? ''));
+    }
+    return new WP_REST_Response(['ok' => true, 'result' => $result, 'item' => uminion_store_item(wc_get_product($id))]);
 }
 
 /* ------------------------------------------------------------------ orders ------------------------------------------------------------------ */

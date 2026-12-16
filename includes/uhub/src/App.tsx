@@ -17,8 +17,6 @@ import { PROFILE_PHOTOS_CHANGED_EVENT, type ProfilePhotosChangedDetail } from '.
 import { trackFunnel } from './lib/site-monitor';
 import BanNotice from './components/BanNotice';
 import CheckoutPanel from './features/store/CheckoutPanel'; // 21.011 (V3.06): right-side WooCommerce checkout
-// 13.056 (Salem C): ~~import RadioMiniBar from './features/unionradio/RadioMiniBar';~~ (out of date: the bottom-left mini bar is gone)
-// ~~import { radioPortalRoot } from './features/unionradio/radio-ui';~~ (out of date, only the mini bar used it here)
 import { setRadioHubOpen, setRadioSignedIn, startRadioPresence } from './lib/radio-engine';
 import { readSharedRadioFromUrl } from './features/unionradio/radio-share';
 import { loadSiteSettings } from './lib/site-settings';
@@ -35,7 +33,7 @@ const MainUhubFeatureV001Layout = () => {
   useEffect(() => { setRadioHubOpen(isProfileModalOpen); }, [isProfileModalOpen]);
   useEffect(() => { startRadioPresence(); }, []); // 13.055: "I'm here" every 30 s (Traffic → UnionRadio audience)
   useEffect(() => { void loadSiteSettings(); }, []); // 13.056: the Admin Hub's site settings (read once per page load)
-  useEffect(() => { setRadioSignedIn(!!user); }, [user]); // 13.056: was in RadioMiniBar (removed)
+  useEffect(() => { setRadioSignedIn(!!user); }, [user]); // 13.056: was in the old mini bar (deleted, 22.010)
   const [sharedProfileUser, setSharedProfileUser] = useState<any>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -249,10 +247,8 @@ useEffect(() => {
         )}
       </div>
       {bodyAvatar && createPortal(bodyAvatarImage, bodyAvatar)}
-      {/* README 13.053: UnionRadio keeps playing across the hub (and the big U pulses, lib/radio-engine.ts).
-          13.056 (Salem C: "looks ugly"): OUT OF DATE, COMMENTED OUT, the bottom-left radio mini bar. The unmute button (avatar
-          corner) and the "Live now" bar (far-right column) replace it. To be DELETED before the push (with RadioMiniBar.tsx).
-      {createPortal(<RadioMiniBar />, radioPortalRoot())} */}
+      {/* README 13.053: UnionRadio keeps playing across the hub (and the big U pulses, lib/radio-engine.ts). The unmute button
+          (avatar corner) and the "Live now" bar (far-right column) show it; the old mini bar was deleted (22.010, Quest 114). */}
 
       <Routes>
         <Route path="/*" element={<MainUhubFeatureV001ForSisterUnionRoutes />} />

@@ -6,10 +6,13 @@
 //     Released money is then sent to the seller by hand and recorded with "Payout sent" (never retried by the site).
 //   Problems: store steps that failed (they are tried again every hour; payments are never retried).
 //   Million-Pixel switch and Chatroom 3 password (user id 1).
+//   v3.6.01 (README 22.021–22.023, user id 1): "Send the rest to WooCommerce" on the SKU report, and the WooCommerce items editor tab.
 import React, { useCallback, useEffect, useState } from 'react';
 import { X, RefreshCw } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { useAuth } from '../../hooks/useAuth';
+import { ALL_STORES } from '../profile/stores-data'; // 22.015: room names for the Chatroom 3 passwords
+import WooItemsEditor, { SendRestBox } from './WooItemsEditor'; // 22.021–22.023 (v3.6.01): user id 1 only
 
 const api = async (path: string, init: RequestInit = {}) => {
   const response = await fetch(path, {
@@ -22,7 +25,7 @@ const api = async (path: string, init: RequestInit = {}) => {
 };
 const money = (cents: number) => `$${(Number(cents || 0) / 100).toFixed(2)}`;
 
-type Tab = 'skus' | 'payouts' | 'problems' | 'switches';
+type Tab = 'skus' | 'payouts' | 'problems' | 'switches' | 'woo';
 
 export default function StoreAdminPanel({ onClose }: { onClose: () => void }) {
   const { user } = useAuth();
@@ -42,6 +45,7 @@ export default function StoreAdminPanel({ onClose }: { onClose: () => void }) {
       }
       if (tab === 'problems') setData(await api('/api/store/admin/actions?problems=1'));
       if (tab === 'switches') setData({ pixel: isOne ? await api('/api/million-pixel/admin/open') : null });
+      if (tab === 'woo') setData({}); // the editor loads its own list
     } catch (error) { setNote((error as Error).message); setData(null); }
     finally { setBusy(false); }
   }, [tab, isOne]);
@@ -69,7 +73,7 @@ export default function StoreAdminPanel({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <div className="mb-2 flex flex-wrap gap-1" role="tablist">
-          {([['payouts', 'Seller payouts'], ['skus', 'SKU report'], ['problems', 'Problems'], ['switches', 'Switches']] as const).map(([key, label]) => (
+          {([['payouts', 'Seller payouts'], ['skus', 'SKU report'], ...(isOne ? [['woo', 'WooCommerce items']] as const : []), ['problems', 'Problems'], ['switches', 'Switches']] as const).map(([key, label]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
               className={`rounded px-3 py-1 text-xs font-semibold ${tab === key ? 'bg-orange-600 text-black' : 'border border-gray-700'}`}>{label}</button>
           ))}
@@ -77,7 +81,9 @@ export default function StoreAdminPanel({ onClose }: { onClose: () => void }) {
         {note && <p role="status" className="mb-2 rounded border border-gray-700 p-2 text-xs">{note}</p>}
         <div className="min-h-0 flex-1 overflow-y-auto text-xs">
           {busy && !data && <p className="text-gray-400">Loading…</p>}
+          {tab === 'skus' && isOne && <SendRestBox onDone={() => { void load(); }} />}
           {tab === 'skus' && data && <SkuReport report={data} />}
+          {tab === 'woo' && isOne && <WooItemsEditor />}
           {tab === 'payouts' && data && <Payouts rows={data.escrow || []} wallet={data.wallet} isOne={isOne} act={act} />}
           {tab === 'problems' && data && (
             (data.actions || []).length === 0 ? <p className="text-gray-400">No failed store steps.</p> : (
@@ -226,6 +232,11 @@ function Payouts({ rows, wallet, isOne, act }: { rows: any[]; wallet: any; isOne
 
 function Switches({ isOne, pixel, act }: { isOne: boolean; pixel: any; act: (label: string, run: () => Promise<any>) => void }) {
   const [password, setPassword] = useState('');
+  const [room, setRoom] = useState('all'); // 22.015: 'all' = the shared password, '1'–'30' = that page's own
+  const [rooms, setRooms] = useState<number[] | null>(null);
+  useEffect(() => {
+    if (isOne) api('/api/admin/chatroom3-password').then(d => setRooms(d.roomsWithOwnPassword || [])).catch(() => setRooms(null));
+  }, [isOne]);
   const [order, setOrder] = useState({ wc_order_id: '', wc_item_id: '', user_id: '' });
   if (!isOne) return <p className="text-gray-400">These switches are for user id 1.</p>;
   return (
@@ -237,12 +248,31 @@ function Switches({ isOne, pixel, act }: { isOne: boolean; pixel: any; act: (lab
           {pixel?.open ? 'Close the board' : 'Open the board to everyone'}
         </Button> <span className="ml-2">Now: {pixel?.open ? 'open' : 'closed'}</span>
       </div>
-      <div>
-        <h4 className="font-semibold">Chatroom 3 password</h4>
-        <input type="password" className="mr-1 rounded bg-gray-900 p-1" value={password} onChange={e => setPassword(e.target.value)} placeholder="8 to 200 characters" autoComplete="new-password" />
-        <Button size="sm" disabled={password.length < 8} onClick={() => act('Chatroom 3 password', async () => {
-          await api('/api/admin/chatroom3-password', { method: 'PUT', body: JSON.stringify({ password }) }); setPassword('');
+      <div data-chatroom3-passwords>
+        {/* 22.015 (Salem, 2026-12-16): every Sister Union page #01–#30 has a private Chatroom 3. Pick one room for its own password,
+            or "All rooms" for the shared password that every room without its own uses. Checked on the server (chatroom-lock.ts). */}
+        <h4 className="font-semibold">Chatroom 3 passwords</h4>
+        <p className="mb-1 text-gray-400">Each page's private Chatroom 3 can have its own password. Rooms without one use the shared password.
+          {rooms ? <> Rooms with their own: {rooms.length ? rooms.map(n => `#${String(n).padStart(2, '0')}`).join(', ') : 'none yet'}.</> : null}</p>
+        <label className="sr-only" htmlFor="chatroom3-room">Room</label>
+        <select id="chatroom3-room" className="mr-1 rounded bg-gray-900 p-1" value={room} onChange={e => setRoom(e.target.value)}>
+          <option value="all">All rooms (shared password)</option>
+          {ALL_STORES.filter(store => store.number >= 1 && store.number <= 30).map(store => (
+            <option key={store.number} value={String(store.number)}>{store.displayName}{rooms?.includes(store.number) ? ' (own password)' : ''}</option>
+          ))}
+        </select>
+        <label className="sr-only" htmlFor="chatroom3-password">New password</label>
+        <input id="chatroom3-password" type="password" className="mr-1 rounded bg-gray-900 p-1" value={password} onChange={e => setPassword(e.target.value)} placeholder="8 to 200 characters" autoComplete="new-password" />
+        <Button size="sm" disabled={password.length < 8} onClick={() => act(room === 'all' ? 'Shared Chatroom 3 password' : `Chatroom 3 password for #${room.padStart(2, '0')}`, async () => {
+          const answer = await api('/api/admin/chatroom3-password', { method: 'PUT', body: JSON.stringify({ password, page: room }) }); setPassword('');
+          setRooms(answer.roomsWithOwnPassword || []);
         })}>Save</Button>
+        {room !== 'all' && rooms?.includes(Number(room)) && (
+          <Button size="sm" variant="outline" className="ml-1" onClick={() => act(`#${room.padStart(2, '0')} back to the shared password`, async () => {
+            const answer = await api('/api/admin/chatroom3-password', { method: 'PUT', body: JSON.stringify({ page: room, clear: true }) });
+            setRooms(answer.roomsWithOwnPassword || []);
+          })}>Use the shared password</Button>
+        )}
       </div>
       <div>
         <h4 className="font-semibold">Give PixelTickets for an order bought while logged out</h4>

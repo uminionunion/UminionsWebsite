@@ -38,6 +38,6 @@ export const TrafficButton = ({ onClick }: { onClick: () => void }) => {
   }, []);
   return <Button id="uhub-traffic-button" type="button" variant="outline" className="relative flex flex-col h-full min-h-0 items-center justify-center gap-0 px-1 py-0 text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white" style={{ color: '#ffffff', backgroundColor: 'transparent' }} title={alerts ? `TrafficButton: ${alerts} site alert${alerts === 1 ? '' : 's'} open (see Endpoints + uptime)` : 'TrafficButton: page hits for the past day, week, 30, 90, 180 days and year'} aria-label={alerts ? `Traffic, ${alerts} site alert${alerts === 1 ? '' : 's'} open` : undefined} onClick={onClick}>
     <BarChart3 className="h-4 w-4" /> Traffic
-    {alerts > 0 && <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-red-500" aria-hidden="true" />}
+    {alerts > 0 && <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-red-500" aria-hidden="true" />}{alerts > 0 && <span className="sr-only">{`, ${alerts} site alert${alerts === 1 ? '' : 's'} open`}</span>}{/* 22.017 (Quest 120 item 4): not by colour alone */}
   </Button>;
 };

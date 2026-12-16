@@ -38,3 +38,41 @@ add_filter('rest_endpoints', function ($endpoints) {
 add_action('template_redirect', function () {
     if (!is_user_logged_in() && isset($_GET['author']) && !is_admin()) { wp_safe_redirect(home_url('/'), 301); exit; }
 }, 1);
+
+/**
+ * README 22.014 (Quest 75): alert emails to the address list Salem keeps in the Admin Hub (Site settings → Alerts).
+ * uhub-api calls this from inside Docker with a one-time code, exactly like uminion-traffic.php's /alert-mail (which keeps sending
+ * to the WordPress admin address and is unchanged). This one reads the list back from uhub-api with the same code and mails each address.
+ * No address is kept in WordPress. Undo: delete this block (alerts then reach only the admin address).
+ */
+function uminion_alert_mail_list_route() {
+    register_rest_route('uminion/v1', '/alert-mail-list', [
+        'methods' => 'POST',
+        'permission_callback' => static function () {
+            return function_exists('uminion_health_internal_only') && uminion_health_internal_only();
+        },
+        'callback' => static function (WP_REST_Request $request) {
+            $id = (int) $request->get_param('id');
+            $code = (string) $request->get_param('code');
+            if ($id <= 0 || !preg_match('/^[a-f0-9]{32,64}$/', $code) || !function_exists('uminion_traffic_uhub_api_base')) {
+                return new WP_REST_Response(['sent' => false, 'why' => 'bad request'], 400);
+            }
+            $answer = wp_remote_get(uminion_traffic_uhub_api_base() . '/api/monitor/alert-mail?id=' . $id . '&code=' . $code, ['timeout' => 5, 'redirection' => 0]);
+            if (is_wp_error($answer) || (int) wp_remote_retrieve_response_code($answer) !== 200) {
+                return new WP_REST_Response(['sent' => false, 'why' => 'not confirmed by uhub-api'], 403);
+            }
+            $alert = json_decode(wp_remote_retrieve_body($answer), true);
+            $list = is_array($alert) && isset($alert['to']) && is_array($alert['to']) ? array_slice($alert['to'], 0, 10) : [];
+            $subject = '[uminion.com] ' . substr((string) ($alert['subject'] ?? 'Site alert'), 0, 150);
+            $body = (string) ($alert['body'] ?? '');
+            $sent = 0;
+            foreach ($list as $to) {
+                $to = sanitize_email((string) $to);
+                if ($to !== '' && is_email($to) && wp_mail($to, $subject, $body)) { $sent++; }
+            }
+            if (!$list) { return new WP_REST_Response(['sent' => false, 'why' => 'no addresses'], 200); }
+            return new WP_REST_Response(['sent' => $sent, 'why' => $sent ? null : 'WordPress could not send mail'], 200);
+        },
+    ]);
+}
+add_action('rest_api_init', 'uminion_alert_mail_list_route');

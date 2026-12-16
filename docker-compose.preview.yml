@@ -56,7 +56,7 @@ services:
       LOGS_DIRECTORY: /app/logs # 13.059: logs.sqlite in its own volume (preview_uhub_logs)
       UMINION_ENVIRONMENT: preview # 13.059 (Quest 40): marks the data volume; production data would be refused
       UMINION_ALLOWED_ORIGINS: "http://localhost:4002,http://127.0.0.1:4002" # 13.059 (Quest 35)
-      JWT_SECRET: local-preview-only-not-for-production
+      JWT_SECRET: ${PREVIEW_JWT_SECRET:?run local-preview/launch.ps1 once - it writes PREVIEW_JWT_SECRET into the git-ignored .env file} # 22.008 (Quest 70): no secret in the repo
       # Quest 39: preview-only lag tracker (never set in docker-compose.yml).
       UMINION_LAGTRACE: "1"
       LAGTRACE_FILE: /app/lag-trace/lag-trace.jsonl

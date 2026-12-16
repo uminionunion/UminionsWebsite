@@ -115,15 +115,6 @@ const MainUhubFeatureV001ForSettingsView = () => {
     if (response.ok) setIsUmiMatchEnrolled(false);
   };
 
-  // OUT OF DATE, COMMENTED OUT (README 13.059, Salem DD): asked only "OK?"; now DeleteAccountBox asks for the password. To be DELETED before the push.
-  // const deleteMyAccount = async () => {
-  //   if (!window.confirm('Delete your uHub account? This archives your user record and logs you out.')) return;
-  //   const response = await fetch('/api/account/delete', { method: 'POST', credentials: 'include' });
-  //   if (response.ok) {
-  //     await logout();
-  //     window.location.reload();
-  //   }
-  // };
   const afterAccountDeleted = async () => { await logout().catch(() => undefined); window.location.reload(); };
 
   const handleAutoLaunchChange = (checked: boolean) => {

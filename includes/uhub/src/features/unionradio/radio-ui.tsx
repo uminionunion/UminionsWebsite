@@ -167,7 +167,6 @@ export function RadioEpisodeCard({ episode: given, live, channelNumber, onReplay
             {/* 13.059 (Salem B.2.8): the real names; ~~'Talk'~~ (out of date) */}
             {channelNumber ? `CHANNEL ${channelNumber} · ` : ''}{episode.kind === 'talk' ? 'Share-A-Thought' : episode.kind === 'golive' ? 'Go-Live!' : `${episode.kind === 'tv' ? 'unionTV#15 · ' : ''}${episode.broadcast_name || 'Broadcast'}`}
             {Number(episode.is_adult) === 1 && <span className="ml-1 rounded bg-white px-1 font-black text-black" title="18+" data-radio-adult>18+</span>}
-            {episode.legacy ? ' · legacy test (preview only)' : ''}
           </p>
           <h4 className="truncate font-bold leading-tight">{episode.name}</h4>
           {isHiddenEpisode(episode) && <p className="text-xs text-yellow-300" data-radio-hidden-note>Hidden by listeners ({netDislikes(episode)} more 👎 than 👍): it plays only when you choose "Play anyway".</p>}

@@ -106,6 +106,11 @@ router.post('/signup', async (req, res) => {
     res.status(400).json({ error: 'That phone number does not look right (7 to 20 digits).' });
     return;
   }
+  // 22.013 (Quest 87, Salem): at least one of email or phone, so a member who forgets the password can get back in.
+  if (!signupEmail && !signupPhone) {
+    res.status(400).json({ error: 'Add an email or a phone number so you can get back in if you forget your password.' });
+    return;
+  }
 
   try {
     const prefixedUsername = 'u' + username;
@@ -120,8 +125,8 @@ router.post('/signup', async (req, res) => {
       return;
     }
     
-    console.log(`[SIGNUP] User attempting to sign up with: "${username}"`);
-    console.log(`[SIGNUP] Will be stored as: "${prefixedUsername}"`);
+    // 22.005 (Quest 121 item 7): log lines no longer carry what was typed as a name (it can be a password typed in the wrong box).
+    console.log(`[SIGNUP] Sign-up try`);
 
     // Check if either the unprefixed OR prefixed username already exists
     const existingUser = await db
@@ -138,7 +143,7 @@ router.post('/signup', async (req, res) => {
     const caseTwin = existingUser ? null : await db.selectFrom('users').select('id')
       .where(sql<boolean>`lower(username) IN (lower(${username}), lower(${prefixedUsername}))`).executeTakeFirst();
     if (existingUser || caseTwin) {
-      console.log(`[SIGNUP] COLLISION: Username already taken (checked both "${username}" and "${prefixedUsername}")`);
+      console.log(`[SIGNUP] COLLISION: Username already taken`);
       res.status(400).json({ error: 'Username already taken' });
       return;
     }
@@ -175,7 +180,7 @@ router.post('/signup', async (req, res) => {
       .returning('id')
       .executeTakeFirstOrThrow();
 
-    console.log(`[SIGNUP] SUCCESS: User \"${prefixedUsername}\" created with ID ${newUser.id}`);
+    console.log(`[SIGNUP] SUCCESS: account created with ID ${newUser.id}`);
     // 13.045: the sign-up time, for "came back after 1/7/30 days" (Traffic → Members). Separate and allowed to fail, so a
     // database without the column (init-data.cjs adds it) can never stop a sign-up.
     await db.updateTable('users').set({ signed_up_at: new Date().toISOString() }).where('id', '=', newUser.id).execute()
@@ -204,7 +209,7 @@ router.post('/signup', async (req, res) => {
         }
       }
 
-      console.log(`[SIGNUP] ✅ User \"${prefixedUsername}\" created with ID ${newUser.id} and ${friendshipsCreated}/3 default friendships`);
+      console.log(`[SIGNUP] ✅ Account ID ${newUser.id} created with ${friendshipsCreated}/3 default friendships`);
 
       // Log the new user in immediately (same as /login) so the session cookie actually exists,
       // instead of leaving the frontend showing a "logged in" UI with no real auth token behind it.
@@ -252,7 +257,8 @@ router.post('/login', async (req, res) => {
   }
 
   try {
-    console.log(`[LOGIN] User attempting to log in with: "${username}"`);
+    // 22.005 (Quest 121 item 7): what was typed is never logged (a password typed in the name box would land in the logs).
+    console.log(`[LOGIN] Log-in try`);
     const keys = lockKeys(req, username);
     if (await lockedUntil(keys)) {
       console.warn('[LOGIN] Refused: locked after too many wrong passwords');
@@ -267,7 +273,7 @@ router.post('/login', async (req, res) => {
       .where('username', '=', username)
       .executeTakeFirst();
 
-    console.log(`[LOGIN] Step 1 - Search for exact match "${username}": ${user ? 'FOUND' : 'NOT FOUND'}`);
+    console.log(`[LOGIN] Step 1 - exact match: ${user ? 'FOUND' : 'NOT FOUND'}`);
 
     // Step 2: If not found and doesn't start with 'u', try adding 'u' prefix
     if (!user && !username.startsWith('u')) {
@@ -278,7 +284,7 @@ router.post('/login', async (req, res) => {
         .where('username', '=', prefixedUsername)
         .executeTakeFirst();
 
-      console.log(`[LOGIN] Step 2 - Search with 'u' prefix "${prefixedUsername}": ${user ? 'FOUND' : 'NOT FOUND'}`);
+      console.log(`[LOGIN] Step 2 - with the 'u' prefix: ${user ? 'FOUND' : 'NOT FOUND'}`);
     }
 
     if (!user || (user as any).account_deleted_at) {
@@ -289,20 +295,23 @@ router.post('/login', async (req, res) => {
       return;
     }
 
-    // Check if user is banned from chatrooms
-    if (user.is_banned_from_chatrooms === 1) {
-      console.log(`[LOGIN] BLOCKED: User "${user.username}" is banned from chatrooms`);
-      res.status(403).json({ error: 'Your account has been banned from chatrooms' });
-      return;
-    }
+    // 22.004 (Quest 71): the chat-room ban answer moved BELOW the password check, so a stranger can't learn without the
+    // password that a username exists and is banned.
 
     // Verify password
     const isPasswordValid = await bcrypt.compare(password, user.password);
 
     if (!isPasswordValid) {
-      console.log(`[LOGIN] FAILED: Invalid password for user "${user.username}"`);
+      console.log(`[LOGIN] FAILED: wrong password for account ID ${user.id}`);
       await noteFailure(keys);
       res.status(401).json({ error: 'Invalid username or password' });
+      return;
+    }
+
+    // Check if user is banned from chatrooms (22.004: only after the right password)
+    if (user.is_banned_from_chatrooms === 1) {
+      console.log(`[LOGIN] BLOCKED: User id ${user.id} is banned from chatrooms`);
+      res.status(403).json({ error: 'Your account has been banned from chatrooms' });
       return;
     }
     await db.deleteFrom('LoginAttempts').where('key', '=', keys[0]).execute().catch(() => undefined);
@@ -314,7 +323,7 @@ router.post('/login', async (req, res) => {
       return;
     }
 
-    console.log(`[LOGIN] SUCCESS: User "${user.username}" logged in`);
+    console.log(`[LOGIN] SUCCESS: account ID ${user.id} logged in`);
     console.log(`[LOGIN] Admin roles - HighHighHigh: ${user.is_high_high_high_admin}, HighHigh: ${user.is_high_high_admin}`);
 
     await issueLoginCookie(res, { id: user.id, username: user.username }); // 21.002: 7-day cookie with token_version
@@ -456,7 +465,7 @@ router.get('/user/:userIdentifier', async (req, res) => {
         .where('id', '=', numericId)
         .executeTakeFirst();
     } else {
-      console.log(`[AUTH] Fetching user by username: ${userIdentifier}`);
+      console.log(`[AUTH] Fetching user by username`);
       user = await db
         .selectFrom('users')
         .select(['id', 'username', 'profile_image_url', 'cover_photo_url'])

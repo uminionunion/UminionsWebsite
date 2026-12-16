@@ -36,7 +36,7 @@ export async function skuProblem(sku: string, exceptProductId: number | null = n
   return null;
 }
 
-type WooItem = {
+export type WooItem = {
   id: number; parent_id: number; type: string; sku: string; name: string; status: string; price: string; regular_price: string;
   sale_price: string; stock_status: string; stock_quantity: number | null; purchasable: boolean; virtual: boolean; permalink: string;
   image: string | null; categories: string[]; attributes: Record<string, string> | null; uhub_product_id: number | null; pixeltickets: number;
@@ -47,6 +47,20 @@ const pixelticketsOf = (item: Pick<WooItem, 'sku' | 'pixeltickets'>) => {
   const match = PIXELTICKET_SKU.exec(item.sku || '');
   return match ? Number(match[1]) : 0;
 };
+
+/** Saves one WooCommerce product/variation (as WordPress describes it) into WooProducts. Used by the sync and the Admin Hub editor (v3.6.01). */
+export async function saveWooItem(item: WooItem, now = new Date().toISOString()) {
+  const values = {
+    parent_id: item.parent_id || 0, type: item.type || 'simple', sku: item.sku || null, sku_lower: item.sku ? item.sku.trim().toLowerCase() : null,
+    name: String(item.name || '').slice(0, 300), status: item.status || 'publish', price: item.price ?? null, regular_price: item.regular_price ?? null,
+    sale_price: item.sale_price ?? null, stock_status: item.stock_status ?? null, stock_quantity: item.stock_quantity ?? null,
+    purchasable: item.purchasable ? 1 : 0, virtual: item.virtual ? 1 : 0, permalink: item.permalink ?? null, image_url: item.image ?? null,
+    categories_json: JSON.stringify(item.categories || []), attributes_json: item.attributes ? JSON.stringify(item.attributes) : null,
+    uhub_product_id: item.uhub_product_id || null, pixeltickets: pixelticketsOf(item), synced_at: now, missing_since: null,
+  };
+  await db.insertInto('WooProducts').values({ wc_id: item.id, ...values })
+    .onConflict(oc => oc.column('wc_id').doUpdateSet(values)).execute();
+}
 
 let syncing: Promise<{ products: number; linked: number }> | null = null;
 /** Pulls the whole WooCommerce catalog into WooProducts and links uHub products by SKU. One sync at a time. */
@@ -64,16 +78,7 @@ export function syncCatalog(): Promise<{ products: number; linked: number }> {
         const answer = await wpStore<{ items: WooItem[]; more: boolean }>('catalog', { page, per_page: 100 }, 60_000);
         const now = new Date().toISOString();
         for (const item of answer.items || []) {
-          const values = {
-            parent_id: item.parent_id || 0, type: item.type || 'simple', sku: item.sku || null, sku_lower: item.sku ? item.sku.trim().toLowerCase() : null,
-            name: String(item.name || '').slice(0, 300), status: item.status || 'publish', price: item.price ?? null, regular_price: item.regular_price ?? null,
-            sale_price: item.sale_price ?? null, stock_status: item.stock_status ?? null, stock_quantity: item.stock_quantity ?? null,
-            purchasable: item.purchasable ? 1 : 0, virtual: item.virtual ? 1 : 0, permalink: item.permalink ?? null, image_url: item.image ?? null,
-            categories_json: JSON.stringify(item.categories || []), attributes_json: item.attributes ? JSON.stringify(item.attributes) : null,
-            uhub_product_id: item.uhub_product_id || null, pixeltickets: pixelticketsOf(item), synced_at: now, missing_since: null,
-          };
-          await db.insertInto('WooProducts').values({ wc_id: item.id, ...values })
-            .onConflict(oc => oc.column('wc_id').doUpdateSet(values)).execute();
+          await saveWooItem(item, now);
           total += 1;
         }
         if (!answer.more) break;

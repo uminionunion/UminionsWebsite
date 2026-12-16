@@ -53,6 +53,10 @@ test('V3.06 accounts and umiMail: cookie, contact details, log out everywhere, h
     // ---- sign-up: the "u" prefix stays, email + phone are saved, and the cookie is right ----
     const badEmail = await send('/api/auth/signup', { method: 'POST', body: { username: 'Typo', password: 'a-long-password-1', email: 'not-an-email' } });
     assert.equal(badEmail.status, 400, 'a broken email is refused');
+    // 22.013 (Quest 87): at least one of email or phone is required at sign-up.
+    const neither = await send('/api/auth/signup', { method: 'POST', body: { username: 'NoContact', password: 'a-long-password-1' } });
+    assert.equal(neither.status, 400, 'a sign-up with neither email nor phone is refused');
+    assert.match((await neither.json()).error, /email or a phone/);
     const signup = await send('/api/auth/signup', { method: 'POST', body: { username: 'Alice', password: 'a-long-password-1', email: 'Alice@Example.COM', phoneNumber: '+1 (555) 010-2030' } });
     assert.ok(signup.status === 200 || signup.status === 201, `sign-up answered ${signup.status}`);
     const raw = signup.headers.get('set-cookie') || '';
@@ -68,7 +72,7 @@ test('V3.06 accounts and umiMail: cookie, contact details, log out everywhere, h
     assert.ok(row, 'stored with the "u" prefix');
     assert.equal(row.email, 'Alice@example.com', 'email saved (domain lower-cased)');
     assert.equal(row.phone_number, '+1 (555) 010-2030');
-    const bob = cookieOf(await send('/api/auth/signup', { method: 'POST', body: { username: 'Bob', password: 'another-long-pass-2' } }));
+    const bob = cookieOf(await send('/api/auth/signup', { method: 'POST', body: { username: 'Bob', password: 'another-long-pass-2', phoneNumber: '555 010 9999' } }));
 
     // ---- contact details: only the owner sees them; changing needs the password ----
     assert.equal((await (await send('/api/account/contact', { cookie: alice })).json()).email, 'Alice@example.com');

@@ -34,6 +34,11 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, mode, onSwitchMo
     e.preventDefault();
     setError('');
     const isSignup = mode === 'signup';
+    // 22.013 (Quest 87, Salem): one of email or phone is required at sign-up (the server checks too).
+    if (isSignup && !email.trim() && !phoneNumber.trim()) {
+      setError('Add an email or a phone number so you can get back in if you forget your password.');
+      return;
+    }
     const url = isSignup ? '/api/auth/signup' : '/api/auth/login';
     const body = isSignup
       ? { username, password, email, phoneNumber }
@@ -155,6 +160,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, mode, onSwitchMo
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Enter email"
+                    aria-describedby="contact-required-note"
                   />
                 </div>
                 <div className="flex flex-col gap-2">
@@ -165,8 +171,13 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, mode, onSwitchMo
                     value={phoneNumber}
                     onChange={(e) => setPhoneNumber(e.target.value)}
                     placeholder="Enter phone number"
+                    aria-describedby="contact-required-note"
                   />
                 </div>
+                <p className="col-span-2 text-xs text-muted-foreground -mt-2" id="contact-required-note">
+                  Email or phone: at least one is required, so you can get back in if you forget your password.
+                  {' '}<a className="underline" href="/privacy-policy.html" target="_blank" rel="noopener">Privacy policy</a>{/* 22.016 (Quest 63) */}
+                </p>
               </div>
             )}
 

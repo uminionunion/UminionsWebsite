@@ -18,6 +18,7 @@ import broadcastsRouter from './broadcasts.js';
 import unionRadioRouter, { startRadioHousekeeping } from './unionradio.js';
 import { startSoftDeleteRestorer } from './soft-delete.js';
 import siteSettingsRouter from './site-settings.js';
+import alertSettingsRouter from './alert-settings.js'; // 22.014 (Quest 75)
 import umiMatchRouter, { attachUmiMatchSockets } from './umimatch.js';
 import millionPixelRouter from './million-pixel.js';
 import userPhotosRouter from './user-photos.js';
@@ -76,16 +77,6 @@ installMonitor(app);
 const server = http.createServer(app);
 // Large streaming uploads may take longer than Node's default five-minute deadline.
 server.requestTimeout = 0;
-// OUT OF DATE, COMMENTED OUT (README 13.059, Quest 35): production accepted live connections from ANY website (`origin: true`).
-// To be DELETED before the push.
-// const io = new SocketIOServer(server, {
-//   cors: {
-//     origin: process.env.NODE_ENV === 'production'
-//       ? true
-//       : `http://localhost:${process.env.VITE_PORT || 3000}`,
-//     credentials: true,
-//   },
-// });
 // 13.059 (Quest 35): live connections (chat, radio, UmiMatch) only from uminion.com, www.uminion.com, the address the page itself was
 // opened on (so the preview at localhost:4002 works), and any extra address in UMINION_ALLOWED_ORIGINS (comma-separated).
 // The CORS setting covers the polling transport; allowRequest also covers the WebSocket upgrade, which CORS never sees.
@@ -113,19 +104,6 @@ const io = new SocketIOServer(server, {
 // Quest 23 (2026-12-12): the production debug patches (sanitizeStringRoute, patchMethodOn and the Router prototype
 // patching) were removed. Every route is registered with a plain written path, so they never changed anything.
 
-
-
-
-
-
-
-// OUT OF DATE, COMMENTED OUT (README 13.059, Quest 121 item 1): a 50 GB body limit let one request fill the memory.
-// To be DELETED before the push.
-// // Increase JSON payload limit for large image uploads (base64) HERE IS HOW TO UPGRADE HOW MUCH YOU ALLOW PPL TO UPLOAD IMAGES OR MP4S BYTES & SUCH!
-// // Videos convert to base64 at ~1.33x size, so 50MB video = 66.5MB base64
-// app.use(express.json({ limit: "50gb" }));
-// app.use(express.urlencoded({ limit: "50gb", extended: true }));
-
 // 21.011 (V3.06): WooCommerce webhooks need the exact bytes they were signed over, so this one route reads the raw body BEFORE the
 // JSON reader below (which then skips it). Optional: it answers 503 until WOOCOMMERCE_WEBHOOK_SECRET is set.
 const storeModule = await import('./store/index.js');
@@ -144,6 +122,11 @@ app.use(express.urlencoded({ limit: '1mb', extended: true }));
 // block (to /api/csp-report, kept in the logs), so nothing on the page can break. Switch to the enforcing header after a week of
 // clean reports. HSTS belongs at nginx (production), not here. Undo: delete this block.
 app.disable('x-powered-by');
+// 22.006 (Quest 52): databases, backups, logs, secrets and hidden files are never handed out, whatever folder they land in.
+app.use((await import('./private-paths.js')).refusePrivatePaths);
+// 22.007 (Quest 55): JSON answers are squeezed (brotli / gzip), never ones that set a cookie or come from log-in addresses.
+app.use((await import('./compress-answers.js')).compressJsonAnswers);
+app.use((await import('./public-read-cache.js')).publicReadCache); // 22.018 (Quest 5): public lists kept a minute by the visitor's own browser, then checked by ETag
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
@@ -196,14 +179,13 @@ const { refusePermabanned, siteBansRouter } = await import('./site-bans.js');
 app.use(refusePermabanned);
 app.use(siteBansRouter);
 
-const [{ setupStaticServing }, authMod, friendsMod, { setupChat, chatPresence }, productsMod] = await Promise.all([
+const [{ setupStaticServing, UPLOAD_CACHE }, authMod, friendsMod, { setupChat, chatPresence }, productsMod] = await Promise.all([
   import('./static-serve.js'),
   import('./auth.js'),
   import('./friends.js'),
   import('./chat.js'),
   import('./products.js'),
 ]);
-
 
 // Quest 24 (2026-12-12): ~~a second copy of the login check lived here~~ (out of date); it is the shared one now.
 const authMiddleware = authenticate;
@@ -236,8 +218,6 @@ app.post('/api/upload', authMiddleware, async (req: Request, res: Response) => {
   }
 });
 
-
-
 const authRouter: Router = (authMod && (authMod as any).default) ? (authMod as any).default as Router : (authMod as any) as Router;
 const friendsRouter: Router = (friendsMod && (friendsMod as any).default) ? (friendsMod as any).default as Router : (friendsMod as any) as Router;
 const productsRouter: Router = (productsMod && (productsMod as any).default) ? (productsMod as any).default as Router : (productsMod as any) as Router;
@@ -264,6 +244,7 @@ startSoftDeleteRestorer(); // 13.056: DeletedContent rows set back to is_deleted
 startUmiMailCleanup(); // 13.058: umiMail kept 3 days (3 years while saved)
 (await import('./umimail-queue.js')).startUmiMailQueue(); // 21.006: deliver queued umiMail when the server is quiet
 app.use(siteSettingsRouter); // 13.056: Admin Hub site settings + each member's UnionRadio takeover switch
+app.use(alertSettingsRouter); // 22.014 (Quest 75): alert switches + addresses, user id 1 only
 app.use(umiMailRouter); // 13.058 (Salem N): umiMail
 app.use((await import('./chatroom-lock.js')).default); // 21.005: Chatroom 3 password (user 1 sets it)
 app.use((await import('./account-settings.js')).default); // 21.004: email, phone, password, log out everywhere
@@ -402,9 +383,6 @@ app.post('/api/broadcasts/union-news-14/images/add', authMiddleware, async (req:
   }
 });
 
-
-
-
 // GET - Retrieve all UnionNews14 broadcast images
 app.get('/api/broadcasts/union-news-14/images', async (req: Request, res: Response) => {
   try {
@@ -433,7 +411,6 @@ app.get('/api/broadcasts/union-news-14/images', async (req: Request, res: Respon
     res.status(500).json({ error: 'Failed to fetch broadcast images' });
   }
 });
-
 
 // POST - Reorder image LEFT (swap with previous)
 app.post('/api/broadcasts/union-news-14/images/:id/move-left', authMiddleware, async (req: Request, res: Response) => {
@@ -513,11 +490,6 @@ app.post('/api/broadcasts/union-news-14/images/:id/move-left', authMiddleware, a
   }
 });
 
-
-
-
-
-
 // POST - Reorder image RIGHT (swap with next)
 app.post('/api/broadcasts/union-news-14/images/:id/move-right', authMiddleware, async (req: Request, res: Response) => {
   try {
@@ -596,9 +568,6 @@ app.post('/api/broadcasts/union-news-14/images/:id/move-right', authMiddleware, 
   }
 });
 
-
-
-
 // Initialize Socket.IO chat functionality
 setupChat(io);
 // Quest 62 (README 13.040): UmiMatch messages, matches and unmatches are pushed live over the same connection.
@@ -642,8 +611,6 @@ function logRegisteredRoutes() {
     console.error('Route listing failed', err);
   }
 }
-
-
 
 // NEW: Check if rooms have any messages (for all users, logged in or not)
 app.get('/api/chat/rooms-with-messages', async (req: Request, res: Response) => {
@@ -723,34 +690,6 @@ app.post('/api/chat/mark-as-read', authMiddleware, async (req: Request, res: Res
   }
 });
 
-// OUT OF DATE, COMMENTED OUT (README 13.059, Salem DD): it renamed the account to deleted_user_N (so the old name could be signed up
-// again) and asked for no password. The new one is in my-stuff.ts. To be DELETED before the push.
-// app.post('/api/account/delete', authMiddleware, async (req: Request, res: Response) => {
-//   try {
-//     if (!req.user?.userId) return res.status(401).json({ error: 'Not authenticated' });
-//     const userId = req.user.userId;
-//     const [userRecord, socialPosts, broadcasts, episodes, messages, products, userStores, umiMatchProfile, umiMatchSwipes, umiMatchMessages] = await Promise.all([
-//       db.selectFrom('users').selectAll().where('id', '=', userId).executeTakeFirst(),
-//       db.selectFrom('SocialMediaPosts').selectAll().where('user_id', '=', userId).execute(),
-//       db.selectFrom('UserBroadcasts').selectAll().where('user_id', '=', userId).execute(),
-//       db.selectFrom('UserBroadcastEpisodes').selectAll().where('user_id', '=', userId).execute(),
-//       db.selectFrom('messages').selectAll().where('user_id', '=', userId).execute(),
-//       db.selectFrom('MainHubUpgradeV001ForProducts').selectAll().where('user_id', '=', userId).execute(),
-//       db.selectFrom('user_stores').selectAll().where('user_id', '=', userId).execute(),
-//       db.selectFrom('UmiMatchProfiles').selectAll().where('user_id', '=', userId).executeTakeFirst(),
-//       db.selectFrom('UmiMatchSwipes').selectAll().where(eb => eb.or([eb('user_id', '=', userId), eb('target_user_id', '=', userId)])).execute(),
-//       db.selectFrom('UmiMatchMessages').selectAll().where(eb => eb.or([eb('sender_id', '=', userId), eb('receiver_id', '=', userId)])).execute(),
-//     ]);
-//     await db.insertInto('DeletedUserAccounts').values({ user_id: userId, user_json: JSON.stringify({ user: userRecord || null, socialPosts, broadcasts, episodes, messages, products, userStores, umiMatchProfile, umiMatchSwipes, umiMatchMessages }) }).execute();
-//     await db.updateTable('users').set({ username: `deleted_user_${userId}`, email: null, phone_number: null, profile_image_url: null, cover_photo_url: null, password: '' }).where('id', '=', userId).execute();
-//     res.clearCookie('token');
-//     res.json({ success: true });
-//   } catch (error) {
-//     console.error('[ACCOUNT] Error deleting account:', error);
-//     res.status(500).json({ error: 'Failed to delete account' });
-//   }
-// });
-
 export async function startServer(port: number | string) {
   try {
     if (process.env.NODE_ENV === 'production') {
@@ -760,8 +699,8 @@ export async function startServer(port: number | string) {
       if (publicPath) app.use(express.static(publicPath, { index: false }));
       // Quest 50: original pictures (opened on click) never change once stored, so browsers may keep them for 30 days.
       app.use('/data/originals', express.static(path.join(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), 'originals'), {
-        maxAge: '30d',
-        setHeaders: response => { response.setHeader('X-Content-Type-Options', 'nosniff'); },
+        // 22.018 (Quest 5): ~~maxAge: '30d'~~ (out of date) a year, immutable (an original never changes under its name).
+        ...UPLOAD_CACHE,
       }));
       // /data serves ONLY these picture folders (2026-12-12). It used to serve the whole data folder, databases included.
       // Never add a folder here that holds databases, backups or anything private.
@@ -769,7 +708,10 @@ export async function startServer(port: number | string) {
         app.use(`/data/${folder}`, express.static(path.join(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), folder), {
           // Quest 5 (2026-12-12): UnionNews#14 pictures get a unique timestamped name, so browsers may keep them 7 days.
           // Profile pictures can be replaced, so they keep the default (browser checks again each time).
-          ...(folder === 'broadcast-images' ? { maxAge: '7d' } : {}),
+          // ~~...(folder === 'broadcast-images' ? { maxAge: '7d' } : {}),~~ (out of date)
+          // 22.018 (Quest 5): uploads and UnionNews#14 pictures: a year, immutable (unique names). profile-images (the old photo
+          // library) keeps the default, because the photo library is no-store on purpose.
+          ...(folder === 'profile-images' ? {} : { maxAge: '365d', immutable: true }),
           setHeaders: response => { response.setHeader('X-Content-Type-Options', 'nosniff'); },
         }));
       }

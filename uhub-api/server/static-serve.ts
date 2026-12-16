@@ -4,6 +4,12 @@ import express from 'express';
 import type { Express } from 'express';
 import { installPictureAssets } from './picture-assets.js';
 
+/** 22.018 (Quest 5): how long browsers keep uploaded files whose names never change. Also used for /data/uploads (index.ts). */
+export const UPLOAD_CACHE = {
+  maxAge: '365d', immutable: true,
+  setHeaders: (response: express.Response) => { response.setHeader('X-Content-Type-Options', 'nosniff'); },
+};
+
 /**
  * Sets up static file serving for the Express app in production.
  * Serves uploads, and dist/public only when it exists (21.002).
@@ -24,8 +30,10 @@ export function setupStaticServing(app: Express) {
     lastModified: false,
     setHeaders: response => { response.setHeader('Cache-Control', 'no-store'); response.setHeader('X-Content-Type-Options', 'nosniff'); },
   }));
-  // Uploaded files get unique names and never change, so browsers may keep them for 7 days (lag fix, 2026-12-12).
-  app.use('/api/uploads', express.static(path.join(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), 'uploads'), { maxAge: '7d' }));
+  // Uploaded files get unique names and never change, so browsers may keep them (lag fix, 2026-12-12: 7 days).
+  // 22.018 (Quest 5): a year, "immutable" (a new upload is always a new name; a deleted file is simply no longer linked).
+  // The photo library (user-photos, above) stays no-store on purpose. ~~{ maxAge: '7d' }~~ (out of date)
+  app.use('/api/uploads', express.static(path.join(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), 'uploads'), UPLOAD_CACHE));
 
   // SPA fallback: only when a built web folder exists (21.002).
   if (!publicDir) return;

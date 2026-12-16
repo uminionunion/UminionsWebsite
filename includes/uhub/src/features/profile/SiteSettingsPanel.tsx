@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { SITE_SETTING_DEFAULTS, union24thWords, type SiteSettings } from '../../lib/site-settings';
 import { ALL_STORES } from './stores-data';
+import AlertSettingsPage from './AlertSettingsPage'; // 22.014 (Quest 75)
 
 async function api<T>(url: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(url, { credentials: 'include', cache: 'no-store', ...init });
@@ -18,7 +19,7 @@ export default function SiteSettingsPanel({ onClose }: { onClose: () => void }) 
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [words, setWords] = useState('');
-  const [page, setPage] = useState<1 | 2 | 3>(1); // 13.058 (Salem H): page 2 = far-right store titles; 13.059: page 3 = posting
+  const [page, setPage] = useState<1 | 2 | 3 | 4>(1); // 22.014: page 4 = alerts; 13.058 (Salem H): page 2 = far-right store titles; 13.059: page 3 = posting
   const [titles, setTitles] = useState<Record<string, string>>({});
   const [bannerLink, setBannerLink] = useState('');
   useEffect(() => {
@@ -81,8 +82,8 @@ export default function SiteSettingsPanel({ onClose }: { onClose: () => void }) 
           <h3 className="font-bold">Site settings</h3>
           <Button type="button" variant="outline" size="sm" onClick={onClose}>Close</Button>
         </div>
-        <div className="mb-3 flex gap-1" role="tablist" aria-label="Site settings pages">
-          {([[1, 'Page 1: Site'], [2, 'Page 2: Store titles'], [3, 'Page 3: Posting']] as const).map(([n, label]) => (
+        <div className="mb-3 flex flex-wrap gap-1" role="tablist" aria-label="Site settings pages">
+          {([[1, 'Page 1: Site'], [2, 'Page 2: Store titles'], [3, 'Page 3: Posting'], [4, 'Page 4: Alerts']] as const).map(([n, label]) => (
             <button key={n} type="button" role="tab" aria-selected={page === n} onClick={() => setPage(n)} data-site-settings-page={n}
               className={`rounded px-3 py-1 text-xs font-semibold ${page === n ? 'bg-orange-600 text-black' : 'border border-gray-700 bg-transparent text-gray-200'}`}>{label}</button>
           ))}
@@ -90,6 +91,7 @@ export default function SiteSettingsPanel({ onClose }: { onClose: () => void }) 
         <p className="mb-3 text-xs text-gray-400">Only user id 1 can change these. They are saved on the server and show for everyone on their next page load / refresh (not live).</p>
         {error && <p className="mb-2 rounded bg-red-950 p-2 text-sm text-red-200" role="alert">{error}</p>}
         {note && <p className="mb-2 rounded bg-green-950 p-2 text-sm text-green-200" role="status">{note}</p>}
+        {page === 4 && <AlertSettingsPage />}
         {settings && page === 3 && <div className="grid gap-2" data-site-settings-posting>
           {/* 13.059 (Salem B.2.9): both on by default. Off = logged-out visitors may post that kind too (kept as "Anonymous visitor"; at most 30 a day
               per connection; an admin can ban a visitor from Reports). */}

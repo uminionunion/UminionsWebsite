@@ -16,7 +16,7 @@ import { addUmiMatchStatsRoutes } from './umimatch-stats.js';
 import { addUnionRadioStatsRoutes } from './unionradio-stats.js';
 import { addSalesStatsRoutes } from './store/sales-stats.js'; // 21.028
 import { addErrorTraceRoutes, newRequestId, recordTrace, startTraceCleanup } from './error-trace.js'; // 21.031
-import { addExtraRoutes, backupsInfo, containerReadings, noteAuthAnswer, noteCheckResult, noteMemberRequest, openAlertCount, sampleContainers } from './monitor-extras.js';
+import { addExtraRoutes, backupsInfo, containerReadings, noteAnswerForAlerts, noteAuthAnswer, noteCheckResult, noteMemberRequest, openAlertCount, runAlertRules, sampleContainers } from './monitor-extras.js';
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const dataDir = process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data');
@@ -121,6 +121,7 @@ export function installMonitor(app) {
                 stat('req_class', `${Math.floor(status / 100)}xx`);
                 stat('req_area', areaOf(route), ms);
                 noteAuthAnswer(req.method, route, status); // 13.045: log-ins / sign-ups per day
+                noteAnswerForAlerts(req.method, route, status); // 22.014 (Quest 75): failed log-ins + 5xx per hour
                 noteMemberRequest(req.cookies?.token); // 13.045: active members, came back, back after 1/7/30 days
                 const minute = Math.floor(now / 60000);
                 const bucket = minuteCounts.get(minute) || { requests: 0, errors: 0 };
@@ -385,6 +386,7 @@ export async function runProbes() {
             logError({ source: 'check', route: r.target, status: r.status, message: `${r.target} failed: ${r.note || `answered ${r.status}`}`, detail: r.url });
         }
     }
+    await runAlertRules().catch(error => process.stderr.write(`[MONITOR] Alert rules failed: ${String(error)}\n`)); // 22.014 (Quest 75)
     return results;
 }
 export function startMonitor(io, chatPresence) {

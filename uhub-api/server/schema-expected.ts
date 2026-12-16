@@ -196,6 +196,7 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "title"
     ],
     "user_chatroom_bans": [
+      "banned_anonymously",
       "banned_by",
       "created_at",
       "id",
@@ -297,7 +298,6 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "description",
       "id",
       "is_anonymous",
-      "legacy",
       "logo_url",
       "medium",
       "name",
@@ -320,7 +320,6 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "is_edited",
       "kind",
       "last_played_at",
-      "legacy",
       "media_type",
       "media_url",
       "name",

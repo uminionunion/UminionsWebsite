@@ -48,7 +48,6 @@ export interface RadioEpisode {
   downvotes: number;
   play_count: number;
   last_played_at: string | null;
-  legacy: number;
   broadcast_name: string | null;
   host_username: string | null;
   host_picture_url: string | null;
@@ -252,7 +251,6 @@ export function setRadioSignedIn(isSignedIn: boolean) {
 let audio: HTMLVideoElement | null = null;
 /** 13.059: the screen that shows the picture (RadioVideoStage) borrows the player while a video is on; otherwise it hides in <body>. */
 export const radioMediaElement = () => player();
-// let preload: HTMLAudioElement | null = null; // OUT OF DATE, COMMENTED OUT (README 13.058): "up next" is warmed with fetch() now. To be DELETED before the push.
 const retriedOnce = new Set<number>(); // 13.058: an episode whose file failed once gets one more try before it is skipped
 let gapTimer: number | null = null;
 let intentPlaying = false; // the listener wants sound (pressed Listen and not Pause)
@@ -613,12 +611,6 @@ function onEnded() {
   }
 }
 
-// OUT OF DATE, COMMENTED OUT (README 13.058): a second <audio> loading the same file as the player at the switch moment is the one thing
-// every "could not play it (media error 4)" report had in common. To be DELETED before the push.
-// function preloadFile(url: string) {
-//   if (!preload) { preload = document.createElement('audio'); preload.preload = 'auto'; preload.muted = true; }
-//   if (preload.getAttribute('src') !== url) { preload.src = url; preload.load(); }
-// }
 /** 13.058: "up next" is downloaded into the browser cache (files are cached 7 days), so it starts without a pause. Only files up to
  *  15 minutes (talks are at most 10); longer episodes just start streaming. */
 const warmed = new Set<string>();
