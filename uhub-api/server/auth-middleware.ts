@@ -1,13 +1,37 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { randomBytes } from 'crypto';
 
 // Quest 24 (2026-12-12): the ONE place that reads the sign-in secret, and the one login check for every route.
-// (The weak fallback value is a security matter for the security quests; behaviour is unchanged here.)
-export const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-key';
+// 21.002 (V3.06): there is no built-in fallback secret any more. The old code fell back to a value written in this public
+// repository, so anyone could have made their own login token if JWT_SECRET was ever missing.
+//   - production (NODE_ENV=production): the API refuses to start without JWT_SECRET;
+//   - anywhere else (tests, local preview): a random secret is made for this run only (logins end when it restarts);
+//   - a weak value (shorter than 32 characters, or a known placeholder) gives a loud warning in the log.
+// Undo: put back `export const JWT_SECRET = process.env.JWT_SECRET || '<anything>'` (not advised).
+const WEAK_SECRETS = new Set(['secret004', 'changeme', 'your-super-secret-key', 'secret', 'jwtsecret']);
+function loadSecret(): string {
+  const value = String(process.env.JWT_SECRET || '').trim();
+  if (!value) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[AUTH] JWT_SECRET is not set. The uHub API will not start without it (README 21.002).');
+      process.exit(1);
+    }
+    console.warn('[AUTH] JWT_SECRET is not set: using a random secret for this run only (logins end on restart).');
+    return randomBytes(48).toString('base64url');
+  }
+  if (value.length < 32 || WEAK_SECRETS.has(value.toLowerCase())) {
+    console.warn('[AUTH] JWT_SECRET looks weak (shorter than 32 characters or a placeholder). Rotate it (README 21.002, optional quest 0).');
+  }
+  return value;
+}
+export const JWT_SECRET = loadSecret();
 
 interface UserPayload {
   userId: number;
   username: string;
+  /** 21.002: the account's token_version when this token was made (missing in older tokens = 0). */
+  tv?: number;
 }
 
 // Extend the Express Request interface to include the user property
@@ -23,7 +47,9 @@ declare global {
 export function readTokenUser(token: string | undefined | null): UserPayload | null {
   if (!token) return null;
   try {
-    return jwt.verify(token, JWT_SECRET) as UserPayload;
+    const payload = jwt.verify(token, JWT_SECRET) as UserPayload;
+    if (!payload || !Number.isInteger(Number(payload.userId))) return null;
+    return payload;
   } catch {
     return null;
   }

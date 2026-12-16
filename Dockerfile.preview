@@ -3,7 +3,17 @@ FROM wordpress:php8.2-apache
 RUN a2enmod rewrite proxy proxy_http proxy_wstunnel headers
 COPY ./apache-pantry-proxy.conf /etc/apache2/conf-available/pantry-proxy.conf
 COPY ./apache-uhub-proxy.conf /etc/apache2/conf-available/uhub-proxy.conf
-RUN a2enconf pantry-proxy uhub-proxy
+COPY ./apache-uminion-security.conf /etc/apache2/conf-available/uminion-security.conf
+RUN a2enconf pantry-proxy uhub-proxy uminion-security
+# README 21.015: the same Astra / WooCommerce / Stripe copies as production (the preview had no WooCommerce before V3.06).
+# Offline? Put the three zips in local-preview/wp-extensions/{plugin,theme}/ and build with
+#   --build-arg UMINION_WP_EXTENSIONS_FROM=file:///opt/uminion-wp-extension-source
+ARG UMINION_WP_EXTENSIONS_FROM=https://downloads.wordpress.org
+COPY ./local-preview/wp-extensions /opt/uminion-wp-extension-source
+COPY ./scripts/fetch-wordpress-extensions.sh /usr/local/bin/fetch-uminion-wordpress-extensions
+RUN sed -i 's/\r$//' /usr/local/bin/fetch-uminion-wordpress-extensions \
+    && chmod +x /usr/local/bin/fetch-uminion-wordpress-extensions \
+    && fetch-uminion-wordpress-extensions "$UMINION_WP_EXTENSIONS_FROM"
 COPY ./local-preview/db.Conn.Ver01.php /app/includes/db.Conn.Ver01.php
 COPY ./wp-content/themes/astra-child /opt/uminion-assets/wp-content/themes/astra-child
 COPY ./includes/uhub/dist /opt/uminion-assets/uhub/dist
@@ -12,6 +22,9 @@ COPY ./includes/uhub/public/EmojisForUminionWebsite /opt/uminion-assets/EmojisFo
 # Quest 44: small WebP web versions of the store images, served at /includesUserPictures/.
 COPY ./includesUserPictures /opt/uminion-assets/includesUserPictures
 COPY ./includes/uhub/public/defaultUminionUassets /opt/uminion-assets/defaultUminionUassets
+# README 21.017 (V3.06): install-as-app files at the site root (manifest, service worker, icons, offline page,
+# privacy policy and delete-account pages for the app stores).
+COPY ./app-web /opt/uminion-assets/
 # Quest 39: preview-only lag tracker (?lagtrace=1). The production Dockerfile never copies these.
 COPY ./local-preview/mu-plugins /opt/uminion-assets/wp-content/mu-plugins
 COPY ./local-preview/lag-trace/lag-trace.js /opt/uminion-assets/lag-trace/lag-trace.js

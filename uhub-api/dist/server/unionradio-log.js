@@ -69,3 +69,4 @@ export function noteMediaDebug(kind, ok, info) {
 export function recentMediaDebug(limit = 100, onlyProblems = false) {
     return logsDb.prepare(`SELECT id, ts, kind, ok, episode_id, user_id, summary, detail FROM media_debug ${onlyProblems ? 'WHERE ok = 0' : ''} ORDER BY id DESC LIMIT ?`).all(Math.min(500, limit));
 }
+//# sourceMappingURL=unionradio-log.js.map

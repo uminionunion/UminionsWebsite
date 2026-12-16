@@ -87,3 +87,4 @@ export async function sanitizeUploadedMedia(source, extension, imageBytes) {
         throw new InvalidMediaError(error instanceof Error ? error.message : 'Invalid media file');
     }
 }
+//# sourceMappingURL=media-sanitizer.js.map

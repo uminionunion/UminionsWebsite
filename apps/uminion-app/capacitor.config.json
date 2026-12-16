@@ -1,0 +1,25 @@
+{
+  "appId": "com.uminion.app",
+  "appName": "Uminion",
+  "webDir": "www",
+  "appendUserAgent": "UminionApp/1.0",
+  "backgroundColor": "#0d3b4f",
+  "server": {
+    "url": "https://www.uminion.com/?source=app",
+    "androidScheme": "https",
+    "errorPath": "index.html",
+    "allowNavigation": [
+      "www.uminion.com",
+      "uminion.com",
+      "*.stripe.com",
+      "*.stripe.network"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}

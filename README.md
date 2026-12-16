@@ -38,7 +38,10 @@ This is the single maintained project guide. [README-ARCHIVE.md](README-ARCHIVE.
   - [17.1 UmiMatch reactions and emojis: how to add more (grow this list)](#171-umimatch-reactions-and-emojis-how-to-add-more-grow-this-list)
 - [19. Bringing production logs into development, and reviewing them](#19-bringing-production-logs-into-development-and-reviewing-them)
 - [20. Where things live (a quick finder)](#20-where-things-live-a-quick-finder)
-- [21. WooCommerce game plan](#21-woocommerce-game-plan-salem-l-2026-12-14-13057)
+- [21. V3.06 TeenyTinyUpgrade: WooCommerce store, security and apps](#21-v306-teenytinyupgrade-woocommerce-store-security-and-apps-2026-12-15)
+  - [21.001 Map and the deploy-survival rule](#21001-how-to-read-section-21-and-the-v306-map)
+  - [21.023 Steps only Salem can do (VPS, accounts)](#21023-steps-only-salem-can-do-on-the-vps-and-in-accounts-step-by-step)
+  - [21.024 Optional quests (key rotation first)](#21024-optional-quests-after-v306)
 - [Outdated archive](README-ARCHIVE.md)
 - [Quests to Tackle on Before 3rd Birthday](Quests-To-Tackle-On-Before-3rd-Birthday.md) (prioritized to-do list, not a guide)
 
@@ -846,11 +849,11 @@ Every entry records what changed, which files, how it was verified, and **how to
 >   - Preview volumes are reused between launches, so old local test accounts may still exist there.
 > - Details: [Launch the live browser / local preview](#launch-the-live-browser--local-preview).
 >
-> **2. Million-Pixel gives every user 1,000 free PixelTickets (fix: Quest 17).**
+> **2. ~~Million-Pixel gives every user 1,000 free PixelTickets (fix: Quest 17).~~** (out of date, V3.06 21.010: new accounts start at 0, tickets are bought in WooCommerce, and the board has a user-1 switch that starts closed. Remove this warning after the V3.06 deploy.)
 > - `ensureInventory()` in [million-pixel.ts](uhub-api/server/million-pixel.ts) creates 1,000 tickets for any logged-in user who opens Million-Pixel.
 > - Today only user ID 1 can spend tickets (`userId !== 1 → 403`), so the others can't use them yet. **Never remove that gate before Quest 17 is done**, or every account instantly gets 1,000 spendable tickets.
 >
-> **3. On the VPS, never run a plain `docker compose down` for uminionclassicv001 (fix: Quest 41).**
+> **3. On the VPS, never run a plain `docker compose down` for uminionclassicv001 (fix: Quest 41).** (Fixed in code by V3.06 21.015: a named volume. It stays true until the one-time copy in 21.023 step 2 is done; remove this warning then.)
 > - The production WordPress container keeps `/var/www/html` in an **anonymous** Docker volume. The repo's [docker-compose.yml](docker-compose.yml) gives it no named volume, and the `wordpress` base image declares one, so Docker creates an unnamed one. That volume holds WordPress core, the restored **WooCommerce plugin**, the restored **Astra parent theme** and `wp-content/uploads`.
 > - What happens on each command:
 >   - **`docker compose up -d`** (used by the automatic deploy, [scripts/deploy-vps.sh](scripts/deploy-vps.sh)) recreates the container and **keeps** that anonymous volume. Safe.
@@ -3457,9 +3460,854 @@ during rebuilds (preview only; passing again); 15 MemeBox post failures on 2026-
 
 ---
 
-## 21. WooCommerce game plan (Salem L, 2026-12-14, 13.057)
+## 21. V3.06 TeenyTinyUpgrade: WooCommerce store, security and apps (2026-12-15)
 
-*The next batch after 13.057. Nothing here is built yet; each step starts on Salem's go-ahead, one at a time, tested in the preview first,
+*V3.06 (branch `V3.06-TeenyTinyUpgrade`) made WooCommerce the source of truth for everything that can be bought, added a right-side
+checkout panel with Stripe, held sellers' money until they ship, closed the security gaps found in the 2026-12-14 code walk-through,
+and turned the site into an installable app with Android and iPhone projects. Each entry below is one patch: what it does, where it
+lives, how it works, and how to undo it. Entries are numbered 21.001, 21.002 … so later patches continue the list (21.0NN).*
+
+**Jump to:** [21.001 Map](#21001-how-to-read-section-21-and-the-v306-map) ·
+[21.002 Security](#21002-uhub-api-security-login-secret-cookies-csrf-uploads-chat) ·
+[21.003 Tables](#21003-one-file-for-every-new-table-and-column) ·
+[21.004 Account](#21004-email-phone-and-account-security-in-settings) ·
+[21.005 Chatroom 3](#21005-chatroom-3-password-checked-on-the-server) ·
+[21.006 UmiMail](#21006-umimail-queue-and-the-hidden-weekly-immediates) ·
+[21.007 Catalog](#21007-woocommerce-is-the-source-of-truth-sku-sync) ·
+[21.008 Orders](#21008-orders-seller-escrow-973-and-pixeltickets-delivery) ·
+[21.009 Log first](#21009-log-first-then-do-then-confirm-then-deliver) ·
+[21.010 PixelTickets](#21010-pixeltickets-are-bought-million-pixel-board-switch) ·
+[21.011 Checkout](#21011-the-right-side-checkout-panel) ·
+[21.012 WP security](#21012-wordpress-side-security) ·
+[21.013 Front page](#21013-front-pagephp-clean-up-part-1) ·
+[21.014 page001](#21014-quest-15-every-page001-removed) ·
+[21.015 Infrastructure](#21015-infrastructure-named-wordpress-volume-apache-safety-closed-ports) ·
+[21.016 Front page 2](#21016-front-pagephp-clean-up-part-2) ·
+[21.017 Apps](#21017-the-website-as-an-app-pwa-android-iphone) ·
+[21.018 Secret scan](#21018-secret-scan-test) ·
+[21.019 Payment gateways](#21019-how-to-switch-or-add-a-payment-gateway) ·
+[21.020 Test tally](#21020-v306-test-pass-and-tally) ·
+[21.021 App stores](#21021-getting-approved-on-google-play-and-the-app-store) ·
+[21.022 Firewalls](#21022-firewalls-explained-kinds-pros-and-cons-2026) ·
+[21.023 VPS steps](#21023-steps-only-salem-can-do-on-the-vps-and-in-accounts-step-by-step) ·
+[21.024 Optional quests](#21024-optional-quests-after-v306) ·
+[21.025 Quest 60](#21025-quest-60-the-two-unused-repo-folder-databases-are-no-longer-tracked) ·
+[21.026 Seller payments](#21026-how-a-seller-gets-paid-sales-section-shipping-photo-release-or-deny-unionwallet) ·
+[21.027 Deleted accounts](#21027-deleted-accounts-erased-after-30-days-privacy-page-under-13-contact) ·
+[21.028 Store sales page](#21028-store-sales-in-the-traffic-button-who-bought-what-from-whom-and-shipping-times) ·
+[21.029 Sale umiMails + photos](#21029-sale-umimails-the-buyers-receipt-the-7-day-rule-and-up-to-5-shipping-photos-the-unionhouse) ·
+[21.030 Money trail](#21030-the-money-trail-every-cent-followed-and-no-payout-the-union-cant-cover) ·
+[21.031 Error tracing](#21031-error-tracing-two-new-traffic-pages-and-the-big-everything-test) ·
+[21.000 The original plan](#21000-the-plan-written-before-v306-kept-for-history)
+
+### 21.001 How to read section 21, and the V3.06 map
+
+**The deploy-survival rule (applies to every patch here).** The VPS keeps its own edits on four lines of `docker-compose.yml`:
+`WORDPRESS_DB_USER`, `WORDPRESS_DB_PASSWORD`, `WORDPRESS_DB_NAME` (lines 13 to 15) and `JWT_SECRET` (line 63). Its manual deploy is
+`docker compose down` → `git stash` → `git pull` → `git stash pop` → `docker compose build --no-cache` → `docker compose up -d`.
+**Never change those four lines or the lines directly next to them**, or `git stash pop` stops with a conflict. V3.06 was tested with
+exactly that sequence against a copy of the VPS edits.
+
+**The Astra rule.** `functions.php` and `front-page.php` hook the child theme onto the Astra parent theme. V3.06 put everything new in
+separate files (`inc/uminion-security.php`, `inc/uminion-store-bridge.php`, `inc/uminion-picture-versions.php`) that `functions.php`
+only `require_once`s. The Astra enqueue code, the child theme header and the page template stayed exactly as they were.
+
+**How the pieces talk (V3.06).**
+
+```
+ Browser (www.uminion.com, or the Android/iPhone app showing the same site)
+   │  uHub (React, includes/uhub)          WooCommerce pages (/cart, /checkout, /product/…) inside the right-side panel
+   │      │ /api/…                                │ /wp-json/wc/store/v1 (Store API: cart, totals)
+   ▼      ▼                                       ▼
+ nginx :443 ──▶ Apache+WordPress :4002 (127.0.0.1 only) ──▶ /api proxied to uhub-api :4001
+                  │  inc/uminion-store-bridge.php            │  server/store/* (catalog, orders, escrow, store log)
+                  │   ◀── POST ?rest_route=/uminion/v1/store/<route>   (X-Uminion-Store-Code, one-time, 2 min)
+                  │   ──▶ GET  /api/store/internal/verify   ("yes, I asked")
+                  │   ──▶ POST /api/store/internal/event    ("order 123 changed, come and look")
+                  ▼
+               MySQL (uminionmysql: WordPress + WooCommerce orders, Stripe settings)      SQLite (uhub_data: members, escrow, logs)
+```
+
+- **WooCommerce owns:** products, prices, stock, carts, tax, shipping, checkout, payment (Stripe) and refunds.
+- **uhub-api owns:** members, the uHub product pages and their SKU links, seller escrow (who is owed what), PixelTickets balances,
+  the store action log and umiMail.
+- **Nothing about money is ever trusted from a message.** When WordPress says "order 123 changed", uhub-api asks WordPress for the
+  order itself (pull-on-notify), and once an hour it asks for every order changed since its last look (reconciliation).
+
+**Files added by V3.06 (quick finder).**
+
+| Area | Files |
+|---|---|
+| Store (Node) | `uhub-api/server/store/` (`catalog.ts`, `orders.ts`, `store-log.ts`, `wp-bridge.ts`, `routes.ts`, `index.ts`, `wallet.ts` and `sales-stats.ts` from 21.026/21.028) |
+| Store (WordPress) | `wp-content/themes/astra-child/inc/uminion-store-bridge.php` |
+| Store (React) | `includes/uhub/src/features/store/` (`CheckoutPanel.tsx`, `MyStorePanel.tsx`, `SkuField.tsx`, `StoreAdminPanel.tsx`, `SalesSection.tsx`, `SalesTrafficPage.tsx`), `src/lib/woo-cart.ts` |
+| Security | `uhub-api/server/session-cookie.ts`, `request-guards.ts`, `chatroom-lock.ts`, `account-settings.ts`, `inc/uminion-security.php`, `apache-uminion-security.conf` |
+| Mail | `uhub-api/server/umimail-queue.ts` |
+| Accounts | `uhub-api/server/account-purge.ts` (21.027, erases deleted accounts' leftovers after 30 days) |
+| Error tracing | `uhub-api/server/error-trace.ts`, `includes/uhub/src/features/hub/ErrorTracesPage.tsx` (21.031) |
+| Database | `uhub-api/scripts/init-v306.cjs` (every new table and column) |
+| Infrastructure | `docker-compose.yml` (named volume, ports), `scripts/fetch-wordpress-extensions.sh`, `scripts/vps-move-wordpress-to-named-volume.sh`, `scripts/start-wordpress.sh` |
+| Apps | `app-web/` (manifest, service worker, icons, offline/privacy/delete-account pages), `apps/uminion-app/` (Android + iPhone), `.github/workflows/build-android-app.yml` |
+| Tests | `uhub-api/tests/v306-*.test.mjs` |
+
+**Undo the whole of V3.06:** `git revert` the V3.06 merge, or on the VPS check out the commit before it. The database changes are all
+"add if missing", so older code simply ignores them (21.003). Do the VPS volume step in reverse only if you also go back to the old
+compose file (see 21.015 undo).
+
+### 21.002 uhub-api security: login secret, cookies, CSRF, uploads, chat
+
+**What changed (Salem CC, ZZ, AAA).**
+- **No built-in login secret.** `auth-middleware.ts` used to fall back to a value written in this public code when `JWT_SECRET` was
+  missing, so anyone could make a valid login token. Now the API refuses to start without `JWT_SECRET`, and warns in the log when it is
+  shorter than 32 characters or looks like a placeholder.
+- **One login cookie for all of www.uminion.com** (`session-cookie.ts`): 7 days (it survives closing the browser), path `/`,
+  `httpOnly`, `Secure` in production, `SameSite=Strict`, and **no Domain**, so it belongs to www.uminion.com only. Subdomains are a
+  future quest (21.024).
+- **token_version** (`users.token_version`, carried in each token as `tv`). Changing your password or pressing "Log out everywhere"
+  raises it, which ends every older login at once, in the API and in live chat.
+- **CSRF guard** (`request-guards.ts`, wired in `index.ts`): a signed-in request that changes something must come from our own page
+  (its `Origin` or `Referer` must be www.uminion.com, uminion.com, the address the page was opened on, or one listed in
+  `UMINION_ALLOWED_ORIGINS`). This replaces the PHP `$_SESSION['csrf_token']` that was never checked (21.012).
+- **Product owner checks** (`products.ts`): a member can only post into their own store; only the top admin may move a product
+  between Union stores 0 to 30; a payment link must be a plain `http(s)` address.
+- **Uploads:** the general file reader takes at most 64 MB per file (was 50 GB) and only reads files for a signed-in visitor. Picture
+  rules from 13.059 (`safe-picture.ts`) still apply. (Deeper upload checking is an optional quest, as Salem asked.)
+- **Chat rate limit** (`chat.ts`): at most 5 messages per 10 seconds per connection and 30 a minute per member.
+- **No accidental file serving** (`static-serve.ts`): only `dist/public`, and only when it holds an `index.html`.
+- The report-only Content Security Policy from 13.059 is **enforced** on what the API answers (JSON and uploaded files).
+
+**Undo:** each piece is marked `21.002` in its file. To allow tokens again after a rotation mistake, set `JWT_SECRET` back to the old
+value (all logins made with the new one end). To turn off the CSRF guard, remove `app.use(csrfOriginGuard)` in `index.ts`.
+
+### 21.003 One file for every new table and column
+
+`uhub-api/scripts/init-v306.cjs` holds every table and column V3.06 added, so the next coder sees the whole change in one place.
+`init-data.cjs` calls it at every start; everything is "create if missing", so running it again is harmless.
+
+- **New tables:** `UhubDataMigrations` (one-time steps already done), `SecretSettings` (hashed settings such as the Chatroom 3
+  password), `UmiMailQueue`, `UmiMailImmediateUse`, `WooProducts` (copy of the WooCommerce catalog), `StoreOrders`, `StoreOrderLines`,
+  `SellerEscrow`, `StoreActionLog`, `PixelTicketLedger`.
+- **New columns on `users`:** `token_version`, `email`, `phone_number`.
+- **One-time steps** (recorded in `UhubDataMigrations`): the first 300 accounts get 1 PixelTicket each (21.010), and every
+  `page001.uminion.com` address saved in the database becomes `www.uminion.com` (21.014, runs at every start and only touches rows that
+  still contain it).
+
+**Undo:** new tables can be dropped by hand (sqlite-web or the `sqlite3` shell); older code ignores the new columns. **Never drop the
+store tables without a backup:** they hold purchase records that must be kept 27 years.
+
+### 21.004 Email, phone and account security in Settings
+
+`account-settings.ts` (Salem N). Sign-up now **saves** the email and phone number the form already asked for (before, `auth.ts` dropped
+them). Settings → Account security (`AccountSecurityPanel.tsx`) shows them to their owner only and lets the member change them, change
+their password (needs the current one; every other device is logged out) and "Log out everywhere".
+
+Routes: `GET/PUT /api/account/contact`, `PUT /api/account/password`, `POST /api/account/logout-everywhere`.
+**Undo:** remove `accountSettingsRouter` from `index.ts` and the panel line in `MainUhubFeatureV001ForSettingsView.tsx`.
+
+### 21.005 Chatroom 3 password checked on the server
+
+`chatroom-lock.ts` (Salem ZZ). Chatroom 3 ("only that Sister Union's members") used to keep its password inside the browser code and
+only hid the room on screen. Now the password is a bcrypt hash in `SecretSettings`; the browser sends it once and the server
+remembers "unlocked" for that live connection only. 5 wrong tries per connection per 10 minutes, 20 per internet address per hour.
+
+Until user 1 sets a new password (Admin Hub → Store → "Chatroom 3 password", 8 to 200 characters), **the old password keeps
+working** so nothing changes for members on deploy day. Change it soon: the old one is in the public code history (21.024, key list).
+**Undo:** remove the `isChatroom3Locked` check in `chat.ts` `refused()`.
+
+### 21.006 UmiMail queue and the hidden weekly immediates
+
+`umimail-queue.ts` (Salem T: "I want my own server to handle the umiMail"). No mail plugin and no outside mail service.
+1. Every umiMail (member mail, follower notices, store notices, admin alerts, announcements) is written to `UmiMailQueue` first. The
+   sender's "Sent" copy appears at once.
+2. Every 15 seconds the worker delivers when the server is quiet (fewer than `UMIMAIL_QUIET_REQUESTS` requests in the last 10 seconds,
+   default 40), or when a message has waited `UMIMAIL_MAX_DELAY_MINUTES` (default 15), so nothing waits forever.
+3. **Immediates:** each member gets 3 per week (Monday to Sunday, New York time) that jump the queue. The count is **never shown**; the
+   API only says whether one is available right now, so the Immediate switch simply turns off after the third. System notices (sales,
+   payouts, alerts) are immediate without counting against anyone.
+4. Delivered queue rows are kept 7 days, failed ones 90 days.
+
+**Undo:** set `UMIMAIL_QUEUE=off` in the uhub-api environment (everything is delivered at once again, the old behaviour).
+
+### 21.007 WooCommerce is the source of truth: SKU sync
+
+`uhub-api/server/store/catalog.ts` + `inc/uminion-store-bridge.php` (Salem D, L, M).
+- **WooProducts** mirrors the WooCommerce catalog (products and variations). It refreshes every hour, right after any product change in
+  WooCommerce (WordPress nudges uhub-api), and on Admin Hub → Store → "Sync now".
+- **One SKU = one product, everywhere.** Every uHub product has a SKU (a blank one is made up for you; `SkuField.tsx` in the add/edit
+  forms). The API refuses a SKU another product already uses, in any letter case. A SKU can be changed but never emptied.
+- **What a uHub product does in WooCommerce:**
+  - its SKU already exists in WooCommerce → linked. WooCommerce keeps its own name, price and stock; the cart uses WooCommerce's price;
+  - its SKU is new → the product is **created** in WooCommerce (marked `_uhub_managed`), and later uHub edits update it;
+  - trash → WooCommerce draft (hidden, kept); restore → published again; permanent delete → WooCommerce trash (its SKU is freed).
+- **Categories:** `union-store-00` … `union-store-30` (Union stores), `member-stores`, `pixeltickets`. They are created when missing.
+- **Missing SKUs:** Admin Hub → Store → "SKU report" lists uHub products whose SKU isn't in WooCommerce, WooCommerce products with
+  no uHub match, and name-based guesses. Salem asked to be told about missing products: run it after the deploy (21.023 step 8).
+- **Old cart links** (`?add-to-cart=<SKU>`) keep working: the bridge turns a SKU into the product (or variation) id.
+
+**Undo:** `UMINION_STORE_SYNC=off` in the uhub-api environment stops the store module; removing the `require_once` of
+`inc/uminion-store-bridge.php` in `functions.php` leaves plain WooCommerce.
+
+### 21.008 Orders, seller escrow (97/3) and PixelTickets delivery
+
+`uhub-api/server/store/orders.ts` (Salem L, GG, HH).
+- For a **paid** order (WooCommerce status processing or completed) each line is handled once:
+  - **Union product** (stores 0 to 30, or a WooCommerce product the uHub doesn't know) → Union money, nothing to pay out.
+  - **Member's product** → a `SellerEscrow` row. Gross = the line + its tax + its share of shipping. **97% is the seller's, 3% the
+    Union's.** ~~The seller sees it under My sales (`MyStorePanel.tsx`), marks it shipped with proof (tracking number and/or a picture),
+    and **user id 1** approves and records the payout.~~ (out of date: 21.026 has the exact flow Salem asked for: Home → My Store →
+    Sales Section, a required photo, then user id 1 releases the exact 97% or denies and refunds the buyer in full.)
+  - **PixelTickets product** → the buyer's uHub account gets N tickets per item.
+- Then "delivered" is written back to WooCommerce (an order note + `_uhub_delivered`), so both databases know.
+- **Refund:** escrow → refunded (if not paid out yet), PixelTickets taken back, once. A refund of the **whole order** counts for every
+  line even when it names no lines (that is how a refund made in the Stripe dashboard arrives; this was found and fixed during the
+  real WooCommerce check in 21.020). A **part** refund that names no lines can't be matched to a seller, so user 1 gets one umiMail to
+  settle it by hand and nothing else changes. A refund after the seller was paid also tells user 1, and changes nothing by itself.
+- **Failed payment:** the buyer gets a umiMail asking them to try again. **We never retry a payment ourselves** (Salem HH). A failed
+  payout is marked failed and both the admin and the seller are told; user 1 starts a new payout by hand.
+- Payouts today are recorded by hand (the money is sent from the Union's bank or Stripe dashboard). Stripe Connect is an optional quest (Quest 138).
+
+Routes: `/api/store/my-orders`, `/api/store/my-sales`, `/api/store/my-sales/:id/shipped`, `/api/store/proof/:id`, and the admin routes
+under `/api/store/admin/*` (approve, deny and payout are user id 1 only). 21.026 adds `ship-to`, `deny` and `admin/wallet`.
+**Undo:** `UMINION_STORE_SYNC=off` stops order processing; WooCommerce still takes orders normally.
+
+### 21.009 Log first, then do, then confirm, then deliver
+
+`uhub-api/server/store/store-log.ts` (Salem GG, HH). Every store action (take in an order, credit PixelTickets, hold a seller's money,
+a payout, a "delivered" note) gets **one** row in `StoreActionLog` with a unique key **before** anything is done:
+`logged → doing → done → confirmed → delivered` (or `failed`, with the error kept). The unique key means the same order can never be
+credited or paid twice, however often WooCommerce reports it. Every step is also appended to
+`DATA_DIRECTORY/store-journal/YYYY-MM.jsonl`, one JSON line per step, so a second server can copy it (21.023 step 11).
+
+**Retention:** category `log` 7 days, `error` 90 days, `purchase` **27 years** (`retain_until`); a daily job deletes rows past it.
+Admin Hub → Store → Problems lists the steps that failed (tried again every hour; payments never). **Undo:** none needed; the table only records.
+
+### 21.010 PixelTickets are bought; Million-Pixel board switch
+
+`million-pixel.ts` + `init-v306.cjs` (Salem P, XX; Quest 17).
+- New accounts start with **0** PixelTickets (was 1,000). **The first 300 accounts ever made (lowest ids) got 1 each, once**, written
+  in `PixelTicketLedger`.
+- Tickets are sold as WooCommerce products: SKU `PIXELTICKETS-<N>` (for example `PIXELTICKETS-100`) or the product meta
+  `_uhub_pixeltickets`. Buying one needs a uHub login (the checkout refuses PixelTickets for a buyer who isn't logged in to the uHub).
+- Every balance change is written to `PixelTicketLedger`.
+- **The board stays closed to everyone but user 1** until user 1 opens it (Admin Hub → Store → Million-Pixel board). The literal
+  `userId !== 1` check stays in the code (CLAUDE.md rule); the switch only adds a way to open it, and it starts closed.
+- "Buy PixelTickets" packs show above the board, **except inside the Android/iPhone apps** (21.021, app-store rules on digital goods).
+
+**Undo:** close the board with the switch. For an order bought while logged out: Admin Hub → Store → "Give PixelTickets for an order bought while logged out" (user 1 only, logged).
+
+### 21.011 The right-side checkout panel
+
+`includes/uhub/src/features/store/CheckoutPanel.tsx` + `src/lib/woo-cart.ts` (Salem M, idea C).
+- Opening checkout slides a wide panel in from the right with everything in the Main Cart: quantity +/−, remove, size/colour choice for
+  products that have it, then **WooCommerce's own numbers** (items, shipping, tax, total).
+- At that moment the panel copies the Main Cart into the WooCommerce cart through WooCommerce's Store API (`/wp-json/wc/store/v1`, same
+  website, same cookies). No price or total is computed in React.
+- "Checkout" opens WooCommerce's checkout page **inside the panel**, where Stripe takes the payment. When the order is placed the panel
+  says thank you and empties the Main Cart.
+- Buying starts from the mountain buttons' store entries and the right-hand unionSAM#20 Union and member stores (Salem FF); the old hidden
+  placard buttons were removed (21.013).
+
+**Undo:** in `MainCartView.tsx`, remove the `CheckoutPanel` button; the Main Cart works as before (checkout off).
+
+### 21.012 WordPress-side security
+
+`wp-content/themes/astra-child/inc/uminion-security.php` (Salem I, Q).
+- The old "CSRF" block in `functions.php` is gone: it started a PHP session on every page and made a token nothing ever checked, so it
+  protected nothing, set a cookie on every visitor and stopped pages from being cached. Forms now use WordPress nonces
+  (`uminion_csrf_field()` / `uminion_csrf_ok()`).
+- XML-RPC is off; the WordPress version is no longer printed; visitors who aren't logged in to WordPress can't list WordPress user names.
+
+`functions.php` changed in **one place only**: the session block became two `require_once` lines. Astra's hookup is untouched.
+**Undo:** remove the two `require_once` lines (and, if wanted, put the old block back from git history).
+
+### 21.013 front-page.php clean-up, part 1
+
+(Salem H, J, K.) Removed from `front-page.php`: the legacy UnionRadio PHP accounts at the top of the page (its own MySQL table and
+plain-text passwords, Quest 38), the hidden placards AD00002 and the three-sided store placard with their 79 old `data-sku` buttons,
+and the always-true `$_SESSION` checks. The picture-version code moved unchanged to `inc/uminion-picture-versions.php`.
+The page went from about 13,300 lines to under 3,800. The Astra template header and `get_header()`/`get_footer()` calls are unchanged.
+**Undo:** `git show <commit before 21.013>:wp-content/themes/astra-child/front-page.php > front-page.php`.
+
+### 21.014 Quest 15: every page001 removed
+
+(Salem Q: "We dont have page001 at all.") Every `page001.uminion.com` link, name and saved database address now points at
+www.uminion.com:
+- right-carousel store links → `https://www.uminion.com/cart/?add-to-cart=<SKU>`; the Union card → its www product page;
+- saved addresses in the uHub database are rewritten at every start (`init-v306.cjs`, only rows that still contain `page001`);
+- the mount id is now `emojiLineForGitHubQuest34onFrontPage` (the old id still works as a fallback in `main.tsx`);
+- the Beta Buttons are labelled "Beta 001" … instead of "Page001" …
+
+**Undo:** `git revert` the 21.014 commit (the database rewrite can't be undone, but page001 was dead anyway).
+
+### 21.015 Infrastructure: named WordPress volume, Apache safety, closed ports
+
+(Salem R, AAA, DD; Quest 41.)
+- **Named WordPress volume.** `docker-compose.yml` now mounts `/var/www/html` from the named volume `uminion_wordpress_site`. Before,
+  it was an anonymous volume, and `docker compose down` then `up` brought WordPress back without WooCommerce, Astra or media
+  (13.000 warning #3). **One-time VPS step before the first V3.06 deploy:** copy the old volume across with
+  `scripts/vps-move-wordpress-to-named-volume.sh` (21.023 step 2). The script only reads the old volume and never deletes anything.
+- **Self-healing plugins.** The image keeps a copy of Astra, WooCommerce and the WooCommerce Stripe gateway
+  (`scripts/fetch-wordpress-extensions.sh`, at build time). At start, `scripts/start-wordpress.sh` copies one in **only if it is
+  missing**. Existing plugins and their settings are never overwritten; WordPress updates them as usual.
+- **Apache safety** (`apache-uminion-security.conf`): request size limit 64 MB (the meme and UnionRadio upload routes and WordPress media
+  uploads keep their own larger limits), security headers (`nosniff`, `SAMEORIGIN`, `Referrer-Policy`, a `Permissions-Policy` that
+  lets Stripe use payments), no server version, and refused addresses for database, backup, environment and git files and for the old
+  `/includes/*.php` scripts.
+- **Port 4002** is published on `127.0.0.1` only, so the site can't be reached around nginx by IP. (Check nginx uses
+  `127.0.0.1:4002` or `localhost:4002`: 21.023 step 1.) The three sqlite-web ports were already loopback-only.
+- **sqlite-web passwords.** The three database browsers ask for a password when the file
+  `/root/private-includes/sqlite-web/password` exists and isn't empty (21.023 step 4). With no file, they behave as before.
+
+**Undo:** remove the `wordpress_site` lines from `docker-compose.yml` (WordPress then goes back to an anonymous volume, so copy the
+data back first), set the port back to `"4002:80"`, and remove the `a2enconf uminion-security` line in `Dockerfile`.
+
+### 21.016 front-page.php clean-up, part 2
+
+(Salem H: "most of commented out out of date code feel free removing".) Removed the commented-out legacy UnionRadio blocks (MP3 form,
+video recorder, PAUSED guard, old markup) and the commented-out PHP logout link. Each spot keeps a one-line PHP comment saying what
+was there. `php -l` and the browser check pass. **Undo:** as 21.013, from the commit before 21.016.
+
+### 21.017 The website as an app (PWA, Android, iPhone)
+
+(Salem YY: "make sure we are compliant then to be approved for both stores".)
+- **Install as app (PWA).** `app-web/` is copied to the site root by both Dockerfiles: `uminion.webmanifest` (name "Uminion Union",
+  colour #0d3b4f, icons in `/app-icons/`), `uminion-sw.js` (service worker), `offline.html`, `privacy-policy.html`,
+  `delete-account.html`. `front-page.php`'s `<head>` links the manifest and registers the service worker (6 lines after the viewport
+  tag; nothing else in the head changed).
+- **The service worker never stores private things.** It only gives page loads an offline page when there's no internet. It never
+  answers for `/api`, chat, logins, wp-admin, the WooCommerce cart, checkout, account or product pages, uploads or form posts.
+- **Android and iPhone** (`apps/uminion-app/`, Capacitor 9): a thin app that opens https://www.uminion.com/?source=app, adds
+  `UminionApp/1.0` to its browser name so the site knows it's inside the app (`includes/uhub/src/lib/native-app.ts`), and asks for
+  camera, microphone, photos and location only because the site uses them (Go-Live!, recordings, pictures, UmiMatch and Pantry maps).
+- **Android build on GitHub:** Actions → "Build Android app" → Run workflow (manual only, never on push). It needs four repository
+  secrets for the upload key (21.023 step 13). Without them it still makes a debug build to try on a phone.
+- **iPhone build** needs a Mac with Xcode, or a cloud Mac service (21.023 step 13).
+
+**Undo:** delete `app-web/`, `apps/`, the workflow file, the two `COPY ./app-web` lines in the Dockerfiles and the 6 head lines in
+`front-page.php`. Installed copies stop updating; the service worker can be removed by serving an empty `uminion-sw.js`.
+
+### 21.018 Secret scan test
+
+`uhub-api/tests/v306-secret-scan.test.mjs` runs with every `npm test`. It reads every tracked text file and fails if it finds
+something shaped like a live Stripe key, a webhook secret, a private key block, an AWS, GitHub, Slack, Google or AI-service token, or
+an Android signing key file. Placeholders (`secret004`, `XXXXXX`) pass. **If it ever fails:** remove the value, and rotate the key
+(the repository is public, so a pushed secret must be treated as known). **Undo:** delete the test file.
+
+### 21.019 How to switch or add a payment gateway
+
+The checkout panel shows **WooCommerce's own checkout page**, so a gateway is a WooCommerce setting, not code.
+1. **Stripe (now, production mode):** WordPress → WooCommerce → Settings → Payments → Stripe. Enter the live publishable and secret
+   keys from the Stripe dashboard there (they live in the WordPress database, never in this repository). Apple Pay and Google Pay can be
+   switched on in the same screen.
+2. **Add another gateway** (for example Square or Authorize.net; Salem prefers no PayPal): install its official WooCommerce plugin
+   (keep the total under 7 plugins, Salem D), enable it under Payments, and put it in test mode first.
+3. **Two code places to update for a new gateway's own pages:**
+   - `apache-uminion-security.conf`, the `Permissions-Policy` line: add the gateway's payment domain next to `https://js.stripe.com`;
+   - `apps/uminion-app/capacitor.config.json`, `allowNavigation`: add its domains so the apps don't open it outside.
+4. **Turn Stripe off:** untick it under Payments. Orders already paid are kept; refunds of Stripe orders still go through Stripe.
+
+### 21.020 V3.06 test pass and tally
+
+Run on 2026-12-15, in Claude Duet's cloud computer, on the final code of this branch. "×2" means run twice, both times green.
+
+**1. Automated tests (`cd uhub-api && npm test`): 160 of 160 passed, ×2.** 33 test files. **After 21.026–21.028 (second round, same day): 161 of 161, ×2**, 34 files (see point 7). **After 21.029–21.031 (round 4): 164 of 164, ×2**, 36 files (see point 8). The ones added in V3.06:
+
+| Test file | What it proves |
+|---|---|
+| `v306-store-flow.test.mjs` | A real uhub-api with a pretend WordPress that checks every one-time code. One escrow row per line however many nudges arrive; 97/3 split of line + tax + shipping share; PixelTickets credited once and taken back once; delivered note sent once; purchase rows kept 27 years; only user 1 approves and pays out; a failed payout is recorded and never retried; never paid twice; refund after payout leaves the money alone; whole-order refund with no lines; part refund with no lines tells user 1 once; failed payment tells the buyer once; unsigned webhook refused; nudge from outside Docker refused; bad codes refused; proof pictures only for seller and admin; cross-site requests refused; Million-Pixel closed to everyone but user 1; "log out everywhere" ends old logins. |
+| `v306-account-mail.test.mjs` | Sign-up cookie (7 days, HttpOnly, SameSite=Strict, no Domain), the "u" prefix kept, email and phone saved and shown only to the owner, wrong password changes nothing, bad email refused, the 3 hidden weekly immediates (4th goes in the queue, no counts shown anywhere), the queue delivers, "log out everywhere". |
+| `v306-apps.test.mjs` (4) | App manifest and icons, the offline helper never stores private pages, the app is recognised as the app, Android permissions, iPhone permission texts, signing keys only from secrets, privacy and delete-account pages, PixelTickets hidden inside the apps, the social icon links in `front-page.php`. |
+| `v306-infrastructure.test.mjs` (5) | The four VPS lines of `docker-compose.yml` unchanged, WordPress reachable only through nginx and kept in a named volume, the image carries Astra, WooCommerce and Stripe, Apache limits and headers and closed secret files, the one-time volume move script only reads. |
+| `v306-quest15-page001.test.mjs` (3) | No source file links to page001, saved page001 links are moved to www.uminion.com once, and the SKU cart link is turned into a product id. |
+| `v306-secret-scan.test.mjs` (1) | No secret-shaped value in any tracked file (also checked that it does catch a planted fake key). |
+| `v306-account-purge.test.mjs` (1, 21.027) | Leftovers of an account deleted 31 days ago are erased (saved copies, profile copy, its umiMail, queued mail, its own uploaded files); a 5-day-old delete is kept until its 30 days are up; erased once; the username, purchase and wallet records, mail in other people's inboxes and shared pictures are kept. |
+
+Older test files that V3.06 changed were updated and pass (for example `mobile-dashboard`, `round6-13059`, `meme-media`, `user-photos`).
+
+**2. Builds and code checks.**
+- uhub-api `npm run build` (TypeScript): clean. The committed `dist` matches the source.
+- uHub `npm run build`: clean, and the built `dist` came out identical to the committed one. TypeScript check: 53 old messages, the same
+  count as before V3.06 (no new ones).
+- pantry-finder `npm run build`: clean.
+- PHP syntax check (PHP 8.2) on all 6 theme PHP files and both local-preview PHP files: 8 of 8 clean.
+- `front-page.php` loaded in a browser emulator (jsdom): 0 script errors.
+- `docker compose config` on `docker-compose.yml` and the preview compose file: both valid. `docker-compose.yml` lines 13 to 15 and 63 untouched.
+
+**3. The real WordPress image (built from this branch's Dockerfile, run in a container).**
+- 200 for the app manifest (correct type), the offline helper (no-cache), the offline, privacy and delete-account pages, the app icons and the uHub script.
+- 403 for `.sqlite` files, `/includes/*.php`, `/.git/` and `/icons/`. Security headers present. `apache2ctl -t`: Syntax OK. A 70 MB upload gets 413.
+
+**4. Real WordPress + WooCommerce + Stripe plugin + uhub-api, wired together (local test copy, deleted afterwards).**
+- The Astra child theme loads on an Astra parent with no PHP warnings or errors; the front page, shop, cart, checkout and login pages all 200.
+- XML-RPC off (405); the public user list closed (404); `?author=1` doesn't reveal usernames.
+- Products made in WooCommerce reached the uHub through "Sync now" by SKU, with PixelTickets packs recognised (100 per item).
+- A product a member made in the uHub appeared in WooCommerce with its SKU and seller; trash hid it, restore brought it back, and the
+  top-admin delete moved it to WooCommerce's trash and freed the SKU. A member could not trash someone else's product.
+- `/cart/?add-to-cart=<SKU>` puts the right product in the WooCommerce cart; an unknown SKU is ignored.
+- A paid order: seller hold 19.40 / Union 0.60 on a 20.00 item, 200 PixelTickets credited once. WooCommerce's own order hooks nudged
+  the uHub straight away for a second order. A whole-order refund then took the hold and the tickets back, once.
+  **This step found a real bug** (refunds that name no lines were skipped), fixed in `uhub-api/server/store/orders.ts` and now covered by
+  `v306-store-flow.test.mjs`.
+
+**5. The VPS deploy sequence, rehearsed on a copy of `main` with pretend VPS edits.** With step 2b of 21.023: stash, pull and pop are
+clean, and the four VPS lines stay. Without step 2b: git stops on the two old database files; the recovery line in step 2b was tested
+and works.
+
+**6. What could not be tested here, and why.**
+- Building the Android app: Google's download server is blocked in this cloud computer. The GitHub action in 21.017 builds it.
+- Building the iPhone app: needs a Mac with Xcode (21.021).
+- Downloading WooCommerce and the Stripe plugin during the image build: blocked here; the same script was tested with local copies, and
+  works on the VPS, which can reach wordpress.org.
+- A real Stripe payment: needs your live keys, which never go in this repository. Do one small real purchase after steps 5 to 7 of 21.023, then refund it, to see both go through.
+- Chatroom 3's password over a live chat connection: checked in the source and by the server tests, not in a live browser.
+
+**7. Second round (21.026 to 21.028, after Salem's answers to the 12 questions), 2026-12-15.**
+- `npm test`: **161 of 161, ×2.** `v306-store-flow.test.mjs` now also proves: user 1 gets one "money is held" umiMail per order; UnionWallet's
+  ledger holds the whole sale until release; the seller's Sales Section shows the money waiting; the ship-to address is read from the
+  WooCommerce checkout for the seller only, and no table stores it; "I shipped it" without a photo is refused; the photo is kept and only
+  the seller and user 1 can see it; no release before shipping; a release without the exact amount, or with more than the 97%, releases
+  nothing; release puts 97% on the seller's account and 3% in UnionWallet; once sent, nothing is owed for that sale; a paid-out sale can't
+  be denied; deny is user 1 only; a refund that fails keeps the money held and is never retried by the server; "Refund again" refunds the
+  whole sale once; both tries logged; the Store sales Traffic page is user 1 only and lists sellers and buyers. New: `v306-account-purge.test.mjs`.
+- uhub-api `npm run build` and server TypeScript check: clean. uHub `npm run build`: clean; TypeScript check: still the same 53 old messages.
+- PHP syntax check of `inc/uminion-store-bridge.php` (PHP 8.3): clean. The new `refund-line` route and the ship-to address were not run
+  against a real WooCommerce this round (the container tool was not available); they use WooCommerce's own `wc_create_refund` and the
+  order's shipping address. Check once after the deploy: deny a small test sale and see the refund in WooCommerce → Orders and Stripe.
+
+**8. Round 4 (21.029 to 21.031: sale umiMails and photos, the money trail and its guards, error tracing), 2026-12-15.**
+- `npm test`: **164 of 164, ×2**, 36 files. New: `v306-everything.test.mjs` (2 tests: the error-trace cleaner, and the whole round end to end:
+  main doors answer with a request id, sale and receipt umiMails, photo limits including a 16 MB photo refused, release, refund and payout
+  blocked and logged when UnionWallet doesn't hold the money, then the real release, payout and deny with the buyer and seller in the trail and
+  every sale adding up, a real server error and a browser error on the Error traces pages with file, line, request id and member, and nothing
+  private kept) and `v306-ship-reminders.test.mjs` (5-day reminder and 7-day notices once each, nothing refunded). `v306-store-flow.test.mjs`
+  now also checks the sale umiMails, the receipt, priority sending, up to 5 photos and who can see them, and the approved umiMail's amount.
+- uhub-api `npm run build` and server TypeScript check: clean. uHub `npm run build`: clean; TypeScript check: still the same 53 old messages.
+- No PHP, `docker-compose.yml`, `front-page.php`, `functions.php` or deploy workflow file was changed this round.
+- Not tested here: the new pages in a real browser on the live site, and a real Stripe refund. After the deploy, open Traffic pages 18 and 19
+  as user id 1, and deny one small test sale to see the refund and the trail.
+
+### 21.021 Getting approved on Google Play and the App Store
+
+- **Digital goods rule.** Both stores require their own in-app purchase for digital items used inside an app. PixelTickets are digital,
+  so **the apps hide "Buy PixelTickets"** and the checkout refuses PixelTickets inside the app. Members buy them on the website; the
+  balance then works everywhere. Physical goods (T-shirts, the Union card as real-world membership) may use Stripe in the app.
+- **"Just a website" risk** (Apple guideline 4.2). Apple can refuse apps that only wrap a site. The app helps its case with: an
+  offline page, a home-screen icon and splash, camera/microphone/location used for real features (Go-Live!, recordings, maps), and
+  a member community. Push notifications would strengthen it (optional quest).
+- **Account deletion.** Both stores require it inside the app and on the web: Settings → My stuff → Delete My Account (13.059), and the
+  web page https://www.uminion.com/delete-account.html for the store forms. **Google Play also asks whether the data is erased:** what is
+  left of a deleted account is erased automatically 30 days later (21.027); purchase records are kept for tax law, which Google allows
+  ("kept for legal reasons"). Answer the Data deletion form that way.
+- **Children.** The privacy page says the site is not for children under 13 (Salem K). In Google Play's Target audience form, pick
+  13 and over only (or 18+ if you prefer, given the +18 areas); in App Store Connect, don't choose the Kids category.
+- **Contact email for the listings and privacy page:** storytellingsalem@outlook.com (Salem G). The privacy page tells members to use
+  UmiMail first.
+- **Privacy.** Use https://www.uminion.com/privacy-policy.html. Data safety (Google) and privacy labels (Apple), from what the code
+  does: name/username, email and phone (optional, account only), photos and recordings the member posts, approximate and precise
+  location (UmiMatch, Pantry Finder, only when the member uses them), purchases (through WooCommerce and Stripe), no ads and no tracking
+  across other companies' apps, data not sold.
+- **Reviewer test account.** Both stores need a working login for their reviewers. Make one normal (not admin) account for them.
+- **Age rating.** The site has 18+ content behind its +18 switch (13.059). Answer the rating questionnaires honestly; expect 17+ (Apple)
+  / Mature (Google) unless 18+ content is turned off in the app.
+- **Encryption.** `ITSAppUsesNonExemptEncryption` is set to false (the app only uses standard HTTPS).
+
+### 21.022 Firewalls explained: kinds, pros and cons (2026)
+
+(Salem OO.) A firewall decides which network traffic may reach a computer or a program. They work at different places, and the
+safest setup uses several layers, each catching what another misses.
+
+**1. Provider (cloud) firewall: Hostinger's VPS firewall in hPanel.** Rules run on Hostinger's network before traffic reaches the VPS.
+- Pros: blocks traffic before it uses any of the VPS's resources; can't be undone by a mistake inside the server or by Docker; easy to
+  manage from the browser; still protects you if the server itself is misconfigured.
+- Cons: simple rules only (ports and addresses, no "this many tries a minute"); a separate place to remember; a wrong rule can lock you
+  out of SSH (Hostinger's browser terminal still works).
+- For us: allow 22 (SSH), 80 and 443 only; everything else closed.
+
+**2. Host firewall on the server: nftables / iptables, with ufw or firewalld as friendly front ends.** The Linux kernel filters every
+packet. `iptables` is the older command, `nftables` the modern one (Ubuntu and Debian use nftables underneath today), and `ufw`
+("uncomplicated firewall") writes those rules for you.
+- Pros: free, built in, very fast; can rate-limit (for example `ufw limit 22/tcp`); works even if the provider firewall is off.
+- Cons: **Docker bypasses ufw.** Docker writes its own iptables rules, so a published port such as `"4002:80"` was reachable from the
+  internet even with ufw saying "deny". The fix is what V3.06 did: publish container ports on `127.0.0.1` only, or add rules to the
+  `DOCKER-USER` chain (the tool `ufw-docker` does this). A mistake can also lock you out of SSH.
+
+**3. Docker networks and loopback binding.** Containers on `uminionnet` talk to each other by name; only nginx is public. Ports bound to
+`127.0.0.1` (4002, 8091 to 8093) are reachable only from the VPS itself (or through an SSH tunnel).
+- Pros: the strongest and simplest rule ("not on the internet at all"); no firewall rule to forget.
+- Cons: you reach the database browsers through an SSH tunnel instead of a web address.
+
+**4. Reverse proxy limits: nginx.** nginx can limit requests per address (`limit_req`), connections (`limit_conn`) and body sizes, and
+add HSTS.
+- Pros: understands web requests (paths, methods), so it can protect only the login or upload routes; already installed.
+- Cons: only protects web traffic; settings are easy to get subtly wrong; nginx config lives outside this repository.
+
+**5. Web application firewall (WAF): Cloudflare in front of the site, or ModSecurity with the OWASP Core Rule Set inside nginx/Apache.**
+Inspects each web request for known attack patterns (SQL injection, cross-site scripting, scanners).
+- Pros (Cloudflare): hides the VPS's real address, absorbs large floods (DDoS), bot management, free tier, caching as a bonus.
+- Cons (Cloudflare): all traffic passes through another company; WebSocket (live chat) and big uploads need its settings checked; the
+  free plan's upload limit is 100 MB per request, which matters for UnionRadio and videos.
+- Pros (ModSecurity): stays on your server, no third party.
+- Cons (ModSecurity): false alarms block real members until tuned; uses CPU; needs care with WooCommerce and the uHub's JSON.
+
+**6. Intrusion prevention: fail2ban or CrowdSec.** Reads log files and bans addresses that keep failing (SSH passwords, WordPress
+logins, 404 scanners) for a while.
+- Pros: stops password guessing that the other layers allow through; CrowdSec shares bad addresses between its users.
+- Cons: only acts after the first tries; must be told about Docker (bans go in the `DOCKER-USER` chain); can ban a member who mistypes
+  a lot (the uHub already locks logins after 5 tries for 3 hours, 13.059).
+
+**7. Outbound (egress) filtering.** Limits where the server itself may connect to.
+- Pros: if something on the server is ever broken into, it can't easily send data out or join a botnet.
+- Cons: WordPress, WooCommerce, Stripe, plugin updates and Docker builds all need the internet, so the allow list is long and breaks
+  updates when it is wrong. Usually left for later.
+
+**8. Next-generation / hardware firewalls** (Fortinet, Palo Alto, pfSense/OPNsense). For offices and private networks; not something a
+single VPS needs.
+
+**Recommended for uminion.com, in order:** (1) Hostinger firewall: 22, 80, 443 only; (2) ufw with the same rules plus `ufw limit 22`,
+and `ufw-docker` or the `DOCKER-USER` chain; (3) keep every container port on `127.0.0.1` (done in V3.06); (4) nginx: HSTS and a
+`limit_req` on `/api/auth/` and `wp-login.php`; (5) fail2ban for SSH; (6) consider Cloudflare later, after checking chat and upload
+sizes. Step-by-step commands are in 21.023 step 10 and Quest 36.
+
+### 21.023 Steps only Salem can do (on the VPS and in accounts), step by step
+
+Do them in this order. Commands are run on the VPS as root in `/docker/uminionclassicv001` unless a step says otherwise. Nothing here
+deletes data.
+
+**Step 1. Check nginx reaches WordPress on 127.0.0.1 (before the deploy).**
+1. `grep -n proxy_pass /etc/nginx/sites-available/uminion`
+2. Every line that sends to port 4002 must say `127.0.0.1:4002` or `localhost:4002`. If one says the server's public address, change it
+   to `127.0.0.1:4002`, then `nginx -t` and `systemctl reload nginx`.
+
+**Step 2. Copy WordPress into its named volume (before the first V3.06 deploy, while the site is running).**
+1. Get the script without changing anything else:
+   `git fetch origin V3.06-TeenyTinyUpgrade && git show origin/V3.06-TeenyTinyUpgrade:scripts/vps-move-wordpress-to-named-volume.sh > /root/vps-move-wordpress.sh`
+   (after the merge to main, use `origin/main:` instead).
+2. `bash /root/vps-move-wordpress.sh`
+3. It prints which volume it copied and ends with "Done". It refuses if WordPress already uses the named volume (nothing to do).
+4. Already ran `docker compose down` first? `bash /root/vps-move-wordpress.sh --find` lists old volumes that look like WordPress; then
+   `bash /root/vps-move-wordpress.sh --from <that volume name>`.
+5. Keep the old anonymous volume. **Never** run `docker volume prune`, `docker system prune` or `down -v`.
+
+**Step 2b. Put aside the two old repo-folder databases (Quest 60, before the deploy).** V3.06 stops tracking
+`uhub-api/data/database.sqlite` and `pantry-api/data/database.sqlite` (nothing uses them; the APIs read their Docker volumes). If the
+VPS copies have local changes, `git stash` would hold them and `git stash pop` would stop with a conflict after the pull (the automatic
+deploy, `scripts/deploy-vps.sh`, would stop safely without replacing the running site). So first:
+1. `mkdir -p /root/backup-repo-dbs-$(date +%F) && cp -a uhub-api/data/database.sqlite pantry-api/data/database.sqlite /root/backup-repo-dbs-$(date +%F)/`
+2. `git checkout -- uhub-api/data/database.sqlite pantry-api/data/database.sqlite` (puts the committed copies back, so nothing is stashed for them).
+3. After the pull, git removes those two working-tree files; that is expected. `uhub-api/data/memebox.sqlite` (untracked) stays.
+4. If you skipped this and `git stash pop` says "deleted by us: uhub-api/data/database.sqlite": your four `docker-compose.yml` lines
+   were still put back. Run `git reset -q && git stash drop`, check with `grep -n "WORDPRESS_DB\|JWT_SECRET" docker-compose.yml`, and carry on
+   with the build. (Tested on a copy of this situation: the next deploy's stash works normally afterwards.)
+
+**Step 3. Deploy.** Merging into `main` deploys automatically (`deploy.yml`). Or by hand, the usual way: `docker compose down`,
+`git stash`, `git pull`, `git stash pop`, `docker compose build --no-cache`, `docker compose up -d`. After it starts:
+`docker compose logs --tail=50 wordpress uhub-api` should show no errors, and the site should look as before.
+
+**Step 4. Give the database browsers a password.**
+1. `mkdir -p /root/private-includes/sqlite-web && chmod 700 /root/private-includes/sqlite-web`
+2. `openssl rand -base64 24 > /root/private-includes/sqlite-web/password && chmod 600 /root/private-includes/sqlite-web/password`
+3. `cat /root/private-includes/sqlite-web/password` and save it in your password manager.
+4. `docker compose up -d --force-recreate sqlite-web uhub-sqlite-web memebox-sqlite-web`
+5. Open one through your SSH tunnel: it now asks for that password.
+
+**Step 5. Stripe in production mode.**
+1. WordPress admin → Plugins: check **WooCommerce** and **WooCommerce Stripe Gateway** are active (activate them if not).
+2. Stripe dashboard → Developers → API keys (live mode): copy the publishable key and secret key.
+3. WooCommerce → Settings → Payments → Stripe → Settings: paste them in live mode, save. Turn on Apple Pay / Google Pay if wanted.
+4. Stripe's own setup screen offers to create the webhook for you; accept it there (it is Stripe → WordPress, separate from ours).
+5. Buy something cheap with a real card, check the order arrives and shows in My orders, then refund it from WooCommerce.
+
+**Step 6. PixelTickets products.** For each pack: WooCommerce → Products → Add new: name (for example "100 PixelTickets"), tick
+**Virtual**, price, **SKU** `PIXELTICKETS-100` (the number is how many tickets), category **PixelTickets**, publish.
+(Prices and pack sizes are yours to set in WooCommerce. The uHub reads both from WooCommerce on every sync: the pack size from the SKU
+number, the price from the product. Nothing in the code sets a price; change it in WooCommerce and press Sync now.)
+
+**Step 7. Sync the catalog.** uHub → Admin Hub → Store → **Sync now** (top of the page).
+
+**Step 8. Missing SKUs.** Admin Hub → Store → **SKU report**. Each uHub product without a WooCommerce match is listed with a
+guess. Give it the right SKU in the uHub edit form, or create the product in WooCommerce with that SKU.
+
+**Step 9. Pictures check.** Open these two addresses; if either doesn't show a picture, upload it to WordPress media (December 2025
+folder) with that exact name:
+`https://www.uminion.com/wp-content/uploads/2025/12/iArt06505.15-Made-on-NC-JPEG.png` and the same with `.16`.
+
+**Step 10. Firewall and HSTS** (21.022 explains why).
+1. hPanel → VPS → Security → Firewall: create rules allowing TCP 22, 80, 443 from anywhere; drop the rest; apply to this VPS.
+2. On the VPS: `ufw allow 22/tcp && ufw limit 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw enable` (keep your SSH session
+   open and test a second login before closing it).
+3. nginx, inside the `server { listen 443 …` block of `/etc/nginx/sites-available/uminion`, add
+   `add_header Strict-Transport-Security "max-age=31536000" always;`, then `nginx -t && systemctl reload nginx`.
+4. Optional: `apt install fail2ban` (its default protects SSH).
+
+**Step 11. Off-server backups (redundancy, Salem GG).**
+1. Make a second place: a small second VPS, or storage such as Backblaze B2 / Hetzner Storage Box.
+2. Every night, copy: the MySQL dump (`docker exec uminionmysql mysqldump --all-databases …` with the root password from your private
+   file), the volumes `uhub_data`, `uhub_logs`, `pantry_data`, `uminion_wordpress_site` (a `docker run --rm -v <volume>:/v:ro … tar`),
+   and `/root/private-includes`. `DATA_DIRECTORY/store-journal/*.jsonl` (in `uhub_data`) is the purchase journal: it must be included.
+3. Use `restic` or `rclone` with encryption; keep 7 daily, 4 weekly, 12 monthly copies.
+4. Once a month, restore one copy into the preview to prove it works. (Quest 20 has more detail.)
+
+**Step 12. Rotate keys** (the first optional quest, 21.024).
+
+**Step 13. App store accounts and builds.**
+1. Google Play Console (one-time fee) and Apple Developer Program (yearly fee), in the Union's name. Both ask for identity and a
+   D-U-N-S number for an organisation.
+2. **Android upload key** (on a computer with Java, or ask for help): `keytool -genkeypair -v -keystore uminion-upload.jks -keyalg RSA
+   -keysize 2048 -validity 10000 -alias uminion`. Keep the file and passwords in your password manager; never commit them.
+3. GitHub → repository Settings → Secrets and variables → Actions: add `UMINION_ANDROID_KEYSTORE_BASE64` (the .jks file as base64:
+   `base64 -w0 uminion-upload.jks`), `UMINION_ANDROID_KEYSTORE_PASSWORD`, `UMINION_ANDROID_KEY_ALIAS` (`uminion`),
+   `UMINION_ANDROID_KEY_PASSWORD`.
+4. GitHub → Actions → "Build Android app" → Run workflow. Download the `uminion-android` artifact: the `.aab` goes to Play Console
+   (internal testing first), the debug `.apk` can be installed on a phone to try.
+5. iPhone: open `apps/uminion-app/ios/App/App.xcworkspace` in Xcode on a Mac (or a cloud Mac service such as Codemagic or a rented
+   Mac), set the team, then Product → Archive → upload to App Store Connect → TestFlight first.
+6. Fill in the store forms with 21.021 (privacy page, delete-account page, data safety, reviewer account, age rating).
+
+**Step 14. Afterwards.** Remove 13.000 warning #3 once step 2 is done and a `docker compose down`/`up` keeps the site working.
+Don't delete the old anonymous WordPress volume for at least a month.
+
+### 21.024 Optional quests after V3.06
+
+**0. ⭐ TOP: rotate keys and passwords (Salem EE).** Do this after the V3.06 deploy. Each item: where it is, and how to change it.
+
+| Key / password | Where it lives | How to rotate |
+|---|---|---|
+| `JWT_SECRET` (uHub logins) | VPS `docker-compose.yml` line 63 (local edit, never in git) | `openssl rand -base64 48`, replace the value, `docker compose up -d uhub-api`. Everyone logs in again. |
+| WordPress DB user/password | VPS `docker-compose.yml` lines 13–14 + MySQL | change in MySQL first (`ALTER USER`), then the compose lines, then `docker compose up -d wordpress` |
+| MySQL root password | `uminionmysql` container / your private file | `ALTER USER 'root'@…` inside MySQL; update your private notes and backup script |
+| WordPress admin passwords | WordPress → Users | each admin changes theirs; turn on two-step login if you add a plugin for it |
+| Chatroom 3 password | uHub Admin Hub → Store | set a new one (the old one is in public git history) |
+| Stripe live keys | WooCommerce → Settings → Payments → Stripe; Stripe dashboard | Stripe → API keys → "Roll key", paste the new secret key into WooCommerce |
+| Stripe webhook signing secret | Stripe → Webhooks; WooCommerce Stripe settings | roll in Stripe, paste in WooCommerce |
+| `WOOCOMMERCE_WEBHOOK_SECRET` (only if you set it) | uhub-api environment | new random value in both WooCommerce → Webhooks and the environment |
+| sqlite-web password | `/root/private-includes/sqlite-web/password` | write a new one (21.023 step 4) and recreate the three containers |
+| `/root/private-includes/includes` DB connection files | VPS private folder | update after the DB password change |
+| Android upload key passwords | your password manager + 4 GitHub secrets | the key itself can't change once published (Google can reset it on request); passwords can |
+| GitHub secrets for the VPS deploy (`deploy.yml`) | GitHub → Settings → Secrets | make a new SSH deploy key, put the public half in the VPS `authorized_keys`, update the secret, remove the old key |
+| VPS root / SSH keys | Hostinger hPanel, `~/.ssh/authorized_keys` | new key pair, remove old keys; prefer key-only login |
+| Hostinger, GitHub, Google Play, Apple, Stripe account passwords | each website | change, and turn on two-step login everywhere |
+
+**Other optional quests (as Salem placed them):**
+1. **Quest 5 and Quest 11:** caching (nginx, LiteSpeed/CDN). Lag is fine for now.
+2. **Quest 47:** bring in the 440 store product photos.
+3. **Quest 65 and Quest 130:** Web Push notifications and offline episode saves (the app projects in 21.017 make both easier).
+4. **Admin roles from the database** instead of by username at sign-up (Quest 26).
+5. **Read the WordPress DB login from settings** instead of the PHP connection file.
+6. **Deeper upload checks** (file types inside videos and audio, virus scanning).
+7. **JWT across subdomains** (Salem CC): if a future `page001.uminion.com` (or any subdomain) must share the login, give the cookie
+   `Domain=.uminion.com` in `session-cookie.ts` (`cookieBase()`), add the subdomain to `UMINION_ALLOWED_ORIGINS` and the socket origins
+   in `index.ts`, and keep `SameSite=Strict` (subdomains of the same site still count as same-site). Only do this for subdomains you
+   fully control, since every one of them would then receive the login cookie.
+8. **Quest 53:** move the live uHub databases into `DATA_DIRECTORY/db/` (Quest 60 was done in 21.025). Salem (L, 2026-12-15) moved it
+   to the optional quests.
+9. ~~**Erase soft-deleted content of deleted accounts** after a waiting period~~ (done in 21.027: 30 days).
+10. **Stripe Connect** for automatic seller payouts instead of recording payouts by hand (Quest 138).
+13. ~~**Remind sellers who haven't shipped**, and tell user 1 about slow shippers (Quest 139).~~ (done in 21.029: 5-day reminder, 7-day notices)
+14. **Products made only in WooCommerce** shown in the uHub (Quest 140).
+15. **Million-Pixel prices per change:** 1, 2, 4 … 512 PixelTickets today; change only if Salem wants (Quest 145).
+16. **A daily money check** that umiMails user id 1 only when a sale stops adding up (Quest 146, from 21.030).
+17. **Compare UnionWallet with Stripe's real balance** each day, read only (Quest 147, from 21.030).
+18. **Error alerts** for new or sudden errors, and source-file lines for uHub page errors (Quest 148, from 21.031).
+
+All of these are in `Quests-To-Tackle-On-Before-3rd-Birthday.md`, Part 7, "V3.06 optional quests" (Quests 53 and 137 to 148; item 0 is
+Quest 137, item 7 Quest 143, item 6 Quest 144, items 11 and 12 Quests 142 and 141), each with what brought it up.
+11. **WooCommerce webhooks** (optional; WordPress already nudges uhub-api and the hourly check catches misses): WooCommerce → Settings
+    → Advanced → Webhooks → "Order updated" to `http://uhub-api:4001/api/store/webhooks`, with a secret also set as
+    `WOOCOMMERCE_WEBHOOK_SECRET` for uhub-api.
+12. **App push notifications** (Firebase for Android, APNs for iPhone).
+
+### 21.025 Quest 60: the two unused repo-folder databases are no longer tracked
+
+(Salem LL: "[53, 60, 21] i have a fresh vps backup go ahead".) `git rm --cached uhub-api/data/database.sqlite pantry-api/data/database.sqlite`.
+The files stay on any computer that already has them, and `.gitignore` already keeps them out. `uhub-api/seed/database.sqlite` stays
+tracked: a brand-new install starts from it. Nothing reads the two files (the APIs use the volumes `uminionclassicv001_uhub_data` and
+`uminionclassicv001_pantry_data`; Salem checked on 2026-12-12). VPS: do 21.023 step 2b before the deploy. Quest 21 is now done too.
+**Undo:** `git add -f` the two files (only if a backup copy is wanted in git; they hold no members).
+
+**Quest 53 (databases in their own folder) was not moved in V3.06:** the `/data` address already serves only the picture folders
+(13.021) and Apache refuses `.sqlite` files (21.015), so no web address reaches them. Moving the live files changes paths in about nine
+places (uhub-api, its scripts, the three sqlite-web services, backups). It is kept as a quest (see the final V3.06 report).
+
+### 21.026 How a seller gets paid: Sales Section, shipping photo, release or deny, UnionWallet
+
+Salem's answers C, D, H and I (2026-12-15), built exactly as asked. **Seller** = the member whose product was bought. **Buyer** = the
+member who paid. **UnionWallet** = the Union's money, which holds every member sale until user id 1 decides.
+
+**The flow, step by step.**
+1. **The buyer pays** in the WooCommerce checkout (Stripe). The money lands in the Union's Stripe account, so UnionWallet holds it.
+   uhub-api sees the paid order (21.008) and writes it to the database.
+2. **User id 1 gets one umiMail per order:** who bought it, and for each member sale "$X goes to <seller> once you approve" (97%), the 3%
+   for UnionWallet, and the Union's own total (stores 01 to 30 and PixelTickets are all UnionWallet's, Salem I).
+3. **The seller gets a umiMail** and finds the sale in **uHub → Home → My Store → Sales Section** (`SalesSection.tsx`): what they made
+   so far, what is waiting, what was released, what was sent, and per sale the item, the amount they get and **where to ship it**. The
+   address is read from that order's WooCommerce checkout each time the seller opens it (shipping address, or billing if there is none),
+   only while the sale still needs shipping. The uHub never stores the address.
+4. **The seller ships, then presses "I shipped it"** for that one sale and **must attach a photo** (21.029: 1 to 5 photos, JPG or PNG, 15 MB each) of the shipped item (carrier and
+   tracking number are optional). User id 1 gets a umiMail with the photo link and the exact amounts. A seller can replace the photo
+   until user 1 decides.
+5. **User id 1 decides** in **Admin Hub → Store → Seller payouts** (`StoreAdminPanel.tsx`), which shows each sale with seller, buyer,
+   amounts and the photo:
+   - **Release $X:** a confirm box shows the exact 97% for this sale and the 3% that stays in UnionWallet. The screen sends that exact
+     amount back; if it isn't this sale's 97%, nothing is released. So a seller can never get more than their share of one sale.
+   - **Deny and refund buyer:** asks for a reason, then WooCommerce refunds the buyer the **whole sale** (item + tax + its shipping
+     share) to how they paid (`refund-line` in `inc/uminion-store-bridge.php`, WooCommerce's own `wc_create_refund` with Stripe). Seller
+     and buyer get a umiMail. If Stripe refuses, the sale stays denied with the error, the money stays held, and user 1 can press
+     **Refund again** (or refund by hand in WooCommerce → Orders). The server never retries a refund by itself (Salem HH).
+6. **Sending the released money:** the released 97% now sits on the seller's account in UnionWallet. The Union sends it to the seller
+   (bank or Stripe transfer, by hand for now) and presses **Payout sent** with the transfer's reference, or **Payout failed** (the seller
+   is told; never retried automatically). Automatic sending is Quest 138 (Stripe Connect).
+
+**Every movement is written to the database.** `WalletLedger` (new table, `scripts/init-v306.cjs`, kept 27 years) has three accounts (21.030 adds `paid_to_seller` and `refunded_to_buyer`, and the guards):
+`union_held` (member sales held), `union` (UnionWallet's own: union stores, PixelTickets, every released 3%) and `seller` (what the Union
+owes each seller). Rows are never edited; each says which sale and why. `server/store/wallet.ts` works out what each sale's balance
+should be from its state and adds one row for the difference, so running it twice adds nothing. The admin page's top box shows
+UnionWallet's own money, what is held, and what is owed to each seller. Every step (shipped, released, denied, each refund try, payout)
+is also in `StoreActionLog` (21.009). `SellerEscrow` gained `denied_at`, `denied_reason`, `refund_state`, `refund_error`, `wc_refund_id`.
+
+Routes: `GET /api/store/my-sales` (now with a money summary), `GET /api/store/my-sales/:id/ship-to`, `POST /api/store/my-sales/:id/shipped`
+(photo required), `POST /api/store/admin/escrow/:id/approve` (needs `seller_cents`), `POST /api/store/admin/escrow/:id/deny`,
+`GET /api/store/admin/wallet`. Release, deny and payout are user id 1 only. "My orders" stays in `MyStorePanel.tsx`; its old "My sales" list moved to the Sales Section.
+
+**Undo:** remove the Sales Section button in `HomeModal.tsx` and the `deny`/`ship-to` routes; the `WalletLedger` table can stay (older code ignores it).
+
+### 21.027 Deleted accounts erased after 30 days; privacy page, under 13, contact
+
+- **30-day erase (Salem J, for Google Play's account-deletion rules).** "Delete My Account" already empties the profile and takes
+  everything off the site, keeping a copy so mistakes and abuse reports can be handled. `uhub-api/server/account-purge.ts` now erases
+  what is left **30 days after the delete**: the saved copies of their posts, the saved profile copy, their umiMail and anything of theirs
+  still waiting in the umiMail queue, and their own uploaded files (memes, UnionRadio and unionTV uploads and covers, user photos, with
+  their WebP copies). It runs 10 minutes after start, then daily, and marks each account in `users.personal_data_purged_at` so it is
+  done once. **Kept on purpose:** the username (reserved, so nobody can pretend to be them), purchase and wallet records (tax law), mail
+  in other members' inboxes, and shared pictures. User id 1 is never purged. Undo: remove `startAccountPurge()` from `server/index.ts`.
+- **Pages.** `app-web/delete-account.html` and `app-web/privacy-policy.html` say all this in plain words. The privacy page now says the
+  site is **not for children under 13** (Salem K) and that the seller sees the checkout address only while a sale needs shipping.
+- **Contact (Salem G):** UmiMail to the Union Secretary first; if someone can't use UmiMail, storytellingsalem@outlook.com. The same
+  address goes in the app store listings (21.021).
+- **App ID (Salem F):** stays `com.uminion.app` (it can't change once the apps are published).
+
+### 21.028 Store sales in the Traffic button: who bought what from whom, and shipping times
+
+Salem asked (2026-12-15) for analytics on which sales happened, who the buyers are for which products from which sellers, whether
+sellers ship and how long they take, shown to the logged-in user id 1 in one of the Traffic button's pages.
+
+- **Where:** uHub → **Traffic** → page 17, **Store sales** (`includes/uhub/src/features/store/SalesTrafficPage.tsx`). User id 1 only,
+  because it names buyers (`GET /api/monitor/sales`, `uhub-api/server/store/sales-stats.ts`; anyone else gets 403).
+- **What it shows:**
+  - **Sales:** orders, items, money, members' sales vs Union sales, and different buyers, for the last day, 7, 30, 90 and 365 days.
+  - **Shipping:** how many sales are shipped or still waiting, average and middle (median) time to ship, the slowest, and the oldest
+    sale still waiting.
+  - **Sellers:** per seller, sales, money, their 97%, shipped, waiting, denied, and their own shipping times.
+  - **Products:** the top 50 by money, with how many items and how many different buyers.
+  - **Every sale:** the latest 150, with buyer, product, seller, state and how long shipping took, plus a search box.
+- **Where the numbers come from:** the store's own records (`StoreOrders`, `StoreOrderLines`, `SellerEscrow`), kept 27 years, so nothing
+  new is stored. Shipping time runs from the paid order to the seller's "I shipped it" with a photo.
+- **Undo:** remove the `Store sales` line from `HEALTH_PAGES` (`HealthPages.tsx`) and `addSalesStatsRoutes` from `server/monitor.ts`.
+
+### 21.029 Sale umiMails, the buyer's receipt, the 7-day rule, and up to 5 shipping photos (The unionHouse)
+
+Salem's round 4 answer B (2026-12-15). **The unionHouse** is the name sellers and buyers see for the admin user id 1, who holds
+UnionWallet and takes the 3%. Every message below is a **priority umiMail**: delivered at once, ahead of everything else, and never
+counted against anyone's weekly immediates (21.006).
+
+- **The seller, when a sale happens** (`server/store/orders.ts`): "You made a sale: ship N × item by <day>". It says what was bought, the
+  seller's 97%, that The unionHouse holds the money in UnionWallet, and to **ship it and let us know within 7 days, or the money may be
+  returned to the buyer**, then the three steps (Sales Section for the address; "I shipped it" with photos; The unionHouse releases).
+- **The buyer, when the payment goes through:** "Receipt: order #N, $X paid", with each item and who sold it, shipping, tax, the total
+  paid (card, through Stripe), the time, the 7-day note for member items, and where to find the order (uHub → Home → My Store → My orders).
+  It is kept in the buyer's saved umiMail.
+- **The buyer, when the payment fails:** says it did not go through and to try again. Also kept.
+- **The seller, when The unionHouse approves:** "Approved: $X is now in your seller account (sale #N)": how much (their 97% of the sale)
+  moved from the Union account (UnionWallet) to their seller account, and that the 3% stays with The unionHouse.
+- **The 7-day rule** (`remindLateShipping`, runs every hour): at 5 days without "I shipped it" the seller gets one reminder; at 7 days the
+  seller gets "Late: … is not marked shipped" and user id 1 gets "Not shipped in 7 days: sale #…" (wait, or deny and refund). **Nothing
+  is refunded by itself**: the decision stays with user id 1 (Salem HH). The Sales Section shows "Ship by <day>", or "Late" in red.
+- **Up to 5 shipping photos per sale, JPG or PNG only.** "I shipped it" needs at least one; the seller can add more (one per upload, so
+  each upload stays small) and remove them until The unionHouse decides (the last one can't be removed once marked shipped). Each photo
+  is **cleaned** before it is kept (re-made by the picture library, so hidden data and anything that isn't a real picture is dropped,
+  `server/safe-picture.ts`). Only the seller and user id 1 can open them (`GET /api/store/proof/:id/:photoId`). The admin's Seller
+  payouts list shows them all. New table `SellerEscrowPhotos` (kept 27 years with the sale), `scripts/init-v306.cjs`.
+- **Photo size: 15 MB per photo** (Salem C, "a reasonable limit where servers accept generally everywhere"). Why not 3 GB: no photo is that
+  big (a phone photo is about 2 to 8 MB, even a high-end camera's JPG is under 15 MB), and the cleaner opens the whole picture in memory,
+  so one 3 GB upload could stop the server for everyone. 15 MB fits under this site's own limits (Apache 64 MB per request, the upload
+  reader 64 MB per file) and under what web hosts and proxies normally allow once uploads are switched on, and it matches the site's
+  other picture uploads. It can be changed without code with `STORE_PROOF_MAX_MB` (1 to 60) in uhub-api's environment; it is not needed.
+- **Routes:** `POST /api/store/my-sales/:id/photos` (field `photo`), `DELETE /api/store/my-sales/:id/photos/:photoId`,
+  `POST /api/store/my-sales/:id/shipped` (photos already added, or attached here; carrier and tracking optional).
+- **Tests:** `v306-store-flow.test.mjs` (sale and receipt umiMails, priority, GIF refused, 6th photo refused, remove, who can see them,
+  approved umiMail with the amount, failed-payment umiMail), `v306-ship-reminders.test.mjs` (new: 5-day reminder and 7-day notices sent
+  once each, nothing refunded), `v306-everything.test.mjs` (a 16 MB photo refused with "15 MB" in the message).
+- **Undo:** remove `remindLateShipping` from the hourly job in `server/store/index.ts`; set `immediate` back to `false` in the notices.
+
+### 21.030 The money trail: every cent followed, and no payout the Union can't cover
+
+Salem's round 4 answer B (2026-12-15): track when a buyer's money moves to UnionWallet and when UnionWallet moves it to the seller, so
+"we don't lose a dime", and never pay a seller or refund a buyer if UnionWallet doesn't have that money, "so we don't cause an
+accidental bankruptcy via code".
+
+- **Five accounts in `WalletLedger` now** (`server/store/wallet.ts`; rows are never edited, every row says which sale and why):
+  - `union_held`: the buyer's money held in UnionWallet. The row now **names the buyer** ("paid by buyer u5 into UnionWallet").
+  - `seller`: released to a seller, not sent yet. `union`: UnionWallet's own money (the 3%, union stores, PixelTickets).
+  - **new `paid_to_seller`**: money sent out of UnionWallet to the seller, with the payout reference.
+  - **new `refunded_to_buyer`**: money given back to the buyer (denied and refunded, or refunded in WooCommerce).
+- **So the trail of each sale reads:** buyer → UnionWallet (held) → seller's account (97%) + UnionWallet (3%) → sent to the seller; or
+  buyer → UnionWallet (held) → back to the buyer. For every sale, all its rows add up to exactly the sale's amount.
+- **Held money is only counted while the store shows it as paid.** If an order was refunded in WooCommerce or Stripe, the held amount
+  follows it down, so the record can never "hold" money that already left.
+- **The no-overspend guards.** Before anything moves, the server checks that UnionWallet really has it:
+  - **Release to the seller** and **refund to the buyer** need: the order still paid in the store's copy of WooCommerce (not refunded),
+    this sale's held amount in the ledger at least the whole sale, and UnionWallet's total held money at least the whole sale.
+  - **Payout sent** needs: the ledger owing this seller this sale's 97%, and the seller's total owed at least that much.
+  - If any check fails, **nothing moves**: the answer says why (409), the try is written to `StoreActionLog` (kind `money-blocked`,
+    state failed, kept 27 years; Admin Hub → Store → Problems tab), and user id 1 gets **one** priority umiMail per problem
+    ("Blocked: release for sale #N (UnionWallet doesn't hold the money)").
+- **Money check on the admin page** (Admin Hub → Store → Seller payouts, top box, and `GET /api/store/admin/wallet` → `money_check`): sent
+  to sellers so far, given back to buyers so far, and a green "all N sales add up, and no account is below zero", or in red the sales that
+  don't add up and any account below zero.
+- **Tests:** `v306-everything.test.mjs` refunds a sale behind the store's back and shortens UnionWallet's record, and checks that release,
+  refund and payout are all blocked, logged and mailed once each; then that the real release, payout and deny write the buyer and seller
+  into the trail, each sale adds up to its amount, nothing is left held and the money check is green.
+- **Undo:** remove the `checkCanRelease` / `checkCanRefund` / `checkCanPayout` lines in `server/store/routes.ts`. The extra ledger rows can
+  stay (older code ignores accounts it doesn't know).
+
+### 21.031 Error tracing: two new Traffic pages, and the big "everything" test
+
+Salem's round 4 answer A (2026-12-15): pages in the Traffic window, for the logged-in user id 1, showing where every error happened, so
+"we can find exactly where certain errors occurred", plus a big new test.
+
+- **Where:** uHub → **Traffic** → page 18 **Error traces** and page 19 **Error trace detail** (`includes/uhub/src/features/hub/ErrorTracesPage.tsx`).
+  User id 1 only (`uhub-api/server/error-trace.ts`: `GET /api/monitor/traces`, `GET /api/monitor/traces/:id`, `POST /api/monitor/traces/seen`;
+  guests get 401, everyone else 403).
+- **What each trace holds:**
+  - **Where in the code:** file and line in our source (for example `server/store/routes.ts:150`) and the function. The server now writes
+    source maps (`tsconfig.server.json`), so lines point at the `.ts` file, not the built one. For errors in the uHub page itself: the
+    built file and line the browser gave.
+  - **Which request:** method and route (`GET /api/store/my-sales`), status, how long it took, and a **request id**. Every answer now
+    carries that id in an `X-Request-Id` header, so a member's error can be matched to its trace (search for it on page 18).
+  - **Who:** the member's user id (or guest), the area of the site, and the browser kind ("Chrome on Android"). Browser errors stay
+    anonymous, as the beacon always was.
+  - **Which fields were sent:** the names only (for example `query: email, note`), never what was typed.
+  - **The stack:** our own lines first, then the library lines, with **secrets and personal data taken out** before anything is written:
+    log-in tokens, passwords, keys, cookies, card and bank numbers, email addresses, phone numbers and internet addresses become `[token]`,
+    `[hidden]`, `[key]`, `[number]`, `[email]`, `[phone]`, `[ip]`.
+- **What gets traced:** API answers of 500 or more, errors thrown inside a request, `console.error` during a request or outside one,
+  crashes (written before Node stops), and the uHub page's own script errors (sent with the beacon, now with their stack). A 404 or a
+  refused log-in is not an error and is not traced. At most 120 traces a minute, kept **90 days** like the other error logs (the
+  "Errors + logs" page lists the new `error_traces` table). The old "Errors + logs" page (page 3) keeps working as before.
+- **Page 18** groups the same error at the same place ("12 times, 3 members, last at …"), lists files with the most errors and every error
+  newest first, with filters (days, kind, search by message, route, file or request id). Press a row to open its trace; "Mark seen"
+  clears the red. **Page 19** opens one trace in full: the one pressed last, or any trace by its number or request id.
+- **The big test `v306-everything.test.mjs`** (2 tests): the cleaner takes out every kind of secret and keeps file:line and dates; the
+  site's main doors answer without a 500 and carry a request id; the pages are user id 1 only; a full sale with its umiMails; the photo
+  limits; the money guards (21.030); then a real server error (a table taken away under the running server) lands on page 18 with the
+  route, status 500, user id 4, `server/store/routes.ts` and its line, found by its request id, with the field names but no email or phone;
+  a browser error with an email and a log-in token in it is traced without either; a 404 is not traced; only user id 1 can mark seen.
+- **Undo:** remove the `Error traces` lines from `HEALTH_PAGES` (`HealthPages.tsx`) and `PAGE_TITLES` (`TrafficModal.tsx`), and the
+  `recordTrace` / `addErrorTraceRoutes` lines from `server/monitor.ts`. The `error_traces` table in `logs.sqlite` can stay.
+
+### 21.000 The plan, written before V3.06 (kept for history)
+
+
+*Written 2026-12-14, after 13.057 (Salem L), before V3.06 was built; each step starts on Salem's go-ahead, one at a time, tested in the preview first,
 with lag measured (goal 0.33–0.50 s per click). The quests are in Quests Part 2; this section puts them in order.*
 
 **Where things stand (checked 2026-12-14).**

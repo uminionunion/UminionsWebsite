@@ -1,0 +1,19 @@
+{
+  "name": "uminion-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "README 21.017: the Uminion app for Android and iPhone. It opens www.uminion.com inside a native app shell (Capacitor).",
+  "scripts": {
+    "sync": "cap sync",
+    "android": "cap open android",
+    "ios": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  }
+}

@@ -20,3 +20,4 @@ export function clientAddress(req) {
 }
 /** 13.059: a one-way fingerprint of an address, so limits and anonymous posters never store the address itself. */
 export const hashAddress = (address) => (address ? createHash('sha256').update(`uminion:${address}`).digest('hex').slice(0, 32) : null);
+//# sourceMappingURL=client-address.js.map

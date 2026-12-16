@@ -17,6 +17,7 @@ import { requireAuth } from './auth-middleware.js';
 import { softDelete, type DeletedKind } from './soft-delete.js';
 import { deleteEpisodeById } from './unionradio-stats.js';
 import { forgetSiteBans } from './site-bans.js';
+import { bumpTokenVersion, clearLoginCookie } from './session-cookie.js';
 
 const router = Router();
 const LIMIT = 300;
@@ -186,7 +187,8 @@ router.post('/api/account/delete', requireAuth, async (req: Request, res: Respon
       account_deleted_at: new Date().toISOString(),
     } as any).where('id', '=', userId).execute();
     forgetSiteBans(userId);
-    res.clearCookie('token');
+    await bumpTokenVersion(userId).catch(() => undefined); // 21.002: every device is logged out
+    clearLoginCookie(res);
     console.log(`[ACCOUNT] user ${userId} deleted their account (${removed} item(s) moved to DeletedContent)`);
     res.json({ success: true, removed });
   } catch (error) {

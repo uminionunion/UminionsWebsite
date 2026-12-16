@@ -60,3 +60,4 @@ evidence, upvotes, downvotes) {
         console.error('[COMMUNITY] automatic report failed:', error);
     }
 }
+//# sourceMappingURL=community.js.map

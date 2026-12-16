@@ -142,7 +142,9 @@ const [chatNotice, setChatNotice] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
- const correctPassword = 'uminion';
+ // 21.005 (V3.06): the Chatroom 3 password is checked on the server now (uhub-api chatroom-lock.ts); it is no longer in this file.
+ // ~~const correctPassword = 'uminion';~~ (removed)
+ const chatroom3PasswordRef = useRef<string | null>(null); // kept in memory only, so a reconnect can unlock again
  // 13.055: in chat #10 the 4th tab is "+ User Created Chatrooms": the list of member-made rooms, or the one you went into.
  const isUserRoomsTab = modalNumber === 10 && activeTab === 3;
  const [userRooms, setUserRooms] = useState<UserRoom[] | null>(null);
@@ -219,6 +221,13 @@ const [chatNotice, setChatNotice] = useState('');
     // Joins the room on screen; also runs again after a reconnect.
     socket.on('connect', () => {
       console.log('[CHAT] Connected to socket server');
+      // 21.005: after a reconnect the server has forgotten the Chatroom 3 unlock: send the remembered password first.
+      if (chatroom3PasswordRef.current) {
+        socket.emit('unlockChatroom3', { password: chatroom3PasswordRef.current }, () => {
+          if (roomRef.current) socket.emit('joinRoom', roomRef.current);
+        });
+        return;
+      }
       if (roomRef.current) socket.emit('joinRoom', roomRef.current);
     });
 
@@ -326,7 +335,9 @@ socket.on('chatroomUnreadNotification', (notification: { room: string; hasUnread
     }
     setIsLoadingUsers(true);
     const socket = socketRef.current;
-    if (socket?.connected) socket.emit('joinRoom', roomName);
+    // 21.005: Chatroom 3 is joined only after the server accepted its password (handlePasswordSubmit).
+    const lockedRoom = /-chatroom-3$/.test(roomName) && !chatroom3PasswordRef.current;
+    if (socket?.connected && !lockedRoom) socket.emit('joinRoom', roomName);
     return () => {
       if (socketRef.current?.connected) socketRef.current.emit('leaveRoom', roomName);
     };
@@ -356,12 +367,19 @@ socket.on('chatroomUnreadNotification', (notification: { room: string; hasUnread
  };
 
  const handlePasswordSubmit = () => {
-   if (password === correctPassword) {
-     setIsUnlocked(true);
-   } else {
-     alert('Incorrect password');
-   }
+   const socket = socketRef.current;
+   const tried = password;
    setPassword('');
+   if (!socket?.connected) { alert('Not connected yet. Try again in a moment.'); return; }
+   socket.emit('unlockChatroom3', { password: tried }, (answer: { ok: boolean; error?: string }) => {
+     if (answer?.ok) {
+       chatroom3PasswordRef.current = tried;
+       setIsUnlocked(true);
+       if (roomRef.current) socket.emit('joinRoom', roomRef.current);
+     } else {
+       alert(answer?.error || 'Incorrect password');
+     }
+   });
  };
 
  const handleSendMessage = () => {

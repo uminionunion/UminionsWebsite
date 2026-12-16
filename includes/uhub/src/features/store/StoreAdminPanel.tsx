@@ -1,0 +1,261 @@
+// README 21.011 (V3.06, Salem L + HH): the Admin Hub's Store page.
+//   SKU report: uHub products with no WooCommerce match, WooCommerce products no uHub product uses, duplicate SKUs.
+//   Seller payouts (README 21.026, Salem C/H/I): UnionWallet totals, then every member sale with its buyer and
+//     shipping photo. User id 1 either releases exactly that sale's 97% to the seller account (after seeing the
+//     amount; the 3% stays in UnionWallet), or denies the sale and the buyer is refunded in full through WooCommerce.
+//     Released money is then sent to the seller by hand and recorded with "Payout sent" (never retried by the site).
+//   Problems: store steps that failed (they are tried again every hour; payments are never retried).
+//   Million-Pixel switch and Chatroom 3 password (user id 1).
+import React, { useCallback, useEffect, useState } from 'react';
+import { X, RefreshCw } from 'lucide-react';
+import { Button } from '../../components/ui/button';
+import { useAuth } from '../../hooks/useAuth';
+
+const api = async (path: string, init: RequestInit = {}) => {
+  const response = await fetch(path, {
+    credentials: 'include', cache: 'no-store', ...init,
+    headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...(init.headers || {}) },
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body?.error || body?.message || `Error ${response.status}`);
+  return body;
+};
+const money = (cents: number) => `$${(Number(cents || 0) / 100).toFixed(2)}`;
+
+type Tab = 'skus' | 'payouts' | 'problems' | 'switches';
+
+export default function StoreAdminPanel({ onClose }: { onClose: () => void }) {
+  const { user } = useAuth();
+  const isOne = user?.id === 1;
+  const [tab, setTab] = useState<Tab>('payouts');
+  const [data, setData] = useState<any>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setBusy(true); setNote('');
+    try {
+      if (tab === 'skus') setData(await api('/api/store/admin/sku-report'));
+      if (tab === 'payouts') {
+        const [escrow, wallet] = await Promise.all([api('/api/store/admin/escrow'), api('/api/store/admin/wallet').catch(() => null)]);
+        setData({ ...escrow, wallet });
+      }
+      if (tab === 'problems') setData(await api('/api/store/admin/actions?problems=1'));
+      if (tab === 'switches') setData({ pixel: isOne ? await api('/api/million-pixel/admin/open') : null });
+    } catch (error) { setNote((error as Error).message); setData(null); }
+    finally { setBusy(false); }
+  }, [tab, isOne]);
+  useEffect(() => { void load(); }, [load]);
+
+  const act = async (label: string, run: () => Promise<any>) => {
+    setBusy(true); setNote('');
+    try { await run(); setNote(`${label}: done.`); await load(); }
+    catch (error) { setNote(`${label}: ${(error as Error).message}`); setBusy(false); }
+  };
+
+  const syncNow = () => act('Sync with WooCommerce', async () => {
+    const answer = await api('/api/store/admin/sync-now', { method: 'POST' });
+    setNote(`Synced ${answer.catalog?.products ?? 0} WooCommerce products; ${answer.catalog?.linked ?? 0} uHub products linked.`);
+  });
+
+  return (
+    <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-black/75 p-2">
+      <div role="dialog" aria-modal="true" aria-label="Store" className="flex max-h-[92vh] w-[96vw] max-w-3xl flex-col rounded-md border bg-black p-3 text-white">
+        <div className="mb-2 flex items-center justify-between">
+          <h3 className="font-bold">Store</h3>
+          <div className="flex gap-1">
+            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={syncNow}><RefreshCw className="mr-1 h-3 w-3" />Sync now</Button>
+            <Button type="button" size="icon" variant="outline" aria-label="Close Store" onClick={onClose}><X className="h-4 w-4" /></Button>
+          </div>
+        </div>
+        <div className="mb-2 flex flex-wrap gap-1" role="tablist">
+          {([['payouts', 'Seller payouts'], ['skus', 'SKU report'], ['problems', 'Problems'], ['switches', 'Switches']] as const).map(([key, label]) => (
+            <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+              className={`rounded px-3 py-1 text-xs font-semibold ${tab === key ? 'bg-orange-600 text-black' : 'border border-gray-700'}`}>{label}</button>
+          ))}
+        </div>
+        {note && <p role="status" className="mb-2 rounded border border-gray-700 p-2 text-xs">{note}</p>}
+        <div className="min-h-0 flex-1 overflow-y-auto text-xs">
+          {busy && !data && <p className="text-gray-400">Loading…</p>}
+          {tab === 'skus' && data && <SkuReport report={data} />}
+          {tab === 'payouts' && data && <Payouts rows={data.escrow || []} wallet={data.wallet} isOne={isOne} act={act} />}
+          {tab === 'problems' && data && (
+            (data.actions || []).length === 0 ? <p className="text-gray-400">No failed store steps.</p> : (
+              <table className="w-full"><tbody>
+                {data.actions.map((a: any) => (
+                  <tr key={a.id} className="border-b border-gray-800 align-top">
+                    <td className="py-1 pr-2 text-gray-400">{String(a.updated_at || a.created_at).slice(0, 16).replace('T', ' ')}</td>
+                    <td className="pr-2">{a.kind} {a.ref}</td><td className="text-red-400">{a.error}</td>
+                  </tr>))}
+              </tbody></table>))}
+          {tab === 'switches' && <Switches isOne={isOne} pixel={data?.pixel} act={act} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SkuReport({ report }: { report: any }) {
+  const section = (title: string, rows: any[], render: (row: any) => React.ReactNode) => (
+    <div className="mb-3">
+      <h4 className="mb-1 font-semibold">{title} ({rows.length})</h4>
+      {rows.length === 0 ? <p className="text-gray-500">None.</p> : <ul className="list-disc pl-4">{rows.map((row, i) => <li key={i}>{render(row)}</li>)}</ul>}
+    </div>
+  );
+  return (
+    <div>
+      <p className="mb-2 text-gray-400">
+        Last WooCommerce sync: {report.lastSync ? `${String(report.lastSync.at).slice(0, 16).replace('T', ' ')} (${report.lastSync.state}${report.lastSync.error ? `: ${report.lastSync.error}` : ''})` : 'never'}.
+        {' '}{report.wooProducts} WooCommerce products, {report.uhubProducts} uHub products, {report.linked} linked.
+      </p>
+      {section('uHub products with no WooCommerce match', report.unmatchedUhub || [], r => (
+        <>#{r.id} {r.name} — SKU {r.sku || '(none)'} {r.error ? <span className="text-red-400">({r.error})</span> : null}
+          {r.guesses?.length ? <span className="text-gray-400"> · maybe: {r.guesses.map((g: any) => `${g.name} [${g.sku || 'no SKU'}]`).join(', ')}</span> : null}</>
+      ))}
+      {section('WooCommerce products no uHub product uses', report.unmatchedWoo || [], r => <>{r.name} — SKU {r.sku || '(none)'} ({r.status})</>)}
+      {section('SKUs used twice', report.duplicates || [], r => <>{r.sku}: used by {r.count} uHub products</>)}
+    </div>
+  );
+}
+
+const ESCROW_STATES: Record<string, string> = {
+  awaiting_shipment: 'Paid, waiting for the seller to ship (7 days)',
+  shipped_proof_submitted: 'Seller says shipped: check the photos',
+  admin_approved: 'Released to seller (money still to send)',
+  payout_sent: 'Money sent to seller',
+  payout_failed: 'Sending the money failed',
+  denied: 'Denied, buyer refunded',
+  refunded: 'Buyer refunded',
+};
+
+function WalletTotals({ wallet }: { wallet: any }) {
+  if (!wallet) return null;
+  return (
+    <div className="mb-3 rounded border border-gray-700 p-2">
+      <div className="font-semibold">UnionWallet</div>
+      <div>Union's own money (3% shares and union store sales): {money(wallet.union_cents)}</div>
+      <div>Held for sales not released yet: {money(wallet.held_cents)}</div>
+      <div>Released to sellers, still to send: {money(wallet.owed_to_sellers_cents)}</div>
+      {(wallet.owed_by_seller || []).length > 0 && (
+        <ul className="ml-4 list-disc text-gray-300">
+          {wallet.owed_by_seller.map((s: any) => <li key={s.user_id}>{s.username || `user ${s.user_id}`}: {money(s.cents)}</li>)}
+        </ul>
+      )}
+      {/* 21.030 (Salem B): money that left UnionWallet, and the check that every sale adds up to the cent */}
+      <div>Sent to sellers so far: {money(wallet.paid_to_sellers_cents || 0)}</div>
+      <div>Given back to buyers so far: {money(wallet.refunded_to_buyers_cents || 0)}</div>
+      {wallet.money_check && (wallet.money_check.ok ? (
+        <div className="text-green-400">Money check: all {wallet.money_check.sales_checked} sales add up, and no account is below zero.</div>
+      ) : (
+        <div className="text-red-400">
+          Money check: {(wallet.money_check.sales_off || []).length} sale(s) don't add up
+          {(wallet.money_check.sales_off || []).length > 0 && ` (${wallet.money_check.sales_off.map((o: any) => `#${o.escrow_id}`).join(', ')})`}
+          {(wallet.money_check.negative_balances || []).length > 0 && `; below zero: ${wallet.money_check.negative_balances.map((n: any) => `${n.account}${n.user_id ? ` user ${n.user_id}` : ''} ${money(n.cents)}`).join(', ')}`}
+          . Releases, refunds and payouts that UnionWallet can't cover are stopped; see the Problems tab.
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Payouts({ rows, wallet, isOne, act }: { rows: any[]; wallet: any; isOne: boolean; act: (label: string, run: () => Promise<any>) => void }) {
+  const release = (r: any) => {
+    const who = r.seller || `user ${r.seller_user_id}`;
+    const ok = window.confirm(`Release sale #${r.id} (${r.name} ×${r.quantity}, sale ${money(r.gross_cents)})?\n\n${money(r.seller_cents)} (97%) goes to ${who}'s seller account.\n${money(r.union_cents)} (3%) stays in UnionWallet.\n\nOnly this sale's money is released.`);
+    if (ok) act(`Release sale #${r.id}`, () => api(`/api/store/admin/escrow/${r.id}/approve`, { method: 'POST', body: JSON.stringify({ seller_cents: r.seller_cents }) }));
+  };
+  const deny = (r: any, again = false) => {
+    const reason = again ? (r.denied_reason || 'Refund again') : window.prompt(`Deny sale #${r.id} and refund the buyer ${money(r.gross_cents)} in full? Write the reason (the seller and buyer are told):`);
+    if (reason === null || reason === undefined) return;
+    if (!again && !reason.trim()) return;
+    act(again ? `Refund again #${r.id}` : `Deny sale #${r.id}`, () => api(`/api/store/admin/escrow/${r.id}/deny`, { method: 'POST', body: JSON.stringify({ reason }) }));
+  };
+  return (
+    <div>
+      <WalletTotals wallet={wallet} />
+      {!rows.length ? <p className="text-gray-400">No member sales yet.</p> : (
+        <ul className="space-y-2">
+          {rows.map(r => (
+            <li key={r.id} className="rounded border border-gray-800 p-2">
+              <div className="font-semibold">Sale #{r.id} · {r.name} ×{r.quantity} <span className="font-normal text-gray-500">order {r.wc_order_id}</span></div>
+              <div>Seller: {r.seller || `user ${r.seller_user_id}`} · Buyer: {r.buyer || 'unknown'}</div>
+              <div>Sale {money(r.gross_cents)} → seller {money(r.seller_cents)} (97%), UnionWallet {money(r.union_cents)} (3%)</div>
+              <div className={['payout_failed', 'denied'].includes(r.state) ? 'text-red-400' : 'text-gray-300'}>{ESCROW_STATES[r.state] || String(r.state).replace(/_/g, ' ')}</div>
+              {r.tracking && <div className="text-gray-400">{r.carrier} {r.tracking}</div>}
+              {(r.photos || []).length > 0 ? (
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {r.photos.map((photoId: number, i: number) => (
+                    <a key={photoId} href={`/api/store/proof/${r.id}/${photoId}`} target="_blank" rel="noopener">
+                      <img src={`/api/store/proof/${r.id}/${photoId}`} alt={`Shipping photo ${i + 1} for sale ${r.id}`} className="max-h-40 rounded border border-gray-700" loading="lazy" />
+                    </a>
+                  ))}
+                </div>
+              ) : r.has_proof && (
+                <a href={`/api/store/proof/${r.id}`} target="_blank" rel="noopener" className="mt-1 inline-block">
+                  <img src={`/api/store/proof/${r.id}`} alt={`Shipping photo for sale ${r.id}`} className="max-h-40 rounded border border-gray-700" loading="lazy" />
+                </a>
+              )}
+              {r.denied_reason && <div className="text-gray-400">Denied: {r.denied_reason}</div>}
+              {r.refund_state === 'failed' && <div className="text-red-400">The refund did not go through{r.refund_error ? `: ${r.refund_error}` : ''}.</div>}
+              {r.payout_reference && <div className="text-gray-400">ref {r.payout_reference}</div>}
+              {r.payout_error && <div className="text-red-400">{r.payout_error}</div>}
+              {isOne && (
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {r.state === 'shipped_proof_submitted' && <Button size="sm" onClick={() => release(r)}>Release {money(r.seller_cents)}</Button>}
+                  {['awaiting_shipment', 'shipped_proof_submitted'].includes(r.state) && <Button size="sm" variant="outline" onClick={() => deny(r)}>Deny and refund buyer</Button>}
+                  {r.state === 'denied' && r.refund_state === 'failed' && <Button size="sm" variant="outline" onClick={() => deny(r, true)}>Refund again</Button>}
+                  {['admin_approved', 'payout_failed'].includes(r.state) && (<>
+                    <Button size="sm" onClick={() => {
+                      const reference = window.prompt(`You sent ${money(r.seller_cents)} to ${r.seller || 'the seller'}. Its reference (bank or Stripe transfer id):`);
+                      if (reference) act(`Payout #${r.id}`, () => api(`/api/store/admin/escrow/${r.id}/payout`, { method: 'POST', body: JSON.stringify({ outcome: 'sent', reference }) }));
+                    }}>Payout sent</Button>
+                    <Button size="sm" variant="outline" onClick={() => {
+                      const reason = window.prompt('Why did the payout fail? (the seller is told)');
+                      if (reason !== null) act(`Payout #${r.id}`, () => api(`/api/store/admin/escrow/${r.id}/payout`, { method: 'POST', body: JSON.stringify({ outcome: 'failed', reason }) }));
+                    }}>Payout failed</Button>
+                  </>)}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Switches({ isOne, pixel, act }: { isOne: boolean; pixel: any; act: (label: string, run: () => Promise<any>) => void }) {
+  const [password, setPassword] = useState('');
+  const [order, setOrder] = useState({ wc_order_id: '', wc_item_id: '', user_id: '' });
+  if (!isOne) return <p className="text-gray-400">These switches are for user id 1.</p>;
+  return (
+    <div className="space-y-4">
+      <div>
+        <h4 className="font-semibold">Million-Pixel board</h4>
+        <p className="mb-1 text-gray-400">Closed: only you can change pixels. Open it once PixelTickets are on sale in the store.</p>
+        <Button size="sm" onClick={() => act('Million-Pixel', () => api('/api/million-pixel/admin/open', { method: 'PUT', body: JSON.stringify({ open: !pixel?.open }) }))}>
+          {pixel?.open ? 'Close the board' : 'Open the board to everyone'}
+        </Button> <span className="ml-2">Now: {pixel?.open ? 'open' : 'closed'}</span>
+      </div>
+      <div>
+        <h4 className="font-semibold">Chatroom 3 password</h4>
+        <input type="password" className="mr-1 rounded bg-gray-900 p-1" value={password} onChange={e => setPassword(e.target.value)} placeholder="8 to 200 characters" autoComplete="new-password" />
+        <Button size="sm" disabled={password.length < 8} onClick={() => act('Chatroom 3 password', async () => {
+          await api('/api/admin/chatroom3-password', { method: 'PUT', body: JSON.stringify({ password }) }); setPassword('');
+        })}>Save</Button>
+      </div>
+      <div>
+        <h4 className="font-semibold">Give PixelTickets for an order bought while logged out</h4>
+        <div className="flex flex-wrap gap-1">
+          {(['wc_order_id', 'wc_item_id', 'user_id'] as const).map(k => (
+            <input key={k} className="w-28 rounded bg-gray-900 p-1" placeholder={k === 'wc_order_id' ? 'Order #' : k === 'wc_item_id' ? 'Order line #' : 'uHub user id'}
+              value={order[k]} onChange={e => setOrder(o => ({ ...o, [k]: e.target.value.replace(/\D/g, '') }))} />
+          ))}
+          <Button size="sm" disabled={!order.wc_order_id || !order.wc_item_id || !order.user_id} onClick={() => act('PixelTickets', () => api('/api/store/admin/credit-pixeltickets', {
+            method: 'POST', body: JSON.stringify({ wc_order_id: Number(order.wc_order_id), wc_item_id: Number(order.wc_item_id), user_id: Number(order.user_id) }),
+          }))}>Give</Button>
+        </div>
+      </div>
+    </div>
+  );
+}

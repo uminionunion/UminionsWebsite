@@ -44,7 +44,7 @@ test('body limit 1 MB, security headers, report-only CSP, Socket.IO origin check
   const src = api('index.ts');
   assert.match(src, /express\.json\(\{ limit: '1mb' \}\)|limit: '1mb'/);
   assert.match(src, /X-Content-Type-Options/);
-  assert.match(src, /Content-Security-Policy-Report-Only/);
+  assert.match(src, /'Content-Security-Policy',/); // 21.002 (V3.06): enforced on the API's own answers (was report-only)
   assert.match(src, /allowRequest/);
   assert.match(src, /UMINION_ENVIRONMENT/);
   assert.match(api('social-posts.ts'), /secure: process\.env\.NODE_ENV === 'production'/);

@@ -14,7 +14,9 @@ const HealthPage = React.lazy(() => import('./HealthPages'));
 const PAGE_TITLES = ['Traffic', 'Endpoints + uptime', 'Errors + logs', 'Speed', 'Clicks + time on page', 'Databases', 'Servers', 'Connections', 'Growth + capacity', 'Members + sign-ups', 'Store + email',
   'UmiMatch', 'MemeBox', 'Databases + ports', // 13.046: + pages 12–14
   'UnionRadio', // 13.054: + page 15
-  'unionTV + diagnostics']; // 13.059: + page 16
+  'unionTV + diagnostics', // 13.059: + page 16
+  'Store sales', // 21.028: + page 17 (user id 1 only)
+  'Error traces', 'Error trace detail']; // 21.031: + pages 18–19 (user id 1 only)
 
 type Period = { label: string; days: number; hits: number; mobile: number; logged: number; visitors: number };
 type Day = { day: string; hits: number; visitors: number };

@@ -1,6 +1,20 @@
 import { Router, Request, Response } from 'express';
 import { db } from './db.js';
 import { requireAuth } from './auth-middleware.js';
+import { makeRateLimiter } from './request-guards.js';
+
+// README 21.010 (V3.06, Salem P + XX): PixelTickets are bought in the WooCommerce store (products with SKU PIXELTICKETS-<N> or the
+// meta _uhub_pixeltickets) and land in the buyer's inventory (store/orders.ts). New accounts start with 0 (was 1000). The first 300
+// accounts got 1 each, once (scripts/init-v306.cjs). Every change of a ticket balance is written to PixelTicketLedger.
+// The board stays closed to everyone but user id 1 until user 1 opens it (Admin Hub → Store → Million-Pixel), which is Quest 17's
+// last step. The literal `userId !== 1` check stays (CLAUDE.md rule); the switch only adds a way to open it, default closed.
+const OPEN_KEY = 'million_pixel_open';
+async function boardOpen() {
+  const row = await db.selectFrom('SecretSettings').select('value').where('key', '=', OPEN_KEY).executeTakeFirst();
+  return row?.value === 'yes';
+}
+const changeBurst = makeRateLimiter(10, 10_000);   // 10 changes in 10 seconds
+const changePerHour = makeRateLimiter(600, 3600_000);
 
 const router = Router();
 const costs = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512];
@@ -9,14 +23,18 @@ const isHexColor = (color: string) => /^#[0-9a-fA-F]{6}$/.test(color);
 async function ensureInventory(userId: number) {
   let inventory = await db.selectFrom('MillionPixelUserTickets').selectAll().where('user_id', '=', userId).executeTakeFirst();
   if (!inventory) {
-    inventory = await db.insertInto('MillionPixelUserTickets').values({ user_id: userId, total_pixeltickets: 1000 }).returningAll().executeTakeFirstOrThrow();
+    inventory = await db.insertInto('MillionPixelUserTickets').values({ user_id: userId, total_pixeltickets: 0 }).returningAll().executeTakeFirstOrThrow();
   }
   return inventory;
 }
 
 router.get('/api/million-pixel/inventory', requireAuth, async (req: Request, res: Response) => {
   try {
-    res.json({ inventory: await ensureInventory(req.user!.userId) });
+    const inventory = await ensureInventory(req.user!.userId);
+    // 21.010: the PixelTickets packs for sale (from the WooCommerce catalog copy), so the uHub can offer "Buy PixelTickets".
+    const packs = await db.selectFrom('WooProducts').select(['wc_id', 'parent_id', 'name', 'price', 'pixeltickets', 'permalink', 'sku'])
+      .where('pixeltickets', '>', 0).where('purchasable', '=', 1).where('missing_since', 'is', null).orderBy('pixeltickets').execute();
+    res.json({ inventory, packs, open: req.user!.userId === 1 || await boardOpen() });
   } catch (error) {
     console.error('[MILLION_PIXEL] Failed to load inventory:', error);
     res.status(500).json({ error: 'Failed to load inventory' });
@@ -55,7 +73,8 @@ router.post('/api/million-pixel/pixels/:x/:y/change', requireAuth, async (req: R
   try {
     const userId = req.user!.userId;
     // Million-Pixel is disabled for everyone except user ID 1 until Stripe/WooCommerce is finished.
-    if (userId !== 1) return res.status(403).json({ error: 'Million-Pixel is not yet available.' });
+    if (userId !== 1 && !(await boardOpen())) return res.status(403).json({ error: 'Million-Pixel is not yet available.' });
+    if (!changeBurst(String(userId)) || !changePerHour(String(userId))) return res.status(429).json({ error: 'Slow down a little, then try again.' });
     const x = Number(req.params.x);
     const y = Number(req.params.y);
     const color = String(req.body.color || '');
@@ -64,7 +83,7 @@ router.post('/api/million-pixel/pixels/:x/:y/change', requireAuth, async (req: R
 
     const result = await db.transaction().execute(async (trx) => {
       let inventory = await trx.selectFrom('MillionPixelUserTickets').selectAll().where('user_id', '=', userId).executeTakeFirst();
-      if (!inventory) inventory = await trx.insertInto('MillionPixelUserTickets').values({ user_id: userId, total_pixeltickets: 1000 }).returningAll().executeTakeFirstOrThrow();
+      if (!inventory) inventory = await trx.insertInto('MillionPixelUserTickets').values({ user_id: userId, total_pixeltickets: 0 }).returningAll().executeTakeFirstOrThrow();
       const existing = await trx.selectFrom('MillionPixels').selectAll().where('x', '=', x).where('y', '=', y).executeTakeFirst();
       const changeCount = existing?.change_count || 0;
       if (changeCount >= 10) throw new Error('This pixel has reached maximum changes.');
@@ -77,6 +96,7 @@ router.post('/api/million-pixel/pixels/:x/:y/change', requireAuth, async (req: R
         : await trx.insertInto('MillionPixels').values({ x, y, color, change_count: nextCount, next_cost_tickets: nextCost, last_changed_by: userId, last_changed_at: new Date().toISOString() }).returningAll().executeTakeFirstOrThrow();
       await trx.insertInto('MillionPixelHistory').values({ pixel_x: x, pixel_y: y, change_number: nextCount, color, changed_by_user_id: userId }).execute();
       await trx.updateTable('MillionPixelUserTickets').set({ total_pixeltickets: inventory.total_pixeltickets - cost }).where('user_id', '=', userId).execute();
+      await trx.insertInto('PixelTicketLedger').values({ user_id: userId, delta: -cost, reason: `pixel ${x},${y} change ${nextCount}`, ref: `spend:${x}:${y}:${nextCount}` }).execute();
       return { pixel, costUsed: cost, newUserTotalTickets: inventory.total_pixeltickets - cost };
     });
     res.json(result);
@@ -85,6 +105,21 @@ router.post('/api/million-pixel/pixels/:x/:y/change', requireAuth, async (req: R
     console.error('[MILLION_PIXEL] Failed to change pixel:', error);
     res.status(message.includes('Insufficient') ? 402 : 400).json({ error: message });
   }
+});
+
+// 21.010: user id 1 opens or closes the board for everyone (default closed).
+router.get('/api/million-pixel/admin/open', requireAuth, async (req: Request, res: Response) => {
+  if (req.user!.userId !== 1) return res.status(403).json({ error: 'Only user id 1' });
+  res.json({ open: await boardOpen() });
+});
+router.put('/api/million-pixel/admin/open', requireAuth, async (req: Request, res: Response) => {
+  if (req.user!.userId !== 1) return res.status(403).json({ error: 'Only user id 1' });
+  const value = req.body?.open === true ? 'yes' : 'no';
+  const now = new Date().toISOString();
+  await db.insertInto('SecretSettings').values({ key: OPEN_KEY, value, updated_at: now })
+    .onConflict(oc => oc.column('key').doUpdateSet({ value, updated_at: now })).execute();
+  console.log(`[MILLION_PIXEL] board ${value === 'yes' ? 'opened' : 'closed'} by user 1`);
+  res.json({ open: value === 'yes' });
 });
 
 export default router;

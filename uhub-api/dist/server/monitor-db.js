@@ -296,3 +296,4 @@ export function monitorQueryLog(database, previous) {
         }
     };
 }
+//# sourceMappingURL=monitor-db.js.map

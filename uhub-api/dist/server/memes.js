@@ -902,3 +902,4 @@ router.post('/api/memes/comments/:id/downvote', requireAuth, async (req, res) =>
     }
 });
 export default router;
+//# sourceMappingURL=memes.js.map

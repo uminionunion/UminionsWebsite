@@ -1,11 +1,12 @@
 import { PERMABAN_TEXT } from './site-bans.js';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import { db } from './db.js';
 import { sql } from 'kysely';
 const router = Router();
-import { JWT_SECRET } from './auth-middleware.js'; // Quest 24: one place reads the secret
+import { readTokenUser } from './auth-middleware.js'; // Quest 24: one place reads the secret
+import { issueLoginCookie, clearLoginCookie, tokenVersionOk } from './session-cookie.js'; // 21.002
+import { cleanEmail, cleanPhone } from './account-settings.js'; // 21.004
 import { clientAddress, hashAddress } from './client-address.js';
 // ---------------------------------------------------------------------------------------------------------------------------
 // 13.059 (Salem FF, Quest 29): "locked out after 5 attempts for 3 hours" and "the same IP can only create a new account
@@ -90,6 +91,17 @@ router.post('/signup', async (req, res) => {
         res.status(400).json({ error: 'Username and password required' });
         return;
     }
+    // 21.004 (Salem N): the email and phone number the sign-up form asks for are saved now (both optional; checked if given).
+    const signupEmail = cleanEmail(req.body?.email);
+    const signupPhone = cleanPhone(req.body?.phoneNumber ?? req.body?.phone);
+    if (signupEmail === undefined) {
+        res.status(400).json({ error: 'That email address does not look right.' });
+        return;
+    }
+    if (signupPhone === undefined) {
+        res.status(400).json({ error: 'That phone number does not look right (7 to 20 digits).' });
+        return;
+    }
     try {
         const prefixedUsername = 'u' + username;
         if (String(username).length > 60) {
@@ -136,6 +148,8 @@ router.post('/signup', async (req, res) => {
             .values({
             username: prefixedUsername,
             password: hashedPassword,
+            email: signupEmail, // 21.004
+            phone_number: signupPhone, // 21.004
             is_high_high_high_admin: isHighHighHighAdmin,
             is_high_admin: 0, // Only assign via database/admin panel
             is_high_high_admin: isHighHighAdmin,
@@ -180,14 +194,7 @@ router.post('/signup', async (req, res) => {
         console.log(`[SIGNUP] ✅ User \"${prefixedUsername}\" created with ID ${newUser.id} and ${friendshipsCreated}/3 default friendships`);
         // Log the new user in immediately (same as /login) so the session cookie actually exists,
         // instead of leaving the frontend showing a "logged in" UI with no real auth token behind it.
-        const token = jwt.sign({ userId: newUser.id, username: prefixedUsername }, JWT_SECRET, {
-            expiresIn: '7d',
-        });
-        res.cookie('token', token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict',
-        });
+        await issueLoginCookie(res, { id: newUser.id, username: prefixedUsername }); // 21.002: 7-day cookie with token_version
         res.status(201).json({
             id: newUser.id,
             username: prefixedUsername,
@@ -282,15 +289,7 @@ router.post('/login', async (req, res) => {
         }
         console.log(`[LOGIN] SUCCESS: User "${user.username}" logged in`);
         console.log(`[LOGIN] Admin roles - HighHighHigh: ${user.is_high_high_high_admin}, HighHigh: ${user.is_high_high_admin}`);
-        // Create JWT token
-        const token = jwt.sign({ userId: user.id, username: user.username }, JWT_SECRET, {
-            expiresIn: '7d',
-        });
-        res.cookie('token', token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict'
-        });
+        await issueLoginCookie(res, { id: user.id, username: user.username }); // 21.002: 7-day cookie with token_version
         // IMPORTANT: Return admin fields so frontend knows user is admin
         res.status(200).json({
             id: user.id,
@@ -320,12 +319,7 @@ router.post('/login', async (req, res) => {
  * Response: { message }
  */
 router.post('/logout', (req, res) => {
-    res.cookie('token', '', {
-        expires: new Date(0),
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict'
-    });
+    clearLoginCookie(res); // 21.002
     res.status(200).json({ message: 'Logged out successfully' });
 });
 /**
@@ -341,11 +335,8 @@ router.get('/me', async (req, res) => {
         res.status(401).json({ message: 'Not authenticated' });
         return;
     }
-    let payload;
-    try {
-        payload = jwt.verify(token, JWT_SECRET);
-    }
-    catch (error) {
+    const payload = readTokenUser(token);
+    if (!payload || !(await tokenVersionOk(payload.userId, payload.tv))) {
         res.status(401).json({ message: 'Invalid token' });
         return;
     }
@@ -435,3 +426,4 @@ router.get('/user/:userIdentifier', async (req, res) => {
     }
 });
 export default router;
+//# sourceMappingURL=auth.js.map

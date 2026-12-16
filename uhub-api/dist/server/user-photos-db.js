@@ -63,3 +63,4 @@ export function photoSelection(userId) {
   `).get(userId);
     return selected || { profile_image_url: null, cover_photo_url: null };
 }
+//# sourceMappingURL=user-photos-db.js.map

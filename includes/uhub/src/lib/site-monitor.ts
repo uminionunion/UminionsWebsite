@@ -136,7 +136,10 @@ export function startSiteMonitor() {
     if (found) push({ k: 'click', n: found.name, a: found.area });
   }, { capture: true, passive: true });
   window.addEventListener('error', event => {
-    push({ k: 'error', n: tidy(event.message, 300) || 'Script error', a: `${event.filename ? event.filename.split('/').pop() : ''}:${event.lineno || 0}:${event.colno || 0}`, p: location.pathname });
+    // 21.031: the error's stack too (when the browser gives one), so Traffic → Error traces can show where it happened
+    const place = `${event.filename ? event.filename.split('/').pop() : ''}:${event.lineno || 0}:${event.colno || 0}`;
+    const stack = tidy((event.error as { stack?: string } | undefined)?.stack, 1400);
+    push({ k: 'error', n: tidy(event.message, 300) || 'Script error', a: stack ? `at ${place}\n${stack}` : place, p: location.pathname });
   });
   window.addEventListener('unhandledrejection', event => {
     const reason = event.reason as { message?: string; stack?: string } | string | undefined;

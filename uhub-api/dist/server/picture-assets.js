@@ -149,3 +149,4 @@ export function backfillPictureAssets() {
         console.error('[PICTURE ASSETS] Backfill scan failed:', error.message);
     }
 }
+//# sourceMappingURL=picture-assets.js.map

@@ -79,6 +79,10 @@ export interface MainHubUpgradeV001ForProducts {
   url: string | null;
   created_at: Generated<string | null>;
   user_store_id: number | null;
+  wc_product_id?: number | null; // 21.007: the WooCommerce product (or variation) with the same SKU
+  woo_status?: string | null; // 21.007: 'linked' | 'missing' | 'pending' | 'error' | 'draft' | 'deleted'
+  woo_synced_at?: string | null;
+  woo_error?: string | null;
 }
 
 export interface Messages {
@@ -187,11 +191,13 @@ export interface Users {
   is_banned_from_chatrooms: Boolean;
   is_permabanned?: Generated<number>; // 13.047: 1 = PermaBanned (uHub closed); set to 0 by hand to undo (site-bans.ts)
   is_banned_from_umimatch?: Generated<number>; // 13.047: 1 = removed from UmiMatch
+  personal_data_purged_at?: string | null; // 21.027 (Salem J): leftover personal data erased 30 days after the delete
   account_deleted_at?: string | null; // 13.059 (Salem DD): the member deleted their account (username kept so it is never re-created)
   radio_favorites_public?: Generated<number>; // 13.054: 1 = show my UnionRadio favorites + Top 3 on my profile
   is_banned_from_chats?: Generated<number>; // 13.055: 1 = may read but not write in the uHome-Hub chat rooms (site-bans.ts)
   is_banned_from_worldfeed?: Generated<number>; // 13.055: 1 = may read but not post/reply/vote on the World Feed
   unionradio_takeover?: Generated<number>; // 13.056: 1 (default) = while something is live, UnionRadio takes over the UnionNews top
+  token_version?: Generated<number>; // 21.002: raised to end every older login token (session-cookie.ts)
   is_new_user: Boolean;
   signed_up_at?: string | null; // 13.045: sign-up time (UTC) for "came back after 1/7/30 days"; NULL for older accounts
 }
@@ -968,4 +974,66 @@ export interface DB {
   LoginAttempts: LoginAttempts; // 13.059
   SignupsByAddress: SignupsByAddress; // 13.059
   DeletedContent: DeletedContent; // 13.056
+  // 21.003 (V3.06): scripts/init-v306.cjs
+  UhubDataMigrations: UhubDataMigrations;
+  SecretSettings: SecretSettings;
+  UmiMailQueue: UmiMailQueue;
+  UmiMailImmediateUse: UmiMailImmediateUse;
+  WooProducts: WooProducts;
+  StoreOrders: StoreOrders;
+  StoreOrderLines: StoreOrderLines;
+  SellerEscrow: SellerEscrow;
+  StoreActionLog: StoreActionLog;
+  PixelTicketLedger: PixelTicketLedger;
+  WalletLedger: WalletLedger; // 21.026
+  SellerEscrowPhotos: SellerEscrowPhotos; // 21.029
 }
+
+// ---- 21.003 (V3.06) tables: created in scripts/init-v306.cjs ----
+export interface UhubDataMigrations { name: string; ran_at: Generated<string>; }
+export interface SecretSettings { key: string; value: string; updated_at: Generated<string>; }
+export interface UmiMailQueue {
+  id: Generated<number>; kind: Generated<string>; from_user_id: number | null; to_user_id: number | null; recipients_json: string | null;
+  subject: string; body: string; link: string | null; keep_saved: Generated<number>; immediate: Generated<number>; status: Generated<string>;
+  attempts: Generated<number>; last_error: string | null; created_at: Generated<string>; deliver_by: string; delivered_at: string | null;
+}
+export interface UmiMailImmediateUse { id: Generated<number>; user_id: number; week_key: string; used_at: Generated<string>; }
+export interface WooProducts {
+  wc_id: number; parent_id: Generated<number>; type: Generated<string>; sku: string | null; sku_lower: string | null; name: Generated<string>;
+  status: Generated<string>; price: string | null; regular_price: string | null; sale_price: string | null; stock_status: string | null;
+  stock_quantity: number | null; purchasable: Generated<number>; virtual: Generated<number>; permalink: string | null; image_url: string | null;
+  categories_json: string | null; attributes_json: string | null; uhub_product_id: number | null; pixeltickets: Generated<number>;
+  synced_at: string; missing_since: string | null;
+}
+export interface StoreOrders {
+  wc_order_id: number; status: string; is_paid: Generated<number>; currency: string | null; total_cents: Generated<number>;
+  tax_cents: Generated<number>; shipping_cents: Generated<number>; refunded_cents: Generated<number>; payment_method: string | null;
+  buyer_user_id: number | null; created_at: string | null; paid_at: string | null; synced_at: string; delivered_at: string | null; retain_until: string;
+}
+export interface StoreOrderLines {
+  id: Generated<number>; wc_order_id: number; wc_item_id: number; wc_product_id: number | null; wc_variation_id: number | null;
+  sku: string | null; name: string | null; quantity: Generated<number>; line_cents: Generated<number>; tax_cents: Generated<number>;
+  shipping_share_cents: Generated<number>; refunded_cents: Generated<number>; uhub_product_id: number | null; seller_user_id: number | null;
+  kind: Generated<string>; pixeltickets_each: Generated<number>;
+}
+export interface SellerEscrow {
+  id: Generated<number>; wc_order_id: number; wc_item_id: number; seller_user_id: number; uhub_product_id: number | null;
+  gross_cents: number; seller_cents: number; union_cents: number; state: Generated<string>; carrier: string | null; tracking: string | null;
+  proof_image_url: string | null; proof_at: string | null; approved_by: number | null; approved_at: string | null;
+  payout_reference: string | null; payout_at: string | null; payout_error: string | null; refunded_at: string | null;
+  created_at: Generated<string>; updated_at: Generated<string>; retain_until: string;
+  // 21.026: a sale user id 1 denied (the buyer is refunded)
+  denied_at: string | null; denied_reason: string | null; refund_state: string | null; refund_error: string | null; wc_refund_id: number | null;
+}
+export interface StoreActionLog {
+  id: Generated<number>; action_key: string; kind: string; ref: string | null; state: Generated<string>; category: Generated<string>;
+  detail_json: string | null; error: string | null; attempts: Generated<number>; created_at: Generated<string>; updated_at: Generated<string>;
+  retain_until: string;
+}
+// 21.026: every movement of money between UnionWallet (held / own) and the sellers. Balance = SUM(delta_cents).
+export interface SellerEscrowPhotos { id: Generated<number>; escrow_id: number; file_name: string; bytes: Generated<number>; created_at: Generated<string>; retain_until: string; }
+export interface WalletLedger {
+  id: Generated<number>; account: string; user_id: number | null; delta_cents: number; currency: Generated<string>; reason: string; ref: string;
+  wc_order_id: number | null; escrow_id: number | null; created_at: Generated<string>; retain_until: string;
+}
+export interface PixelTicketLedger { id: Generated<number>; user_id: number; delta: number; reason: string; ref: string; created_at: Generated<string>; }

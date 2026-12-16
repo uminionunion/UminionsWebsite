@@ -334,7 +334,8 @@ stay open with their leftovers noted; they're follow-ups, not blockers.
 **Game plan (13.057, Salem L): README section 21 "WooCommerce game plan"** puts the quests of this part (15, 73, 16, 17, 5, 11, 47) and the
 safety quests they depend on (20, 41, 27) in one order, with the decisions Salem makes first.
 
-### [ ] Quest 15: Remove every `page001`; use `uminion.com` only (1-A, 2-H)
+### [x] Quest 15: Remove every `page001`; use `uminion.com` only (1-A, 2-H)
+- **Done in V3.06 (README 21.014): every page001 link, name and saved database address now points at www.uminion.com.**
 - **Code it touches (13.058):** Every file containing `page001` (search the whole repo + DB rows): front-page.php (protected), `includes/uhub/src/**`, `uhub-api/server/**`, `scripts/`, README; internal id `emojiLineForGitHubQuest34onFrontPage001` in front-page.php + `{U}main.tsx`/`boot.ts`.
 - **Decisions (Salem):**
   - `page001.uminion.com` doesn't exist. Our website is **uminion.com**, and there must be **no `page001` anywhere**.
@@ -367,7 +368,8 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
   - **Database (can only be listed on production, with Salem):** saved carousel links from the defaults above, member product `payment_url` values, and any
     other saved text containing `page001` (one search query per table, read-only, before the clean-up).
 
-### [ ] Quest 16: Connect stores #01–#30 and the Main Cart to WooCommerce (1-B, 1-D)
+### [x] Quest 16: Connect stores #01–#30 and the Main Cart to WooCommerce (1-B, 1-D)
+- **Done in V3.06 (README 21.007, 21.008, 21.011): WooCommerce is the source of truth by SKU, right-side checkout panel with Stripe, seller escrow 97/3 with payouts by user id 1. VPS steps: README 21.023.**
 - **Code it touches (13.058):** `includes/uhub/src/features/hub/QuadrantsModal.tsx`, `stores-data.ts`, cart links in `includes/uhub/src/features/custom-buttons/` + carousels, `uhub-api/server/products.ts`; WordPress/WooCommerce (README section 21); `astra-child/inc/` (new file, not the protected ones).
 - **Salem (2026-12-13, README 13.041):** during the WooCommerce work, move the **stores** and **Main Cart** code out of
   `MainUhubFeatureV001ForMyProfileModal.tsx` into their own files (like `features/hub/` and `features/custom-buttons/` in 13.041), and document how
@@ -415,7 +417,8 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
     taxes, seller tax forms). Payment companies' marketplace products (PayPal/Stripe marketplace features) handle much of this; check with an
     accountant or lawyer before launch. Backups (Quest 20) must be running first.
 
-### [ ] Quest 73: WooCommerce email: let WordPress send email (an SMTP mail plugin) (Part 2; moved from Optional Extras by Salem, 2026-12-14; first added 2026-12-13: "we have no mail or email plugin right now")
+### [~] Quest 73: WooCommerce email: let WordPress send email (an SMTP mail plugin) (Part 2; moved from Optional Extras by Salem, 2026-12-14; first added 2026-12-13: "we have no mail or email plugin right now")
+- **Replaced in V3.06 (Salem T): no mail plugin; the site's own umiMail queue sends store notices (README 21.006, 21.008).**
 - **Code it touches (13.058):** WordPress plugins only (SMTP plugin on the VPS); `astra-child/inc/uminion-traffic.php` `alert-mail` route (protected) reads it.
 - **Why:** the 13.045 alert emails, WooCommerce order emails ("thank you for your order", "new order" to the shop), and WordPress password
   resets all use WordPress's `wp_mail`. With no mail plugin, WordPress hands mail to the server's own mail program, which **the preview does not
@@ -441,7 +444,8 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
 - **Done when:** a plugin and a service are chosen and set up in production WordPress, a test email arrives, WooCommerce order emails arrive,
   and Traffic → Store + email shows emails as sent. Then Quest 75 (more alerts, choose the addresses) can start.
 
-### [ ] Quest 17: ⚠ DANGEROUS. Million-Pixel: no free PixelTickets; tickets only by purchase (2-I, 3-B)
+### [x] Quest 17: ⚠ DANGEROUS. Million-Pixel: no free PixelTickets; tickets only by purchase (2-I, 3-B)
+- **Done in V3.06 (README 21.010): new accounts start at 0, the first 300 got 1, tickets are WooCommerce products PIXELTICKETS-<N>; the board opens only by user 1's switch (the `userId !== 1` line stays).**
 - **Code it touches (13.058):** `uhub-api/server/million-pixel.ts` (`ensureInventory`), `includes/uhub/src/features/hub/MillionPixelView.tsx`, a new webhook route in `uhub-api/server/` + WooCommerce.
 - **Why it's dangerous:** PixelTickets will be sold, so free tickets are free money. Every account that opens Million-Pixel already gets 1,000 saved in the database. The only thing stopping them being spent today is the user-1 gate. **Rule until this quest is done: never remove the `userId !== 1` gate.** This is also listed in README 13.000 Open warnings.
 - **Current state (2026-12-10):**
@@ -925,16 +929,10 @@ or a screen reader can't use locks members out just like a bug would.
   several servers to fail over between, and adds a lot to run. A second VPS with copies (Litestream, MySQL replica) is the simpler step.
 - **Done when:** Salem has a written table (volume → contents → risk → recommendation) and has picked what to do.
 
-### [ ] Quest 53: Move the databases into their own never-served folder in the volume (security; added 2026-12-12)
-- **Code it touches (13.058):** `uhub-api/server/db.ts` / `monitor-db.ts` (paths), `DATA_DIRECTORY` layout, `docker-compose.yml`, `index.ts` `/data`.
-- **What:** today the three uHub SQLite files sit in the same `DATA_DIRECTORY` folder as the picture folders. Move them into their own subfolder
-  (for example `DATA_DIRECTORY/db/`) that no web route points at, so pictures and databases never share a served folder. Backups
-  (`DATA_DIRECTORY/backups/`) also stay outside anything served, and later go off the server (Quest 20).
-- **Careful:** back up first; move with the API stopped; update `db.ts`, `meme-db.ts`, `init-data.cjs`, the sqlite-web services and README sections 4, 14 and 15;
-  test in the preview first. Never `down -v` (README 13.000 warning #3).
-- **Done when:** the databases live in their own folder in production, the site works, and no web route can reach them.
+### ~~Quest 53: Move the databases into their own never-served folder~~ (moved to Part 7, Optional Extras, by Salem L, 2026-12-15, V3.06)
 
-### [ ] Quest 60: Stop tracking the two repo-folder databases, after a VPS backup (security, top 5; added 2026-12-12)
+### [x] Quest 60: Stop tracking the two repo-folder databases, after a VPS backup (security, top 5; added 2026-12-12)
+- **Done in V3.06 (README 21.025). VPS: README 21.023 step 2b before the deploy.**
 - **Code it touches (13.058):** `uhub-api/data/database.sqlite`, `uhub-api/seed/database.sqlite`, `pantry-api/data/database.sqlite` (tracked in git), `.gitignore`.
 - **Reminder for Salem (asked 2026-12-12):** the databases in the repo folders (`uhub-api/data/database.sqlite`, `pantry-api/data/database.sqlite`) are
   unused leftovers: the apps read the Docker volumes. Clean them up during security so nobody mistakes them for live data.
@@ -949,7 +947,8 @@ or a screen reader can't use locks members out just like a bug would.
 - **Background:** Quest 21 (VPS findings: no accounts were ever in the public git history).
 - **Done when:** both files are untracked, the VPS deploy is healthy, and the backup copies exist.
 
-### [ ] Quest 28: Save signup email and phone (security, next to the database quests; 1-H; moved here by Salem 2026-12-13)
+### [x] Quest 28: Save signup email and phone (security, next to the database quests; 1-H; moved here by Salem 2026-12-13)
+- **Done in V3.06 (README 21.004): sign-up saves email and phone; Settings → Account security changes them.**
 - **Code it touches (13.058):** `uhub-api/server/auth.ts` (signup), `init-data.cjs` (`users.phone_number`, email), sign-up form in `includes/uhub/src/App.tsx`/auth components.
 [AuthModal.tsx](includes/uhub/src/features/auth/AuthModal.tsx) sends `email` and `phoneNumber`, but `/api/auth/signup` ignores them, so members who
 signed up gave them and they were never stored. Save them (new columns via `init-data.cjs`), validate them, and keep them private (never in any public
@@ -961,7 +960,8 @@ API answer; Quest 52 checks). Also fix: AuthModal shows "An error occurred." bec
   neither required; the old PHP sign-up on the front page asked for username, password and email (an email field, not marked required) and
   stored the email. Salem wants at least one of email or phone required from now on (Quest 87).
 
-### [ ] Quest 87: Settings: change password, change or add phone and email (security; Salem II, 2026-12-14)
+### [~] Quest 87: Settings: change password, change or add phone and email (security; Salem II, 2026-12-14)
+- **V3.06 (README 21.004):** change password (asks for the current one), change or add email and phone, and "Log out everywhere" are built in Settings → Account security. **Still open:** the nudge for members with neither, and making one of them required at sign-up (both are optional today).
 - **Code it touches (13.058):** `uhub-api/server/auth.ts` (new routes), `includes/uhub/src/features/profile/MainUhubFeatureV001ForSettingsView.tsx`.
 - **Add to the uHub Settings:** change password (asks for the current one), add or change email, add or change phone. Each saved privately
   (never in a public answer, Quest 52) and checked (format; later a confirm code by email/SMS once Quest 73 sends mail).
@@ -988,7 +988,8 @@ Neither login nor signup has any limit today. **Salem's rules:**
 - **Rechecked 2026-12-13 (13.044 big test):** still no limit on login or sign-up. The new Traffic pages show failed log-ins per day once this quest logs them.
 - **Done when:** the rules work in the preview (tested by script), a banned address gets a clear message, records clean themselves up, and the archive exists.
 
-### [~] Quest 21: Stop committing `node_modules` (1-DD, 1-I)
+### [x] Quest 21: Stop committing `node_modules` (1-DD, 1-I)
+- **Database part done in V3.06 (README 21.025).**
 - **Code it touches (13.058):** `.gitignore`, tracked DBs (Quest 60).
 - **What:** about 42,000 `node_modules` files are tracked even though `.gitignore` excludes them. Any `npm ci` rewrites about 15,000 of them, mostly line endings, which happened on 2026-12-10. The tracked copies are also incomplete: locally, `includes/uhub` was missing `leaflet`, and `uhub-api` is missing `sanitize-html`.
 - **Plan:** `git rm -r --cached` every `node_modules` folder and commit. The Dockerfiles already run `npm ci`. Coordinate with Quest 18.
@@ -1084,7 +1085,8 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
 - **Code it touches (13.058):** `pantry-api/server/index.ts` (write routes), `includes/pantry-finder` admin forms.
 `POST`, `PUT` and `DELETE /api/pantries` in [pantry-api/server/index.ts](pantry-api/server/index.ts) accept requests from anyone.
 
-### [ ] Quest 38: Legacy PHP login: SQL injection and plaintext passwords
+### [x] Quest 38: Legacy PHP login: SQL injection and plaintext passwords
+- **Done in V3.06 (README 21.013 + 21.015): the legacy PHP login was removed from front-page.php and Apache refuses the old /includes/*.php scripts.**
 - **Code it touches (13.058):** front-page.php legacy login (protected), `includes/logout.php`, private `includes/*.php` on the VPS, MySQL `uminiondb` user table.
 - **13.056 (Salem KK): the old Logout link.** front-page.php's old dropdown "Logout" link (~line 3733) is commented out (Salem's OK);
   `includes/logout.php` is KEPT (commented out since 13.055, answers 410) until this quest looks at it. Production mounts
@@ -1092,7 +1094,8 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
   log out together in one place (today the uHub does all three through uhub-api `auth.ts`; the legacy PHP login is separate).
 [front-page.php](wp-content/themes/astra-child/front-page.php) lines ~10–60 put `$_POST` values directly into SQL and compare plaintext passwords. Use prepared statements and `password_hash`, or retire this legacy login. Related: the `session_start()` note in Quest 11.
 
-### [ ] Quest 63: Privacy policy: tell members what we store, in their browser and on our server (Salem, 2026-12-12; near the end of security)
+### [~] Quest 63: Privacy policy: tell members what we store, in their browser and on our server (Salem, 2026-12-12; near the end of security)
+- **V3.06 (README 21.017, 21.027):** `app-web/privacy-policy.html` is written from the code: what is collected, why, who sees it, how long it is kept (incl. the 30-day erase of deleted accounts), "not for children under 13", and contact by UmiMail or storytellingsalem@outlook.com. **Still open:** the browser-storage list and the other sites the browser contacts (facts below), a link in the uHub footer, and a check by someone qualified.
 - **Code it touches (13.058):** New page via `features/hub/site-pages.tsx` / `SitePageModal.tsx`, footer links, cookie/localStorage list (`lib/*`, `hooks/useAuth.tsx`).
 - **13.047:** add to "what we store": two ban switches on each account (`is_permabanned`, `is_banned_from_umimatch`) and, for a PermaBan,
   the internet address it was given from (never the admin's own); the browser keeps nothing about bans.
@@ -1203,7 +1206,8 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
   real file through it. Make the test find upload routes by itself (search for `createMediaUpload`/`multer`/busboy) so a new route can't be missed.
 - **Done when:** every upload route is on the list or proven not streamed, each has a passing real-file test, and README section 13 lists them.
 
-### [ ] Quest 114: Delete the commented-out old code once it is proven unused (Salem F, 2026-12-14, 13.055)
+### [~] Quest 114: Delete the commented-out old code once it is proven unused (Salem F, 2026-12-14, 13.055)
+- **Mostly done in V3.06 (README 21.013, 21.016): the commented-out UnionRadio and legacy blocks in front-page.php were removed.**
 - **Code it touches (13.058):** Every `OUT OF DATE, COMMENTED OUT` block: `includes/*.php`, `radio-engine.ts`, `UnionRadioView.tsx`, `broadcasts.ts`, `index.css`, hub file, `UnionPoliticCandidates.tsx`, `UnionRadioPlayer.tsx`; front-page.php (protected).
 - **What:** 13.054 and 13.055 commented out (did not delete) the old front-page UnionRadio, its play-guard, `UnionRadioPlayer.tsx`, old routes
   (radio reports, guest World Feed votes, episode up/down votes, `UnionRadioReports`), and all 24 old `includes/*.php` files. Each is marked
@@ -1216,7 +1220,8 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
   production, and only then deletes them in a later push. Same for `RadioMiniBar.tsx` and the 13.056 commented-out blocks (App.tsx mini bar,
   the old Create Broadcast view in the hub).
 
-### [ ] Quest 36: Firewalls so bots can't reach Docker services (1-AA, 2-C) ← LAST security quest (Salem, 2026-12-12)
+### [~] Quest 36: Firewalls so bots can't reach Docker services (1-AA, 2-C) ← LAST security quest (Salem, 2026-12-12)
+- **V3.06 (README 21.015, 21.022): port 4002 now on 127.0.0.1; the firewall guide and steps are in README 21.022 and 21.023 step 10.**
 - **Code it touches (13.058):** VPS firewall (ufw/Hostinger), `docker-compose.yml` `ports:` (bind to 127.0.0.1).
 - **Plan:**
   - VPS firewall: allow only SSH (key-only, ideally with fail2ban), 80 and 443.
@@ -1233,7 +1238,8 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
 Added by Salem on 2026-12-14 (13.057, Salem M): turning the site into an app is its own category, after Part 4 (Security) and before the
 optional extras. ~~Quest 118 at the top of the optional extras~~ (out of date, 13.056 → moved here in 13.057).
 
-### [ ] Quest 118: Turn this site into an app for Apple and Android (Salem OO, 2026-12-14, 13.056)
+### [~] Quest 118: Turn this site into an app for Apple and Android (Salem OO, 2026-12-14, 13.056)
+- **Built in V3.06 (README 21.017, 21.021): install-as-app, Android and iPhone projects, Android build action. Store accounts and builds: README 21.023 step 13.**
 - **Code it touches (13.058):** New `includes/uhub/public/manifest.webmanifest` + icons + service worker, `includes/uhub/src/main.tsx` (register), front-page.php `<head>` link (protected); later a Capacitor wrapper.
 - **What:** members install uminion.com like an app on iPhone/iPad and Android phones.
 - **Look into (in this order, cheapest first):** (1) an installable web app (PWA: a manifest + icons + a service worker; Android installs it
@@ -1266,6 +1272,71 @@ optional extras. ~~Quest 118 at the top of the optional extras~~ (out of date, 1
 ## Part 7: Optional Extras (after security, the apps and UnionPolitic#19; look into, nothing has to be done now) <!-- was Part 5 until 13.057, Part 6 until 13.058 -->
 
 Added by Salem on 2026-12-12. These are "second or third look" quests: read up, decide, and only then change anything.
+
+### V3.06 optional quests (added 2026-12-15 while building V3.06, README 21.024). Each says what brought it up.
+### [ ] Quest 53: Move the databases into their own never-served folder in the volume (optional; added 2026-12-12; moved here by Salem L, 2026-12-15)
+- **V3.06 note (README 21.025): not moved yet; /data serves only picture folders and Apache refuses .sqlite files.**
+- **Why it moved here (Salem L, 2026-12-15):** the move touches about 9 places and the web already can't reach the files, so Salem said:
+  "if itll cause issues now then just add it as a quest to address in optional quest".
+- **Code it touches (13.058):** `uhub-api/server/db.ts` / `monitor-db.ts` (paths), `DATA_DIRECTORY` layout, `docker-compose.yml`, `index.ts` `/data`.
+- **What:** today the three uHub SQLite files sit in the same `DATA_DIRECTORY` folder as the picture folders. Move them into their own subfolder
+  (for example `DATA_DIRECTORY/db/`) that no web route points at, so pictures and databases never share a served folder. Backups
+  (`DATA_DIRECTORY/backups/`) also stay outside anything served, and later go off the server (Quest 20).
+- **Careful:** back up first; move with the API stopped; update `db.ts`, `meme-db.ts`, `init-data.cjs`, the sqlite-web services and README sections 4, 14 and 15;
+  test in the preview first. Never `down -v` (README 13.000 warning #3).
+- **Done when:** the databases live in their own folder in production, the site works, and no web route can reach them.
+
+### [ ] Quest 137: ⭐ TOP optional: rotate every key and password after the V3.06 deploy (Salem EE, 2026-12-15)
+- **What brought it up:** Salem EE asked for the key-rotation list as the top optional quest. Some old values (Chatroom 3 password, placeholder secrets) are in public git history.
+- **What:** the table in README 21.024 lists each key and password, where it lives and how to change it. **Done when:** every row is changed once and noted (without values) in README section 21.
+
+### [ ] Quest 138: Stripe Connect: send sellers their released money automatically (Salem C/I, 2026-12-15)
+- **What brought it up:** Salem's escrow answers. Today user id 1 releases a sale's 97% to the seller account in the uHub, then sends the money to the seller by hand and records "Payout sent" (README 21.026).
+- **What:** let Stripe send it after the release, with Stripe checking each seller's identity. Needs a Stripe Connect account and sellers to sign up with Stripe. Never retried automatically (Salem HH).
+
+### [x] Quest 139: Remind sellers who haven't shipped, and tell user 1 about slow shippers (Salem, 2026-12-15)
+- **What brought it up:** Salem asked for tracking of whether sellers ship and how long it takes them (README 21.028). The Store sales page shows it; nothing reminds anyone yet.
+- **What:** after a set number of days (Salem picks), umiMail the seller a reminder and list the sale for user 1. Later maybe a "deny and refund" suggestion for very late sales.
+- **Done (README 21.029, Salem round 4 B, 2026-12-15):** Salem picked 7 days. The seller's sale umiMail says to ship within 7 days; at 5 days the seller
+  gets one reminder; at 7 days the seller gets a "Late" umiMail and user id 1 gets "Not shipped in 7 days" with the choice to wait or deny and refund.
+  Nothing is refunded by itself. The Sales Section shows "Ship by <day>" or "Late".
+
+### [ ] Quest 140: Show products that were made only in WooCommerce in the uHub (V3.06 end question I, 2026-12-15)
+- **What brought it up:** one of the 12 V3.06 end questions. Products made in WooCommerce without a uHub product are listed in Admin Hub → Store → SKU report but don't show in the uHub stores.
+- **What:** decide whether they should appear (for example in a Union store) and build it.
+
+### [ ] Quest 141: App push notifications (Firebase for Android, APNs for iPhone) (V3.06 apps, 2026-12-15)
+- **What brought it up:** the Android and iPhone app projects (README 21.017). Goes with Quest 65 (Web Push) and Quest 130.
+
+### [ ] Quest 142: WooCommerce webhooks with a secret (optional; V3.06, 2026-12-15)
+- **What brought it up:** the store sync (README 21.007/21.008). WordPress already nudges uhub-api and an hourly check catches misses, so this is extra safety only. Steps in README 21.024 item 11.
+
+### [ ] Quest 143: One login across subdomains (Salem CC, 2026-12-15)
+- **What brought it up:** Salem CC (JWT site-wide). Only needed if a subdomain must share the uHub login. Steps in README 21.024 item 7.
+
+### [ ] Quest 144: Deeper upload checks: what is inside videos and audio, and virus scanning (Salem AAA, 2026-12-15)
+- **What brought it up:** Salem AAA said to leave the unchecked uploads for bonus quests. Pictures are already re-made safely; video and audio are only size and type checked.
+
+### [ ] Quest 145: Choose the Million-Pixel prices per change (V3.06 end question A, 2026-12-15)
+- **What brought it up:** V3.06 end question A. Today each pixel can be changed 10 times; the changes cost 1, 2, 4, 8, 16, 32, 64, 128, 256 and 512 PixelTickets (`uhub-api/server/million-pixel.ts`, `costs`). Change the list only if Salem wants other prices.
+
+### [ ] Quest 146: A daily money check that tells user 1 by umiMail (Salem round 4 B, 2026-12-15)
+- **What brought it up:** Salem asked that we "don't lose a dime" (README 21.030). The money check is on the admin page and every release, refund and
+  payout is guarded, but nobody is told if a sale stops adding up while no one is looking.
+- **What:** once a day, run the money check (`moneyCheck()` in `uhub-api/server/store/wallet.ts`) and send user id 1 one priority umiMail only when it finds
+  a sale that doesn't add up or an account below zero.
+
+### [ ] Quest 147: Compare UnionWallet with Stripe's real balance (Salem round 4 B, 2026-12-15)
+- **What brought it up:** the no-overspend guards (README 21.030) check the store's copy of each WooCommerce order and UnionWallet's own record. The real
+  money sits in the Union's Stripe account, which the site never reads.
+- **What:** with a read-only Stripe key, read Stripe's balance and payouts each day and compare them with UnionWallet's totals (held + Union's own + owed
+  to sellers); umiMail user id 1 when they differ. Read only: never moves money (Salem HH).
+
+### [ ] Quest 148: Error alerts and readable uHub page lines (Salem round 4 A, 2026-12-15)
+- **What brought it up:** the new Error traces pages (README 21.031). They show every error, but only when someone opens them, and errors in the uHub page
+  point at built files (`index-abc123.js:1:23456`), not the source file.
+- **What:** umiMail user id 1 when a new kind of error appears or one suddenly happens many times; and keep the uHub's source maps on the server only
+  (never public) so page 19 can show `src/…tsx:line` for browser errors too.
 
 ### [ ] Quest 136: Raise the members' video upload limit from 2 GB to 5 GB or more (optional; Salem J, 2026-12-15, 13.060)
 - **Code it touches:** `MAX_MEMBER_VIDEO_SIZE` in `uhub-api/server/meme-upload.ts` (MemeBox; 2 GB since 13.059, user 3 keeps 50 GB), the
@@ -1309,7 +1380,8 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
   first). A higher limit for trusted members only is also possible (like user 3).
 - **Done when:** Salem has picked the new number (and for whom), it is set in both places, and a post with that many files was tested.
 
-### [ ] Quest 41: Give production WordPress a named volume (section 15)
+### [~] Quest 41: Give production WordPress a named volume (section 15)
+- **Fixed in code in V3.06 (README 21.015): named volume uminion_wordpress_site. Done once the one-time copy (README 21.023 step 2) runs on the VPS.**
 - **Code it touches (13.058):** `docker-compose.yml` (WordPress volume), `scripts/deploy-vps.sh`, README 14–15.
 - **What:** production WordPress keeps `/var/www/html` (WordPress core, the WooCommerce plugin, the Astra parent theme, `wp-content/uploads`) in an **anonymous** Docker volume. `docker compose up -d` keeps it, but `docker compose down` followed by `up` starts WordPress on a new empty volume. See README 13.000 warning #3. That may be how WooCommerce and Astra files went missing before the recovery, though that isn't confirmed.
 - **Plan (on the VPS, with Salem, during a quiet window):**
@@ -1452,6 +1524,8 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
   broadcast and episodes in My Broadcasts, saved on `UserBroadcasts` / `UserBroadcastEpisodes`.
 
 ### [ ] Quest 54: One place for all logs, kept 7 days, turned into analytics (~~before security~~ out of date: moved to Optional Extras, top 10; added 2026-12-12)
+- **V3.06 round 4 (README 21.031):** uhub-api's errors now also land in `error_traces` (logs.sqlite, 90 days) with where in the code, the request id and
+  the member, shown on Traffic pages 18 and 19. WordPress, nginx and pantry-api logs are still separate (the rest of this quest).
 - **Code it touches (13.058):** `uhub-api/server/monitor.ts`, `monitor-db.ts`, `logs.sqlite`, `features/hub/TrafficModal.tsx`, nginx/Apache logs.
 - **What (Salem):** gather the logs of everything (uhub-api, pantry-api, WordPress/Apache, nginx, deploys) into one area we can look at, and turn them into
   analytics for traffic and other purposes. **Not during the lag work.**
@@ -1644,7 +1718,10 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
   turns green, best of 5).
 - **Salem picks** which to build, in what order.
 
-### [ ] Quest 68: Grow the TrafficButton (Salem, 2026-12-13: "once that's up and going we can upgrade it over time")
+### [~] Quest 68: Grow the TrafficButton (Salem, 2026-12-13: "once that's up and going we can upgrade it over time")
+- **V3.06 (README 21.028, Salem 2026-12-15):** new Traffic page "Store sales" (user id 1 only): sales per period, who bought which product from which seller, whether sellers ship and how long they take. The other ideas below are still open.
+- **V3.06 round 4 (README 21.031, Salem 2026-12-15):** two more Traffic pages for user id 1, "Error traces" and "Error trace detail": where in the code each
+  error happened (file, line, function), which request (route, status, request id), which member, and the cleaned stack. Ideas for more: Quest 148.
 - **Code it touches (13.058):** `includes/uhub/src/features/hub/TrafficModal.tsx`, `HealthPages.tsx`, `uhub-api/server/monitor*.ts`, `*-stats.ts`, `astra-child/inc/uminion-traffic.php` (protected).
 - **Today (13.042 round 2):** the **Traffic** button in the uHub's top-left quadrant (old "Admin Coming Soon" slot, high-high-high admins;
   ~~WordPress admin bar → Dashboard → Uminion Traffic~~ out of date, Salem: "Not in wordpress") opens a window with page hits and different

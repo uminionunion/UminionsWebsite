@@ -169,3 +169,4 @@ router.delete('/api/user-photos/:id', requireAuth, async (req, res) => {
     }
 });
 export default router;
+//# sourceMappingURL=user-photos.js.map

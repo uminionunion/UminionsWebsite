@@ -14,7 +14,7 @@ services:
       WORDPRESS_DB_PASSWORD: secret002
       WORDPRESS_DB_NAME: secret003
     ports:
-      - "4002:80"
+      - "127.0.0.1:4002:80"
     restart: always
     volumes:
       - /root/private-includes/includes:/var/www/html/includes
@@ -23,6 +23,7 @@ services:
       - /root/private-includes/uploads:/var/www/html/uploads
       - /root/private-includes/uploadsSecondary:/var/www/html/uploadsSecondary
       - /root/private-includes/URTesting001:/var/www/html/URTesting001
+      - wordpress_site:/var/www/html # 21.015 (Quest 41): a NAMED volume, so "docker compose down" no longer loses WordPress
     networks:
       - uminionnet
 
@@ -74,24 +75,30 @@ services:
 
   sqlite-web:
     image: python:3.12-slim
+    # 21.015 (Salem R): a password is asked when /root/private-includes/sqlite-web/password exists (see README 21 VPS steps).
     command: >-
       sh -c "pip install --no-cache-dir sqlite-web &&
-      sqlite_web --host 0.0.0.0 --port 8080 /data/database.sqlite"
+      if [ -s /run/uminion-sqlite-web/password ]; then export SQLITE_WEB_PASSWORD=$$(cat /run/uminion-sqlite-web/password); set -- --password; fi;
+      exec sqlite_web --host 0.0.0.0 --port 8080 \"$$@\" /data/database.sqlite"
     ports:
       - "127.0.0.1:8091:8080"
     volumes:
       - pantry_data:/data
+      - /root/private-includes/sqlite-web:/run/uminion-sqlite-web:ro
     restart: always
 
   uhub-sqlite-web:
     image: python:3.12-slim
+    # 21.015 (Salem R): a password is asked when /root/private-includes/sqlite-web/password exists (see README 21 VPS steps).
     command: >-
       sh -c "pip install --no-cache-dir sqlite-web &&
-      sqlite_web --host 0.0.0.0 --port 8080 /data/database.sqlite"
+      if [ -s /run/uminion-sqlite-web/password ]; then export SQLITE_WEB_PASSWORD=$$(cat /run/uminion-sqlite-web/password); set -- --password; fi;
+      exec sqlite_web --host 0.0.0.0 --port 8080 \"$$@\" /data/database.sqlite"
     ports:
       - "127.0.0.1:8092:8080"
     volumes:
       - uhub_data:/data
+      - /root/private-includes/sqlite-web:/run/uminion-sqlite-web:ro
     restart: always
 
   memebox-sqlite-web:
@@ -103,11 +110,13 @@ services:
       sh -c "if [ ! -s /data/memebox.sqlite ]; then
       echo 'MemeBox database is missing or empty: /data/memebox.sqlite' >&2; exit 1; fi;
       pip install --no-cache-dir sqlite-web &&
-      sqlite_web --host 0.0.0.0 --port 8080 /data/memebox.sqlite"
+      if [ -s /run/uminion-sqlite-web/password ]; then export SQLITE_WEB_PASSWORD=$$(cat /run/uminion-sqlite-web/password); set -- --password; fi;
+      exec sqlite_web --host 0.0.0.0 --port 8080 \"$$@\" /data/memebox.sqlite"
     ports:
       - "127.0.0.1:8093:8080"
     volumes:
       - uhub_data:/data
+      - /root/private-includes/sqlite-web:/run/uminion-sqlite-web:ro
     restart: always
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/', timeout=5).close()"]
@@ -117,6 +126,10 @@ services:
       start_period: 30s
 
 volumes:
+  # 21.015 (Quest 41): WordPress core, Astra, WooCommerce, plugins and wp-content/uploads. The fixed name means it is the
+  # same volume whatever the folder or project is called. NEVER "docker compose down -v" or prune volumes.
+  wordpress_site:
+    name: uminion_wordpress_site
   pantry_data:
   uhub_data:
   uhub_logs: # 13.059: logs.sqlite (Traffic pages), never served

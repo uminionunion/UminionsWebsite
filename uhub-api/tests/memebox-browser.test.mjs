@@ -38,7 +38,15 @@ for (const migrated of [false, true]) {
     assert.equal(browser.depends_on['uhub-api'].condition, 'service_healthy');
     assert.equal(browser.restart, 'always');
     assert.equal(browser.image, services['uhub-sqlite-web'].image);
-    assert.ok(browser.command.join(' ').includes('sqlite_web --host 0.0.0.0 --port 8080 /data/memebox.sqlite'));
+    // 21.015 (V3.06): "$@" carries --password when /root/private-includes/sqlite-web/password exists.
+    // ("docker compose config" prints the escaped "$$@" that compose files need.)
+    assert.match(browser.command.join(' '), /exec sqlite_web --host 0\.0\.0\.0 --port 8080 "\$\$?@" \/data\/memebox\.sqlite/);
+    for (const name of ['sqlite-web', 'uhub-sqlite-web', 'memebox-sqlite-web']) {
+      const passwordMount = services[name].volumes.find(volume => volume.target === '/run/uminion-sqlite-web');
+      assert.equal(passwordMount.source, '/root/private-includes/sqlite-web', `${name} reads its password from private-includes`);
+      assert.equal(passwordMount.read_only, true);
+      assert.ok(services[name].command.join(' ').includes('SQLITE_WEB_PASSWORD='), `${name} uses the password file when it exists`);
+    }
     assert.ok(browser.command.join(' ').includes('if [ ! -s /data/memebox.sqlite ]'));
     assert.ok(browser.command.join(' ').includes('exit 1'));
     assert.ok(browser.healthcheck.test.join(' ').includes('http://127.0.0.1:8080/'));

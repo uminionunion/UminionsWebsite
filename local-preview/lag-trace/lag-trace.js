@@ -169,7 +169,7 @@
   document.addEventListener('DOMContentLoaded', function () { markOnce('dom-ready'); });
   window.addEventListener('load', function () { markOnce('window-load'); });
   var watchers = [
-    { id: 'emojiLineForGitHubQuest34onFrontPage001', name: 'uhub-mounted' },
+    { id: 'emojiLineForGitHubQuest34onFrontPage', name: 'uhub-mounted' },
     { id: 'TheReactMemeImplementationConnection001', name: 'memebox-mounted' },
   ];
   new MutationObserver(function () {

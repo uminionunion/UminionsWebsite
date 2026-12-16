@@ -124,3 +124,4 @@ export function installLagTrace(app) {
         res.status(204).end();
     });
 }
+//# sourceMappingURL=lag-trace.js.map

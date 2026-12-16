@@ -198,7 +198,7 @@ test('startup migrations, banner associations and existing API routes work again
     assert.equal((await cartRequest('/add', 'POST', {})).status, 400);
     assert.equal((await cartRequest('/add', 'POST', { product_id: 999 })).status, 404);
     const cartFixture = new Database(path.join(directory, 'database.sqlite'));
-    const carouselId = Number(cartFixture.prepare("INSERT INTO UhubManagedCarouselItems(slot,image_url,title,price,website,display_order) VALUES ('left','/cart-poster.png','Cart poster','$12','https://page001.uminion.com/cart/?add-to-cart=POSTER12',99)").run().lastInsertRowid);
+    const carouselId = Number(cartFixture.prepare("INSERT INTO UhubManagedCarouselItems(slot,image_url,title,price,website,display_order) VALUES ('left','/cart-poster.png','Cart poster','$12','https://www.uminion.com/cart/?add-to-cart=POSTER12',99)").run().lastInsertRowid);
     const bannerId = Number(cartFixture.prepare("INSERT INTO UhubManagedCarouselItems(slot,image_url,display_order) VALUES ('bottom','/banner.png',99)").run().lastInsertRowid);
     const websiteLabelId = Number(cartFixture.prepare("INSERT INTO UhubManagedCarouselItems(slot,image_url,title,price,website,display_order) VALUES ('left','/ukraine.png','Ukraine Poster','u24.gov.ua','https://u24.gov.ua',98)").run().lastInsertRowid);
     cartFixture.prepare("UPDATE MainHubUpgradeV001ForProducts SET price=19.5, sku_id='FIX-1', image_url='/fixture.png' WHERE id=1").run();

@@ -14,7 +14,7 @@ export type CustomButtonSlot = number | string | null;
 export const CUSTOM_BUTTON_PAGE_COUNT = 715;
 
 const hardCodedCustomButtonPages: Record<number, CustomButtonSlot[]> = {
-  1: [9, 10, 3, 4, 11, 12, 5, 6, 13, 14, 7, 8, 15, 'CustomButtonsPage001sNextPageButton'],
+  1: [9, 10, 3, 4, 11, 12, 5, 6, 13, 14, 7, 8, 15, 'CustomButtonsFirstPagesNextPageButton'],
   2: [16, 17, 23, 24, 18, 19, 25, 26, 20, 21, 27, 28, 'CustomButtonsPage002sPreviousPageButton', 22, 29, 'CustomButtonsPage002sNextPageButton'],
   3: [30, 31, 37, 38, 32, 33, 39, 40, 34, 35, 41, 42, 'CustomButtonsPage003sPreviousPageButton', 36, 43, 'CustomButtonsPage003sNextPageButton'],
   4: [44, 45, 51, 52, 46, 47, 53, 54, 48, 49, 55, 56, 'CustomButtonsPage004sPreviousPageButton', 50, 57, 'CustomButtonsPage004sNextPageButton'],
