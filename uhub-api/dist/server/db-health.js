@@ -209,3 +209,4 @@ export function addDbHealthRoutes(router, admin) {
         }
     });
 }
+//# sourceMappingURL=db-health.js.map

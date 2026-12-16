@@ -655,3 +655,4 @@ router.post('/admin/reports/:id/action', authenticate, async (req, res) => {
     }
 });
 export default router;
+//# sourceMappingURL=friends.js.map

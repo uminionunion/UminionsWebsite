@@ -81,3 +81,4 @@ export async function cleanupActionLog(now = Date.now()) {
     const result = await db.deleteFrom('StoreActionLog').where('retain_until', '<', new Date(now).toISOString()).executeTakeFirst();
     return Number(result.numDeletedRows || 0);
 }
+//# sourceMappingURL=store-log.js.map

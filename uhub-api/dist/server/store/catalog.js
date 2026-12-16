@@ -247,3 +247,4 @@ export function startCatalogSync() {
     timer = setInterval(run, 3600000);
     timer.unref?.();
 }
+//# sourceMappingURL=catalog.js.map

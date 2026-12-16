@@ -155,3 +155,4 @@ siteBansRouter.get('/api/ban-status', async (req, res) => {
         res.json({ permabanned: false, umimatchBanned: false });
     }
 });
+//# sourceMappingURL=site-bans.js.map

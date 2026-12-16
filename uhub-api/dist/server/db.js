@@ -29,3 +29,4 @@ export const db = new Kysely({
     // 13.044: every query is also timed for the site-health Databases page (monitor-db.ts); errors are still printed.
     log: monitorQueryLog('database', kyselyLogOption('database', ['error'])),
 });
+//# sourceMappingURL=db.js.map

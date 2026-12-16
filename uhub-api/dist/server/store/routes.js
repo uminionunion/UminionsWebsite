@@ -17,10 +17,10 @@ import { storeUploadedPicture } from '../safe-picture.js';
 import { sendSystemNotice } from '../umimail.js';
 import { fromInsideDockerOnly, verifyCode } from './wp-bridge.js';
 import { syncCatalog, skuReport, wooInfoFor, linkBySku } from './catalog.js';
-import { syncOrder, reconcileOrders, creditPixelTickets } from './orders.js';
-import { logAction, setActionState, reached } from './store-log.js';
+import { syncOrder, reconcileOrders, creditPixelTickets, shipByOf, UNION_HOUSE } from './orders.js';
+import { logAction, setActionState, reached, onceAction, PURCHASE_RETAIN } from './store-log.js';
 import { wpStore } from './wp-bridge.js';
-import { settleEscrowLedger, walletSummary, sellerSummary } from './wallet.js';
+import { settleEscrowLedger, walletSummary, sellerSummary, checkCanRelease, checkCanRefund, checkCanPayout } from './wallet.js';
 const ADMIN_ID = 1; // Salem HH: payouts only by the logged-in admin user id 1
 const dataDir = () => process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data');
 const clean = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, max);
@@ -112,8 +112,11 @@ storeRouter.get('/api/store/my-sales', requireAuth, async (req, res) => {
         .select(['e.id', 'e.wc_order_id', 'e.state', 'e.gross_cents', 'e.seller_cents', 'e.carrier', 'e.tracking', 'e.proof_at', 'e.approved_at', 'e.payout_at', 'e.payout_error', 'e.created_at',
         'e.denied_at', 'e.denied_reason', 'e.refund_state', 'e.proof_image_url', 'l.name', 'l.quantity'])
         .where('e.seller_user_id', '=', me(req)).orderBy('e.id', 'desc').limit(200).execute();
+    const photos = await photosFor(rows.map(r => r.id));
     res.set('Cache-Control', 'no-store').json({
-        sales: rows.map(r => ({ ...r, has_proof: !!r.proof_image_url, proof_image_url: undefined })),
+        sales: rows.map(r => ({ ...r, has_proof: !!r.proof_image_url, proof_image_url: undefined, photos: photos.get(r.id) || [],
+            // 21.029 (Salem B): ship within 7 days of the sale, or The unionHouse may refund the buyer.
+            ship_by: shipByOf(r.created_at) })),
         summary: await sellerSummary(me(req)),
     });
 });
@@ -132,42 +135,122 @@ storeRouter.get('/api/store/my-sales/:id/ship-to', requireAuth, async (req, res)
         res.status(502).json({ error: 'The address could not be read from the store just now. Please try again in a minute.' });
     }
 });
-/** The seller says it shipped. A photo of the shipped item is required (Salem C); carrier and tracking number help but are optional. */
+// 21.029 (Salem B): up to 5 shipping photos per sale, JPG or PNG only, each cleaned (re-made without hidden data) before it is kept.
+// Size per photo: 15 MB by default (proofMaxBytes below, Salem C). README 21.029 explains why not 3 GB.
+const PROOF_KINDS = new Set(['.jpg', '.jpeg', '.png']);
+const MAX_PROOF_PHOTOS = 5;
+// 21.029 (Salem C): 15 MB per photo, the same as the site's other pictures. Every common host takes that without special settings
+// (it fits under Apache's 64 MB request limit here and the upload reader's 64 MB, and well under what shared hosts and proxies allow
+// once raised from their small defaults), and a phone photo is about 2-8 MB.
+// STORE_PROOF_MAX_MB can change it, between 1 and 60 (above 60 the 64 MB request limits would refuse the upload anyway).
+const proofMaxBytes = () => Math.min(60, Math.max(1, Number(process.env.STORE_PROOF_MAX_MB) || 15)) * 1024 * 1024;
+const SHIPPING_STATES = ['awaiting_shipment', 'shipped_proof_submitted'];
+const proofFolder = () => path.join(dataDir(), 'store-proofs');
+async function photosFor(escrowIds) {
+    if (!escrowIds.length)
+        return new Map();
+    const rows = await db.selectFrom('SellerEscrowPhotos').select(['id', 'escrow_id']).where('escrow_id', 'in', escrowIds).orderBy('id').execute();
+    const map = new Map();
+    for (const r of rows)
+        map.set(r.escrow_id, [...(map.get(r.escrow_id) || []), r.id]);
+    return map;
+}
+/** Cleans and keeps one shipping photo for a sale. Returns an error text, or null when it was kept. */
+async function addProofPhoto(escrow, file) {
+    const count = await db.selectFrom('SellerEscrowPhotos').select(db.fn.countAll().as('n')).where('escrow_id', '=', escrow.id).executeTakeFirstOrThrow();
+    if (Number(count.n) >= MAX_PROOF_PHOTOS)
+        return `Up to ${MAX_PROOF_PHOTOS} photos per sale. Remove one first.`;
+    const stored = await storeUploadedPicture(file, proofFolder(), `proof-${escrow.id}-${randomUUID().slice(0, 8)}`, { extensions: PROOF_KINDS, kindsText: 'JPG or PNG', maxBytes: proofMaxBytes() });
+    if ('error' in stored)
+        return stored.error;
+    const bytes = fs.existsSync(path.join(proofFolder(), stored.fileName)) ? fs.statSync(path.join(proofFolder(), stored.fileName)).size : 0;
+    await db.insertInto('SellerEscrowPhotos').values({ escrow_id: escrow.id, file_name: stored.fileName, bytes, retain_until: PURCHASE_RETAIN() }).execute();
+    if (!escrow.proof_image_url) {
+        await db.updateTable('SellerEscrow').set({ proof_image_url: stored.fileName, updated_at: new Date().toISOString() }).where('id', '=', escrow.id).execute();
+        escrow.proof_image_url = stored.fileName;
+    }
+    await logAction(`escrow:${escrow.id}:photo:${stored.fileName}`, 'escrow-photo', String(escrow.id), 'purchase', { file: stored.fileName, bytes });
+    return null;
+}
+/** Add one shipping photo (field "photo"). The seller can add photos before or with "I shipped it", until The unionHouse decides. */
+storeRouter.post('/api/store/my-sales/:id/photos', requireAuth, async (req, res) => {
+    const escrow = await db.selectFrom('SellerEscrow').selectAll().where('id', '=', Number(req.params.id)).executeTakeFirst();
+    if (!escrow || escrow.seller_user_id !== me(req))
+        return res.status(404).json({ error: 'Not found' });
+    if (!SHIPPING_STATES.includes(escrow.state))
+        return res.status(409).json({ error: `This sale is ${escrow.state.replace(/_/g, ' ')}.` });
+    const file = req.files?.photo;
+    if (!file || Array.isArray(file))
+        return res.status(400).json({ error: 'Please attach one photo (JPG or PNG).' });
+    const problem = await addProofPhoto(escrow, file);
+    if (problem)
+        return res.status(400).json({ error: problem });
+    res.json({ ok: true, photos: (await photosFor([escrow.id])).get(escrow.id) || [] });
+});
+/** Remove one shipping photo, before The unionHouse decides. The last photo of a sale marked shipped can't be removed. */
+storeRouter.delete('/api/store/my-sales/:id/photos/:photoId', requireAuth, async (req, res) => {
+    const escrow = await db.selectFrom('SellerEscrow').selectAll().where('id', '=', Number(req.params.id)).executeTakeFirst();
+    if (!escrow || escrow.seller_user_id !== me(req))
+        return res.status(404).json({ error: 'Not found' });
+    if (!SHIPPING_STATES.includes(escrow.state))
+        return res.status(409).json({ error: `This sale is ${escrow.state.replace(/_/g, ' ')}.` });
+    const photo = await db.selectFrom('SellerEscrowPhotos').selectAll().where('id', '=', Number(req.params.photoId)).where('escrow_id', '=', escrow.id).executeTakeFirst();
+    if (!photo)
+        return res.status(404).json({ error: 'Not found' });
+    const others = await db.selectFrom('SellerEscrowPhotos').select(['file_name']).where('escrow_id', '=', escrow.id).where('id', '<>', photo.id).orderBy('id').execute();
+    if (escrow.state === 'shipped_proof_submitted' && !others.length)
+        return res.status(400).json({ error: 'Add another photo first: a sale marked shipped needs at least one.' });
+    await db.deleteFrom('SellerEscrowPhotos').where('id', '=', photo.id).execute();
+    if (escrow.proof_image_url === photo.file_name) {
+        await db.updateTable('SellerEscrow').set({ proof_image_url: others[0]?.file_name || null, updated_at: new Date().toISOString() }).where('id', '=', escrow.id).execute();
+    }
+    await fs.promises.rm(path.join(proofFolder(), path.basename(photo.file_name)), { force: true }).catch(() => undefined);
+    await logAction(`escrow:${escrow.id}:photo-removed:${photo.id}`, 'escrow-photo', String(escrow.id), 'purchase', { removed: photo.file_name });
+    res.json({ ok: true, photos: (await photosFor([escrow.id])).get(escrow.id) || [] });
+});
+/** The seller says it shipped. At least one photo of the shipped item is required (Salem C); carrier and tracking help but are optional. */
 storeRouter.post('/api/store/my-sales/:id/shipped', requireAuth, async (req, res) => {
     const escrow = await db.selectFrom('SellerEscrow').selectAll().where('id', '=', Number(req.params.id)).executeTakeFirst();
     if (!escrow || escrow.seller_user_id !== me(req))
         return res.status(404).json({ error: 'Not found' });
-    if (!['awaiting_shipment', 'shipped_proof_submitted'].includes(escrow.state))
+    if (!SHIPPING_STATES.includes(escrow.state))
         return res.status(409).json({ error: `This sale is ${escrow.state.replace(/_/g, ' ')}.` });
     const carrier = clean(req.body?.carrier, 60) || null;
     const tracking = clean(req.body?.tracking, 120) || null;
-    let proof = escrow.proof_image_url;
-    const file = req.files?.photo;
-    if ((!file || Array.isArray(file)) && !proof)
-        return res.status(400).json({ error: 'Please attach a photo of the shipped item.' });
-    if (file && !Array.isArray(file)) {
-        const stored = await storeUploadedPicture(file, path.join(dataDir(), 'store-proofs'), `proof-${escrow.id}-${randomUUID().slice(0, 8)}`);
-        if ('error' in stored)
-            return res.status(400).json({ error: stored.error });
-        proof = stored.fileName;
+    // A photo can come with this request too (one or several "photo" fields), or was added before through /photos.
+    const sent = req.files?.photo;
+    for (const file of (Array.isArray(sent) ? sent : sent ? [sent] : [])) {
+        const problem = await addProofPhoto(escrow, file);
+        if (problem)
+            return res.status(400).json({ error: problem });
     }
+    const photos = (await photosFor([escrow.id])).get(escrow.id) || [];
+    if (!photos.length && !escrow.proof_image_url)
+        return res.status(400).json({ error: 'Please attach a photo of the shipped item.' });
     const now = new Date().toISOString();
-    await logAction(`escrow:${escrow.wc_order_id}:${escrow.wc_item_id}:shipped:${now}`, 'escrow-shipped', String(escrow.id), 'purchase', { carrier, tracking });
-    await db.updateTable('SellerEscrow').set({ state: 'shipped_proof_submitted', carrier, tracking, proof_image_url: proof, proof_at: now, updated_at: now }).where('id', '=', escrow.id).execute();
+    await logAction(`escrow:${escrow.wc_order_id}:${escrow.wc_item_id}:shipped:${now}`, 'escrow-shipped', String(escrow.id), 'purchase', { carrier, tracking, photos: photos.length });
+    await db.updateTable('SellerEscrow').set({ state: 'shipped_proof_submitted', carrier, tracking, proof_at: now, updated_at: now }).where('id', '=', escrow.id).execute();
     const seller = await db.selectFrom('users').select('username').where('id', '=', escrow.seller_user_id).executeTakeFirst();
     const line = await db.selectFrom('StoreOrderLines').select(['name', 'quantity']).where('wc_order_id', '=', escrow.wc_order_id).where('wc_item_id', '=', escrow.wc_item_id).executeTakeFirst();
     await sendSystemNotice([ADMIN_ID], `Shipped: sale #${escrow.id} from ${seller?.username || 'a seller'}`, `${seller?.username || 'The seller'} checked off that they shipped ${line?.quantity ?? 1} × ${line?.name || 'the item'} (order #${escrow.wc_order_id}).`
-        + `${tracking ? `\nTracking: ${carrier || ''} ${tracking}` : ''}\nTheir photo is at the link below.\n\nIf it looks right, release ${money(escrow.seller_cents)} (97%) to them; ${money(escrow.union_cents)} (3%) stays in UnionWallet. `
-        + `If not, you can deny the sale and the buyer gets ${money(escrow.gross_cents)} back. Both are in Admin Hub → Store → Seller payouts.`, `/api/store/proof/${escrow.id}`, true, true);
+        + `${tracking ? `\nTracking: ${carrier || ''} ${tracking}` : ''}\nThey attached ${photos.length || 1} photo${(photos.length || 1) === 1 ? '' : 's'}; the first is at the link below, all of them in Admin Hub → Store → Seller payouts.\n\nIf it looks right, release ${money(escrow.seller_cents)} (97%) to them; ${money(escrow.union_cents)} (3%) stays in UnionWallet. `
+        + `If not, you can deny the sale and the buyer gets ${money(escrow.gross_cents)} back.`, `/api/store/proof/${escrow.id}`, true, true);
     await settleEscrowLedger(escrow.id);
-    res.json({ ok: true });
+    res.json({ ok: true, photos });
 });
-/** The proof photo: only its seller and user id 1 may see it. */
-storeRouter.get('/api/store/proof/:id', requireAuth, async (req, res) => {
-    const escrow = await db.selectFrom('SellerEscrow').select(['seller_user_id', 'proof_image_url']).where('id', '=', Number(req.params.id)).executeTakeFirst();
-    if (!escrow?.proof_image_url || (escrow.seller_user_id !== me(req) && me(req) !== ADMIN_ID))
+/** Shipping photos: only the sale's seller and user id 1 (The unionHouse) may see them. /proof/:id is the first; /proof/:id/:photoId any. */
+storeRouter.get('/api/store/proof/:id{/:photoId}', requireAuth, async (req, res) => {
+    const escrow = await db.selectFrom('SellerEscrow').select(['id', 'seller_user_id', 'proof_image_url']).where('id', '=', Number(req.params.id)).executeTakeFirst();
+    if (!escrow || (escrow.seller_user_id !== me(req) && me(req) !== ADMIN_ID))
         return res.status(404).end();
-    const file = path.join(dataDir(), 'store-proofs', path.basename(escrow.proof_image_url));
+    let name = escrow.proof_image_url;
+    if (req.params.photoId) {
+        const photo = await db.selectFrom('SellerEscrowPhotos').select('file_name').where('id', '=', Number(req.params.photoId)).where('escrow_id', '=', escrow.id).executeTakeFirst();
+        name = photo?.file_name || null;
+    }
+    if (!name)
+        return res.status(404).end();
+    const file = path.join(proofFolder(), path.basename(name));
     if (!fs.existsSync(file))
         return res.status(404).end();
     res.set('Cache-Control', 'private, no-store');
@@ -211,7 +294,8 @@ storeRouter.get('/api/store/admin/escrow', requireAuth, topAdmin, async (req, re
     if (state)
         query = query.where('e.state', '=', state);
     const rows = await query.orderBy('e.id', 'desc').limit(300).execute();
-    res.set('Cache-Control', 'no-store').json({ escrow: rows.map(r => ({ ...r, has_proof: !!r.proof_image_url, proof_image_url: undefined })) });
+    const photos = await photosFor(rows.map(r => r.id));
+    res.set('Cache-Control', 'no-store').json({ escrow: rows.map(r => ({ ...r, has_proof: !!r.proof_image_url, proof_image_url: undefined, photos: photos.get(r.id) || [] })) });
 });
 /** UnionWallet: its own money, what it holds for sales not yet released, and what it owes each seller (21.026). */
 storeRouter.get('/api/store/admin/wallet', requireAuth, topAdmin, async (_req, res) => {
@@ -224,6 +308,22 @@ storeRouter.get('/api/store/admin/actions', requireAuth, topAdmin, async (req, r
         query = query.where('state', '=', 'failed');
     res.set('Cache-Control', 'no-store').json({ actions: await query.orderBy('id', 'desc').limit(300).execute() });
 });
+/**
+ * 21.030 (Salem B): the no-overspend guard. When UnionWallet does not really hold the money for a release, a refund or a payout,
+ * nothing moves: the try is logged (StoreActionLog, kind money-blocked, kept 27 years), user id 1 gets one priority umiMail per
+ * problem, and the answer says why. So a code mistake or a refund made elsewhere can never make the Union pay out money it doesn't have.
+ */
+const BLOCKED_WORDS = { release: ['release', 'released'], refund: ['refund', 'refunded'], payout: ['payout', 'recorded as sent'] };
+async function blockMoney(escrow, what, result, res) {
+    const check = result;
+    const tries = await db.selectFrom('StoreActionLog').select(db.fn.countAll().as('n')).where('kind', '=', 'money-blocked').where('ref', '=', String(escrow.id)).executeTakeFirstOrThrow();
+    const key = `escrow:${escrow.id}:blocked:${what}:${Number(tries.n) + 1}`;
+    await logAction(key, 'money-blocked', String(escrow.id), 'purchase', { what, code: check.code, reason: check.reason, by: ADMIN_ID });
+    await setActionState(key, 'failed', check.reason);
+    await onceAction(`escrow:${escrow.id}:blocked-mail:${what}:${check.code}`, 'money-blocked-mail', String(escrow.id), 'purchase', () => sendSystemNotice([ADMIN_ID], `Blocked: ${BLOCKED_WORDS[what][0]} for sale #${escrow.id} (UnionWallet doesn't hold the money)`, `The ${BLOCKED_WORDS[what][0]} for sale #${escrow.id} (order #${escrow.wc_order_id}) was stopped, because ${check.reason}. Nothing moved.\n`
+        + `Please check the order in WooCommerce → Orders and Traffic → Store sales before trying again.`, null, true));
+    return res.status(409).json({ error: `Nothing was ${BLOCKED_WORDS[what][1]} for sale #${escrow.id}: ${check.reason}.`, blocked: check.code });
+}
 /**
  * Release (Salem C, I): user id 1 checked the photo and the check-off, and releases THIS sale only: 97% to the seller's account,
  * 3% to UnionWallet. The admin's screen shows the exact amount and sends it back as seller_cents; if it doesn't match the sale, nothing
@@ -238,12 +338,15 @@ storeRouter.post('/api/store/admin/escrow/:id/approve', requireAuth, userOne, as
     if (Number(req.body?.seller_cents) !== escrow.seller_cents) {
         return res.status(409).json({ error: `The amount to release for sale #${escrow.id} is ${money(escrow.seller_cents)}. Nothing was released; please check and try again.` });
     }
+    const canRelease = await checkCanRelease(escrow);
+    if (!canRelease.ok)
+        return blockMoney(escrow, 'release', canRelease, res);
     const now = new Date().toISOString();
     await logAction(`escrow:${escrow.id}:approved`, 'escrow-approved', String(escrow.id), 'purchase', { by: ADMIN_ID, seller_cents: escrow.seller_cents, union_cents: escrow.union_cents });
     await db.updateTable('SellerEscrow').set({ state: 'admin_approved', approved_by: ADMIN_ID, approved_at: now, updated_at: now }).where('id', '=', escrow.id).execute();
     await settleEscrowLedger(escrow.id);
     await setActionState(`escrow:${escrow.id}:approved`, 'confirmed');
-    await sendSystemNotice([escrow.seller_user_id], `Released: ${money(escrow.seller_cents)} for sale #${escrow.id}`, `The Union Secretary checked your shipping photo and released your 97% (${money(escrow.seller_cents)}) for order #${escrow.wc_order_id} to your seller account. You'll get another umiMail when it is sent to you.`, null, true, true);
+    await sendSystemNotice([escrow.seller_user_id], `Approved: ${money(escrow.seller_cents)} is now in your seller account (sale #${escrow.id})`, `${UNION_HOUSE} checked your shipping photos and approved this sale. ${money(escrow.seller_cents)} (your 97% of ${money(escrow.gross_cents)}) moved from the Union account (UnionWallet) to your seller account; the other 3% (${money(escrow.union_cents)}) stays with ${UNION_HOUSE}.\nOrder #${escrow.wc_order_id}. You'll get another umiMail when the money is sent to you.`, null, true, true);
     res.json({ ok: true });
 });
 /**
@@ -259,7 +362,10 @@ storeRouter.post('/api/store/admin/escrow/:id/deny', requireAuth, userOne, async
     if (!again && !['awaiting_shipment', 'shipped_proof_submitted'].includes(escrow.state)) {
         return res.status(409).json({ error: escrow.state === 'denied' ? 'This sale is already denied and refunded.' : 'Only a sale whose money is still held can be denied.' });
     }
-    const reason = clean(req.body?.reason, 300) || (again ? escrow.denied_reason : null) || 'Not approved by the Union';
+    const canRefund = await checkCanRefund(escrow);
+    if (!canRefund.ok)
+        return blockMoney(escrow, 'refund', canRefund, res);
+    const reason = clean(req.body?.reason, 300) || (again ? escrow.denied_reason : null) || `Not approved by ${UNION_HOUSE}`;
     const attempts = await db.selectFrom('StoreActionLog').select(db.fn.countAll().as('n')).where('kind', '=', 'escrow-deny').where('ref', '=', String(escrow.id)).executeTakeFirstOrThrow();
     const key = `escrow:${escrow.id}:deny:${Number(attempts.n) + 1}`;
     await logAction(key, 'escrow-deny', String(escrow.id), 'purchase', { by: ADMIN_ID, reason, refund_cents: escrow.gross_cents });
@@ -282,9 +388,9 @@ storeRouter.post('/api/store/admin/escrow/:id/deny', requireAuth, userOne, async
     await settleEscrowLedger(escrow.id);
     await setActionState(key, 'confirmed');
     const order = await db.selectFrom('StoreOrders').select(['buyer_user_id']).where('wc_order_id', '=', escrow.wc_order_id).executeTakeFirst();
-    await sendSystemNotice([escrow.seller_user_id], `Sale #${escrow.id} was not approved`, `The Union Secretary did not approve sale #${escrow.id} (order #${escrow.wc_order_id}), so the buyer was refunded and nothing will be paid out for it.\nReason: ${reason}`, null, true, true);
+    await sendSystemNotice([escrow.seller_user_id], `Sale #${escrow.id} was not approved`, `${UNION_HOUSE} did not approve sale #${escrow.id} (order #${escrow.wc_order_id}), so the buyer was refunded and nothing will be paid out for it.\nReason: ${reason}`, null, true, true);
     if (order?.buyer_user_id) {
-        await sendSystemNotice([order.buyer_user_id], `Refund for order #${escrow.wc_order_id}`, `${money(escrow.gross_cents)} is on its way back to how you paid, because this sale was not approved by the Union. Banks can take a few days to show it.`, null, true, true);
+        await sendSystemNotice([order.buyer_user_id], `Refund for order #${escrow.wc_order_id}`, `${money(escrow.gross_cents)} is on its way back to how you paid, because ${UNION_HOUSE} did not approve this sale (the seller didn't show it was shipped as needed). Banks can take a few days to show it.`, null, true, true);
     }
     await setActionState(key, 'delivered');
     void syncOrder(escrow.wc_order_id).catch(() => undefined); // brings our copy of the order up to date (refund lines)
@@ -306,6 +412,11 @@ storeRouter.post('/api/store/admin/escrow/:id/payout', requireAuth, userOne, asy
     const reason = clean(req.body?.reason, 300);
     if (outcome === 'sent' && !reference)
         return res.status(400).json({ error: 'Give the payout reference (for example the bank or Stripe transfer id).' });
+    if (outcome === 'sent') {
+        const canPay = await checkCanPayout(escrow);
+        if (!canPay.ok)
+            return blockMoney(escrow, 'payout', canPay, res);
+    }
     const attempts = await db.selectFrom('StoreActionLog').select(db.fn.countAll().as('n')).where('kind', '=', 'payout').where('ref', '=', String(escrow.id)).executeTakeFirstOrThrow();
     const key = `payout:${escrow.id}:${Number(attempts.n) + (outcome === 'failed' ? 0 : 1)}`;
     const row = await logAction(key, 'payout', String(escrow.id), 'purchase', { cents: escrow.seller_cents, reference, by: ADMIN_ID });
@@ -324,7 +435,7 @@ storeRouter.post('/api/store/admin/escrow/:id/payout', requireAuth, userOne, asy
     else {
         await setActionState(key, 'failed', reason || 'Payout failed');
         await db.updateTable('SellerEscrow').set({ state: 'payout_failed', payout_error: reason || 'Payout failed', updated_at: now }).where('id', '=', escrow.id).execute();
-        await sendSystemNotice([escrow.seller_user_id], `Payment did not go through: sale #${escrow.id}`, `Sending your ${money(escrow.seller_cents)} failed${reason ? ` (${reason})` : ''}. Please check your payout details with the admin; it will be tried again by hand.`, null, true, true);
+        await sendSystemNotice([escrow.seller_user_id], `Payment did not go through: sale #${escrow.id}`, `Sending your ${money(escrow.seller_cents)} failed${reason ? ` (${reason})` : ''}. Please check your payout details with ${UNION_HOUSE} by umiMail; it will be sent again by hand.`, null, true, true);
     }
     res.json({ ok: true });
 });
@@ -347,3 +458,4 @@ storeRouter.post('/api/store/admin/credit-pixeltickets', requireAuth, userOne, a
     res.json({ ok: true, amount });
 });
 export default storeRouter;
+//# sourceMappingURL=routes.js.map

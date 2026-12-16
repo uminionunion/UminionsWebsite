@@ -205,3 +205,4 @@ router.post('/api/account/delete', requireAuth, async (req, res) => {
     }
 });
 export default router;
+//# sourceMappingURL=my-stuff.js.map

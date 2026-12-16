@@ -3495,6 +3495,9 @@ lives, how it works, and how to undo it. Entries are numbered 21.001, 21.002 …
 [21.026 Seller payments](#21026-how-a-seller-gets-paid-sales-section-shipping-photo-release-or-deny-unionwallet) ·
 [21.027 Deleted accounts](#21027-deleted-accounts-erased-after-30-days-privacy-page-under-13-contact) ·
 [21.028 Store sales page](#21028-store-sales-in-the-traffic-button-who-bought-what-from-whom-and-shipping-times) ·
+[21.029 Sale umiMails + photos](#21029-sale-umimails-the-buyers-receipt-the-7-day-rule-and-up-to-5-shipping-photos-the-unionhouse) ·
+[21.030 Money trail](#21030-the-money-trail-every-cent-followed-and-no-payout-the-union-cant-cover) ·
+[21.031 Error tracing](#21031-error-tracing-two-new-traffic-pages-and-the-big-everything-test) ·
 [21.000 The original plan](#21000-the-plan-written-before-v306-kept-for-history)
 
 ### 21.001 How to read section 21, and the V3.06 map
@@ -3541,6 +3544,7 @@ only `require_once`s. The Astra enqueue code, the child theme header and the pag
 | Security | `uhub-api/server/session-cookie.ts`, `request-guards.ts`, `chatroom-lock.ts`, `account-settings.ts`, `inc/uminion-security.php`, `apache-uminion-security.conf` |
 | Mail | `uhub-api/server/umimail-queue.ts` |
 | Accounts | `uhub-api/server/account-purge.ts` (21.027, erases deleted accounts' leftovers after 30 days) |
+| Error tracing | `uhub-api/server/error-trace.ts`, `includes/uhub/src/features/hub/ErrorTracesPage.tsx` (21.031) |
 | Database | `uhub-api/scripts/init-v306.cjs` (every new table and column) |
 | Infrastructure | `docker-compose.yml` (named volume, ports), `scripts/fetch-wordpress-extensions.sh`, `scripts/vps-move-wordpress-to-named-volume.sh`, `scripts/start-wordpress.sh` |
 | Apps | `app-web/` (manifest, service worker, icons, offline/privacy/delete-account pages), `apps/uminion-app/` (Android + iPhone), `.github/workflows/build-android-app.yml` |
@@ -3806,7 +3810,7 @@ The checkout panel shows **WooCommerce's own checkout page**, so a gateway is a 
 
 Run on 2026-12-15, in Claude Duet's cloud computer, on the final code of this branch. "×2" means run twice, both times green.
 
-**1. Automated tests (`cd uhub-api && npm test`): 160 of 160 passed, ×2.** 33 test files. **After 21.026–21.028 (second round, same day): 161 of 161, ×2**, 34 files (see point 7). The ones added in V3.06:
+**1. Automated tests (`cd uhub-api && npm test`): 160 of 160 passed, ×2.** 33 test files. **After 21.026–21.028 (second round, same day): 161 of 161, ×2**, 34 files (see point 7). **After 21.029–21.031 (round 4): 164 of 164, ×2**, 36 files (see point 8). The ones added in V3.06:
 
 | Test file | What it proves |
 |---|---|
@@ -3869,6 +3873,18 @@ and works.
 - PHP syntax check of `inc/uminion-store-bridge.php` (PHP 8.3): clean. The new `refund-line` route and the ship-to address were not run
   against a real WooCommerce this round (the container tool was not available); they use WooCommerce's own `wc_create_refund` and the
   order's shipping address. Check once after the deploy: deny a small test sale and see the refund in WooCommerce → Orders and Stripe.
+
+**8. Round 4 (21.029 to 21.031: sale umiMails and photos, the money trail and its guards, error tracing), 2026-12-15.**
+- `npm test`: **164 of 164, ×2**, 36 files. New: `v306-everything.test.mjs` (2 tests: the error-trace cleaner, and the whole round end to end:
+  main doors answer with a request id, sale and receipt umiMails, photo limits including a 16 MB photo refused, release, refund and payout
+  blocked and logged when UnionWallet doesn't hold the money, then the real release, payout and deny with the buyer and seller in the trail and
+  every sale adding up, a real server error and a browser error on the Error traces pages with file, line, request id and member, and nothing
+  private kept) and `v306-ship-reminders.test.mjs` (5-day reminder and 7-day notices once each, nothing refunded). `v306-store-flow.test.mjs`
+  now also checks the sale umiMails, the receipt, priority sending, up to 5 photos and who can see them, and the approved umiMail's amount.
+- uhub-api `npm run build` and server TypeScript check: clean. uHub `npm run build`: clean; TypeScript check: still the same 53 old messages.
+- No PHP, `docker-compose.yml`, `front-page.php`, `functions.php` or deploy workflow file was changed this round.
+- Not tested here: the new pages in a real browser on the live site, and a real Stripe refund. After the deploy, open Traffic pages 18 and 19
+  as user id 1, and deny one small test sale to see the refund and the trail.
 
 ### 21.021 Getting approved on Google Play and the App Store
 
@@ -4086,11 +4102,14 @@ Don't delete the old anonymous WordPress volume for at least a month.
    to the optional quests.
 9. ~~**Erase soft-deleted content of deleted accounts** after a waiting period~~ (done in 21.027: 30 days).
 10. **Stripe Connect** for automatic seller payouts instead of recording payouts by hand (Quest 138).
-13. **Remind sellers who haven't shipped**, and tell user 1 about slow shippers (Quest 139).
+13. ~~**Remind sellers who haven't shipped**, and tell user 1 about slow shippers (Quest 139).~~ (done in 21.029: 5-day reminder, 7-day notices)
 14. **Products made only in WooCommerce** shown in the uHub (Quest 140).
 15. **Million-Pixel prices per change:** 1, 2, 4 … 512 PixelTickets today; change only if Salem wants (Quest 145).
+16. **A daily money check** that umiMails user id 1 only when a sale stops adding up (Quest 146, from 21.030).
+17. **Compare UnionWallet with Stripe's real balance** each day, read only (Quest 147, from 21.030).
+18. **Error alerts** for new or sudden errors, and source-file lines for uHub page errors (Quest 148, from 21.031).
 
-All of these are in `Quests-To-Tackle-On-Before-3rd-Birthday.md`, Part 7, "V3.06 optional quests" (Quests 53 and 137 to 145; item 0 is
+All of these are in `Quests-To-Tackle-On-Before-3rd-Birthday.md`, Part 7, "V3.06 optional quests" (Quests 53 and 137 to 148; item 0 is
 Quest 137, item 7 Quest 143, item 6 Quest 144, items 11 and 12 Quests 142 and 141), each with what brought it up.
 11. **WooCommerce webhooks** (optional; WordPress already nudges uhub-api and the hourly check catches misses): WooCommerce → Settings
     → Advanced → Webhooks → "Order updated" to `http://uhub-api:4001/api/store/webhooks`, with a secret also set as
@@ -4123,7 +4142,7 @@ member who paid. **UnionWallet** = the Union's money, which holds every member s
    so far, what is waiting, what was released, what was sent, and per sale the item, the amount they get and **where to ship it**. The
    address is read from that order's WooCommerce checkout each time the seller opens it (shipping address, or billing if there is none),
    only while the sale still needs shipping. The uHub never stores the address.
-4. **The seller ships, then presses "I shipped it"** for that one sale and **must attach a photo** of the shipped item (carrier and
+4. **The seller ships, then presses "I shipped it"** for that one sale and **must attach a photo** (21.029: 1 to 5 photos, JPG or PNG, 15 MB each) of the shipped item (carrier and
    tracking number are optional). User id 1 gets a umiMail with the photo link and the exact amounts. A seller can replace the photo
    until user 1 decides.
 5. **User id 1 decides** in **Admin Hub → Store → Seller payouts** (`StoreAdminPanel.tsx`), which shows each sale with seller, buyer,
@@ -4138,7 +4157,7 @@ member who paid. **UnionWallet** = the Union's money, which holds every member s
    (bank or Stripe transfer, by hand for now) and presses **Payout sent** with the transfer's reference, or **Payout failed** (the seller
    is told; never retried automatically). Automatic sending is Quest 138 (Stripe Connect).
 
-**Every movement is written to the database.** `WalletLedger` (new table, `scripts/init-v306.cjs`, kept 27 years) has three accounts:
+**Every movement is written to the database.** `WalletLedger` (new table, `scripts/init-v306.cjs`, kept 27 years) has three accounts (21.030 adds `paid_to_seller` and `refunded_to_buyer`, and the guards):
 `union_held` (member sales held), `union` (UnionWallet's own: union stores, PixelTickets, every released 3%) and `seller` (what the Union
 owes each seller). Rows are never edited; each says which sale and why. `server/store/wallet.ts` works out what each sale's balance
 should be from its state and adds one row for the difference, so running it twice adds nothing. The admin page's top box shows
@@ -4183,6 +4202,107 @@ sellers ship and how long they take, shown to the logged-in user id 1 in one of 
 - **Where the numbers come from:** the store's own records (`StoreOrders`, `StoreOrderLines`, `SellerEscrow`), kept 27 years, so nothing
   new is stored. Shipping time runs from the paid order to the seller's "I shipped it" with a photo.
 - **Undo:** remove the `Store sales` line from `HEALTH_PAGES` (`HealthPages.tsx`) and `addSalesStatsRoutes` from `server/monitor.ts`.
+
+### 21.029 Sale umiMails, the buyer's receipt, the 7-day rule, and up to 5 shipping photos (The unionHouse)
+
+Salem's round 4 answer B (2026-12-15). **The unionHouse** is the name sellers and buyers see for the admin user id 1, who holds
+UnionWallet and takes the 3%. Every message below is a **priority umiMail**: delivered at once, ahead of everything else, and never
+counted against anyone's weekly immediates (21.006).
+
+- **The seller, when a sale happens** (`server/store/orders.ts`): "You made a sale: ship N × item by <day>". It says what was bought, the
+  seller's 97%, that The unionHouse holds the money in UnionWallet, and to **ship it and let us know within 7 days, or the money may be
+  returned to the buyer**, then the three steps (Sales Section for the address; "I shipped it" with photos; The unionHouse releases).
+- **The buyer, when the payment goes through:** "Receipt: order #N, $X paid", with each item and who sold it, shipping, tax, the total
+  paid (card, through Stripe), the time, the 7-day note for member items, and where to find the order (uHub → Home → My Store → My orders).
+  It is kept in the buyer's saved umiMail.
+- **The buyer, when the payment fails:** says it did not go through and to try again. Also kept.
+- **The seller, when The unionHouse approves:** "Approved: $X is now in your seller account (sale #N)": how much (their 97% of the sale)
+  moved from the Union account (UnionWallet) to their seller account, and that the 3% stays with The unionHouse.
+- **The 7-day rule** (`remindLateShipping`, runs every hour): at 5 days without "I shipped it" the seller gets one reminder; at 7 days the
+  seller gets "Late: … is not marked shipped" and user id 1 gets "Not shipped in 7 days: sale #…" (wait, or deny and refund). **Nothing
+  is refunded by itself**: the decision stays with user id 1 (Salem HH). The Sales Section shows "Ship by <day>", or "Late" in red.
+- **Up to 5 shipping photos per sale, JPG or PNG only.** "I shipped it" needs at least one; the seller can add more (one per upload, so
+  each upload stays small) and remove them until The unionHouse decides (the last one can't be removed once marked shipped). Each photo
+  is **cleaned** before it is kept (re-made by the picture library, so hidden data and anything that isn't a real picture is dropped,
+  `server/safe-picture.ts`). Only the seller and user id 1 can open them (`GET /api/store/proof/:id/:photoId`). The admin's Seller
+  payouts list shows them all. New table `SellerEscrowPhotos` (kept 27 years with the sale), `scripts/init-v306.cjs`.
+- **Photo size: 15 MB per photo** (Salem C, "a reasonable limit where servers accept generally everywhere"). Why not 3 GB: no photo is that
+  big (a phone photo is about 2 to 8 MB, even a high-end camera's JPG is under 15 MB), and the cleaner opens the whole picture in memory,
+  so one 3 GB upload could stop the server for everyone. 15 MB fits under this site's own limits (Apache 64 MB per request, the upload
+  reader 64 MB per file) and under what web hosts and proxies normally allow once uploads are switched on, and it matches the site's
+  other picture uploads. It can be changed without code with `STORE_PROOF_MAX_MB` (1 to 60) in uhub-api's environment; it is not needed.
+- **Routes:** `POST /api/store/my-sales/:id/photos` (field `photo`), `DELETE /api/store/my-sales/:id/photos/:photoId`,
+  `POST /api/store/my-sales/:id/shipped` (photos already added, or attached here; carrier and tracking optional).
+- **Tests:** `v306-store-flow.test.mjs` (sale and receipt umiMails, priority, GIF refused, 6th photo refused, remove, who can see them,
+  approved umiMail with the amount, failed-payment umiMail), `v306-ship-reminders.test.mjs` (new: 5-day reminder and 7-day notices sent
+  once each, nothing refunded), `v306-everything.test.mjs` (a 16 MB photo refused with "15 MB" in the message).
+- **Undo:** remove `remindLateShipping` from the hourly job in `server/store/index.ts`; set `immediate` back to `false` in the notices.
+
+### 21.030 The money trail: every cent followed, and no payout the Union can't cover
+
+Salem's round 4 answer B (2026-12-15): track when a buyer's money moves to UnionWallet and when UnionWallet moves it to the seller, so
+"we don't lose a dime", and never pay a seller or refund a buyer if UnionWallet doesn't have that money, "so we don't cause an
+accidental bankruptcy via code".
+
+- **Five accounts in `WalletLedger` now** (`server/store/wallet.ts`; rows are never edited, every row says which sale and why):
+  - `union_held`: the buyer's money held in UnionWallet. The row now **names the buyer** ("paid by buyer u5 into UnionWallet").
+  - `seller`: released to a seller, not sent yet. `union`: UnionWallet's own money (the 3%, union stores, PixelTickets).
+  - **new `paid_to_seller`**: money sent out of UnionWallet to the seller, with the payout reference.
+  - **new `refunded_to_buyer`**: money given back to the buyer (denied and refunded, or refunded in WooCommerce).
+- **So the trail of each sale reads:** buyer → UnionWallet (held) → seller's account (97%) + UnionWallet (3%) → sent to the seller; or
+  buyer → UnionWallet (held) → back to the buyer. For every sale, all its rows add up to exactly the sale's amount.
+- **Held money is only counted while the store shows it as paid.** If an order was refunded in WooCommerce or Stripe, the held amount
+  follows it down, so the record can never "hold" money that already left.
+- **The no-overspend guards.** Before anything moves, the server checks that UnionWallet really has it:
+  - **Release to the seller** and **refund to the buyer** need: the order still paid in the store's copy of WooCommerce (not refunded),
+    this sale's held amount in the ledger at least the whole sale, and UnionWallet's total held money at least the whole sale.
+  - **Payout sent** needs: the ledger owing this seller this sale's 97%, and the seller's total owed at least that much.
+  - If any check fails, **nothing moves**: the answer says why (409), the try is written to `StoreActionLog` (kind `money-blocked`,
+    state failed, kept 27 years; Admin Hub → Store → Problems tab), and user id 1 gets **one** priority umiMail per problem
+    ("Blocked: release for sale #N (UnionWallet doesn't hold the money)").
+- **Money check on the admin page** (Admin Hub → Store → Seller payouts, top box, and `GET /api/store/admin/wallet` → `money_check`): sent
+  to sellers so far, given back to buyers so far, and a green "all N sales add up, and no account is below zero", or in red the sales that
+  don't add up and any account below zero.
+- **Tests:** `v306-everything.test.mjs` refunds a sale behind the store's back and shortens UnionWallet's record, and checks that release,
+  refund and payout are all blocked, logged and mailed once each; then that the real release, payout and deny write the buyer and seller
+  into the trail, each sale adds up to its amount, nothing is left held and the money check is green.
+- **Undo:** remove the `checkCanRelease` / `checkCanRefund` / `checkCanPayout` lines in `server/store/routes.ts`. The extra ledger rows can
+  stay (older code ignores accounts it doesn't know).
+
+### 21.031 Error tracing: two new Traffic pages, and the big "everything" test
+
+Salem's round 4 answer A (2026-12-15): pages in the Traffic window, for the logged-in user id 1, showing where every error happened, so
+"we can find exactly where certain errors occurred", plus a big new test.
+
+- **Where:** uHub → **Traffic** → page 18 **Error traces** and page 19 **Error trace detail** (`includes/uhub/src/features/hub/ErrorTracesPage.tsx`).
+  User id 1 only (`uhub-api/server/error-trace.ts`: `GET /api/monitor/traces`, `GET /api/monitor/traces/:id`, `POST /api/monitor/traces/seen`;
+  guests get 401, everyone else 403).
+- **What each trace holds:**
+  - **Where in the code:** file and line in our source (for example `server/store/routes.ts:150`) and the function. The server now writes
+    source maps (`tsconfig.server.json`), so lines point at the `.ts` file, not the built one. For errors in the uHub page itself: the
+    built file and line the browser gave.
+  - **Which request:** method and route (`GET /api/store/my-sales`), status, how long it took, and a **request id**. Every answer now
+    carries that id in an `X-Request-Id` header, so a member's error can be matched to its trace (search for it on page 18).
+  - **Who:** the member's user id (or guest), the area of the site, and the browser kind ("Chrome on Android"). Browser errors stay
+    anonymous, as the beacon always was.
+  - **Which fields were sent:** the names only (for example `query: email, note`), never what was typed.
+  - **The stack:** our own lines first, then the library lines, with **secrets and personal data taken out** before anything is written:
+    log-in tokens, passwords, keys, cookies, card and bank numbers, email addresses, phone numbers and internet addresses become `[token]`,
+    `[hidden]`, `[key]`, `[number]`, `[email]`, `[phone]`, `[ip]`.
+- **What gets traced:** API answers of 500 or more, errors thrown inside a request, `console.error` during a request or outside one,
+  crashes (written before Node stops), and the uHub page's own script errors (sent with the beacon, now with their stack). A 404 or a
+  refused log-in is not an error and is not traced. At most 120 traces a minute, kept **90 days** like the other error logs (the
+  "Errors + logs" page lists the new `error_traces` table). The old "Errors + logs" page (page 3) keeps working as before.
+- **Page 18** groups the same error at the same place ("12 times, 3 members, last at …"), lists files with the most errors and every error
+  newest first, with filters (days, kind, search by message, route, file or request id). Press a row to open its trace; "Mark seen"
+  clears the red. **Page 19** opens one trace in full: the one pressed last, or any trace by its number or request id.
+- **The big test `v306-everything.test.mjs`** (2 tests): the cleaner takes out every kind of secret and keeps file:line and dates; the
+  site's main doors answer without a 500 and carry a request id; the pages are user id 1 only; a full sale with its umiMails; the photo
+  limits; the money guards (21.030); then a real server error (a table taken away under the running server) lands on page 18 with the
+  route, status 500, user id 4, `server/store/routes.ts` and its line, found by its request id, with the field names but no email or phone;
+  a browser error with an email and a log-in token in it is traced without either; a 404 is not traced; only user id 1 can mark seen.
+- **Undo:** remove the `Error traces` lines from `HEALTH_PAGES` (`HealthPages.tsx`) and `PAGE_TITLES` (`TrafficModal.tsx`), and the
+  `recordTrace` / `addErrorTraceRoutes` lines from `server/monitor.ts`. The `error_traces` table in `logs.sqlite` can stay.
 
 ### 21.000 The plan, written before V3.06 (kept for history)
 

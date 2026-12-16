@@ -128,6 +128,12 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
       form.append('photo', new Blob([png], { type: 'image/png' }), 'shipped.png');
       return fetch(`${base}/api/store/my-sales/${id}/shipped`, { method: 'POST', headers: { Cookie: `token=${tokenFor(user)}`, Origin: base }, body: form });
     };
+    const addPhoto = (id, user, name = 'more.png') => {
+      const form = new FormData();
+      form.append('photo', new Blob([png], { type: 'image/png' }), name);
+      return fetch(`${base}/api/store/my-sales/${id}/photos`, { method: 'POST', headers: { Cookie: `token=${tokenFor(user)}`, Origin: base }, body: form });
+    };
+    const mail = (owner, subjectLike) => db.prepare('SELECT subject, body FROM UmiMail WHERE owner_id = ? AND subject LIKE ? ORDER BY id DESC').get(owner, subjectLike);
     const ledger = prefix => db.prepare('SELECT coalesce(sum(delta_cents),0) AS n FROM WalletLedger WHERE ref LIKE ?').get(`${prefix}:%`).n;
     const nudge = (id, headers = {}) => call('/api/store/internal/event', { method: 'POST', body: { type: 'order.paid', id }, headers });
 
@@ -161,6 +167,12 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
     assert.equal(db.prepare("SELECT count(*) AS n FROM StoreActionLog WHERE action_key = 'order:101:money-held-notice'").get().n, 1, 'one money-held umiMail to user 1');
     assert.equal(ledger(`escrow:${escrow[0].id}:held`), gross, 'UnionWallet holds the whole sale');
     assert.equal(ledger(`escrow:${escrow[0].id}:seller`), 0, 'nothing is the seller\'s yet');
+    // 21.029 (Salem B): priority umiMails on a sale: the seller (what, ship within 7 days) and the buyer (receipt).
+    const soldMail = mail(4, 'You made a sale%');
+    assert.ok(soldMail && soldMail.body.includes('within 7 days') && soldMail.body.includes('Seller tee') && soldMail.body.includes('The unionHouse'), 'the seller is told what sold and to ship within 7 days');
+    const receiptMail = mail(5, 'Receipt: order #101%');
+    assert.ok(receiptMail && receiptMail.body.includes('Your payment went through') && receiptMail.body.includes('Total paid') && receiptMail.body.includes('Seller tee'), 'the buyer gets a receipt');
+    assert.equal(db.prepare("SELECT count(*) AS n FROM UmiMailQueue WHERE subject LIKE 'Receipt: order #101%' AND immediate = 1").get().n, 1, 'sent as a priority umiMail');
 
     // ---- 3. The seller and user 1 ----
     const sales = await (await call('/api/store/my-sales', { user: 4 })).json();
@@ -179,7 +191,19 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
     assert.equal((await call(`/api/store/my-sales/${escrowId}/shipped`, { user: 4, method: 'POST', body: { carrier: 'USPS', tracking: '9400 1111' },
       headers: { Origin: base } })).status, 400, 'a photo of the shipped item is required');
     assert.equal((await call(`/api/store/admin/escrow/${escrowId}/approve`, { user: 1, method: 'POST', body: { seller_cents: escrow[0].seller_cents } })).status, 409, 'no release before the seller ships');
+    assert.equal((await addPhoto(escrowId, 4, 'shipped.gif')).status, 400, 'shipping photos are JPG or PNG only');
+    assert.equal((await addPhoto(escrowId, 5)).status, 404, 'only the seller adds photos');
     assert.equal((await shipWithPhoto(escrowId, 4, { carrier: 'USPS', tracking: '9400 1111' })).status, 200);
+    for (let i = 0; i < 4; i += 1) assert.equal((await addPhoto(escrowId, 4)).status, 200, `photo ${i + 2}`);
+    assert.equal((await addPhoto(escrowId, 4)).status, 400, 'up to 5 photos per sale');
+    const photoIds = db.prepare('SELECT id FROM SellerEscrowPhotos WHERE escrow_id = ? ORDER BY id').all(escrowId).map(r => r.id);
+    assert.equal(photoIds.length, 5);
+    assert.equal((await call(`/api/store/my-sales/${escrowId}/photos/${photoIds[4]}`, { user: 4, method: 'DELETE', headers: { Origin: base } })).status, 200, 'the seller can remove one');
+    assert.equal((await call(`/api/store/proof/${escrowId}/${photoIds[1]}`, { user: 1 })).status, 200, 'The unionHouse sees each photo');
+    assert.equal((await call(`/api/store/proof/${escrowId}/${photoIds[1]}`, { user: 5 })).status, 404);
+    const mySales = await (await call('/api/store/my-sales', { user: 4 })).json();
+    assert.equal(mySales.sales.find(x => x.id === escrowId).photos.length, 4);
+    assert.ok(mySales.sales.find(x => x.id === escrowId).ship_by, 'the Sales Section shows a ship-by date');
     assert.ok(db.prepare('SELECT proof_image_url FROM SellerEscrow WHERE id = ?').get(escrowId).proof_image_url, 'the photo is kept');
     assert.equal((await call(`/api/store/proof/${escrowId}`, { user: 1 })).status, 200, 'user 1 sees the photo');
     assert.equal((await call(`/api/store/proof/${escrowId}`, { user: 5 })).status, 404, 'the buyer does not');
@@ -191,6 +215,8 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
     assert.equal((await call(`/api/store/admin/escrow/${escrowId}/approve`, { user: 1, method: 'POST', body: { seller_cents: gross } })).status, 409, 'a seller never gets more than their 97%');
     assert.equal(db.prepare('SELECT state FROM SellerEscrow WHERE id = ?').get(escrowId).state, 'shipped_proof_submitted', 'nothing was released by a wrong amount');
     assert.equal((await call(`/api/store/admin/escrow/${escrowId}/approve`, { user: 1, method: 'POST', body: { seller_cents: escrow[0].seller_cents } })).status, 200);
+    const approvedMail = mail(4, 'Approved:%');
+    assert.ok(approvedMail && approvedMail.body.includes(`${(escrow[0].seller_cents / 100).toFixed(2)}`) && approvedMail.body.includes('The unionHouse'), 'the seller is told how much moved to their seller account');
     assert.deepEqual([ledger(`escrow:${escrowId}:held`), ledger(`escrow:${escrowId}:seller`), ledger(`escrow:${escrowId}:union`)],
       [0, escrow[0].seller_cents, escrow[0].union_cents], 'release: 97% to the seller account, 3% to UnionWallet');
     const wallet = await (await call('/api/store/admin/wallet', { user: 1 })).json();
@@ -221,6 +247,7 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
     await nudge(102);
     await sleep(3500);
     assert.equal(db.prepare("SELECT count(*) AS n FROM StoreActionLog WHERE action_key = 'order:102:payment-failed-notice'").get().n, 1);
+    assert.ok(mail(5, 'Your payment did not go through%')?.body.includes('try again'), 'the buyer is asked to try again');
     assert.equal(db.prepare('SELECT count(*) AS n FROM SellerEscrow WHERE wc_order_id = 102').get().n, 0);
 
     // ---- 5b. A whole-order refund that names no lines (how a Stripe dashboard refund arrives): still undoes the hold and tickets.

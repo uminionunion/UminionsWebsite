@@ -106,3 +106,4 @@ export function addSalesStatsRoutes(router, authenticate) {
         }
     });
 }
+//# sourceMappingURL=sales-stats.js.map

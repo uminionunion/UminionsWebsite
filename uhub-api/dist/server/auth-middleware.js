@@ -59,3 +59,4 @@ export const authenticateOptional = (req, _res, next) => {
 };
 // Alias for compatibility with memes.ts
 export const requireAuth = authenticate;
+//# sourceMappingURL=auth-middleware.js.map

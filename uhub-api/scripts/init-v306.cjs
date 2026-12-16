@@ -217,6 +217,16 @@ module.exports = function initV306(db) {
     CREATE INDEX IF NOT EXISTS idx_walletledger_escrow ON WalletLedger(escrow_id);`);
     // 21.027 (Salem J): a deleted account's leftover personal data is erased 30 days after the delete; this marks it done.
     addColumn('users', 'personal_data_purged_at', 'TEXT');
+    // 21.029 (Salem B): up to 5 shipping photos per sale (JPG/PNG, cleaned). SellerEscrow.proof_image_url stays the first one.
+    db.exec(`CREATE TABLE IF NOT EXISTS SellerEscrowPhotos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      escrow_id INTEGER NOT NULL,
+      file_name TEXT NOT NULL,
+      bytes INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      retain_until TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_sellerescrowphotos_escrow ON SellerEscrowPhotos(escrow_id);`);
   })();
 
   // 21.007: one SKU belongs to one product. The unique index is made only when the existing data has no duplicates; otherwise the
@@ -267,5 +277,5 @@ module.exports = function initV306(db) {
     if (changed) console.log(`[init-v306] Quest 15: ${changed} saved link(s) moved from the retired page001 host to www.uminion.com.`);
   }
 
-  console.log('[init-v306] V3.06 tables verified (store mirror, orders, escrow, action log, umiMail queue, PixelTicket ledger, wallet ledger).');
+  console.log('[init-v306] V3.06 tables verified (store mirror, orders, escrow, action log, umiMail queue, PixelTicket ledger, wallet ledger, shipping photos).');
 };

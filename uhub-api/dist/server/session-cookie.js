@@ -44,3 +44,4 @@ export async function issueLoginCookie(res, user) {
 export function clearLoginCookie(res) {
     res.cookie('token', '', { ...cookieBase(), expires: new Date(0) });
 }
+//# sourceMappingURL=session-cookie.js.map

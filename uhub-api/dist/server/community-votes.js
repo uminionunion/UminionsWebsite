@@ -34,3 +34,4 @@ export function applyVote(previous, clicked) {
         down: (next === -1 ? 1 : 0) - (previous === -1 ? 1 : 0),
     };
 }
+//# sourceMappingURL=community-votes.js.map

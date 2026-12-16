@@ -259,3 +259,4 @@ export function addExtraRoutes(router, admin) {
         res.json({ subject: found.subject, body: found.body });
     });
 }
+//# sourceMappingURL=monitor-extras.js.map

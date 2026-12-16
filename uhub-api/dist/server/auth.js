@@ -426,3 +426,4 @@ router.get('/user/:userIdentifier', async (req, res) => {
     }
 });
 export default router;
+//# sourceMappingURL=auth.js.map

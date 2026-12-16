@@ -134,3 +134,4 @@ export function startUmiMailQueue() {
     const daily = setInterval(() => { void cleanupQueue().catch(() => undefined); }, 6 * 3600000);
     daily.unref?.();
 }
+//# sourceMappingURL=umimail-queue.js.map

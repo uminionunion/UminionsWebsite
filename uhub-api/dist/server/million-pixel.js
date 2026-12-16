@@ -126,3 +126,4 @@ router.put('/api/million-pixel/admin/open', requireAuth, async (req, res) => {
     res.json({ open: value === 'yes' });
 });
 export default router;
+//# sourceMappingURL=million-pixel.js.map

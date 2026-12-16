@@ -119,8 +119,8 @@ function SkuReport({ report }: { report: any }) {
 }
 
 const ESCROW_STATES: Record<string, string> = {
-  awaiting_shipment: 'Paid, waiting for the seller to ship',
-  shipped_proof_submitted: 'Seller says shipped: check the photo',
+  awaiting_shipment: 'Paid, waiting for the seller to ship (7 days)',
+  shipped_proof_submitted: 'Seller says shipped: check the photos',
   admin_approved: 'Released to seller (money still to send)',
   payout_sent: 'Money sent to seller',
   payout_failed: 'Sending the money failed',
@@ -141,6 +141,19 @@ function WalletTotals({ wallet }: { wallet: any }) {
           {wallet.owed_by_seller.map((s: any) => <li key={s.user_id}>{s.username || `user ${s.user_id}`}: {money(s.cents)}</li>)}
         </ul>
       )}
+      {/* 21.030 (Salem B): money that left UnionWallet, and the check that every sale adds up to the cent */}
+      <div>Sent to sellers so far: {money(wallet.paid_to_sellers_cents || 0)}</div>
+      <div>Given back to buyers so far: {money(wallet.refunded_to_buyers_cents || 0)}</div>
+      {wallet.money_check && (wallet.money_check.ok ? (
+        <div className="text-green-400">Money check: all {wallet.money_check.sales_checked} sales add up, and no account is below zero.</div>
+      ) : (
+        <div className="text-red-400">
+          Money check: {(wallet.money_check.sales_off || []).length} sale(s) don't add up
+          {(wallet.money_check.sales_off || []).length > 0 && ` (${wallet.money_check.sales_off.map((o: any) => `#${o.escrow_id}`).join(', ')})`}
+          {(wallet.money_check.negative_balances || []).length > 0 && `; below zero: ${wallet.money_check.negative_balances.map((n: any) => `${n.account}${n.user_id ? ` user ${n.user_id}` : ''} ${money(n.cents)}`).join(', ')}`}
+          . Releases, refunds and payouts that UnionWallet can't cover are stopped; see the Problems tab.
+        </div>
+      ))}
     </div>
   );
 }
@@ -169,7 +182,15 @@ function Payouts({ rows, wallet, isOne, act }: { rows: any[]; wallet: any; isOne
               <div>Sale {money(r.gross_cents)} → seller {money(r.seller_cents)} (97%), UnionWallet {money(r.union_cents)} (3%)</div>
               <div className={['payout_failed', 'denied'].includes(r.state) ? 'text-red-400' : 'text-gray-300'}>{ESCROW_STATES[r.state] || String(r.state).replace(/_/g, ' ')}</div>
               {r.tracking && <div className="text-gray-400">{r.carrier} {r.tracking}</div>}
-              {r.has_proof && (
+              {(r.photos || []).length > 0 ? (
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {r.photos.map((photoId: number, i: number) => (
+                    <a key={photoId} href={`/api/store/proof/${r.id}/${photoId}`} target="_blank" rel="noopener">
+                      <img src={`/api/store/proof/${r.id}/${photoId}`} alt={`Shipping photo ${i + 1} for sale ${r.id}`} className="max-h-40 rounded border border-gray-700" loading="lazy" />
+                    </a>
+                  ))}
+                </div>
+              ) : r.has_proof && (
                 <a href={`/api/store/proof/${r.id}`} target="_blank" rel="noopener" className="mt-1 inline-block">
                   <img src={`/api/store/proof/${r.id}`} alt={`Shipping photo for sale ${r.id}`} className="max-h-40 rounded border border-gray-700" loading="lazy" />
                 </a>

@@ -21,3 +21,4 @@ export const isStreamedUploadPath = (method, requestPath) => method === 'POST' &
 export const uploadAlreadyRead = (req) => req.files !== undefined || req.readableEnded === true;
 export const ALREADY_READ_MESSAGE = 'This upload route is missing from STREAMED_UPLOAD_PATHS in uhub-api/server/streamed-uploads.ts: '
     + 'the site-wide upload reader read the file first, so this route cannot. Add the route there (README "Rules that bite").';
+//# sourceMappingURL=streamed-uploads.js.map

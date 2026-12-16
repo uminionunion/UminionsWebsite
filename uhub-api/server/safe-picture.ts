@@ -18,17 +18,22 @@ type UploadedFile = { name: string; size?: number; tempFilePath?: string; data?:
 export const isPictureName = (name: string) => PICTURE_EXTENSIONS.has(path.extname(String(name || '')).toLowerCase());
 
 /** Checks, cleans and stores the picture in `folder` as `<baseName>.<ext>`. Returns the stored file name, or an error for the visitor. */
-export async function storeUploadedPicture(file: UploadedFile, folder: string, baseName: string): Promise<{ fileName: string } | { error: string }> {
+/** options (21.029): a route can allow fewer kinds (shipping photos: JPG/PNG only) and its own size limit. */
+export async function storeUploadedPicture(file: UploadedFile, folder: string, baseName: string,
+  options: { extensions?: Set<string>; kindsText?: string; maxBytes?: number } = {}): Promise<{ fileName: string } | { error: string }> {
+  const kinds = options.extensions || PICTURE_EXTENSIONS;
+  const maxBytes = options.maxBytes || PICTURE_MAX_BYTES;
+  const tooBig = `Pictures can be up to ${Math.round(maxBytes / 1024 / 1024)} MB.`;
   let extension = path.extname(String(file?.name || '')).toLowerCase();
-  if (!PICTURE_EXTENSIONS.has(extension)) return { error: 'Pictures must be JPG, PNG, GIF or WebP.' };
+  if (!kinds.has(extension)) return { error: `Pictures must be ${options.kindsText || 'JPG, PNG, GIF or WebP'}.` };
   if (extension === '.jpeg') extension = '.jpg';
-  if (Number(file.size || 0) > PICTURE_MAX_BYTES) return { error: 'Pictures can be up to 15 MB.' };
+  if (Number(file.size || 0) > maxBytes) return { error: tooBig };
   await fs.mkdir(folder, { recursive: true });
   const staging = await fs.mkdtemp(path.join(folder, '.picture-'));
   try {
     const source = path.join(staging, `source${extension}`);
     await file.mv(source);
-    if ((await fs.stat(source)).size > PICTURE_MAX_BYTES) return { error: 'Pictures can be up to 15 MB.' };
+    if ((await fs.stat(source)).size > maxBytes) return { error: tooBig };
     const cleaned = await sanitizeUploadedMedia(source, extension);
     const safeBase = String(baseName).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80) || randomUUID();
     const fileName = `${safeBase}${extension}`;

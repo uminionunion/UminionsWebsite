@@ -832,6 +832,14 @@ export const EXPECTED_SCHEMA = {
             "retain_until",
             "user_id",
             "wc_order_id"
+        ],
+        "SellerEscrowPhotos": [
+            "bytes",
+            "created_at",
+            "escrow_id",
+            "file_name",
+            "id",
+            "retain_until"
         ]
     },
     "memebox.sqlite": {
@@ -917,3 +925,4 @@ export const EXPECTED_SCHEMA = {
         ]
     }
 };
+//# sourceMappingURL=schema-expected.js.map

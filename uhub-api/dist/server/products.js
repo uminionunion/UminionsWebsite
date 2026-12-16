@@ -1574,3 +1574,4 @@ router.put('/user-stores/:userStoreId/:imageType', authenticate, async (req, res
     }
 });
 export default router;
+//# sourceMappingURL=products.js.map

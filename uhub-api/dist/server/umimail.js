@@ -282,3 +282,4 @@ router.post('/api/umimail/announce', requireAuth, async (req, res) => {
     }
 });
 export default router;
+//# sourceMappingURL=umimail.js.map

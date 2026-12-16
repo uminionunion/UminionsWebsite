@@ -69,6 +69,11 @@ we make, update the "Change log" and any section below that the change affects.*
 - **Seller money (V3.06, README 21.026, Salem C/H/I):** seller ticks "I shipped it" with a required photo in Home → My Store → Sales Section;
   user id 1 releases the EXACT 97% (`seller_cents` must match) or denies and refunds the buyer in full. Every cent moves through
   `WalletLedger` (`server/store/wallet.ts`, settle from state, rows never edited). Never store the buyer's address (read it from WooCommerce).
+- **No-overspend guards (21.030, Salem round 4 B):** never move money (release, refund, payout) without `checkCanRelease` / `checkCanRefund` /
+  `checkCanPayout` in `wallet.ts`; a failed check moves nothing, logs `money-blocked` and umiMails user 1 once. Each sale's ledger rows must add up
+  to its `gross_cents` (`moneyCheck()`). user id 1 is called "The unionHouse" to sellers and buyers. Shipping photos: 1–5 JPG/PNG, 15 MB each.
+- **Error tracing (21.031):** errors go to `error_traces` in logs.sqlite through `recordTrace()` (`server/error-trace.ts`), always through `redact()`;
+  never store tokens, passwords, emails, phones, card numbers, IPs or field VALUES. Traffic pages 18–19, user id 1 only.
 - **Deleted accounts (21.027):** `account-purge.ts` erases leftovers 30 days after delete; keep the username and purchase/wallet records.
 - **Secrets:** `tests/v306-secret-scan.test.mjs` fails on live keys in tracked files. The repo is public.
 - **Protected PHP (Salem, 13.055): never change without Salem's explicit OK:** `wp-content/themes/astra-child/front-page.php`, `functions.php`,
@@ -137,12 +142,14 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
-- V3.06 2026-12-15 — branch `V3.06-TeenyTinyUpgrade`, README section 21 (21.001–21.028): WooCommerce source of truth + SKU sync, right-side
+- V3.06 2026-12-15 — branch `V3.06-TeenyTinyUpgrade`, README section 21 (21.001–21.031): WooCommerce source of truth + SKU sync, right-side
   checkout panel (Stripe), seller escrow 97/3, log-first store actions (7 d / 90 d / 27 y), PixelTickets bought (first 300 got 1), UmiMail queue with
   hidden weekly immediates, security (no fallback JWT, 7-day cookie, token_version, CSRF origin guard, Chatroom 3 on server, Apache headers/limits,
   port 4002 on 127.0.0.1, sqlite-web passwords), named WordPress volume, page001 removed, front-page.php cleaned, PWA + Android/iPhone apps.
   Second round (21.025–21.028, Salem's answers): Sales Section + photo + release exact 97% or deny/full refund + WalletLedger; 30-day erase
   of deleted accounts; privacy page (under 13, contact); Traffic → Store sales (user 1). Quest 53 moved to optional; Quests 137–145 added.
+  Round 4 (21.029–21.031): priority sale/receipt/failed/approved umiMails, 7-day ship rule + reminders, up to 5 photos at 15 MB, money trail
+  (paid_to_seller, refunded_to_buyer) + no-overspend guards + money check, error tracing pages + `v306-everything.test.mjs`. Quest 139 done; 146–148 added.
 
 - 13.060 2026-12-15 — Salem A–J after 13.059: Admin Hub switch "Logged-out visitors can read the World Feed" (user 1); +18 badge only on the
   front page while the uHub is closed (engine checks `/now` every 60 s there); Quests 134 (fake visitor address), 135 (recordings from other

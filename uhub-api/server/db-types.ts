@@ -986,6 +986,7 @@ export interface DB {
   StoreActionLog: StoreActionLog;
   PixelTicketLedger: PixelTicketLedger;
   WalletLedger: WalletLedger; // 21.026
+  SellerEscrowPhotos: SellerEscrowPhotos; // 21.029
 }
 
 // ---- 21.003 (V3.06) tables: created in scripts/init-v306.cjs ----
@@ -1030,6 +1031,7 @@ export interface StoreActionLog {
   retain_until: string;
 }
 // 21.026: every movement of money between UnionWallet (held / own) and the sellers. Balance = SUM(delta_cents).
+export interface SellerEscrowPhotos { id: Generated<number>; escrow_id: number; file_name: string; bytes: Generated<number>; created_at: Generated<string>; retain_until: string; }
 export interface WalletLedger {
   id: Generated<number>; account: string; user_id: number | null; delta_cents: number; currency: Generated<string>; reason: string; ref: string;
   wc_order_id: number | null; escrow_id: number | null; created_at: Generated<string>; retain_until: string;

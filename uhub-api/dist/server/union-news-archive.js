@@ -34,3 +34,4 @@ export function addUnionNewsImage(database, image) {
         return Number(inserted.lastInsertRowid);
     }).immediate();
 }
+//# sourceMappingURL=union-news-archive.js.map

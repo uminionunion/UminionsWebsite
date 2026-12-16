@@ -150,3 +150,4 @@ router.get('/api/chatrooms/:id/bans', requireAuth, async (req, res) => {
     }
 });
 export default router;
+//# sourceMappingURL=user-chatrooms.js.map

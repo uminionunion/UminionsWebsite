@@ -63,3 +63,4 @@ router.get('/api/admin/chatroom3-password', requireAuth, async (req, res) => {
     res.json({ customPasswordSet: !!(await storedHash()) });
 });
 export default router;
+//# sourceMappingURL=chatroom-lock.js.map

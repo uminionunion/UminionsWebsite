@@ -718,3 +718,4 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log('Starting server...');
     startServer(process.env.PORT || 3001);
 }
+//# sourceMappingURL=index.js.map

@@ -314,3 +314,4 @@ export const LIKE_PHOTO_NOTE_MAX = 500;
 /** Fog (Salem): a town stays misty until you've swiped through everyone there who can show up for you; newcomers bring it back.
  *  `people` = the town's members who could appear in your Discover; `swiped` = the ones you've already swiped. */
 export const townCleared = (people, swiped) => people.length > 0 && people.every(id => swiped.has(id));
+//# sourceMappingURL=umimatch-rules.js.map

@@ -36,3 +36,4 @@ export function chatRoomAccess(room, signedIn) {
 }
 /** 13.044: a signed-in member's "Post Anonymously?" name: same person + same room + same day = same code; it can't be reversed. */
 export const anonymousCode = (userId, room, day = new Date().toISOString().slice(0, 10)) => createHmac('sha256', JWT_SECRET).update(`${userId}|${room}|${day}`).digest('base64url').replace(/[^A-Za-z0-9]/g, '').slice(0, 6);
+//# sourceMappingURL=chat-rooms.js.map

@@ -181,3 +181,4 @@ export async function deletedFavoriteEpisodes(userId) {
     ORDER BY d.deleted_at DESC LIMIT 50`.execute(db).catch(() => ({ rows: [] }))).rows;
     return rows.map(r => ({ episodeId: Number(r.item_id), name: r.title || 'An episode', deletedAt: r.deleted_at }));
 }
+//# sourceMappingURL=soft-delete.js.map

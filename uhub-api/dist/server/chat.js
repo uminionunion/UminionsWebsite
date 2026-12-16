@@ -707,3 +707,4 @@ export async function roomHasMessages(room) {
         return false;
     }
 }
+//# sourceMappingURL=chat.js.map

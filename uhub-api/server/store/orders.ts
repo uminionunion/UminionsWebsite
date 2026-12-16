@@ -22,6 +22,23 @@ import { settleEscrowLedger, settleUnionLineLedger } from './wallet.js';
 
 export const SELLER_SHARE = 0.97; // Salem L: 97% to the seller, 3% to the Union (on the whole sale: item + tax + shipping share)
 const ADMIN_ID = 1;
+// 21.029 (Salem B): user id 1 is called "The unionHouse" in everything sellers and buyers read (it holds UnionWallet, which takes the 3%).
+export const UNION_HOUSE = 'The unionHouse';
+// 21.029 (Salem B): a seller ships and says so within 7 days of the sale, or The unionHouse may return the money to the buyer.
+export const SHIP_WITHIN_DAYS = 7;
+const REMIND_AFTER_DAYS = 5;
+const DAY_MS = 86400_000;
+const parseTime = (value: string | null | undefined) => {
+  const text = String(value || '');
+  if (!text) return NaN;
+  return Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(text) ? text : `${text.replace(' ', 'T')}Z`); // SQLite's CURRENT_TIMESTAMP is UTC with no Z
+};
+/** When a sale must be shipped by (ISO time), from when it was sold. */
+export const shipByOf = (soldAt: string | null | undefined) => {
+  const at = parseTime(soldAt);
+  return Number.isFinite(at) ? new Date(at + SHIP_WITHIN_DAYS * DAY_MS).toISOString() : null;
+};
+const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/New_York' }) : 'within 7 days');
 const cents = (value: unknown) => Math.round((Number(value) || 0) * 100);
 const money = (c: number, currency = 'USD') => `${(c / 100).toFixed(2)} ${currency}`;
 
@@ -118,8 +135,15 @@ export async function deliverPaidOrder(wcOrderId: number) {
           wc_order_id: wcOrderId, wc_item_id: line.wc_item_id, seller_user_id: line.seller_user_id!, uhub_product_id: line.uhub_product_id,
           gross_cents: gross, seller_cents: seller, union_cents: gross - seller, state: 'awaiting_shipment', retain_until: PURCHASE_RETAIN(),
         }).onConflict(oc => oc.columns(['wc_order_id', 'wc_item_id']).doNothing()).execute();
-        await sendSystemNotice([line.seller_user_id!], `You sold: ${line.name || 'an item'}`,
-          `Order #${wcOrderId}: ${line.quantity} × ${line.name}.\nYour share (97%): ${money(seller, order.currency || 'USD')}. UnionWallet holds the money until the item is shipped and checked.\n\nOpen uHub → Home → Sales Section to see where to ship it. After you ship it, press "I shipped it" there and attach a photo of the shipped item. The Union Secretary checks it, then releases your 97%.`,
+        // 21.029 (Salem B): a priority umiMail (sent first): what was bought, ship it, and say so within 7 days.
+        const shipBy = shipByOf(new Date().toISOString());
+        await sendSystemNotice([line.seller_user_id!], `You made a sale: ship ${line.quantity} × ${line.name || 'your item'} by ${day(shipBy)}`,
+          `Someone bought ${line.quantity} × ${line.name || 'your item'} (order #${wcOrderId}).\n`
+          + `Your share (97%): ${money(seller, order.currency || 'USD')}. ${UNION_HOUSE} holds the money in UnionWallet until you ship.\n\n`
+          + `Please ship it and let us know within ${SHIP_WITHIN_DAYS} days, by ${day(shipBy)}. If it isn't marked shipped by then, the money may be returned to the buyer.\n\n`
+          + `1. Open uHub → Home → My Store → Sales Section to see the address to ship to.\n`
+          + `2. After you ship it, press "I shipped it" there and attach 1 to ${5} photos (JPG or PNG) of the shipped item.\n`
+          + `3. ${UNION_HOUSE} checks the photos and releases your 97% to your seller account. You get a umiMail when it does.`,
           null, true, true);
         return { gross, seller };
       }, { seller: line.seller_user_id });
@@ -155,11 +179,30 @@ export async function deliverPaidOrder(wcOrderId: number) {
       ...(union.length ? [`• Union store and PixelTickets items: ${money(unionCents, currency)}, all of it UnionWallet's.`] : []),
       escrows.length ? '\nAdmin Hub → Store → Seller payouts shows each sale; nothing is released until you check it.' : '',
     ];
-    await sendSystemNotice([ADMIN_ID], `Paid: order #${wcOrderId} (${money(order.total_cents, currency)} held by UnionWallet)`, parts.filter(Boolean).join('\n'), null, false, true);
+    await sendSystemNotice([ADMIN_ID], `Paid: order #${wcOrderId} (${money(order.total_cents, currency)} held by UnionWallet)`, parts.filter(Boolean).join('\n'), null, true, true);
   });
   if (order.buyer_user_id) {
     await onceAction(`order:${wcOrderId}:receipt`, 'order-receipt', String(wcOrderId), 'purchase', async () => {
-      await sendSystemNotice([order.buyer_user_id!], `Thank you for your order #${wcOrderId}`, `Total: ${money(order.total_cents, order.currency || 'USD')}. Payment received.\nYou can follow it in uHub → Store → My orders.`, null, false, true);
+      // 21.029 (Salem B): the buyer's receipt, a priority umiMail: what they bought and that the payment went through.
+      const currency = order.currency || 'USD';
+      const sellers = await db.selectFrom('users').select(['id', 'username']).where('id', 'in', [0, ...lines.map(l => l.seller_user_id || 0)]).execute();
+      const sellerName = (id: number | null) => sellers.find(u => u.id === id)?.username;
+      const itemLines = lines.map(l => `• ${l.quantity} × ${l.name || 'item'}${l.kind === 'seller' && sellerName(l.seller_user_id) ? ` (sold by ${sellerName(l.seller_user_id)})` : ''}: ${money(l.line_cents, currency)}`);
+      const paidAt = Number.isFinite(parseTime(order.paid_at)) ? new Date(parseTime(order.paid_at)) : new Date();
+      const receipt = [
+        `Your payment went through. Thank you!`,
+        ``,
+        `Receipt for order #${wcOrderId}`,
+        `Paid: ${paidAt.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/New_York' })} (New York time)`,
+        ...itemLines,
+        `Shipping: ${money(order.shipping_cents, currency)}`,
+        `Tax: ${money(order.tax_cents, currency)}`,
+        `Total paid: ${money(order.total_cents, currency)}${order.payment_method ? ` (${order.payment_method === 'stripe' ? 'card, through Stripe' : order.payment_method})` : ''}`,
+        ``,
+        lines.some(l => l.kind === 'seller') ? `Items from members' stores are shipped by their sellers within ${SHIP_WITHIN_DAYS} days. ${UNION_HOUSE} holds the money until the seller shows it was shipped, so you are covered if it isn't.` : null,
+        `You can follow it in uHub → Home → My Store → My orders.`,
+      ];
+      await sendSystemNotice([order.buyer_user_id!], `Receipt: order #${wcOrderId}, ${money(order.total_cents, currency)} paid`, receipt.filter(x => x !== null).join('\n'), null, true, true);
     });
   }
   if (!allDelivered) return;
@@ -181,8 +224,9 @@ async function tellBuyerPaymentFailed(wcOrderId: number) {
   const order = await db.selectFrom('StoreOrders').select(['buyer_user_id']).where('wc_order_id', '=', wcOrderId).executeTakeFirst();
   if (!order?.buyer_user_id) return;
   await onceAction(`order:${wcOrderId}:payment-failed-notice`, 'payment-failed', String(wcOrderId), 'error', async () => {
+    // 21.029 (Salem B): a priority umiMail, kept until the buyer deletes it.
     await sendSystemNotice([order.buyer_user_id!], `Your payment did not go through (order #${wcOrderId})`,
-      'Nothing was charged for this order. Please open the cart and try again, or use another card.', null, true);
+      'Your payment for this order did not go through, so nothing was charged and nothing was bought. Please open the Main Cart and try again, or use another card.', null, true, true);
   });
 }
 
@@ -263,4 +307,42 @@ export async function reconcileOrders() {
   await db.insertInto('SecretSettings').values({ key: LAST_SYNC_KEY, value: started, updated_at: started })
     .onConflict(oc => oc.column('key').doUpdateSet({ value: started, updated_at: started })).execute();
   return { orders: done };
+}
+
+
+/**
+ * 21.029 (Salem B): the 7-day shipping rule. Run every hour. For each sale still waiting to be shipped:
+ *  - after 5 days the seller gets one reminder (priority umiMail);
+ *  - after 7 days the seller is told it is late, and The unionHouse (user id 1) gets one umiMail saying it can deny the sale and
+ *    refund the buyer in Admin Hub → Store → Seller payouts. Nothing is refunded automatically: user id 1 decides.
+ */
+export async function remindLateShipping(now = new Date()) {
+  const waiting = await db.selectFrom('SellerEscrow as e').leftJoin('StoreOrderLines as l', join => join.onRef('l.wc_order_id', '=', 'e.wc_order_id').onRef('l.wc_item_id', '=', 'e.wc_item_id'))
+    .leftJoin('users as u', 'u.id', 'e.seller_user_id')
+    .select(['e.id', 'e.wc_order_id', 'e.seller_user_id', 'e.gross_cents', 'e.created_at', 'l.name', 'l.quantity', 'u.username']).where('e.state', '=', 'awaiting_shipment').execute();
+  let sent = 0;
+  for (const sale of waiting) {
+    const sold = parseTime(sale.created_at);
+    if (!Number.isFinite(sold)) continue;
+    const days = (now.getTime() - sold) / DAY_MS;
+    const shipBy = shipByOf(sale.created_at);
+    const what = `${sale.quantity ?? 1} × ${sale.name || 'your item'} (order #${sale.wc_order_id})`;
+    if (days >= REMIND_AFTER_DAYS && days < SHIP_WITHIN_DAYS) {
+      const done = await onceAction(`escrow:${sale.id}:ship-reminder`, 'ship-reminder', String(sale.id), 'purchase', async () => {
+        await sendSystemNotice([sale.seller_user_id], `Reminder: ship ${what} by ${day(shipBy)}`,
+          `Please ship ${what} and press "I shipped it" with a photo in uHub → Home → My Store → Sales Section by ${day(shipBy)}. If it isn't marked shipped by then, the money may be returned to the buyer.`, null, true, true);
+      });
+      if (done.ran) sent += 1;
+    }
+    if (days >= SHIP_WITHIN_DAYS) {
+      const done = await onceAction(`escrow:${sale.id}:ship-overdue`, 'ship-overdue', String(sale.id), 'purchase', async () => {
+        await sendSystemNotice([sale.seller_user_id], `Late: ${what} is not marked shipped`,
+          `The ${SHIP_WITHIN_DAYS} days to ship ${what} are over. If you shipped it, press "I shipped it" with a photo in uHub → Home → My Store → Sales Section now. ${UNION_HOUSE} may return the money to the buyer.`, null, true, true);
+        await sendSystemNotice([ADMIN_ID], `Not shipped in ${SHIP_WITHIN_DAYS} days: sale #${sale.id} from ${sale.username || 'a seller'}`,
+          `${sale.username || 'The seller'} has not marked ${what} as shipped within ${SHIP_WITHIN_DAYS} days. You can wait, or deny the sale and refund the buyer ${money(sale.gross_cents)} in Admin Hub → Store → Seller payouts.`, null, true, true);
+      });
+      if (done.ran) sent += 1;
+    }
+  }
+  return sent;
 }

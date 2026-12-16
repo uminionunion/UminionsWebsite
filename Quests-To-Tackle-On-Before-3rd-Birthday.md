@@ -1294,9 +1294,12 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **What brought it up:** Salem's escrow answers. Today user id 1 releases a sale's 97% to the seller account in the uHub, then sends the money to the seller by hand and records "Payout sent" (README 21.026).
 - **What:** let Stripe send it after the release, with Stripe checking each seller's identity. Needs a Stripe Connect account and sellers to sign up with Stripe. Never retried automatically (Salem HH).
 
-### [ ] Quest 139: Remind sellers who haven't shipped, and tell user 1 about slow shippers (Salem, 2026-12-15)
+### [x] Quest 139: Remind sellers who haven't shipped, and tell user 1 about slow shippers (Salem, 2026-12-15)
 - **What brought it up:** Salem asked for tracking of whether sellers ship and how long it takes them (README 21.028). The Store sales page shows it; nothing reminds anyone yet.
 - **What:** after a set number of days (Salem picks), umiMail the seller a reminder and list the sale for user 1. Later maybe a "deny and refund" suggestion for very late sales.
+- **Done (README 21.029, Salem round 4 B, 2026-12-15):** Salem picked 7 days. The seller's sale umiMail says to ship within 7 days; at 5 days the seller
+  gets one reminder; at 7 days the seller gets a "Late" umiMail and user id 1 gets "Not shipped in 7 days" with the choice to wait or deny and refund.
+  Nothing is refunded by itself. The Sales Section shows "Ship by <day>" or "Late".
 
 ### [ ] Quest 140: Show products that were made only in WooCommerce in the uHub (V3.06 end question I, 2026-12-15)
 - **What brought it up:** one of the 12 V3.06 end questions. Products made in WooCommerce without a uHub product are listed in Admin Hub → Store → SKU report but don't show in the uHub stores.
@@ -1316,6 +1319,24 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 
 ### [ ] Quest 145: Choose the Million-Pixel prices per change (V3.06 end question A, 2026-12-15)
 - **What brought it up:** V3.06 end question A. Today each pixel can be changed 10 times; the changes cost 1, 2, 4, 8, 16, 32, 64, 128, 256 and 512 PixelTickets (`uhub-api/server/million-pixel.ts`, `costs`). Change the list only if Salem wants other prices.
+
+### [ ] Quest 146: A daily money check that tells user 1 by umiMail (Salem round 4 B, 2026-12-15)
+- **What brought it up:** Salem asked that we "don't lose a dime" (README 21.030). The money check is on the admin page and every release, refund and
+  payout is guarded, but nobody is told if a sale stops adding up while no one is looking.
+- **What:** once a day, run the money check (`moneyCheck()` in `uhub-api/server/store/wallet.ts`) and send user id 1 one priority umiMail only when it finds
+  a sale that doesn't add up or an account below zero.
+
+### [ ] Quest 147: Compare UnionWallet with Stripe's real balance (Salem round 4 B, 2026-12-15)
+- **What brought it up:** the no-overspend guards (README 21.030) check the store's copy of each WooCommerce order and UnionWallet's own record. The real
+  money sits in the Union's Stripe account, which the site never reads.
+- **What:** with a read-only Stripe key, read Stripe's balance and payouts each day and compare them with UnionWallet's totals (held + Union's own + owed
+  to sellers); umiMail user id 1 when they differ. Read only: never moves money (Salem HH).
+
+### [ ] Quest 148: Error alerts and readable uHub page lines (Salem round 4 A, 2026-12-15)
+- **What brought it up:** the new Error traces pages (README 21.031). They show every error, but only when someone opens them, and errors in the uHub page
+  point at built files (`index-abc123.js:1:23456`), not the source file.
+- **What:** umiMail user id 1 when a new kind of error appears or one suddenly happens many times; and keep the uHub's source maps on the server only
+  (never public) so page 19 can show `src/…tsx:line` for browser errors too.
 
 ### [ ] Quest 136: Raise the members' video upload limit from 2 GB to 5 GB or more (optional; Salem J, 2026-12-15, 13.060)
 - **Code it touches:** `MAX_MEMBER_VIDEO_SIZE` in `uhub-api/server/meme-upload.ts` (MemeBox; 2 GB since 13.059, user 3 keeps 50 GB), the
@@ -1503,6 +1524,8 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
   broadcast and episodes in My Broadcasts, saved on `UserBroadcasts` / `UserBroadcastEpisodes`.
 
 ### [ ] Quest 54: One place for all logs, kept 7 days, turned into analytics (~~before security~~ out of date: moved to Optional Extras, top 10; added 2026-12-12)
+- **V3.06 round 4 (README 21.031):** uhub-api's errors now also land in `error_traces` (logs.sqlite, 90 days) with where in the code, the request id and
+  the member, shown on Traffic pages 18 and 19. WordPress, nginx and pantry-api logs are still separate (the rest of this quest).
 - **Code it touches (13.058):** `uhub-api/server/monitor.ts`, `monitor-db.ts`, `logs.sqlite`, `features/hub/TrafficModal.tsx`, nginx/Apache logs.
 - **What (Salem):** gather the logs of everything (uhub-api, pantry-api, WordPress/Apache, nginx, deploys) into one area we can look at, and turn them into
   analytics for traffic and other purposes. **Not during the lag work.**
@@ -1697,6 +1720,8 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 
 ### [~] Quest 68: Grow the TrafficButton (Salem, 2026-12-13: "once that's up and going we can upgrade it over time")
 - **V3.06 (README 21.028, Salem 2026-12-15):** new Traffic page "Store sales" (user id 1 only): sales per period, who bought which product from which seller, whether sellers ship and how long they take. The other ideas below are still open.
+- **V3.06 round 4 (README 21.031, Salem 2026-12-15):** two more Traffic pages for user id 1, "Error traces" and "Error trace detail": where in the code each
+  error happened (file, line, function), which request (route, status, request id), which member, and the cleaned stack. Ideas for more: Quest 148.
 - **Code it touches (13.058):** `includes/uhub/src/features/hub/TrafficModal.tsx`, `HealthPages.tsx`, `uhub-api/server/monitor*.ts`, `*-stats.ts`, `astra-child/inc/uminion-traffic.php` (protected).
 - **Today (13.042 round 2):** the **Traffic** button in the uHub's top-left quadrant (old "Admin Coming Soon" slot, high-high-high admins;
   ~~WordPress admin bar → Dashboard → Uminion Traffic~~ out of date, Salem: "Not in wordpress") opens a window with page hits and different

@@ -87,3 +87,4 @@ router.post('/api/account/logout-everywhere', requireAuth, async (req, res) => {
     res.json({ ok: true });
 });
 export default router;
+//# sourceMappingURL=account-settings.js.map

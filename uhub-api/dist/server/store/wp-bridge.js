@@ -61,3 +61,4 @@ export async function wpStore(route, body = {}, timeoutMs = 30000) {
     }
     return answer;
 }
+//# sourceMappingURL=wp-bridge.js.map

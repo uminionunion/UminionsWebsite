@@ -84,3 +84,4 @@ export async function accountsWaitingForPurge() {
         .where('account_deleted_at', 'is not', null).where('personal_data_purged_at', 'is', null).executeTakeFirst();
     return Number(row?.n || 0);
 }
+//# sourceMappingURL=account-purge.js.map

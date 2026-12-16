@@ -1,6 +1,6 @@
 // README 21.007-21.011 (V3.06): the store module. index.ts calls startStore() once and mounts storeRouter + storeWebhookHandler.
 import { startCatalogSync } from './catalog.js';
-import { reconcileOrders } from './orders.js';
+import { reconcileOrders, remindLateShipping } from './orders.js';
 import { cleanupActionLog } from './store-log.js';
 export { storeRouter, storeWebhookHandler } from './routes.js';
 
@@ -11,6 +11,7 @@ export function startStore() {
   startCatalogSync();
   const hourly = setInterval(() => {
     void reconcileOrders().catch(error => console.warn('[STORE] order check failed (tried again in an hour):', (error as Error).message));
+    void remindLateShipping().catch(error => console.warn('[STORE] shipping reminders failed (tried again in an hour):', (error as Error).message)); // 21.029
   }, 3600_000);
   hourly.unref?.();
   const firstLook = setTimeout(() => { void reconcileOrders().catch(() => undefined); }, 150_000);

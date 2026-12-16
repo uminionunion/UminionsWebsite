@@ -9,6 +9,7 @@
 //                            no address; nothing at all is sent when the browser asks not to be tracked)
 //   GET  /api/monitor/*      the admin pages: endpoints, errors, speed, usage, databases, servers, connections, capacity
 //   13.045: + members (log-ins, sign-ups, funnel, came back), alerts, backups, other containers: monitor-extras.ts
+//   21.031: + error traces (where in the code, which request, who, cleaned stack) for user id 1: error-trace.ts
 import type { Express, NextFunction, Request, Response } from 'express';
 import { Router } from 'express';
 import type { Server as SocketIOServer } from 'socket.io';
@@ -31,6 +32,7 @@ import { addMemeBoxStatsRoutes, noteMemeBoxEvent } from './memebox-stats.js';
 import { addUmiMatchStatsRoutes } from './umimatch-stats.js';
 import { addUnionRadioStatsRoutes } from './unionradio-stats.js';
 import { addSalesStatsRoutes } from './store/sales-stats.js'; // 21.028
+import { addErrorTraceRoutes, newRequestId, recordTrace, startTraceCleanup } from './error-trace.js'; // 21.031
 import { addExtraRoutes, backupsInfo, containerReadings, noteAuthAnswer, noteCheckResult, noteMemberRequest, openAlertCount, sampleContainers } from './monitor-extras.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -38,7 +40,7 @@ const DAY = 24 * HOUR;
 const dataDir = process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data');
 
 // ---------- request timing + error capture ----------
-type RequestStore = { errors: string[]; body?: string };
+type RequestStore = { errors: string[]; body?: string; id: string; thrown?: unknown; route?: string }; // 21.031: + id, thrown
 const requestStore = new AsyncLocalStorage<RequestStore>();
 let inFlight = 0;
 const minuteCounts = new Map<number, { requests: number; errors: number }>(); // last 60 minutes, for Connections
@@ -60,14 +62,20 @@ function watchConsoleErrors() {
     try {
       const text = args.map(format).join(' ');
       const store = requestStore.getStore();
-      if (store) { if (store.errors.length < 5) store.errors.push(text.slice(0, 4000)); }
-      else logError({ source: 'server', route: null, status: null, message: text.split('\n')[0], detail: text });
+      if (store) {
+        if (store.errors.length < 5) store.errors.push(text.slice(0, 4000));
+        if (!store.thrown) store.thrown = args.find(a => a instanceof Error); // 21.031: its stack says where
+      } else {
+        logError({ source: 'server', route: null, status: null, message: text.split('\n')[0], detail: text });
+        recordTrace({ source: 'server', error: args.find(a => a instanceof Error), text }); // 21.031
+      }
     } catch { /* logging must never throw */ }
   };
   // Crashes are written before Node stops (this listener does not change what Node does).
   process.on('uncaughtExceptionMonitor', (error, origin) => {
     try {
       logError({ source: 'crash', route: null, status: null, message: `${origin}: ${error?.message || String(error)}`, detail: format(error) });
+      recordTrace({ source: 'crash', error, text: `${origin}: ${error?.message || String(error)}` }); // 21.031
       flushLogs();
     } catch { /* stopping anyway */ }
   });
@@ -86,9 +94,11 @@ export function routePattern(req: Request): string {
 export function installMonitor(app: Express) {
   watchConsoleErrors();
   startLogWriter();
+  startTraceCleanup(); // 21.031
   app.use((req: Request, res: Response, next: NextFunction) => {
     const started = process.hrtime.bigint();
-    const store: RequestStore = { errors: [] };
+    const store: RequestStore = { errors: [], id: newRequestId() };
+    res.setHeader('X-Request-Id', store.id); // 21.031: matches a member's error to its trace
     inFlight += 1;
     let done = false;
     const json = res.json.bind(res);
@@ -129,6 +139,11 @@ export function installMonitor(app: Express) {
         } else if (store.errors.length) {
           logError({ source: 'server', route: `${req.method} ${route}`, status, message: store.errors[0].split('\n')[0], detail: store.errors.join('\n---\n') });
         }
+        // 21.031: the same error, with where in the code, the request id, who, and the cleaned stack (Traffic → Error traces)
+        if (status >= 500 || store.errors.length) {
+          recordTrace({ source: status >= 500 ? 'api' : 'server', error: store.thrown, text: store.errors.join('\n---\n') || store.body || null,
+            req, route: `${req.method} ${route}`, status, ms, requestId: store.id, area: areaOf(route) });
+        }
       } catch { /* never break a request because of logging */ }
     };
     res.on('finish', finish);
@@ -141,6 +156,7 @@ export function installMonitor(app: Express) {
 export function monitorErrorHandler(error: unknown, _req: Request, _res: Response, next: NextFunction) {
   const store = requestStore.getStore();
   if (store && store.errors.length < 5) store.errors.push(format(error));
+  if (store && error instanceof Error) store.thrown = error; // 21.031: the thrown error's stack is the best "where"
   next(error);
 }
 
@@ -388,6 +404,8 @@ router.post('/api/monitor/beacon', (req: Request, res: Response) => {
       if (kind === 'error') {
         const message = short(e.n, 300) || 'Browser error';
         logError({ source: 'browser', route: short(e.p, 120) || null, status: null, message, detail: area });
+        recordTrace({ source: 'browser', text: message, stack: area ? `${message}\n${area}` : null, req, anonymous: true,
+          route: short(e.p, 120) || null, area: 'uHub page' }); // 21.031
         continue;
       }
       if (kind === 'memebox' || kind === 'memeview') { noteMemeBoxEvent(kind, e.n, session); continue; } // 13.046: memebox-stats.ts
@@ -501,9 +519,9 @@ export function monitorRouter(app: Express) {
     const groups = logsDb.prepare(`SELECT fingerprint, source, route, status, COUNT(*) AS n, MIN(ts) AS first, MAX(ts) AS last, MAX(id) AS lastId,
       SUM(seen = 0) AS unseen FROM errors WHERE ${where.join(' AND ')} GROUP BY fingerprint ORDER BY last DESC LIMIT 100`).all(...params) as any[];
     const sampleOf = logsDb.prepare('SELECT message, detail FROM errors WHERE id = ?');
-    const tables = ['requests', 'errors', 'events', 'samples', 'probes', 'slow_queries', 'daily', 'monthly'].map(name => {
+    const tables = ['requests', 'errors', 'error_traces', 'events', 'samples', 'probes', 'slow_queries', 'daily', 'monthly'].map(name => { // 21.031: + error_traces
       const row = logsDb.prepare(`SELECT COUNT(*) AS n${['daily', 'monthly'].includes(name) ? '' : ', MIN(ts) AS oldest'} FROM ${name}`).get() as any;
-      return { name, rows: row.n, oldest: row.oldest ?? null, keep: name === 'errors' ? `${ERROR_KEEP_DAYS} days` : name === 'daily' ? '400 days' : name === 'monthly' ? 'kept' : `${RAW_KEEP_DAYS} days` };
+      return { name, rows: row.n, oldest: row.oldest ?? null, keep: name === 'errors' || name === 'error_traces' ? `${ERROR_KEEP_DAYS} days` : name === 'daily' ? '400 days' : name === 'monthly' ? 'kept' : `${RAW_KEEP_DAYS} days` };
     });
     const sizes = { db: fs.statSync(logsPath).size, wal: fs.existsSync(`${logsPath}-wal`) ? fs.statSync(`${logsPath}-wal`).size : 0 };
     const cleanup = logsDb.prepare('SELECT ts, deleted FROM cleanups ORDER BY ts DESC LIMIT 1').get() as any;
@@ -668,6 +686,7 @@ export function monitorRouter(app: Express) {
   addUmiMatchStatsRoutes(router, admin); // 13.046: UmiMatch page
   addUnionRadioStatsRoutes(router, admin); // 13.054: UnionRadio page
   addSalesStatsRoutes(router, authenticate); // 21.028 (Salem): Store sales page, user id 1 only
+  addErrorTraceRoutes(router, authenticate); // 21.031 (Salem A): Error traces pages, user id 1 only
   return router;
 }
 

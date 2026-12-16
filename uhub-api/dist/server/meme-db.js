@@ -228,3 +228,4 @@ export function initializeMemeDatabase(main, mainPath) {
         throw error;
     }
 }
+//# sourceMappingURL=meme-db.js.map

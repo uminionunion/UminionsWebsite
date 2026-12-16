@@ -43,3 +43,4 @@ export function setupStaticServing(app) {
         });
     });
 }
+//# sourceMappingURL=static-serve.js.map
