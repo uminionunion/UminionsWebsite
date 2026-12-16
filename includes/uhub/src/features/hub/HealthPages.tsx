@@ -908,7 +908,6 @@ const DbPortsPage = () => {
   </>;
 };
 
-
 // ================= Page 15: UnionRadio (13.054) =================
 type RadioPeriod = Period & Record<'episodes' | 'talks' | 'uploaders' | 'scheduled' | 'airedTables' | 'couldNotMeasure' | 'broadcastsMade' | 'favorites' | 'broadcastFavorites'
   | 'follows' | 'reminders' | 'votes' | 'comments' | 'reports' | 'upload_episode' | 'upload_talk' | 'upload_refused' | 'upload_failed' | 'on_air' | 'not_aired' | 'aired'
@@ -920,7 +919,7 @@ type RadioReport = { id: number; reporter: string | null; episode_id: number | n
 type RadioAudience = { episode_id: number; name: string | null; host: string | null; kind: string; channel: number; started_at: number; ended_at: number; partial: number;
   channel_at_start: number; listeners_at_start: number; listeners_total: number; listeners_peak: number; listeners_at_end: number;
   site_at_start: number; site_at_end: number; site_total: number; site_peak: number; site_joined: number; site_left: number; site_whole: number };
-type RadioStats = { periods: RadioPeriod[]; now: Record<'onAir' | 'talksWaiting' | 'upcoming' | 'archive' | 'broadcasts' | 'legacy' | 'openReports' | 'showcases' | 'onSite' | 'listening', number>;
+type RadioStats = { periods: RadioPeriod[]; now: Record<'onAir' | 'talksWaiting' | 'upcoming' | 'archive' | 'broadcasts' | 'openReports' | 'showcases' | 'onSite' | 'listening', number>;
   problems: RadioEvent[]; recent: RadioEvent[]; reports: RadioReport[]; audience: RadioAudience[]; daily: { day: string; episodes: number; talks: number }[]; keep: { rawDays: number; errorDays: number } };
 const RADIO_EVENT_NAMES: Record<string, string> = {
   upload_episode: 'Episode uploaded', upload_talk: 'Talk uploaded', upload_refused: 'Upload turned away', upload_failed: 'Upload failed (server)',
@@ -953,12 +952,6 @@ const UnionRadioPage = () => {
       await reload();
     } catch (e) { setNote(e instanceof Error ? e.message : 'Could not delete.'); } finally { setBusy(''); }
   };
-  // OUT OF DATE, COMMENTED OUT (README 13.055): "Mark handled" for the old UnionRadioReports list; reports are now handled in the
-  // shared Reports list below. To be DELETED before the push.
-  // const handled = async (id: number) => {
-  //   setBusy(`report-${id}`);
-  //   try { await getJson(`/api/monitor/unionradio/reports/${id}/handled`, { method: 'POST' }); await reload(); } finally { setBusy(''); }
-  // };
   return <>
     <Tiles>
       <Tile label="On air now" value={num(n.onAir)} sub={`${num(n.talksWaiting)} talks waiting (up to 500) · ${num(n.upcoming)} shows scheduled`} />
@@ -971,7 +964,7 @@ const UnionRadioPage = () => {
     <Card title="Uploads">
       <PeriodTable periods={data.periods} rows={[['Episodes uploaded', p => p.episodes], ['Talks uploaded', p => p.talks], ['Different members uploading', p => p.uploaders],
         ['Broadcasts made', p => p.broadcastsMade], ['Uploads turned away (too long, no sound, queue full…)', p => p.upload_refused], ['Uploads that failed on the server', p => p.upload_failed]]} />
-      <p className="mt-1 text-[11px] text-gray-500">Counted from the radio tables (legacy preview test rows left out); "turned away" and "failed" come from the UnionRadio log, counted from 13.054 on.</p>
+      <p className="mt-1 text-[11px] text-gray-500">Counted from the radio tables; "turned away" and "failed" come from the UnionRadio log, counted from 13.054 on.</p>
     </Card>
     <Card title="Airing at the allotted time">
       <PeriodTable periods={data.periods} rows={[['Scheduled to start in the period', p => p.scheduled], ['On air at its time (file there)', p => p.on_air], ['Finished airing (moved to the archive)', p => p.aired],
@@ -981,7 +974,7 @@ const UnionRadioPage = () => {
     <Card title="Listeners">
       <PeriodTable periods={data.periods} rows={[['Episode favorites (star)', p => p.favorites], ['Broadcast favorites (heart)', p => p.broadcastFavorites], ['Follows', p => p.follows],
         ['Reminders set (bell)', p => p.reminders], ['Votes', p => p.votes], ['Comments', p => p.comments], ['Reports', p => p.reports]]} />
-      <p className="mt-1 text-[11px] text-gray-500">All time: {num(n.archive)} episodes in the archive · {num(n.broadcasts)} broadcasts · {num(n.showcases)} members show their favorites on their profile{n.legacy ? ` · ${num(n.legacy)} legacy test rows (preview only)` : ''}.</p>
+      <p className="mt-1 text-[11px] text-gray-500">All time: {num(n.archive)} episodes in the archive · {num(n.broadcasts)} broadcasts · {num(n.showcases)} members show their favorites on their profile.</p>
     </Card>
     <Card title="Who uploads the most" right={<PeriodPicker periods={data.periods} value={topPeriod} onChange={setTopPeriod} />}>
       {top.top.length ? <table className="w-full text-xs tabular-nums"><thead><tr className="text-left text-gray-400"><th className="py-1">Member</th><th className="text-right">Talks</th><th className="text-right">Episodes</th><th className="text-right">All</th><th className="text-right">Last upload</th></tr></thead>
@@ -1016,22 +1009,6 @@ const UnionRadioPage = () => {
     </Card>
     <Card title="Reports (all kinds, with who reported)" right={<Button type="button" size="sm" variant="outline" onClick={() => void reload()}>Refresh</Button>}>
       <React.Suspense fallback={<Loading />}><ReportsPanel inline startGroup="radio" /></React.Suspense>
-      {/* OUT OF DATE, COMMENTED OUT (README 13.055): the 13.054 UnionRadio-only report table (UnionRadioReports). To be DELETED before the push.
-    <Card title="Reports (members' reports carry the ID numbers)" right={<Button type="button" size="sm" variant="outline" onClick={() => void reload()}>Refresh</Button>}>
-      {data.reports.length ? <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-xs"><thead><tr className="text-left text-gray-400"><th className="py-1">When</th><th>Episode ID</th><th>Broadcast ID</th><th>What</th><th>Reason</th><th>By</th><th /></tr></thead>
-        <tbody>{data.reports.map(r => <tr key={r.id} className={`border-t border-gray-800 align-top ${r.status === 'open' ? '' : 'opacity-60'}`}>
-          <td className="py-1 pr-2 tabular-nums">{when(sqliteTime(r.created_at))}</td>
-          <td className="pr-2 font-bold tabular-nums">{r.episode_id ? `#${r.episode_id}` : '–'}</td>
-          <td className="pr-2 tabular-nums">{r.broadcast_id ? `#${r.broadcast_id}` : '–'}</td>
-          <td className="max-w-[12rem] pr-2"><span className="block truncate" title={r.episode_name || r.broadcast_name || ''}>{r.episode_id && !r.episode_exists ? '(already deleted)' : r.episode_name || r.broadcast_name || '–'}</span><span className="text-gray-500">{r.host ? `host ${r.host}` : ''}</span></td>
-          <td className="max-w-[14rem] pr-2"><span className="line-clamp-3">{r.reason}</span></td>
-          <td className="pr-2">{r.reporter || '–'}</td>
-          <td className="whitespace-nowrap text-right">{r.status === 'open' ? <>
-            {r.episode_id && !!r.episode_exists && <Button type="button" size="sm" variant="outline" className="mr-1 h-7" disabled={!!busy} onClick={() => void removeEpisode(r.episode_id!)}>Delete #{r.episode_id}</Button>}
-            <Button type="button" size="sm" variant="outline" className="h-7" disabled={!!busy} onClick={() => void handled(r.id)}>Mark handled</Button>
-          </> : <span className="text-gray-500">handled</span>}</td>
-        </tr>)}</tbody></table></div> : <p className="text-xs text-gray-500">No reports.</p>}
- */}
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
         <span>Delete an episode or talk by its ID number:</span>
         <input value={deleteId} onChange={e => setDeleteId(e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="ID" aria-label="Episode ID number" className="w-24 rounded border border-gray-700 bg-black px-2 py-1 text-white" />

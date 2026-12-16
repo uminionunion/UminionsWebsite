@@ -10,6 +10,15 @@ try {
             Pop-Location
         }
     }
+    # 22.008 (Quest 70): the preview's sign-in secret lives in the git-ignored .env file, not in the public repo.
+    # Made once with a random value; delete the PREVIEW_JWT_SECRET line to get a new one (everyone in the preview signs in again).
+    $envFile = Join-Path (Get-Location) '.env'
+    if (-not ((Test-Path $envFile) -and (Select-String -Path $envFile -Pattern '^PREVIEW_JWT_SECRET=.{32,}' -Quiet))) {
+        $bytes = New-Object byte[] 48
+        [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+        $secret = [Convert]::ToBase64String($bytes).Replace('+', '-').Replace('/', '_').TrimEnd('=')
+        Add-Content -Path $envFile -Value "PREVIEW_JWT_SECRET=$secret" -Encoding ascii
+    }
     & docker compose -f docker-compose.preview.yml up -d --build --wait
     if ($LASTEXITCODE -ne 0) { throw 'Local preview startup failed. Check docker compose -f docker-compose.preview.yml logs.' }
     & docker compose -f docker-compose.preview.yml run --rm wp-cli wp core is-installed

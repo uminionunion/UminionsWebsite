@@ -43,7 +43,7 @@ export const RotatingUnionEventCard = () => {
   const activeItem = items[index] || items[0];
   if (!activeItem) return <div className="uhub-event-rotator" />;
   return <div className="uhub-event-rotator" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onClick={() => activeItem.website && window.open(activeItem.website, '_blank')}>
-    <button type="button" className="uhub-event-arrow left" onClick={(event) => { event.stopPropagation(); setIndex(value => (value - 1 + items.length) % items.length); }}>‹</button>
+    <button type="button" className="uhub-event-arrow left" aria-label="Previous picture" onClick={(event) => { event.stopPropagation(); setIndex(value => (value - 1 + items.length) % items.length); }}>‹</button>
     {imageVisible && <QueuedImage
       key={activeItem.image_url}
       src={pictureAsset(activeItem.image_url)} data-original={activeItem.image_url}
@@ -51,7 +51,7 @@ export const RotatingUnionEventCard = () => {
       queuePriority={IMAGE_LOAD_PRIORITY.carousel}
     />}
     <p>{activeItem.title || activeItem.description}{activeItem.price ? ` · ${activeItem.price}` : ''}</p>
-    <button type="button" className="uhub-event-arrow right" onClick={(event) => { event.stopPropagation(); setIndex(value => (value + 1) % items.length); }}>›</button>
+    <button type="button" className="uhub-event-arrow right" aria-label="Next picture" onClick={(event) => { event.stopPropagation(); setIndex(value => (value + 1) % items.length); }}>›</button>
   </div>;
 };
 

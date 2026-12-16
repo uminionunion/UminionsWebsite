@@ -136,7 +136,10 @@ export async function refusePermabanned(req: Request, res: Response, next: NextF
     }
     next();
   } catch (error) {
-    console.error('[BANS] Check failed (let through):', error);
+    // 22.004 (Quest 71): ~~let through~~ (out of date). If the check itself fails, a signed-in request goes on as logged out
+    // for this one request (an ended or banned login must never slip through); visitors carry on as before.
+    console.error('[BANS] Check failed (this request treated as logged out):', error);
+    if (req.cookies?.token) delete req.cookies.token;
     next();
   }
 }

@@ -65,7 +65,7 @@ const HomeModal = ({ isOpen, onClose, userProducts = [], user = null }: { isOpen
       <div className="bg-background border rounded-lg p-6 max-w-4xl w-[90%] max-h-[90vh] overflow-auto">
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-2xl font-bold">Home</h2>
-          <Button variant="ghost" size="icon" onClick={onClose} style={{ backgroundColor: 'transparent', color: '#ffffff' }}>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close" style={{ backgroundColor: 'transparent', color: '#ffffff' }}>
             <X className="h-6 w-6" />
           </Button>
         </div>

@@ -113,15 +113,16 @@ export async function notifyNewInShow(broadcastId: number, hostId: number, anony
 }
 
 /** Something happened on one episode (a comment, a new title, a new description): its followers (+ favoriters for a new title). */
-export async function notifyEpisodeChange(episodeId: number, actorId: number | null, subject: string, body: string, alsoFavorites = false) {
+// 22.003 (Quest 30): hideActor = the episode was posted anonymously, so the notice goes out with no author (the actor still gets none).
+export async function notifyEpisodeChange(episodeId: number, actorId: number | null, subject: string, body: string, alsoFavorites = false, hideActor = false) {
   try {
     const [followers, favorites] = await Promise.all([
       db.selectFrom('UserEpisodeFollows').select('user_id').where('episode_id', '=', episodeId).execute(),
       alsoFavorites ? db.selectFrom('UserBroadcastEpisodeFavorites').select('user_id').where('episode_id', '=', episodeId).execute() : Promise.resolve([]),
     ]);
-    const ids = [...followers.map(f => f.user_id), ...(favorites as { user_id: number }[]).map(f => f.user_id)];
+    const ids = [...followers.map(f => f.user_id), ...(favorites as { user_id: number }[]).map(f => f.user_id)].filter(id => id !== actorId);
     if (!ids.length) return 0;
-    return await sendNotices(ids, actorId, subject, body, `/?unionradio=e${episodeId}`);
+    return await sendNotices(ids, hideActor ? null : actorId, subject, body, `/?unionradio=e${episodeId}`);
   } catch (error) {
     console.error('[UMIMAIL] notifyEpisodeChange failed:', error);
     return 0;

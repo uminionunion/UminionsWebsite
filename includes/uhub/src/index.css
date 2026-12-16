@@ -521,10 +521,6 @@
   }
 }
 
-
-
-
-
 /* Union Store Custom Scrollbar */
 .union-store-scrollable::-webkit-scrollbar {
   width: 12px;
@@ -548,8 +544,6 @@
   scrollbar-color: #facc15 transparent;
   scrollbar-width: thin;
 }
-
-
 
 /* Everything Store Custom Scrollbar - StoreIntegration074 */
 .everything-store-scrollable::-webkit-scrollbar {
@@ -1638,11 +1632,7 @@ img.uhub-skeleton { font-size: 0; }
 .uhub-root .uhub-radio-plus { font-size: 1.35rem; font-weight: 900; line-height: 1; margin-left: -2px; }
 @media (max-width: 640px) {
   .uhub-root .uhub-radio-tab { padding-left: .5rem; padding-right: .5rem; }
-  /* OUT OF DATE, COMMENTED OUT (README 13.058, Salem C: the tab words always show; the row wraps instead). To be DELETED before the push.
-  .uhub-root .uhub-radio-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } */
 }
-/* OUT OF DATE, COMMENTED OUT (README 13.058, Salem C). To be DELETED before the push.
-@container (max-width: 560px) { .uhub-root .uhub-radio-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } } */
 .uhub-root [data-unionradio-view], .uhub-root [data-radio-takeover] { container-type: inline-size; } /* takeover added after the 13.056 big test: its tab row was cut off ("My B…") */
 
 /* Tile mode: a grid of square covers; hovering grows the tile and shows more (desktop). */

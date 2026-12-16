@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import { validateInput } from './input-validation.js';
 import { JWT_SECRET } from './auth-middleware.js'; // Quest 24: one place reads the secret
 import { tokenVersionOk } from './session-cookie.js'; // 21.002
-import { isChatroom3, checkChatroom3Password, mayTryChatroom3 } from './chatroom-lock.js'; // 21.005
+import { isChatroom3, chatroom3Page, chatroom3Unlocked, checkChatroom3Password, mayTryChatroom3 } from './chatroom-lock.js'; // 21.005; 22.015 per room
 import { makeRateLimiter } from './request-guards.js'; // 21.002: chat message rate limit
 const chatBurst = makeRateLimiter(5, 10000);
 const chatPerMinute = makeRateLimiter(30, 60000);
@@ -259,7 +259,29 @@ const CHAT_COLUMNS = ['messages.id', 'messages.content', 'messages.is_anonymous'
 // MAIN SETUP FUNCTION
 // ===============================================
 export function setupChat(io) {
+    // 22.025 (v3.6.01, Salem): `anonymous` = a logged-out visitor, or a member with "Post Anonymously?" on. They are left out of Users Online
+    // and counted instead ("Anonymous Ppl: N", event updateAnonymousCount).
     const usersInRooms = {};
+    const sendRoomPeople = (room) => {
+        const people = Object.values(usersInRooms[room] || {});
+        io.to(room).emit('updateUserList', people.filter(p => !p.anonymous).map(p => ({ username: p.username })));
+        io.to(room).emit('updateAnonymousCount', { room, count: people.filter(p => p.anonymous).length });
+    };
+    const setPostsAnonymously = (socket, on) => {
+        if (!socket.user)
+            return; // a logged-out visitor is always anonymous
+        const next = !!on;
+        if (!!socket.data.postsAnonymously === next)
+            return;
+        socket.data.postsAnonymously = next;
+        for (const room in usersInRooms) {
+            const me = usersInRooms[room][socket.id];
+            if (me && me.anonymous !== next) {
+                me.anonymous = next;
+                sendRoomPeople(room);
+            }
+        }
+    };
     chatIo = io; // 13.055
     presenceSource = usersInRooms; // 13.044: read (counts only) by the site-health Connections page
     // ✅ FIXED: Track anonymous IDs per socket (assigned at connection)
@@ -290,8 +312,12 @@ export function setupChat(io) {
                 if (!(await tokenVersionOk(payload.userId, payload.tv)))
                     throw new Error('ended token');
                 // 13.047: a PermaBanned account gets no live connection at all.
-                if ((await accountBans(payload.userId)).permabanned)
+                const bans = await accountBans(payload.userId);
+                if (bans.permabanned)
                     return next(new Error('permabanned'));
+                // 22.004 (Quest 71): a deleted account's old token joins as a visitor (as the API already does), never as the member.
+                if (bans.deleted)
+                    throw new Error('deleted account');
                 socket.user = payload;
                 console.log(`[CHAT] User authenticated via socket: ID=${payload.userId}, Username=${payload.username}`);
                 return next();
@@ -322,7 +348,7 @@ export function setupChat(io) {
                 return true;
             }
             // 21.005: Chatroom 3 needs its password, checked on this server for this connection (chatroom-lock.ts).
-            if (isChatroom3(room) && !socket.data.chatroom3Unlocked) {
+            if (isChatroom3(room) && !(await chatroom3Unlocked(socket.data.chatroom3Unlocked, room))) { // 22.015: per room
                 socket.emit('error', { message: 'This chatroom is password protected.', code: 'chatroom3-locked' });
                 socket.emit('chatroom3Locked', { room });
                 return true;
@@ -342,12 +368,19 @@ export function setupChat(io) {
             const address = String(socket.handshake.headers['x-forwarded-for'] || socket.handshake.address || '').split(',')[0].trim();
             if (!mayTryChatroom3(socket.id, address))
                 return answer({ ok: false, error: 'Too many tries. Wait a few minutes.' });
-            if (await checkChatroom3Password(data?.password)) {
-                socket.data.chatroom3Unlocked = true;
+            // 22.015: the browser names the room; the password is checked against that page's own one (else the shared one), and only
+            // that room is unlocked. An older browser sends no room: then only the shared password counts, for rooms without their own.
+            const page = chatroom3Page(data?.room);
+            if (await checkChatroom3Password(data?.password, page)) {
+                const unlocked = socket.data.chatroom3Unlocked instanceof Set ? socket.data.chatroom3Unlocked : new Set();
+                unlocked.add(page ? String(page) : 'shared');
+                socket.data.chatroom3Unlocked = unlocked;
                 return answer({ ok: true });
             }
             answer({ ok: false, error: 'Incorrect password' });
         });
+        // 22.025: "Post Anonymously?" switched on or off in the browser.
+        socket.on('chatAnonymous', (on) => { setPostsAnonymously(socket, on === true); });
         socket.on('joinRoom', async (room) => {
             if (await refused(room))
                 return;
@@ -371,8 +404,8 @@ export function setupChat(io) {
             if (!usersInRooms[room]) {
                 usersInRooms[room] = {};
             }
-            usersInRooms[room][socket.id] = { username: displayName };
-            io.to(room).emit('updateUserList', Object.values(usersInRooms[room]));
+            usersInRooms[room][socket.id] = { username: displayName, anonymous: !socket.user || !!socket.data.postsAnonymously };
+            sendRoomPeople(room);
             // Check and archive if needed (at midnight based on timezone)
             const archived = await checkAndArchiveIfNeeded(room);
             if (archived) {
@@ -468,6 +501,8 @@ export function setupChat(io) {
         });
         socket.on('sendMessage', async (data) => {
             const { room, isAnonymous } = data || {};
+            if (socket.user && typeof isAnonymous === 'boolean')
+                setPostsAnonymously(socket, isAnonymous); // 22.025: older pages send it only here
             // 21.002: at most 5 messages per 10 seconds per connection, and 30 a minute per member.
             if (!chatBurst(socket.id) || (socket.user && !chatPerMinute(String(socket.user.userId)))) {
                 socket.emit('error', { message: 'You are sending messages too fast. Wait a moment.' });
@@ -664,7 +699,7 @@ export function setupChat(io) {
             console.log(`User ${displayName} left room: ${room}`);
             if (usersInRooms[room]) {
                 delete usersInRooms[room][socket.id];
-                io.to(room).emit('updateUserList', Object.values(usersInRooms[room]));
+                sendRoomPeople(room);
                 // ✅ FIXED: Reset counter if room is now empty
                 if (Object.keys(usersInRooms[room]).length === 0) {
                     roomAnonCounters.delete(room);
@@ -681,7 +716,7 @@ export function setupChat(io) {
             for (const room in usersInRooms) {
                 if (usersInRooms[room][socket.id]) {
                     delete usersInRooms[room][socket.id];
-                    io.to(room).emit('updateUserList', Object.values(usersInRooms[room]));
+                    sendRoomPeople(room);
                     // ✅ FIXED: Reset counter if room is now empty
                     if (Object.keys(usersInRooms[room]).length === 0) {
                         roomAnonCounters.delete(room);

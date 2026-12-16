@@ -91,25 +91,29 @@ router.post('/api/chatrooms/:id/ban', requireAuth, async (req, res) => {
         if (!room)
             return;
         let target = null;
+        let anonymously = 0;
         const messageId = toId(req.body?.messageId);
         if (messageId) {
             // By message: works for "Post Anonymously?" messages too, without telling the maker who wrote it.
-            const message = await db.selectFrom('messages').select(['user_id', 'room']).where('id', '=', messageId).executeTakeFirst();
+            const message = await db.selectFrom('messages').select(['user_id', 'room', 'is_anonymous']).where('id', '=', messageId).executeTakeFirst();
             if (!message || message.room !== `userroom-${room.id}`)
                 return res.status(404).json({ error: 'That message is not in this room.' });
             target = message.user_id ?? null;
+            anonymously = message.is_anonymous ? 1 : 0;
         }
         else if (typeof req.body?.username === 'string') {
             const found = await db.selectFrom('users').select('id').where('username', '=', req.body.username.trim()).executeTakeFirst();
             target = found?.id ?? null;
         }
+        // 22.003 (Quest 30): for an anonymous message every refusal reads the same, so the answer can't hint at who wrote it.
+        const refuse = (named) => res.status(400).json({ error: anonymously ? 'That message can not be banned from here. You can report it instead.' : named });
         if (!target)
-            return res.status(400).json({ error: 'That message was not written by a member account.' });
+            return refuse('That message was not written by a member account.');
         if (target === room.creator_id || target === req.user.userId)
-            return res.status(400).json({ error: "You can't ban yourself from your own room." });
+            return refuse("You can't ban yourself from your own room.");
         if (await isTopAdmin(target))
-            return res.status(400).json({ error: 'An admin account cannot be banned.' });
-        await db.insertInto('user_chatroom_bans').values({ room_id: room.id, user_id: target, banned_by: req.user.userId })
+            return refuse('An admin account cannot be banned.');
+        await db.insertInto('user_chatroom_bans').values({ room_id: room.id, user_id: target, banned_by: req.user.userId, banned_anonymously: anonymously })
             .onConflict(oc => oc.columns(['room_id', 'user_id']).doNothing()).execute();
         await kickFromUserRoom(room.id, target);
         res.json({ ok: true, message: `Banned from "${room.title}". They can no longer come into this room.` });
@@ -124,10 +128,14 @@ router.post('/api/chatrooms/:id/unban', requireAuth, async (req, res) => {
         const room = await ownRoom(req, res);
         if (!room)
             return;
+        // 22.003 (Quest 30): anonymous bans are let back in by the ban's own number (banId); named ones by userId as before.
+        const banId = toId(req.body?.banId);
         const target = toId(req.body?.userId);
-        if (!target)
+        if (!banId && !target)
             return res.status(400).json({ error: 'Who should be let back in?' });
-        await db.deleteFrom('user_chatroom_bans').where('room_id', '=', room.id).where('user_id', '=', target).execute();
+        let remove = db.deleteFrom('user_chatroom_bans').where('room_id', '=', room.id);
+        remove = banId ? remove.where('id', '=', banId) : remove.where('user_id', '=', target).where('banned_anonymously', '=', 0);
+        await remove.execute();
         res.json({ ok: true });
     }
     catch (error) {
@@ -140,8 +148,13 @@ router.get('/api/chatrooms/:id/bans', requireAuth, async (req, res) => {
         const room = await ownRoom(req, res);
         if (!room)
             return;
-        const bans = await db.selectFrom('user_chatroom_bans as b').leftJoin('users as u', 'u.id', 'b.user_id')
-            .select(['b.user_id as userId', 'u.username', 'b.created_at as at']).where('b.room_id', '=', room.id).orderBy('b.id', 'desc').execute();
+        const rows = await db.selectFrom('user_chatroom_bans as b').leftJoin('users as u', 'u.id', 'b.user_id')
+            .select(['b.id as banId', 'b.user_id as userId', 'u.username', 'b.created_at as at', 'b.banned_anonymously'])
+            .where('b.room_id', '=', room.id).orderBy('b.id', 'desc').execute();
+        // 22.003 (Quest 30): a ban made from an anonymous message never shows who it is.
+        const bans = rows.map(({ banned_anonymously, ...b }) => (banned_anonymously
+            ? { banId: b.banId, userId: null, username: 'An anonymous poster', at: b.at, anonymous: true }
+            : { ...b, anonymous: false }));
         res.json({ bans });
     }
     catch (error) {

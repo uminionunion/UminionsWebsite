@@ -49,8 +49,6 @@ export default function UnionRadioView({ initialTab = 'air' }: { initialTab?: Ta
   useEffect(() => { setRadioViewOpen(true); return () => setRadioViewOpen(false); }, []);
   return (
     <div className="flex h-full min-h-[420px] flex-col gap-2 overflow-hidden p-2 text-white" data-unionradio-view>
-      {/* <NowPlayingBar /> OUT OF DATE, COMMENTED OUT (README 13.058, Salem D.2 + G): the controls sit left of the header's turning title,
-          and "now playing" lives in the far-right UnionRadio#15 page (above Store 15). To be DELETED before the push. */}
       <RadioTabRow tab={tab} onPick={setTab} />
       {tab !== 'mine' && <ViewModeButtons />}
       <div className="min-h-0 flex-1 overflow-y-auto pr-1">
@@ -299,7 +297,8 @@ function ArchiveTab() {
 interface OwnBroadcast { id: number; name: string; cover_image_url: string | null }
 const TALK_MAX = 10 * 60;
 const EPISODE_MAX = 60 * 60;
-const AUDIO_ACCEPT = 'audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.webm,.mp4,.mov,video/mp4,video/quicktime';
+// 22.012 (Quest 135): recorder apps' files too (iPhone .caf, Android .3gp/.amr, Mac .aiff, .flac, older Windows .wma).
+const AUDIO_ACCEPT = 'audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.webm,.flac,.aif,.aiff,.caf,.amr,.3gp,.3g2,.wma,.mp4,.mov,video/mp4,video/quicktime';
 
 async function uploadPicture(file: File) {
   const form = new FormData();
@@ -315,224 +314,6 @@ function toLocalInput(date: Date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/* OUT OF DATE, COMMENTED OUT (README 13.059, Salem A/B/C): the Talk / Episode form. Replaced by the four-kind form below.
-   To be DELETED before the push.
-function UploadForm({ onUploaded }: { onUploaded?: () => void }) {
-  const { user } = useAuth();
-  const [kind, setKind] = useState<'talk' | 'episode'>('talk');
-  const [broadcasts, setBroadcasts] = useState<OwnBroadcast[]>([]);
-  const [broadcastId, setBroadcastId] = useState<number | ''>('');
-  const [newBroadcast, setNewBroadcast] = useState('');
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [tags, setTags] = useState('');
-  const [website, setWebsite] = useState('');
-  const [airNow, setAirNow] = useState(true);
-  const [airsAt, setAirsAt] = useState(() => toLocalInput(new Date(Date.now() + 3600_000)));
-  const [file, setFile] = useState<File | null>(null);
-  const [source, setSource] = useState<'file' | 'recorded'>('file'); // 13.054: for the UnionRadio log
-  const [coverUrl, setCoverUrl] = useState('');
-  const [progress, setProgress] = useState<number | null>(null);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  const fileInput = useRef<HTMLInputElement | null>(null);
-
-  const loadBroadcasts = useCallback(() => {
-    if (!user) return;
-    radioApi<OwnBroadcast[]>(`/api/broadcasts/by-user/${user.id}`).then(list => {
-      setBroadcasts(list);
-      setBroadcastId(current => (current === '' && list[0] ? list[0].id : current));
-    }).catch(() => setBroadcasts([]));
-  }, [user]);
-  useEffect(() => { loadBroadcasts(); }, [loadBroadcasts]);
-
-  if (!user) return <p className="p-2 text-sm text-gray-300">Log in to share a talk or an episode on UnionRadio.</p>;
-  const max = kind === 'talk' ? TALK_MAX : EPISODE_MAX;
-  const selected = broadcasts.find(b => b.id === broadcastId);
-
-  const createBroadcast = async () => {
-    if (!newBroadcast.trim()) return;
-    setError('');
-    try {
-      const { id } = await radioApi<{ id: number }>('/api/broadcasts', { method: 'POST', json: { name: newBroadcast.trim() } });
-      setNewBroadcast('');
-      setBroadcastId(id);
-      loadBroadcasts();
-    } catch (e) { setError((e as Error).message); }
-  };
-  const setBroadcastCover = async (picture: File) => {
-    if (!selected) return;
-    setError('');
-    try {
-      const url = await uploadPicture(picture);
-      await radioApi(`/api/unionradio/broadcasts/${selected.id}/cover`, { method: 'PUT', json: { cover_image_url: url } });
-      setMessage('Broadcast cover saved.');
-      loadBroadcasts();
-    } catch (e) { setError((e as Error).message); }
-  };
-  const setEpisodeCover = async (picture: File) => {
-    setError('');
-    try { setCoverUrl(await uploadPicture(picture)); } catch (e) { setError((e as Error).message); }
-  };
-
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setError('');
-    setMessage('');
-    if (!file) { setError('Choose a sound file or record one first.'); return; }
-    if (kind === 'episode' && !broadcastId) { setError('Pick (or make) one of your broadcasts first.'); return; }
-    if (kind === 'episode' && !name.trim()) { setError('Give the episode a title.'); return; }
-    const seconds = await soundSeconds(file);
-    if (seconds !== null && seconds < MIN_UPLOAD_SECONDS) { setError(MIN_UPLOAD_TEXT); showUhubToast(MIN_UPLOAD_TEXT); return; }
-    const form = new FormData();
-    form.append('kind', kind);
-    if (kind === 'episode') {
-      form.append('broadcastId', String(broadcastId));
-      form.append('tags', tags);
-      form.append('website', website);
-      form.append('airs', airNow ? 'now' : new Date(airsAt).toISOString());
-      if (coverUrl) form.append('cover_image_url', coverUrl);
-    }
-    form.append('name', name);
-    form.append('description', description);
-    form.append('source', source);
-    form.append('media', file, file.name);
-    // XMLHttpRequest (not fetch) so long files show how far the upload is.
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/unionradio/upload');
-    xhr.withCredentials = true;
-    xhr.upload.onprogress = e => { if (e.lengthComputable) setProgress(Math.round((e.loaded / e.total) * 100)); };
-    xhr.onload = () => {
-      setProgress(null);
-      let data: any = {};
-      try { data = JSON.parse(xhr.responseText); } catch { /* not JSON *\/ }
-      if (xhr.status >= 200 && xhr.status < 300) {
-        const when = Date.parse(data.scheduled_at);
-        const seconds = Math.max(0, Math.round((when - Date.now()) / 1000));
-        // Talks wait their turn (first come, first served), so a talk can air later than "now".
-        const whenText = seconds < 90 ? `in about ${seconds} seconds` : `at ${formatAirTime(data.scheduled_at, false)} (talks ahead of yours go first)`;
-        setMessage(kind === 'talk' ? `Queued! Your talk airs ${whenText} on the talk channel.`
-          : seconds < 60 ? `Queued! It airs in about ${seconds} seconds on its own channel.` : `Scheduled for ${formatAirTime(data.scheduled_at)}.`);
-        setFile(null);
-        setName('');
-        setDescription('');
-        setCoverUrl('');
-        if (fileInput.current) fileInput.current.value = '';
-        void refreshRadio();
-        onUploaded?.();
-      } else {
-        setError(data.error || `Upload failed (${xhr.status}).`);
-        if (data.error === MIN_UPLOAD_TEXT) showUhubToast(MIN_UPLOAD_TEXT);
-      }
-    };
-    xhr.onerror = () => { setProgress(null); setError('The upload was interrupted. Check your connection and try again.'); };
-    setProgress(0);
-    xhr.send(form);
-  };
-
-  const field = 'w-full rounded border border-gray-700 bg-black px-2 py-1 text-sm text-white';
-  const labelStyle = { opacity: 1, width: 'auto', fontSize: '0.8rem', fontWeight: 600, color: '#e5e7eb', display: 'block' } as const;
-  return (
-    <form onSubmit={submit} className="space-y-3" data-radio-share>
-      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What are you sharing?">
-        <button type="button" role="radio" aria-checked={kind === 'talk'} onClick={() => setKind('talk')}
-          className={`flex-1 rounded border p-2 text-left text-sm ${kind === 'talk' ? 'border-cyan-400 bg-cyan-950 text-white' : 'border-gray-700 bg-transparent text-gray-200'}`}>
-          <b>Talk</b> · share your thoughts (up to 10 min). Goes in line on the talk channel, first come first served.
-        </button>
-        <button type="button" role="radio" aria-checked={kind === 'episode'} onClick={() => setKind('episode')}
-          className={`flex-1 rounded border p-2 text-left text-sm ${kind === 'episode' ? 'border-orange-400 bg-orange-950 text-white' : 'border-gray-700 bg-transparent text-gray-200'}`}>
-          <b>Episode</b> · part of one of your broadcasts (up to 60 min). Air now or schedule it; it gets its own channel.
-        </button>
-      </div>
-
-      {kind === 'episode' && (
-        <fieldset className="space-y-2 rounded border border-gray-800 p-2">
-          <label style={labelStyle}>Broadcast
-            <select value={broadcastId} onChange={e => setBroadcastId(Number(e.target.value) || '')} className={field}>
-              {!broadcasts.length && <option value="">You have no broadcasts yet</option>}
-              {broadcasts.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
-          </label>
-          <div className="flex gap-1">
-            <input value={newBroadcast} onChange={e => setNewBroadcast(e.target.value)} placeholder="New broadcast name" className={field} maxLength={80} aria-label="New broadcast name" />
-            <Button type="button" size="sm" variant="outline" className="border-gray-600 bg-transparent text-white" onClick={() => void createBroadcast()}>Make</Button>
-          </div>
-          {selected && (
-            <div className="flex items-center gap-2 text-xs text-gray-300">
-              {selected.cover_image_url ? <img src={selected.cover_image_url} alt="" className="h-10 w-10 rounded object-cover" /> : <RadioIcon name="radio" size={36} />}
-              <label className="cursor-pointer underline" style={{ ...labelStyle, display: 'inline', fontWeight: 400 }}>
-                {selected.cover_image_url ? 'Change broadcast cover' : 'Add broadcast cover art'}
-                <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) void setBroadcastCover(f); }} />
-              </label>
-            </div>
-          )}
-        </fieldset>
-      )}
-
-      <label style={labelStyle}>{kind === 'talk' ? 'Title (optional)' : 'Episode title'}
-        <input value={name} onChange={e => setName(e.target.value)} maxLength={120} className={field} placeholder={kind === 'talk' ? `${user.username}'s thoughts` : ''} />
-      </label>
-      <label style={labelStyle}>Description (optional)
-        <textarea value={description} onChange={e => setDescription(e.target.value)} maxLength={2000} rows={2} className={field} />
-      </label>
-      {kind === 'episode' && <>
-        <label style={labelStyle}>Tags (up to 10, separated by commas)
-          <input value={tags} onChange={e => setTags(e.target.value)} className={field} placeholder="news, music, organizing" maxLength={400} />
-        </label>
-        <label style={labelStyle}>Website (optional)
-          <input value={website} onChange={e => setWebsite(e.target.value)} className={field} placeholder="https://" maxLength={300} />
-        </label>
-        <div className="flex items-center gap-2 text-xs">
-          {coverUrl ? <img src={coverUrl} alt="" className="h-10 w-10 rounded object-cover" /> : null}
-          <label className="cursor-pointer underline" style={{ ...labelStyle, display: 'inline', fontWeight: 400 }}>
-            {coverUrl ? 'Change episode cover' : 'Add episode cover art (optional; otherwise the broadcast cover is used)'}
-            <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) void setEpisodeCover(f); }} />
-          </label>
-        </div>
-      </>}
-
-      <fieldset className="space-y-2 rounded border border-gray-800 p-2">
-        <legend className="px-1 text-xs font-bold text-gray-200">Sound (up to {max / 60} minutes)</legend>
-        <p className="rounded border border-yellow-700 bg-yellow-950/40 px-2 py-1 text-xs font-semibold text-yellow-100" data-radio-length-note>
-          {kind === 'talk' ? 'At least 7 seconds, max 10 min per talk. Longer files are turned away; recording stops by itself at 10:00.'
-            : 'At least 7 seconds, max 60 min per uploaded episode. Longer files are turned away; recording stops by itself at 60:00.'}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-1 rounded border border-gray-600 px-2 py-1 text-sm" style={{ ...labelStyle, display: 'inline-flex', fontWeight: 400 }}>
-            <RadioIcon name="upload" size={18} /> Choose a file
-            <input ref={fileInput} type="file" accept={AUDIO_ACCEPT} className="hidden" onChange={e => { setFile(e.target.files?.[0] || null); setSource('file'); }} />
-          </label>
-          <Recorder maxSeconds={max} onRecorded={recorded => { setFile(recorded); setSource('recorded'); }} />
-        </div>
-        {file && <p className="text-xs text-gray-300">Ready: {file.name} ({(file.size / 1048576).toFixed(1)} MB)</p>}
-      </fieldset>
-
-      {kind === 'episode' && (
-        <fieldset className="space-y-2 rounded border border-gray-800 p-2">
-          <legend className="px-1 text-xs font-bold text-gray-200">When to air</legend>
-          <div className="flex flex-wrap gap-3 text-sm">
-            <label style={{ ...labelStyle, display: 'inline-flex', gap: 4, fontWeight: 400 }}><input type="radio" checked={airNow} onChange={() => setAirNow(true)} /> Air now (within 10 seconds)</label>
-            <label style={{ ...labelStyle, display: 'inline-flex', gap: 4, fontWeight: 400 }}><input type="radio" checked={!airNow} onChange={() => setAirNow(false)} /> Schedule</label>
-          </div>
-          {!airNow && <>
-            <input type="datetime-local" value={airsAt} min={toLocalInput(new Date())} onChange={e => setAirsAt(e.target.value)} className={field} aria-label="Air date and time" />
-            <p className="text-xs text-gray-400">In your time zone ({localZoneName()}).</p>
-            <OpenSlots day={airsAt.slice(0, 10)} onPick={hour => setAirsAt(`${airsAt.slice(0, 10)}T${String(hour).padStart(2, '0')}:00`)} />
-          </>}
-        </fieldset>
-      )}
-
-      {error && <p className="rounded bg-red-950 p-2 text-sm text-red-200" role="alert">{error}</p>}
-      {message && <p className="rounded bg-green-950 p-2 text-sm text-green-200" role="status">{message}</p>}
-      {progress !== null && <div className="h-2 rounded bg-gray-800" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><div className="h-2 rounded bg-orange-500" style={{ width: `${progress}%` }} /></div>}
-      <Button type="submit" disabled={progress !== null} className="w-full bg-orange-600 font-bold text-black hover:bg-orange-500">
-        {progress !== null ? (progress < 100 ? `Uploading… ${progress}%` : 'Checking the sound…') : kind === 'talk' ? 'Queue my talk' : airNow ? 'Air it now' : 'Schedule it'}
-      </Button>
-    </form>
-  );
-}
-*/
-
 // ---------------------------------------------------------------- 13.059 (Salem A, B, C, EE): the new upload form
 // Two groups: "UnionRadio#15" (Share-A-Thought, unionRadio#15) and "unionTV#15" (Go-Live!, unionTV#15). The descriptions that sat on the
 // buttons moved into the yellow length note. Every kind has "Is this 18+?" (yes for Share-A-Thought and Go-Live!, no for the other two)
@@ -541,7 +322,7 @@ const GOLIVE_MAX = 10 * 60;
 const TV_MAX = 60 * 60;
 const TITLE_MAX = 60;
 const DESCRIPTION_MAX = 5000;
-const VIDEO_ACCEPT = 'video/mp4,video/quicktime,.mp4,.mov,.m4v';
+const VIDEO_ACCEPT = 'video/mp4,video/quicktime,video/webm,video/x-matroska,video/3gpp,.mp4,.mov,.m4v,.webm,.mkv,.3gp'; // 22.012 (Quest 135)
 const KIND_LABEL: Record<UploadKind, string> = { talk: 'Share-A-Thought', episode: 'unionRadio#15', golive: 'Go-Live!', tv: 'unionTV#15' };
 const LENGTH_NOTE: Record<UploadKind, string> = {
   talk: 'Share-A-Thought: share your thoughts, up to 10 minutes. It goes in line on the talk channel, first come first served. At least 7 seconds; recording stops by itself at 10:00.',
@@ -993,7 +774,6 @@ function MyBroadcastsTab() {
         <ViewModeButtons />
       </div>
       {showForm && <section className="rounded border border-orange-800/70 p-2"><UploadForm onUploaded={load} initialKind={pick?.kind} /></section>}
-      {/* <TakeoverSettingSwitch /> OUT OF DATE, COMMENTED OUT (README 13.058, Salem K/Q): the takeover switch lives only in Settings. */}
       {editing !== null && data && <BroadcastEditor broadcastId={editing} episodes={episodes} onClose={() => { setEditing(null); load(); }} onSaved={load} />}
       {error && <p className="text-red-300">{error}</p>}
       {note && <p className="text-xs text-green-200" role="status">{note}</p>}

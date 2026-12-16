@@ -25,9 +25,12 @@ export function AccountSecurityPanel() {
   const [repeatPassword, setRepeatPassword] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // 22.013 (Quest 87): the nudge shows only while the member has saved neither an email nor a phone.
+  const [missingBoth, setMissingBoth] = useState(false);
+  const NUDGE = 'Add an email or phone so you can get back in if you forget your password';
 
   useEffect(() => {
-    send('/api/account/contact', 'GET').then(d => { setEmail(d.email || ''); setPhone(d.phone || ''); }).catch(() => undefined);
+    send('/api/account/contact', 'GET').then(d => { setEmail(d.email || ''); setPhone(d.phone || ''); setMissingBoth(!d.email && !d.phone); }).catch(() => undefined);
   }, []);
 
   const run = async (work: () => Promise<string>) => {
@@ -41,6 +44,7 @@ export function AccountSecurityPanel() {
     e.preventDefault();
     void run(async () => {
       await send('/api/account/contact', 'PUT', { email, phone, currentPassword: contactPassword });
+      setMissingBoth(!email.trim() && !phone.trim());
       setContactPassword('');
       return 'Your email and phone number are saved.';
     });
@@ -62,12 +66,14 @@ export function AccountSecurityPanel() {
   return (
     <section className="space-y-4" data-account-security>
       <h4 className="text-lg font-bold">Account &amp; security</h4>
+      {/* 22.016 (Quest 63): where the privacy policy lives */}
+      <p className="text-xs text-gray-400">What we keep and why: <a className="underline" href="/privacy-policy.html" target="_blank" rel="noopener">Privacy policy</a></p>
       {message && <p role="status" className={`rounded p-2 text-sm ${message.ok ? 'bg-green-950 text-green-200' : 'bg-red-950 text-red-200'}`}>{message.text}</p>}
       <form className="grid gap-2 sm:grid-cols-2" onSubmit={saveContact}>
         <div className="flex flex-col gap-1"><Label htmlFor="acct-email">Email</Label>
-          <Input id="acct-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /></div>
+          <Input id="acct-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={missingBoth ? NUDGE : 'you@example.com'} /></div>
         <div className="flex flex-col gap-1"><Label htmlFor="acct-phone">Phone number</Label>
-          <Input id="acct-phone" type="tel" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+1 555 555 5555" /></div>
+          <Input id="acct-phone" type="tel" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder={missingBoth ? NUDGE : '+1 555 555 5555'} /></div>
         <div className="flex flex-col gap-1 sm:col-span-2"><Label htmlFor="acct-contact-pw">Current password (to save)</Label>
           <Input id="acct-contact-pw" type="password" autoComplete="current-password" value={contactPassword} onChange={e => setContactPassword(e.target.value)} /></div>
         <div className="sm:col-span-2"><Button type="submit" disabled={busy || !contactPassword}>Save email &amp; phone</Button></div>

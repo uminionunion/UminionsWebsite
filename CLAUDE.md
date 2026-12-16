@@ -32,9 +32,9 @@ we make, update the "Change log" and any section below that the change affects.*
   the buttons behind every clicked name). Chat room allow-list: `server/chat-rooms.ts` (sockets may only join the 30 pages' rooms 1–7).
 - UnionRadio (13.053): `uhub-api/server/unionradio.ts` (+ pure rules `unionradio-rules.ts`: channels, talk queue, caps), browser
   `lib/radio-engine.ts` (always loaded: the one `<audio data-union-radio-player="engine">`, live sync, reminders, Media Session, U pulse) and
-  `features/unionradio/` (`UnionRadioView.tsx` lazy, `radio-ui.tsx`, `RadioMiniBar.tsx`). README 13.053. Legacy test rows: `legacy = 1`, preview only
-  (`local-preview/seed-legacy-unionradio.cjs`). ~~front-page.php's Quest 50 play-guard must keep letting the engine element play.~~ (out of date,
-  13.054: the guard and the whole old front-page radio are commented out, delete before the push.) 13.054: Traffic page 15 (`unionradio-stats.ts`,
+  `features/unionradio/` (`UnionRadioView.tsx` lazy, `radio-ui.tsx`; ~~`RadioMiniBar.tsx`~~ deleted 22.010). README 13.053. ~~Legacy test rows~~ (out of date,
+  22.011: legacy rows, columns and the seed script are gone; a start-up step removes any left). ~~front-page.php's Quest 50 play-guard~~ (out of date:
+  the old front-page radio is deleted.) Uploads: first bytes must match the ending (`server/media-signature.ts`, 22.012). 13.054: Traffic page 15 (`unionradio-stats.ts`,
   log `unionradio-log.ts` → `logs.sqlite` `radio_events`), reports/delete by ID, profile Top 3 (`RadioShowcase`), body-level radio pieces go in
   `radioPortalRoot()` (Tailwind only works inside `.uhub-root`; `preflight: false`), icons `GreenEmoji014–037Radio*.svg`.
   13.055: likes/dislikes rules `server/community-votes.ts` (browser `components/GreenThumbs.tsx`), member rooms `server/user-chatrooms.ts`
@@ -63,7 +63,9 @@ we make, update the "Change log" and any section below that the change affects.*
   lines or the lines directly next to them, or `stash pop` conflicts. `tests/v306-infrastructure.test.mjs` checks them.
 - **Astra rule (Salem F, V3.06):** `functions.php` and `front-page.php` hook the child theme onto Astra. Put new WordPress code in its own
   `inc/*.php` file that `functions.php` only `require_once`s; never touch the enqueue code or the template header.
-- **Store (V3.06, README 21.007–21.011):** WooCommerce is the source of truth (products, prices, cart, Stripe). uhub-api `server/store/` mirrors it by
+- **Store (V3.06, README 21.007–21.011; editor 22.021–22.023):** WooCommerce is the source of truth (products, prices, cart, Stripe). Admin Hub's
+  WooCommerce items editor (user id 1) writes to WooCommerce first, then copies onto the linked uHub product. A SKU starting `2026_` = made by
+  "Send the rest", for Salem to recheck. uhub-api `server/store/` mirrors it by
   SKU (one SKU = one product, any case), keeps seller escrow (97/3, payouts by user id 1 only) and logs every action FIRST in `StoreActionLog`
   (unique key, never pay twice, never retry a payment). Never trust a nudge/webhook body about money: re-read the order from WordPress.
 - **Seller money (V3.06, README 21.026, Salem C/H/I):** seller ticks "I shipped it" with a required photo in Home → My Store → Sales Section;
@@ -75,7 +77,12 @@ we make, update the "Change log" and any section below that the change affects.*
 - **Error tracing (21.031):** errors go to `error_traces` in logs.sqlite through `recordTrace()` (`server/error-trace.ts`), always through `redact()`;
   never store tokens, passwords, emails, phones, card numbers, IPs or field VALUES. Traffic pages 18–19, user id 1 only.
 - **Deleted accounts (21.027):** `account-purge.ts` erases leftovers 30 days after delete; keep the username and purchase/wallet records.
-- **Secrets:** `tests/v306-secret-scan.test.mjs` fails on live keys in tracked files. The repo is public.
+- **Secrets:** `tests/v306-secret-scan.test.mjs` fails on live keys in tracked files; `node uhub-api/scripts/secret-scan.mjs [--history]` (also on
+  GitHub for every push, 22.008). The preview's JWT secret lives in the git-ignored `.env` (`launch.ps1` writes it). The repo is public.
+- **Section 22 pieces (2026-12-16):** start-up DB steps in `scripts/init-sweep-batches.cjs`; private names never served (`server/private-paths.ts`
+  + Apache); JSON answers of 1 KB+ squeezed (`compress-answers.ts`, never auth/account/webhook/cookie answers) with ETags; public lists 60 s
+  `private` (`public-read-cache.ts`); uploads a year immutable (`UPLOAD_CACHE` in `static-serve.ts`); alerts (`alert-settings.ts`, Site settings
+  page 4, list mail route in `inc/uminion-security.php`); chat room passwords per store page (`chatroom-lock.ts`, keys `chatroom3_password_hash:NN`).
 - **Protected PHP (Salem, 13.055): never change without Salem's explicit OK:** `wp-content/themes/astra-child/front-page.php`, `functions.php`,
   `inc/uminion-traffic.php`, `local-preview/db.Conn.Ver01.php`, `local-preview/mu-plugins/uminion-lag-trace.php`. If a fix needs one, report + ask.
 - **Picture uploads (13.059):** every picture goes through `uhub-api/server/safe-picture.ts` (15 MB, JPG/PNG/GIF/WebP, re-saved by sharp).
@@ -109,7 +116,7 @@ we make, update the "Change log" and any section below that the change affects.*
   (README section 7). Lag work called done for the birthday (13.027). Batch 1 pushed by Salem. 13.038 pushed (V3.4.04); Quest 42 done (Salem, production).
   Quest 3 done (Salem, production). Quests 12 + 25 ticked (13.040). **UmiMatch done before UnionRadio (Quest 62, 13.040; also did 31–33):** ~~next is UnionRadio (48)~~ (13.053: built in the preview, awaiting Salem's check + push), then WooCommerce, then security. Caching quests 5 + 11 are in Part 2 (WooCommerce); 47, 50, 10 in Optional Extras; 21 in Security. **Pictures architecture: README section 5 "Uploads and pictures"** (files not base64; WebP on screen,
   original on click; originals in `DATA_DIRECTORY/originals`; `/data` serves picture folders only). ~~UnionRadio is PAUSED until
-  Quest 48~~ (out of date, 13.053: the new UnionRadio works in the preview; only the legacy front-page radio stays paused, `UNIONRADIO_PAUSED`; 13.054: commented out, delete before the push). `db.Conn.Ver01.php` stays in the private folder until Quest 49. Security starts with Quest 51 (/data follow-up); firewall (36) is last.
+  Quest 48~~ (out of date, 13.053: the new UnionRadio works in the preview; only the legacy front-page radio stays paused, `UNIONRADIO_PAUSED`; 13.054 commented out; 22.010: deleted). `db.Conn.Ver01.php` stays in the private folder until Quest 49. Security starts with Quest 51 (/data follow-up); firewall (36) is last.
 - README 13.000 "Open warnings" (first in section 13) lists open dangers (no code-level preview/production guard → Quest 40;
   Million-Pixel free tickets → Quest 17). A quest that fixes a warning removes it in its section 13 entry.
 - Canonical domain is **uminion.com** (page001.uminion.com doesn't exist). No `page001` anywhere: links, DB rows,
@@ -141,6 +148,19 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- v3.6.01 miniPatch 2026-12-16 — README 22.021–22.027 (same section 22): Admin Hub → Store (user id 1) "Send the rest to WooCommerce" (new SKUs
+  `2026_<NameInCamelCase>`, exact-name joins, missing pictures copied) + WooCommerce items editor (name, SKU, slug, prices, shipping, descriptions,
+  pictures; saved in WooCommerce and on the linked uHub product; `server/store/woo-editor.ts`, PHP routes product-get/-edit/-set-sku/-picture);
+  Admin Hub Alerts button; chat "Anonymous Ppl: N" (Quest 149 done); emojis cached 24 h; Quest 150 before the firewall; Quest 26 calmed (Salem holds
+  every admin name: never raise it as a flaw). Tests 174/174 ×2.
+
+- 22 2026-12-16 — branch named by Salem at the end, README section 22 (22.001–22.020): batch 1 security sweep (anonymous chat bans/shows/episodes,
+  owner fixes, private paths refused, JSON squeezed, secret scan on GitHub, preview secret in `.env`; Quests 30, 52, 55, 70, 71, 121 code), Quest 26
+  moved to optional; batch 2 (commented-out code + 24 `includes/*.php` deleted, legacy radio removed, phone/computer recordings with first-bytes
+  check; Quests 79, 82, 114, 135); batch 3 (email or phone at sign-up + nudge, Alerts page 4, privacy page browser list, accessibility, a password
+  per chat room; Quests 63, 75, 87, 120); batch 4 (year-long upload cache, 60 s public lists + 304s; Quest 5 code side, Quest 88 written options).
+  New Quests 149–151. Tests 173/173 ×2.
 
 - V3.06 2026-12-15 — branch `V3.06-TeenyTinyUpgrade`, README section 21 (21.001–21.031): WooCommerce source of truth + SKU sync, right-side
   checkout panel (Stripe), seller escrow 97/3, log-first store actions (7 d / 90 d / 27 y), PixelTickets bought (first 300 got 1), UmiMail queue with

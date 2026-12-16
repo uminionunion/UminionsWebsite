@@ -29,9 +29,13 @@ import {
   DESCRIPTION_MAX, KIND_NAMES, MAX_GOLIVES_PER_WEEK, TITLE_MAX, asKind, isQueuedKind, isShowKind, isVideoKind,
 } from './unionradio-rules.js';
 
+import { RADIO_SOUND_ENDINGS, RADIO_VIDEO_ENDINGS, matchesSignature, soundList, videoList } from './media-signature.js';
+
 const router = Router();
 
-export const RADIO_EXTENSIONS = new Set(['.mp3', '.m4a', '.aac', '.wav', '.ogg', '.opus', '.webm', '.mp4', '.mov']);
+// 22.012 (Quest 135): recorder apps' files too (.flac .aif .aiff .caf .amr .3gp .3g2 .wma; video .m4v .mkv), checked by their first bytes
+// (media-signature.ts). ~~['.mp3', '.m4a', '.aac', '.wav', '.ogg', '.opus', '.webm', '.mp4', '.mov']~~ (13.059 list)
+export const RADIO_EXTENSIONS = new Set<string>([...RADIO_SOUND_ENDINGS, ...RADIO_VIDEO_ENDINGS]);
 const RADIO_MAX_BYTES = 2 * 1024 * 1024 * 1024; // 60 minutes of WAV is ~600 MB; 2 GB leaves room for video files
 const COVER_PATTERN = /^\/api\/uploads\/[A-Za-z0-9._\-/]+\.(jpe?g|png|gif|webp)$/i;
 
@@ -91,37 +95,6 @@ export async function probeEpisodeDuration(mediaUrl: string | null | undefined) 
   return probeDuration(file);
 }
 
-// OUT OF DATE, COMMENTED OUT (README 13.059): replaced by storeRadioSound (recordings always become AAC .m4a). To be DELETED before the push.
-// /**
-//  * Keeps only the sound (first audio stream), drops all metadata (names, places, device info), and copies the sound
-//  * without re-encoding. A video file becomes an .m4a (audio only until unionTV). Falls back to AAC when copying fails.
-//  */
-// async function cleanRadioAudio(source: string, extension: string) {
-//   const folder = path.join(uploadsDirectory(), 'unionradio');
-//   await fs.mkdir(folder, { recursive: true });
-//   const target = (ext: string) => path.join(folder, `${randomUUID()}${ext}`);
-//   const formats: Record<string, [string, string]> = {
-//     '.mp3': ['.mp3', 'mp3'], '.wav': ['.wav', 'wav'], '.ogg': ['.ogg', 'ogg'], '.opus': ['.ogg', 'ogg'], '.webm': ['.webm', 'webm'],
-//     '.m4a': ['.m4a', 'mp4'], '.aac': ['.m4a', 'mp4'], '.mp4': ['.m4a', 'mp4'], '.mov': ['.m4a', 'mp4'],
-//   };
-//   const [outExt, format] = formats[extension] || ['.m4a', 'mp4'];
-//   const common = ['-nostdin', '-v', 'error', '-protocol_whitelist', 'file', '-i', source, '-map', '0:a:0', '-vn', '-sn', '-dn',
-//     '-map_metadata', '-1', '-map_chapters', '-1'];
-//   let output = target(outExt);
-//   let result = await run(process.env.FFMPEG_PATH || 'ffmpeg', [...common, '-c:a', 'copy',
-//     ...(format === 'mp4' ? ['-movflags', '+faststart'] : []), '-f', format, '-y', output]);
-//   if (result.code !== 0) {
-//     await fs.rm(output, { force: true });
-//     output = target('.m4a');
-//     result = await run(process.env.FFMPEG_PATH || 'ffmpeg', [...common, '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-f', 'mp4', '-y', output]);
-//   }
-//   if (result.code !== 0) {
-//     await fs.rm(output, { force: true });
-//     return null;
-//   }
-//   return output;
-// }
-
 // ---------------------------------------------------------------- shaping episodes for the browser
 
 /** Every episode the radio shows, with its broadcast's name + cover and the host's username. */
@@ -131,7 +104,7 @@ const episodeSelect = () => db.selectFrom('UserBroadcastEpisodes as e')
   .select([
     'e.id', 'e.kind', 'e.broadcast_id', 'e.user_id', 'e.name', 'e.description', 'e.description_edited_at', 'e.media_url', 'e.media_type', 'e.cover_image_url',
     'e.scheduled_at', 'e.duration_seconds', 'e.tags', 'e.website', 'e.upvotes', 'e.downvotes', 'e.play_count', 'e.last_played_at',
-    'e.legacy', 'b.name as broadcast_name', 'b.cover_image_url as broadcast_cover_url', 'u.username as host_username',
+    'b.name as broadcast_name', 'b.cover_image_url as broadcast_cover_url', 'u.username as host_username',
     'u.profile_image_url as host_picture_url',
     'e.is_adult', 'e.is_anonymous', 'e.anon_poster_id', 'e.processing', 'e.title_edits', 'b.medium as broadcast_medium', // 13.059
   ]);
@@ -185,6 +158,13 @@ function maskAnonymous<T extends EpisodeRow>(row: T, userId: number, admin: bool
   if (admin) return { ...row, anonymous_admin_view: row.user_id ? `${row.host_username} (#${row.user_id})` : `logged-out visitor #${row.anon_poster_id}` } as T;
   if (row.user_id && row.user_id === userId) return row;
   return { ...row, user_id: 0, host_username: row.user_id ? 'Anonymous' : 'Anonymous visitor', host_picture_url: null, anon_poster_id: null } as T;
+}
+
+/** 22.003 (Quest 30): the same rule for a whole show posted anonymously (UserBroadcasts.is_anonymous): others see no host. */
+function maskBroadcast<T extends { user_id: number | null; host_username: string | null; is_anonymous?: unknown }>(row: T, userId: number, admin: boolean): Omit<T, 'is_anonymous'> {
+  const { is_anonymous, ...rest } = row;
+  if (!Number(is_anonymous) || admin || (row.user_id && row.user_id === userId)) return rest;
+  return { ...rest, user_id: 0, host_username: 'Anonymous' };
 }
 
 async function decorate(rows: EpisodeRow[], userId: number) {
@@ -554,9 +534,17 @@ router.post('/api/unionradio/upload', authenticateOptional, parseRadioUpload, as
     const website = isShowKind(kind) ? cleanWebsite(body.website) : ''; // 13.056: parsed as a real http(s) link (null = refused)
     if (website === null) return refuse(400, 'The website must start with http://, https:// or www.');
     const extension = path.extname(file.name).toLowerCase();
+    // 22.012 (Quest 135): the ending must fit the kind, and the file's first bytes must fit the ending, before ffmpeg opens it.
+    const endings: readonly string[] = isVideoKind(kind) ? RADIO_VIDEO_ENDINGS : RADIO_SOUND_ENDINGS;
+    if (!endings.includes(extension)) {
+      return refuse(400, isVideoKind(kind) ? `That kind of file can't go on unionTV#15. Video files allowed: ${videoList()}.` : `That kind of file can't go on the radio. Sound files allowed: ${soundList()}.`);
+    }
+    if (!(await matchesSignature(file.tempFilePath, extension))) {
+      return refuse(400, `That file is not really ${extension.slice(1).toUpperCase()} inside (its name ending and its contents don't match). Please send the file as your device saved it.`);
+    }
     const before = await probeMedia(file.tempFilePath);
     debug.input = before;
-    if (!before) return refuse(400, isVideoKind(kind) ? 'That file is not a video we can open. Try MP4, MOV or WEBM.' : 'That file has no sound we can play. Try MP3, M4A, WAV, OGG or WEBM.');
+    if (!before) return refuse(400, isVideoKind(kind) ? `That file is not a video we can open. Allowed: ${videoList()}.` : `That file has no sound we can play. Allowed: ${soundList()}.`);
 
     let mediaUrl: string | null = null;
     let seconds: number | null = before.seconds;
@@ -569,11 +557,11 @@ router.post('/api/unionradio/upload', authenticateOptional, parseRadioUpload, as
       processingSource = path.join(PROCESSING_FOLDER(), `${randomUUID()}${RADIO_EXTENSIONS.has(extension) ? extension : '.bin'}`);
       await fs.copyFile(file.tempFilePath, processingSource);
     } else {
-      if (!before.audio) return refuse(400, 'That file has no sound we can play. Try MP3, M4A, WAV, OGG or WEBM.');
+      if (!before.audio) return refuse(400, `That file has no sound we can play. Allowed: ${soundList()}.`);
       const result = await storeRadioSound(file.tempFilePath, extension, source === 'recorded');
       debug.attempts = result.attempts;
       stored = result.stored;
-      if (!stored) return refuse(400, 'That file has no sound we can play. Try MP3, M4A, WAV, OGG or WEBM.');
+      if (!stored) return refuse(400, `That file has no sound we can play. Allowed: ${soundList()}.`);
       const after = await probeMedia(stored);
       debug.output = after;
       seconds = after?.seconds ?? await probeDuration(stored);
@@ -722,130 +710,6 @@ async function processVideo(job: { id: number; kind: string; user_id: number; br
   noteMediaDebug('upload', true, { episodeId: job.id, userId: job.user_id || null, summary: `video ready: ${input.video}/${input.audio || '-'} ${input.width}x${input.height} → MP4 ${after?.width}x${after?.height}, ${Math.round(seconds || 0)} s, ${Math.round((Date.now() - started) / 1000)} s of work`, detail: { input, after, attempts } });
   if (job.kind === 'tv') void notifyNewInShow(job.broadcast_id, job.user_id, !!job.is_anonymous, 'unionTV#15 episode', job.name, `/?unionradio=e${job.id}`);
 }
-
-// OUT OF DATE, COMMENTED OUT (README 13.059): the upload route before unionTV/Go-Live/anonymous/18+ (sound only, members only).
-// To be DELETED before the push.
-// // ---------------------------------------------------------------- uploading and recording
-//
-// const parseRadioUpload = createMediaUpload({
-//   maxSize: RADIO_MAX_BYTES,
-//   maxFiles: 1,
-//   extensions: RADIO_EXTENSIONS,
-//   fields: ['kind', 'broadcastId', 'name', 'description', 'tags', 'website', 'airs', 'cover_image_url', 'source'],
-// });
-//
-// router.post('/api/unionradio/upload', requireAuth, parseRadioUpload, async (req: Request, res: Response) => {
-//   const file = req.memeUploads?.[0];
-//   let stored: string | null = null;
-//   const userId = userIdOf(req);
-//   const body = req.body || {};
-//   const kind: RadioKind = body.kind === 'talk' ? 'talk' : 'episode';
-//   const source = body.source === 'recorded' ? 'recorded' : 'file';
-//   // README 13.054: every "no" is logged (kept 90 days) so the Traffic page shows what members ran into.
-//   const refuse = (status: number, error: string) => {
-//     noteRadio('upload_refused', false, { userId, broadcastId: toInt(body.broadcastId) || null, note: `${kind} (${source}): ${error}` });
-//     return res.status(status).json({ error });
-//   };
-//   try {
-//     if (!file) return refuse(400, 'Choose a sound file or record one first.');
-//     const now = Date.now();
-//
-//     let broadcastId = 0;
-//     if (kind === 'episode') {
-//       broadcastId = toInt(body.broadcastId);
-//       const owned = await db.selectFrom('UserBroadcasts').select('id').where('id', '=', broadcastId).where('user_id', '=', userId).executeTakeFirst();
-//       if (!owned) return refuse(403, 'Pick one of your own broadcasts (make one in My Broadcasts first).');
-//       const { n } = await db.selectFrom('UserBroadcastEpisodes').select(db.fn.countAll<number>().as('n')).where('broadcast_id', '=', broadcastId).executeTakeFirstOrThrow();
-//       if (Number(n) >= 100) return refuse(400, 'Each broadcast can have up to 100 episodes.');
-//     } else {
-//       const waiting = await db.selectFrom('UserBroadcastEpisodes').select(db.fn.countAll<number>().as('n'))
-//         .where('kind', '=', 'talk').where('user_id', '=', userId).where('scheduled_at', '>', new Date(now).toISOString()).executeTakeFirstOrThrow();
-//       if (Number(waiting.n) >= MAX_WAITING_TALKS_PER_MEMBER) {
-//         // Salem (13.054): each member's own queue holds 10.
-//         return refuse(429, `You already have ${MAX_WAITING_TALKS_PER_MEMBER} talks waiting. You can send another as soon as one of yours has aired.`);
-//       }
-//       // Salem (13.055): the shared talk queue holds up to 500.
-//       const shared = await db.selectFrom('UserBroadcastEpisodes').select(db.fn.countAll<number>().as('n'))
-//         .where('kind', '=', 'talk').where('scheduled_at', '>', new Date(now).toISOString()).executeTakeFirstOrThrow();
-//       if (Number(shared.n) >= MAX_SHARED_TALKS) {
-//         return refuse(429, `The talk queue is full (${MAX_SHARED_TALKS} talks waiting). Please try again in a little while.`);
-//       }
-//     }
-//
-//     let airsAt: string;
-//     const airs = String(body.airs || 'now');
-//     if (kind === 'episode' && airs !== 'now') {
-//       const when = Date.parse(airs);
-//       if (!Number.isFinite(when)) return refuse(400, 'Pick a date and time to air, or "Air now".');
-//       if (when < now - 60_000) return refuse(400, 'That time has already passed. Pick a later time or "Air now".');
-//       if (when > now + 366 * 86400_000) return refuse(400, 'Episodes can be scheduled up to a year ahead.');
-//       airsAt = new Date(Math.max(when, now + AIR_NOW_LEAD_MS)).toISOString();
-//     } else {
-//       airsAt = new Date(now + AIR_NOW_LEAD_MS).toISOString();
-//     }
-//
-//     stored = await cleanRadioAudio(file.tempFilePath, path.extname(file.name).toLowerCase());
-//     if (!stored) return refuse(400, 'That file has no sound we can play. Try MP3, M4A, WAV, OGG or WEBM.');
-//     const seconds = await probeDuration(stored);
-//     const problem = lengthProblem(kind, seconds);
-//     if (problem) {
-//       await fs.rm(stored, { force: true });
-//       stored = null;
-//       return refuse(400, problem);
-//     }
-//
-//     const name = text(body.name, 120) || (kind === 'talk' ? `${req.user?.username || 'A member'}'s thoughts` : '');
-//     if (!name) {
-//       await fs.rm(stored, { force: true });
-//       stored = null;
-//       return refuse(400, 'Give the episode a title.');
-//     }
-//     const website = cleanWebsite(body.website); // 13.056: parsed as a real http(s) link (null = refused)
-//     if (website === null) {
-//       await fs.rm(stored, { force: true });
-//       stored = null;
-//       return refuse(400, 'The website must start with http://, https:// or www.');
-//     }
-//     const mediaUrl = `/api/uploads/unionradio/${path.basename(stored)}`;
-//     const mediaType = 'audio';
-//
-//     const inserted = await db.transaction().execute(async trx => {
-//       if (kind === 'talk') {
-//         // FIFO, decided inside the transaction so two talks sent together never overlap.
-//         const queued = await trx.selectFrom('UserBroadcastEpisodes').select(['scheduled_at', 'duration_seconds'])
-//           .where('kind', '=', 'talk').where('scheduled_at', '>=', new Date(now - 11 * 60_000).toISOString()).execute();
-//         airsAt = nextTalkSlot(queued, now);
-//       }
-//       const row = await trx.insertInto('UserBroadcastEpisodes').values({
-//         broadcast_id: broadcastId,
-//         user_id: userId,
-//         kind,
-//         name,
-//         description: text(body.description, 2000) || null,
-//         media_url: mediaUrl,
-//         media_type: mediaType,
-//         cover_image_url: safeCover(body.cover_image_url),
-//         scheduled_at: airsAt,
-//         duration_seconds: seconds,
-//         tags: kind === 'talk' ? null : (parseTags(body.tags).join(', ') || null),
-//         website: website || null,
-//       }).returning('id').executeTakeFirstOrThrow();
-//       await trx.insertInto('UserBroadcastEpisodeMedia').values({ episode_id: row.id, media_url: mediaUrl, media_type: mediaType, display_order: 0 }).execute();
-//       return row;
-//     });
-//     stored = null;
-//     noteRadio(kind === 'talk' ? 'upload_talk' : 'upload_episode', true, { episodeId: inserted.id, broadcastId: broadcastId || null, userId,
-//       note: `${source}, ${Math.round(seconds || 0)} s, airs ${airsAt}` });
-//     // 13.058 (Salem N): an umiMail notice to the host's followers (episodes only; talks are short thoughts).
-//     if (kind === 'episode') void notifyFollowers(userId, 'UnionRadio episode', name, `/?unionradio=e${inserted.id}`);
-//     res.status(201).json({ id: inserted.id, kind, scheduled_at: airsAt, duration_seconds: seconds });
-//   } catch (error) {
-//     if (stored) await fs.rm(stored, { force: true }).catch(() => undefined);
-//     console.error('[UNIONRADIO] upload failed:', error);
-//     noteRadio('upload_failed', false, { userId, note: `${kind} (${source}): ${error instanceof Error ? error.message : String(error)}` });
-//     res.status(500).json({ error: 'The upload could not be saved.' });
-//   }
-// });
 
 // ---------------------------------------------------------------- archive, search, tag stations
 
@@ -1024,7 +888,7 @@ router.get('/api/unionradio/favorites', requireAuth, async (req: Request, res: R
       db.selectFrom('UserBroadcasterFollows as f').innerJoin('users as u', 'u.id', 'f.broadcaster_id')
         .select(['u.id', 'u.username', 'u.profile_image_url']).where('f.follower_id', '=', userId).orderBy('f.created_at', 'desc').execute(),
       db.selectFrom('UserBroadcastFavorites as f').innerJoin('UserBroadcasts as b', 'b.id', 'f.broadcast_id').leftJoin('users as u', 'u.id', 'b.user_id')
-        .select(['b.id', 'b.name', 'b.cover_image_url', 'b.user_id', 'u.username as host_username']).where('f.user_id', '=', userId)
+        .select(['b.id', 'b.name', 'b.cover_image_url', 'b.user_id', 'u.username as host_username', 'b.is_anonymous']).where('f.user_id', '=', userId)
         .orderBy('f.created_at', 'desc').execute(),
       db.selectFrom('UserBroadcastEpisodeFavorites').select('episode_id').where('user_id', '=', userId).orderBy('created_at', 'desc').limit(100).execute(),
     ]);
@@ -1033,7 +897,8 @@ router.get('/api/unionradio/favorites', requireAuth, async (req: Request, res: R
     const shelfRows = (hostIds.length || broadcastIds.length)
       ? await episodeSelect().where('e.media_url', 'is not', null).where('e.kind', 'in', ['episode', 'tv'])
         .where(eb => eb.or([
-          ...(hostIds.length ? [eb('e.user_id', 'in', hostIds)] : []),
+          // 22.003 (Quest 30): a followed host's anonymous episodes are not put on the "followed" shelf (that would show who it was).
+          ...(hostIds.length ? [eb.and([eb('e.user_id', 'in', hostIds), eb('e.is_anonymous', '=', 0)])] : []),
           ...(broadcastIds.length ? [eb('e.broadcast_id', 'in', broadcastIds)] : []),
         ]))
         .orderBy('e.scheduled_at', 'desc').limit(40).execute()
@@ -1044,6 +909,7 @@ router.get('/api/unionradio/favorites', requireAuth, async (req: Request, res: R
     const order = new Map(favEpisodes.map((f, i) => [f.episode_id, i]));
     episodeRows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
     const counts = await favoriteCounts(broadcastIds);
+    const viewerIsAdmin = await isTopAdmin(userId);
     // 13.054: your profile showcase settings (shown in the Favorites tab, where you choose them).
     const [me, picks] = await Promise.all([
       db.selectFrom('users').select('radio_favorites_public').where('id', '=', userId).executeTakeFirst(),
@@ -1053,7 +919,7 @@ router.get('/api/unionradio/favorites', requireAuth, async (req: Request, res: R
       showOnProfile: Number(me?.radio_favorites_public) === 1,
       topPicks: picks,
       follows,
-      broadcasts: favBroadcasts.map(b => ({ ...b, favoriteCount: counts.get(b.id) || 0, isFavorited: true })),
+      broadcasts: favBroadcasts.map(b => ({ ...maskBroadcast(b, userId, viewerIsAdmin), favoriteCount: counts.get(b.id) || 0, isFavorited: true })),
       shelf: await decorate(shelfRows, userId),
       episodes: await decorate(episodeRows, userId),
       // 13.056 (Salem MM): favorited episodes that were deleted (listeners' 30 👎 or an admin) show "This has been deleted".
@@ -1109,12 +975,13 @@ router.get('/api/unionradio/broadcasts/:id', authenticateOptional, async (req: R
   try {
     const id = toInt(req.params.id);
     const broadcast = Number.isFinite(id) ? await db.selectFrom('UserBroadcasts as b').leftJoin('users as u', 'u.id', 'b.user_id')
-      .select(['b.id', 'b.name', 'b.cover_image_url', 'b.user_id', 'u.username as host_username']).where('b.id', '=', id).executeTakeFirst() : undefined;
+      .select(['b.id', 'b.name', 'b.cover_image_url', 'b.user_id', 'u.username as host_username', 'b.is_anonymous']).where('b.id', '=', id).executeTakeFirst() : undefined;
     if (!broadcast) return res.status(404).json({ error: 'This broadcast is not there any more.' });
+    const shown = maskBroadcast(broadcast, userIdOf(req), await isTopAdmin(userIdOf(req))); // 22.003 (Quest 30)
     const rows = await episodeSelect().where('e.broadcast_id', '=', id).where('e.media_url', 'is not', null).where('e.duration_seconds', '>', 0)
       .orderBy('e.scheduled_at', 'desc').limit(100).execute();
     const counts = await favoriteCounts([id]);
-    res.json({ broadcast: { ...broadcast, favoriteCount: counts.get(id) || 0 }, episodes: await decorate(rows, userIdOf(req)) });
+    res.json({ broadcast: { ...shown, favoriteCount: counts.get(id) || 0 }, episodes: await decorate(rows, userIdOf(req)) });
   } catch (error) {
     console.error('[UNIONRADIO] broadcast failed:', error);
     res.status(500).json({ error: 'Could not load the broadcast' });
@@ -1258,7 +1125,7 @@ router.delete('/api/unionradio/broadcasts/:id', requireAuth, async (req: Request
 router.put('/api/unionradio/episodes/:id/details', requireAuth, async (req: Request, res: Response) => {
   try {
     const userId = userIdOf(req);
-    const e = await db.selectFrom('UserBroadcastEpisodes').select(['id', 'name', 'description', 'scheduled_at', 'duration_seconds', 'kind', 'title_edits'])
+    const e = await db.selectFrom('UserBroadcastEpisodes').select(['id', 'name', 'description', 'scheduled_at', 'duration_seconds', 'kind', 'title_edits', 'is_anonymous'])
       .where('id', '=', toInt(req.params.id)).where('user_id', '=', userId).executeTakeFirst();
     if (!e) return res.status(404).json({ error: 'Episode not found or not yours' });
     if (await liveNow({ episodeId: e.id })) return res.status(409).json({ error: 'Nothing can change while it is live. Try again after it ends.' });
@@ -1295,8 +1162,9 @@ router.put('/api/unionradio/episodes/:id/details', requireAuth, async (req: Requ
     if (!Object.keys(changes).length) return res.json({ ok: true, unchanged: true, aired });
     await db.updateTable('UserBroadcastEpisodes').set(changes as any).where('id', '=', e.id).execute();
     const after = await db.selectFrom('UserBroadcastEpisodes').select(['id', 'name', 'description', 'cover_image_url', 'description_edited_at', 'title_edits']).where('id', '=', e.id).executeTakeFirstOrThrow();
-    if (renamedTo) void notifyEpisodeChange(e.id, userId, `An episode you follow has a new name: ${renamedTo}`, `"${e.name}" is now called "${renamedTo}".`, true);
-    else if (changes.description !== undefined && aired) void notifyEpisodeChange(e.id, userId, `"${e.name}" was updated`, 'Its description changed.');
+    const hideHost = !!Number(e.is_anonymous); // 22.003 (Quest 30): an anonymous episode's notices never name who posted it
+    if (renamedTo) void notifyEpisodeChange(e.id, userId, `An episode you follow has a new name: ${renamedTo}`, `"${e.name}" is now called "${renamedTo}".`, true, hideHost);
+    else if (changes.description !== undefined && aired) void notifyEpisodeChange(e.id, userId, `"${e.name}" was updated`, 'Its description changed.', false, hideHost);
     res.json({ ok: true, aired, episode: { ...after, titleEditsLeft: (e.kind === 'tv' || e.kind === 'golive') ? Math.max(0, MAX_TITLE_EDITS - Number(after.title_edits || 0)) : null } });
   } catch (error) {
     console.error('[UNIONRADIO] episode details failed:', error);
@@ -1391,54 +1259,17 @@ router.post('/api/unionradio/report', requireAuth, async (req: Request, res: Res
   }
 });
 
-// OUT OF DATE, COMMENTED OUT (README 13.055): the 13.054 report route wrote into UnionRadioReports (its own table and list).
-// Replaced above. To be DELETED before the push.
-// /**
-//  * Salem (13.054): a report always carries the episode's and its broadcast's ID numbers, so an admin can look them up
-//  * (or delete them) by number. The numbers are never shown to the public; members just press Report.
-//  */
-// router.post('/api/unionradio/report', requireAuth, async (req: Request, res: Response) => {
-//   try {
-//     const userId = userIdOf(req);
-//     const reason = text(req.body?.reason, 500);
-//     if (reason.length < 3) return res.status(400).json({ error: 'Say in a few words what is wrong.' });
-//     let episodeId: number | null = toInt(req.body?.episodeId);
-//     let broadcastId: number | null = toInt(req.body?.broadcastId);
-//     if (Number.isFinite(episodeId)) {
-//       const episode = await db.selectFrom('UserBroadcastEpisodes').select(['id', 'broadcast_id']).where('id', '=', episodeId!).executeTakeFirst();
-//       if (!episode) return res.status(404).json({ error: 'Episode not found' });
-//       broadcastId = episode.broadcast_id || null;
-//     } else if (Number.isFinite(broadcastId)) {
-//       episodeId = null;
-//       const broadcast = await db.selectFrom('UserBroadcasts').select('id').where('id', '=', broadcastId!).executeTakeFirst();
-//       if (!broadcast) return res.status(404).json({ error: 'Broadcast not found' });
-//     } else {
-//       return res.status(400).json({ error: 'Nothing to report' });
-//     }
-//     const today = await db.selectFrom('UnionRadioReports').select(db.fn.countAll<number>().as('n')).where('reporter_id', '=', userId)
-//       .where('created_at', '>=', sql<string>`datetime('now', '-1 day')`).executeTakeFirstOrThrow();
-//     if (Number(today.n) >= REPORTS_PER_DAY) return res.status(429).json({ error: 'You have sent a lot of reports today. Thank you; the admins will look at them.' });
-//     const open = await db.selectFrom('UnionRadioReports').select('id').where('reporter_id', '=', userId).where('status', '=', 'open')
-//       .where(eb => (episodeId ? eb('episode_id', '=', episodeId) : eb('broadcast_id', '=', broadcastId!).and('episode_id', 'is', null))).executeTakeFirst();
-//     if (open) return res.json({ ok: true, already: true });
-//     await db.insertInto('UnionRadioReports').values({ reporter_id: userId, episode_id: episodeId, broadcast_id: broadcastId, reason }).execute();
-//     noteRadio('reported', false, { episodeId, broadcastId, userId, note: reason.slice(0, 120) });
-//     res.status(201).json({ ok: true });
-//   } catch (error) {
-//     console.error('[UNIONRADIO] report failed:', error);
-//     res.status(500).json({ error: 'The report could not be sent' });
-//   }
-// });
-
 type ShowcaseBroadcast = { id: number; name: string; cover_image_url: string | null; user_id: number; host_username: string | null; favoriteCount: number; latest: unknown };
 async function showcaseBroadcasts(ids: number[], userId: number): Promise<Map<number, ShowcaseBroadcast>> {
   const unique = [...new Set(ids)].filter(id => id > 0);
   if (!unique.length) return new Map();
   const rows = await db.selectFrom('UserBroadcasts as b').leftJoin('users as u', 'u.id', 'b.user_id')
-    .select(['b.id', 'b.name', 'b.cover_image_url', 'b.user_id', 'u.username as host_username']).where('b.id', 'in', unique).execute();
+    .select(['b.id', 'b.name', 'b.cover_image_url', 'b.user_id', 'u.username as host_username', 'b.is_anonymous']).where('b.id', 'in', unique).execute();
   const counts = await favoriteCounts(unique);
   const out = new Map<number, ShowcaseBroadcast>();
-  for (const b of rows) {
+  const admin = await isTopAdmin(userId);
+  for (const raw of rows) {
+    const b = maskBroadcast(raw, userId, admin); // 22.003 (Quest 30)
     // The play button on a broadcast plays its newest aired episode.
     const latest = await episodeSelect().where('e.broadcast_id', '=', b.id).where('e.play_count', '>', 0).where('e.media_url', 'is not', null)
       .orderBy('e.scheduled_at', 'desc').limit(1).execute();

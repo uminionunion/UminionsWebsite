@@ -486,6 +486,8 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
   gets free tickets, and the user-1 gate is removed.
 
 ### [~] Quest 5: Caching for the VPS app: uHub bundle, uploads, media and public API reads (2-C)
+- **Code side done (README 22.018, 2026-12-16):** uploads and originals are kept a year ("immutable"; file names are never reused); the photo library stays no-store; the public lists (store products, UnionNews#14 images, home buttons, site pages) are kept 60 seconds by the visitor's own browser, and an unchanged answer is a tiny 304. Tested in `sweep-batch4.test.mjs`. **Left for the VPS:** nginx/Apache cache rules (README 22.018). ~~the emoji cache length (Salem)~~ Settled (22.026, Salem): emoji
+  pictures are kept 24 hours (`apache-uhub-proxy.conf`), and the privacy page says so.
 - **Code it touches (13.058):** Apache/nginx config on the VPS, `includes/uhub/vite.config.js` (fingerprints), `uhub-api/server/index.ts` (cache headers), `deploy-vps.sh`.
 - **What:** Hostinger's cache tools don't cover the Docker apps, so the VPS has to send good caching instructions itself. All free.
 - **Plan:**
@@ -662,7 +664,8 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
   `docker-compose.preview.yml` (until Quest 40 the computers are the only other guard). The rows get a `legacy` mark so Quest 82 can find them all.
 - **Done when:** the legacy entries play, archive and vote in the preview, and a check proves none of the files is tracked by git.
 
-### [~] Quest 79: One UnionRadio, in its own folder, modelled on the old front-page radio (Salem B + C, 2026-12-14)
+### [x] Quest 79: One UnionRadio, in its own folder, modelled on the old front-page radio (Salem B + C, 2026-12-14)
+- **Done (README 22.011, 2026-12-16):** nothing left to build: the one radio lives in `features/unionradio/`, the old front-page radio and the legacy rows are gone (Quests 82 and 114).
 - **Code it touches (13.058):** `includes/uhub/src/features/unionradio/*`, `lib/radio-engine.ts`; front-page.php's old radio (protected, commented out).
 - **13.053:** the one radio is built in `includes/uhub/src/features/unionradio/` (screen loaded only when opened; `lib/radio-engine.ts` always
   loaded, holds the one `<audio>`), with Express routes (`uhub-api/server/unionradio.ts`) instead of the PHP. **Still to decide (Salem):** remove
@@ -704,7 +707,8 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
 - **Ideas:** keep playing while the member moves to other center views (MemeBox, UmiMatch, Stores…) or closes the uHub window; lock-screen and
   headphone controls on phones (Media Session); a small "now live" notice when a scheduled episode starts. Salem approves each one first.
 
-### [ ] Quest 82: LAST UnionRadio quest: remove every legacy entry (Salem, 2026-12-14)
+### [x] Quest 82: LAST UnionRadio quest: remove every legacy entry (Salem, 2026-12-14)
+- **Done (README 22.011, 2026-12-16):** the legacy rows, files, filters, badge, seed script and `legacy` columns are gone (a start-up step removes them from any database that still has them). A search for the legacy mark finds nothing in the code.
 - **Code it touches (13.058):** `local-preview/seed-legacy-unionradio.cjs`, `legacy` rows + filters in `unionradio.ts`, `UnionRadioView.tsx` (legacy badge), legacy WAVs in the preview volume.
 - Delete all `legacy` rows and their files from the preview (and from any other development copy), and confirm production never had them.
 - **Done when:** a search for the legacy mark and the legacy file names finds nothing anywhere.
@@ -739,6 +743,7 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
 - **Done when:** the push is confirmed in production and each decision above is made and carried out.
 
 ### [~] Quest 121: Security audit of 2026-12-15: the findings, fixed in one go (security, top 3; Salem DD, 13.058)
+- **22.005 (2026-12-16):** log-in and sign-up logs no longer carry the typed username (#7). Token version (#4) was done in V3.06 (21.002). **Still open (VPS, Salem):** HSTS at nginx, and turning the CSP on for real after reading its reports.
 - **13.059:** done: #1 (bodies 1 MB), #2 (= Quest 29), #3 (headers + CSP in **report-only** mode; HSTS at nginx still to do), #5 (= Quests 34/74/113), #6 (World Feed cookie `secure` in production). Still open: #3 turning the CSP on for real after reading the reports, HSTS, #4 (token version), #7.
 - **Code it touches (13.058):** `uhub-api/server/index.ts`, `auth.ts`, `social-posts.ts`, `site-pages.tsx` / `SitePageModal.tsx`, every upload route, nginx config.
 - **How the audit was done:** every write route (POST/PUT/DELETE) in `uhub-api/server/` was listed and checked for a login check, plus the
@@ -767,7 +772,8 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
      reaches only their own data (71), firewall (36).
 - **Done when:** 1–6 are fixed and tested, and the API tests still pass.
 
-### [ ] Quest 52: Find and close every opening like `/data` (security; added 2026-12-12)
+### [x] Quest 52: Find and close every opening like `/data` (security; added 2026-12-12)
+- **Done (README 22.004 + 22.006, 2026-12-16):** every served folder and public route was listed and checked; the API itself now refuses private file names (databases, backups, `.env`, logs, archives) under `/data` and `/api/uploads` (`server/private-paths.ts`), and Apache refuses the same names plus `.php` in theme/upload folders. A test downloads each kind and gets 404. VPS step: rebuild so the new Apache file applies.
 - **Code it touches (13.058):** `uhub-api/server/index.ts` (every `express.static`), Apache `.htaccess`/vhost, nginx config, `Dockerfile`s, `docker-compose*.yml`.
 - **Why:** `/data` showed that one served folder can leak valuable files. Recheck that fix, then look for every other opening of the same kind.
 - **Check:**
@@ -800,7 +806,8 @@ or a screen reader can't use locks members out just like a bug would.
   sign-up limit, the login lock or a ban. (Details are kept short on purpose: the repo is public.)
 - **Done when:** a made-up address header changes nothing in production, checked after a push.
 
-### [ ] Quest 135: Which recordings from other phones and computers should UnionRadio#15 / unionTV#15 accept? (security; Salem C, 2026-12-15, 13.060; "nowish if not soon")
+### [x] Quest 135: Which recordings from other phones and computers should UnionRadio#15 / unionTV#15 accept? (security; Salem C, 2026-12-15, 13.060; "nowish if not soon")
+- **Done (README 22.012, 2026-12-16):** accepted now: .mp3 .m4a .aac .wav .ogg .opus .webm .flac .aif/.aiff .caf .amr .3gp/.3g2 .wma .mp4 .mov (sound) and .mp4 .mov .m4v .webm .mkv .3gp (video). Each file's first bytes must match its ending, and ffmpeg still re-makes every file. **Salem:** try one real file from an iPhone and an Android phone in the preview.
 - **Code it touches:** `RADIO_EXTENSIONS` in `uhub-api/server/unionradio.ts` (today: .mp3 .m4a .aac .wav .ogg .opus .webm .mp4 .mov), the
   ffmpeg steps there (every recording becomes `.m4a`, every video MP4), `media-sanitizer.ts`, the form's `accept=` list in `UnionRadioView.tsx`,
   `tests/upload-inventory.test.mjs`.
@@ -814,6 +821,7 @@ or a screen reader can't use locks members out just like a bug would.
   message naming what is allowed.
 
 ### [~] Quest 120: Accessibility check and fixes for the whole uHub (Salem FF, 13.058)
+- **22.017 (2026-12-16):** names for the colour, Close and picture-arrow buttons, hidden dead arrows, carousels and the header ticker stop moving when less motion is asked for, the Traffic button says when alerts are open. **Still to do:** windows made by hand (Site settings and others) don't keep Tab inside or close on Escape (new Quest 151); a contrast check and a real screen-reader walk-through need a person.
 - **13.059 (part):** visible focus ring on every button/link (`:focus-visible`), less motion for people who ask their system for it (`prefers-reduced-motion`), labels on the new switches and the camera buttons. Still to do: a full keyboard + screen-reader pass of every window.
 - **Code it touches (13.058):** all of `includes/uhub/src/**` (buttons in `components/ui/`, `features/custom-buttons/CustomButtonGrid.tsx`,
   `features/unionradio/*`, popups via `lib/uhub-portal.ts`), `index.css`; front-page.php (protected: only report, ask Salem).
@@ -828,7 +836,14 @@ or a screen reader can't use locks members out just like a bug would.
   7. Zoom to 200 % and phone width: nothing cut off.
 - **Done when:** a list of findings is reported to Salem, the approved fixes are in, and a keyboard-only + screen-reader walk-through passes.
 
-### [ ] Quest 70: No keys or passwords left where anyone can read them (security; Salem, 2026-12-13)
+### [ ] Quest 151: Windows made by hand keep Tab inside and close on Escape (accessibility; found 2026-12-16 during Quest 120, README 22.017)
+- **Code it touches:** hand-made fixed-overlay windows such as `SiteSettingsPanel.tsx`, `StoreAdminPanel.tsx`, the Traffic window, and others not built on `components/ui/dialog`.
+- **Why:** the ready-made dialogs already trap focus and close on Escape; these hand-made ones don't, so a keyboard user can Tab behind them and can't close them with Escape.
+- **Plan:** one small shared helper (trap focus, Escape closes, focus goes back to the button that opened it) used by every such window.
+- **Done when:** each window passes a keyboard-only check.
+
+### [x] Quest 70: No keys or passwords left where anyone can read them (security; Salem, 2026-12-13)
+- **Done (README 22.008, 2026-12-16):** `uhub-api/scripts/secret-scan.mjs` checks every tracked file and the whole history (also on GitHub for every push); 0 live keys found. The preview's JWT secret moved into a git-ignored `.env` that `launch.ps1` writes. **One thing for Salem:** a 2025 commit has the database passwords that tutorials use as defaults; make sure production never uses them (end question).
 - **Code it touches (13.058):** `.env*` files, `docker-compose*.yml`, `includes/*.php`, `db.Conn.Ver01.php` (private), git history (`git log -p`), `uhub-api/server/auth-middleware.ts`.
 - **Why (Salem):** check for API keys that are open for anyone to see, or accidentally hard-coded. The repo is PUBLIC on GitHub, so anything ever
   committed (even if deleted later) can be read by anyone.
@@ -851,7 +866,8 @@ or a screen reader can't use locks members out just like a bug would.
      happen again.
 - **Done when:** the scan of files + history is clean (or every hit is rotated and listed in README section 13 without its value), and the CI scan runs.
 
-### [ ] Quest 71: Every member can only reach their own data ("row-level security"; security; Salem, 2026-12-13)
+### [x] Quest 71: Every member can only reach their own data ("row-level security"; security; Salem, 2026-12-13)
+- **Done (README 22.004, 2026-12-16):** every route file was read for owner checks; the gaps found (restoring a product WooCommerce deleted, trashed products in the all-stores list, broadcast and episode answers showing who is behind an anonymous show) are fixed and tested.
 - **Code it touches (13.058):** Every route file in `uhub-api/server/` (owner checks: `user_id === req.user.id`), especially `umimail.ts`, `friends.ts`, `umimatch.ts`, `unionradio.ts`, `products.ts`, `memes.ts`, `user-photos.ts`.
 - **Why (Salem):** make sure row-level security is in place wherever it is needed.
 - **How it works here:** the uHub uses SQLite and WordPress uses MySQL; neither has PostgreSQL-style row-level security built in. So the rule
@@ -899,7 +915,8 @@ or a screen reader can't use locks members out just like a bug would.
   Heyorca, SocialPilot, Canva help pages; Imgur API notes; Snapchat guides (2026).
 - **13.047 (Salem JJ):** user 3's mixed JPG/PNG/GIF/MOV/MP4 uploads over 20 files all go through (43-file test passed in 13.046 and again in 13.047).
 
-### [ ] Quest 75: More alerts, and choose where they are sent (security; Salem, 2026-12-13)
+### [x] Quest 75: More alerts, and choose where they are sent (security; Salem, 2026-12-13)
+- **Built (README 22.014, 2026-12-16):** Admin Hub → Site settings → **Page 4: Alerts**: 8 alerts (site checks on; failed log-ins, disk, memory, backup age, server errors, report jump, MemeBox queue off until Salem switches them on), each with its own limit and "admin address" / "list" choice, up to 10 addresses, quiet hours and a daily cap per problem. **Waiting on Salem:** which alerts to switch on and the addresses; WordPress must be able to send mail first (Quest 73).
 - **Code it touches (13.058):** `uhub-api/server/monitor-extras.ts` (alerts), `astra-child/inc/uminion-traffic.php` `alert-mail` (protected), `features/hub/HealthPages.tsx`.
 - **Why (Salem):** expand the 13.045 alerts "so we can create more alerts and where emails get sent too".
 - **Today (13.045/13.046):** every 5-minute check (pages, APIs, each database, the WordPress / pantry-api / MySQL ports, and the tables + columns
@@ -960,7 +977,8 @@ API answer; Quest 52 checks). Also fix: AuthModal shows "An error occurred." bec
   neither required; the old PHP sign-up on the front page asked for username, password and email (an email field, not marked required) and
   stored the email. Salem wants at least one of email or phone required from now on (Quest 87).
 
-### [~] Quest 87: Settings: change password, change or add phone and email (security; Salem II, 2026-12-14)
+### [x] Quest 87: Settings: change password, change or add phone and email (security; Salem II, 2026-12-14)
+- **Done (README 22.013, 2026-12-16):** sign-up needs an email or a phone (server and form), the nudge shows in Settings → Account security only for members with neither, and the test proves no other member can read them.
 - **V3.06 (README 21.004):** change password (asks for the current one), change or add email and phone, and "Log out everywhere" are built in Settings → Account security. **Still open:** the nudge for members with neither, and making one of them required at sign-up (both are optional today).
 - **Code it touches (13.058):** `uhub-api/server/auth.ts` (new routes), `includes/uhub/src/features/profile/MainUhubFeatureV001ForSettingsView.tsx`.
 - **Add to the uHub Settings:** change password (asks for the current one), add or change email, add or change phone. Each saved privately
@@ -1018,7 +1036,8 @@ Neither login nor signup has any limit today. **Salem's rules:**
 - **Plan:** move the settings into the VPS environment / secrets, out of Hostinger's private folder, and deal with everything this brings up (Quests 38, 43).
 - ~~**Start of Part 4:** this is the quest that begins security.~~ Out of date (2026-12-12): Salem moved Quest 51 (the `/data` follow-up) to the top of security, then 52 and 53. This quest comes right after them.
 
-### [ ] Quest 55: Compress and secure every API answer (security; added 2026-12-12, item I of the final lag batch)
+### [x] Quest 55: Compress and secure every API answer (security; added 2026-12-12, item I of the final lag batch)
+- **Done (README 22.004 + 22.007, 2026-12-16):** JSON answers of 1 KB or more are squeezed (br or gzip; `server/compress-answers.ts`); log-in, account and webhook answers and answers that set cookies are never squeezed (BREACH). Every route file was read for who may call it and what it returns; the fixes are in 22.004.
 - **Code it touches (13.058):** `uhub-api/server/index.ts` (`compression`, security headers), nginx gzip.
 - **What (Salem):** "add it as a quest to tackle on sometime during security so we can also secure any API during that time aswell."
 - **Compression** means the server squeezes its answers before sending (gzip or brotli) and the browser unpacks them. Text answers such as JSON
@@ -1029,11 +1048,7 @@ Neither login nor signup has any limit today. **Salem's rules:**
 - **Watch out:** compression and secret tokens in the same answer can leak (BREACH); keep tokens out of compressed public answers.
 - **Done when:** every text answer is compressed and every API route has been reviewed.
 
-### [ ] Quest 26: Admin roles granted by username → move to the VPS env / database (1-E)
-- **Code it touches (13.058):** `uhub-api/server/auth.ts` / `auth-middleware.ts` (admin flags), `users.is_high_*` columns.
-- **What:** [auth.ts:61](uhub-api/server/auth.ts#L61) makes `uAdmin`, `uminion`, `uminionunion` and `uSalem` top admins, and `uStorytellingSalem` second-tier admin, purely by the name chosen at signup. Signup adds a `u`, so registering "Salem", "minion" or "Admin" would claim the role if that name is free in production.
-- **Plan (Salem):** hide the list in the VPS env. Even better, stop granting roles at signup and set them only in the database.
-- **Immediate check:** confirm all five names are already registered in production.
+~~Quest 26 was here.~~ Moved to Part 7 (Optional Extras) by Salem, 2026-12-16.
 
 ### [ ] Quest 27: Review the VPS env together (1-E, 1-F)
 - **Code it touches (13.058):** `.env` on the VPS, `docker-compose.yml` `environment:`, `auth-middleware.ts` (`JWT_SECRET`).
@@ -1048,11 +1063,22 @@ Neither login nor signup has any limit today. **Salem's rules:**
 - **Compose file in git vs the server (section 15):** the repo's [docker-compose.yml](docker-compose.yml) still holds placeholder values (`secret001`–`secret004`), while the server uses `${VARIABLE}` references with values in Docker Manager Environment plus a root-only `.env`. Commit the `${VARIABLE}` form (names only, never values), so the server has no uncommitted edits for the deploy script to stash and reapply. Also check that the server's `JWT_SECRET` isn't literally `secret004`; section 15 says the application signing secret hasn't been rotated yet.
 - **Webhooks note (1-F, 2-I):** as of 2026-12-10 there are no webhooks in the code. Million-Pixel's free-ticket behavior is in Quest 17.
 
+~~Quest 150 was here.~~ Moved to just before Quest 36 (firewall), Salem 2026-12-16.
+
 ~~Quest 28 and Quest 29 were here.~~ Out of date (2026-12-13): moved up, right after Quest 60, next to the database quests (Salem).
 
-### [ ] Quest 30: Make chat "anonymous" actually anonymous (1-U)
+### [x] Quest 30: Make chat "anonymous" actually anonymous (1-U)
+- **Done (README 22.003, 2026-12-16):** anonymous chat posts, room bans, episodes, shows and feed answers no longer carry the account; tested in `security-sweep.test.mjs`. ~~**Still open (Salem):** the chat's "Users Online" list still shows usernames.~~ Settled in Quest 149 (README 22.025).
 - **Code it touches (13.058):** `uhub-api/server/chat.ts` (anonymous names), chat UI.
 In [chat.ts](uhub-api/server/chat.ts), when a logged-in user posts anonymously, the message is stored and shown as `Anonymous_<userId>`.
+
+### [x] Quest 149: The chat's "Users Online" list shows real usernames (security; found 2026-12-16 while doing Quest 30, README 22.003)
+- **Done (README 22.025, 2026-12-16, Salem's choice):** "if someone clicks that they want to post anonymously; they should be removed from that list".
+  A member with "Post Anonymously?" on, and every logged-out visitor, is left out of Users Online, and the list ends with a running count,
+  **"Anonymous Ppl: N"**, for that room. Tested in `minipatch-36001.test.mjs`.
+- **Code it touches:** `uhub-api/server/chat.ts` (`sendRoomPeople`, `chatAnonymous`, event `updateAnonymousCount`), the Users Online list in
+  `MainUhubFeatureV001ForChatModal.tsx`.
+- ~~**Choice (Salem):** keep it, or show "A member" for anyone who has posted anonymously in that room (or for everyone).~~ (settled, above)
 
 ### [x] Quest 31: UmiMatch messaging requires a match (1-V)
 - **Code it touches (13.058):** `uhub-api/server/umimatch.ts`.
@@ -1094,7 +1120,8 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
   log out together in one place (today the uHub does all three through uhub-api `auth.ts`; the legacy PHP login is separate).
 [front-page.php](wp-content/themes/astra-child/front-page.php) lines ~10–60 put `$_POST` values directly into SQL and compare plaintext passwords. Use prepared statements and `password_hash`, or retire this legacy login. Related: the `session_start()` note in Quest 11.
 
-### [~] Quest 63: Privacy policy: tell members what we store, in their browser and on our server (Salem, 2026-12-12; near the end of security)
+### [x] Quest 63: Privacy policy: tell members what we store, in their browser and on our server (Salem, 2026-12-12; near the end of security)
+- **Done (README 22.016, 2026-12-16):** the privacy page now lists everything kept in the browser and every other site the browser contacts, and it is linked from Sign up and Settings → Account security. A check by someone qualified is still Salem's call.
 - **V3.06 (README 21.017, 21.027):** `app-web/privacy-policy.html` is written from the code: what is collected, why, who sees it, how long it is kept (incl. the 30-day erase of deleted accounts), "not for children under 13", and contact by UmiMail or storytellingsalem@outlook.com. **Still open:** the browser-storage list and the other sites the browser contacts (facts below), a link in the uHub footer, and a check by someone qualified.
 - **Code it touches (13.058):** New page via `features/hub/site-pages.tsx` / `SitePageModal.tsx`, footer links, cookie/localStorage list (`lib/*`, `hooks/useAuth.tsx`).
 - **13.047:** add to "what we store": two ban switches on each account (`is_permabanned`, `is_banned_from_umimatch`) and, for a PermaBan,
@@ -1206,7 +1233,8 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
   real file through it. Make the test find upload routes by itself (search for `createMediaUpload`/`multer`/busboy) so a new route can't be missed.
 - **Done when:** every upload route is on the list or proven not streamed, each has a passing real-file test, and README section 13 lists them.
 
-### [~] Quest 114: Delete the commented-out old code once it is proven unused (Salem F, 2026-12-14, 13.055)
+### [x] Quest 114: Delete the commented-out old code once it is proven unused (Salem F, 2026-12-14, 13.055)
+- **Done (README 22.010, 2026-12-16):** every "OUT OF DATE, COMMENTED OUT … To be DELETED" block and file is deleted (24 `includes/*.php`, `UnionRadioPlayer.tsx`, `RadioMiniBar.tsx`, the old Create Broadcast view, the seed script, old routes). Kept on purpose: the UnionPolitic candidate blocks (Part 6) and the hub's Filter-button marker a test checks.
 - **Mostly done in V3.06 (README 21.013, 21.016): the commented-out UnionRadio and legacy blocks in front-page.php were removed.**
 - **Code it touches (13.058):** Every `OUT OF DATE, COMMENTED OUT` block: `includes/*.php`, `radio-engine.ts`, `UnionRadioView.tsx`, `broadcasts.ts`, `index.css`, hub file, `UnionPoliticCandidates.tsx`, `UnionRadioPlayer.tsx`; front-page.php (protected).
 - **What:** 13.054 and 13.055 commented out (did not delete) the old front-page UnionRadio, its play-guard, `UnionRadioPlayer.tsx`, old routes
@@ -1219,6 +1247,15 @@ In production Socket.IO accepts connections from any website (`origin: true`). A
 - **13.056 (Salem CC): order for the 24 `includes/*.php` files:** Salem pushes them ONCE as they are now (commented out, answering 410), checks
   production, and only then deletes them in a later push. Same for `RadioMiniBar.tsx` and the 13.056 commented-out blocks (App.tsx mini bar,
   the old Create Broadcast view in the hub).
+
+### [ ] Quest 150: Old default database passwords in the git history (security; found 2026-12-16 by the Quest 70 history scan, README 22.008; moved here, right before the firewall quest, by Salem 2026-12-16)
+- **Code it touches:** none in the code today; the VPS database users (README sections 14–15).
+- **In plain words (for Salem):** an old 2025 version of `docker-compose.yml`, still readable in GitHub's history, has sample database passwords (the
+  kind tutorials use). This quest only checks that the live database does not use any of them. Claude walks through it with Salem.
+- **Why:** a 2025 commit of `docker-compose.yml` holds database passwords that tutorials use as defaults. The repo is public, so anything in its history is readable forever.
+- **Do:** Claude gives one command for the VPS that answers only yes or no per old password (it never prints a password); if one is in use, change
+  it in the order of README section 14 ("Credential rotation dependencies").
+- **Done when:** Salem confirms none of those passwords is in use anywhere.
 
 ### [~] Quest 36: Firewalls so bots can't reach Docker services (1-AA, 2-C) ← LAST security quest (Salem, 2026-12-12)
 - **V3.06 (README 21.015, 21.022): port 4002 now on 127.0.0.1; the firewall guide and steps are in README 21.022 and 21.023 step 10.**
@@ -1272,6 +1309,14 @@ optional extras. ~~Quest 118 at the top of the optional extras~~ (out of date, 1
 ## Part 7: Optional Extras (after security, the apps and UnionPolitic#19; look into, nothing has to be done now) <!-- was Part 5 until 13.057, Part 6 until 13.058 -->
 
 Added by Salem on 2026-12-12. These are "second or third look" quests: read up, decide, and only then change anything.
+
+### [ ] Quest 26: Admin roles granted by username → move to the VPS env / database (optional; 1-E; moved here by Salem, 2026-12-16)
+- **Why it moved here (Salem, 2026-12-16):** "skip 26. Put 26 with optionals." Salem holds all these admin names and more, so the usernames are fine
+  as they are: an optional tidy-up for some day, not a flaw (Salem: "Stop bringing it up or seeing it as a big flaw").
+- **Code it touches (13.058):** `uhub-api/server/auth.ts` / `auth-middleware.ts` (admin flags), `users.is_high_*` columns.
+- **What:** [auth.ts:61](uhub-api/server/auth.ts#L61) makes `uAdmin`, `uminion`, `uminionunion` and `uSalem` top admins, and `uStorytellingSalem` second-tier admin, purely by the name chosen at signup. Signup adds a `u`, so registering "Salem", "minion" or "Admin" would claim the role if that name were free (all of them are Salem's).
+- **Plan (Salem):** hide the list in the VPS env. Even better, stop granting roles at signup and set them only in the database.
+- ~~**Immediate check:** confirm all five names are already registered in production.~~ (settled, 2026-12-16: they are all Salem's)
 
 ### V3.06 optional quests (added 2026-12-15 while building V3.06, README 21.024). Each says what brought it up.
 ### [ ] Quest 53: Move the databases into their own never-served folder in the volume (optional; added 2026-12-12; moved here by Salem L, 2026-12-15)

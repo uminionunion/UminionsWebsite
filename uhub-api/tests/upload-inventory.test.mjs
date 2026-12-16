@@ -29,14 +29,21 @@ const KNOWN = {
   'user-photos.ts POST /api/user-photos': 'streamed',
   'unionradio.ts POST /api/unionradio/upload': 'streamed',
   'unionradio.ts POST /api/unionradio/cover': 'streamed',
+  // 22.022 (v3.6.01): the store folder is checked too. Shipping photos (21.026, 1-5 pictures, 15 MB each through safe-picture.ts) and
+  // the Admin Hub WooCommerce editor (user id 1 only: 1 main + up to 5 gallery pictures, 15 MB each through safe-picture.ts).
+  'store/routes.ts POST /api/store/my-sales/:id/photos': 'fileupload',
+  'store/routes.ts POST /api/store/my-sales/:id/shipped': 'fileupload',
+  'store/routes.ts POST /api/store/admin/woo-items/:wcId': 'fileupload',
 };
 
 function uploadRoutes() {
   const found = {};
-  for (const file of readdirSync(serverDir).filter(f => f.endsWith('.ts'))) {
+  const files = [...readdirSync(serverDir).filter(f => f.endsWith('.ts')),
+    ...readdirSync(path.join(serverDir, 'store')).filter(f => f.endsWith('.ts')).map(f => `store/${f}`)]; // 22.022: the store folder too
+  for (const file of files) {
     // commented-out lines (old code kept until the push) are not routes
     const source = readFileSync(path.join(serverDir, file), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
-    const starts = [...source.matchAll(/(?:router|app)\.(post|put|patch)\(\s*'([^']+)'/g)];
+    const starts = [...source.matchAll(/(?:router|app|[a-z]+Router)\.(post|put|patch)\(\s*'([^']+)'/g)];
     starts.forEach((m, i) => {
       const body = source.slice(m.index, i + 1 < starts.length ? starts[i + 1].index : source.length);
       const head = body.slice(0, 300);

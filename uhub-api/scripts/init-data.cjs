@@ -235,16 +235,16 @@ if (!episodeColumns.includes('play_count')) {
 }
 // README 13.053 (UnionRadio): channels, talks, favorites of whole broadcasts, follows, reminders.
 // scheduled_at = when it airs (UTC ISO); duration_seconds = length, so the server knows when a channel ends.
-// kind 'talk' = "sharing thoughts" on the talk channel (broadcast_id 0); legacy 1 = preview-only test rows (Quest 78).
+// kind 'talk' = "sharing thoughts" on the talk channel (broadcast_id 0).
+// 22.011 (Quest 82): the preview-only `legacy` test column is no longer added (init-sweep-batches.cjs removes it and its rows).
 for (const [name, type] of [
   ['kind', "TEXT NOT NULL DEFAULT 'episode'"],
   ['duration_seconds', 'REAL'],
-  ['legacy', 'INTEGER NOT NULL DEFAULT 0'],
 ]) {
   if (!episodeColumns.includes(name)) db.exec(`ALTER TABLE UserBroadcastEpisodes ADD COLUMN ${name} ${type}`);
 }
 const broadcastColumns = db.prepare('PRAGMA table_info(UserBroadcasts)').all().map((c) => c.name);
-for (const [name, type] of [['cover_image_url', 'TEXT'], ['legacy', 'INTEGER NOT NULL DEFAULT 0']]) {
+for (const [name, type] of [['cover_image_url', 'TEXT']]) { // 22.011: ~~legacy~~ (Quest 82)
   if (!broadcastColumns.includes(name)) db.exec(`ALTER TABLE UserBroadcasts ADD COLUMN ${name} ${type}`);
 }
 db.exec(`
@@ -274,21 +274,6 @@ db.exec(`
 // README 13.054 (Salem): reports carry the episode + broadcast ID numbers (admins look them up / delete by ID; the
 // public never sees the numbers); members can show their UnionRadio favorites on their profile (off by default) and
 // pin up to 3 favorite episodes or broadcasts as their "Top 3".
-// OUT OF DATE, COMMENTED OUT (README 13.055): UnionRadio reports now go into the one `reports` table (context episode /
-// talk / broadcast) with everything else, so every report is in one list. To be DELETED before the push.
-// db.exec(`
-//   CREATE TABLE IF NOT EXISTS UnionRadioReports (
-//     id INTEGER PRIMARY KEY AUTOINCREMENT,
-//     reporter_id INTEGER NOT NULL,
-//     episode_id INTEGER,
-//     broadcast_id INTEGER,
-//     reason TEXT NOT NULL,
-//     status TEXT NOT NULL DEFAULT 'open',
-//     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-//     handled_at TEXT
-//   );
-//   CREATE INDEX IF NOT EXISTS idx_unionradio_reports_status ON UnionRadioReports(status, created_at);
-// `);
 db.exec(`
   CREATE TABLE IF NOT EXISTS UnionRadioTopPicks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1029,6 +1014,8 @@ console.log('[init-data] MillionPixel tables verified.');
 
 // README 21.003 (V3.06): every table and column of the V3.06 upgrade is in scripts/init-v306.cjs.
 require('./init-v306.cjs')(db);
+// README 22.002 (security sweep and batches 2-4, 2026-12-16): every table/column change after V3.06 is in scripts/init-sweep-batches.cjs.
+require('./init-sweep-batches.cjs')(db, dataDir);
 
 db.close();
 

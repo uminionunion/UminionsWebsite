@@ -4,6 +4,10 @@ import path from 'path';
 import { db } from './db.js';
 import { readTokenUser } from './auth-middleware.js';
 import { dayOf, level, logError, logsDb, stat } from './monitor-db.js';
+import os from 'os';
+import { sql } from 'kysely';
+import { memeDb } from './meme-db.js';
+import { ALERT_KINDS, alertSettings, alertSettingsNow, isQuietHour } from './alert-settings.js'; // 22.014 (Quest 75)
 const DAY = 24 * 60 * 60 * 1000;
 const dataDir = process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data');
 logsDb.exec(`
@@ -175,51 +179,167 @@ export async function sampleContainers() {
 }
 export const containerReadings = () => [...lastReading.values()];
 // ---------- alerts: a check that fails twice in a row ----------
+// 22.014 (Quest 75): who gets each email, quiet hours and a limit per problem come from the Admin Hub (alert-settings.ts).
+// Mail to the WordPress admin address goes through uminion-traffic.php (unchanged); mail to the list goes through
+// uminion-security.php (/uminion/v1/alert-mail-list). Both fetch the text back with a one-time code, from inside Docker only.
 const failsInARow = new Map();
 const mailCodes = new Map();
-function askWordPressToMail(alertId, subject, body, column) {
+const mailsSent = new Map(); // problem → times an email went out (last 24 h), for the per-problem limit
+const kindOfTarget = (target) => (target.startsWith('alert:') ? target.slice(6) : 'siteChecks');
+function postToWordPress(route, alertId, mail, kind) {
     const code = randomBytes(24).toString('hex');
-    mailCodes.set(alertId * (column === 'mail_open' ? 1 : -1), { code, subject, body, until: Date.now() + 10 * 60000 });
     for (const [key, value] of mailCodes)
         if (value.until < Date.now())
             mailCodes.delete(key);
-    const id = alertId * (column === 'mail_open' ? 1 : -1);
-    void fetch(`${wpInternal()}/?rest_route=/uminion/v1/alert-mail`, {
+    mailCodes.set(code, { alertId, ...mail, until: Date.now() + 10 * 60000 });
+    return fetch(`${wpInternal()}/?rest_route=${route}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'UminionHealthCheck/1.0 (monitor bot)' },
-        body: JSON.stringify({ id: Math.abs(id), code, kind: id > 0 ? 'open' : 'closed' }), signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ id: alertId, code, kind }), signal: AbortSignal.timeout(15000),
     }).then(async (response) => {
         const answer = await response.json().catch(() => ({}));
-        const result = answer.sent ? 'emailed' : `not emailed (${answer.why || `WordPress answered ${response.status}`})`;
-        logsDb.prepare(`UPDATE alerts SET ${column} = ? WHERE id = ?`).run(result, alertId);
-    }).catch(error => {
-        logsDb.prepare(`UPDATE alerts SET ${column} = ? WHERE id = ?`).run(`not emailed (WordPress not reachable: ${String(error.message || error).slice(0, 80)})`, alertId);
-    });
+        return answer.sent ? 'emailed' : `not emailed (${answer.why || `WordPress answered ${response.status}`})`;
+    }).catch(error => `not emailed (WordPress not reachable: ${String(error.message || error).slice(0, 80)})`);
 }
-/** Called with every site-check result (monitor.ts runProbes). */
-export function noteCheckResult(target, ok, note, status) {
+/** Sends (or holds, or skips) one alert email by the Admin Hub's rules, and notes what happened on the alert's row. */
+function askWordPressToMail(alertId, target, subject, body, column, heldAlready = false) {
+    const settings = alertSettingsNow();
+    const rule = settings.rules[kindOfTarget(target)];
+    const note = (text) => logsDb.prepare(`UPDATE alerts SET ${column} = ? WHERE id = ?`).run(text, alertId);
+    if (!rule.toAdmin && !(rule.toList && settings.addresses.length)) {
+        note('not emailed (no one is chosen for this alert in the Admin Hub)');
+        return;
+    }
+    if (isQuietHour(settings)) {
+        // Opening emails wait until quiet hours end (sent then if the problem is still there); "OK again" emails are skipped.
+        note(column === 'mail_open' ? HELD : 'not emailed (quiet hours)');
+        return;
+    }
+    const now = Date.now();
+    const sent = (mailsSent.get(target) || []).filter(ts => ts > now - DAY);
+    if (sent.length >= settings.mailsPerProblemPerDay) {
+        mailsSent.set(target, sent);
+        note(`not emailed (limit of ${settings.mailsPerProblemPerDay} emails a day for this problem)`);
+        return;
+    }
+    mailsSent.set(target, [...sent, now]);
+    const kind = column === 'mail_open' ? 'open' : 'closed';
+    const sends = [];
+    if (rule.toAdmin)
+        sends.push(postToWordPress('/uminion/v1/alert-mail', alertId, { subject, body, to: [] }, kind).then(r => `admin address ${r}`));
+    if (rule.toList && settings.addresses.length)
+        sends.push(postToWordPress('/uminion/v1/alert-mail-list', alertId, { subject, body, to: settings.addresses }, kind).then(r => `list (${settings.addresses.length}) ${r}`));
+    void Promise.all(sends).then(results => note((heldAlready ? 'after quiet hours: ' : '') + results.join('; ')));
+}
+const HELD = 'held (quiet hours)';
+/** Opens an alert (first failure counts when `needTwo` is false) or closes it; mails both ways. */
+function noteProblem(target, ok, message, status, needTwo, describe) {
     const now = Date.now();
     const open = logsDb.prepare('SELECT id, opened_ts FROM alerts WHERE target = ? AND closed_ts IS NULL ORDER BY id DESC LIMIT 1').get(target);
     if (ok) {
         failsInARow.set(target, 0);
         if (open) {
             logsDb.prepare('UPDATE alerts SET closed_ts = ?, last_ts = ? WHERE id = ?').run(now, now, open.id);
-            const minutes = Math.round((now - open.opened_ts) / 60000);
-            askWordPressToMail(open.id, `OK again: ${target}`, `${target} passes its check again (it failed for about ${minutes} minutes).\n\nTraffic button → Endpoints + uptime shows the details.`, 'mail_closed');
+            const [subject, body] = describe(Math.round((now - open.opened_ts) / 60000)).closed;
+            askWordPressToMail(open.id, target, subject, body, 'mail_closed');
         }
         return;
     }
     const fails = (failsInARow.get(target) || 0) + 1;
     failsInARow.set(target, fails);
-    const message = note || (status !== null ? `answered ${status}` : 'no answer');
     if (open) {
         logsDb.prepare('UPDATE alerts SET last_ts = ?, fails = fails + 1, message = ? WHERE id = ?').run(now, message, open.id);
         return;
     }
-    if (fails < 2)
+    if (needTwo && fails < 2)
         return;
     const id = Number(logsDb.prepare('INSERT INTO alerts (target, opened_ts, last_ts, fails, message) VALUES (?, ?, ?, ?, ?)').run(target, now, now, fails, message).lastInsertRowid);
-    logError({ source: 'check', route: target, status, message: `ALERT: ${target} failed twice in a row (${message})`, detail: null });
-    askWordPressToMail(id, `Site check failing: ${target}`, `${target} failed its check twice in a row (5 minutes apart).\nLast result: ${message}\nTime (UTC): ${new Date(now).toISOString()}\n\nTraffic button → Endpoints + uptime shows the details. You get another email when it passes again.`, 'mail_open');
+    logError({ source: 'check', route: target, status, message: `ALERT: ${target} (${message})`, detail: null });
+    const [subject, body] = describe(0).open;
+    askWordPressToMail(id, target, subject, body, 'mail_open');
+}
+/** Called with every site-check result (monitor.ts runProbes). */
+export function noteCheckResult(target, ok, note, status) {
+    if (!ok && !alertSettingsNow().rules.siteChecks.on)
+        return; // 22.014: Salem can switch the site-check alerts off too
+    const message = note || (status !== null ? `answered ${status}` : 'no answer');
+    noteProblem(target, ok, message, status, true, minutes => ({
+        open: [`Site check failing: ${target}`, `${target} failed its check twice in a row (5 minutes apart).\nLast result: ${message}\nTime (UTC): ${new Date().toISOString()}\n\nTraffic button → Endpoints + uptime shows the details. You get another email when it passes again.`],
+        closed: [`OK again: ${target}`, `${target} passes its check again (it failed for about ${minutes} minutes).\n\nTraffic button → Endpoints + uptime shows the details.`],
+    }));
+}
+// ---------- 22.014 (Quest 75): the new alerts (each one off until Salem switches it on in the Admin Hub) ----------
+const failedLogins = [];
+const serverErrors = [];
+const lastHour = (list) => { const cut = Date.now() - 60 * 60000; while (list.length && list[0] < cut)
+    list.shift(); return list.length; };
+/** Called for every answered request (monitor.ts): counts failed log-ins and 5xx answers for the last hour. */
+export function noteAnswerForAlerts(method, route, status) {
+    if (method === 'POST' && route === '/api/auth/login' && status === 401) {
+        failedLogins.push(Date.now());
+        if (failedLogins.length > 100000)
+            failedLogins.shift();
+    }
+    if (status >= 500) {
+        serverErrors.push(Date.now());
+        if (serverErrors.length > 100000)
+            serverErrors.shift();
+    }
+}
+/** Reads one number for each new alert. Exported for the tests. */
+export async function alertReadings() {
+    let disk = null;
+    try {
+        const s = fs.statfsSync(dataDir);
+        disk = s.blocks ? Math.round((1 - s.bavail / s.blocks) * 1000) / 10 : null;
+    }
+    catch {
+        disk = null;
+    }
+    const memory = os.totalmem() ? Math.round((1 - os.freemem() / os.totalmem()) * 1000) / 10 : null;
+    const backup = backupsInfo();
+    const backupAge = backup.newestTs ? Math.round((Date.now() - backup.newestTs) / DAY * 10) / 10 : null;
+    const count = async (query) => Number((await query.execute(db).catch(() => ({ rows: [] }))).rows[0]?.n ?? 0);
+    const reportJump = await count(sql `SELECT (SELECT COUNT(*) FROM reports WHERE created_at >= datetime('now', '-24 hours'))
+    + (SELECT COUNT(*) FROM UmiMatchReports WHERE created_at >= datetime('now', '-24 hours')) AS n`);
+    let memeboxQueue = null;
+    try {
+        const row = await memeDb.selectFrom('MemeBoxPostQueue').select(eb => eb.fn.min('publish_at').as('at'))
+            .where('post_id', 'is', null).where('error', 'is', null).executeTakeFirst();
+        const at = Number(row?.at) || 0;
+        memeboxQueue = at ? Math.max(0, Math.round((Date.now() - at) / (60 * 60000) * 10) / 10) : 0;
+    }
+    catch {
+        memeboxQueue = null;
+    }
+    return { failedLogins: lastHour(failedLogins), disk, memory, backupAge, serverErrors: lastHour(serverErrors), reportJump, memeboxQueue };
+}
+/** Every 5 minutes (monitor.ts, after the site checks): opens or closes each switched-on alert; held emails go out after quiet hours. */
+export async function runAlertRules() {
+    const settings = await alertSettings().catch(() => alertSettingsNow());
+    const readings = await alertReadings();
+    for (const [kind, reading] of Object.entries(readings)) {
+        const rule = settings.rules[kind];
+        const target = `alert:${kind}`;
+        const info = ALERT_KINDS[kind];
+        if (!rule.on || reading === null) {
+            // Switched off (or no reading): an open alert closes quietly, without an email.
+            if (!rule.on)
+                logsDb.prepare('UPDATE alerts SET closed_ts = ?, mail_closed = ? WHERE target = ? AND closed_ts IS NULL').run(Date.now(), 'closed (alert switched off)', target);
+            continue;
+        }
+        const bad = reading >= rule.value;
+        const message = `${reading} ${info.unit} (the limit is ${rule.value})`;
+        noteProblem(target, !bad, message, null, false, minutes => ({
+            open: [`Alert: ${info.label}`, `${info.label}.\nNow: ${message}\nTime (UTC): ${new Date().toISOString()}\n\nTraffic button shows the details. You get another email when it is back under the limit.`],
+            closed: [`OK again: ${info.label}`, `Back under the limit after about ${minutes} minutes (now ${reading} ${info.unit}).`],
+        }));
+    }
+    if (!isQuietHour(settings)) {
+        const held = logsDb.prepare('SELECT id, target, message FROM alerts WHERE closed_ts IS NULL AND mail_open = ?').all(HELD);
+        for (const alert of held) {
+            askWordPressToMail(alert.id, alert.target, `Still happening: ${alert.target}`, `This alert opened during quiet hours and is still open.\nLast result: ${alert.message || '?'}\n\nTraffic button shows the details.`, 'mail_open', true);
+        }
+    }
 }
 export const openAlertCount = () => logsDb.prepare('SELECT COUNT(*) AS n FROM alerts WHERE closed_ts IS NULL').get().n;
 // ---------- routes ----------
@@ -250,13 +370,12 @@ export function addExtraRoutes(router, admin) {
             return res.status(404).end();
         const id = Number(req.query.id);
         const code = String(req.query.code || '');
-        const key = Number.isInteger(id) && id > 0 && code ? [id, -id].find(k => mailCodes.get(k)?.code === code) : undefined;
-        const found = key === undefined ? undefined : mailCodes.get(key);
-        if (key === undefined || !found || found.until < Date.now())
+        const found = code ? mailCodes.get(code) : undefined;
+        if (!found || found.alertId !== id || found.until < Date.now())
             return res.status(403).json({ error: 'Unknown or used code.' });
-        mailCodes.delete(key); // one use only
+        mailCodes.delete(code); // one use only
         res.setHeader('Cache-Control', 'no-store');
-        res.json({ subject: found.subject, body: found.body });
+        res.json({ subject: found.subject, body: found.body, to: found.to }); // 22.014: "to" only for the list route (empty for the admin address)
     });
 }
 //# sourceMappingURL=monitor-extras.js.map

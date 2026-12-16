@@ -79,7 +79,9 @@ test('tags: up to 10, trimmed, lower-case, no repeats; archive tabs and year ran
 
 test('server: uploads are checked, cleaned and capped; plays need a login; schema has the new pieces', () => {
   const radio = readFileSync(path.join(apiRoot, 'server', 'unionradio.ts'), 'utf8');
-  assert.match(radio, /router\.post\('\/api\/unionradio\/upload', requireAuth, parseRadioUpload/);
+  // 22.010 (Quest 114): the requireAuth line was the old commented-out route (deleted). Since 13.059 the live route lets a logged-out
+  // visitor post only when the Admin Hub switch allows it (checked inside the route).
+  assert.match(radio, /router\.post\('\/api\/unionradio\/upload', authenticateOptional, parseRadioUpload/);
   assert.match(radio, /'-map_metadata', '-1'/, 'names, places and device details are removed from uploads');
   assert.match(radio, /lengthProblem\(kind, seconds\)/);
   assert.match(radio, /MAX_WAITING_TALKS_PER_MEMBER/);

@@ -81,13 +81,6 @@ router.post('/', authenticate, async (req, res) => {
       await ensureUploadDir();
       const uploadedFile = (req as any).files.image;
       const uploadDir = path.join(dataDirectory, 'uploads');
-      // OUT OF DATE, COMMENTED OUT (README 13.059, Quest 34): the visitor's own file name was kept and the file was never checked.
-      // To be DELETED before the push.
-      //       const filename = `${Date.now()}-${uploadedFile.name}`;
-      //       const filepath = path.join(uploadDir, filename);
-      //
-      //       await uploadedFile.mv(filepath);
-      //       imageUrl = `/api/uploads/${filename}`;
       const stored = await storeUploadedPicture(uploadedFile, uploadDir, `${Date.now()}-${randomUUID().slice(0, 8)}`);
       if ('error' in stored) { res.status(400).json({ message: stored.error, error: stored.error }); return; }
       const filename = stored.fileName;
@@ -250,12 +243,6 @@ router.patch('/:productId', authenticate, async (req, res) => {
       await ensureUploadDir();
       const uploadedFile = (req as any).files.image;
       const uploadDir = path.join(dataDirectory, 'uploads');
-      // OUT OF DATE, COMMENTED OUT (README 13.059, Quest 34). To be DELETED before the push.
-      //       const filename = `${Date.now()}-${uploadedFile.name}`;
-      //       const filepath = path.join(uploadDir, filename);
-      //
-      //       await uploadedFile.mv(filepath);
-      //       updateData.image_url = `/api/uploads/${filename}`;
       const stored = await storeUploadedPicture(uploadedFile, uploadDir, `${Date.now()}-${randomUUID().slice(0, 8)}`);
       if ('error' in stored) { res.status(400).json({ message: stored.error, error: stored.error }); return; }
       updateData.image_url = `/api/uploads/${stored.fileName}`;
@@ -385,7 +372,6 @@ router.get('/everything/all', async (req, res) => {
   }
 });
 
-
 // POST - Move product to trash (soft delete)
 router.post('/:productId/trash', authenticate, async (req, res) => {
   if (!req.user) {
@@ -461,6 +447,11 @@ router.post('/:productId/restore', authenticate, async (req, res) => {
       res.status(403).json({ message: 'You do not own this product' });
       return;
     }
+    // 22.004 (Quest 71): a product the top admin deleted stays deleted; only the member's own trash can be undone.
+    if ((product as any).woo_status === 'deleted') {
+      res.status(403).json({ message: 'An admin removed this product, so it can not be brought back. Please contact an admin.' });
+      return;
+    }
 
     // Restore from trash
     await db
@@ -482,10 +473,6 @@ router.post('/:productId/restore', authenticate, async (req, res) => {
     res.status(500).json({ message: 'Failed to restore product' });
   }
 });
-
-
-
-
 
 // ---- Main Cart (uHub's internal cart) ----
 // Store products are referenced by product_id. Header/footer carousel entries are not products, so they
@@ -928,8 +915,6 @@ router.get('/high-high-admin/:userId', authenticate, async (req, res) => {
   }
 });
 
-
-
 // DELETE - Delete product as HIGH-HIGH-HIGH admin
 router.delete('/admin/:productId', authenticate, async (req, res) => {
   if (!req.user) {
@@ -982,15 +967,6 @@ router.delete('/admin/:productId', authenticate, async (req, res) => {
     res.status(500).json({ message: 'Failed to delete product' });
   }
 });
-
-
-
-
-
-
-
-
-
 
 // DELETE - Delete user store and all its products (cascade delete)
 router.delete('/user-stores/:userStoreId', authenticate, async (req, res) => {
@@ -1073,23 +1049,6 @@ router.delete('/user-stores/:userStoreId', authenticate, async (req, res) => {
   }
 });
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // 21.002: the old PUT /products/:productId/user-store had no sign-in check at
 // all (anyone could move any product). It was removed; the signed-in
 // PUT /:productId/user-store further down does the same job safely.
@@ -1099,7 +1058,9 @@ router.get('/user-stores/all', async (req, res) => {
   try {
     const stores = await db
   .selectFrom('user_stores')
-  .leftJoin('MainHubUpgradeV001ForProducts', 'user_stores.id', 'MainHubUpgradeV001ForProducts.user_store_id')
+  // 22.004 (Quest 71): trashed and admin-deleted products are no longer listed here.
+  .leftJoin('MainHubUpgradeV001ForProducts', join => join.onRef('user_stores.id', '=', 'MainHubUpgradeV001ForProducts.user_store_id')
+    .on('MainHubUpgradeV001ForProducts.is_in_trash', '=', 0))
   .selectAll('user_stores')
   .select([
     'MainHubUpgradeV001ForProducts.id as product_id',
@@ -1144,7 +1105,6 @@ router.get('/user-stores/all', async (req, res) => {
     res.status(500).json({ error: 'Failed to fetch user stores' });
   }
 });
-
 
 // PUT - Assign product to user store (with full error handling & authentication)
 router.put('/:productId/user-store', authenticate, async (req, res) => {
@@ -1240,7 +1200,6 @@ router.put('/:productId/user-store', authenticate, async (req, res) => {
     });
   }
 });
-
 
 router.get('/stores/all/with-products', async (req, res) => {
   try {
@@ -1388,7 +1347,6 @@ router.get('/user/:userId/stores', async (req, res) => {
 
     const result = Array.from(storesMap.values());
 
-
     res.json(result);
   } catch (error) {
     console.error('[PRODUCTS] âŒ Error fetching user stores:', error);
@@ -1447,13 +1405,6 @@ router.post('/user/:userId/stores', authenticate, async (req, res) => {
       const uploadsDir = path.join(dataDirectory, 'uploads', 'store-images');
       await fs.mkdir(uploadsDir, { recursive: true });
 
-      // OUT OF DATE, COMMENTED OUT (README 13.059, Quest 34): the file was saved without checking it is a picture. To be DELETED before the push.
-      //       const ext = uploadedFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-      //       const filename = `badge-${parsedUserId}-${Date.now()}.${ext}`;
-      //       const filepath = path.join(uploadsDir, filename);
-      //
-      //       await uploadedFile.mv(filepath);
-      //       badgeUrl = `/data/uploads/store-images/${filename}`;
       const stored = await storeUploadedPicture(uploadedFile, uploadsDir, `badge-${parsedUserId}-${Date.now()}`);
       if ('error' in stored) { res.status(400).json({ message: stored.error, error: stored.error }); return; }
       badgeUrl = `/data/uploads/store-images/${stored.fileName}`;
@@ -1468,13 +1419,6 @@ router.post('/user/:userId/stores', authenticate, async (req, res) => {
       const uploadsDir = path.join(dataDirectory, 'uploads', 'store-images');
       await fs.mkdir(uploadsDir, { recursive: true });
 
-      // OUT OF DATE, COMMENTED OUT (README 13.059, Quest 34): the file was saved without checking it is a picture. To be DELETED before the push.
-      //       const ext = uploadedFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-      //       const filename = `banner-${parsedUserId}-${Date.now()}.${ext}`;
-      //       const filepath = path.join(uploadsDir, filename);
-      //
-      //       await uploadedFile.mv(filepath);
-      //       bannerUrl = `/data/uploads/store-images/${filename}`;
       const stored = await storeUploadedPicture(uploadedFile, uploadsDir, `banner-${parsedUserId}-${Date.now()}`);
       if ('error' in stored) { res.status(400).json({ message: stored.error, error: stored.error }); return; }
       bannerUrl = `/data/uploads/store-images/${stored.fileName}`;
@@ -1537,8 +1481,6 @@ router.post('/user/:userId/stores', authenticate, async (req, res) => {
     });
   }
 });
-
-
 
 // GET - Get friends' products for Friends' Stores quadrant
 // NEW: Restructured to show uStore hierarchy (friend â†’ uStore â†’ products)
@@ -1676,11 +1618,6 @@ router.get('/friends/stores/all', authenticate, async (req, res) => {
   }
 });
 
-
-
-
-
-
 // PUT - Update uStore badge or banner image
 router.put('/user-stores/:userStoreId/:imageType', authenticate, async (req, res) => {
   if (!req.user) {
@@ -1737,14 +1674,6 @@ router.put('/user-stores/:userStoreId/:imageType', authenticate, async (req, res
     await fs.mkdir(uploadsDir, { recursive: true });
 
     // Generate filename
-    // OUT OF DATE, COMMENTED OUT (README 13.059, Quest 34). To be DELETED before the push.
-    //     const ext = uploadedFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-    //     const fileName = `${userStoreId}-${imageType}-${Date.now()}.${ext}`;
-    //     const filePath = path.join(uploadsDir, fileName);
-    //
-    //     // Save file
-    //     await uploadedFile.mv(filePath);
-    //     const imageUrl = `/data/uploads/store-images/${fileName}`;
     const stored = await storeUploadedPicture(uploadedFile, uploadsDir, `${userStoreId}-${imageType}-${Date.now()}`);
     if ('error' in stored) { res.status(400).json({ message: stored.error, error: stored.error }); return; }
     const imageUrl = `/data/uploads/store-images/${stored.fileName}`;
@@ -1776,13 +1705,5 @@ router.put('/user-stores/:userStoreId/:imageType', authenticate, async (req, res
     });
   }
 });
-
-
-
-
-
-
-
-
 
 export default router;

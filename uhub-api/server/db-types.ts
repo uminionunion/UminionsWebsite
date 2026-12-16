@@ -116,6 +116,7 @@ export interface UserChatroomBans {
   user_id: number;
   banned_by: number;
   created_at: Generated<string | null>;
+  banned_anonymously: Generated<number>; // 22.003 (Quest 30): banned by an anonymous message; the maker never sees who
 }
 
 export interface Reports {
@@ -275,22 +276,12 @@ export interface ChatroomUnreadStatus {
   has_unread: Generated<Boolean>;
 }
 
-
-
-
-
 export interface AnonymousCounter {
   id: Generated<number>;
   room: string;
   count: Generated<number>;
   last_reset_at: Generated<string | null>;
 }
-
-
-
-
-
-
 
 // Add these new interfaces before the DB interface
 
@@ -361,7 +352,6 @@ export interface UserBroadcasts {
   name: string;
   created_at: Generated<string | null>;
   cover_image_url: string | null; // README 13.053
-  legacy: Generated<number>; // README 13.053: 1 = preview-only test rows (Quest 78)
   description: string | null; // README 13.058 (Salem N): the broadcast's own description
   banner_url: string | null; // 13.058: cover banner
   logo_url: string | null; // 13.058: cover logo
@@ -390,7 +380,6 @@ export interface UserBroadcastEpisodes {
   created_at: Generated<string | null>;
   kind: Generated<string>; // README 13.053: 'episode' | 'talk' (talks: broadcast_id 0)
   duration_seconds: number | null; // README 13.053
-  legacy: Generated<number>; // README 13.053: 1 = preview-only test rows (Quest 78)
   auto_reported?: Generated<number>; // 13.055: an automatic report (10 net thumbs down) was already sent
   description_edited_at: string | null; // 13.058 (Salem N): set when the description changed after it aired ("Description Edited")
   is_adult: Generated<number>; // 13.059 (Salem C): 1 = "Is this 18+?" yes (the +18 sign shows while it airs)
@@ -735,17 +724,6 @@ export interface UserBroadcasterFollows {
 }
 
 // README 13.054: reports name the episode/broadcast by ID (admins only); Top 3 picks on a member's profile.
-// OUT OF DATE, COMMENTED OUT (README 13.055): radio reports now use `reports`. To be DELETED before the push.
-// export interface UnionRadioReports {
-//   id: Generated<number>;
-//   reporter_id: number;
-//   episode_id: number | null;
-//   broadcast_id: number | null;
-//   reason: string;
-//   status: Generated<string>; // 'open' | 'handled'
-//   created_at: Generated<string | null>;
-//   handled_at: string | null;
-// }
 
 // 13.056: Admin Hub site settings (site-settings.ts), one row per setting; value is JSON.
 // README 13.058 (Salem N): umiMail. owner_id = whose mailbox; folder inbox | sent; kind notice (from Uminion: something new from a
@@ -881,12 +859,6 @@ export interface MemeImplementation001Favorites {
   created_at: Generated<string | null>;
 }
 
-
-
-
-
-
-
 // ✅ Now the DB interface can reference ChatroomUnreadStatus
 export interface DB {
   ArchiveImagesForUnionNews14: {
@@ -964,7 +936,6 @@ export interface DB {
   UserBroadcastFavorites: UserBroadcastFavorites;
   UserBroadcasterFollows: UserBroadcasterFollows;
   UnionRadioReminders: UnionRadioReminders;
-  // UnionRadioReports: UnionRadioReports; // OUT OF DATE, COMMENTED OUT (README 13.055)
   UnionRadioTopPicks: UnionRadioTopPicks;
   SiteSettings: SiteSettings; // 13.056
   UmiMail: UmiMail; // 13.058

@@ -105,7 +105,7 @@ export const UnionNews14FrontPageAdminModal: React.FC<UnionNews14FrontPageAdminM
       <div className="bg-background border rounded-lg p-6 max-w-md w-[90%] max-h-[90vh] overflow-auto">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-xl font-bold">Add Image to UnionNews#14</h2>
-          <Button variant="ghost" size="icon" onClick={onClose}>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
             <X className="h-6 w-6" />
           </Button>
         </div>

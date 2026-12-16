@@ -332,9 +332,9 @@ export const BroadcastView = ({
             <h4 className="font-semibold whitespace-pre-line text-center">{broadcast.subtitle}</h4>
             <div className="aspect-square bg-muted rounded-md my-2 bg-cover bg-center" style={{ backgroundImage: `url(${broadcast.logo})` }}></div>
             <div className="flex justify-between items-center">
-              <Button variant="ghost" size="icon" className="uhub-broadcast-footer-arrow" style={{ backgroundColor: 'transparent', color: '#ffffff', border: '0', boxShadow: 'none' }}><ChevronLeft className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="uhub-broadcast-footer-arrow" style={{ backgroundColor: 'transparent', color: '#ffffff', border: '0', boxShadow: 'none' }} aria-hidden="true" tabIndex={-1}><ChevronLeft className="h-4 w-4" /></Button>
               <span className="text-xs text-muted-foreground">by {broadcast.creator}</span>
-              <Button variant="ghost" size="icon" className="uhub-broadcast-footer-arrow" style={{ backgroundColor: 'transparent', color: '#ffffff', border: '0', boxShadow: 'none' }}><ChevronRight className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="uhub-broadcast-footer-arrow" style={{ backgroundColor: 'transparent', color: '#ffffff', border: '0', boxShadow: 'none' }} aria-hidden="true" tabIndex={-1}><ChevronRight className="h-4 w-4" /></Button>
             </div>
           </div>
           <div className="w-2/3 flex flex-col">
@@ -439,9 +439,9 @@ if (isMobile) {
           />
           {/* Restore this mobile attribution/navigation strip when alternate MemeBox-area content is available.
           <div className="flex justify-between items-center">
-            <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }}><ChevronLeft className="h-4 w-4" /></Button>
+            <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }} aria-hidden="true" tabIndex={-1}><ChevronLeft className="h-4 w-4" /></Button>
             <span className="text-xs text-muted-foreground">by {broadcast.creator}</span>
-            <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }}><ChevronRight className="h-4 w-4" /></Button>
+            <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }} aria-hidden="true" tabIndex={-1}><ChevronRight className="h-4 w-4" /></Button>
           </div>
           */}
         </div>
@@ -501,9 +501,9 @@ if (isMobile) {
                 style={{ minHeight: '200px' }}
               />
               <div className="flex justify-between items-center">
-                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }}><ChevronLeft className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }} aria-hidden="true" tabIndex={-1}><ChevronLeft className="h-4 w-4" /></Button>
                 <span className="text-xs text-muted-foreground">by {broadcast.creator}</span>
-                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }}><ChevronRight className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 p-1 text-white bg-transparent hover:bg-gray-700 hover:text-white" style={{ backgroundColor: 'transparent', color: '#ffffff' }} aria-hidden="true" tabIndex={-1}><ChevronRight className="h-4 w-4" /></Button>
               </div>
             </div>
 

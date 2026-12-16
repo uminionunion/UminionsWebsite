@@ -9,8 +9,6 @@ import MainUhubFeatureV001ForProductDetailModal from './MainUhubFeatureV001ForPr
 import MainUhubFeatureV001ForFriendsView from './MainUhubFeatureV001ForFriendsView';
 import { OPEN_FRIEND_CHAT_EVENT } from '../friends/friends-api';
 import MainUhubFeatureV001ForSettingsView from './MainUhubFeatureV001ForSettingsView';
-// 13.056: OUT OF DATE, COMMENTED OUT (My Broadcasts is a UnionRadio tab). To be DELETED before the push.
-// import { CreateBroadcastView } from './CreateBroadcastView';
 import ProductQueuedImage from '../../components/ProductQueuedImage';
 import ProductSkeletons from '../../components/ProductSkeletons';
 import { IMAGE_LOAD_PRIORITY } from '../../lib/image-load-queue';
@@ -56,8 +54,6 @@ import { RadioHeaderTicker } from '../unionradio/radio-header-ticker'; // 13.058
 import { pageOfButton } from '../custom-buttons/custom-button-pages';
 const HomeModal = React.lazy(() => import('../hub/HomeModal'));
 const SitePageModal = React.lazy(() => import('../hub/SitePageModal'));
-
-
 
 interface MainUhubFeatureV001ForMyProfileModalProps {
   isOpen: boolean;
@@ -453,8 +449,6 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   }, [user?.id, isOpen]);
   const socketRef = useRef<Socket | null>(null);
 
-
-
 const [isUnionNews14ModalOpen, setIsUnionNews14ModalOpen] = useState(false);
 const [isAdminHubOpen, setIsAdminHubOpen] = useState(false);
 const [isTrafficOpen, setIsTrafficOpen] = useState(false);
@@ -467,8 +461,6 @@ const [unionNews14Images, setUnionNews14Images] = useState<BroadcastItem[]>([]);
     return () => window.clearTimeout(timeout);
   }, [showLogout]);
 
-
-  
   const [broadcastZoomState, setBroadcastZoomState] = useState<{
   isOpen: boolean;
   imageUrl: string;
@@ -482,8 +474,6 @@ const [unionNews14Images, setUnionNews14Images] = useState<BroadcastItem[]>([]);
   items: [],
   currentIndex: 0,
 });
-
-  
 
 // Fetch UnionNews14 images from database when modal opens
 useEffect(() => {
@@ -515,12 +505,6 @@ useEffect(() => {
     fetchUnionNews14Images();
   }
 }, [isOpen, broadcastView]);
-
-
-
-
-  
-
 
   // Load unread chatroom status for logged-in users OR load rooms with messages for all users
 useEffect(() => {
@@ -583,7 +567,6 @@ useEffect(() => {
   return () => { cancelled = true; };
 }, [user?.id, isOpen]);
 
-
 // Handle left divider (uHome-Hub ↔ Broadcasts) - WITH MOBILE TOUCH SUPPORT
 useEffect(() => {
   if (!leftDividerDragging) return;
@@ -639,9 +622,6 @@ useEffect(() => {
     document.removeEventListener('touchend', handleEnd);
   };
 }, [leftDividerDragging, rightWidthDesktop]);
-
-
-  
 
 // Handle right divider (Broadcasts ↔ UnionSAM#20) - WITH MOBILE TOUCH SUPPORT
 useEffect(() => {
@@ -700,9 +680,6 @@ useEffect(() => {
   };
 }, [rightDividerDragging, leftWidthDesktop]);
 
-  
-
-  
 useEffect(() => {
     if (user && user.id && isOpen) {
       fetch('/api/friends/requests/pending')
@@ -799,8 +776,6 @@ useEffect(() => {
 // TURN ON WHEN YOU NEED TO DEBUG: the former startup fan-out fetched each store #01-#30 and Everything.
 // Re-enable explicit requests inside the store-selection and Everything-view handlers only to inspect those lists.
 
-  
-
 //i have an error. trying to find the error. is this whats causing the error? part000001 of X ***Update:> I think error is solved; cause this might be a repeat of a working code. aka i think safe maybe to delete as of 2/10/26+maybe yes
   // Fetch everything products separately (all products, no duplicates)
 // useEffect(() => {
@@ -820,10 +795,6 @@ useEffect(() => {
 //    fetchEverythingProducts();
 //  }
 // }, [isOpen]);
-
-
-
-  
 
 // Main Cart: replaces the center/MemeBox area on desktop and opens as a modal on phones.
 const [isMainCartOpen, setIsMainCartOpen] = useState(false);
@@ -878,14 +849,6 @@ useEffect(() => {
   };
 }, [isOpen, centerView, broadcastView, isMobile, isDesktopCartOpen]);
 
-
-
-
-
-
-
-  
-
 // Listen for new messages in chatrooms
 useEffect(() => {
   const handleChatroomNewMessage = (event: Event) => {
@@ -908,11 +871,6 @@ useEffect(() => {
     window.removeEventListener('chatroomNewMessage', handleChatroomNewMessage);
   };
 }, []);
-
-
-
-
-  
 
 // Fetch user stores data (all user stores with products)
   useEffect(() => {
@@ -940,7 +898,6 @@ useEffect(() => {
       fetchUserStoresData();
     }
   }, [isOpen, isQuadrantsModalOpen]);
-
 
 // Initialize Socket.IO to listen for unread notifications globally
 useEffect(() => {
@@ -995,9 +952,6 @@ useEffect(() => {
   }
 }, [isOpen]);
 
-
-  
-
 // Fetch user's custom stores when modal opens (for logged-in users)
 useEffect(() => {
   if (user && user.id && isOpen) {
@@ -1028,8 +982,6 @@ useEffect(() => {
   }
 }, [user, isOpen]);
 
-
-
 // Listen for badge zoom events from nested chatroom
 useEffect(() => {
   const handleShowBadgeZoom = (event: Event) => {
@@ -1057,12 +1009,6 @@ useEffect(() => {
     window.removeEventListener('showProductDetail', handleShowProductDetail);
   };
 }, [isOpen, onBadgeZoom]);
-
-
-
-
-  
-
 
 // Fetch friends' stores and products when modal opens
 useEffect(() => {
@@ -1092,12 +1038,6 @@ useEffect(() => {
   }
 }, [isOpen, user]);
 
-
-
-  
-
-
-
 const resetLeftSection = () => {
   setLeftWidthDesktop(20);
   setCenterWidthDesktop(60);
@@ -1109,9 +1049,6 @@ const resetRightSection = () => {
   setCenterWidthDesktop(60);
   setIsRightSectionCollapsed(false);
 };
-  
-  
-
   
   const handleMagnify = (product: Product) => {
     setSelectedProduct(product);
@@ -1623,9 +1560,7 @@ return (
         }}><X className="h-4 w-4" /></Button>
       </div>
     )}
-    {/* 13.056 (Salem E): My Broadcasts is UnionRadio's own tab now (what you aired + the upload form).
-        OUT OF DATE, COMMENTED OUT: {user ? <CreateBroadcastView /> : <p>You must be logged in to create a broadcast.</p>}
-        (the old My Broadcasts form, features/profile/CreateBroadcastView.tsx). To be DELETED before the push. */}
+    {/* 13.056 (Salem E): My Broadcasts is UnionRadio's own tab now (what you aired + the upload form). */}
     {broadcastView === 'MyBroadcasts' ? 
       <React.Suspense fallback={<div className="uhub-skeleton h-full min-h-[50vh] w-full rounded-md" role="status" aria-label="Loading My Broadcasts" />}><LazyUnionRadioView initialTab="mine" /></React.Suspense>
       : (currentBroadcast ? <BroadcastView 
@@ -1669,7 +1604,6 @@ return (
   </>
 );
 
-        
     }
   };
 
@@ -1922,7 +1856,6 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
 </div>
          </div>
 
-        
   {isMobile && (
     <nav className="uhub-mobile-navigation" aria-label="Mobile sections">
       <button type="button" aria-current={mobileSection === 'front' ? 'page' : undefined} onClick={() => { setMobileSection('front'); setCenterView('broadcasts'); setBroadcastView('UnionNews#14'); }}><Megaphone /><span>Front Page</span></button>
@@ -1937,8 +1870,6 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
       {isAdmin && <button type="button" className="uhub-mobile-traffic-button" aria-current={isTrafficOpen ? 'page' : undefined} onClick={() => { setIsAdminHubOpen(false); setIsTrafficOpen(true); }} data-mobile-traffic><Activity /><span>Traffic</span></button>}
     </nav>
   )}
-
-
 
         {/* Center Section */}
   <div ref={mobileContentRef} className="uhub-dashboard-main flex-grow flex overflow-hidden" data-profile-main-container style={{ display: isMobile && mobileSection === 'features' ? 'none' : 'flex', flexDirection: isMobile ? 'column' : 'row', backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
@@ -2108,7 +2039,6 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
           </div>}
         </div>
 
-      
         {isMobile && mobileAboutOpen && <React.Suspense fallback={null}><SitePageModal pageKey="about" isAdmin={user?.is_high_high_high_admin === 1} onClose={() => setMobileAboutOpen(false)} onChanged={() => aboutPage.reload()} introduction={<div className="uhub-mobile-about-introduction">
           <WelcomeDescription fallback={broadcasts['UnionNews#14'].description} className="text-sm text-white" />
           <a href={broadcasts['UnionNews#14'].website} target="_blank" rel="noopener noreferrer" className="text-orange-400 underline">Learn how to code (in less than 5min) for Free—over at our GitHub here</a>
@@ -2161,9 +2091,6 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
           <MainUhubFeatureV001ForProductDetailModal isOpen={isProductDetailModalOpen} onClose={() => setProductDetailModalOpen(false)} product={selectedProduct} />
         )}
 
-
-
-
 {isEditProductModalOpen && (
   <MainUhubFeatureV001ForEditProductModal
     isOpen={isEditProductModalOpen}
@@ -2200,15 +2127,6 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
   />
 )}
 
-
-
-
-
-
-
-
-      
-        
       <QuadrantsModal 
   isOpen={isQuadrantsModalOpen}
   onClose={() => setIsQuadrantsModalOpen(false)}
@@ -2280,14 +2198,6 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
   onBadgeZoomOpen={onBadgeZoom}
 />
 
-
-
-
-
-
-
-
-
 {isFriendProfileModalOpen && selectedFriendForModal && (
   <MainUhubFeatureV001ForUserProfileModal
     isOpen={isFriendProfileModalOpen}
@@ -2307,8 +2217,6 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
     }}
   />
 )}
-
-
 
 {user?.is_high_high_high_admin === 1 && isTrafficOpen && (
   <React.Suspense fallback={null}><TrafficModal onClose={() => setIsTrafficOpen(false)} /></React.Suspense>
@@ -2347,8 +2255,6 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
 )}
 {photoSuccess && <ProfilePhotoSuccessToast purpose={photoSuccess} onDismiss={dismissPhotoSuccess} />}
 
-
-
 {isUnionNews14ModalOpen && (
   <UnionNews14FrontPageAdminModal
     isOpen={isUnionNews14ModalOpen}
@@ -2380,7 +2286,6 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
   />
 )}
 
-
       {activeChatModal !== null && (
         <MainUhubFeatureV001ForChatModal
           isOpen
@@ -2401,9 +2306,6 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
         />
       )}
 
-
-      
-      
         {/* 13.041: loads the first time it is opened, then stays so a half-written post isn't lost. */}
         {homeModalLoaded && <React.Suspense fallback={null}><HomeModal 
           isOpen={isHomeModalOpen}
