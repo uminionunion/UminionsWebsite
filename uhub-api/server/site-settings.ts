@@ -25,6 +25,9 @@ export const SITE_SETTING_DEFAULTS = {
   // post too (stored as anonymous visitors in AnonymousPosters, at most 30 a day per connection); switch back on if it gets out of hand.
   shareAThoughtNeedsLogin: true,
   goLiveNeedsLogin: true,
+  // 22.030 (Salem, 2026-12-17): the big platinum record button at the top of the phone layout. Off (the default) = everyone can use it,
+  // logged-out visitors too (kept as anonymous visitors, same 30-a-day limit per connection); on = only logged-in members.
+  frontPageMicNeedsLogin: false,
   // 13.060 (Salem A): the Quest 115 switch. On = logged-out visitors can read the World Feed (posting, replies, votes still need an
   // account); off = they see "Log-in to: View & Use" (the 13.055 behaviour). Only user id 1 changes it (Admin Hub → Site settings → Posting).
   worldFeedVisitorsCanRead: true,

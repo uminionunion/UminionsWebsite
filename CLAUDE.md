@@ -149,6 +149,9 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
+- 22.030 2026-12-17 — Front-page mic: everyone by default + Admin Hub switch `frontPageMicNeedsLogin` (Site settings → Posting, user id 1);
+  its posts are "AnonymousRecording N" (counter in SiteSettings key `frontPageRecordingCounter`), card/tile show time + votes (`FrontPageStamp`).
+
 - 22.029 2026-12-17 — Phones: big platinum Share-A-Thought record button in the account row (Salem's white circle; `FrontPageThoughtButton.tsx`):
   tap = mic + record, tap again = stop (10:00 max), then "Repeat?" or "Put it LIVE ON AIR!!" → talk queue, always anonymous + 18+ + untitled
   (server-enforced by `postedFrom=frontpage`), marked `UserBroadcastEpisodes.posted_from = 'frontpage'`. Test `front-page-thought.test.mjs`.

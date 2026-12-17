@@ -74,8 +74,9 @@ export function FrontPageThoughtButton({ onNeedLogin }: { onNeedLogin?: () => vo
     setError('');
     setMessage('');
     setTake(null);
-    if (!user && settings.shareAThoughtNeedsLogin) {
-      setError('Log in to Share-A-Thought.');
+    // ~~settings.shareAThoughtNeedsLogin~~ (out of date, 22.030: this button has its own switch, everyone by default)
+    if (!user && settings.frontPageMicNeedsLogin) {
+      setError('Log in to use the front page microphone.');
       onNeedLogin?.();
       return;
     }
@@ -141,12 +142,13 @@ export function FrontPageThoughtButton({ onNeedLogin }: { onNeedLogin?: () => vo
       xhr.current = null;
       if (!mounted.current) return;
       setProgress(null);
-      let data: { error?: string; scheduled_at?: string } = {};
+      let data: { error?: string; scheduled_at?: string; name?: string } = {};
       try { data = JSON.parse(request.responseText); } catch { /* not JSON */ }
       if (request.status >= 200 && request.status < 300) {
         const left = Math.max(0, Math.round((Date.parse(data.scheduled_at || '') - Date.now()) / 1000));
-        setMessage(Number.isFinite(left) && left < 90 ? `It's in the queue! It airs in about ${left} seconds on the talk channel.`
-          : 'It\'s in the queue! It airs on the talk channel after the ones ahead of it.');
+        const called = data.name ? ` as ${data.name}` : ''; // 22.030: "AnonymousRecording N"
+        setMessage(Number.isFinite(left) && left < 90 ? `It's in the queue${called}! It airs in about ${left} seconds on the talk channel.`
+          : `It's in the queue${called}! It airs on the talk channel after the ones ahead of it.`);
         setTake(null);
         setPhase('idle');
         void refreshRadio();

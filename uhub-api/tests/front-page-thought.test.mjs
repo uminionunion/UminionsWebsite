@@ -61,7 +61,7 @@ test('the phone header has the big platinum Share-A-Thought record button', asyn
   assert.match(button, />Repeat\?<\/button>/);
   assert.match(button, />Put it LIVE ON AIR!!<\/button>/);
   assert.match(button, /request\.open\('POST', '\/api\/unionradio\/upload'\)/, 'the same upload route as the UnionRadio form');
-  assert.match(button, /!user && settings\.shareAThoughtNeedsLogin/, 'same visitor switch as the form');
+  assert.match(button, /!user && settings\.frontPageMicNeedsLogin/, 'its own visitor switch (22.030), not the Share-a-Thought form\'s');
 
   // What it sends, run for real (TypeScript stripped, FormData from Node).
   const start = button.indexOf('export function frontPageThoughtForm');
@@ -78,6 +78,24 @@ test('the phone header has the big platinum Share-A-Thought record button', asyn
   assert.equal(form.get('name'), null, 'no title');
   assert.equal(form.get('description'), null, 'no description');
   assert.equal(form.get('media').name, 'take.webm');
+});
+
+test('22.030: the Admin Hub switch (everyone by default) and the AnonymousRecording time stamp + votes', async () => {
+  const serverSettings = await readFile(path.join(root, 'server', 'site-settings.ts'), 'utf8');
+  assert.match(serverSettings, /frontPageMicNeedsLogin: false,/, 'everyone can use it at the start');
+  const browserSettings = await readFile(path.join(uhub, 'lib', 'site-settings.ts'), 'utf8');
+  assert.match(browserSettings, /frontPageMicNeedsLogin: false,/);
+  const panel = await readFile(path.join(uhub, 'features', 'profile', 'SiteSettingsPanel.tsx'), 'utf8');
+  assert.match(panel, /toggle\('frontPageMicNeedsLogin', 'Only Logged in Users can use: the front page microphone'/, 'Admin Hub → Site settings → Posting');
+  const radio = await readFile(path.join(root, 'server', 'unionradio.ts'), 'utf8');
+  assert.match(radio, /frontPage \? !settings\.frontPageMicNeedsLogin/, 'the upload route uses the new switch for this button');
+  assert.match(radio, /`\$\{FRONT_PAGE_NAME\} \$\{await nextFrontPageNumber\(trx\)\}`/, 'AnonymousRecording N, counted inside the upload transaction');
+  const ui = await readFile(path.join(uhub, 'features', 'unionradio', 'radio-ui.tsx'), 'utf8');
+  assert.match(ui, /export function FrontPageStamp/);
+  assert.match(ui, /posted_from !== 'frontpage'\) return null/, 'only front-page recordings get the stamp');
+  assert.match(ui, /Recorded \{formatAirTime\(episode\.created_at/, 'when it was recorded, in the listener\'s own time zone');
+  assert.match(ui, /👍 \{episode\.upvotes \|\| 0\} · 👎 \{episode\.downvotes \|\| 0\}/, 'and the votes it got');
+  assert.equal((ui.match(/<FrontPageStamp /g) || []).length, 2, 'on the card and on the tile');
 });
 
 test('posted_from is added at start-up and listed for the schema check', async () => {
@@ -128,8 +146,9 @@ test('a front page Share-A-Thought airs anonymous, 18+, untitled, marked frontpa
       const form = new FormData();
       for (const [key, value] of Object.entries(fields)) form.append(key, value);
       form.append('media', new Blob([buffer], { type: 'audio/webm' }), 'front-page-thought.webm');
-      const token = jwt.sign({ userId: user, username: `uthought${user}`, tv: 0 }, SECRET, { expiresIn: '1h' });
-      const response = await fetch(`${base}/api/unionradio/upload`, { method: 'POST', headers: { Cookie: `token=${token}`, Origin: base }, body: form });
+      const token = user ? jwt.sign({ userId: user, username: `uthought${user}`, tv: 0 }, SECRET, { expiresIn: '1h' }) : '';
+      const headers = token ? { Cookie: `token=${token}`, Origin: base } : { Origin: base }; // user 0 = a logged-out visitor
+      const response = await fetch(`${base}/api/unionradio/upload`, { method: 'POST', headers, body: form });
       return { status: response.status, body: await response.json().catch(() => ({})) };
     };
     const db = new Database(path.join(directory, 'database.sqlite'), { readonly: true });
@@ -149,13 +168,53 @@ test('a front page Share-A-Thought airs anonymous, 18+, untitled, marked frontpa
     assert.equal(row.is_adult, 1, '18+');
     assert.equal(row.is_anonymous, 1, 'anonymous');
     assert.equal(row.description, null, 'no description');
-    assert.equal(row.name, "Anonymous's thoughts", 'no title of its own (the usual untitled Share-A-Thought name)');
+    // ~~"Anonymous's thoughts"~~ (out of date, 22.030: Salem wants "AnonymousRecording N", N counting up)
+    assert.equal(row.name, 'AnonymousRecording 1', 'no title of its own: AnonymousRecording N');
+    assert.equal(sent.body.name, 'AnonymousRecording 1', 'the button is told its name');
     assert.ok(row.duration_seconds >= 7 && row.duration_seconds <= 600);
     assert.match(row.media_url, /^\/api\/uploads\/unionradio\/[0-9a-f-]{36}\.m4a$/);
 
     // Others never see who posted it.
     const look = await fetch(`${base}/api/unionradio/episodes/${row.id}`);
-    if (look.ok) assert.doesNotMatch(await look.text(), /uthought2/);
+    assert.equal(look.status, 200);
+    {
+      const text = await look.text();
+      assert.doesNotMatch(text, /uthought2/);
+      // 22.030: the time stamp goes to the browser as UTC (with the Z), marked as a front-page recording.
+      assert.match(text, /"posted_from":"frontpage"/);
+      assert.match(text, /"created_at":"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"/);
+    }
+
+    // 22.030 (Salem): everyone can use the front page microphone by default, logged-out visitors too.
+    const visitor = await upload(0, eightSeconds, { kind: 'talk', source: 'recorded', adult: '1', anonymous: '1', postedFrom: 'frontpage' });
+    assert.equal(visitor.status, 201, JSON.stringify(visitor.body));
+    assert.equal(visitor.body.name, 'AnonymousRecording 2', 'N counts up');
+    const visitorRow = db.prepare('SELECT * FROM UserBroadcastEpisodes WHERE id = ?').get(visitor.body.id);
+    assert.equal(visitorRow.user_id, 0);
+    assert.ok(visitorRow.anon_poster_id > 0, 'kept as an anonymous visitor');
+    assert.equal(visitorRow.posted_from, 'frontpage');
+    // The UnionRadio form's Share-a-Thought switch is separate (still members only by default).
+    const visitorForm = await upload(0, eightSeconds, { kind: 'talk', source: 'recorded', name: 'From the form' });
+    assert.equal(visitorForm.status, 401);
+
+    // The Admin Hub switch: only logged-in members.
+    const adminToken = jwt.sign({ userId: 1, username: 'uthought1', tv: 0 }, SECRET, { expiresIn: '1h' });
+    const saved = await fetch(`${base}/api/site-settings`, { method: 'PUT', headers: { Cookie: `token=${adminToken}`, Origin: base, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ settings: { frontPageMicNeedsLogin: true } }) });
+    assert.equal(saved.status, 200, await saved.clone().text());
+    assert.equal((await saved.json()).settings.frontPageMicNeedsLogin, true);
+    const blocked = await upload(0, eightSeconds, { kind: 'talk', source: 'recorded', postedFrom: 'frontpage' });
+    assert.equal(blocked.status, 401);
+    assert.match(blocked.body.error, /front page microphone/);
+    const member = await upload(3, eightSeconds, { kind: 'talk', source: 'recorded', postedFrom: 'frontpage' });
+    assert.equal(member.status, 201, JSON.stringify(member.body));
+    assert.equal(member.body.name, 'AnonymousRecording 3');
+    assert.equal(db.prepare("SELECT value FROM SiteSettings WHERE key = 'frontPageRecordingCounter'").get().value, '3', 'the counter is kept (a deleted one never frees its number)');
+    const notAdmin = await fetch(`${base}/api/site-settings`, { method: 'PUT', headers: { Cookie: `token=${jwt.sign({ userId: 2, username: 'uthought2', tv: 0 }, SECRET, { expiresIn: '1h' })}`, Origin: base, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ settings: { frontPageMicNeedsLogin: false } }) });
+    assert.equal(notAdmin.status, 403, 'only user id 1 flips it');
+    const publicSettings = await (await fetch(`${base}/api/site-settings`)).text();
+    assert.doesNotMatch(publicSettings, /frontPageRecordingCounter/, 'the counter is never sent to browsers');
 
     // Too short, and anything but a talk, are refused.
     const short = await upload(3, threeSeconds, { kind: 'talk', source: 'recorded', adult: '1', anonymous: '1', postedFrom: 'frontpage' });

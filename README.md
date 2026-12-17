@@ -4391,7 +4391,8 @@ files, how it was checked, and how to undo it. Entries continue 22.0NN. Security
 [22.026 Emoji cache](#22026-emoji-pictures-kept-24-hours) ·
 [22.027 Tests + Salem steps](#22027-v3601-minipatch-quest-moves-tests-and-steps-only-salem-can-do) ·
 [22.028 Secondary Optional Quests](#22028-secondary-optional-quests-part-8-of-the-quests-file) ·
-[22.029 Phone record button](#22029-the-big-platinum-share-a-thought-record-button-on-phones-front-page-button-version)
+[22.029 Phone record button](#22029-the-big-platinum-share-a-thought-record-button-on-phones-front-page-button-version) ·
+[22.030 Front-page mic for everyone + AnonymousRecording N](#22030-front-page-mic-for-everyone-admin-hub-switch-and-anonymousrecording-n)
 
 ### 22.001 How to read section 22, and the map
 
@@ -4714,8 +4715,9 @@ called 'Anonymous Ppl: ___'".*
      first come, first served). Shorter than 7 seconds: "Put it LIVE ON AIR!!" is greyed out and the "Min Upload Time" toast shows.
 - **Always:** no title (the usual untitled name, "Anonymous's thoughts"), no description, 18+, anonymous. The server enforces these itself
   when the upload says `postedFrom = frontpage` (whatever else the request says), refuses anything but a Share-A-Thought from it, and keeps
-  the usual limits (7 s to 10 min, 10 waiting per member, the shared queue cap). Logged-out visitors: only when Admin Hub → Site settings
-  lets visitors use Share-A-Thought (the same switch as the form); otherwise the tap opens Log In.
+  the usual limits (7 s to 10 min, 10 waiting per member, the shared queue cap). ~~Logged-out visitors: only when Admin Hub → Site settings
+  lets visitors use Share-A-Thought (the same switch as the form); otherwise the tap opens Log In.~~ (out of date, 22.030: everyone by default,
+  with its own Admin Hub switch; the untitled name is now "AnonymousRecording N".)
 - **Marked:** new column `UserBroadcastEpisodes.posted_from` = `'frontpage'` (empty for every other upload), added at start-up by
   `scripts/init-sweep-batches.cjs`; the UnionRadio log line says "front page button" and the media diagnostics row records `button: frontpage`.
 - **Files:** `includes/uhub/src/features/unionradio/FrontPageThoughtButton.tsx` (new), one line in the phone header of
@@ -4726,4 +4728,27 @@ called 'Anonymous Ppl: ___'".*
   recordings); secret scan clean. Not tested here: a real phone's microphone prompt (no phone in this environment).
 - **Commit:** "v3.6.02 PatchForUmiRadio_on_FP" (Salem's name).
 - **Undo:** `git revert` this commit. The `posted_from` column can stay (older code ignores it).
+
+### 22.030 Front-page mic for everyone, Admin Hub switch, and "AnonymousRecording N"
+
+- **What (Salem's answers to the 22.029 questions, 2026-12-17):**
+  1. Everyone can use the phone's front-page record button, logged-out visitors too. New Admin Hub switch: **Site settings → Posting →
+     "Only Logged in Users can use: the front page microphone"**. Off (the start) = everyone; on = only logged-in members (a visitor's tap
+     then opens Log In, and the server answers 401). It is separate from the Share-a-Thought form's own switch, which stays as it was.
+     Setting `frontPageMicNeedsLogin` (false by default) in `uhub-api/server/site-settings.ts` + `includes/uhub/src/lib/site-settings.ts`;
+     like every site setting only user id 1 can change it. Visitors are kept as anonymous visitors (`AnonymousPosters`, at most 30 a day per
+     connection, bannable from Reports), the same as other logged-out posts.
+  2. These posts are named **"AnonymousRecording N"**, N counting up (1, 2, 3, ...). The last N is kept in the `SiteSettings` table under
+     the key `frontPageRecordingCounter` (not a setting: never sent to browsers, refused by the Admin Hub's save), so a deleted recording
+     never frees its number. With no counter yet it starts after the front-page recordings already saved. Counted inside the upload's own
+     transaction. The card and the tile also show **"Recorded <date and time> · 👍 N · 👎 N"** (the listener's own time zone;
+     `FrontPageStamp` in `features/unionradio/radio-ui.tsx`). The button's queue message names the recording.
+  3. Phones only: unchanged.
+- **Files:** `uhub-api/server/site-settings.ts`, `unionradio.ts` (switch, `nextFrontPageNumber`, episodes now carry `created_at` (UTC with Z)
+  and `posted_from`), `unionradio-rules.ts` (`FRONT_PAGE_NAME`, `FRONT_PAGE_COUNTER_KEY`); browser `lib/site-settings.ts`, `lib/radio-engine.ts`
+  (type), `FrontPageThoughtButton.tsx`, `radio-ui.tsx`, `SiteSettingsPanel.tsx`; test `front-page-thought.test.mjs` (now 4 tests: a visitor
+  posts, numbers 1-2-3, the switch blocks visitors and only user id 1 can flip it, the counter never reaches browsers); rebuilt `dist/`.
+- **Tests:** full API suite 178/178, run twice; secret scan clean.
+- **Commit:** "v3.6.03 miniMiniPatch" (Salem's name). The switch stays user id 1 only (Salem: "nope; not yet").
+- **Undo:** `git revert` this commit. The `frontPageRecordingCounter` row can stay (nothing else reads it); recordings keep their names.
 

@@ -19,6 +19,7 @@ export type SiteSettings = {
   storeTitles: Record<string, string>; // 13.058 (Salem H): far-right "Store NN" titles
   shareAThoughtNeedsLogin: boolean; // 13.059 (Salem B.2.9)
   goLiveNeedsLogin: boolean; // 13.059
+  frontPageMicNeedsLogin: boolean; // 22.030 (Salem): the phone's front-page record button; off (default) = everyone
   worldFeedVisitorsCanRead: boolean; // 13.060 (Salem A): Quest 115 switch
 };
 
@@ -37,6 +38,7 @@ export const SITE_SETTING_DEFAULTS: SiteSettings = {
   storeTitles: {},
   shareAThoughtNeedsLogin: true,
   goLiveNeedsLogin: true,
+  frontPageMicNeedsLogin: false,
   worldFeedVisitorsCanRead: true,
 };
 
