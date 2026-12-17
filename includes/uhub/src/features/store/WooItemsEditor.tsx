@@ -1,6 +1,7 @@
 // README 22.021–22.023 (v3.6.01 miniPatch, Salem 2026-12-16): Admin Hub → Store, for the logged-in user id 1.
 //   SendRestBox: "Send the rest to WooCommerce" (new 2026_ SKUs, exact-name joins, then missing pictures), with a preview and progress.
 //   PictureSyncBox (22.031): "Fix WooCommerce pictures" for every linked product (missing or broken pictures), with Check only first.
+//     22.035: also unlinked WooCommerce products (careful name match), twins made by Send the rest (original kept), links, small copies.
 //   WooItemsEditor: every WooCommerce product, searchable; edit name, pictures, SKU, URL slug, descriptions, prices and shipping.
 //   What is saved here is saved in WooCommerce itself (the real products list), then copied onto the linked uHub product.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -112,7 +113,13 @@ export function SendRestBox({ onDone }: { onDone: () => void }) {
 const SYNC_RESULT: Record<string, string> = {
   set: 'picture added', repaired: 'broken picture replaced', 'has-picture': 'picture is fine', 'removed-by-admin': 'removed on purpose (left alone)',
   'broken-cleared': 'broken picture taken off', missing: 'no picture', broken: 'broken picture', error: 'error',
+  // 22.035
+  'sizes-missing': 'the shop\'s small copies of the picture are gone', 'sizes-remade': 'small copies made again', 'sizes-failed': 'small copies could not be made',
+  'can-merge': 'twin: keeps the original, the 2026_ copy goes to the Trash', merged: 'twin fixed: original kept and linked, 2026_ copy in the Trash',
+  'twin-kept': 'twin left alone', 'possible-twin': 'maybe a twin (left alone)', 'can-join': 'will be linked to its uHub product', joined: 'linked to its uHub product',
+  'join-failed': 'could not be linked',
 };
+const KIND_LABEL: Record<string, string> = { unlinked: 'not linked', twin: 'twin', join: 'link' };
 export function PictureSyncBox({ onDone }: { onDone: () => void }) {
   const [info, setInfo] = useState<any>(null);
   const [note, setNote] = useState('');
@@ -152,10 +159,18 @@ export function PictureSyncBox({ onDone }: { onDone: () => void }) {
         picture (its file is gone), gets the uHub product&apos;s picture. A working WooCommerce picture is never replaced, and a picture you
         removed in the editor stays removed. Check only shows what would happen and changes nothing.
       </p>
+      <p className="mb-1 text-gray-400">
+        It also looks at WooCommerce products that are not linked to the uHub and finds their uHub product by name (Samira&apos;s Wares, dashes,
+        &quot;Poster&quot; in front and words in another order count as the same). Only a clear match gets a picture; unclear ones are listed.
+        Twins: when Send the rest made a 2026_ copy of a product WooCommerce already had, the original is kept and linked, and the copy goes to
+        WooCommerce&apos;s Trash (you can restore it there). A copy with orders or reviews is never touched.
+      </p>
       {preview && (
         <p className="mb-1">
           Linked now: {preview.linked} ({preview.withUhubPicture} have a uHub picture). WooCommerce shows no picture on {preview.wooShowsNoPicture}.
-          Broken pictures are only found by a check.
+          Broken pictures are only found by a check.{' '}
+          {preview.unlinked !== undefined && <>Not linked: {preview.unlinked} ({preview.unlinkedNoPicture} show no picture, {preview.unlinkedClear} have a clear
+            uHub match). Twins to fix: {preview.twins}. To link: {preview.joins}.</>}
         </p>
       )}
       {job?.running && <p role="status" className="mb-1 text-amber-300">{job.step}… {job.done} of {job.total}</p>}
@@ -167,6 +182,11 @@ export function PictureSyncBox({ onDone }: { onDone: () => void }) {
               fine {c.ok || 0}, removed on purpose {c['removed-by-admin'] || 0}, could not copy {c.cannot || 0}, errors {c.error || 0}.</>
             : <>Fine {c.ok || 0}, no picture {c.missing || 0}, broken {c.broken || 0}, removed on purpose {c['removed-by-admin'] || 0}.
               A fix would copy {c.canFix || 0}; {c.cannot || 0} can&apos;t be copied; errors {c.error || 0}.</>}
+          {c.unlinked ? ` Not linked: ${c.unlinked} (clear match ${c['unlinked:clear'] || 0}, unclear ${c['unlinked:unclear'] || 0}, no match ${c['unlinked:none'] || 0}, match has no uHub picture ${c['unlinked:noUhubPicture'] || 0}); left without a picture because the match is not clear: ${c.notCopied || 0}.` : ''}
+          {job.mode === 'fix'
+            ? ` Twins fixed ${c['twin:merged'] || 0}, twins left alone ${c['twin:kept'] || 0}, maybe twins ${c['twin:possible'] || 0}, linked ${c['join:done'] || 0}${c['join:failed'] ? `, could not link ${c['join:failed']}` : ''}.`
+            : ` Twins a fix would merge ${c['twin:can'] || 0}, twins left alone ${c['twin:kept'] || 0}, maybe twins ${c['twin:possible'] || 0}, to link ${c['join:can'] || 0}.`}
+          {c['sizes-missing'] ? ` Pictures whose small copies are gone: ${c['sizes-missing']}.` : ''}
           {job.galleryCleared ? ` Broken gallery pictures taken out: ${job.galleryCleared}.` : ''}
           {c.brokenGallery ? ` Products with broken gallery pictures: ${c.brokenGallery}.` : ''}
           {job.placeholder ? ` WooCommerce's stand-in picture: ${job.placeholder}.` : ''}
@@ -176,7 +196,10 @@ export function PictureSyncBox({ onDone }: { onDone: () => void }) {
         <details className="mb-1"><summary className="cursor-pointer text-gray-300">Each product ({shown.length}{showAll ? '' : ' that need a look'})</summary>
           <label className="my-1 flex items-center gap-1"><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} /> Show the fine ones too</label>
           <ul className="list-disc pl-4">{shown.map((i: any) => (
-            <li key={`${i.productId}-${i.wcId}`}>#{i.productId} {i.name} (WooCommerce {i.wcId}): {SYNC_RESULT[i.result] || i.result}{i.why ? ` – ${i.why}` : ''}</li>
+            <li key={`${i.kind || 'linked'}-${i.productId}-${i.wcId}`}>
+              {i.kind && i.kind !== 'linked' ? `[${KIND_LABEL[i.kind] || i.kind}] ` : ''}{i.productId ? `#${i.productId} ` : ''}{i.name} (WooCommerce {i.wcId}{i.copyWcId ? `, copy ${i.copyWcId}` : ''}):{' '}
+              {SYNC_RESULT[i.result] || i.result}{i.why ? ` – ${i.why}` : ''}{i.match ? ` · ${i.match}` : ''}
+            </li>
           ))}</ul>
         </details>
       )}

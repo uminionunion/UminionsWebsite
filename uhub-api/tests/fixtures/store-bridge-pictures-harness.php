@@ -29,6 +29,13 @@ class FakeProduct {
   function get_gallery_image_ids() { return $this->gallery; } function set_gallery_image_ids($ids) { $this->gallery = $ids; }
   function save() { $this->saved++; return $this->id; }
 }
+class FakeShopProduct extends FakeProduct {
+  public $sku; public $status = 'publish'; public $type = 'simple'; public $refuse_sku = false;
+  function __construct($id, $sku, $type = 'simple') { parent::__construct($id); $this->sku = $sku; $this->type = $type; }
+  function get_sku() { return $this->sku; } function get_status() { return $this->status; } function set_status($s) { $this->status = $s; }
+  function get_type() { return $this->type; } function is_type($t) { return $t === $this->type; }
+  function set_sku($s) { if ($this->refuse_sku && $s !== '') { throw new WC_Data_Exception('Invalid or duplicated SKU.'); } $this->sku = $s; }
+}
 $GLOBALS['meta'] = []; $GLOBALS['thumbs'] = []; $GLOBALS['attachments'] = []; $GLOBALS['products'] = []; $GLOBALS['requests'] = [];
 $GLOBALS['uhub_files'] = []; $GLOBALS['options'] = []; $GLOBALS['next_attachment'] = 7000;
 function add_action() {} function register_rest_route() {}
@@ -72,7 +79,24 @@ function wp_get_attachment_image_url($id) { return 'https://www.uminion.com/wp-c
 function get_option($k, $d = false) { return $GLOBALS['options'][$k] ?? $d; }
 function update_option($k, $v) { $GLOBALS['options'][$k] = $v; }
 function wp_mkdir_p($d) { return is_dir($d) || mkdir($d, 0777, true); }
-function wp_generate_attachment_metadata($id, $f) { return []; } function wp_update_attachment_metadata($id, $m) { return true; }
+// 22.035: the small copies of a picture (sizes). attmeta[id] = what WordPress lists; generate makes the files again.
+$GLOBALS['attmeta'] = [];
+function wp_get_attachment_metadata($id) { return $GLOBALS['attmeta'][$id] ?? false; }
+function wp_generate_attachment_metadata($id, $f) {
+  if (!isset($GLOBALS['attmeta'][$id])) { return []; }
+  foreach ($GLOBALS['attmeta'][$id]['sizes'] as $size) { file_put_contents(dirname($f) . '/' . $size['file'], 'PNG'); }
+  return $GLOBALS['attmeta'][$id];
+}
+function wp_update_attachment_metadata($id, $m) { $GLOBALS['attmeta'][$id] = $m; return true; }
+// 22.035: twins ("duplicate-merge")
+$GLOBALS['trashed'] = []; $GLOBALS['comments'] = []; $GLOBALS['order_lines'] = [];
+function wp_trash_post($id) { $GLOBALS['trashed'][] = $id; $GLOBALS['products'][$id]->status = 'trash'; return true; }
+function wp_untrash_post($id) { $GLOBALS['trashed'] = array_values(array_diff($GLOBALS['trashed'], [$id])); $GLOBALS['products'][$id]->status = 'draft'; return true; }
+function get_comments($q) { return $GLOBALS['comments'][$q['post_id']] ?? 0; }
+class FakeWpdb { public $prefix = 'wp_';
+  function prepare($sql, ...$args) { return [$sql, $args]; }
+  function get_var($q) { return $GLOBALS['order_lines'][(int) $q[1][0]] ?? 0; } }
+$GLOBALS['wpdb'] = new FakeWpdb();
 class FakeWC { function plugin_path() { return ABSPATH . 'wp-content/plugins/woocommerce'; } }
 function WC() { return new FakeWC(); }
 function getenv_stub() {}
@@ -178,6 +202,66 @@ same(uminion_store_picture_placeholder(['mode' => 'check'])->get_data()['state']
 file_put_contents(ABSPATH . 'wp-content/plugins/woocommerce/assets/images/placeholder-attachment.png', 'PNG');
 same(uminion_store_picture_placeholder(['mode' => 'fix'])->get_data()['state'], 'repaired', 'fix: the stand-in file is put back');
 same(uminion_store_picture_placeholder([])->get_data()['state'], 'ok', 'and is fine afterwards');
+
+// --- 22.035: a working picture whose small shop copies are gone gets them made again
+$GLOBALS['products'][120] = new FakeProduct(120);
+$GLOBALS['attachments'][121] = ABSPATH . 'wp-content/uploads/2025/12/shirt.png'; file_put_contents($GLOBALS['attachments'][121], 'PNG');
+$GLOBALS['thumbs'][120] = 121;
+$GLOBALS['attmeta'][121] = ['sizes' => ['woocommerce_thumbnail' => ['file' => 'shirt-300x300.png'], 'thumbnail' => ['file' => 'shirt-150x150.png']]];
+same($check(120, '')['state'], 'sizes-missing', 'check: the small copies are gone');
+same($check(120, '')['can'], 'yes', 'check: they can be made again');
+check(!is_file(ABSPATH . 'wp-content/uploads/2025/12/shirt-300x300.png'), 'check made nothing');
+same($fix(120, '')['result'], 'sizes-remade', 'fix: the small copies are made again');
+same($GLOBALS['thumbs'][120], 121, 'fix: the picture itself is kept');
+same($check(120, '')['state'], 'ok', 'and it is fine afterwards');
+// leave_main: a missing or broken picture is left as it is (an unclear match)
+$GLOBALS['products'][122] = new FakeProduct(122); $GLOBALS['thumbs'][122] = 50;
+$lm = uminion_store_product_picture_sync(['wc_id' => 122, 'image_url' => '', 'mode' => 'fix', 'leave_main' => 1])->get_data();
+same([$lm['state'], $lm['result'], $GLOBALS['thumbs'][122]], ['broken', 'broken', 50], 'leave_main: the broken picture is not taken off');
+
+// --- 22.035: twins made by Send the rest (keep the original, the 2026_ copy goes to the Trash)
+$merge = function ($o, $c, $u, $mode) { return uminion_store_duplicate_merge(['original_id' => $o, 'copy_id' => $c, 'uhub_product_id' => $u, 'mode' => $mode])->get_data(); };
+$twin = function ($o, $osku, $c, $csku, $u) {
+  $GLOBALS['products'][$o] = new FakeShopProduct($o, $osku);
+  $GLOBALS['products'][$c] = new FakeShopProduct($c, $csku);
+  $GLOBALS['meta'][$c] = ['_uhub_managed' => '1', '_uhub_product_id' => (string) $u, '_uhub_seller_user_id' => '7'];
+};
+$twin(301, 'SAMIRA-SHOE-10', 302, '2026_BlackShoesSize105', 900);
+$ck = $merge(301, 302, 900, 'check');
+same([$ck['can'], $ck['sku'], $GLOBALS['products'][302]->status, $GLOBALS['trashed']], ['yes', 'SAMIRA-SHOE-10', 'publish', []], 'merge check: changes nothing');
+$mg = $merge(301, 302, 900, 'fix');
+same($mg['result'], 'merged', 'merge fix: merged');
+same([$GLOBALS['products'][302]->status, $GLOBALS['products'][302]->sku], ['trash', ''], 'the copy is in the Trash with its SKU freed');
+same($GLOBALS['meta'][302]['_uhub_deleted_sku'] ?? '', '2026_BlackShoesSize105', 'the copy remembers its SKU (to put back by hand)');
+same($GLOBALS['meta'][302]['_uhub_duplicate_of'] ?? '', '301', 'the copy remembers its original');
+same([$GLOBALS['products'][301]->sku, $GLOBALS['meta'][301]['_uhub_product_id'], $GLOBALS['meta'][301]['_uhub_seller_user_id']], ['SAMIRA-SHOE-10', '900', '7'], 'the original keeps its SKU and is linked');
+same($merge(301, 302, 900, 'fix')['can'], 'copy-gone', 'a second run does nothing');
+// an original with no SKU takes the copy's 2026_ SKU
+$twin(311, '', 312, '2026_PosterSisterUnion13', 901);
+$m2 = $merge(311, 312, 901, 'fix');
+same([$m2['result'], $GLOBALS['products'][311]->sku, $GLOBALS['products'][312]->status], ['merged', '2026_PosterSisterUnion13', 'trash'], 'the original takes the 2026_ SKU');
+// WooCommerce refuses the SKU: the copy is put back exactly as it was
+$twin(321, '', 322, '2026_TShirt', 902); $GLOBALS['products'][321]->refuse_sku = true;
+$m3 = $merge(321, 322, 902, 'fix');
+same([$m3['result'], $GLOBALS['products'][322]->status, $GLOBALS['products'][322]->sku], ['sku-failed', 'publish', '2026_TShirt'], 'rolled back');
+check(!in_array(322, $GLOBALS['trashed'], true) && !isset($GLOBALS['meta'][322]['_uhub_duplicate_of']), 'nothing left in the Trash or the notes');
+// never touched
+$twin(331, 'A1', 332, '2026_Copy', 903); $GLOBALS['order_lines'][332] = 2;
+same($merge(331, 332, 903, 'fix')['can'], 'copy-has-orders', 'a copy with orders stays');
+$twin(341, 'A2', 342, '2026_Copy2', 904); $GLOBALS['comments'][342] = 1;
+same($merge(341, 342, 904, 'fix')['can'], 'copy-has-reviews', 'a copy with reviews stays');
+$twin(351, 'A3', 352, '2026_Copy3', 905); unset($GLOBALS['meta'][352]['_uhub_managed']);
+same($merge(351, 352, 905, 'fix')['can'], 'copy-made-in-woocommerce', 'a copy made in WooCommerce stays');
+$twin(361, 'A4', 362, 'IART-OLD', 906);
+same($merge(361, 362, 906, 'fix')['can'], 'copy-not-2026', 'only 2026_ copies');
+$twin(371, 'A5', 372, '2026_Copy5', 907); $GLOBALS['meta'][371] = ['_uhub_managed' => '1'];
+same($merge(371, 372, 907, 'fix')['can'], 'original-made-by-uhub', 'the original must be a WooCommerce one');
+$twin(381, 'A6', 382, '2026_Copy6', 908); $GLOBALS['products'][382]->type = 'variable';
+same($merge(381, 382, 908, 'fix')['can'], 'copy-not-simple', 'a copy with variations stays');
+$twin(391, 'A7', 392, '2026_Copy7', 909);
+same($merge(391, 392, 999, 'fix')['can'], 'copy-other-uhub', 'the copy must belong to that uHub product');
+foreach ([332, 342, 352, 362, 372, 382, 392] as $kept) { same($GLOBALS['products'][$kept]->status, 'publish', "copy $kept untouched"); }
+same(count($GLOBALS['trashed']), 2, 'only the two real twins went to the Trash');
 
 echo "OK $count\n";
 exec('rm -rf ' . escapeshellarg($root));

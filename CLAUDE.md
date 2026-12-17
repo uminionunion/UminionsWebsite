@@ -65,7 +65,7 @@ we make, update the "Change log" and any section below that the change affects.*
   `inc/*.php` file that `functions.php` only `require_once`s; never touch the enqueue code or the template header.
 - **Store (V3.06, README 21.007–21.011; editor 22.021–22.023; pictures 22.031):** WooCommerce is the source of truth (products, prices, cart, Stripe). Admin Hub's
   WooCommerce items editor (user id 1) writes to WooCommerce first, then copies onto the linked uHub product. A SKU starting `2026_` = made by
-  "Send the rest", for Salem to recheck. SKUs may hold commas (22.031). WordPress never fetches from the uHub with `download_url` (it refuses
+  "Send the rest", for Salem to recheck. SKUs may hold commas (22.031). Twins made by Send the rest: the ORIGINAL WooCommerce product is kept, the 2026_ copy goes to the Trash, never deleted for good (22.035). WordPress never fetches from the uHub with `download_url` (it refuses
   `http://uhub-api:4001`): use `uminion_store_fetch_uhub_picture` (wp_remote_get). "Fix WooCommerce pictures" = `server/store/picture-sync.ts`. uhub-api `server/store/` mirrors it by
   SKU (one SKU = one product, any case), keeps seller escrow (97/3, payouts by user id 1 only) and logs every action FIRST in `StoreActionLog`
   (unique key, never pay twice, never retry a payment). Never trust a nudge/webhook body about money: re-read the order from WordPress.
@@ -151,6 +151,11 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 22.035 2026-12-17 — Same "Fix WooCommerce pictures" button now also does WooCommerce products NOT linked to the uHub (careful name match,
+  `server/store/picture-match.ts`; only a clear match gets a picture, unclear ones are listed), TWINS (2026_ copy made by Send the rest → the
+  ORIGINAL is kept and linked, the copy goes to WooCommerce's Trash, bridge route `duplicate-merge`; never with orders/reviews), lone matches are
+  linked, and pictures with missing small copies are remade. Test `store-pictures-22035.test.mjs`. Commit "v3.6.7 miniminiminiPatch".
 
 - 22.034 v3.6.6 2026-12-17 — Admin Hub → **adminHelp** (`features/admin-help/admin-help-pages.ts`: a page per button/Store tab/Traffic page;
   `admin-help-22034.test.mjs` fails if one is missing) and **uA (user id 10)** = high-high admin LIMITED to Traffic (pages 1–16) + Admin Hub →
