@@ -227,7 +227,7 @@ const MainUhubFeatureV001ForAddProductModal: React.FC<MainUhubFeatureV001ForAddP
       return;
     }
     if (!SKU_PATTERN.test(wooSku.trim())) { // 21.007
-      setError('A SKU is required: 2 to 64 letters, numbers, dots, dashes or underscores (or press Make one).');
+      setError('A SKU is required: 2 to 64 letters, numbers, dots, commas, dashes or underscores (or press Make one).');
       return;
     }
 

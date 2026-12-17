@@ -16,7 +16,10 @@ import { db } from '../db.js';
 import { wpStore, WordPressError } from './wp-bridge.js';
 import { logAction, setActionState } from './store-log.js';
 
-export const SKU_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$/;
+// 22.031 (Salem 2026-12-17): commas allowed (Sister Union SKUs look like iArt06,505.02.01A; WooCommerce takes them). Same pattern in
+// inc/uminion-store-bridge.php (UMINION_STORE_SKU_PATTERN) and includes/uhub/src/features/store/SkuField.tsx.
+export const SKU_PATTERN = /^[A-Za-z0-9][A-Za-z0-9.,_-]{1,63}$/;
+export const SKU_RULE = 'A SKU is 2 to 64 letters, numbers, dots, commas, dashes or underscores, starting with a letter or number.';
 export const PIXELTICKET_SKU = /^PIXELTICKETS?-(\d{1,6})$/i;
 export const normalizeSku = (value: unknown) => String(value ?? '').trim();
 
@@ -31,7 +34,7 @@ export async function skuTakenBy(sku: string, exceptProductId: number | null = n
 
 /** null = fine; otherwise the reason the SKU can't be used. */
 export async function skuProblem(sku: string, exceptProductId: number | null = null): Promise<string | null> {
-  if (!SKU_PATTERN.test(sku)) return 'A SKU is 2 to 64 letters, numbers, dots, dashes or underscores, starting with a letter or number.';
+  if (!SKU_PATTERN.test(sku)) return SKU_RULE;
   if (await skuTakenBy(sku, exceptProductId)) return `The SKU "${sku}" is already used by another product. Every product needs its own SKU.`;
   return null;
 }

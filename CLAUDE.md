@@ -63,9 +63,10 @@ we make, update the "Change log" and any section below that the change affects.*
   lines or the lines directly next to them, or `stash pop` conflicts. `tests/v306-infrastructure.test.mjs` checks them.
 - **Astra rule (Salem F, V3.06):** `functions.php` and `front-page.php` hook the child theme onto Astra. Put new WordPress code in its own
   `inc/*.php` file that `functions.php` only `require_once`s; never touch the enqueue code or the template header.
-- **Store (V3.06, README 21.007–21.011; editor 22.021–22.023):** WooCommerce is the source of truth (products, prices, cart, Stripe). Admin Hub's
+- **Store (V3.06, README 21.007–21.011; editor 22.021–22.023; pictures 22.031):** WooCommerce is the source of truth (products, prices, cart, Stripe). Admin Hub's
   WooCommerce items editor (user id 1) writes to WooCommerce first, then copies onto the linked uHub product. A SKU starting `2026_` = made by
-  "Send the rest", for Salem to recheck. uhub-api `server/store/` mirrors it by
+  "Send the rest", for Salem to recheck. SKUs may hold commas (22.031). WordPress never fetches from the uHub with `download_url` (it refuses
+  `http://uhub-api:4001`): use `uminion_store_fetch_uhub_picture` (wp_remote_get). "Fix WooCommerce pictures" = `server/store/picture-sync.ts`. uhub-api `server/store/` mirrors it by
   SKU (one SKU = one product, any case), keeps seller escrow (97/3, payouts by user id 1 only) and logs every action FIRST in `StoreActionLog`
   (unique key, never pay twice, never retry a payment). Never trust a nudge/webhook body about money: re-read the order from WordPress.
 - **Seller money (V3.06, README 21.026, Salem C/H/I):** seller ticks "I shipped it" with a required photo in Home → My Store → Sales Section;
@@ -129,7 +130,7 @@ we make, update the "Change log" and any section below that the change affects.*
 - **VPS map: README sections 14 + 15 (Salem's, authoritative).** Stack `uminionclassicv001` serves uminion.com incl.
   WordPress+WooCommerce (`uminiondb` in shared `container_uminionmysql`). Never prune volumes / `down -v`; never touch
   `/root/private-includes`. Later contributors start at README section 18 (16 = preview vs production, 17 = UmiMatch,
-  19 = production logs review, 13.047; 20 = where things live; 21 = V3.06 store, security and apps, entries 21.001+; later patches continue 21.0NN).
+  19 = production logs review, 13.047; 20 = where things live; 21 = V3.06 store, security and apps, entries 21.001+; ~~later patches continue 21.0NN~~ (22.031: every later update is in section 22, 22.001+)).
 - **Prod WordPress `/var/www/html`** ~~is an ANONYMOUS volume~~ (V3.06 21.015: named volume `uminion_wordpress_site`, after the one-time copy in README 21.023 step 2) (holds WooCommerce + Astra parent + uploads). `up -d` keeps it;
   `compose down` then `up` loses it → README 13.000 warning #3, Quest 41. deploy-vps.sh only uses `up -d` (safe).
 - **Preview currently holds a PRODUCTION DATA COPY** (README 13.010) for lag work. Never copy it into the repo; restore the
@@ -151,6 +152,12 @@ we make, update the "Change log" and any section below that the change affects.*
 
 - 22.030 2026-12-17 — Front-page mic: everyone by default + Admin Hub switch `frontPageMicNeedsLogin` (Site settings → Posting, user id 1);
   its posts are "AnonymousRecording N" (counter in SiteSettings key `frontPageRecordingCounter`), card/tile show time + votes (`FrontPageStamp`).
+
+- 22.031 2026-12-17 — Admin Hub → Store → "Fix WooCommerce pictures" (Check only / Fix; `server/store/picture-sync.ts`, bridge routes `picture-sync`
+  + `picture-placeholder`): missing or broken (file gone) WooCommerce pictures get the uHub picture for every linked product; working ones never
+  replaced, removed ones left alone. Bridge: picture names with spaces/commas/#, downloads via `wp_remote_get` (not `download_url`), WebP copy
+  fallback, SKUs with commas everywhere. README section 21 now points to section 22 for every later update. Test `store-pictures-22031.test.mjs`
+  (+ PHP harness `tests/fixtures/store-bridge-pictures-harness.php`). 181/181 ×2. Commit "v3.06.04 lilPatch".
 
 - 22.029 2026-12-17 — Phones: big platinum Share-A-Thought record button in the account row (Salem's white circle; `FrontPageThoughtButton.tsx`):
   tap = mic + record, tap again = stop (10:00 max), then "Repeat?" or "Put it LIVE ON AIR!!" → talk queue, always anonymous + 18+ + untitled

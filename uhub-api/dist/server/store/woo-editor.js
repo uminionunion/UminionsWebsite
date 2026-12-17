@@ -15,7 +15,8 @@ import { sql } from 'kysely';
 import { db } from '../db.js';
 import { wpStore, WordPressError } from './wp-bridge.js';
 import { logAction, setActionState } from './store-log.js';
-import { SKU_PATTERN, normalizeSku, skuTakenBy, syncCatalog, linkBySku, pushProduct, saveWooItem } from './catalog.js';
+import { SKU_PATTERN, SKU_RULE, normalizeSku, skuTakenBy, syncCatalog, linkBySku, pushProduct, saveWooItem } from './catalog.js';
+import { pictureSyncRunning, pictureReason } from './picture-sync.js';
 export const NEW_SKU_PREFIX = '2026_';
 /** "SisterUnion#06 Tee - Black" → "SisterUnion06TeeBlack" (letters and numbers only, each word starts with a capital). */
 export function camelName(name) {
@@ -103,6 +104,7 @@ const emptyJob = () => ({
     pictures: 0, picturesSkipped: 0, failed: 0, problems: [],
 });
 let job = emptyJob();
+export const sendRestRunning = () => job.running;
 const problem = (productId, name, text) => {
     job.failed += 1;
     if (job.problems.length < 60)
@@ -130,7 +132,7 @@ async function fillMissingPictures(onEach) {
     let skipped = 0;
     for (const row of await picturesToFill()) {
         try {
-            const answer = await wpStore('product-picture', { wc_id: row.wcId, image_url: row.picture }, 60000);
+            const answer = await wpStore('product-picture', { wc_id: row.wcId, image_url: row.picture }, 90000);
             if (answer.item)
                 await saveWooItem(answer.item);
             if (answer.result === 'set')
@@ -138,7 +140,7 @@ async function fillMissingPictures(onEach) {
             else {
                 skipped += 1;
                 if (answer.result !== 'has-picture' && answer.result !== 'removed-by-admin' && job.problems.length < 60)
-                    job.problems.push({ productId: row.productId, name: row.name, problem: `Picture not copied: ${pictureWhy(answer.result)}` });
+                    job.problems.push({ productId: row.productId, name: row.name, problem: `Picture not copied: ${pictureWhy(answer.result, answer.detail)}` });
             }
         }
         catch (error) {
@@ -149,17 +151,12 @@ async function fillMissingPictures(onEach) {
     }
     return [added, skipped];
 }
-const pictureWhy = (result) => ({
-    'outside': 'the picture lives on another website, so WordPress does not copy it',
-    'not-found': 'the picture file was not found',
-    'not-a-picture': 'the file is not a JPG, PNG, GIF or WebP picture',
-    'download-failed': 'WordPress could not fetch the picture from the uHub',
-    'save-failed': 'WordPress could not save the picture',
-}[result] || result);
+// 22.031: the same plain words as "Fix WooCommerce pictures" (picture-sync.ts), with WordPress's own detail when it gives one.
+const pictureWhy = (result, detail = '') => pictureReason(result, detail);
 /** Starts "Send the rest to WooCommerce" in the background. Returns false when a run is already going. */
 export function startSendRest(byUserId) {
-    if (job.running)
-        return false;
+    if (job.running || pictureSyncRunning())
+        return false; // 22.031: never at the same time as "Fix WooCommerce pictures"
     job = { ...emptyJob(), running: true, startedAt: new Date().toISOString(), step: 'Reading WooCommerce' };
     const key = `send-rest:${job.startedAt}`;
     void (async () => {
@@ -302,7 +299,7 @@ export async function editProblem(wcId, edit, linkedId) {
     if (edit.sku !== undefined) {
         const sku = normalizeSku(edit.sku);
         if (!SKU_PATTERN.test(sku))
-            return 'A SKU is 2 to 64 letters, numbers, dots, dashes or underscores, starting with a letter or number.';
+            return SKU_RULE;
         if (await skuTakenBy(sku, linkedId))
             return `The SKU "${sku}" is already used by another uHub product.`;
         const twin = await db.selectFrom('WooProducts').select('wc_id').where('sku_lower', '=', sku.toLowerCase())

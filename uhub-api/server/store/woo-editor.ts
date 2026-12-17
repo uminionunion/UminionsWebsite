@@ -15,7 +15,8 @@ import { sql } from 'kysely';
 import { db } from '../db.js';
 import { wpStore, WordPressError } from './wp-bridge.js';
 import { logAction, setActionState } from './store-log.js';
-import { SKU_PATTERN, normalizeSku, skuTakenBy, syncCatalog, linkBySku, pushProduct, saveWooItem, type WooItem } from './catalog.js';
+import { SKU_PATTERN, SKU_RULE, normalizeSku, skuTakenBy, syncCatalog, linkBySku, pushProduct, saveWooItem, type WooItem } from './catalog.js';
+import { pictureSyncRunning, pictureReason } from './picture-sync.js';
 
 export const NEW_SKU_PREFIX = '2026_';
 
@@ -106,6 +107,7 @@ const emptyJob = (): SendRestJob => ({
   pictures: 0, picturesSkipped: 0, failed: 0, problems: [],
 });
 let job: SendRestJob = emptyJob();
+export const sendRestRunning = () => job.running;
 const problem = (productId: number | null, name: string, text: string) => {
   job.failed += 1;
   if (job.problems.length < 60) job.problems.push({ productId, name: String(name || '').slice(0, 120), problem: String(text).slice(0, 300) });
@@ -133,10 +135,10 @@ async function fillMissingPictures(onEach?: () => void): Promise<[number, number
   let added = 0; let skipped = 0;
   for (const row of await picturesToFill()) {
     try {
-      const answer = await wpStore<{ ok: boolean; result: string; item?: WooItem }>('product-picture', { wc_id: row.wcId, image_url: row.picture }, 60_000);
+      const answer = await wpStore<{ ok: boolean; result: string; detail?: string; item?: WooItem }>('product-picture', { wc_id: row.wcId, image_url: row.picture }, 90_000);
       if (answer.item) await saveWooItem(answer.item);
       if (answer.result === 'set') added += 1;
-      else { skipped += 1; if (answer.result !== 'has-picture' && answer.result !== 'removed-by-admin' && job.problems.length < 60) job.problems.push({ productId: row.productId, name: row.name, problem: `Picture not copied: ${pictureWhy(answer.result)}` }); }
+      else { skipped += 1; if (answer.result !== 'has-picture' && answer.result !== 'removed-by-admin' && job.problems.length < 60) job.problems.push({ productId: row.productId, name: row.name, problem: `Picture not copied: ${pictureWhy(answer.result, answer.detail)}` }); }
     } catch (error) {
       skipped += 1;
       problem(row.productId, row.name, `Picture not copied: ${(error as Error).message}`);
@@ -146,17 +148,12 @@ async function fillMissingPictures(onEach?: () => void): Promise<[number, number
   return [added, skipped];
 }
 
-const pictureWhy = (result: string) => ({
-  'outside': 'the picture lives on another website, so WordPress does not copy it',
-  'not-found': 'the picture file was not found',
-  'not-a-picture': 'the file is not a JPG, PNG, GIF or WebP picture',
-  'download-failed': 'WordPress could not fetch the picture from the uHub',
-  'save-failed': 'WordPress could not save the picture',
-}[result] || result);
+// 22.031: the same plain words as "Fix WooCommerce pictures" (picture-sync.ts), with WordPress's own detail when it gives one.
+const pictureWhy = (result: string, detail = '') => pictureReason(result, detail);
 
 /** Starts "Send the rest to WooCommerce" in the background. Returns false when a run is already going. */
 export function startSendRest(byUserId: number): boolean {
-  if (job.running) return false;
+  if (job.running || pictureSyncRunning()) return false; // 22.031: never at the same time as "Fix WooCommerce pictures"
   job = { ...emptyJob(), running: true, startedAt: new Date().toISOString(), step: 'Reading WooCommerce' };
   const key = `send-rest:${job.startedAt}`;
   void (async () => {
@@ -288,7 +285,7 @@ export async function editProblem(wcId: number, edit: WooEdit, linkedId: number 
   }
   if (edit.sku !== undefined) {
     const sku = normalizeSku(edit.sku);
-    if (!SKU_PATTERN.test(sku)) return 'A SKU is 2 to 64 letters, numbers, dots, dashes or underscores, starting with a letter or number.';
+    if (!SKU_PATTERN.test(sku)) return SKU_RULE;
     if (await skuTakenBy(sku, linkedId)) return `The SKU "${sku}" is already used by another uHub product.`;
     const twin = await db.selectFrom('WooProducts').select('wc_id').where('sku_lower', '=', sku.toLowerCase())
       .where('wc_id', '!=', wcId).where('missing_since', 'is', null).executeTakeFirst();

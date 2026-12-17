@@ -18,6 +18,7 @@ import { sendSystemNotice } from '../umimail.js';
 import { fromInsideDockerOnly, verifyCode } from './wp-bridge.js';
 import { syncCatalog, skuReport, wooInfoFor, linkBySku } from './catalog.js';
 import { sendRestPreview, startSendRest, copyMissingPicturesNow, wooItems, wooItemDetail, editWooItem } from './woo-editor.js';
+import { pictureSyncPreview, startPictureSync } from './picture-sync.js';
 import { syncOrder, reconcileOrders, creditPixelTickets, shipByOf, UNION_HOUSE } from './orders.js';
 import { logAction, setActionState, reached, onceAction, PURCHASE_RETAIN } from './store-log.js';
 import { wpStore } from './wp-bridge.js';
@@ -302,6 +303,19 @@ storeRouter.post('/api/store/admin/fill-pictures', requireAuth, userOne, async (
     catch (error) {
         res.status(502).json({ error: `WordPress/WooCommerce did not answer: ${error.message}` });
     }
+});
+// 22.031 (Salem 2026-12-17): "Fix WooCommerce pictures" for every linked product (mode check = changes nothing, mode fix = repairs).
+storeRouter.get('/api/store/admin/picture-sync', requireAuth, userOne, async (_req, res) => {
+    res.set('Cache-Control', 'no-store').json(await pictureSyncPreview());
+});
+storeRouter.post('/api/store/admin/picture-sync', requireAuth, userOne, async (req, res) => {
+    const mode = req.body?.mode === 'fix' ? 'fix' : 'check';
+    const refused = startPictureSync(me(req), mode);
+    if (refused) {
+        res.status(409).json({ error: refused });
+        return;
+    }
+    res.json({ ok: true, started: true, mode });
 });
 storeRouter.get('/api/store/admin/woo-items', requireAuth, userOne, async (req, res) => {
     const page = Math.min(500, Math.max(1, Number(req.query.page) || 1));
