@@ -104,7 +104,7 @@ we make, update the "Change log" and any section below that the change affects.*
   `runCustomButton`, look = `CustomButtonGrid.tsx`); all clicks go through the hub's `activateCustomButton()` (README section 3). Center view = `centerView` + `broadcastView`.
 - Roles: `is_high_high_high_admin` (top: main store, Admin Hub, UnionNews#14 images) > `is_high_high_admin`
   (regional stores 1–30) > `is_high_admin`. 22.034: `is_limited_admin` = no high-high powers; `is_traffic_viewer` / `is_radio_moderator`
-  open Traffic / UnionRadio#15 moderation (user id 10 "uA"); all worked out in `uhub-api/server/admin-roles.ts`. **New admin button →
+  open Traffic (watch only, 22.036) / UnionRadio#15 moderation + read-only Reports (user id 10 "uA"); all worked out in `uhub-api/server/admin-roles.ts`. **New admin button →
   add its adminHelp page** (`features/admin-help/admin-help-pages.ts`).
 - Deploy: push/merge to `main` → `.github/workflows/deploy.yml` → `scripts/deploy-vps.sh` on the Hostinger VPS
   (Docker Compose rebuild, health checks, served-bundle byte check). Salem pushes; Claude does not.
@@ -151,6 +151,11 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 22.036 2026-12-17 — uA follow-ups (Salem): UnionRadio#15 ban also covers anonymous posts by logged-in members (name stays hidden; lifted
+  by log line, `/api/radio-mod/bans/by-log/:logId/lift`); uA reads Reports on Traffic page 15 (read-only, anonymous posters masked,
+  `maskAnonymousReport` in friends.ts); uA only WATCHES Traffic (every non-GET monitor route needs a top admin, `monitor.ts` `topAdminOnly`);
+  Chatroom 3 room picker readable; 14px text in Admin Hub + Traffic only (`.uhub-admin-text14` in index.css). Test `admin-text-22036.test.mjs`. Commit "v3.6.8 Miiiiniiiiipatch".
 
 - 22.035 2026-12-17 — Same "Fix WooCommerce pictures" button now also does WooCommerce products NOT linked to the uHub (careful name match,
   `server/store/picture-match.ts`; only a clear match gets a picture, unclear ones are listed), TWINS (2026_ copy made by Send the rest → the

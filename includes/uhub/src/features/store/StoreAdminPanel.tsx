@@ -255,14 +255,15 @@ function Switches({ isOne, pixel, act }: { isOne: boolean; pixel: any; act: (lab
         <p className="mb-1 text-gray-400">Each page's private Chatroom 3 can have its own password. Rooms without one use the shared password.
           {rooms ? <> Rooms with their own: {rooms.length ? rooms.map(n => `#${String(n).padStart(2, '0')}`).join(', ') : 'none yet'}.</> : null}</p>
         <label className="sr-only" htmlFor="chatroom3-room">Room</label>
-        <select id="chatroom3-room" className="mr-1 rounded bg-gray-900 p-1" value={room} onChange={e => setRoom(e.target.value)}>
-          <option value="all">All rooms (shared password)</option>
+        <select id="chatroom3-room" className="mr-1 rounded border border-gray-500 bg-gray-900 p-1 text-white placeholder:text-gray-300 uhub-admin-field" value={room} onChange={e => setRoom(e.target.value)}>
+          {/* 22.036 (Salem B): white text on the dark box, the list too (it was dark on dark) */}
+          <option value="all" className="bg-gray-900 text-white">All rooms (shared password)</option>
           {ALL_STORES.filter(store => store.number >= 1 && store.number <= 30).map(store => (
-            <option key={store.number} value={String(store.number)}>{store.displayName}{rooms?.includes(store.number) ? ' (own password)' : ''}</option>
+            <option key={store.number} value={String(store.number)} className="bg-gray-900 text-white">{store.displayName}{rooms?.includes(store.number) ? ' (own password)' : ''}</option>
           ))}
         </select>
         <label className="sr-only" htmlFor="chatroom3-password">New password</label>
-        <input id="chatroom3-password" type="password" className="mr-1 rounded bg-gray-900 p-1" value={password} onChange={e => setPassword(e.target.value)} placeholder="8 to 200 characters" autoComplete="new-password" />
+        <input id="chatroom3-password" type="password" className="mr-1 rounded border border-gray-500 bg-gray-900 p-1 text-white placeholder:text-gray-300 uhub-admin-field" value={password} onChange={e => setPassword(e.target.value)} placeholder="8 to 200 characters" autoComplete="new-password" />
         <Button size="sm" disabled={password.length < 8} onClick={() => act(room === 'all' ? 'Shared Chatroom 3 password' : `Chatroom 3 password for #${room.padStart(2, '0')}`, async () => {
           const answer = await api('/api/admin/chatroom3-password', { method: 'PUT', body: JSON.stringify({ password, page: room }) }); setPassword('');
           setRooms(answer.roomsWithOwnPassword || []);
@@ -278,7 +279,7 @@ function Switches({ isOne, pixel, act }: { isOne: boolean; pixel: any; act: (lab
         <h4 className="font-semibold">Give PixelTickets for an order bought while logged out</h4>
         <div className="flex flex-wrap gap-1">
           {(['wc_order_id', 'wc_item_id', 'user_id'] as const).map(k => (
-            <input key={k} className="w-28 rounded bg-gray-900 p-1" placeholder={k === 'wc_order_id' ? 'Order #' : k === 'wc_item_id' ? 'Order line #' : 'uHub user id'}
+            <input key={k} className="w-28 rounded border border-gray-500 bg-gray-900 p-1 text-white placeholder:text-gray-300 uhub-admin-field" placeholder={k === 'wc_order_id' ? 'Order #' : k === 'wc_item_id' ? 'Order line #' : 'uHub user id'}
               value={order[k]} onChange={e => setOrder(o => ({ ...o, [k]: e.target.value.replace(/\D/g, '') }))} />
           ))}
           <Button size="sm" disabled={!order.wc_order_id || !order.wc_item_id || !order.user_id} onClick={() => act('PixelTickets', () => api('/api/store/admin/credit-pixeltickets', {

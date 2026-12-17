@@ -4401,7 +4401,8 @@ picture fix (22.031), and optional Quest 152 (22.032).*
 [22.032 Quest 152 volume-button votes](#22032-optional-quest-152-volume-buttons-vote-in-the-apps) ·
 [22.033 v3.6.5 lilFix: ON AIR above mute, site starts unmuted](#22033-v365-lilfix-on-air-above-the-mute-button-on-phones-and-the-site-starts-unmuted) ·
 [22.034 v3.6.6 adminHelp + uA radio mod](#22034-v366-adminhelp-and-ua-the-unionradio15-moderator) ·
-[22.035 Same picture button: unlinked products + twins](#22035-fix-woocommerce-pictures-also-fixes-products-not-linked-to-the-uhub-and-the-twins-send-the-rest-made)
+[22.035 Same picture button: unlinked products + twins](#22035-fix-woocommerce-pictures-also-fixes-products-not-linked-to-the-uhub-and-the-twins-send-the-rest-made) ·
+[22.036 uA answers, Chatroom 3 picker, 14px admin text](#22036-ua-answers-chatroom-3-room-picker-and-14px-text-in-the-admin-hub-and-traffic)
 
 ### 22.001 How to read section 22, and the map
 
@@ -4933,3 +4934,35 @@ twins: "I dont want twice; i want original but with picture fixed and duplicates
   the picture by hand) and press Fix again.
 - **Undo:** `git revert` this commit. A twin moved to the Trash: WooCommerce → Products → Trash → Restore, then give it back its SKU from
   `_uhub_deleted_sku` and run "Sync now" (the uHub product follows the SKU). Pictures already added stay in the media library.
+
+### 22.036 uA answers, Chatroom 3 room picker, and 14px text in the Admin Hub and Traffic
+
+2026-12-17. Salem's answers to the four questions after 22.034, plus B and C. Branch `V3.06-TeenyTinyUpgrade`, on top of 22.035.
+
+- **1. A ban also covers anonymous posts by logged-in members** (`uhub-api/server/radio-moderation.ts`). An anonymous entry made by a
+  logged-in member now shows "Ban whoever posted it" in Admin Hub → UnionRadio#15 moderation. The ban reaches that member, but the
+  moderator still never learns who it was: the answer, the Bans tab ("A member who posted anonymously") and the Log say no name, and that
+  ban is lifted by its log line (`POST /api/radio-mod/bans/by-log/:logId/lift`). A named entry of the same member does not show "banned"
+  for a ban made only from anonymous entries (`openlyBannedIds`), so the two cannot be matched up. Logged-out visitors (no account) still
+  cannot be banned here, only deleted. Admins and other moderators behind an anonymous entry: "This entry cannot lead to a ban."
+- **2. uA reads the Reports list** on Traffic → page 15 (`GET /api/friends/admin/reports` now lets UnionRadio moderators read; `friends.ts`
+  `maskAnonymousReport`). Every report, all groups; anything posted anonymously shows "Anonymous" (no account number, no visitor number,
+  no host). The buttons on a report stay the top admins' (server refuses uA's `POST /admin/reports/:id/action`; the panel shows none).
+- **3. uA only watches Traffic.** Check now, Mark as looked at, Clean up now, I made a backup today, Check health and Check everything now
+  are hidden for uA (`HealthPages.tsx` `useTopAdmin`) and refused by the server (`monitor.ts` `topAdminOnly`: anything but GET needs a top
+  admin, except UnionRadio's delete-by-ID, which radio moderators keep and which is logged in `RadioModerationLog`).
+- **4. uA keeps lifting bans** (no change).
+- **B. Chatroom 3 room picker** (Admin Hub → Store → Switches): the room list, its options and the password box were dark text on a dark
+  box. Now white on dark grey with a grey border and a light placeholder (`StoreAdminPanel.tsx`), and every typing box and picker in the
+  Admin Hub and Traffic reads white on dark unless it sets its own colours (`index.css`).
+- **C. 14px text in the Admin Hub and Traffic only** (`index.css` `.uhub-admin-text14`): every small text class (`text-xs`, `text-sm`,
+  `text-[8px]`–`text-[13px]`) and every typing box, table cell and label inside the Admin Hub (and every window it opens: adminHelp,
+  UnionRadio#15 moderation, Store, Reports, Site settings, Alerts, carousel editors) and the Traffic window is 14px. Bigger headings stay
+  bigger; nothing outside those windows changes. The Admin Hub wrapper uses Tailwind's `contents`, so the layout is the same; rows wrap on phones.
+- **adminHelp** updated: Who can do what, Reports, UnionRadio#15 moderation (anonymous bans), Store → Switches (Chatroom 3 steps), Traffic
+  pages 3, 6 and 15, and the UnionRadio fix steps.
+- **Tests:** `admin-roles-22034.test.mjs` (anonymous member ban + hidden lift, reports read-only and masked, Traffic buttons refused for uA),
+  new `admin-text-22036.test.mjs`. Full API suite 195/195, run twice; secret scan clean.
+- **Commit:** "v3.6.8 Miiiiniiiiipatch" (Salem's name).
+- **Undo:** `git revert` this commit, then `npm run build` in `includes/uhub` and `npx tsc --project tsconfig.server.json` in `uhub-api`.
+  No database change (the log's `was_anonymous` column already existed). A hidden ban can also be lifted by hand: `users.is_banned_from_unionradio` → 0.

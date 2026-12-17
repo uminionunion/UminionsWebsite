@@ -41,8 +41,10 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
     what: 'The site has a few kinds of admin. User id 1 (the unionHouse) can do everything. Top admins (is_high_high_high_admin) see the whole Admin Hub and Traffic. User id 10 ("uA") is a high-high admin limited to two things: the Traffic button and UnionRadio#15 moderation.',
     collects: ['Nothing: this page only explains.'],
     notes: [
-      'uA cannot add products to regional stores 1–30, open Site settings, Reports, Store, or Draft uminionMail, even though uA is marked high-high admin. The server refuses those for a limited admin.',
-      'uA never sees who posted an anonymous entry, anywhere (Traffic pages 15 and 16 hide those names too).',
+      'uA cannot add products to regional stores 1–30, open Site settings, Store, or Draft uminionMail, even though uA is marked high-high admin. The server refuses those for a limited admin.',
+      'uA reads every report (Traffic → page 15, the Reports box) but cannot press the buttons on a report; uA acts through UnionRadio#15 moderation.',
+      'uA watches Traffic but cannot press the buttons that run or change something there (Check now, Mark as looked at, Clean up now, I made a backup today, Check health, Check everything now). The server refuses them too.',
+      'uA never sees who posted an anonymous entry, anywhere (moderation, Reports, Traffic pages 15 and 16).',
       'Switches in the users table (edit by hand in uhub-sqlite-web only if needed): is_traffic_viewer, is_radio_moderator, is_limited_admin, is_banned_from_unionradio.',
     ],
   },
@@ -79,7 +81,7 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
 
   // ───────────────────────── Members + reports ─────────────────────────
   {
-    id: 'reports', section: 'Admin Hub: Members + reports', title: 'Reports', where: 'Admin Hub → Members + reports → Reports (also inside Traffic → UnionRadio for the top admin)', who: ['top'], covers: ['Reports'],
+    id: 'reports', section: 'Admin Hub: Members + reports', title: 'Reports', where: 'Admin Hub → Members + reports → Reports (also inside Traffic → page 15 UnionRadio)', who: ['top'], covers: ['Reports'],
     what: 'One list of every report: chat rooms, World Feed, direct messages and profiles, MemeBox, UnionRadio and unionTV#15. Each report has a copy of what was reported, who reported it (or "Automatic" when net dislikes reach 10), and ID numbers.',
     collects: ['Reports made by members and automatic reports. Every button press is written to CommunityModerationLog.'],
     howTo: [{ title: 'Handle a report', steps: [
@@ -88,7 +90,8 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
       'Remove what was reported (it is kept and can be brought back with Undelete), and/or ban: Talking ban, Ban from chats, Ban from World Feed, Ban visitor, or PermaBan (the whole site).',
       'Archive the report when you are done, or Delete report to hide the report itself. Reopen brings one back.',
     ] }],
-    notes: ['Each ban has a Lift button (Lift talking ban, Lift chat ban, Lift World Feed ban, Lift visitor ban, Lift PermaBan).', 'UmiMatch reports stay in UmiMatch → Reports.'],
+    notes: ['Each ban has a Lift button (Lift talking ban, Lift chat ban, Lift World Feed ban, Lift visitor ban, Lift PermaBan).', 'UmiMatch reports stay in UmiMatch → Reports.',
+      'UnionRadio#15 moderators (uA) read the same list inside Traffic → page 15, with no buttons, and with "Anonymous" in place of whoever posted an anonymous thing.'],
   },
   {
     id: 'draft-mail', section: 'Admin Hub: Members + reports', title: 'Draft uminionMail', where: 'Admin Hub → Members + reports → Draft uminionMail', who: ['top'], covers: ['Draft uminionMail'],
@@ -103,7 +106,7 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
   },
   {
     id: 'radio-mod', section: 'Admin Hub: Members + reports', title: 'UnionRadio#15 moderation', where: 'Admin Hub → UnionRadio#15 moderation', who: ['radio'], covers: ['UnionRadio#15 moderation'],
-    what: 'Take bad UnionRadio#15 and unionTV#15 entries off the site, and ban the logged-in member who recorded one. Anonymous entries can be deleted, but never lead to a ban, and never show who posted them.',
+    what: 'Take bad UnionRadio#15 and unionTV#15 entries off the site, and ban the logged-in member who recorded one, even when they posted it anonymously. An anonymous entry never shows who posted it. Logged-out visitors (no account) can only be deleted.',
     collects: ['Nothing new from members. Every delete, ban and lifted ban is written to RadioModerationLog (who did it, when, the entry, its score, the reason) and the UnionRadio log (Traffic page 15).'],
     howTo: [
       { title: 'Delete a bad entry', steps: [
@@ -112,11 +115,12 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
         'Press Delete, type why (optional), OK. It leaves the site at once and is kept in DeletedContent, so the top admin can bring it back.',
       ] },
       { title: 'Ban the member who recorded it', steps: [
-        'Only entries with a member name show the ban buttons. Anonymous, front-page-button and logged-out entries show "Anonymous entries can be deleted, but not banned."',
-        'Press "Ban the member + delete" (or "Ban only" to leave the entry up), type why, OK.',
+        'Entries by a logged-in member show the ban buttons, named or anonymous. Logged-out visitors show "Logged-out visitors (no account) can be deleted, but not banned."',
+        'Named entry: press "Ban the member + delete" (or "Ban only" to leave the entry up), type why, OK.',
+        'Anonymous entry by a member: press "Ban whoever posted it + delete" (or "Ban only"). The ban reaches them, and their name stays hidden: the Bans tab and the Log say "A member who posted anonymously".',
         'They can still listen and watch, but cannot post, vote or comment on UnionRadio#15 / unionTV#15. They see: "You\'ve been banned from sharing on UnionRadio#15…".',
       ] },
-      { title: 'Undo a ban', steps: ['Open the Bans tab.', 'Press Lift ban next to the member, OK.'] },
+      { title: 'Undo a ban', steps: ['Open the Bans tab.', 'Press Lift ban next to the member (or next to "A member who posted anonymously"), OK.'] },
       { title: 'Find one entry', steps: ['Open Look up by ID.', 'Type its ID number (Traffic → UnionRadio shows ID numbers) and press Look up.'] },
     ],
     notes: [
@@ -203,7 +207,10 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
     id: 'store-problems', section: 'Store', title: 'Store → Problems + Switches', where: 'Admin Hub → Store → Problems / Switches', who: ['top'], covers: ['Problems', 'Switches'],
     what: 'Problems: store steps that failed (tried again every hour; payments are never retried). Switches (user id 1): open or close the Million-Pixel board, Chatroom 3 passwords (one per page, or the shared one), and give PixelTickets for an order bought while logged out.',
     collects: ['Passwords are stored only as a hash.'],
-    howTo: [{ title: 'Give PixelTickets for a logged-out order', steps: ['Fill in the WooCommerce order number, the item number and the member\'s user id.', 'Press Give.'] }],
+    howTo: [
+      { title: 'Set a Chatroom 3 password', steps: ['Switches → Chatroom 3 passwords.', 'Pick a room #01–#30 in the list, or "All rooms (shared password)" for every room without its own.', 'Type the new password (8 to 200 characters) and press Save.', 'To send a room back to the shared password, pick it and press "Use the shared password".'] },
+      { title: 'Give PixelTickets for a logged-out order', steps: ['Fill in the WooCommerce order number, the item number and the member\'s user id.', 'Press Give.'] },
+    ],
   },
 
   // ───────────────────────── Traffic pages ─────────────────────────
@@ -222,7 +229,7 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
     what: 'Errors grouped (the same error in the same place), errors per day, and the logs database size.',
     collects: ['Error messages and where they happened (kept 90 days), never passwords or tokens.'],
     howTo: [{ title: 'Deal with a repeating error', steps: ['Fix the cause (or ask Claude).', 'Press Mark as looked at.', 'Come back later: if it shows again it is not fixed.'] }],
-    notes: ['Clean up now deletes old log rows past their keep time right away (it also runs by itself).'],
+    notes: ['Clean up now deletes old log rows past their keep time right away (it also runs by itself).', 'Mark as looked at and Clean up now are for the top admins only; uA watches.'],
   },
   { id: 't4', section: 'Traffic', title: 'Traffic 4: Speed', where: 'Traffic → page 4', who: ['traffic'], covers: ['Speed'],
     what: 'Slow answers per hour, average answer time per day, the slowest endpoints, how fast pages load for visitors, and slow database queries.',
@@ -233,7 +240,7 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
   { id: 't6', section: 'Traffic', title: 'Traffic 6: Databases', where: 'Traffic → page 6', who: ['traffic'], covers: ['Databases', 'Check health'],
     what: 'The disk the databases live on, each SQLite database with size and use, size and queries per day, and MySQL (WordPress + WooCommerce).',
     collects: ['Sizes and counts only.'],
-    notes: ['"Check health" runs a read-only check. Anything but ✓ Healthy: take a backup first, then ask for help before changing anything.'] },
+    notes: ['"Check health" runs a read-only check. Anything but ✓ Healthy: take a backup first, then ask for help before changing anything.', 'Check health is for the top admins only; uA watches.'] },
   { id: 't7', section: 'Traffic', title: 'Traffic 7: Servers', where: 'Traffic → page 7', who: ['traffic'], covers: ['Servers'],
     what: 'Memory and disk, each container every 5 minutes, API CPU and memory, the VPS load, disk used per day.', collects: ['Machine numbers only.'] },
   { id: 't8', section: 'Traffic', title: 'Traffic 8: Connections', where: 'Traffic → page 8', who: ['traffic'], covers: ['Connections'],
@@ -255,7 +262,7 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
     what: 'Uploads, airing on time, listeners, who uploads the most, uploads per day, who heard each airing, the shared talk queue, reports, what went wrong and everything that happened lately. Every entry shows its ID number.',
     collects: ['Radio events (kept 7 days, problems 90 days) and airing audiences (open tabs, never accounts, kept 400 days).'],
     howTo: [{ title: 'Delete an entry by ID', steps: ['Find its ID on this page.', 'Type it in "Delete an episode or talk by its ID number" and press Delete.', 'For uA this goes through the same log as UnionRadio#15 moderation.'] }],
-    notes: ['uA sees this page without the names of anonymous posters, and without the Reports list (that one shows who reported, so it is the top admin\'s only).'],
+    notes: ['uA sees this page without the names of anonymous posters. uA reads the Reports box too (every report, no buttons on them).'],
   },
   { id: 't16', section: 'Traffic', title: 'Traffic 16: unionTV + diagnostics', where: 'Traffic → page 16', who: ['traffic'], covers: ['unionTV + diagnostics'],
     what: 'unionTV#15 and Go-Live! right now, views, the most watched airings, what went wrong, and every browser\'s own play and record report.',
@@ -285,7 +292,7 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
     howTo: [{ title: 'In this order', steps: [
       'Admin Hub → UnionRadio#15 moderation → Flagged (or Look up by ID if you know the number).',
       'Listen to it.',
-      'Logged-in member: "Ban the member + delete". Anonymous: Delete (no ban is possible).',
+      'Logged-in member: "Ban the member + delete". Anonymous entry by a member: "Ban whoever posted it + delete" (their name stays hidden). Logged-out visitor: Delete (no ban is possible).',
       'Check the Log tab: your action is there.',
     ] }],
   },

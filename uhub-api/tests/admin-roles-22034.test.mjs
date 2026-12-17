@@ -63,7 +63,7 @@ test('the protected Traffic PHP is unchanged in spirit; the viewer route lives i
   assert.match(sweep, /WHERE id = 10 AND username = 'uA'/, 'only user id 10 named uA gets the switches');
 });
 
-test('uA moderates UnionRadio#15: deletes, bans logged-in members only, never sees anonymous posters', { timeout: 120000 }, async () => {
+test('uA moderates UnionRadio#15: deletes, bans logged-in members (anonymous ones too, unnamed), never sees anonymous posters', { timeout: 120000 }, async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'uhub-admin-roles-'));
   const seed = new Database(path.join(root, 'seed', 'database.sqlite'), { readonly: true });
   const fixture = new Database(path.join(directory, 'database.sqlite'));
@@ -87,11 +87,16 @@ test('uA moderates UnionRadio#15: deletes, bans logged-in members only, never se
     const add = db.prepare(`INSERT INTO UserBroadcastEpisodes (id, broadcast_id, user_id, kind, name, media_url, upvotes, downvotes, is_anonymous, posted_from, created_at)
       VALUES (?, 0, ?, 'talk', ?, ?, ?, ?, ?, ?, datetime('now'))`);
     add.run(101, 2, 'Named bad talk', '/api/uploads/unionradio/a.m4a', 0, 6, 0, null);       // −6, named: bannable
-    add.run(102, 3, 'Anonymous bad talk', '/api/uploads/unionradio/b.m4a', 1, 8, 1, null);    // −7, anonymous: delete only
+    add.run(102, 3, 'Anonymous bad talk', '/api/uploads/unionradio/b.m4a', 1, 8, 1, null);    // −7, anonymous by a member: bannable, unnamed (22.036)
     add.run(103, 0, 'AnonymousRecording 1', '/api/uploads/unionradio/c.m4a', 0, 5, 1, 'frontpage'); // −5, front page / visitor
     add.run(104, 2, 'Fine talk', '/api/uploads/unionradio/d.m4a', 2, 3, 0, null);            // −1: not flagged
     add.run(105, 1, 'Admin talk', '/api/uploads/unionradio/e.m4a', 0, 9, 0, null);           // −9 by an admin: no ban
     add.run(106, 2, 'Another named talk', '/api/uploads/unionradio/f.m4a', 0, 0, 0, null);
+    add.run(107, 3, 'Named talk by the secret poster', '/api/uploads/unionradio/g.m4a', 0, 0, 0, null); // 22.036: must not show "banned"
+    db.prepare(`INSERT INTO reports (reporter_id, reported_id, reason, context, evidence) VALUES (12, 3, 'rude', 'talk', ?)`)
+      .run(JSON.stringify({ episodeId: 102, name: 'Anonymous bad talk', anonymous: true, host: 'usecretposter' }));
+    db.prepare(`INSERT INTO reports (reporter_id, reported_id, reason, context, evidence) VALUES (12, 2, 'mean', 'talk', ?)`)
+      .run(JSON.stringify({ episodeId: 101, name: 'Named bad talk' }));
 
     const apiPort = await freePort();
     const entry = pathToFileURL(path.join(root, 'dist', 'server', 'index.js')).href;
@@ -149,21 +154,34 @@ test('uA moderates UnionRadio#15: deletes, bans logged-in members only, never se
     assert.equal(byId[101].canBan, true);
     assert.equal(byId[102].anonymous, true);
     assert.equal(byId[102].recorder, null);
-    assert.equal(byId[102].canBan, false);
+    assert.equal(byId[102].canBan, true, '22.036: an anonymous entry by a logged-in member can lead to a ban');
+    assert.equal(byId[102].hiddenMember, true);
     assert.equal(byId[103].frontPage, true);
     assert.equal(byId[103].loggedOutVisitor, true);
+    assert.equal(byId[103].canBan, false, 'logged-out visitors are never banned here');
     assert.equal(byId[105].canBan, false, 'admin accounts are not banned');
     assert.doesNotMatch(flagged.text, /usecretposter/, 'an anonymous poster\'s name never leaves the server');
     const lookup = await call(10, 'GET', '/api/radio-mod/entries?id=102');
     assert.doesNotMatch(lookup.text, /usecretposter/);
     assert.equal(lookup.body.entries[0].id, 102);
 
-    // No anonymous bans, no admin bans.
-    const anonBan = await call(10, 'POST', '/api/radio-mod/entries/102/ban', { reason: 'bad', alsoDelete: true });
-    assert.equal(anonBan.status, 400);
-    assert.match(anonBan.body.error, /Anonymous entries can be deleted, but not banned/);
-    assert.equal(db.prepare('SELECT is_banned_from_unionradio b FROM users WHERE id = 3').get().b, 0, 'the anonymous poster is not banned');
+    // No logged-out visitor bans, no admin bans. ~~No anonymous bans~~ (out of date, 22.036)
+    const visitorBan = await call(10, 'POST', '/api/radio-mod/entries/103/ban', { reason: 'bad', alsoDelete: true });
+    assert.equal(visitorBan.status, 400);
+    assert.match(visitorBan.body.error, /Logged-out visitors \(no account\) can be deleted, but not banned/);
     assert.equal((await call(10, 'POST', '/api/radio-mod/entries/105/ban', { reason: 'bad' })).status, 400);
+
+    // 22.036: ban the member behind an anonymous entry, without ever naming them.
+    const anonBan = await call(10, 'POST', '/api/radio-mod/entries/102/ban', { reason: 'threats' });
+    assert.equal(anonBan.status, 200, anonBan.text);
+    assert.deepEqual(anonBan.body.banned, { hidden: true });
+    assert.doesNotMatch(anonBan.text, /usecretposter|"id":3\b/);
+    assert.equal(db.prepare('SELECT is_banned_from_unionradio b FROM users WHERE id = 3').get().b, 1, 'the anonymous poster IS banned');
+    const named107 = await call(10, 'GET', '/api/radio-mod/entries?id=107');
+    assert.equal(named107.body.entries[0].radioBanned, false, 'their named entry does not give them away');
+    const anon102 = await call(10, 'GET', '/api/radio-mod/entries?id=102');
+    assert.equal(anon102.body.entries[0].radioBanned, true);
+    assert.equal((await call(3, 'POST', '/api/episodes/106/upvote')).body.error, RADIO_BAN_TEXT, 'the ban works on them');
 
     // Delete an anonymous entry: allowed.
     const del = await call(10, 'POST', '/api/radio-mod/entries/103/delete', { reason: 'hateful' });
@@ -189,12 +207,40 @@ test('uA moderates UnionRadio#15: deletes, bans logged-in members only, never se
 
     // Bans list + log (anonymous entries never named).
     const bans = await call(10, 'GET', '/api/radio-mod/bans');
-    assert.deepEqual(bans.body.bans.map(b => [b.id, b.username, b.episodeId, b.reason]), [[2, 'unamed', 101, 'slurs']]);
+    assert.deepEqual(bans.body.bans.map(b => [b.id, b.username, b.hidden, b.episodeId, b.reason]).sort((a, b) => a[3] - b[3]),
+      [[2, 'unamed', false, 101, 'slurs'], [null, null, true, 102, 'threats']]);
+    assert.doesNotMatch(bans.text, /usecretposter/);
     const log = await call(10, 'GET', '/api/radio-mod/log');
-    assert.deepEqual(log.body.log.map(l => [l.action, l.episode_id]).sort(), [['ban', 101], ['delete', 101], ['delete', 103]]);
+    assert.deepEqual(log.body.log.map(l => [l.action, l.episode_id]).sort(), [['ban', 101], ['ban', 102], ['delete', 101], ['delete', 103]]);
     assert.ok(log.body.log.every(l => l.moderator === 'uA'));
     assert.equal(log.body.log.find(l => l.episode_id === 103).target, null);
+    assert.equal(log.body.log.find(l => l.episode_id === 102).target, null);
     assert.doesNotMatch(log.text, /usecretposter/);
+
+    // 22.036: lift the hidden ban by its log line.
+    const hiddenBan = bans.body.bans.find(b => b.hidden);
+    const liftHidden = await call(10, 'POST', `/api/radio-mod/bans/by-log/${hiddenBan.logId}/lift`, {});
+    assert.equal(liftHidden.status, 200, liftHidden.text);
+    assert.doesNotMatch(liftHidden.text, /usecretposter/);
+    assert.equal(db.prepare('SELECT is_banned_from_unionradio b FROM users WHERE id = 3').get().b, 0);
+    assert.equal((await call(10, 'POST', `/api/radio-mod/bans/by-log/${hiddenBan.logId}/lift`, {})).status, 404);
+    assert.equal((await call(11, 'POST', `/api/radio-mod/bans/by-log/${hiddenBan.logId}/lift`, {})).status, 403);
+
+    // 22.036 (Salem, answer 2): uA reads every report; anonymous posters stay hidden; the buttons stay the top admins'.
+    const reportsForUa = await call(10, 'GET', '/api/friends/admin/reports?status=open');
+    assert.equal(reportsForUa.status, 200, reportsForUa.text);
+    assert.equal(reportsForUa.body.readOnly, true);
+    assert.doesNotMatch(reportsForUa.text, /usecretposter/);
+    const anonReport = reportsForUa.body.reports.find(r => r.evidence?.episodeId === 102);
+    assert.equal(anonReport.reported_id, null);
+    assert.equal(anonReport.reported, 'Anonymous');
+    const allForUa = [...reportsForUa.body.reports, ...(await call(10, 'GET', '/api/friends/admin/reports?status=archived')).body.reports]; // 101 was deleted
+    assert.equal(allForUa.find(r => r.evidence?.episodeId === 101).reported, 'unamed', 'named reports read as they are');
+    assert.equal((await call(10, 'POST', `/api/friends/admin/reports/${anonReport.id}/action`, { action: 'archive' })).status, 403);
+    assert.equal((await call(11, 'GET', '/api/friends/admin/reports?status=open')).status, 403);
+    const reportsForTop = await call(1, 'GET', '/api/friends/admin/reports?status=open');
+    assert.equal(reportsForTop.body.readOnly, false);
+    assert.match(reportsForTop.text, /usecretposter/, 'the top admin still sees everything');
 
     // Lift it: posting works again (not refused by the ban).
     assert.equal((await call(10, 'POST', '/api/radio-mod/bans/2/lift', {})).status, 200);
@@ -205,11 +251,22 @@ test('uA moderates UnionRadio#15: deletes, bans logged-in members only, never se
     // Traffic: uA reads the health pages, its delete-by-ID is logged as a moderator delete; user id 1's pages stay closed.
     const radioPage = await call(10, 'GET', '/api/monitor/unionradio');
     assert.equal(radioPage.status, 200, radioPage.text);
-    assert.doesNotMatch(radioPage.text, /usecretposter/);
+    // 22.036: usecretposter also posted a NAMED talk (#107), so their name may show for that one; their anonymous talk is not counted.
+    const secretTop = radioPage.body.periods[0].top.find(t => t.username === 'usecretposter');
+    assert.equal(secretTop.total, 1, 'only the named talk counts for them');
+    assert.doesNotMatch(JSON.stringify(radioPage.body.recent) + JSON.stringify(radioPage.body.reports), /usecretposter/);
     const byTraffic = await call(10, 'POST', '/api/monitor/unionradio/episodes/104/delete');
     assert.equal(byTraffic.status, 200, byTraffic.text);
     assert.equal(db.prepare("SELECT count(*) n FROM RadioModerationLog WHERE episode_id = 104 AND action = 'delete' AND moderator_id = 10").get().n, 1);
     assert.equal((await call(10, 'GET', '/api/monitor/endpoints')).status, 200);
+    // 22.036 (Salem, answer 3): uA watches Traffic; the buttons that run or change something are the top admins'.
+    for (const [url, body] of [['/api/monitor/cleanup-now'], ['/api/monitor/check-now'], ['/api/monitor/databases/check', { file: 'database.sqlite' }],
+      ['/api/monitor/errors/seen', { fingerprint: 'x' }], ['/api/monitor/backups/mark', { note: 'x' }]]) {
+      const refused = await call(10, 'POST', url, body);
+      assert.equal(refused.status, 403, `${url}: ${refused.text}`);
+      assert.match(refused.body.error, /only the top admins can press this/);
+    }
+    assert.equal((await call(1, 'POST', '/api/monitor/cleanup-now')).status, 200, 'the top admin still can');
     assert.equal((await call(10, 'GET', '/api/monitor/traces')).status, 403, 'error traces: user id 1 only');
     assert.notEqual((await call(10, 'GET', '/api/radio-mod/entries?view=removed')).status, 403);
 
