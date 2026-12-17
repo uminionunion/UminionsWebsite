@@ -1783,3 +1783,23 @@ img.uhub-skeleton { font-size: 0; }
   .uhub-root .uhub-mobile-account-row > .uhub-mobile-sound { flex-direction: column; align-items: flex-end; justify-content: center; gap: 4px; }
   .uhub-root .uhub-mobile-sound .uhub-on-air-chip { min-height: 22px !important; } /* a little shorter, stacked */
 }
+
+/* 22.036 (Salem C): every word in the Admin Hub and the Traffic window (adminHelp, moderation and every window they open) is at least
+   14px. Only inside .uhub-admin-text14 (AdminHub.tsx, TrafficModal.tsx), so the rest of the site keeps its sizes. Bigger headings stay
+   bigger. The Admin Hub wrapper also has Tailwind's "contents" class, so it changes no layout. */
+.uhub-root .uhub-admin-text14 { font-size: 14px; }
+.uhub-root .uhub-admin-text14 :is(.text-xs, .text-sm, .text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[13px\]) {
+  font-size: 14px;
+  line-height: 1.4;
+}
+/* The rest are low-weight (one class), so a colour or size written on the element itself still wins. */
+.uhub-root :where(.uhub-admin-text14 :is(input, select, textarea, option, td, th, label, summary, pre, code)) { font-size: 14px; }
+/* 22.036 (Salem B): typing boxes and pickers there read white on dark (the Chatroom 3 room picker was dark on dark) */
+.uhub-root :where(.uhub-admin-text14 :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]), select, textarea)) {
+  color: #fff;
+  background-color: #111827;
+}
+.uhub-root :where(.uhub-admin-text14 :is(option, optgroup)) { color: #fff; background-color: #111827; }
+.uhub-root :where(.uhub-admin-text14) :is(input, textarea)::placeholder { color: #d1d5db; opacity: 1; }
+.uhub-root .uhub-admin-text14 select.uhub-admin-field,
+.uhub-root .uhub-admin-text14 input.uhub-admin-field { color: #fff; background-color: #111827; }

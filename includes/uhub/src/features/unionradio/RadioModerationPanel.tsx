@@ -6,7 +6,8 @@
 //   Removed   = entries already taken off the site (by anyone).
 //   Look up   = any entry by its ID number (Traffic → UnionRadio shows the ID numbers).
 //   Bans      = members with the UnionRadio ban (Lift ban). Log = every delete / ban / lifted ban.
-// Anonymous entries (posted anonymously, the front-page button, logged-out visitors) can be deleted, never banned, and never show a name.
+// ~~Anonymous entries … can be deleted, never banned~~ (out of date, 22.036, Salem answer 1): an anonymous entry made by a LOGGED-IN member
+// can lead to a ban too, and still never shows who it was ("a member who posted anonymously"). Logged-out visitors are never banned here.
 import React, { useCallback, useEffect, useState } from 'react';
 import { X, RefreshCw } from 'lucide-react';
 import { Button } from '../../components/ui/button';
@@ -14,11 +15,11 @@ import { Button } from '../../components/ui/button';
 type Entry = {
   id: number; kind: string; kindName: string; name: string; description: string; mediaUrl: string | null; seconds: number;
   createdAt: string | null; upvotes: number; downvotes: number; score: number; level: string;
-  anonymous: boolean; loggedOutVisitor: boolean; frontPage: boolean; recorder: { id: number; username: string } | null;
+  anonymous: boolean; loggedOutVisitor: boolean; hiddenMember?: boolean; frontPage: boolean; recorder: { id: number; username: string } | null;
   radioBanned: boolean | null; canBan: boolean; cannotBanWhy: string | null;
   removed: boolean; removedReason: string | null; removedAt: string | null; openReports: number;
 };
-type Ban = { id: number; username: string; at: string | null; episodeId: number | null; reason: string | null };
+type Ban = { id: number | null; username: string | null; hidden?: boolean; logId?: number | null; at: string | null; episodeId: number | null; reason: string | null };
 type LogRow = { id: number; at: string; action: string; episode_id: number | null; anonymous: boolean; title: string | null; score: number | null; reason: string | null; moderator: string | null; target: string | null };
 type Tab = 'flagged' | 'reported' | 'removed' | 'lookup' | 'bans' | 'log';
 
@@ -47,7 +48,7 @@ function scoreBadge(score: number) {
 
 function EntryCard({ entry, busy, onDelete, onBan }: { entry: Entry; busy: boolean; onDelete: (e: Entry) => void; onBan: (e: Entry, alsoDelete: boolean) => void }) {
   const who = entry.anonymous
-    ? <span className="text-gray-300">Anonymous{entry.frontPage ? ' (front-page button)' : entry.loggedOutVisitor ? ' (logged-out visitor)' : ''}</span>
+    ? <span className="text-gray-300">Anonymous{entry.frontPage ? ' (front-page button)' : entry.loggedOutVisitor ? ' (logged-out visitor)' : ''}{entry.radioBanned ? <span className="ml-1 text-red-300">(already banned)</span> : null}</span>
     : <span>by <b>{entry.recorder?.username}</b>{entry.radioBanned ? <span className="ml-1 text-red-300">(already banned)</span> : null}</span>;
   return <li className="rounded border border-gray-700 p-2" data-radio-mod-entry={entry.id}>
     <div className="flex flex-wrap items-center gap-2">
@@ -67,7 +68,7 @@ function EntryCard({ entry, busy, onDelete, onBan }: { entry: Entry; busy: boole
       {!entry.removed && <Button type="button" size="sm" variant="destructive" disabled={busy} onClick={() => onDelete(entry)} data-radio-mod-delete>Delete</Button>}
       {entry.canBan && !entry.radioBanned && <>
         <Button type="button" size="sm" className="bg-red-800 text-white hover:bg-red-900" disabled={busy} onClick={() => onBan(entry, !entry.removed)} data-radio-mod-ban>
-          {entry.removed ? 'Ban the member' : 'Ban the member + delete'}
+          {entry.anonymous ? (entry.removed ? 'Ban whoever posted it' : 'Ban whoever posted it + delete') : entry.removed ? 'Ban the member' : 'Ban the member + delete'}
         </Button>
         {!entry.removed && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => onBan(entry, false)}>Ban only</Button>}
       </>}
@@ -121,14 +122,17 @@ export default function RadioModerationPanel({ onClose }: { onClose: () => void 
     void act(`Deleted #${entry.id}`, () => api(`/api/radio-mod/entries/${entry.id}/delete`, { method: 'POST', body: JSON.stringify({ reason }) }));
   };
   const onBan = (entry: Entry, alsoDelete: boolean) => {
-    const name = entry.recorder?.username || 'this member';
+    // 22.036: an anonymous member's entry: the ban reaches them, but their name is never shown (not here, not in Bans, not in the Log).
+    const name = entry.anonymous ? `the member who posted #${entry.id} (their name stays hidden)` : entry.recorder?.username || 'this member';
     const reason = window.prompt(`Ban ${name} from sharing on UnionRadio#15${alsoDelete ? ` and delete #${entry.id}` : ''}? They can still listen and watch. Why? (kept in the log)`, '');
     if (reason === null) return;
-    void act(`Banned ${name}`, () => api(`/api/radio-mod/entries/${entry.id}/ban`, { method: 'POST', body: JSON.stringify({ reason, alsoDelete }) }));
+    void act(entry.anonymous ? `Banned the member who posted #${entry.id}` : `Banned ${name}`, () => api(`/api/radio-mod/entries/${entry.id}/ban`, { method: 'POST', body: JSON.stringify({ reason, alsoDelete }) }));
   };
   const lift = (ban: Ban) => {
-    if (!window.confirm(`Lift ${ban.username}'s UnionRadio ban? They can share again right away.`)) return;
-    void act(`Lifted ${ban.username}'s ban`, () => api(`/api/radio-mod/bans/${ban.id}/lift`, { method: 'POST', body: JSON.stringify({}) }));
+    const who = ban.hidden ? `the hidden member's (anonymous entry #${ban.episodeId ?? '?'})` : `${ban.username}'s`;
+    if (!window.confirm(`Lift ${who} UnionRadio ban? They can share again right away.`)) return;
+    const route = ban.hidden ? `/api/radio-mod/bans/by-log/${ban.logId}/lift` : `/api/radio-mod/bans/${ban.id}/lift`; // 22.036
+    void act(`Lifted ${who} ban`, () => api(route, { method: 'POST', body: JSON.stringify({}) }));
   };
 
   return <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-black/75 p-2" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
@@ -154,12 +158,12 @@ export default function RadioModerationPanel({ onClose }: { onClose: () => void 
       </form>}
       {note && <p role="status" className="mb-2 rounded border border-gray-700 p-2 text-xs">{note}</p>}
       <div className="min-h-0 flex-1 overflow-y-auto text-xs">
-        {tab === 'flagged' && <p className="mb-2 text-gray-400">Entries members voted down to −5 or lower (hidden from listeners). −10 sends an automatic report; −30 deletes it by itself. Anonymous entries can be deleted but never lead to a ban, and never show who posted them.</p>}
+        {tab === 'flagged' && <p className="mb-2 text-gray-400">Entries members voted down to −5 or lower (hidden from listeners). −10 sends an automatic report; −30 deletes it by itself. An anonymous entry never shows who posted it. If a logged-in member posted it, "Ban whoever posted it" still bans them, without showing their name. Logged-out visitors can only be deleted.</p>}
         {tab === 'reported' && <p className="mb-2 text-gray-400">Entries with an open report. Who reported is not shown here.</p>}
         {tab === 'removed' && <p className="mb-2 text-gray-400">Entries already off the site. Every delete is kept: the top admin can bring one back (DeletedContent table: is_deleted 1 → 0, back within about 30 seconds).</p>}
         {tab === 'bans' && (bans === null ? <p className="text-gray-400">Loading…</p> : !bans.length ? <p className="text-gray-400">Nobody has the UnionRadio ban.</p> :
-          <ul className="space-y-1">{bans.map(ban => <li key={ban.id} className="flex flex-wrap items-center gap-2 rounded border border-gray-700 p-2" data-radio-mod-banned={ban.id}>
-            <b>{ban.username}</b><span className="text-gray-400">{ban.at ? `since ${when(ban.at)}` : ''}{ban.episodeId ? ` · for #${ban.episodeId}` : ''}{ban.reason ? ` · ${ban.reason}` : ''}</span>
+          <ul className="space-y-1">{bans.map(ban => <li key={ban.hidden ? `log-${ban.logId}` : ban.id} className="flex flex-wrap items-center gap-2 rounded border border-gray-700 p-2" data-radio-mod-banned={ban.hidden ? `log-${ban.logId}` : ban.id}>
+            <b>{ban.hidden ? 'A member who posted anonymously' : ban.username}</b><span className="text-gray-400">{ban.at ? `since ${when(ban.at)}` : ''}{ban.episodeId ? ` · for #${ban.episodeId}` : ''}{ban.reason ? ` · ${ban.reason}` : ''}</span>
             <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => lift(ban)}>Lift ban</Button>
           </li>)}</ul>)}
         {tab === 'log' && (log === null ? <p className="text-gray-400">Loading…</p> : !log.length ? <p className="text-gray-400">Nothing yet.</p> :

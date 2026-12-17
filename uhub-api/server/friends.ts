@@ -14,6 +14,7 @@ import { db } from './db.js';
 import { authenticate } from './auth-middleware.js';
 import { asUserId, eitherBlocked, forgetBan, isTalkingBanned, isTopAdmin, TALKING_BANNED_TEXT } from './community.js';
 import { setAccountSwitch } from './site-bans.js';
+import { adminPowers } from './admin-roles.js'; // 22.036
 import { deleteEpisodeById } from './unionradio-stats.js';
 import { removeWorldFeedPost } from './social-posts.js';
 import { noteRadio } from './unionradio-log.js';
@@ -438,9 +439,20 @@ async function requireTopAdmin(req: Request, res: Response): Promise<boolean> {
   return false;
 }
 
+/** 22.036 (Salem, answer 2: "they can see everything"): a UnionRadio moderator (uA) may READ every report. Only who posted an
+ *  anonymous thing stays hidden from them (Salem 22.034), and every button on a report stays the top admins' only. */
+export function maskAnonymousReport<T extends { reported_id: number | null; reported: string | null; evidence: Record<string, unknown> | null }>(report: T): T {
+  const e = report.evidence || {};
+  if (!e.anonymous && !e.shownAs && !e.anonPosterId) return report;
+  const { anonPosterId, host, ...rest } = e as Record<string, unknown>;
+  return { ...report, reported_id: null, reported: 'Anonymous', evidence: { ...rest, anonymous: true, hiddenFromModerator: true } };
+}
+
 router.get('/admin/reports', authenticate, async (req, res) => {
   try {
-    if (!(await requireTopAdmin(req, res))) return;
+    const powers = await adminPowers(req.user?.userId);
+    if (!powers.topAdmin && !powers.radioModerator) return fail(res, 403, 'Only the top admin can see reports.');
+    const readOnly = !powers.topAdmin;
     const status = (REPORT_STATUSES as readonly string[]).includes(String(req.query.status)) ? String(req.query.status) : 'open';
     // 13.055: one list for every report (radio included); `group` narrows it: radio, chat, worldfeed, people, all.
     const group = REPORT_GROUPS[String(req.query.group)] || null;
@@ -460,9 +472,11 @@ router.get('/admin/reports', authenticate, async (req, res) => {
       reports: rows.map(({ evidence, ban_id, chats_banned, worldfeed_banned, permabanned, ...row }) => {
         let parsed: Record<string, unknown> | null = null;
         try { parsed = evidence ? JSON.parse(evidence) : null; } catch { parsed = null; }
-        return { ...row, evidence: parsed, banned: !!ban_id, auto: !!parsed?.auto, chatsBanned: Number(chats_banned) === 1,
+        const report = { ...row, evidence: parsed, banned: !!ban_id, auto: !!parsed?.auto, chatsBanned: Number(chats_banned) === 1,
           worldFeedBanned: Number(worldfeed_banned) === 1, permabanned: Number(permabanned) === 1 };
+        return readOnly ? maskAnonymousReport(report) : report;
       }),
+      readOnly,
       counts: Object.fromEntries(counts.map(c => [c.status, Number(c.n)])),
     });
   } catch (error) {

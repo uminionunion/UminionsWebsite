@@ -48,6 +48,11 @@ function useMonitor<T>(page: string) {
   return { data, error, reload: load };
 }
 
+/** 22.036 (Salem, answer 3): only the top admins press the buttons that run or change something here; a Traffic viewer (uA) watches.
+ *  The server refuses those buttons too (monitor.ts). */
+const useTopAdmin = () => useAuth().user?.is_high_high_high_admin === 1;
+const WATCH_ONLY = 'Only the top admins press these.';
+
 const Card = ({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) => (
   <section className="mt-3 rounded border p-3" style={{ borderColor: '#374151' }} aria-label={title}>
     <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2"><h4 className="text-sm font-semibold">{title}</h4>{right}</div>
@@ -200,6 +205,7 @@ const Tester = ({ preset }: { preset: { method: string; path: string } | null })
 };
 
 const EndpointsPage = () => {
+  const topAdmin = useTopAdmin();
   const { data, error, reload } = useMonitor<{ endpoints: EndpointRow[]; totals: { day: { n: number; e5: number; e4: number }; week: { n: number; e5: number } }; checks: Check[]; history: Hist; alerts: Alert[]; openAlerts: number }>('endpoints');
   const [filter, setFilter] = useState('');
   const [preset, setPreset] = useState<{ method: string; path: string } | null>(null);
@@ -216,7 +222,7 @@ const EndpointsPage = () => {
       <Tile label="Refused (4xx), 24 h" value={num(data.totals.day.e4 || 0)} sub="logged out, not allowed, not found" />
       <Tile label="Error rate, 7 days" value={rate(data.totals.week.e5 || 0, data.totals.week.n)} sub={`${num(data.totals.week.n)} requests`} />
     </Tiles>
-    <Card title="Is the website up? (checked every 5 minutes)" right={<Button size="sm" variant="outline" disabled={checking} onClick={() => void checkNow()}>{checking ? 'Checking…' : 'Check now'}</Button>}>
+    <Card title="Is the website up? (checked every 5 minutes)" right={topAdmin ? <Button size="sm" variant="outline" disabled={checking} onClick={() => void checkNow()}>{checking ? 'Checking…' : 'Check now'}</Button> : undefined}>
       {!data.checks.length ? <p className="text-xs text-gray-500">The first check runs 30 seconds after the API starts.</p> :
         <table className="w-full text-xs tabular-nums"><thead><tr className="text-left text-gray-400"><th className="py-1">What</th><th>Now</th><th className="text-right">Answer</th><th className="text-right">Time</th><th className="text-right">Up, 24 h</th></tr></thead>
           <tbody>{data.checks.map(c => <tr key={c.target} className="border-t border-gray-800" title={c.note || ''}>
@@ -264,6 +270,7 @@ type ErrorGroup = { fingerprint: string; source: string; route: string | null; s
 type LogsInfo = { file: string; db: number; wal: number; tables: { name: string; rows: number; oldest: number | null; keep: string }[]; lastCleanup: { ts: number; deleted: Record<string, number> } | null };
 const SOURCES: [string, string][] = [['', 'All'], ['api', 'API (5xx)'], ['server', 'Server'], ['browser', 'Browsers'], ['check', 'Site checks'], ['crash', 'Crashes'], ['database', 'Database']];
 const ErrorsPage = () => {
+  const topAdmin = useTopAdmin();
   const [source, setSource] = useState('');
   const [days, setDays] = useState(7);
   const [search, setSearch] = useState('');
@@ -287,12 +294,12 @@ const ErrorsPage = () => {
             <summary className="cursor-pointer"><b className="tabular-nums">{num(g.n)}×</b> <span className="rounded bg-gray-800 px-1">{g.source}</span> {g.route || ''} {g.status ? `(${g.status})` : ''} — {g.message}{g.unseen ? <span className="ml-1 text-red-300">· new</span> : ''}</summary>
             <p className="mt-1 text-gray-400">First {when(g.first)} · last {when(g.last)}</p>
             {g.detail && <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-gray-900 p-2">{g.detail}</pre>}
-            {g.unseen > 0 && <Button size="sm" variant="outline" className="mt-1" onClick={() => void seen(g.fingerprint)}>Mark as looked at</Button>}
+            {topAdmin && g.unseen > 0 && <Button size="sm" variant="outline" className="mt-1" onClick={() => void seen(g.fingerprint)}>Mark as looked at</Button>}
           </details>
         ))}</div>}
       </Card>
       <Card title="Errors per day"><History hist={data.history} pick={sumN} format={n => `${num(n)} errors`} label="Errors per day" /></Card>
-      <Card title={`Logs database: ${data.logs.file}`} right={<Button size="sm" variant="outline" onClick={() => void cleanNow()}>Clean up now</Button>}>
+      <Card title={`Logs database: ${data.logs.file}`} right={topAdmin ? <Button size="sm" variant="outline" onClick={() => void cleanNow()}>Clean up now</Button> : undefined}>
         <p className="text-xs text-gray-300">{bytes(data.logs.db)} on disk (+ {bytes(data.logs.wal)} waiting to be merged). Its own file, separate from the accounts database.{data.logs.lastCleanup ? ` Last clean-up ${when(data.logs.lastCleanup.ts)}: ${Object.entries(data.logs.lastCleanup.deleted).filter(([, n]) => n).map(([t, n]) => `${num(n)} ${t}`).join(', ') || 'nothing was old enough'}.` : ' The first clean-up runs a minute after start, then every hour.'}</p>
         <table className="mt-2 w-full text-xs tabular-nums"><thead><tr className="text-left text-gray-400"><th className="py-1">Table</th><th className="text-right">Rows</th><th className="text-right">Oldest</th><th className="text-right">Kept</th></tr></thead>
           <tbody>{data.logs.tables.map(t => <tr key={t.name} className="border-t border-gray-800"><td className="py-1">{t.name}</td><td className="text-right">{num(t.rows)}</td><td className="text-right">{t.oldest ? when(t.oldest) : '–'}</td><td className="text-right">{t.keep}</td></tr>)}</tbody></table>
@@ -392,6 +399,7 @@ function useWpHealth() {
 }
 type Backups = { folders: { folder: string; exists: boolean; files: number; newest: { name: string; ts: number; bytes: number } | null }[]; marks: { ts: number; note: string | null }[]; newestTs: number | null; ageDays: number | null };
 const BackupsCard = ({ initial }: { initial: Backups }) => {
+  const topAdmin = useTopAdmin();
   const [b, setB] = useState(initial);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -406,14 +414,15 @@ const BackupsCard = ({ initial }: { initial: Backups }) => {
       {b.folders.map(f => <li key={f.folder}>{f.folder}: {!f.exists ? 'folder not there' : f.newest ? <>newest file {when(f.newest.ts)} ({bytes(f.newest.bytes)}, {num(f.files)} files)</> : 'empty'}</li>)}
       {b.marks.slice(0, 3).map(m => <li key={m.ts}>Recorded by you: {when(m.ts)}{m.note ? ` — ${m.note}` : ''}</li>)}
     </ul>
-    <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={e => { e.preventDefault(); void mark(); }}>
+    {topAdmin && <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={e => { e.preventDefault(); void mark(); }}>
       <input aria-label="Backup note" placeholder="Note (optional), e.g. full VPS backup, downloaded" value={note} maxLength={200} onChange={e => setNote(e.target.value)} className="min-w-0 flex-1 rounded border bg-gray-900 p-1 text-xs text-white" />
       <Button type="submit" size="sm" variant="outline" disabled={busy}>{busy ? 'Saving…' : 'I made a backup today'}</Button>
-    </form>
+    </form>}
     <p className="mt-1 text-[11px] text-gray-500">Backups on the VPS are made by hand today (README section 15), so press the button after each one. Folders mounted into uhub-api and listed in UMINION_BACKUP_DIRS are checked by themselves.</p>
   </Card>;
 };
 const DatabasesPage = () => {
+  const topAdmin = useTopAdmin();
   const { data, error } = useMonitor<{ files: DbFile[]; queries: { key: string; n: number; avg: number; max: number }[]; perDatabase: Record<string, number>; disk: { total: number; free: number } | null;
     uploadsBytes: number | null; notTimed: string[]; slowQueries: { ts: number; db: string; tbl: string; op: string; ms: number }[]; history: Hist; queryHistory: Hist; backups: Backups }>('databases');
   const { wp, wpError } = useWpHealth();
@@ -434,7 +443,7 @@ const DatabasesPage = () => {
     <Card title="SQLite databases (uhub-api)">
       <div className="space-y-2">{data.files.map(f => <details key={f.name} className="rounded border border-gray-800 p-2 text-xs">
         <summary className="cursor-pointer tabular-nums"><b>{f.name}</b> · {bytes(f.bytes)}{f.walBytes ? ` + ${bytes(f.walBytes)} WAL` : ''} · answers in {ms(f.pingMs ?? null)}{f.freePages ? ` · ${bytes((f.freePages || 0) * (f.pageSize || 0))} free inside` : ''}{f.error ? ` · ${f.error}` : ''}</summary>
-        <div className="mt-1 flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" onClick={() => void check(f.name)}>Check health</Button><span>{checks[f.name]}</span></div>
+        {topAdmin && <div className="mt-1 flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" onClick={() => void check(f.name)}>Check health</Button><span>{checks[f.name]}</span></div>}
         {f.tables && <table className="mt-1 w-full tabular-nums"><thead><tr className="text-left text-gray-400"><th>Table</th><th className="text-right">Rows</th><th className="text-right">Size</th></tr></thead>
           <tbody>{f.tables.slice(0, 15).map(t => <tr key={t.name} className="border-t border-gray-800"><td className="py-0.5">{t.name}</td><td className="text-right">{num(t.rows)}</td><td className="text-right">{t.bytes === null ? '–' : bytes(t.bytes)}</td></tr>)}</tbody></table>}
       </details>)}</div>
@@ -867,6 +876,7 @@ const checkStatus = (c: CheckState | null) => (!c || c.ok === null || c.ok === u
   : c.ok ? <Status level="ok" text={`Up${c.ms !== undefined ? ` · ${ms(c.ms)}` : ''}`} /> : <Status level="bad" text={`Down${c.note ? `: ${c.note}` : ''}`} />);
 const uptimeText = (c: CheckState | null) => (c && (c.uptime7 !== null || c.uptime30 !== null) ? `${c.uptime7 === null ? '–' : `${num(c.uptime7, 1)} %`} / ${c.uptime30 === null ? '–' : `${num(c.uptime30, 1)} %`}` : '–');
 const DbPortsPage = () => {
+  const topAdmin = useTopAdmin();
   const { data, error, reload } = useMonitor<DbHealth>('db-health');
   const [busy, setBusy] = useState(false);
   if (!data) return <><Problem error={error} />{!error && <Loading />}</>;
@@ -879,7 +889,8 @@ const DbPortsPage = () => {
       <Tile label="Databases" value={num(data.databases.length)} sub="SQLite files + MySQL" />
       <Tile label="This copy" value={data.copy === 'preview' ? 'Preview' : 'Production'} sub={data.copy === 'preview' ? 'localhost:4002 ports' : 'VPS ports'} />
     </Tiles>
-    <div className="mt-2"><Button type="button" size="sm" variant="outline" disabled={busy} onClick={checkNow}>{busy ? 'Checking…' : 'Check everything now'}</Button></div>
+    {topAdmin ? <div className="mt-2"><Button type="button" size="sm" variant="outline" disabled={busy} onClick={checkNow}>{busy ? 'Checking…' : 'Check everything now'}</Button></div>
+      : <p className="mt-2 text-xs text-gray-400">{WATCH_ONLY}</p>}
     {!data.schema.ok && <Card title="Missing tables or columns (the code expects them)">
       <ul className="space-y-1 text-xs text-red-300">{data.schema.gaps.map(g => <li key={g.file}><b>{g.file}</b>: {g.error || [...g.missingTables.map(t => `table ${t}`), ...g.missingColumns.map(m => `${m.table} → ${m.columns.join(', ')}`)].join(' · ')}</li>)}</ul>
       <p className="mt-1 text-[11px] text-gray-400">Fix: add them in uhub-api/scripts/init-data.cjs (it runs on every start) and restart uhub-api. Until then, anything using them fails with "no such column".</p>
@@ -932,7 +943,11 @@ const RADIO_EVENT_NAMES: Record<string, string> = {
 };
 const sqliteTime = (value: string) => Date.parse(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`);
 const UnionRadioPage = () => {
-  const topAdmin = useAuth().user?.is_high_high_high_admin === 1; // 22.034: the Reports list (with who reported) is the top admin's only
+  const authUser = useAuth().user;
+  const topAdmin = authUser?.is_high_high_high_admin === 1;
+  // 22.036 (Salem, answer 2): UnionRadio moderators (uA) read the Reports list too; the server hides who posted anonymous things
+  // from them and keeps every button on a report for the top admins. ~~top admin only~~ (out of date, 22.036)
+  const canReadReports = topAdmin || authUser?.is_radio_moderator === 1;
   const { data, error, reload } = useMonitor<RadioStats>('unionradio');
   const [topPeriod, setTopPeriod] = useState(1);
   const [deleteId, setDeleteId] = useState('');
@@ -1013,7 +1028,7 @@ const UnionRadioPage = () => {
       <p className="mt-1 text-[11px] text-gray-500">The shared queue holds up to 500 talks; each member can have 10 waiting. Checked every 15 seconds; each day's highest is kept for a year (counted from 13.055 on).</p>
     </Card>
     <Card title="Reports (all kinds, with who reported)" right={<Button type="button" size="sm" variant="outline" onClick={() => void reload()}>Refresh</Button>}>
-      {topAdmin ? <React.Suspense fallback={<Loading />}><ReportsPanel inline startGroup="radio" /></React.Suspense>
+      {canReadReports ? <React.Suspense fallback={<Loading />}><ReportsPanel inline startGroup="radio" /></React.Suspense>
         : <p className="text-xs text-gray-400" data-reports-hidden>Reports (with who reported) are shown to the top admin only. Admin Hub → UnionRadio#15 moderation lists the reported entries without names.</p>}
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
         <span>Delete an episode or talk by its ID number:</span>

@@ -27,7 +27,7 @@ const Evidence = ({ r }: { r: Report }) => {
     {(e.messages || []).map((m: any) => `${m.at} ${m.from === 'reporter' ? r.reporter : r.reported}: ${m.content}`).join('\n') || '(no messages between them)'}</pre>;
   if (['episode', 'talk', 'broadcast', 'golive', 'tv'].includes(r.context || '')) return <div className="rounded bg-gray-900 p-2 text-xs" data-report-ids>
     {e.episodeId && <p>{WHERE[r.context || ''] || 'Episode'} <b>#{e.episodeId}</b>{e.name ? ` "${e.name}"` : ''}</p>}
-    {e.anonymous && <p className="text-yellow-300">Posted anonymously{e.anonPosterId ? ` by logged-out visitor #${e.anonPosterId}` : ''}</p>}
+    {e.anonymous && <p className="text-yellow-300">Posted anonymously{e.anonPosterId ? ` by logged-out visitor #${e.anonPosterId}` : ''}{e.hiddenFromModerator ? ' (who posted it is hidden from moderators)' : ''}</p>}
     {e.broadcastId && <p>Broadcast <b>#{e.broadcastId}</b>{e.broadcastName ? ` "${e.broadcastName}"` : ''}</p>}
     {e.host && <p className="text-gray-400">Host: {e.host}</p>}
     {e.scheduledAt && <p className="text-gray-500">Aired / airs: {e.scheduledAt}</p>}
@@ -51,10 +51,13 @@ const FriendReportsPanel = ({ onClose, inline = false, startGroup = 'all' }: { o
   const [reports, setReports] = useState<Report[] | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [error, setError] = useState('');
+  // 22.036 (Salem, answer 2): a UnionRadio moderator (uA) reads every report, with no buttons; the server says so (readOnly) and
+  // hides who posted anything anonymous from them.
+  const [readOnly, setReadOnly] = useState(false);
   const load = useCallback(() => {
     setReports(null);
-    return friendsApi<{ reports: Report[]; counts: Record<string, number> }>(`/admin/reports?status=${filter}${group !== 'all' ? `&group=${group}` : ''}`)
-      .then(d => { setReports(d.reports); setCounts(d.counts); }).catch(e => setError(e.message));
+    return friendsApi<{ reports: Report[]; counts: Record<string, number>; readOnly?: boolean }>(`/admin/reports?status=${filter}${group !== 'all' ? `&group=${group}` : ''}`)
+      .then(d => { setReports(d.reports); setCounts(d.counts); setReadOnly(!!d.readOnly); }).catch(e => setError(e.message));
   }, [filter, group]);
   useEffect(() => { void load(); }, [load]);
   const act = (r: Report, action: string, question: string) => {
@@ -73,6 +76,7 @@ const FriendReportsPanel = ({ onClose, inline = false, startGroup = 'all' }: { o
       <p className="text-xs text-gray-400">Every report in one list: UnionRadio, chat rooms, World Feed, direct messages and profiles. ID numbers are shown to admins only. UmiMatch reports are in UmiMatch → Reports.</p>
       <div className="flex flex-wrap gap-2">{GROUPS.map(([value, label]) => <Button key={value} size="sm" variant={group === value ? 'default' : 'outline'} onClick={() => setGroup(value)}>{label}</Button>)}</div>
       <div className="flex flex-wrap gap-2">{FILTERS.map(([value, label]) => <Button key={value} size="sm" variant={filter === value ? 'default' : 'outline'} onClick={() => setFilter(value)}>{label} ({counts[value] || 0})</Button>)}</div>
+      {readOnly && <p className="text-xs text-gray-300" data-reports-read-only>You can read every report. The buttons on them are the top admins'; use Admin Hub → UnionRadio#15 moderation to delete or ban.</p>}
       {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
       {!reports ? <div className="uhub-skeleton h-24 w-full rounded" role="status" aria-label="Loading reports" />
         : !reports.length ? <p className="text-sm text-gray-400">No reports here.</p>
@@ -82,7 +86,7 @@ const FriendReportsPanel = ({ onClose, inline = false, startGroup = 'all' }: { o
               {r.banned ? ' · talking-banned' : ''}{r.chatsBanned ? ' · banned from chats' : ''}{r.worldFeedBanned ? ' · banned from World Feed' : ''}{r.permabanned ? ' · PermaBanned' : ''}: {r.reason}</summary>
             <div className="mt-2 space-y-2">
               <Evidence r={r} />
-              <div className="flex flex-wrap gap-2">
+              {!readOnly && <div className="flex flex-wrap gap-2">
                 {r.status === 'open' && <>
                   <Button size="sm" variant="outline" onClick={() => act(r, 'archive', 'Archive this report? It is kept and moves to Archived.')}>Archive</Button>
                   <Button size="sm" variant="outline" onClick={() => act(r, 'delete', 'Delete this report? It is hidden from the lists (still kept in the database as a log).')}>Delete report</Button>
@@ -104,7 +108,7 @@ const FriendReportsPanel = ({ onClose, inline = false, startGroup = 'all' }: { o
                   ? <Button size="sm" variant="outline" onClick={() => act(r, 'unpermaban', 'Lift the PermaBan? The uHub opens for them again.')}>Lift PermaBan</Button>
                   : <Button size="sm" variant="destructive" className="bg-black text-orange-400 hover:bg-gray-900" onClick={() => act(r, 'permaban', `PermaBan ${r.reported || 'this account'}? The uHub closes for them (the black-and-orange notice). Can be lifted here or by hand.`)}>PermaBan</Button>)}
                 {r.status !== 'open' && <Button size="sm" variant="ghost" className="bg-transparent text-white hover:bg-gray-800" onClick={() => act(r, 'reopen', 'Move this report back to Open?')}>Reopen</Button>}
-              </div>
+              </div>}
             </div>
           </details>
         ))}</div>}

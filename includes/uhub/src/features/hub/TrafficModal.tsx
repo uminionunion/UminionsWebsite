@@ -59,7 +59,8 @@ const TrafficModal = ({ onClose }: { onClose: () => void }) => {
   const max = stats ? Math.max(1, ...stats.days.map(day => day.hits)) : 1;
   const shown = stats && hovered !== null ? stats.days[hovered] : null;
 
-  return <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 p-4" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+  // 22.036 (Salem C): 14px text everywhere in Traffic (uhub-admin-text14, index.css).
+  return <div className="uhub-admin-text14 fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 p-4" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
     <div role="dialog" aria-modal="true" aria-label={PAGE_TITLES[page]} className="uhub-traffic w-[94vw] max-w-4xl max-h-[90vh] overflow-y-auto rounded-md border border-gray-700 bg-black p-4 text-white">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 font-bold"><BarChart3 className="h-4 w-4" /> {PAGE_TITLES[page]}</h3>

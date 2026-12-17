@@ -7,7 +7,7 @@ import os from 'os';
 import path from 'path';
 import tls from 'tls';
 import { authenticate } from './auth-middleware.js';
-import { canViewTraffic } from './admin-roles.js'; // 22.034 (~~isTopAdmin~~)
+import { adminPowers, canViewTraffic } from './admin-roles.js'; // 22.034 (~~isTopAdmin~~); 22.036 adminPowers
 import { clientAddress } from './client-address.js';
 import { cleanupLogs, dayOf, ERROR_KEEP_DAYS, flushLogs, level, logError, logEvent, logProbe, logRequest, logsDb, logsPath, RAW_KEEP_DAYS, recentQueries, SLOW_QUERY_MS, startLogWriter, stat, } from './monitor-db.js';
 import { addDbHealthRoutes, checkSchemaOnStart, healthChecks } from './db-health.js';
@@ -518,10 +518,18 @@ router.post('/api/monitor/beacon', (req, res) => {
 // ---------- admin pages ----------
 // 22.034 (Salem C): top admins AND limited Traffic viewers (users.is_traffic_viewer, admin-roles.ts). Pages 17–19 keep their own
 // user-id-1 check (store/sales-stats.ts, error-trace.ts). ~~top admins only~~ (out of date, 22.034)
+export const TRAFFIC_WATCH_ONLY_TEXT = 'You can watch Traffic, but only the top admins can press this.';
+const RADIO_DELETE_PATH = '/api/monitor/unionradio/episodes/';
 async function topAdminOnly(req, res, next) {
     try {
         if (!(await canViewTraffic(req.user?.userId)))
             return res.status(403).json({ error: 'Only the admins with the Traffic button can see site health.' });
+        // 22.036 (Salem, answer 3): a limited Traffic viewer (uA) only WATCHES. Every button that changes or runs something here
+        // (Clean up now, Check health, Check now, mark an error seen, mark a backup) is the top admins' only. The one exception is
+        // UnionRadio's delete-by-ID, which unionradio-stats.ts checks itself (radio moderators, logged in RadioModerationLog).
+        if (!['GET', 'HEAD'].includes(req.method) && !req.path.startsWith(RADIO_DELETE_PATH) && !(await adminPowers(req.user?.userId)).topAdmin) {
+            return res.status(403).json({ error: TRAFFIC_WATCH_ONLY_TEXT });
+        }
         res.setHeader('Cache-Control', 'no-store, private');
         next();
     }

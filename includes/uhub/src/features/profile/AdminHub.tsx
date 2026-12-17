@@ -75,7 +75,7 @@ const UHomeHubButtonsAdminModal = ({ onClose }: { onClose: () => void }) => {
       setIsSaving(false);
     }
   };
-  return <div className="fixed inset-0 z-[100300] flex items-center justify-center bg-black/75 p-4">
+  return <div className="uhub-admin-text14 fixed inset-0 z-[100300] flex items-center justify-center bg-black/75 p-4">
     <div role="dialog" aria-modal="true" aria-label="uHome-Hub button titles and backgrounds" className="uhub-uhome-hub-buttons-admin max-h-[86vh] w-[92vw] max-w-3xl overflow-y-auto rounded-md border bg-black p-4 text-white">
       <div className="mb-3 flex items-center justify-between"><h3 className="font-bold">uHome-Hub buttons #01–#30: titles &amp; background images</h3><Button type="button" variant="outline" size="sm" onClick={onClose}>Close</Button></div>
       <p className="my-2 text-xs text-muted-foreground">Leave a title blank to show the button number. Background images are optional; buttons without one stay transparent.</p>
@@ -138,7 +138,8 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
   const radioModButton = (limited ? user?.is_radio_moderator === 1 : true)
     ? <Button className="bg-purple-700 hover:bg-purple-800 text-white text-sm font-bold" onClick={() => setPanel('radiomod')} data-admin-radio-mod>UnionRadio#15 moderation</Button> : null;
   const [category, setCategory] = useState<'pictures' | 'people' | 'site'>('pictures'); // 13.059 (Salem B.2.9): category pages
-  return <>
+  // 22.036 (Salem C): uhub-admin-text14 = 14px text in the Admin Hub and every window it opens (index.css; display: contents).
+  return <div className="uhub-admin-text14 contents">
   <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 p-4">
     <div role="dialog" aria-modal="true" aria-label="Admin Hub" className="uhub-admin-hub w-[92vw] max-w-xl rounded-md border bg-black p-4 text-white">
       <div className="mb-3 flex items-center justify-between">
@@ -206,7 +207,7 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
       </div>
     )}
   </Suspense>
-  </>;
+  </div>;
 };
 
 export const ManagedCarouselAdminModal = ({ slot, onClose }: { slot: ManagedCarouselAdminTarget | null; onClose: () => void }) => {
@@ -278,7 +279,7 @@ export const ManagedCarouselAdminModal = ({ slot, onClose }: { slot: ManagedCaro
       setIsSubmitting(false);
     }
   };
-  return <div className="fixed inset-0 z-[100300] flex items-center justify-center bg-black/75 p-4">
+  return <div className="uhub-admin-text14 fixed inset-0 z-[100300] flex items-center justify-center bg-black/75 p-4">
     <form onSubmit={handleSubmit} className="max-h-[86vh] w-[92vw] max-w-3xl overflow-y-auto rounded-md border bg-black p-4 text-white">
       <div className="mb-3 flex items-center justify-between"><h3 className="font-bold">Edit {slotLabel} carousel ({items.length}/{maxItems})</h3><Button type="button" variant="outline" size="sm" onClick={onClose}>Close</Button></div>
       {slot === 'left' && <div className="mb-3 flex gap-2">
