@@ -11,8 +11,8 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { useAuth } from '../../hooks/useAuth';
-import { setSiteMuted, useSiteWideMute } from '../../lib/media-sound';
-import { listenLive, pauseOrResume, useRadio, type RadioEpisode } from '../../lib/radio-engine';
+import { useSiteWideMute } from '../../lib/media-sound';
+import { listenLive, pauseOrResume, soundOn, useRadio, useRadioWatchingMuted, type RadioEpisode } from '../../lib/radio-engine';
 import { RadioIcon, radioApi, type RadioIconName } from './radio-ui';
 import { NowPlayingBar, RadioControlGroup } from './NowPlayingBar';
 import { RadioVideoStage, useMutedVideoTakeover } from './radio-video';
@@ -110,11 +110,12 @@ let firstUnmuteDone = false;
 export function RadioUnmuteButton({ onFirstUnmute, onPlay, className = '' }: { onFirstUnmute?: () => void; onPlay?: () => void; className?: string }) {
   const radio = useRadio();
   const { muted, toggle } = useSiteWideMute();
-  const hearing = !muted && radio.mode !== 'off' && (radio.status === 'playing' || radio.status === 'loading');
+  const watchingMuted = useRadioWatchingMuted(); // 22.033: an airing video playing by itself, muted
+  const hearing = !muted && !watchingMuted && radio.mode !== 'off' && (radio.status === 'playing' || radio.status === 'loading');
   const click = () => {
     if (hearing) { toggle(); return; } // mute, as the old speaker did
-    if (muted) toggle();
-    setSiteMuted(false);
+    // ~~if (muted) toggle(); setSiteMuted(false);~~ (out of date, 22.033: soundOn also ends muted watching)
+    soundOn();
     if (radio.mode === 'off' || !radio.current) listenLive();
     else if (radio.status !== 'playing' && radio.status !== 'loading') pauseOrResume();
     onPlay?.(); // 13.058 (Salem F): the far-right column turns to UnionRadio#15
@@ -130,7 +131,7 @@ export function RadioUnmuteButton({ onFirstUnmute, onPlay, className = '' }: { o
   );
 }
 
-/** Mobile: a small "ON AIR" note to the left of the speaker while something is live (tap = listen). */
+/** Mobile: a small "ON AIR" note while something is live (tap = listen). ~~to the left of the speaker~~ (out of date, 22.033: above it). */
 export function OnAirChip() {
   const radio = useRadio();
   const live = liveEpisodeOf(radio.channels);

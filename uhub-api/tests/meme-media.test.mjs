@@ -257,11 +257,14 @@ test('site and per-user MemeBox sound stay independent and preferences persist',
     document: { querySelectorAll: selector => selector === '[data-union-radio-player]' ? [sitePlayer] : [memePlayer] },
   });
   const sound = await create();
-  assert.equal(sound.useSiteWideMute().muted, true);
+  // ~~site sound starts muted~~ (out of date, 22.033, Salem B: the site starts UNMUTED; Mute is only for people who pick it)
+  assert.equal(sound.useSiteWideMute().muted, false);
+  assert.equal(sound.useMemeMute(42).muted, true);
+  sound.useSiteWideMute().toggle();
+  assert.equal(sitePlayer.muted, true);
   assert.equal(sound.useMemeMute(42).muted, true);
   sound.useSiteWideMute().toggle();
   assert.equal(sitePlayer.muted, false);
-  assert.equal(sound.useMemeMute(42).muted, true);
   sound.useMemeMute(42).setMuted(false);
   sound.useSiteWideMute().toggle();
   assert.equal(sitePlayer.muted, true);
@@ -270,7 +273,7 @@ test('site and per-user MemeBox sound stay independent and preferences persist',
   assert.equal(sound.useMemeMute(43).muted, true);
   const reload = await create();
   assert.equal(reload.useMemeMute(42).muted, false);
-  assert.equal(reload.useSiteWideMute().muted, true);
+  assert.equal(reload.useSiteWideMute().muted, false, 'site sound is not saved: every visit starts unmuted (22.033)');
   sound.useMemeMute(42).setMuted(true);
   assert.equal((await create()).useMemeMute(42).muted, true);
 });

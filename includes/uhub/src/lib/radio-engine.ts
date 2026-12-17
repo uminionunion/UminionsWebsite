@@ -268,9 +268,10 @@ function player() {
   audio.setAttribute('aria-hidden', 'true');
   audio.style.display = 'none';
   audio.volume = state.volume;
-  audio.muted = isSiteMuted();
+  audio.muted = isSiteMuted() || mutedWatch; // 22.033
   document.body.appendChild(audio);
-  onSiteMuteChange(() => { if (audio) audio.muted = isSiteMuted(); });
+  // 22.033: switching site sound back on also ends muted watching (the person asked for sound).
+  onSiteMuteChange(() => { if (!isSiteMuted()) setMutedWatch(false); if (audio) audio.muted = isSiteMuted() || mutedWatch; });
   audio.addEventListener('playing', () => {
     set({ status: 'playing', notice: '' });
     noteHeard(state.current?.id);
@@ -496,18 +497,17 @@ function followChannels() {
   const playing = state.current;
   // 13.059 (Salem B.2.1): muted watching (watchVideoMuted) follows videos only; it ends when no video is on, and turns into normal
   // listening as soon as the site is unmuted.
+  // ~~turns into normal listening as soon as the site is unmuted~~ (out of date, 22.033: the site starts unmuted, so muted watching ends
+  // when the person asks for sound: Unmute, "Tap for sound", Listen, a pick, or the site speaker switched back on; see soundOn()).
   if (mutedWatch) {
-    if (!isSiteMuted()) mutedWatch = false;
-    else {
-      const still = playing ? channelOf(playing.id) : null;
-      if (still?.episode && isVideoItem(still.episode)) return;
-      const video = firstVideoChannel();
-      if (video?.episode) { void tuneEpisode(video.episode, video.episode.id); return; }
-      mutedWatch = false;
-      stopAudio();
-      set({ mode: 'off', current: null, status: 'idle', tunedTo: null, notice: '' });
-      return;
-    }
+    const still = playing ? channelOf(playing.id) : null;
+    if (still?.episode && isVideoItem(still.episode)) return;
+    const video = firstVideoChannel();
+    if (video?.episode) { void tuneEpisode(video.episode, video.episode.id); return; }
+    setMutedWatch(false);
+    stopAudio();
+    set({ mode: 'off', current: null, status: 'idle', tunedTo: null, notice: '' });
+    return;
   }
   // 13.054: on your own timeline (paused / rewound / restarted) nothing interrupts you, even after the air time ends.
   if (playing && state.behindLive) {
@@ -549,12 +549,31 @@ function followChannels() {
 // unionTV#15 episode play, muted, in the takeover spots (phone: the "Coming Soon This Week!!!" spot; desktop: the takeover panel).
 // It never interrupts anything you chose to play, never unmutes, and stops when no video is on.
 let mutedWatch = false;
+// 22.033 (Salem B, 2026-12-17): the site starts UNMUTED (Mute is only for people who pick it), so muted watching keeps its own mute:
+// the player is muted while the site is muted OR while a video plays by itself (browsers only start a video by itself when it is muted).
+const mutedWatchListeners = new Set<() => void>();
+function setMutedWatch(on: boolean) {
+  if (mutedWatch === on) return;
+  mutedWatch = on;
+  if (audio) audio.muted = isSiteMuted() || mutedWatch;
+  mutedWatchListeners.forEach(listener => listener());
+}
+/** True while an airing video plays by itself, muted (the speaker buttons then offer sound). */
+export const useRadioWatchingMuted = () => useSyncExternalStore(
+  listener => { mutedWatchListeners.add(listener); return () => { mutedWatchListeners.delete(listener); }; }, () => mutedWatch);
+/** 22.033: the person asked for sound (Unmute, "Tap for sound"): ends muted watching and turns site sound on. */
+export function soundOn() {
+  setMutedWatch(false);
+  setSiteMuted(false);
+  if (audio) audio.muted = isSiteMuted();
+}
 const firstVideoChannel = () => state.channels.find(c => isVideoItem(c.episode) && !isHiddenEpisode(c.episode)) || null;
 export function watchVideoMuted() {
-  if (!isSiteMuted() || state.mode === 'replay' || (state.current && !mutedWatch)) return;
+  // ~~if (!isSiteMuted() || ...)~~ (out of date, 22.033: the site starts unmuted; the video still starts muted, by its own mute)
+  if (state.mode === 'replay' || (state.current && !mutedWatch)) return;
   const channel = firstVideoChannel();
   if (!channel?.episode || state.current?.id === channel.episode.id) return;
-  mutedWatch = true;
+  setMutedWatch(true);
   void tuneEpisode(channel.episode, channel.episode.id);
 }
 let videoShowing = false;
@@ -636,7 +655,7 @@ function preloadNextTalk(force = false) {
 /** Listen: live, on the channel you pick (or the default one). Turns site sound on: you asked to hear it. */
 export function listenLive(target?: number | 'talk') {
   afterPick = null;
-  mutedWatch = false; // 13.059: a real Listen
+  setMutedWatch(false); // 13.059: a real Listen
   setSiteMuted(false);
   if (gapTimer) { window.clearTimeout(gapTimer); gapTimer = null; }
   if (state.current && (target === undefined || target === 'talk' || target !== state.current.id)) leaveCurrent();
@@ -659,7 +678,7 @@ export function listenLive(target?: number | 'talk') {
 
 export function stopRadio() {
   afterPick = null;
-  mutedWatch = false; // 13.059
+  setMutedWatch(false); // 13.059
   stopAudio();
   set({ mode: 'off', current: null, status: 'idle', tunedTo: null, notice: '', replayQueue: [], replayLabel: '', behindLive: false, held: [], positions: {}, fresh: [] });
   updateMediaSession(null);
@@ -739,7 +758,7 @@ export function setRadioVolume(volume: number) {
 
 /** Replay one archived episode, or a whole list (a tag station plays its best one after another). */
 export function playReplay(queue: RadioEpisode[], index = 0, label = '') {
-  mutedWatch = false; // 13.059
+  setMutedWatch(false); // 13.059
   if (!queue.length) return;
   afterPick = null;
   setSiteMuted(false);
@@ -780,7 +799,7 @@ async function playReplayIndex(index: number) {
  */
 let afterPick: { target: number | 'talk' | null } | null = null;
 export function playPicked(episode: RadioEpisode) {
-  mutedWatch = false; // 13.059
+  setMutedWatch(false); // 13.059
   const wasLive = state.mode === 'live' && (state.status === 'playing' || state.status === 'loading');
   const target = wasLive ? state.tunedTo : null;
   playReplay([episode], 0, 'Your pick');

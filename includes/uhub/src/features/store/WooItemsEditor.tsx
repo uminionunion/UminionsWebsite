@@ -1,5 +1,6 @@
 // README 22.021–22.023 (v3.6.01 miniPatch, Salem 2026-12-16): Admin Hub → Store, for the logged-in user id 1.
 //   SendRestBox: "Send the rest to WooCommerce" (new 2026_ SKUs, exact-name joins, then missing pictures), with a preview and progress.
+//   PictureSyncBox (22.031): "Fix WooCommerce pictures" for every linked product (missing or broken pictures), with Check only first.
 //   WooItemsEditor: every WooCommerce product, searchable; edit name, pictures, SKU, URL slug, descriptions, prices and shipping.
 //   What is saved here is saved in WooCommerce itself (the real products list), then copied onto the linked uHub product.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -19,7 +20,7 @@ const call = async (path: string, init: RequestInit = {}) => {
 const PICTURE_WHY: Record<string, string> = {
   set: 'added', same: 'already there', outside: 'not copied: it is on another website', 'not-found': 'not copied: file not found',
   'not-a-picture': 'not copied: not a JPG, PNG, GIF or WebP picture', 'download-failed': 'not copied: WordPress could not fetch it',
-  'save-failed': 'not copied: WordPress could not save it',
+  'save-failed': 'not copied: WordPress could not save it', 'too-big': 'not copied: bigger than 20 MB with no small copy',
 };
 
 export function SendRestBox({ onDone }: { onDone: () => void }) {
@@ -106,6 +107,90 @@ export function SendRestBox({ onDone }: { onDone: () => void }) {
   );
 }
 
+// README 22.031 (Salem 2026-12-17): "Fix WooCommerce pictures". Every linked product: a missing or broken WooCommerce picture gets the
+// uHub product's picture; a working one is never replaced; one removed on purpose stays removed. "Check only" changes nothing.
+const SYNC_RESULT: Record<string, string> = {
+  set: 'picture added', repaired: 'broken picture replaced', 'has-picture': 'picture is fine', 'removed-by-admin': 'removed on purpose (left alone)',
+  'broken-cleared': 'broken picture taken off', missing: 'no picture', broken: 'broken picture', error: 'error',
+};
+export function PictureSyncBox({ onDone }: { onDone: () => void }) {
+  const [info, setInfo] = useState<any>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const wasRunning = useRef(false);
+  const load = useCallback(async () => {
+    try {
+      const answer = await call('/api/store/admin/picture-sync');
+      setInfo(answer);
+      if (wasRunning.current && !answer.job?.running) onDone();
+      wasRunning.current = !!answer.job?.running;
+    } catch (error) { setNote((error as Error).message); }
+  }, [onDone]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!info?.job?.running) return undefined;
+    const timer = window.setTimeout(() => { void load(); }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [info, load]);
+  const start = async (mode: 'check' | 'fix') => {
+    setBusy(true); setNote('');
+    try { await call('/api/store/admin/picture-sync', { method: 'POST', body: JSON.stringify({ mode }) }); wasRunning.current = true; await load(); }
+    catch (error) { setNote((error as Error).message); }
+    finally { setBusy(false); }
+  };
+  const job = info?.job;
+  const preview = info?.preview;
+  const c = job?.counts || {};
+  const items: any[] = job?.items || [];
+  const shown = showAll ? items : items.filter(i => i.result !== 'has-picture');
+  return (
+    <section className="mb-3 rounded border border-sky-700 p-2" aria-label="Fix WooCommerce pictures">
+      <h4 className="mb-1 font-semibold">Fix WooCommerce pictures</h4>
+      <p className="mb-1 text-gray-400">
+        Goes through every uHub product that is linked to a WooCommerce product. A WooCommerce product with no picture, or with a broken
+        picture (its file is gone), gets the uHub product&apos;s picture. A working WooCommerce picture is never replaced, and a picture you
+        removed in the editor stays removed. Check only shows what would happen and changes nothing.
+      </p>
+      {preview && (
+        <p className="mb-1">
+          Linked now: {preview.linked} ({preview.withUhubPicture} have a uHub picture). WooCommerce shows no picture on {preview.wooShowsNoPicture}.
+          Broken pictures are only found by a check.
+        </p>
+      )}
+      {job?.running && <p role="status" className="mb-1 text-amber-300">{job.step}… {job.done} of {job.total}</p>}
+      {job && !job.running && job.finishedAt && (
+        <p role="status" className="mb-1" data-picture-sync-summary>
+          Last {job.mode === 'fix' ? 'fix' : 'check'} ({String(job.finishedAt).slice(0, 16).replace('T', ' ')}): {job.step}.{' '}
+          {job.mode === 'fix'
+            ? <>Added {c['result:set'] || 0}, broken ones replaced {c['result:repaired'] || 0}, broken ones taken off {c['result:broken-cleared'] || 0},
+              fine {c.ok || 0}, removed on purpose {c['removed-by-admin'] || 0}, could not copy {c.cannot || 0}, errors {c.error || 0}.</>
+            : <>Fine {c.ok || 0}, no picture {c.missing || 0}, broken {c.broken || 0}, removed on purpose {c['removed-by-admin'] || 0}.
+              A fix would copy {c.canFix || 0}; {c.cannot || 0} can&apos;t be copied; errors {c.error || 0}.</>}
+          {job.galleryCleared ? ` Broken gallery pictures taken out: ${job.galleryCleared}.` : ''}
+          {c.brokenGallery ? ` Products with broken gallery pictures: ${c.brokenGallery}.` : ''}
+          {job.placeholder ? ` WooCommerce's stand-in picture: ${job.placeholder}.` : ''}
+        </p>
+      )}
+      {items.length > 0 && (
+        <details className="mb-1"><summary className="cursor-pointer text-gray-300">Each product ({shown.length}{showAll ? '' : ' that need a look'})</summary>
+          <label className="my-1 flex items-center gap-1"><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} /> Show the fine ones too</label>
+          <ul className="list-disc pl-4">{shown.map((i: any) => (
+            <li key={`${i.productId}-${i.wcId}`}>#{i.productId} {i.name} (WooCommerce {i.wcId}): {SYNC_RESULT[i.result] || i.result}{i.why ? ` – ${i.why}` : ''}</li>
+          ))}</ul>
+        </details>
+      )}
+      <div className="flex flex-wrap gap-1">
+        <Button type="button" size="sm" variant="outline" disabled={busy || job?.running} onClick={() => start('check')} data-picture-check>Check only</Button>
+        <Button type="button" size="sm" className="bg-sky-600 text-white hover:bg-sky-700" disabled={busy || job?.running} onClick={() => start('fix')} data-picture-fix>
+          Fix WooCommerce pictures
+        </Button>
+      </div>
+      {note && <p role="status" className="mt-1 text-xs">{note}</p>}
+    </section>
+  );
+}
+
 const FILTERS = [['', 'All'], ['2026', 'SKU starts with 2026'], ['nopicture', 'No picture'], ['nosku', 'No SKU'], ['unlinked', 'Not linked to the uHub']] as const;
 
 export default function WooItemsEditor() {
@@ -127,6 +212,7 @@ export default function WooItemsEditor() {
   return (
     <div>
       <SendRestBox onDone={() => { void load(); }} />
+      <PictureSyncBox onDone={() => { void load(); }} />
       <div className="mb-2 flex flex-wrap items-end gap-2">
         <label className="flex flex-col">Search name or SKU
           <input value={q} onChange={e => { setQ(e.target.value); setPage(1); }} className="rounded border border-gray-600 bg-black px-2 py-1 text-white" />
@@ -237,7 +323,7 @@ function WooItemForm({ wcId, onBack }: { wcId: number; onBack: () => void }) {
       {p && <>
         {input('name', 'Name', { required: true, maxLength: 300 })}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {input('sku', 'SKU', { maxLength: 64, pattern: '[A-Za-z0-9][A-Za-z0-9._-]{1,63}' })}
+          {input('sku', 'SKU', { maxLength: 64, pattern: '[A-Za-z0-9][A-Za-z0-9.,_\\-]{1,63}' })}
           {input('slug', 'URL slug (the end of the product address)', { maxLength: 200 })}
         </div>
         {p.price_editable ? (

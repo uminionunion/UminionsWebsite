@@ -4,8 +4,8 @@
 // move around the hub. Stages: the takeover panel at the top of UnionNews (desktop "blue" area), the phone's UnionNews#14 carousel
 // spot ("Coming Soon This Week!!!", Salem B.2.1), and UnionRadio#15's Live Now page. Videos start muted unless the site is unmuted.
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
-import { radioMediaElement, useRadio, useRadioVideoShowing, KIND_NAMES, isVideoItem, watchVideoMuted } from '../../lib/radio-engine';
-import { useSiteWideMute, setSiteMuted } from '../../lib/media-sound';
+import { radioMediaElement, soundOn, useRadio, useRadioVideoShowing, useRadioWatchingMuted, KIND_NAMES, isVideoItem, watchVideoMuted } from '../../lib/radio-engine';
+import { useSiteWideMute } from '../../lib/media-sound';
 
 const stages: HTMLDivElement[] = [];
 
@@ -39,7 +39,9 @@ export function useMutedVideoTakeover(enabled = true) {
 export function RadioVideoStage({ className = '', label = true }: { className?: string; label?: boolean }) {
   const showing = useRadioVideoShowing();
   const radio = useRadio();
-  const { muted } = useSiteWideMute();
+  const { muted: siteMuted } = useSiteWideMute();
+  const watchingMuted = useRadioWatchingMuted();
+  const muted = siteMuted || watchingMuted; // 22.033: the site starts unmuted; a video that started by itself is still muted
   const box = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const node = box.current;
@@ -65,7 +67,7 @@ export function RadioVideoStage({ className = '', label = true }: { className?: 
       )}
       {muted && (
         <button type="button" className="absolute bottom-1 right-1 rounded border border-white/60 bg-black/70 px-2 py-0.5 text-xs text-white hover:bg-orange-600"
-          onClick={() => setSiteMuted(false)} data-radio-video-unmute aria-label="Unmute the video">
+          onClick={soundOn} data-radio-video-unmute aria-label="Unmute the video">
           🔇 Tap for sound
         </button>
       )}

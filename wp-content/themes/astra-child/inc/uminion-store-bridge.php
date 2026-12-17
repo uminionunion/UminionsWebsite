@@ -19,6 +19,9 @@
 if (!defined('ABSPATH')) { exit; }
 
 const UMINION_STORE_CATEGORIES = 30; // union-store-00 .. union-store-30, plus member-stores and pixeltickets
+// 22.031 (Salem 2026-12-17): commas are allowed in a SKU (the Sister Union SKUs look like iArt06,505.02.01A; WooCommerce takes them).
+// Same pattern as SKU_PATTERN in uhub-api/server/store/catalog.ts and includes/uhub/src/features/store/SkuField.tsx.
+const UMINION_STORE_SKU_PATTERN = '/^[A-Za-z0-9][A-Za-z0-9.,_-]{1,63}$/';
 
 function uminion_store_api_base() {
     if (function_exists('uminion_traffic_uhub_api_base')) { return uminion_traffic_uhub_api_base(); }
@@ -84,6 +87,9 @@ function uminion_store_route(WP_REST_Request $request) {
             case 'product-edit':      return uminion_store_product_edit($body);
             case 'product-set-sku':   return uminion_store_product_set_sku($body);
             case 'product-picture':   return uminion_store_product_picture($body);
+            // 22.031 (Salem 2026-12-17): "Fix WooCommerce pictures" (check, then fix) and WooCommerce's own stand-in picture.
+            case 'picture-sync':      return uminion_store_product_picture_sync($body);
+            case 'picture-placeholder': return uminion_store_picture_placeholder($body);
         }
         return new WP_REST_Response(['ok' => false, 'error' => 'Unknown store route'], 404);
     } catch (Throwable $e) {
@@ -179,11 +185,15 @@ function uminion_store_category_id($slug) {
 
 /**
  * Where a uHub picture lives (v3.6.01: union-store pictures too, not only /api/uploads). Returns an array, or a reason string:
- *   /api/uploads/<file>, /data/uploads|originals/<file>          → fetched from uhub-api (inside Docker)
+ *   /api/uploads/<file>, /data/uploads|originals|broadcast-images|profile-images/<file> → fetched from uhub-api (inside Docker)
  *   /wp-content/uploads/...                                       → the picture already in the media library (or its file)
- *   /includesUserPictures/<file>, /StoreProductsAndImagery/<file> → the file on this WordPress (never outside that folder)
+ *   /includesUserPictures/, /StoreProductsAndImagery/, /uploads/, /uploadsSecondary/, /defaultUminionUassets/,
+ *   /EmojisForUminionWebsite/, /uhub/dist/ <file>                 → the file on this WordPress (never outside that folder)
  *   https://uminion.com/... (or this site's own address)          → the same, by its path
  *   any other website                                             → 'outside' (never fetched)
+ * 22.031 (Salem 2026-12-17): file names may hold spaces, commas, #, &, ', parentheses and other letters (the old uploads were saved as
+ * <time>-<the member's own file name>, like "1702…-iArt06,505.02.01A Front.png"). Only these are refused: "..", a backslash, control
+ * characters, and anything that does not end in .jpg/.jpeg/.png/.gif/.webp. The realpath check still keeps local files inside their folder.
  */
 function uminion_store_picture_source($image_url) {
     $url = trim((string) $image_url);
@@ -191,67 +201,120 @@ function uminion_store_picture_source($image_url) {
     if (preg_match('#^https?://#i', $url)) {
         $host = strtolower((string) wp_parse_url($url, PHP_URL_HOST));
         $home = strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST));
-        $ours = in_array($host, ['uminion.com', 'www.uminion.com'], true) || ($home !== '' && $host === $home);
+        $ours = in_array($host, ['uminion.com', 'www.uminion.com', 'localhost', '127.0.0.1', 'uhub-api', 'wordpress'], true) || ($home !== '' && $host === $home);
         if (!$ours) { return 'outside'; }
         $url = (string) wp_parse_url($url, PHP_URL_PATH);
+    } elseif (preg_match('#^(api|data)/#', $url)) {
+        $url = '/' . $url; // saved without the first slash
     }
-    $url = rawurldecode((string) strtok($url, '?#'));
-    if ($url === '' || strpos($url, '..') !== false || strpos($url, "\0") !== false || strpos($url, '\\') !== false) { return 'not-found'; }
+    $url = (string) strtok($url, '?');
+    if (!preg_match('/\.(jpe?g|png|gif|webp)$/i', $url)) { $url = (string) strtok($url, '#'); } // a # inside a file name stays
+    $url = rawurldecode($url);
+    if ($url === '' || strpos($url, '..') !== false || strpos($url, "\0") !== false || strpos($url, '\\') !== false || preg_match('/[\x00-\x1f\x7f]/', $url)) { return 'not-found'; }
     if (!preg_match('/\.(jpe?g|png|gif|webp)$/i', $url)) { return 'not-a-picture'; }
-    if (preg_match('#^/api/uploads/([A-Za-z0-9._-]{1,200}(?:/[A-Za-z0-9._-]{1,200})?)$#', $url, $m)) {
+    $part = '[^/]{1,240}';
+    if (preg_match('#^/api/uploads/((?:' . $part . '/){0,3}' . $part . ')$#u', $url, $m)) {
         return ['kind' => 'api', 'path' => '/api/uploads/' . $m[1]];
     }
-    if (preg_match('#^/data/(uploads|originals)/([A-Za-z0-9._-]{1,200}(?:/[A-Za-z0-9._-]{1,200})?)$#', $url, $m)) {
+    if (preg_match('#^/data/(uploads|originals|broadcast-images|profile-images)/((?:' . $part . '/){0,3}' . $part . ')$#u', $url, $m)) {
         return ['kind' => 'api', 'path' => '/data/' . $m[1] . '/' . $m[2]];
     }
     if (strpos($url, '/wp-content/uploads/') === 0) {
         $known = attachment_url_to_postid(home_url($url));
-        if ($known) { return ['kind' => 'media', 'id' => (int) $known]; }
+        if ($known && uminion_store_attachment_ok($known)) { return ['kind' => 'media', 'id' => (int) $known]; }
     }
-    if (preg_match('#^/(includesUserPictures|StoreProductsAndImagery|wp-content/uploads)/[A-Za-z0-9 ._()+/-]{1,300}$#', $url, $m)) {
+    if (preg_match('#^/(includesUserPictures|StoreProductsAndImagery|wp-content/uploads|uploadsSecondary|uploads|defaultUminionUassets|EmojisForUminionWebsite|uhub/dist)/((?:' . $part . '/){0,4}' . $part . ')$#u', $url, $m)) {
         $base = realpath(ABSPATH . $m[1]);
         $file = realpath(ABSPATH . ltrim($url, '/'));
         if (!$base || !$file || strpos($file, $base . DIRECTORY_SEPARATOR) !== 0 || !is_file($file)) { return 'not-found'; }
-        return ['kind' => 'local', 'file' => $file];
+        return ['kind' => 'local', 'file' => $file, 'folder' => $m[1]];
     }
     return 'not-found';
 }
 
-/** Puts a uHub picture in the media library (once per picture) and returns [result, attachment id]; result 'set' when it worked. */
+/** True when the media-library item is a picture whose file is still on this server (22.031: a missing file shows as a broken picture). */
+function uminion_store_attachment_ok($attachment_id) {
+    $attachment_id = (int) $attachment_id;
+    if ($attachment_id <= 0 || get_post_type($attachment_id) !== 'attachment') { return false; }
+    $file = get_attached_file($attachment_id);
+    return $file && is_file($file) && filesize($file) > 0;
+}
+
+const UMINION_STORE_PICTURE_MAX_BYTES = 20 * 1024 * 1024; // bigger originals use their small WebP copy (1200 px wide) instead
+
+/** Downloads one uHub picture into a temporary file. Tries the original, then the original kept in /data/originals, then the WebP copy.
+ *  Uses wp_remote_get on the fixed inside-Docker address (download_url refuses private addresses and port 4001, which is why every
+ *  /api/uploads picture used to end as "could not fetch"). Returns [temp file, name] or [null, why]. */
+function uminion_store_fetch_uhub_picture($path) {
+    $tries = [$path];
+    if (preg_match('#^/api/uploads/(?!pictureAssets/)(.+)$#', $path, $m)) {
+        $tries[] = '/data/originals/' . $m[1];
+        $tries[] = '/api/uploads/pictureAssets/' . $m[1] . '.webp';
+    } elseif (preg_match('#^/data/uploads/(.+)$#', $path, $m)) {
+        $tries[] = '/api/uploads/pictureAssets/' . $m[1] . '.webp';
+    }
+    $why = 'not on the uHub';
+    foreach ($tries as $try) {
+        $address = uminion_store_api_base() . '/' . implode('/', array_map('rawurlencode', explode('/', ltrim($try, '/'))));
+        $tmp = wp_tempnam(basename($try));
+        if (!$tmp) { return [null, 'no temporary file']; }
+        $answer = wp_remote_get($address, ['timeout' => 60, 'redirection' => 0, 'stream' => true, 'filename' => $tmp,
+            'limit_response_size' => UMINION_STORE_PICTURE_MAX_BYTES + 1]);
+        $code = is_wp_error($answer) ? 0 : (int) wp_remote_retrieve_response_code($answer);
+        $size = is_file($tmp) ? (int) filesize($tmp) : 0;
+        if ($code === 200 && $size > 0 && $size <= UMINION_STORE_PICTURE_MAX_BYTES) { return [$tmp, basename($try)]; }
+        @unlink($tmp);
+        if ($code === 200 && $size > UMINION_STORE_PICTURE_MAX_BYTES) { $why = 'bigger than 20 MB and no small copy'; continue; }
+        if ($try === $path) { $why = is_wp_error($answer) ? 'the uHub did not answer (' . substr($answer->get_error_message(), 0, 120) . ')' : 'the uHub answered ' . $code; }
+    }
+    return [null, $why];
+}
+
+/** Puts a uHub picture in the media library (once per picture) and returns [result, attachment id, detail]; result 'set' when it worked. */
 function uminion_store_attach_picture($product_id, $image_url) {
     $source = uminion_store_picture_source($image_url);
-    if (is_string($source)) { return [$source, 0]; }
-    if ($source['kind'] === 'media') { return ['set', (int) $source['id']]; }
-    $already = get_posts(['post_type' => 'attachment', 'post_status' => 'inherit', 'numberposts' => 1, 'fields' => 'ids',
+    if (is_string($source)) { return [$source, 0, '']; }
+    if ($source['kind'] === 'media') { return ['set', (int) $source['id'], '']; }
+    $already = get_posts(['post_type' => 'attachment', 'post_status' => 'inherit', 'numberposts' => 5, 'fields' => 'ids',
         'meta_key' => '_uhub_image_source', 'meta_value' => (string) $image_url]);
-    if (!empty($already)) { return ['set', (int) $already[0]]; }
+    foreach ($already as $old) {
+        if (uminion_store_attachment_ok($old)) { return ['set', (int) $old, '']; }
+        delete_post_meta($old, '_uhub_image_source'); // its file is gone: never reuse it (the record itself is left alone)
+    }
     require_once ABSPATH . 'wp-admin/includes/file.php';
     require_once ABSPATH . 'wp-admin/includes/media.php';
     require_once ABSPATH . 'wp-admin/includes/image.php';
     if ($source['kind'] === 'api') {
-        $parts = array_map('rawurlencode', explode('/', ltrim($source['path'], '/')));
-        $tmp = download_url(uminion_store_api_base() . '/' . implode('/', $parts), 30);
-        if (is_wp_error($tmp)) { return ['download-failed', 0]; }
-        $name = basename($source['path']);
+        list($tmp, $name) = uminion_store_fetch_uhub_picture($source['path']);
+        if (!$tmp) { return ['download-failed', 0, (string) $name]; }
     } else {
-        $name = basename($source['file']);
+        $file = $source['file'];
+        if (filesize($file) > UMINION_STORE_PICTURE_MAX_BYTES) {
+            // The giant /StoreProductsAndImagery PNGs have a small WebP twin in /includesUserPictures (Quest 44).
+            $twin = realpath(ABSPATH . 'includesUserPictures/' . pathinfo($file, PATHINFO_FILENAME) . '.webp');
+            if (!$twin || !is_file($twin) || filesize($twin) > UMINION_STORE_PICTURE_MAX_BYTES) { return ['too-big', 0, 'bigger than 20 MB and no small copy']; }
+            $file = $twin;
+        }
+        $name = basename($file);
         $tmp = wp_tempnam($name);
-        if (!$tmp || !@copy($source['file'], $tmp)) { if ($tmp) { @unlink($tmp); } return ['save-failed', 0]; }
+        if (!$tmp || !@copy($file, $tmp)) { if ($tmp) { @unlink($tmp); } return ['save-failed', 0, 'could not copy the file']; }
     }
     $check = wp_check_filetype_and_ext($tmp, $name);
-    if (empty($check['type']) || strpos((string) $check['type'], 'image/') !== 0) { @unlink($tmp); return ['not-a-picture', 0]; }
+    if (empty($check['type']) || strpos((string) $check['type'], 'image/') !== 0) { @unlink($tmp); return ['not-a-picture', 0, '']; }
     $attachment = media_handle_sideload(['name' => sanitize_file_name($name), 'tmp_name' => $tmp], $product_id);
-    if (is_wp_error($attachment)) { @unlink($tmp); return ['save-failed', 0]; }
+    if (is_wp_error($attachment)) { @unlink($tmp); return ['save-failed', 0, substr($attachment->get_error_message(), 0, 160)]; }
     update_post_meta($attachment, '_uhub_image_source', (string) $image_url);
-    return ['set', (int) $attachment];
+    return ['set', (int) $attachment, ''];
 }
 
 /** Makes a uHub picture the product's main picture, once per picture. Returns 'set', 'same' or the reason it could not. */
 function uminion_store_picture($product_id, $image_url) {
     $image_url = (string) $image_url;
+    $GLOBALS['uminion_store_picture_detail'] = '';
     if ($image_url === '') { return 'not-found'; }
-    if (get_post_meta($product_id, '_uhub_image_source', true) === $image_url && get_post_thumbnail_id($product_id)) { return 'same'; }
-    list($result, $attachment) = uminion_store_attach_picture($product_id, $image_url);
+    if (get_post_meta($product_id, '_uhub_image_source', true) === $image_url && uminion_store_attachment_ok(get_post_thumbnail_id($product_id))) { return 'same'; }
+    list($result, $attachment, $detail) = uminion_store_attach_picture($product_id, $image_url);
+    $GLOBALS['uminion_store_picture_detail'] = (string) $detail;
     if ($result !== 'set') { return $result; }
     set_post_thumbnail($product_id, $attachment);
     update_post_meta($product_id, '_uhub_image_source', $image_url);
@@ -266,7 +329,7 @@ function uminion_store_picture($product_id, $image_url) {
  */
 function uminion_store_product_upsert($body) {
     $sku = trim((string) ($body['sku'] ?? ''));
-    if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$/', $sku)) {
+    if (!preg_match(UMINION_STORE_SKU_PATTERN, $sku)) {
         return new WP_REST_Response(['ok' => false, 'error' => 'Bad SKU'], 400);
     }
     $uhub_id = (int) ($body['uhub_product_id'] ?? 0);
@@ -409,7 +472,7 @@ function uminion_store_product_edit($body) {
         if (isset($body['slug']) && trim((string) $body['slug']) !== '') { $product->set_slug(sanitize_title((string) $body['slug'])); }
         if (isset($body['sku'])) {
             $sku = trim((string) $body['sku']);
-            if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$/', $sku)) { return new WP_REST_Response(['ok' => false, 'error' => 'Bad SKU'], 400); }
+            if (!preg_match(UMINION_STORE_SKU_PATTERN, $sku)) { return new WP_REST_Response(['ok' => false, 'error' => 'Bad SKU'], 400); }
             $other = (int) wc_get_product_id_by_sku($sku);
             if ($other && $other !== $id) { return new WP_REST_Response(['ok' => false, 'error' => 'Another WooCommerce product already has that SKU.'], 409); }
             $product->set_sku($sku);
@@ -490,7 +553,7 @@ function uminion_store_product_set_sku($body) {
     $product = uminion_store_product_by_id($body);
     if (!$product) { return new WP_REST_Response(['ok' => false, 'error' => 'No such product in WooCommerce (or it is in the trash).'], 404); }
     $sku = trim((string) ($body['sku'] ?? ''));
-    if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$/', $sku)) { return new WP_REST_Response(['ok' => false, 'error' => 'Bad SKU'], 400); }
+    if (!preg_match(UMINION_STORE_SKU_PATTERN, $sku)) { return new WP_REST_Response(['ok' => false, 'error' => 'Bad SKU'], 400); }
     if ((string) $product->get_sku() !== '') { return new WP_REST_Response(['ok' => false, 'error' => 'That WooCommerce product already has a SKU.'], 409); }
     $other = (int) wc_get_product_id_by_sku($sku);
     if ($other && $other !== $product->get_id()) { return new WP_REST_Response(['ok' => false, 'error' => 'Another WooCommerce product already has that SKU.'], 409); }
@@ -501,18 +564,130 @@ function uminion_store_product_set_sku($body) {
     return new WP_REST_Response(['ok' => true, 'item' => uminion_store_item(wc_get_product($product->get_id()))]);
 }
 
-/** "Send the rest": a WooCommerce product with no picture gets its uHub product's picture (never replaces one, never one the admin removed). */
+/** "Send the rest": a WooCommerce product with no picture (or a broken one, 22.031) gets its uHub product's picture
+ *  (never replaces a working one, never one the admin removed). */
 function uminion_store_product_picture($body) {
+    $body['mode'] = 'fix';
+    $answer = uminion_store_product_picture_sync($body);
+    $data = $answer->get_data();
+    if (!empty($data['ok'])) {
+        $map = ['repaired' => 'set', 'broken-cleared' => $data['detail_result'] ?? 'not-found'];
+        $data['result'] = $map[$data['result']] ?? $data['result'];
+        $answer->set_data($data);
+    }
+    return $answer;
+}
+
+/** Can the uHub picture be copied? 'yes' or the reason (the same words as the copy would give). Changes nothing. */
+function uminion_store_picture_can_copy($image_url) {
+    $source = uminion_store_picture_source($image_url);
+    if (is_string($source)) { return [$source, '']; }
+    if ($source['kind'] !== 'api') {
+        if ($source['kind'] === 'local' && filesize($source['file']) > UMINION_STORE_PICTURE_MAX_BYTES) {
+            $twin = realpath(ABSPATH . 'includesUserPictures/' . pathinfo($source['file'], PATHINFO_FILENAME) . '.webp');
+            if (!$twin || !is_file($twin)) { return ['too-big', 'bigger than 20 MB and no small copy']; }
+        }
+        return ['yes', ''];
+    }
+    $tries = [$source['path']];
+    if (preg_match('#^/api/uploads/(?!pictureAssets/)(.+)$#', $source['path'], $m)) {
+        $tries[] = '/data/originals/' . $m[1];
+        $tries[] = '/api/uploads/pictureAssets/' . $m[1] . '.webp';
+    }
+    $why = '';
+    foreach ($tries as $try) {
+        $address = uminion_store_api_base() . '/' . implode('/', array_map('rawurlencode', explode('/', ltrim($try, '/'))));
+        $answer = wp_remote_head($address, ['timeout' => 10, 'redirection' => 0]);
+        $code = is_wp_error($answer) ? 0 : (int) wp_remote_retrieve_response_code($answer);
+        if ($code === 200) { return ['yes', '']; }
+        if ($try === $source['path']) { $why = is_wp_error($answer) ? 'the uHub did not answer (' . substr($answer->get_error_message(), 0, 120) . ')' : 'the uHub answered ' . $code; }
+    }
+    return ['download-failed', $why];
+}
+
+/**
+ * 22.031 (Salem 2026-12-17) "Fix WooCommerce pictures": one linked product. mode 'check' changes nothing; mode 'fix' repairs.
+ *   main picture fine                     → 'has-picture' (never replaced: WooCommerce is the truth)
+ *   main picture's file is gone (broken)  → the uHub picture becomes the main picture → 'repaired'. When the uHub picture can't be
+ *                                           copied, the broken one is taken off ('broken-cleared'), so WooCommerce shows its stand-in
+ *                                           picture instead of a broken one (and the next run tries again).
+ *   no main picture, the admin removed it → 'removed-by-admin' (left alone)
+ *   no main picture                       → 'set'
+ *   gallery pictures whose file is gone are taken out of the gallery (fix mode; counted in gallery_cleared).
+ * Answers state ('ok', 'broken', 'missing', 'removed-by-admin'), result, can (check mode: 'yes' or why not) and detail.
+ */
+function uminion_store_product_picture_sync($body) {
     $product = uminion_store_product_by_id($body);
     if (!$product) { return new WP_REST_Response(['ok' => false, 'error' => 'No such product in WooCommerce (or it is in the trash).'], 404); }
     $id = $product->get_id();
-    if ($product->get_image_id()) { $result = 'has-picture'; }
-    elseif (get_post_meta($id, '_uhub_picture_removed', true) === '1') { $result = 'removed-by-admin'; }
-    else {
-        delete_post_meta($id, '_uhub_image_source');
-        $result = uminion_store_picture($id, (string) ($body['image_url'] ?? ''));
+    $fix = ($body['mode'] ?? 'check') === 'fix';
+    $image_url = (string) ($body['image_url'] ?? '');
+    $main = (int) $product->get_image_id();
+    $gallery = array_map('intval', $product->get_gallery_image_ids());
+    $broken_gallery = array_values(array_filter($gallery, function ($g) use ($main) { return $g !== $main && !uminion_store_attachment_ok($g); }));
+    if ($main && uminion_store_attachment_ok($main)) { $state = 'ok'; }
+    elseif ($main) { $state = 'broken'; }
+    elseif (get_post_meta($id, '_uhub_picture_removed', true) === '1') { $state = 'removed-by-admin'; }
+    else { $state = 'missing'; }
+    $out = ['ok' => true, 'state' => $state, 'result' => $state === 'ok' ? 'has-picture' : $state, 'detail' => '', 'broken_gallery' => count($broken_gallery), 'gallery_cleared' => 0];
+    if (!$fix) {
+        if ($state === 'broken' || $state === 'missing') {
+            list($can, $detail) = uminion_store_picture_can_copy($image_url);
+            $out['can'] = $can; $out['detail'] = $detail;
+        }
+        $out['item'] = uminion_store_item($product);
+        return new WP_REST_Response($out);
     }
-    return new WP_REST_Response(['ok' => true, 'result' => $result, 'item' => uminion_store_item(wc_get_product($id))]);
+    if ($broken_gallery) {
+        $product->set_gallery_image_ids(array_values(array_diff($gallery, $broken_gallery)));
+        $product->save();
+        $out['gallery_cleared'] = count($broken_gallery);
+    }
+    if ($state === 'broken' || $state === 'missing') {
+        delete_post_meta($id, '_uhub_image_source');
+        $result = uminion_store_picture($id, $image_url);
+        if ($result === 'set') {
+            $out['result'] = $state === 'broken' ? 'repaired' : 'set';
+            if ($state === 'broken') {
+                $product = wc_get_product($id);
+                $product->set_gallery_image_ids(array_values(array_diff(array_map('intval', $product->get_gallery_image_ids()), [$main])));
+                $product->save();
+            }
+        } else {
+            $out['detail_result'] = $result;
+            $out['result'] = $result;
+            if ($state === 'broken') {
+                delete_post_thumbnail($id);
+                $out['result'] = 'broken-cleared';
+            }
+        }
+        $out['detail'] = (string) ($GLOBALS['uminion_store_picture_detail'] ?? '');
+    }
+    $out['item'] = uminion_store_item(wc_get_product($id));
+    return new WP_REST_Response($out);
+}
+
+/**
+ * 22.031: WooCommerce's own stand-in picture (shown on every product with no picture). If its file is gone, every such product shows a
+ * broken picture. check → 'ok' / 'built-in' / 'broken'. fix → puts WooCommerce's own placeholder file back where the media library
+ * expects it ('repaired'), or else lets WooCommerce use the copy inside the plugin ('built-in-now'). Nothing else is changed.
+ */
+function uminion_store_picture_placeholder($body) {
+    $fix = ($body['mode'] ?? 'check') === 'fix';
+    $id = get_option('woocommerce_placeholder_image', 0);
+    if (!is_numeric($id) || (int) $id <= 0) { return new WP_REST_Response(['ok' => true, 'state' => 'built-in']); }
+    $id = (int) $id;
+    if (uminion_store_attachment_ok($id)) { return new WP_REST_Response(['ok' => true, 'state' => 'ok']); }
+    if (!$fix) { return new WP_REST_Response(['ok' => true, 'state' => 'broken']); }
+    $file = get_post_type($id) === 'attachment' ? get_attached_file($id) : '';
+    $source = function_exists('WC') ? WC()->plugin_path() . '/assets/images/placeholder-attachment.png' : '';
+    if ($file && $source && is_file($source) && wp_mkdir_p(dirname($file)) && @copy($source, $file)) {
+        require_once ABSPATH . 'wp-admin/includes/image.php';
+        wp_update_attachment_metadata($id, wp_generate_attachment_metadata($id, $file));
+        return new WP_REST_Response(['ok' => true, 'state' => 'repaired']);
+    }
+    update_option('woocommerce_placeholder_image', 0);
+    return new WP_REST_Response(['ok' => true, 'state' => 'built-in-now']);
 }
 
 /* ------------------------------------------------------------------ orders ------------------------------------------------------------------ */
@@ -729,7 +904,7 @@ html.uhub-in-panel .site-content>.ast-container{padding:12px!important;max-width
 add_action('wp_loaded', function () {
     if (!isset($_REQUEST['add-to-cart']) || !function_exists('wc_get_product_id_by_sku')) { return; }
     $wanted = sanitize_text_field(wp_unslash($_REQUEST['add-to-cart']));
-    if ($wanted === '' || ctype_digit($wanted) || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$/', $wanted)) { return; }
+    if ($wanted === '' || ctype_digit($wanted) || !preg_match(UMINION_STORE_SKU_PATTERN, $wanted)) { return; }
     $id = (int) wc_get_product_id_by_sku($wanted);
     if ($id <= 0) { return; }
     $product = wc_get_product($id);

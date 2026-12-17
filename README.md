@@ -3469,7 +3469,9 @@ during rebuilds (preview only; passing again); 15 MemeBox post failures on 2026-
 *V3.06 (branch `V3.06-TeenyTinyUpgrade`) made WooCommerce the source of truth for everything that can be bought, added a right-side
 checkout panel with Stripe, held sellers' money until they ship, closed the security gaps found in the 2026-12-14 code walk-through,
 and turned the site into an installable app with Android and iPhone projects. Each entry below is one patch: what it does, where it
-lives, how it works, and how to undo it. Entries are numbered 21.001, 21.002 … so later patches continue the list (21.0NN).*
+lives, how it works, and how to undo it. Entries are numbered 21.001, 21.002 … ~~so later patches continue the list (21.0NN)~~ (out of date,
+22.031: section 21 holds V3.06 itself, 21.001–21.031; every update after it, from the 2026-12-16 batches and v3.6.01 on, is in
+[section 22](#22-security-sweep-unionradio-clean-up-polish-and-speed-four-batches-2026-12-16), 22.001 onward).*
 
 **Jump to:** [21.001 Map](#21001-how-to-read-section-21-and-the-v306-map) ·
 [21.002 Security](#21002-uhub-api-security-login-secret-cookies-csrf-uploads-chat) ·
@@ -4361,7 +4363,9 @@ sale, admin 1 can release the payout, PixelTickets are only ever bought, and a f
 *Four batches Salem asked for on 2026-12-16 (branch picked by Salem at the end): **1** security sweep (Quests 52, 71, 70, 30, 55 and the
 code parts of 121; Quest 26 moved to the optional quests), **2** UnionRadio (79, 135, 114, 82), **3** polish (120, 87, 75, 63, plus a
 password for each private chat room), **4** speed (Quest 5 code side, written options for Quest 88). Each entry is one patch: what changed,
-files, how it was checked, and how to undo it. Entries continue 22.0NN. Security details are kept short on purpose (the repo is public).*
+files, how it was checked, and how to undo it. Entries continue 22.0NN. Security details are kept short on purpose (the repo is public).
+Every later update lives here too: v3.6.01 miniPatch (22.021–22.027), Part 8 quests (22.028), v3.6.02 and v3.6.03 (22.029–22.030), the
+picture fix (22.031), and optional Quest 152 (22.032).*
 
 **Jump to:** [22.001 Map](#22001-how-to-read-section-22-and-the-map) ·
 [22.002 Start-up file](#22002-one-start-up-file-for-these-batches) ·
@@ -4392,7 +4396,10 @@ files, how it was checked, and how to undo it. Entries continue 22.0NN. Security
 [22.027 Tests + Salem steps](#22027-v3601-minipatch-quest-moves-tests-and-steps-only-salem-can-do) ·
 [22.028 Secondary Optional Quests](#22028-secondary-optional-quests-part-8-of-the-quests-file) ·
 [22.029 Phone record button](#22029-the-big-platinum-share-a-thought-record-button-on-phones-front-page-button-version) ·
-[22.030 Front-page mic for everyone + AnonymousRecording N](#22030-front-page-mic-for-everyone-admin-hub-switch-and-anonymousrecording-n)
+[22.030 Front-page mic for everyone + AnonymousRecording N](#22030-front-page-mic-for-everyone-admin-hub-switch-and-anonymousrecording-n) ·
+[22.031 Fix WooCommerce pictures + comma SKUs](#22031-fix-woocommerce-pictures-broken-and-missing-pictures-and-skus-with-commas) ·
+[22.032 Quest 152 volume-button votes](#22032-optional-quest-152-volume-buttons-vote-in-the-apps) ·
+[22.033 v3.6.5 lilFix: ON AIR above mute, site starts unmuted](#22033-v365-lilfix-on-air-above-the-mute-button-on-phones-and-the-site-starts-unmuted)
 
 ### 22.001 How to read section 22, and the map
 
@@ -4642,6 +4649,8 @@ modify as admin; gets modified on the real woocommerce products list too."*
 
 - A linked WooCommerce product (not a variation) with no picture, whose uHub product has one, gets it (WordPress route `product-picture`, which
   never replaces a picture and skips one Salem removed in the editor). Runs at the end of Send the rest, and alone with **Copy missing pictures only**.
+- (out of date, 22.031: in Salem's first live run most pictures failed, because file names with spaces or commas were refused and WordPress's
+  `download_url` never fetches from `http://uhub-api:4001`; fixed there, and missing **or broken** pictures are now also handled.)
 - **Pictures WordPress now takes** (was `/api/uploads/<file>` only): `/api/uploads/…` and `/data/uploads|originals/…` (fetched from the uHub inside
   Docker), `/includesUserPictures/…`, `/StoreProductsAndImagery/…` and `/wp-content/uploads/…` (read on the WordPress server, never outside that
   folder; a picture already in the media library is reused), and the same on `uminion.com` addresses. Pictures on other websites are never
@@ -4752,3 +4761,77 @@ called 'Anonymous Ppl: ___'".*
 - **Commit:** "v3.6.03 miniMiniPatch" (Salem's name). The switch stays user id 1 only (Salem: "nope; not yet").
 - **Undo:** `git revert` this commit. The `frontPageRecordingCounter` row can stay (nothing else reads it); recordings keep their names.
 
+### 22.031 Fix WooCommerce pictures: broken and missing pictures, and SKUs with commas
+
+*Salem (2026-12-17): "Almost alllll of the woocommerce products that came from our uminion.com website is missing their woocommerce pictures.
+Alllll the links say broken for image … check the same items; and update in; a picture from union site to woocommerce products for each confirmed
+product and woocommerce connection".*
+
+- **Why the pictures did not arrive (found in the code; Salem's first Send the rest run on 2026-12-16 matched it):**
+  1. Most uHub product pictures are old uploads saved as `/api/uploads/<time>-<the member's own file name>`, so their names hold spaces, commas
+     (`iArt06,505…`), `#`, brackets and so on. The bridge only took letters, numbers, `.`, `_` and `-`, so they ended as "picture file was not found".
+  2. Every `/api/uploads` picture that did pass would still have failed: WordPress's `download_url()` refuses private addresses and any port other
+     than 80/443/8080, and the uHub inside Docker is `http://uhub-api:4001`. That is the "WordPress could not fetch the picture" line.
+  3. A WooCommerce product whose picture file is gone (or with WooCommerce's own stand-in picture file gone) shows a broken picture, and the old
+     copy step counted it as "has a picture", so it was never fixed.
+- **Fix in `wp-content/themes/astra-child/inc/uminion-store-bridge.php`** (not a protected file):
+  - Picture names may now hold any letters except `..`, a backslash and control characters (the folder check with `realpath` still keeps local
+    files inside their folder; other websites are still never fetched). Also taken now: `/data/broadcast-images|profile-images/…`, the old
+    WordPress folders `/uploads/…` and `/uploadsSecondary/…`, `/defaultUminionUassets/…`, `/EmojisForUminionWebsite/…`, `/uhub/dist/…`, an address
+    saved without its first slash, and `localhost` addresses (only their path is used). A `#` inside a file name is kept.
+  - The uHub picture is downloaded with `wp_remote_get` on the fixed inside-Docker address (redirects off): the original first, then the original
+    kept in `/data/originals/`, then the small WebP copy (1200 px). Pictures over 20 MB use their small copy (a giant `/StoreProductsAndImagery`
+    PNG uses its `/includesUserPictures` WebP twin). The reason for a failure (for example "the uHub answered 404") is passed back.
+  - A picture already in the media library is reused only if its file is still there (`uminion_store_attachment_ok`).
+  - New route **`picture-sync`** (one product, `mode` `check` or `fix`): working main picture = left alone; no picture = the uHub picture is
+    added; broken picture = replaced by the uHub picture, or taken off when the uHub picture can't be copied either (the shop then shows
+    WooCommerce's stand-in picture instead of a broken one, and the next run tries again); a picture removed on purpose in the editor = left
+    alone; gallery pictures whose file is gone are taken out of the gallery. `check` changes nothing and says whether the uHub picture can be copied.
+  - New route **`picture-placeholder`**: if WooCommerce's own stand-in picture file is gone, it is put back from WooCommerce's plugin folder
+    (only that file; nothing else changes).
+  - `product-picture` (Send the rest's last step) now uses the same rules, so a broken picture counts as missing there too.
+  - **SKUs with commas** are allowed (`UMINION_STORE_SKU_PATTERN`): the 17 "Bad SKU" Sister Union products go to WooCommerce on the next Send
+    the rest. Same rule in `uhub-api/server/store/catalog.ts` (`SKU_PATTERN`, `SKU_RULE`), `features/store/SkuField.tsx` and the editor's SKU box.
+- **Admin Hub → Store → WooCommerce items → "Fix WooCommerce pictures"** (user id 1 only; `uhub-api/server/store/picture-sync.ts`, routes
+  `GET/POST /api/store/admin/picture-sync`, box `PictureSyncBox` in `features/store/WooItemsEditor.tsx`): goes through every linked uHub ↔
+  WooCommerce product (one SKU = one product; not variations, not trashed in WooCommerce). **Check only** reports, per product, fine / no picture /
+  broken / removed on purpose and whether a fix could copy the uHub picture, and changes nothing. **Fix WooCommerce pictures** does it and lists
+  each product's result with the reason when it could not. It runs in the background with progress, never at the same time as Send the rest,
+  updates the uHub's copy of WooCommerce, and is logged first in `StoreActionLog` (kind `picture-sync`). Money never moves here.
+- **Still for Salem to pick:** SisterUnion#06 and #07 share the SKU `iArt06,505.07.03A`; one of the two needs another SKU (one SKU = one product).
+- **Tests:** `uhub-api/tests/store-pictures-22031.test.mjs` (3 tests): the real bridge file run by PHP with stand-in WordPress functions
+  (`tests/fixtures/store-bridge-pictures-harness.php`, 51 checks: names, download order, check/fix, reuse, giant PNG twin, stand-in picture,
+  comma SKUs); the same SKU rule in all three places; Check only and Fix against a running API and a stand-in WordPress.
+  Full API suite 181/181, run twice; secret scan clean; uHub page rebuilt (`dist/`). Commit "v3.06.04 lilPatch".
+- **Steps for Salem after the push and the VPS rebuild:** Admin Hub → Store → WooCommerce items → **Check only** (read the list), then
+  **Fix WooCommerce pictures**, then **Send the rest to WooCommerce** once more for the 17 comma-SKU products (their pictures come with them).
+  Anything still listed as "could not copy" names its reason; a "the uHub answered 404" means the uHub no longer has that file.
+- **Undo:** `git revert` this commit. Pictures already added stay in WooCommerce's media library (remove them there if wanted).
+
+### 22.032 Optional Quest 152: volume buttons vote in the apps
+
+- **What:** Salem asked (2026-12-17) for an optional quest: in the Apple and Android apps, one press of the phone's volume buttons votes on
+  what is playing (volume up = upvote, volume down = downvote, to be confirmed by Salem). Added as Quest 152 at the end of Part 7 (Optional
+  Extras) in `Quests-To-Tackle-On-Before-3rd-Birthday.md`, with what it builds on (Quest 118), the code it would touch, what to look into
+  (holding the button still changes the volume, Apple's rules) and what Salem decides. Text only, no code.
+- **Undo:** `git revert` this commit.
+
+### 22.033 v3.6.5 lilFix: ON AIR above the mute button on phones, and the site starts unmuted
+
+- **What (Salem, 2026-12-17, after testing the front-page mic on a phone: "It works"):**
+  - **A.** On phones, "ON AIR" used to appear beside the mute button and push the platinum record button to the left. Now it appears
+    ABOVE the mute button, and the mute button moves down under it (`index.css`, 22.033 block: `.uhub-mobile-sound` is a column on phones;
+    the chip is 22 px tall there).
+  - **B.** The site starts UNMUTED. Mute is only for people who press it (the site-wide mute was getting in the way of the radio).
+    `lib/media-sound.ts` `siteSound.muted` now starts `false`; it is still not saved, so every visit starts unmuted.
+    Kept from 13.059 (Salem B.2.1): an airing Go-Live! / unionTV#15 video still starts by itself in the takeover spots, MUTED (browsers only
+    start a video by itself when it is muted). That mute is now the radio engine's own (`setMutedWatch` in `lib/radio-engine.ts`: the player
+    is muted while the site is muted OR while such a video plays by itself). It ends when the person asks for sound: the phone/desktop
+    Unmute button, "🔇 Tap for sound", Listen, a pick, or the site speaker switched back on (`soundOn()`). While it runs the speaker buttons
+    show as muted.
+- **Files:** `includes/uhub/src/index.css`, `lib/media-sound.ts`, `lib/radio-engine.ts`, `features/unionradio/radio-takeover.tsx`,
+  `radio-video.tsx`, `features/hub/hub-buttons.tsx`; tests `uhub-api/tests/phone-sound-22033.test.mjs` (new) and `meme-media.test.mjs`
+  (now expects an unmuted start); rebuilt `includes/uhub/dist/`.
+- **Tests:** full API suite 183/183, run twice (181 before + 2 new); secret scan clean. Not seen here: a real phone (no phone in this environment).
+- **Commit:** "v3.6.5 lilFix" (Salem's name); the same push carries Quest 152 (22.032).
+- **Undo:** `git revert` this commit (the site then starts muted again and ON AIR sits beside the mute button).

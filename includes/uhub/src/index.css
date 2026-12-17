@@ -1776,3 +1776,10 @@ img.uhub-skeleton { font-size: 0; }
 .uhub-root .uhub-thought-length { font-size: 12px; color: #d1d5db; }
 .uhub-root .uhub-thought-note { margin: 0; font-size: 12px; color: #bbf7d0; text-align: center; }
 .uhub-root .uhub-thought-error { color: #fca5a5; }
+
+/* 22.033 (Salem A, 2026-12-17): phones: "ON AIR" sits ABOVE the mute button (the mute button moves down under it) instead of beside it,
+   so it no longer pushes the platinum record button to the left. ~~align-items: center (side by side)~~ (out of date). */
+@media (max-width: 767px) {
+  .uhub-root .uhub-mobile-account-row > .uhub-mobile-sound { flex-direction: column; align-items: flex-end; justify-content: center; gap: 4px; }
+  .uhub-root .uhub-mobile-sound .uhub-on-air-chip { min-height: 22px !important; } /* a little shorter, stacked */
+}

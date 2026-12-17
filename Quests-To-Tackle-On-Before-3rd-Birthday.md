@@ -1760,6 +1760,24 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **13.047 (Salem GG):** `npm ci` run in `uhub-api` on this computer (lock file unchanged; `node_modules` is not tracked). `sharp` 0.34.5 and
   `sanitize-html` now load, and the whole test folder passes here: 106 tests, 101 pass, 5 skipped, 0 fail. Done when Salem agrees.
 
+### [ ] Quest 152: In the apps, one press of the phone's volume buttons votes on what is playing (optional; Salem, 2026-12-17, README 22.032)
+- **What (Salem):** "Add optional quest for apps that volume one click controls upvote and downvote." In the Apple and Android apps, one press
+  of a volume button gives the green thumbs vote on what is playing: volume up = upvote, volume down = downvote (our reading; see "Salem decides").
+- **Builds on:** Quest 118 (the Capacitor apps in `apps/uminion-app/`, Android and iPhone projects). A website in a phone browser cannot catch
+  the volume buttons, so this is for the installed apps only.
+- **Code it touches:** `apps/uminion-app/` (a small native piece or Capacitor plugin that hears the volume buttons), `includes/uhub/src/lib/radio-engine.ts`
+  (what is playing now), `includes/uhub/src/components/GreenThumbs.tsx` and `uhub-api/server/community-votes.ts` (the vote itself, same rules as a tap).
+- **Look into:**
+  - The volume buttons also change the volume. Decide whether one press only votes, or votes AND changes the volume, and how to keep
+    holding the button working as normal volume control (for example: a single short press votes, holding changes the volume).
+  - Show a small "Upvoted" / "Downvoted" note so the vote is never a surprise, and a second press of the same button takes the vote back.
+  - Only vote when something is playing and the member is logged in; a logged-out press does nothing (or asks to log in).
+  - Apple may not accept an app that takes over the volume buttons. Check Apple's rules before building the iPhone side.
+- **Salem decides:** which button does which (up = upvote is our guess); UnionRadio only, or also Go-Live!, unionTV#15 and the MemeBox; and
+  whether it can be switched off in Settings (on or off by default).
+- **Done when:** in both apps, one press votes on the airing episode or talk, the vote shows like a tap on the green thumbs, and holding a
+  volume button still changes the volume.
+
 ## Part 8: Secondary Optional Quests (need Salem on the server or in an account) <!-- was "Part 8: The very last quest" (Quest 43 alone) until 2026-12-16 -->
 
 Added by Salem on 2026-12-16: these 11 quests can only be finished with Salem on the VPS, in WordPress or Hostinger, or in an outside
