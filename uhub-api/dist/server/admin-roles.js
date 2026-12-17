@@ -1,0 +1,65 @@
+// README 22.034 (v3.6.6, 2026-12-17, Salem C): limited admins.
+// The old tiers stay as they were: is_high_high_high_admin (top: everything in the Admin Hub) > is_high_high_admin (regional
+// stores 1–30) > is_high_admin. A LIMITED admin (users.is_limited_admin = 1, e.g. user id 10 "uA", a high-high admin) reaches only
+// the switches turned on for them, and nothing else that their tier would normally open:
+//   users.is_traffic_viewer   1 = the Traffic button and every page in it that a top admin (who is not user id 1) sees;
+//                                 who posted an anonymous UnionRadio/unionTV item stays hidden from them (unionradio-stats.ts)
+//   users.is_radio_moderator  1 = Admin Hub → UnionRadio#15 moderation (radio-moderation.ts)
+// Every check is made on the server (these helpers); hiding the buttons in the browser is only for looks.
+// Undo by hand: uhub-sqlite-web → users → the row → set the switch to 0 (applies within 30 seconds).
+import { db } from './db.js';
+const NONE = { topAdmin: false, userOne: false, limited: false, trafficViewer: false, radioModerator: false, highHigh: false };
+const CACHE_MS = 30000;
+const cache = new Map();
+/** What the switches on a `users` row add up to (pure: tested in tests/admin-roles-22034.test.mjs). */
+export function powersFromRow(row, userId) {
+    if (!row)
+        return NONE;
+    const on = (key) => Number(row[key]) === 1;
+    const topAdmin = on('is_high_high_high_admin');
+    const limited = !topAdmin && on('is_limited_admin');
+    return {
+        topAdmin,
+        userOne: Number(userId ?? row.id) === 1,
+        limited,
+        trafficViewer: topAdmin || on('is_traffic_viewer'),
+        radioModerator: topAdmin || on('is_radio_moderator'),
+        highHigh: !limited && on('is_high_high_admin'), // a limited high-high admin does NOT get the regional stores
+    };
+}
+export async function adminPowers(userId) {
+    if (!userId)
+        return NONE;
+    const hit = cache.get(userId);
+    if (hit && Date.now() - hit.at < CACHE_MS)
+        return hit.powers;
+    const row = await db.selectFrom('users')
+        .select(['id', 'is_high_high_high_admin', 'is_high_high_admin', 'is_limited_admin', 'is_traffic_viewer', 'is_radio_moderator'])
+        .where('id', '=', userId).executeTakeFirst().catch(() => undefined);
+    const powers = powersFromRow(row, userId);
+    cache.set(userId, { powers, at: Date.now() });
+    if (cache.size > 5000)
+        cache.clear();
+    return powers;
+}
+export const forgetAdminPowers = (userId) => { if (userId)
+    cache.delete(userId);
+else
+    cache.clear(); };
+export const canViewTraffic = async (userId) => (await adminPowers(userId)).trafficViewer;
+export const canModerateRadio = async (userId) => (await adminPowers(userId)).radioModerator;
+/**
+ * The admin fields the browser gets at log-in and from /api/auth/me. is_high_high_admin is the EFFECTIVE value (0 for a limited
+ * admin, so the add-product window does not offer regional stores the server would refuse). WordPress's Traffic routes for
+ * limited viewers (inc/uminion-security.php) read can_view_traffic.
+ */
+export function adminFieldsFor(row) {
+    const p = powersFromRow(row);
+    return {
+        is_high_high_admin: p.highHigh ? 1 : 0,
+        is_limited_admin: p.limited ? 1 : 0,
+        can_view_traffic: p.trafficViewer ? 1 : 0,
+        is_radio_moderator: p.radioModerator ? 1 : 0,
+    };
+}
+//# sourceMappingURL=admin-roles.js.map

@@ -97,7 +97,7 @@ router.post('/', authenticate, async (req, res) => {
       storeType = 'main';
       finalStoreId = 0;
       console.log(`[PRODUCTS] HIGH-HIGH-HIGH admin ${user.username} adding to main store (store_id=0)`);
-    } else if (user.is_high_high_admin === 1) {
+    } else if (user.is_high_high_admin === 1 && Number((user as any).is_limited_admin) !== 1) { // 22.034: a limited high-high admin (uA) gets no regional stores
       // HIGH-HIGH admin: can add to specific stores #01-#30
       if (!store_id) {
         res.status(400).json({ message: 'HIGH-HIGH admin must specify store_id (1-30)' });
@@ -881,9 +881,10 @@ router.get('/high-high-admin/:userId', authenticate, async (req, res) => {
   try {
     // 21.002: the person asking must be a high-high or high-high-high admin.
     const asker = await db.selectFrom('users')
-      .select(['is_high_high_admin', 'is_high_high_high_admin'])
+      .select(['is_high_high_admin', 'is_high_high_high_admin', 'is_limited_admin'])
       .where('id', '=', req.user.userId).executeTakeFirst();
-    if (!asker || (asker.is_high_high_admin !== 1 && asker.is_high_high_high_admin !== 1)) {
+    // 22.034: a limited high-high admin (uA) is not let in here either.
+    if (!asker || ((asker.is_high_high_admin !== 1 || Number(asker.is_limited_admin) === 1) && asker.is_high_high_high_admin !== 1)) {
       res.status(403).json({ message: 'Admins only', error: 'Admins only' });
       return;
     }

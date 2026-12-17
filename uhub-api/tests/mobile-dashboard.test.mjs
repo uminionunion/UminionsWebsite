@@ -169,7 +169,8 @@ test('mobile footer orders Front Page, Stores, rotating Find a Pantry / Coming S
   const createElement = (type, props, ...children) => ({ type, props: { ...props, children } });
   const render = compile(`function navigation(mobileSection, setMobileSection, setCenterView, setBroadcastView, unreadChatrooms, showBottomAnvilFeature, activateBannerButton) { return (${nav.getText(tree)}); }; navigation`, {
     React: { createElement }, Megaphone: 'Megaphone', Anvil: 'Anvil', ShoppingCart: 'ShoppingCart', MoreHorizontal: 'MoreHorizontal',
-    isAdmin: false, isAdminHubOpen: false, setIsAdminHubOpen: () => {}, Shield: 'Shield', isTrafficOpen: false, setIsTrafficOpen: () => {}, Activity: 'Activity', // 13.056 (Salem J): members get no Admin button
+    isAdmin: false, canAdminHub: false, canTraffic: false, isAdminHubOpen: false, // 22.034: the buttons follow canAdminHub / canTraffic
+    setIsAdminHubOpen: () => {}, Shield: 'Shield', isTrafficOpen: false, setIsTrafficOpen: () => {}, Activity: 'Activity', // 13.056 (Salem J): members get no Admin button
   });
   let section = 'front';
   let center = 'settings';
@@ -203,7 +204,8 @@ test('mobile footer orders Front Page, Stores, rotating Find a Pantry / Coming S
   let trafficOpened = false;
   const adminNav = compile(`function navigation(mobileSection, setMobileSection, setCenterView, setBroadcastView, unreadChatrooms, showBottomAnvilFeature, activateBannerButton) { return (${nav.getText(tree)}); }; navigation`, {
     React: { createElement }, Megaphone: 'Megaphone', Anvil: 'Anvil', ShoppingCart: 'ShoppingCart', MoreHorizontal: 'MoreHorizontal',
-    isAdmin: true, isAdminHubOpen: false, setIsAdminHubOpen: value => { adminOpened = value; }, Shield: 'Shield', isTrafficOpen: false, setIsTrafficOpen: value => { trafficOpened = value; }, Activity: 'Activity',
+    isAdmin: true, canAdminHub: true, canTraffic: true, isAdminHubOpen: false, // 22.034
+    setIsAdminHubOpen: value => { adminOpened = value; }, Shield: 'Shield', isTrafficOpen: false, setIsTrafficOpen: value => { trafficOpened = value; }, Activity: 'Activity',
   })('front', () => {}, () => {}, () => {}, new Set(), false, () => {}).props.children.flat().filter(node => node?.type === 'button');
   // 13.058 (Salem CC): and a sixth, Traffic, right of Admin (opens the Traffic window itself). ~~5 buttons~~ (out of date)
   assert.equal(adminNav.length, 6);

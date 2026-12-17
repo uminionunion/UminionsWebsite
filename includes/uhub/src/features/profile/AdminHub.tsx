@@ -11,6 +11,8 @@ const SiteSettingsPanel = React.lazy(() => import('./SiteSettingsPanel')); // 13
 const DraftUminionMail = React.lazy(() => import('./DraftUminionMail')); // 13.059 (Salem AA)
 const StoreAdminPanel = React.lazy(() => import('../store/StoreAdminPanel')); // 21.011 (V3.06): SKU report, seller payouts, switches
 const AlertSettingsPage = React.lazy(() => import('./AlertSettingsPage')); // 22.024 (v3.6.01, Salem): every alert switch, one button away (user id 1)
+const AdminHelp = React.lazy(() => import('../admin-help/AdminHelp')); // 22.034 (Salem A): what every admin button does and collects
+const RadioModerationPanel = React.lazy(() => import('../unionradio/RadioModerationPanel')); // 22.034 (Salem C): delete + ban (uA and top admins)
 const UMIMATCH_ADMIN_ID = 1; // the reaction-emoji upload is UmiMatch's admin (user id 1) only, as before
 import { Button } from '../../components/ui/button';
 import {
@@ -121,7 +123,8 @@ const UHomeHubButtonsAdminButton = ({ small = false }: { small?: boolean }) => {
 };
 
 // Admin Hub: the one place for every high-high-high admin editor button. Each button opens the same editor it always has.
-const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenManagedCarouselAdmin, onOpenTraffic }: {
+const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenManagedCarouselAdmin, onOpenTraffic, limited = false }: {
+  limited?: boolean; // 22.034 (Salem C): a limited admin (user id 10 "uA") sees only adminHelp, UnionRadio#15 moderation and Traffic
   welcomeButton: React.ReactNode; // the "T" welcome-title button, made in the hub (it needs the hub's SitePageModal)
   onClose: () => void;
   onOpenUnionNews14Modal: () => void;
@@ -129,7 +132,11 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
   onOpenTraffic?: () => void; // 13.056 (Salem J): phones have no top-left Traffic button, so it is here
 }) => {
   const { user } = useAuth();
-  const [panel, setPanel] = useState<'reports' | 'emojis' | 'settings' | 'mail' | 'store' | 'alerts' | null>(null);
+  const [panel, setPanel] = useState<'reports' | 'emojis' | 'settings' | 'mail' | 'store' | 'alerts' | 'help' | 'radiomod' | null>(null);
+  // 22.034: the two buttons every admin of the Admin Hub gets (adminHelp; moderation only for UnionRadio moderators + top admins).
+  const helpButton = <Button className="bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold" onClick={() => setPanel('help')} data-admin-help>adminHelp</Button>;
+  const radioModButton = (limited ? user?.is_radio_moderator === 1 : true)
+    ? <Button className="bg-purple-700 hover:bg-purple-800 text-white text-sm font-bold" onClick={() => setPanel('radiomod')} data-admin-radio-mod>UnionRadio#15 moderation</Button> : null;
   const [category, setCategory] = useState<'pictures' | 'people' | 'site'>('pictures'); // 13.059 (Salem B.2.9): category pages
   return <>
   <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 p-4">
@@ -138,6 +145,13 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
         <h3 className="font-bold">Admin Hub</h3>
         <Button type="button" variant="outline" size="icon" aria-label="Close Admin Hub" onClick={onClose}><X className="h-4 w-4" /></Button>
       </div>
+      {limited ? <div className="uhub-admin-button-row flex min-w-0 flex-wrap items-center gap-2" data-admin-limited>
+        {helpButton}
+        {radioModButton}
+        {onOpenTraffic && user?.can_view_traffic === 1 && <Button className="bg-orange-600 hover:bg-orange-700 text-black text-sm font-bold" onClick={onOpenTraffic} data-admin-traffic>Traffic</Button>}
+        {!onOpenTraffic && user?.can_view_traffic === 1 && <p className="w-full text-xs text-gray-400">Traffic is the top-left button.</p>}
+      </div> : <>
+      <div className="mb-3 flex flex-wrap items-center gap-2">{helpButton}<span className="text-xs text-gray-400">What each button does, and the steps in order.</span></div>
       {/* 13.059 (Salem B.2.9): the buttons are split into category pages. ~~one row of every button~~ (out of date) */}
       <div className="mb-3 flex flex-wrap gap-1" role="tablist" aria-label="Admin Hub pages">
         {([['pictures', 'Pictures + carousels'], ['people', 'Members + reports'], ['site', 'Site + traffic']] as const).map(([key, label]) => (
@@ -159,6 +173,7 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
         <Button className="bg-red-700 hover:bg-red-800 text-white text-sm" onClick={() => setPanel('reports')}>Reports</Button>
         <Button className="bg-amber-500 hover:bg-amber-600 text-black text-sm font-bold" onClick={() => setPanel('mail')} data-admin-draft-mail>Draft uminionMail</Button>
         {user?.id === UMIMATCH_ADMIN_ID && <Button className="bg-green-600 hover:bg-green-700 text-white text-sm" onClick={() => setPanel('emojis')}>reactionEmojisButton</Button>}
+        {radioModButton}
       </div>}
       {category === 'site' && <div className="uhub-admin-button-row flex min-w-0 flex-wrap items-center gap-2">
         {user?.id === UMIMATCH_ADMIN_ID && <Button className="bg-sky-600 hover:bg-sky-700 text-white text-sm" onClick={() => setPanel('settings')} data-admin-site-settings>Site settings</Button>}
@@ -167,6 +182,7 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
         {onOpenTraffic && <Button className="bg-orange-600 hover:bg-orange-700 text-black text-sm font-bold" onClick={onOpenTraffic} data-admin-traffic>Traffic</Button>}
         {user?.id !== UMIMATCH_ADMIN_ID && !onOpenTraffic && <p className="text-xs text-gray-400">Site settings are for user id 1; Traffic is the top-left button.</p>}
       </div>}
+      </>}
     </div>
   </div>
   <Suspense fallback={null}>
@@ -175,6 +191,8 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
     {panel === 'settings' && <SiteSettingsPanel onClose={() => setPanel(null)} />}
     {panel === 'mail' && <DraftUminionMail onClose={() => setPanel(null)} />}
     {panel === 'store' && <StoreAdminPanel onClose={() => setPanel(null)} />}
+    {panel === 'help' && <AdminHelp onClose={() => setPanel(null)} />}
+    {panel === 'radiomod' && <RadioModerationPanel onClose={() => setPanel(null)} />}
     {panel === 'alerts' && (
       <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-black/75 p-2">
         <div role="dialog" aria-modal="true" aria-label="Alerts" className="flex max-h-[92vh] w-[96vw] max-w-2xl flex-col rounded-md border bg-black p-3 text-white">

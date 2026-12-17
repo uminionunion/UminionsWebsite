@@ -4399,7 +4399,8 @@ picture fix (22.031), and optional Quest 152 (22.032).*
 [22.030 Front-page mic for everyone + AnonymousRecording N](#22030-front-page-mic-for-everyone-admin-hub-switch-and-anonymousrecording-n) ·
 [22.031 Fix WooCommerce pictures + comma SKUs](#22031-fix-woocommerce-pictures-broken-and-missing-pictures-and-skus-with-commas) ·
 [22.032 Quest 152 volume-button votes](#22032-optional-quest-152-volume-buttons-vote-in-the-apps) ·
-[22.033 v3.6.5 lilFix: ON AIR above mute, site starts unmuted](#22033-v365-lilfix-on-air-above-the-mute-button-on-phones-and-the-site-starts-unmuted)
+[22.033 v3.6.5 lilFix: ON AIR above mute, site starts unmuted](#22033-v365-lilfix-on-air-above-the-mute-button-on-phones-and-the-site-starts-unmuted) ·
+[22.034 v3.6.6 adminHelp + uA radio mod](#22034-v366-adminhelp-and-ua-the-unionradio15-moderator)
 
 ### 22.001 How to read section 22, and the map
 
@@ -4835,3 +4836,50 @@ product and woocommerce connection".*
 - **Tests:** full API suite 183/183, run twice (181 before + 2 new); secret scan clean. Not seen here: a real phone (no phone in this environment).
 - **Commit:** "v3.6.5 lilFix" (Salem's name); the same push carries Quest 152 (22.032).
 - **Undo:** `git revert` this commit (the site then starts muted again and ON AIR sits beside the mute button).
+
+### 22.034 v3.6.6 adminHelp, and uA the UnionRadio#15 moderator
+
+- **What (Salem, 2026-12-17: A and C; "For c, i said high high admin, not high admin"):**
+  - **A. adminHelp** (Admin Hub → teal "adminHelp", first button for every admin). Page after page: for each Admin Hub button, Store tab
+    and Traffic page it says where it is, what it does, what it collects and the steps in order; the last pages are "Fixes, step by step"
+    (broken WooCommerce pictures: WooCommerce items → Check only → Fix WooCommerce pictures → Send the rest again; a bad UnionRadio entry;
+    an alert). Search box, Next/Previous, page list. Each admin sees only pages for buttons they have.
+    Pages: `includes/uhub/src/features/admin-help/admin-help-pages.ts` (add one per new button: put its exact label in `covers`);
+    window `AdminHelp.tsx`. `uhub-api/tests/admin-help-22034.test.mjs` FAILS when an Admin Hub button, Store tab or Traffic page has no page.
+  - **C. User id 10 ("uA")** is a high-high admin (`is_high_high_admin = 1`) that is also LIMITED (`is_limited_admin = 1`): only the Traffic
+    button (pages 1–16, all it offers) and Admin Hub → purple "UnionRadio#15 moderation" (+ adminHelp). New switches on `users`:
+    `is_traffic_viewer`, `is_radio_moderator`, `is_limited_admin`, `is_banned_from_unionradio` (all 0/1, flip by hand in uhub-sqlite-web).
+    The start-up step (`scripts/init-sweep-batches.cjs`, `grantLimitedAdmins`) sets uA's four switches ONCE, only when user id 10's username
+    is exactly `uA` and it is not a top admin (if not, nobody gets them: set them by hand).
+    `uhub-api/server/admin-roles.ts` works out each admin's powers (30 s cache); a limited admin gets NO high-high powers (no products in
+    stores 1–30, no `/api/products/high-high-admin/…`), and `/api/auth/me` reports `is_high_high_admin: 0`, `can_view_traffic`,
+    `is_radio_moderator`, `is_limited_admin` so the browser shows the right buttons. Everything is checked on the server.
+  - **UnionRadio#15 moderation** (`features/unionradio/RadioModerationPanel.tsx`, server `uhub-api/server/radio-moderation.ts`, `/api/radio-mod/…`):
+    tabs Flagged (👎 − 👍 = 5 or more, i.e. score −5 and lower = the site's existing "hidden" line; each entry also marks −10 = automatic
+    report and −30 = deleted by listeners), Reported (open reports, no reporter names), Removed, Look up by ID, Bans (Lift ban), Log.
+    Each entry: play, Delete (kept in DeletedContent, undoable), and for LOGGED-IN members only "Ban the member + delete" / "Ban only".
+    Anonymous entries (posted anonymously, the front-page button, logged-out visitors) can be deleted but never lead to a ban, and their
+    poster is never sent to uA (not in the lists, the log, or Traffic pages 15–16: `hideAnonymousPosters` in `unionradio-stats.ts`).
+    Admin accounts and yourself can't be banned. Every delete / ban / lifted ban is in the new table `RadioModerationLog` and the radio log.
+    The ban (`site-bans.ts` `radioBanned`, text "You've been banned from sharing on UnionRadio#15. Please Contact an Admin if you think this
+    is Wrong or a Mistake.") stops uploads/recordings/Go-Live!, new broadcasts and episodes, votes and comments; listening still works.
+  - **Traffic for uA:** `/api/monitor/*` now allows anyone with the Traffic button (`monitor.ts` `topAdminOnly` → `canViewTraffic`); pages
+    17–19 (Store sales, Error traces) stay user id 1's. The Reports list on page 15 is the top admin's only (it shows who reported).
+    Page 15's "Delete by ID" for uA goes through the moderator delete (logged). The three WordPress numbers (page 1, Databases/Servers,
+    Store + email) come from a NEW route `/?rest_route=/uminion/v1/traffic-viewer&part=traffic|health|store-health` in
+    `wp-content/themes/astra-child/inc/uminion-security.php` (allows `can_view_traffic = 1`; reuses the same functions). The protected
+    `inc/uminion-traffic.php` is NOT changed. The browser falls back to the old routes if the new one is missing (`lib/traffic-viewer.ts`).
+- **Files:** uhub-api `server/admin-roles.ts` (new), `server/radio-moderation.ts` (new), `auth.ts`, `products.ts`, `monitor.ts`, `site-bans.ts`,
+  `unionradio.ts`, `broadcasts.ts`, `unionradio-stats.ts`, `index.ts`, `db-types.ts`, `schema-expected.ts`, `scripts/init-sweep-batches.cjs`;
+  browser `features/admin-help/` (new), `features/unionradio/RadioModerationPanel.tsx` (new), `lib/traffic-viewer.ts` (new),
+  `features/profile/AdminHub.tsx`, `MainUhubFeatureV001ForMyProfileModal.tsx`, `features/hub/TrafficModal.tsx`, `HealthPages.tsx`,
+  `hooks/useAuth.tsx`; WordPress `inc/uminion-security.php`; tests `admin-roles-22034.test.mjs` and `admin-help-22034.test.mjs` (new);
+  rebuilt `includes/uhub/dist/` and `uhub-api/dist/`.
+- **Tests:** full API suite 189/189, run twice; secret scan clean.
+- **Salem, on the VPS:** nothing to do by hand; the deploy's start-up step gives uA the switches (check: Traffic → page 14 shows no
+  missing columns; uA logs in and sees the Admin Hub with three buttons).
+- **Commit:** "v3.6.6 adminHelp + uA radio mod" (Salem's name).
+- **Undo:** `git revert` this commit. The four `users` columns and `RadioModerationLog` stay (harmless); to take uA's powers away without
+  a revert, set user 10's `is_traffic_viewer`, `is_radio_moderator`, `is_limited_admin` and `is_high_high_admin` to 0 in uhub-sqlite-web.
+  Anyone banned stays banned until `is_banned_from_unionradio` is set back to 0 (or "Lift ban").
+

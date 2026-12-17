@@ -19,6 +19,7 @@ export const PERMABAN_TEXT = "You've been PermaBanned. Please Contact an Admin i
 export const UMIMATCH_BAN_TEXT = "You've been Banned from UmiMatch. Please Contact an Admin if you think this is Wrong or a Mistake.";
 const NEVER_BANNED_ID = 1;
 const CACHE_MS = 30000;
+export const RADIO_BAN_TEXT = "You've been banned from sharing on UnionRadio#15. Please Contact an Admin if you think this is Wrong or a Mistake.";
 const accountCache = new Map();
 const addressCache = new Map();
 export async function accountBans(userId) {
@@ -27,17 +28,22 @@ export async function accountBans(userId) {
     const hit = accountCache.get(userId);
     if (hit && Date.now() - hit.at < CACHE_MS)
         return hit.flags;
-    const row = await db.selectFrom('users').select(['is_permabanned', 'is_banned_from_umimatch', 'is_banned_from_chats', 'is_banned_from_worldfeed', 'account_deleted_at'])
+    const row = await db.selectFrom('users').select(['is_permabanned', 'is_banned_from_umimatch', 'is_banned_from_chats', 'is_banned_from_worldfeed', 'is_banned_from_unionradio', 'account_deleted_at'])
         .where('id', '=', userId).executeTakeFirst();
     const flags = {
         permabanned: Number(row?.is_permabanned) === 1, umimatchBanned: Number(row?.is_banned_from_umimatch) === 1,
         chatsBanned: Number(row?.is_banned_from_chats) === 1, worldFeedBanned: Number(row?.is_banned_from_worldfeed) === 1,
+        radioBanned: Number(row?.is_banned_from_unionradio) === 1, // 22.034
         deleted: !row || !!row.account_deleted_at, // 13.059 (Salem DD): a deleted account's old login tokens stop working
     };
     accountCache.set(userId, { flags, at: Date.now() });
     if (accountCache.size > 5000)
         accountCache.clear();
     return flags;
+}
+/** 22.034: true when this member has the UnionRadio ban (listening and watching still work). */
+export async function radioBanned(userId) {
+    return !!userId && !!(await accountBans(userId)).radioBanned;
 }
 /** A PermaBan's saved address counts only while the banned account's switch is still 1. */
 export async function addressPermabanned(ip) {

@@ -7,6 +7,8 @@
 // so every chart can switch between "last 30 days" and "month by month". Loaded only when the admin leaves page 1.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/ui/button';
+import { useAuth } from '../../hooks/useAuth'; // 22.034
+import { fetchWpStats, NOT_ALLOWED_TEXT, OLD_WP_ROUTE, type WpPart } from '../../lib/traffic-viewer'; // 22.034
 // 13.055: the shared Reports list (all kinds), shown inside the UnionRadio page.
 const ReportsPanel = React.lazy(() => import('../friends/FriendReportsPanel'));
 const SalesTrafficPage = React.lazy(() => import('../store/SalesTrafficPage')); // 21.028
@@ -30,9 +32,11 @@ const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateStrin
 const monthLabel = (month: string) => new Date(`${month}-15T12:00:00Z`).toLocaleDateString(undefined, { month: 'short', year: '2-digit' });
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { credentials: 'include', cache: 'no-store', ...init });
+  // 22.034: the three WordPress pages go through the Traffic-viewer route (top admin + uA); everything else is unchanged.
+  const wpPart = (Object.keys(OLD_WP_ROUTE) as WpPart[]).find(part => OLD_WP_ROUTE[part] === url);
+  const response = wpPart ? await fetchWpStats(wpPart) : await fetch(url, { credentials: 'include', cache: 'no-store', ...init });
   const data = await response.json().catch(() => ({}));
-  if (response.status === 401 || response.status === 403) throw new Error('Only the top admin can see site health. Try logging out and in again.');
+  if (response.status === 401 || response.status === 403) throw new Error(data.error || NOT_ALLOWED_TEXT); // 22.034 (~~Only the top admin…~~)
   if (!response.ok) throw new Error(data.error || data.message || `Could not load (${response.status}).`);
   return data as T;
 }
@@ -928,6 +932,7 @@ const RADIO_EVENT_NAMES: Record<string, string> = {
 };
 const sqliteTime = (value: string) => Date.parse(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`);
 const UnionRadioPage = () => {
+  const topAdmin = useAuth().user?.is_high_high_high_admin === 1; // 22.034: the Reports list (with who reported) is the top admin's only
   const { data, error, reload } = useMonitor<RadioStats>('unionradio');
   const [topPeriod, setTopPeriod] = useState(1);
   const [deleteId, setDeleteId] = useState('');
@@ -1008,7 +1013,8 @@ const UnionRadioPage = () => {
       <p className="mt-1 text-[11px] text-gray-500">The shared queue holds up to 500 talks; each member can have 10 waiting. Checked every 15 seconds; each day's highest is kept for a year (counted from 13.055 on).</p>
     </Card>
     <Card title="Reports (all kinds, with who reported)" right={<Button type="button" size="sm" variant="outline" onClick={() => void reload()}>Refresh</Button>}>
-      <React.Suspense fallback={<Loading />}><ReportsPanel inline startGroup="radio" /></React.Suspense>
+      {topAdmin ? <React.Suspense fallback={<Loading />}><ReportsPanel inline startGroup="radio" /></React.Suspense>
+        : <p className="text-xs text-gray-400" data-reports-hidden>Reports (with who reported) are shown to the top admin only. Admin Hub → UnionRadio#15 moderation lists the reported entries without names.</p>}
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
         <span>Delete an episode or talk by its ID number:</span>
         <input value={deleteId} onChange={e => setDeleteId(e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="ID" aria-label="Episode ID number" className="w-24 rounded border border-gray-700 bg-black px-2 py-1 text-white" />

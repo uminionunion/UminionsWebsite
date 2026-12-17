@@ -8,7 +8,7 @@ import { noteRadio } from './unionradio-log.js';
 import { deleteEpisodeById } from './unionradio-stats.js';
 import { probeEpisodeDuration, uploadedFilePath } from './unionradio.js';
 import { EPISODE_MAX_SECONDS, MIN_UPLOAD_SECONDS, MIN_UPLOAD_TEXT, cleanRadioText, cleanWebsite, parseTags } from './unionradio-rules.js';
-import { accountBans, CHATS_BAN_TEXT } from './site-bans.js';
+import { accountBans, CHATS_BAN_TEXT, radioBanned, RADIO_BAN_TEXT } from './site-bans.js'; // 22.034 radio ban
 import { applyVote, voteLevel } from './community-votes.js';
 import { autoReport, isTopAdmin } from './community.js';
 import { keptByAdmin } from './soft-delete.js';
@@ -450,6 +450,7 @@ router.post('/api/uhome-hub-buttons', requireAuth, async (req: Request, res: Res
 router.post('/api/broadcasts', requireAuth, async (req: Request, res: Response) => {
   try {
     const userId = (req as any).user?.userId;
+    if (await radioBanned(userId)) return res.status(403).json({ error: RADIO_BAN_TEXT }); // 22.034 (Salem C)
     // ~~at most 80 characters~~ (out of date, 13.059 Salem EE: 60)
     const name = cleanRadioText(getString(req.body?.name || ''), TITLE_MAX); // 13.056 (Salem FF): cleaned
     // 13.059 (Salem B.2.2): medium 'tv' = a unionTV#15 show (3 per member); 'radio' = a UnionRadio#15 broadcast (7 per member).
@@ -525,6 +526,7 @@ router.post('/api/broadcasts/:broadcastId/episodes', requireAuth, async (req: Re
   try {
     const broadcastId = parseInt(getString(req.params.broadcastId), 10);
     const userId = (req as any).user?.userId;
+    if (await radioBanned(userId)) return res.status(403).json({ error: RADIO_BAN_TEXT }); // 22.034 (Salem C)
     // 13.056 (Salem FF): this older entry point (the old My Broadcasts form) is cleaned like the UnionRadio upload: text is
     // cleaned and cut, the sound and cover must be files uploaded HERE (/api/uploads/…, no outside links), the website must be a
     // real http(s) link, tags go through parseTags, and the air time must be a real date (up to a year ahead).
@@ -774,6 +776,7 @@ async function voteEpisode(req: Request, res: Response, clicked: 1 | -1) {
   try {
     const episodeId = parseInt(getString(req.params.id), 10);
     const userId = (req as any).user?.userId;
+    if (await radioBanned(userId)) return res.status(403).json({ error: RADIO_BAN_TEXT }); // 22.034
     const episode = await db.selectFrom('UserBroadcastEpisodes').select(['id', 'kind', 'user_id', 'name', 'broadcast_id', 'scheduled_at', 'description', 'auto_reported', 'anon_poster_id', 'is_anonymous'])
       .where('id', '=', episodeId).executeTakeFirst();
     if (!episode) return res.status(404).json({ error: 'Episode not found' });
@@ -859,6 +862,7 @@ router.post('/api/episodes/:id/comments', requireAuth, async (req: Request, res:
   try {
     const episodeId = parseInt(getString(req.params.id), 10);
     const userId = (req as any).user?.userId;
+    if (await radioBanned(userId)) return res.status(403).json({ error: RADIO_BAN_TEXT }); // 22.034 (Salem C)
     // 13.056 (Salem FF): cleaned, at most 1000 characters, only on an episode that exists, and not while banned from chats.
     const content = cleanRadioText(getString(req.body?.content || ''), 1000);
 

@@ -7,7 +7,7 @@ import os from 'os';
 import path from 'path';
 import tls from 'tls';
 import { authenticate } from './auth-middleware.js';
-import { isTopAdmin } from './community.js';
+import { canViewTraffic } from './admin-roles.js'; // 22.034 (~~isTopAdmin~~)
 import { clientAddress } from './client-address.js';
 import { cleanupLogs, dayOf, ERROR_KEEP_DAYS, flushLogs, level, logError, logEvent, logProbe, logRequest, logsDb, logsPath, RAW_KEEP_DAYS, recentQueries, SLOW_QUERY_MS, startLogWriter, stat, } from './monitor-db.js';
 import { addDbHealthRoutes, checkSchemaOnStart, healthChecks } from './db-health.js';
@@ -516,10 +516,12 @@ router.post('/api/monitor/beacon', (req, res) => {
     }
 });
 // ---------- admin pages ----------
+// 22.034 (Salem C): top admins AND limited Traffic viewers (users.is_traffic_viewer, admin-roles.ts). Pages 17–19 keep their own
+// user-id-1 check (store/sales-stats.ts, error-trace.ts). ~~top admins only~~ (out of date, 22.034)
 async function topAdminOnly(req, res, next) {
     try {
-        if (!(await isTopAdmin(req.user?.userId)))
-            return res.status(403).json({ error: 'Only the top admin can see site health.' });
+        if (!(await canViewTraffic(req.user?.userId)))
+            return res.status(403).json({ error: 'Only the admins with the Traffic button can see site health.' });
         res.setHeader('Cache-Control', 'no-store, private');
         next();
     }

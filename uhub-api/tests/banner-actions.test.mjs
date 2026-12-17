@@ -330,11 +330,12 @@ test('Admin Hub holds every admin editor button and opens from the top-left quad
   for (const slot of ['left', 'center', 'right', 'cover', 'bottom']) assert.ok(hub.includes(`onOpenManagedCarouselAdmin('${slot}')`));
   assert.ok(hub.includes('uhub-admin-button-row flex min-w-0 flex-wrap'), 'Admin Hub buttons wrap on narrow screens');
   assert.ok(!/onOpenManagedCarouselAdmin\('left'\)/.test(declaration('BroadcastView')), 'Broadcast rows no longer carry the admin buttons');
-  assert.match(source, /isAdmin \? 'uhub-top-left-admin md:grid-rows-3 md:gap-1' : 'md:grid-rows-2'/, 'Admins get a third quadrant row in the same height');
+  // ~~isAdmin~~ (22.034: canAdminHub, so uA's Traffic + Admin Hub buttons fit too)
+  assert.match(source, /canAdminHub \? 'uhub-top-left-admin md:grid-rows-3 md:gap-1' : 'md:grid-rows-2'/, 'Admins get a third quadrant row in the same height');
   // ~~Admin Coming Soon (disabled) in the sixth slot~~ — out of date (13.042 round 2, Salem): the TrafficButton took that slot.
-  assert.match(source, /\{isAdmin && <>\s*<AdminHubButton[^>]*onClick=\{\(\) => setIsAdminHubOpen\(true\)\} \/>[\s\S]{0,200}<TrafficButton onClick=\{\(\) => setIsTrafficOpen\(true\)\} \/>/);
+  assert.match(source, /\{canAdminHub && <>[^\n]*\n\s*<AdminHubButton[^>]*onClick=\{\(\) => setIsAdminHubOpen\(true\)\} \/>[\s\S]{0,200}\{canTraffic && <TrafficButton onClick=\{\(\) => setIsTrafficOpen\(true\)\} \/>\}/); // 22.034 (~~isAdmin~~)
   assert.ok(source.includes('<AdminHubButton className="text-xs h-8" onClick={onOpenAdminHub} />'), 'Mobile admins reach the Admin Hub from the front page');
-  assert.match(source, /\{user\?\.is_high_high_high_admin === 1 && isAdminHubOpen && \(\s*<React\.Suspense fallback=\{null\}>\s*<AdminHubModal\s*welcomeButton=\{<WelcomeTitleButton fallback=\{broadcasts\['UnionNews#14'\]\.description\} \/>\}/);
+  assert.match(source, /\{canAdminHub && isAdminHubOpen && \( \/\* 22\.034: ~~is_high_high_high_admin === 1~~ \*\/\s*<React\.Suspense fallback=\{null\}>\s*<AdminHubModal\s*limited=\{!isAdmin\}[^\n]*\n\s*welcomeButton=\{<WelcomeTitleButton fallback=\{broadcasts\['UnionNews#14'\]\.description\} \/>\}/);
 });
 
 test('logged-out UmiMatch prompt is centered with the new wording', () => {

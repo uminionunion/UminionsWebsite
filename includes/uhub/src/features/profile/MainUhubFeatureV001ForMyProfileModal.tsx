@@ -454,6 +454,9 @@ const [isUnionNews14ModalOpen, setIsUnionNews14ModalOpen] = useState(false);
 const [isAdminHubOpen, setIsAdminHubOpen] = useState(false);
 const [isTrafficOpen, setIsTrafficOpen] = useState(false);
 const isAdmin = user?.is_high_high_high_admin === 1;
+// 22.034 (Salem C): user id 10 ("uA") is a limited admin: the Traffic button + the Admin Hub (adminHelp + UnionRadio#15 moderation only).
+const canTraffic = isAdmin || user?.can_view_traffic === 1;
+const canAdminHub = isAdmin || canTraffic || user?.is_radio_moderator === 1;
 const [unionNews14Images, setUnionNews14Images] = useState<BroadcastItem[]>([]);
 
   useEffect(() => {
@@ -1787,7 +1790,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
                <Button type="button" variant="outline" size="icon" aria-label="Next feature page" disabled={customizableButtonPage === 715} onClick={() => setCustomizableButtonPage(page => Math.min(715, page + 1))}><ChevronRight className="h-5 w-5" /></Button>
              </div>
            </div>
-           <div id="MainUhubFeatureV001ForMyProfileSettingsTopLeftSection" className={`md:w-1/5 grid grid-cols-4 md:grid-cols-2 grid-rows-1 gap-2 md:pr-4 ${isAdmin ? 'uhub-top-left-admin md:grid-rows-3 md:gap-1' : 'md:grid-rows-2'}`} style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
+           <div id="MainUhubFeatureV001ForMyProfileSettingsTopLeftSection" className={`md:w-1/5 grid grid-cols-4 md:grid-cols-2 grid-rows-1 gap-2 md:pr-4 ${canAdminHub ? 'uhub-top-left-admin md:grid-rows-3 md:gap-1' : 'md:grid-rows-2'}`} style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
              <Button variant="outline" className="flex flex-col h-full items-center justify-center text-xs text-white bg-transparent border-gray-700 hover:bg-gray-700 hover:text-white" style={{ color: '#ffffff', backgroundColor: 'transparent' }} title="Broadcast: UnionNews#14" data-top-broadcast-button onClick={() => {
                // 13.056 (Salem A): opens UnionNews#14 (it only switched to the broadcasts area, so UnionRadio stayed open), and
                // brings the normal UnionNews look back for 1 hour even while something is live (the takeover rests).
@@ -1812,10 +1815,10 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
                }
                setIsHomeModalOpen(true);
              }} disabled={!user}><Home className="h-4 w-4 mb-1" /> Home</Button>
-             {isAdmin && <>
+             {canAdminHub && <>{/* 22.034: ~~isAdmin~~ (top admin only) */}
                <AdminHubButton className="flex h-full min-h-0 flex-col gap-0 px-1 py-0 text-xs" onClick={() => setIsAdminHubOpen(true)} />
                {/* 13.042 round 2 (Salem): the TrafficButton took the old "Admin Coming Soon" slot. */}
-               <TrafficButton onClick={() => setIsTrafficOpen(true)} />
+               {canTraffic && <TrafficButton onClick={() => setIsTrafficOpen(true)} />}
              </>}
            </div>
            <div id="MainUhubFeatureV001ForMyProfileSettingsTopMiddleSection" className="md:w-2/5 h-32 md:h-40 bg-cover bg-center rounded-md relative overflow-hidden" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent', backgroundImage: 'none' }}>
@@ -1868,9 +1871,9 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
         : <button id="uhub-mobile-coming-soon-footer" type="button" disabled><Anvil /><span>Coming Soon</span></button>}
       <button type="button" aria-current={mobileSection === 'more' ? 'page' : undefined} onClick={() => setMobileSection('more')}><MoreHorizontal /><span>More</span></button>
       {/* 13.056 (Salem J): top admins (like user id 1) get the Admin Hub on phones too, right of More. Members never see it. */}
-      {isAdmin && <button type="button" className="uhub-mobile-admin-button" aria-current={isAdminHubOpen ? 'page' : undefined} onClick={() => setIsAdminHubOpen(true)} data-mobile-admin-hub><Shield /><span>Admin</span></button>}
+      {canAdminHub && <button type="button" className="uhub-mobile-admin-button" aria-current={isAdminHubOpen ? 'page' : undefined} onClick={() => setIsAdminHubOpen(true)} data-mobile-admin-hub><Shield /><span>Admin</span></button>}
       {/* 13.058 (Salem CC): the Traffic window itself on phones too (top admins only), right of Admin. */}
-      {isAdmin && <button type="button" className="uhub-mobile-traffic-button" aria-current={isTrafficOpen ? 'page' : undefined} onClick={() => { setIsAdminHubOpen(false); setIsTrafficOpen(true); }} data-mobile-traffic><Activity /><span>Traffic</span></button>}
+      {canTraffic && <button type="button" className="uhub-mobile-traffic-button" aria-current={isTrafficOpen ? 'page' : undefined} onClick={() => { setIsAdminHubOpen(false); setIsTrafficOpen(true); }} data-mobile-traffic><Activity /><span>Traffic</span></button>}
     </nav>
   )}
 
@@ -2221,13 +2224,14 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
   />
 )}
 
-{user?.is_high_high_high_admin === 1 && isTrafficOpen && (
+{canTraffic && isTrafficOpen && ( /* 22.034: ~~is_high_high_high_admin === 1~~ */
   <React.Suspense fallback={null}><TrafficModal onClose={() => setIsTrafficOpen(false)} /></React.Suspense>
 )}
 
-{user?.is_high_high_high_admin === 1 && isAdminHubOpen && (
+{canAdminHub && isAdminHubOpen && ( /* 22.034: ~~is_high_high_high_admin === 1~~ */
   <React.Suspense fallback={null}>
   <AdminHubModal
+    limited={!isAdmin} // 22.034: uA sees only adminHelp, UnionRadio#15 moderation and Traffic
     welcomeButton={<WelcomeTitleButton fallback={broadcasts['UnionNews#14'].description} />}
     onClose={() => setIsAdminHubOpen(false)}
     onOpenUnionNews14Modal={() => setIsUnionNews14ModalOpen(true)}
