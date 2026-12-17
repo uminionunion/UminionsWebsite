@@ -169,6 +169,7 @@ export function RadioEpisodeCard({ episode: given, live, channelNumber, onReplay
             {Number(episode.is_adult) === 1 && <span className="ml-1 rounded bg-white px-1 font-black text-black" title="18+" data-radio-adult>18+</span>}
           </p>
           <h4 className="truncate font-bold leading-tight">{episode.name}</h4>
+          <FrontPageStamp episode={episode} className="text-xs text-gray-300" />
           {isHiddenEpisode(episode) && <p className="text-xs text-yellow-300" data-radio-hidden-note>Hidden by listeners ({netDislikes(episode)} more 👎 than 👍): it plays only when you choose "Play anyway".</p>}
           <p className="truncate text-xs text-gray-300">
             by {episode.host_username || 'a member'}{episode.anonymous_admin_view ? <span className="text-yellow-300" title="Only admins see this"> (admin view: {episode.anonymous_admin_view})</span> : null} · {upcoming ? 'airs' : live ? 'on air since' : 'aired'} {formatAirTime(episode.scheduled_at)} · {formatLength(episode.duration_seconds)}
@@ -709,6 +710,7 @@ export function RadioTile({ episode, live, channelNumber, onPlay }: { episode: R
         {isHiddenEpisode(episode) && <span className="absolute right-1 top-1 rounded bg-yellow-600 px-1 text-[10px] font-bold text-black">HIDDEN</span>}
         <span className="uhub-radio-tile-play absolute bottom-10 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-green-500 shadow-lg" aria-hidden><RadioIcon name="listen" size={22} /></span>
         <span className="block truncate pt-1 text-xs font-bold">{episode.name}</span>
+        <FrontPageStamp episode={episode} className="text-[11px] text-gray-300" />
         <span className="block truncate text-[11px] text-gray-400">{episode.kind === 'talk' ? 'Talk' : episode.broadcast_name} · {episode.host_username || 'a member'}</span>
       </button>
       {/* Desktop hover: more about it (and a way to the full card) */}
@@ -722,6 +724,15 @@ export function RadioTile({ episode, live, channelNumber, onPlay }: { episode: R
       {open && <RadioTileModal episode={episode} live={live} channelNumber={channelNumber} onPlay={() => { setOpen(false); if (!upcoming) play(); }} onClose={() => setOpen(false)} />}
     </div>
   );
+}
+
+/** 22.030 (Salem, 2026-12-17): recordings from the phone's front-page record button ("AnonymousRecording N") also show when
+ *  they were recorded (in the listener's own time zone) and the votes they got. Nothing for any other episode. */
+export function FrontPageStamp({ episode, className = '' }: { episode: Pick<RadioEpisode, 'posted_from' | 'created_at' | 'scheduled_at' | 'upvotes' | 'downvotes'>; className?: string }) {
+  if (episode.posted_from !== 'frontpage') return null;
+  return <span className={`block truncate ${className}`} data-radio-frontpage-stamp>
+    Recorded {formatAirTime(episode.created_at || episode.scheduled_at)} · 👍 {episode.upvotes || 0} · 👎 {episode.downvotes || 0}
+  </span>;
 }
 
 /** The tile's small window (phones: on tap; desktop: "Details"): the cover, Play, and the full card (votes, star, heart, comments, share, report). */

@@ -23,7 +23,7 @@ import { level } from './monitor-db.js';
 import { deletedFavoriteEpisodes, softDelete } from './soft-delete.js';
 import { notifyBroadcastRenamed, notifyEpisodeChange, notifyNewInShow, sendNotices } from './umimail.js';
 import { deleteEpisodeById } from './unionradio-stats.js';
-import { AIR_NOW_LEAD_MS, EPISODE_MAX_SECONDS, MAX_SHARED_TALKS, MAX_WAITING_TALKS_PER_MEMBER, assignChannels, endMs, isArchiveMode, lengthProblem, nextChangeAt, nextTalkSlot, parseTags, startMs, yearRange, cleanRadioText, cleanWebsite, DESCRIPTION_MAX, FRONT_PAGE_SOURCE, KIND_NAMES, MAX_GOLIVES_PER_WEEK, TITLE_MAX, asKind, isQueuedKind, isShowKind, isVideoKind, } from './unionradio-rules.js';
+import { AIR_NOW_LEAD_MS, EPISODE_MAX_SECONDS, MAX_SHARED_TALKS, MAX_WAITING_TALKS_PER_MEMBER, assignChannels, endMs, isArchiveMode, lengthProblem, nextChangeAt, nextTalkSlot, parseTags, startMs, yearRange, cleanRadioText, cleanWebsite, DESCRIPTION_MAX, FRONT_PAGE_COUNTER_KEY, FRONT_PAGE_NAME, FRONT_PAGE_SOURCE, KIND_NAMES, MAX_GOLIVES_PER_WEEK, TITLE_MAX, asKind, isQueuedKind, isShowKind, isVideoKind, } from './unionradio-rules.js';
 import { RADIO_SOUND_ENDINGS, RADIO_VIDEO_ENDINGS, matchesSignature, soundList, videoList } from './media-signature.js';
 const router = Router();
 // 22.012 (Quest 135): recorder apps' files too (.flac .aif .aiff .caf .amr .3gp .3g2 .wma; video .m4v .mkv), checked by their first bytes
@@ -95,6 +95,7 @@ const episodeSelect = () => db.selectFrom('UserBroadcastEpisodes as e')
     'b.name as broadcast_name', 'b.cover_image_url as broadcast_cover_url', 'u.username as host_username',
     'u.profile_image_url as host_picture_url',
     'e.is_adult', 'e.is_anonymous', 'e.anon_poster_id', 'e.processing', 'e.title_edits', 'b.medium as broadcast_medium', // 13.059
+    'e.created_at', 'e.posted_from', // 22.030: front-page recordings show when they were recorded
 ]);
 // ~~kind: (row.kind === 'talk' ? 'talk' : 'episode')~~ (out of date, 13.059: four kinds, asKind)
 const shape = (row, extra = {}) => ({
@@ -103,6 +104,8 @@ const shape = (row, extra = {}) => ({
     media_kind: isVideoKind(row.kind) ? 'video' : 'audio', // 13.059: the browser plays video items in the unionTV screen
     ends_at: row.scheduled_at && row.duration_seconds ? new Date(endMs(row)).toISOString() : null,
     cover: row.cover_image_url || row.broadcast_cover_url || null,
+    // 22.030: SQLite keeps "YYYY-MM-DD HH:MM:SS" in UTC; the browser needs the Z or it reads it as its own time.
+    created_at: /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(String(row.created_at || '')) ? `${String(row.created_at).replace(' ', 'T')}Z` : row.created_at || null,
     ...extra,
 });
 async function favoriteCounts(broadcastIds) {
@@ -385,14 +388,15 @@ async function probeMedia(file) {
     }
 }
 /** Who is posting: a member, or (only when the Admin Hub allows it for this kind) a logged-out visitor. */
-async function uploader(req, res, kind) {
+async function uploader(req, res, kind, frontPage = false) {
     const userId = userIdOf(req);
     if (userId)
         return { userId, anonPosterId: null, addressHash: null };
     if (!isQueuedKind(kind))
         return null; // unionRadio#15 + unionTV#15: members only (Salem B.2.9)
     const settings = await siteSettings();
-    const open = kind === 'talk' ? !settings.shareAThoughtNeedsLogin : !settings.goLiveNeedsLogin;
+    // 22.030 (Salem): the front-page record button has its own switch (Admin Hub → Site settings → Posting), everyone by default.
+    const open = frontPage ? !settings.frontPageMicNeedsLogin : kind === 'talk' ? !settings.shareAThoughtNeedsLogin : !settings.goLiveNeedsLogin;
     if (!open)
         return null;
     const addressHash = hashAddress(clientAddress(req));
@@ -466,9 +470,9 @@ router.post('/api/unionradio/upload', authenticateOptional, parseRadioUpload, as
         return res.status(status).json({ error });
     };
     try {
-        const who = await uploader(req, res, kind);
+        const who = await uploader(req, res, kind, frontPage && kind === 'talk');
         if (!who)
-            return refuse(401, isQueuedKind(kind) ? 'Log in to share (logged-out sharing is switched off right now).' : 'Log in to share on unionRadio#15 or unionTV#15.');
+            return refuse(401, frontPage ? 'Log in to use the front page microphone (it is for members only right now).' : isQueuedKind(kind) ? 'Log in to share (logged-out sharing is switched off right now).' : 'Log in to share on unionRadio#15 or unionTV#15.');
         if ('banned' in who)
             return refuse(403, 'You can no longer share here.');
         userId = who.userId;
@@ -587,14 +591,17 @@ router.post('/api/unionradio/upload', authenticateOptional, parseRadioUpload, as
             }
             mediaUrl = `/api/uploads/unionradio/${path.basename(stored)}`;
         }
+        let savedName = name;
         const inserted = await db.transaction().execute(async (trx) => {
             if (isQueuedKind(kind) && !processingSource)
                 airsAt = await nextQueueSlot(trx, kind, now);
+            if (frontPage)
+                savedName = `${FRONT_PAGE_NAME} ${await nextFrontPageNumber(trx)}`; // 22.030: AnonymousRecording 1, 2, 3, …
             const row = await trx.insertInto('UserBroadcastEpisodes').values({
                 broadcast_id: broadcastId,
                 user_id: userId,
                 kind,
-                name,
+                name: savedName,
                 description: frontPage ? null : (text(body.description, DESCRIPTION_MAX) || null),
                 media_url: mediaUrl,
                 media_type: isVideoKind(kind) ? 'video' : 'audio',
@@ -628,7 +635,7 @@ router.post('/api/unionradio/upload', authenticateOptional, parseRadioUpload, as
             startVideoWorker();
         else if (isShowKind(kind))
             void notifyNewInShow(broadcastId, userId, anonymous, KIND_NAMES[kind], name, `/?unionradio=e${inserted.id}`); // 13.058/13.059
-        res.status(201).json({ id: inserted.id, kind, scheduled_at: processingSource ? null : airsAt, duration_seconds: seconds, processing: !!processingSource });
+        res.status(201).json({ id: inserted.id, kind, name: savedName, scheduled_at: processingSource ? null : airsAt, duration_seconds: seconds, processing: !!processingSource });
     }
     catch (error) {
         if (stored)
@@ -639,6 +646,24 @@ router.post('/api/unionradio/upload', authenticateOptional, parseRadioUpload, as
         res.status(500).json({ error: 'The upload could not be saved.' });
     }
 });
+/** 22.030 (Salem, 2026-12-17): front-page recordings are named "AnonymousRecording N", N counting up for ever. The last N is kept in
+ *  SiteSettings under a key that is not a setting (never sent to browsers, never changeable from the Admin Hub), so a deleted recording
+ *  never frees its number. With no counter yet it starts after the front-page recordings already saved. Runs inside the upload's own
+ *  transaction (never db inside a trx: one SQLite connection). */
+async function nextFrontPageNumber(trx) {
+    const row = await trx.selectFrom('SiteSettings').select('value').where('key', '=', FRONT_PAGE_COUNTER_KEY).executeTakeFirst();
+    let last = Number(row?.value);
+    if (!row || !Number.isInteger(last) || last < 0) {
+        const { n } = await trx.selectFrom('UserBroadcastEpisodes').select(db.fn.countAll().as('n'))
+            .where('posted_from', '=', FRONT_PAGE_SOURCE).executeTakeFirstOrThrow();
+        last = Number(n) || 0;
+    }
+    const next = last + 1;
+    const at = new Date().toISOString();
+    await trx.insertInto('SiteSettings').values({ key: FRONT_PAGE_COUNTER_KEY, value: String(next), updated_at: at, updated_by: null })
+        .onConflict(oc => oc.column('key').doUpdateSet({ value: String(next), updated_at: at })).execute();
+    return next;
+}
 /** FIFO for Share-A-Thought / Go-Live!: after the last one queued of that kind (+3 s), never earlier than now + 5 s. */
 async function nextQueueSlot(trx, kind, now) {
     const queued = await trx.selectFrom('UserBroadcastEpisodes').select(['scheduled_at', 'duration_seconds'])

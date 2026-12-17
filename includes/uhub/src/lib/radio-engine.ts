@@ -48,6 +48,8 @@ export interface RadioEpisode {
   downvotes: number;
   play_count: number;
   last_played_at: string | null;
+  created_at?: string | null; // 22.030
+  posted_from?: string | null; // 22.029: 'frontpage' = the phone's front-page record button
   broadcast_name: string | null;
   host_username: string | null;
   host_picture_url: string | null;

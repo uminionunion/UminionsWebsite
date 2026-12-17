@@ -22,6 +22,9 @@ export const TITLE_MAX = 60; // 13.059 (Salem EE): every title 60 characters
 export const DESCRIPTION_MAX = 5000; // 13.059 (Salem EE): every description 5,000 characters
 /** README 22.029: UserBroadcastEpisodes.posted_from for a Share-A-Thought made with the big platinum record button at the top of the phone layout. */
 export const FRONT_PAGE_SOURCE = 'frontpage';
+// 22.030 (Salem): front-page recordings are named "AnonymousRecording N"; the last N is kept in SiteSettings under this (non-setting) key.
+export const FRONT_PAGE_NAME = 'AnonymousRecording';
+export const FRONT_PAGE_COUNTER_KEY = 'frontPageRecordingCounter';
 
 // ~~export type RadioKind = 'episode' | 'talk';~~ (out of date, 13.059)
 export type RadioKind = 'episode' | 'talk' | 'golive' | 'tv';
