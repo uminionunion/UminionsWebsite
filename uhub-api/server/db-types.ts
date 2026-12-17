@@ -388,6 +388,7 @@ export interface UserBroadcastEpisodes {
   processing: Generated<number>; // 13.059: 1 = the video is still being turned into MP4 (not on air yet)
   processing_source: string | null; // 13.059: the received file waiting to be processed (outside the served folders)
   title_edits: Generated<number>; // 13.059: title changes after it aired (unionTV episodes: 3 in its lifetime)
+  posted_from: string | null; // 22.029: 'frontpage' = made with the big platinum record button at the top of the phone layout
 }
 
 export interface UserBroadcastFollows { // 13.059: following a show (radio or TV): umiMail when it gets a new episode or changes

@@ -19,6 +19,8 @@ export const MAX_TV_SHOWS = 3; // Salem: up to 3 unionTV shows per member
 export const MAX_RADIO_BROADCASTS = 7;
 export const TITLE_MAX = 60; // 13.059 (Salem EE): every title 60 characters
 export const DESCRIPTION_MAX = 5000; // 13.059 (Salem EE): every description 5,000 characters
+/** README 22.029: UserBroadcastEpisodes.posted_from for a Share-A-Thought made with the big platinum record button at the top of the phone layout. */
+export const FRONT_PAGE_SOURCE = 'frontpage';
 export const RADIO_KINDS = ['talk', 'episode', 'golive', 'tv'];
 export const isVideoKind = (kind) => kind === 'golive' || kind === 'tv';
 export const isQueuedKind = (kind) => kind === 'talk' || kind === 'golive'; // first come, first served

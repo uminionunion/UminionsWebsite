@@ -50,6 +50,7 @@ import { OnAirChip, RadioLiveBar, RadioUnmuteButton, snoozeTakeover, type RadioT
 import { hasSharedRadio } from '../unionradio/radio-share';
 import { storeTitle, useSiteSettings, useSiteSettingsLoaded } from '../../lib/site-settings';
 import { NowPlayingBar, RadioControlGroup } from '../unionradio/NowPlayingBar';
+import { FrontPageThoughtButton } from '../unionradio/FrontPageThoughtButton'; // 22.029 (Salem): phone top record button
 import { RadioHeaderTicker } from '../unionradio/radio-header-ticker'; // 13.058 (Salem G): also above Store 15 in the far-right UnionRadio#15
 import { pageOfButton } from '../custom-buttons/custom-button-pages';
 const HomeModal = React.lazy(() => import('../hub/HomeModal'));
@@ -1748,6 +1749,8 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
                   <Button type="button" size="sm" className="bg-orange-400 text-black hover:bg-orange-500" onClick={() => onOpenAuthModal('signup')}>Sign Up</Button>
                 </div>}
               {/* 13.056 (Salem A): ~~SiteWideMuteButton~~ (out of date): the unmute that plays what is live, with "ON AIR" beside it. */}
+              {/* 22.029 (Salem's white circle): the big platinum record button (Share-A-Thought, "front page button version"). To move it, move this ONE line. */}
+              <div className="uhub-mobile-thought-slot"><FrontPageThoughtButton onNeedLogin={() => onOpenAuthModal('login')} /></div>
               <div className="uhub-mobile-sound"><OnAirChip /><RadioUnmuteButton onFirstUnmute={() => openRadio('air')} onPlay={showRadioStore} /></div>
               {user && <div className="uhub-mobile-login-status"><AccountStatusButton showLogout={showLogout} onClick={() => { if (showLogout) void logout(); else setShowLogout(true); }} /></div>}
             </div>

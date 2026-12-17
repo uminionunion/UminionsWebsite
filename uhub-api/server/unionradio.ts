@@ -26,7 +26,7 @@ import { deleteEpisodeById } from './unionradio-stats.js';
 import {
   AIR_NOW_LEAD_MS, EPISODE_MAX_SECONDS, MAX_SHARED_TALKS, MAX_WAITING_TALKS_PER_MEMBER, RadioKind, assignChannels, endMs, isArchiveMode,
   lengthProblem, nextChangeAt, nextTalkSlot, parseTags, startMs, yearRange, cleanRadioText, cleanWebsite,
-  DESCRIPTION_MAX, KIND_NAMES, MAX_GOLIVES_PER_WEEK, TITLE_MAX, asKind, isQueuedKind, isShowKind, isVideoKind,
+  DESCRIPTION_MAX, FRONT_PAGE_SOURCE, KIND_NAMES, MAX_GOLIVES_PER_WEEK, TITLE_MAX, asKind, isQueuedKind, isShowKind, isVideoKind,
 } from './unionradio-rules.js';
 
 import { RADIO_SOUND_ENDINGS, RADIO_VIDEO_ENDINGS, matchesSignature, soundList, videoList } from './media-signature.js';
@@ -377,7 +377,7 @@ const parseRadioUpload = createMediaUpload({
   maxSize: RADIO_MAX_BYTES,
   maxFiles: 1,
   extensions: RADIO_EXTENSIONS,
-  fields: ['kind', 'broadcastId', 'name', 'description', 'tags', 'website', 'airs', 'cover_image_url', 'source', 'adult', 'anonymous', 'recorderInfo'],
+  fields: ['kind', 'broadcastId', 'name', 'description', 'tags', 'website', 'airs', 'cover_image_url', 'source', 'adult', 'anonymous', 'recorderInfo', 'postedFrom'], // 22.029: postedFrom
 });
 
 const PROCESSING_FOLDER = () => path.join(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), 'processing'); // never served
@@ -460,6 +460,9 @@ router.post('/api/unionradio/upload', authenticateOptional, parseRadioUpload, as
   const body = req.body || {};
   const kind = asKind(body.kind);
   const source = body.source === 'recorded' ? 'recorded' : 'file';
+  // README 22.029 (Salem, 2026-12-16): the big platinum record button at the top of the phone layout ("front page button version").
+  // It only makes Share-A-Thoughts, and the server (not the browser) makes them anonymous, 18+, with no title and no description.
+  const frontPage = body.postedFrom === FRONT_PAGE_SOURCE;
   const started = Date.now();
   let userId = userIdOf(req);
   const debug: Record<string, unknown> = { kind, source, received: file ? { name: file.name, bytes: (file as any).size ?? null, type: (file as any).mimeType ?? (file as any).mimetype ?? null } : null,
@@ -477,10 +480,11 @@ router.post('/api/unionradio/upload', authenticateOptional, parseRadioUpload, as
     if ('banned' in who) return refuse(403, 'You can no longer share here.');
     userId = who.userId;
     const anonPosterId = who.anonPosterId;
+    if (frontPage && kind !== 'talk') return refuse(400, 'The front page record button only makes Share-A-Thoughts.');
     if (!file) return refuse(400, isVideoKind(kind) ? 'Record a video or choose a video file first.' : 'Choose a sound file or record one first.');
     const now = Date.now();
-    const adult = body.adult === undefined ? isQueuedKind(kind) : yes(body.adult); // Salem C: "Is this 18+?" yes by default for the queues
-    const anonymous = !userId || yes(body.anonymous); // Salem B.2.7: "Post Anonymously?" (logged-out visitors always are)
+    const adult = frontPage || (body.adult === undefined ? isQueuedKind(kind) : yes(body.adult)); // Salem C: "Is this 18+?" yes by default for the queues
+    const anonymous = frontPage || !userId || yes(body.anonymous); // Salem B.2.7: "Post Anonymously?" (logged-out visitors always are)
 
     if (anonPosterId && who.addressHash) {
       const since = new Date(now - 86400_000).toISOString().replace('T', ' ').slice(0, 19);
@@ -529,7 +533,7 @@ router.post('/api/unionradio/upload', authenticateOptional, parseRadioUpload, as
     }
 
     const who2 = anonymous ? 'Anonymous' : req.user?.username || 'A member';
-    const name = text(body.name, TITLE_MAX) || (kind === 'talk' ? `${who2}'s thoughts` : kind === 'golive' ? `${who2} Go-Live!` : '');
+    const name = (frontPage ? '' : text(body.name, TITLE_MAX)) || (kind === 'talk' ? `${who2}'s thoughts` : kind === 'golive' ? `${who2} Go-Live!` : '');
     if (!name) return refuse(400, 'Give the episode a title.');
     const website = isShowKind(kind) ? cleanWebsite(body.website) : ''; // 13.056: parsed as a real http(s) link (null = refused)
     if (website === null) return refuse(400, 'The website must start with http://, https:// or www.');
@@ -581,7 +585,7 @@ router.post('/api/unionradio/upload', authenticateOptional, parseRadioUpload, as
         user_id: userId,
         kind,
         name,
-        description: text(body.description, DESCRIPTION_MAX) || null,
+        description: frontPage ? null : (text(body.description, DESCRIPTION_MAX) || null),
         media_url: mediaUrl,
         media_type: isVideoKind(kind) ? 'video' : 'audio',
         cover_image_url: safeCover(body.cover_image_url),
@@ -594,6 +598,7 @@ router.post('/api/unionradio/upload', authenticateOptional, parseRadioUpload, as
         anon_poster_id: anonPosterId,
         processing: processingSource ? 1 : 0,
         processing_source: processingSource,
+        posted_from: frontPage ? FRONT_PAGE_SOURCE : null, // 22.029
       }).returning('id').executeTakeFirstOrThrow();
       if (mediaUrl) await trx.insertInto('UserBroadcastEpisodeMedia').values({ episode_id: row.id, media_url: mediaUrl, media_type: 'audio', display_order: 0 }).execute();
       return row;
@@ -604,7 +609,7 @@ router.post('/api/unionradio/upload', authenticateOptional, parseRadioUpload, as
     }
     const eventKind = kind === 'talk' ? 'upload_talk' : kind === 'golive' ? 'upload_golive' : kind === 'tv' ? 'upload_tv' : 'upload_episode';
     noteRadio(eventKind, true, { episodeId: inserted.id, broadcastId: broadcastId || null, userId: userId || null,
-      note: `${source}, ${Math.round(seconds || 0)} s${processingSource ? ', video waiting to be processed' : `, airs ${airsAt}`}${adult ? ', 18+' : ''}${anonymous ? ', anonymous' : ''}${anonPosterId ? ` (logged-out visitor #${anonPosterId})` : ''}` });
+      note: `${source}, ${Math.round(seconds || 0)} s${processingSource ? ', video waiting to be processed' : `, airs ${airsAt}`}${adult ? ', 18+' : ''}${anonymous ? ', anonymous' : ''}${frontPage ? ', front page button' : ''}${anonPosterId ? ` (logged-out visitor #${anonPosterId})` : ''}` });
     noteMediaDebug('upload', true, { episodeId: inserted.id, userId: userId || null,
       summary: `${KIND_NAMES[kind]} saved: ${before.format} ${before.video ? `${before.video}+` : ''}${before.audio || 'no sound'}, ${Math.round(seconds || 0)} s${processingSource ? ' → MP4 next' : ` → ${path.extname(mediaUrl || '')}`}`,
       detail: { ...debug, ms: Date.now() - started } });

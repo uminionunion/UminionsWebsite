@@ -4389,7 +4389,9 @@ files, how it was checked, and how to undo it. Entries continue 22.0NN. Security
 [22.024 Alerts button](#22024-admin-hub-alerts-button) ·
 [22.025 Anonymous Ppl](#22025-quest-149-anonymous-people-leave-users-online-anonymous-ppl-n) ·
 [22.026 Emoji cache](#22026-emoji-pictures-kept-24-hours) ·
-[22.027 Tests + Salem steps](#22027-v3601-minipatch-quest-moves-tests-and-steps-only-salem-can-do)
+[22.027 Tests + Salem steps](#22027-v3601-minipatch-quest-moves-tests-and-steps-only-salem-can-do) ·
+[22.028 Secondary Optional Quests](#22028-secondary-optional-quests-part-8-of-the-quests-file) ·
+[22.029 Phone record button](#22029-the-big-platinum-share-a-thought-record-button-on-phones-front-page-button-version)
 
 ### 22.001 How to read section 22, and the map
 
@@ -4688,3 +4690,40 @@ called 'Anonymous Ppl: ___'".*
   2. Admin Hub → Store → SKU report: look at the preview box, then press **Send the rest to WooCommerce** once.
   3. Admin Hub → Store → WooCommerce items → "SKU starts with 2026": recheck price, picture, name and URL slug of each, and save.
   4. Admin Hub → Site + traffic → **Alerts**: choose the alerts (mail needs Quest 73).
+
+### 22.028 Secondary Optional Quests (Part 8 of the Quests file)
+
+- **What (Salem, 2026-12-16):** the 11 quests that can only be finished with Salem on the VPS, in WordPress or Hostinger, or in an outside
+  account moved into a new category, **Part 8: Secondary Optional Quests**: 73 (WordPress mail), 11 (LiteSpeed/CDN), 88 (room for more
+  visitors), 51 (`/data` follow-up), 134 (visitor address), 86 (volumes and databases), 49 (database settings file), 27 (VPS env), 36
+  (firewall), 118 (app store accounts and builds) and 43 (private folder, still the very last quest). Each keeps its full text, number and
+  status, plus a "Moved to Part 8" line; its old place keeps a struck-out "was here" line. The old "Part 8: The very last quest" heading became
+  the new part. Part 4 (Security) now starts with Quest 121 and ends with Quest 150; Part 5 (Apps) holds no open quest for now.
+- **Files:** `Quests-To-Tackle-On-Before-3rd-Birthday.md`, `CLAUDE.md`, this entry. No code changed.
+- **Undo:** `git revert` this commit (it only moves text).
+
+### 22.029 The big platinum Share-A-Thought record button on phones ("front page button version")
+
+- **What (Salem, 2026-12-16, with two screenshots):** in Salem's white circle at the top of the phone layout (the account row, between
+  "Uminion Union" / Log In and the sound button) there is a big platinum button with UnionRadio's own record emoji (the green microphone
+  with the red dot, `GreenEmoji025RadioRecord.svg`, the one on UnionRadio's "Record" button).
+  1. Tap: the browser asks for the microphone, then recording starts by itself (the button pulses red and counts the time).
+  2. Tap the same button again to stop; it stops by itself at 10:00.
+  3. Two choices appear under the row: **Repeat?** (throws that take away and records a new one at once) or **Put it LIVE ON AIR!!**
+     (it goes in the Share-A-Thought queue through the same upload route and checks as UnionRadio's form, and airs on the talk channel
+     first come, first served). Shorter than 7 seconds: "Put it LIVE ON AIR!!" is greyed out and the "Min Upload Time" toast shows.
+- **Always:** no title (the usual untitled name, "Anonymous's thoughts"), no description, 18+, anonymous. The server enforces these itself
+  when the upload says `postedFrom = frontpage` (whatever else the request says), refuses anything but a Share-A-Thought from it, and keeps
+  the usual limits (7 s to 10 min, 10 waiting per member, the shared queue cap). Logged-out visitors: only when Admin Hub → Site settings
+  lets visitors use Share-A-Thought (the same switch as the form); otherwise the tap opens Log In.
+- **Marked:** new column `UserBroadcastEpisodes.posted_from` = `'frontpage'` (empty for every other upload), added at start-up by
+  `scripts/init-sweep-batches.cjs`; the UnionRadio log line says "front page button" and the media diagnostics row records `button: frontpage`.
+- **Files:** `includes/uhub/src/features/unionradio/FrontPageThoughtButton.tsx` (new), one line in the phone header of
+  `MainUhubFeatureV001ForMyProfileModal.tsx` (move that ONE line to move the button), `index.css` (22.029 block: the account row gets a 4th
+  column), `uhub-api/server/unionradio.ts` + `unionradio-rules.ts` (`FRONT_PAGE_SOURCE`), `db-types.ts` + `schema-expected.ts`,
+  `scripts/init-sweep-batches.cjs`, test `uhub-api/tests/front-page-thought.test.mjs`, rebuilt `dist/` (uHub and API).
+- **Tests:** full API suite 177/177, run twice (174 before + 3 in `front-page-thought`, which drives a running API with real 8 s and 3 s
+  recordings); secret scan clean. Not tested here: a real phone's microphone prompt (no phone in this environment).
+- **Commit:** "v3.6.02 PatchForUmiRadio_on_FP" (Salem's name).
+- **Undo:** `git revert` this commit. The `posted_from` column can stay (older code ignores it).
+
