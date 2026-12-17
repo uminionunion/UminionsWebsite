@@ -324,6 +324,7 @@ export const EXPECTED_SCHEMA = {
             "media_url",
             "name",
             "play_count",
+            "posted_from",
             "processing",
             "processing_source",
             "scheduled_at",

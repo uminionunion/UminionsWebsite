@@ -1742,3 +1742,37 @@ img.uhub-skeleton { font-size: 0; }
   outline: 2px solid #f97316 !important;
   outline-offset: 2px;
 }
+
+/* 22.029 (Salem): the big platinum Share-A-Thought record button in Salem's white circle at the top of the phone layout: the account row,
+   between "Uminion Union" / Log In and the sound button (FrontPageThoughtButton.tsx). It reuses UnionRadio's platinum + shine
+   (.uhub-radio-top-button.uhub-radio-platinum); while recording, a red ring pulses. The account row gets a 4th column for it: the sound
+   button and the log-in status move one column right. "Repeat?" / "Put it LIVE ON AIR!!" and the notes take a full-width row under it. */
+@media (max-width: 767px) {
+  .uhub-root .uhub-mobile-account-row { grid-template-columns: 48px minmax(0, 1fr) auto auto; }
+  .uhub-root .uhub-mobile-account-row > .uhub-mobile-sound,
+  .uhub-root .uhub-mobile-account-row > .uhub-mobile-login-status { grid-column: 4; }
+  .uhub-root .uhub-mobile-account-row > .uhub-mobile-thought-slot,
+  .uhub-root .uhub-mobile-thought-slot > .uhub-thought { display: contents; }
+  .uhub-root .uhub-mobile-account-row .uhub-thought-button { grid-column: 3; grid-row: 1 / 3; align-self: center; }
+  .uhub-root .uhub-mobile-account-row .uhub-thought-choices,
+  .uhub-root .uhub-mobile-account-row .uhub-thought-note { grid-column: 1 / -1; margin-top: 8px; }
+}
+.uhub-root .uhub-thought-button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  width: clamp(76px, 24vw, 104px); min-height: 66px !important; border-radius: 16px; border-style: solid; padding: 4px 6px; cursor: pointer;
+  box-shadow: 0 2px 10px rgba(229, 231, 235, .25); }
+.uhub-root .uhub-thought-button:disabled { cursor: wait; opacity: .85; }
+.uhub-root .uhub-thought-button .uhub-thought-icon { position: relative; z-index: 1; }
+.uhub-root .uhub-thought-text { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; font-size: 11px;
+  font-weight: 800; line-height: 1.1; text-align: center; }
+.uhub-root .uhub-thought-text small { font-size: 9px; font-weight: 700; opacity: .8; }
+.uhub-root .uhub-thought-recording { box-shadow: 0 0 0 3px #ef4444, 0 0 14px 4px rgba(239, 68, 68, .55); animation: uhub-thought-pulse 1.2s ease-in-out infinite; }
+.uhub-root .uhub-thought-dot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 9999px; background: #dc2626; vertical-align: middle; }
+@keyframes uhub-thought-pulse { 50% { box-shadow: 0 0 0 3px #ef4444, 0 0 4px 1px rgba(239, 68, 68, .3); } }
+.uhub-root .uhub-thought-choices { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.uhub-root .uhub-thought-choices button { min-height: 44px; border-radius: 9999px; padding: 6px 16px; font-weight: 800; border: 1px solid; }
+.uhub-root .uhub-thought-repeat { background: #111827; border-color: #9ca3af !important; color: #f9fafb; }
+.uhub-root .uhub-thought-air { background: #dc2626; border-color: #fca5a5 !important; color: #ffffff; }
+.uhub-root .uhub-thought-air:disabled { opacity: .45; cursor: not-allowed; }
+.uhub-root .uhub-thought-length { font-size: 12px; color: #d1d5db; }
+.uhub-root .uhub-thought-note { margin: 0; font-size: 12px; color: #bbf7d0; text-align: center; }
+.uhub-root .uhub-thought-error { color: #fca5a5; }

@@ -18,6 +18,8 @@ module.exports = function initSweepBatches(db, dataDir) {
   db.transaction(() => {
     // 22.003 (Quest 30): a room maker who bans the writer of a "Post Anonymously?" message never learns who it was.
     addColumn('user_chatroom_bans', 'banned_anonymously', 'INTEGER NOT NULL DEFAULT 0');
+    // 22.029 (Salem): which button made a Share-A-Thought. 'frontpage' = the big platinum record button at the top of the phone layout.
+    addColumn('UserBroadcastEpisodes', 'posted_from', 'TEXT');
   })();
 
   // 22.011 (Quest 82, the LAST UnionRadio quest): the preview-only "legacy" test entries (Quest 78) are removed for good: their rows,

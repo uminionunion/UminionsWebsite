@@ -149,6 +149,10 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
+- 22.029 2026-12-17 — Phones: big platinum Share-A-Thought record button in the account row (Salem's white circle; `FrontPageThoughtButton.tsx`):
+  tap = mic + record, tap again = stop (10:00 max), then "Repeat?" or "Put it LIVE ON AIR!!" → talk queue, always anonymous + 18+ + untitled
+  (server-enforced by `postedFrom=frontpage`), marked `UserBroadcastEpisodes.posted_from = 'frontpage'`. Test `front-page-thought.test.mjs`.
+
 - 22.028 2026-12-16 — Quests file: new Part 8 "Secondary Optional Quests" (Salem): 73, 11, 88, 51, 134, 86, 49, 27, 36, 118, 43 moved there
   whole (they need Salem on the VPS or in an account); old places keep a "was here" line. Text only, no code.
 
