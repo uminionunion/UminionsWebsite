@@ -90,6 +90,8 @@ function uminion_store_route(WP_REST_Request $request) {
             // 22.031 (Salem 2026-12-17): "Fix WooCommerce pictures" (check, then fix) and WooCommerce's own stand-in picture.
             case 'picture-sync':      return uminion_store_product_picture_sync($body);
             case 'picture-placeholder': return uminion_store_picture_placeholder($body);
+            // 22.035 (Salem 2026-12-17): the same button also merges the twins Send the rest made (the original WooCommerce product is kept).
+            case 'duplicate-merge':   return uminion_store_duplicate_merge($body);
         }
         return new WP_REST_Response(['ok' => false, 'error' => 'Unknown store route'], 404);
     } catch (Throwable $e) {
@@ -238,6 +240,21 @@ function uminion_store_attachment_ok($attachment_id) {
     if ($attachment_id <= 0 || get_post_type($attachment_id) !== 'attachment') { return false; }
     $file = get_attached_file($attachment_id);
     return $file && is_file($file) && filesize($file) > 0;
+}
+
+/**
+ * 22.035: the smaller copies WordPress made of a picture (the shop shows those, not the original). If the original is there but a copy
+ * the shop uses is gone, the shop shows a broken picture although the original is fine. true = every listed copy is there.
+ */
+function uminion_store_attachment_sizes_ok($attachment_id) {
+    $meta = wp_get_attachment_metadata((int) $attachment_id);
+    if (!is_array($meta) || empty($meta['sizes']) || !is_array($meta['sizes'])) { return true; } // no copies listed: the original is shown
+    $dir = dirname((string) get_attached_file((int) $attachment_id));
+    foreach (['woocommerce_thumbnail', 'woocommerce_single', 'woocommerce_gallery_thumbnail', 'thumbnail'] as $size) {
+        $file = $meta['sizes'][$size]['file'] ?? '';
+        if ($file !== '' && !is_file($dir . '/' . $file)) { return false; }
+    }
+    return true;
 }
 
 const UMINION_STORE_PICTURE_MAX_BYTES = 20 * 1024 * 1024; // bigger originals use their small WebP copy (1200 px wide) instead
@@ -608,6 +625,7 @@ function uminion_store_picture_can_copy($image_url) {
 /**
  * 22.031 (Salem 2026-12-17) "Fix WooCommerce pictures": one linked product. mode 'check' changes nothing; mode 'fix' repairs.
  *   main picture fine                     → 'has-picture' (never replaced: WooCommerce is the truth)
+ *   main picture fine, but the shop's smaller copies are gone → 'sizes-remade' (22.035: WordPress makes them again; state 'sizes-missing')
  *   main picture's file is gone (broken)  → the uHub picture becomes the main picture → 'repaired'. When the uHub picture can't be
  *                                           copied, the broken one is taken off ('broken-cleared'), so WooCommerce shows its stand-in
  *                                           picture instead of a broken one (and the next run tries again).
@@ -622,15 +640,18 @@ function uminion_store_product_picture_sync($body) {
     $id = $product->get_id();
     $fix = ($body['mode'] ?? 'check') === 'fix';
     $image_url = (string) ($body['image_url'] ?? '');
+    // 22.035: leave_main = fix only what needs no uHub picture (gallery, the small copies); a missing or broken main picture is left as it is.
+    $leave_main = !empty($body['leave_main']);
     $main = (int) $product->get_image_id();
     $gallery = array_map('intval', $product->get_gallery_image_ids());
     $broken_gallery = array_values(array_filter($gallery, function ($g) use ($main) { return $g !== $main && !uminion_store_attachment_ok($g); }));
-    if ($main && uminion_store_attachment_ok($main)) { $state = 'ok'; }
+    if ($main && uminion_store_attachment_ok($main)) { $state = uminion_store_attachment_sizes_ok($main) ? 'ok' : 'sizes-missing'; }
     elseif ($main) { $state = 'broken'; }
     elseif (get_post_meta($id, '_uhub_picture_removed', true) === '1') { $state = 'removed-by-admin'; }
     else { $state = 'missing'; }
     $out = ['ok' => true, 'state' => $state, 'result' => $state === 'ok' ? 'has-picture' : $state, 'detail' => '', 'broken_gallery' => count($broken_gallery), 'gallery_cleared' => 0];
     if (!$fix) {
+        if ($state === 'sizes-missing') { $out['can'] = 'yes'; } // the original is there: WordPress can make the small copies again
         if ($state === 'broken' || $state === 'missing') {
             list($can, $detail) = uminion_store_picture_can_copy($image_url);
             $out['can'] = $can; $out['detail'] = $detail;
@@ -643,7 +664,14 @@ function uminion_store_product_picture_sync($body) {
         $product->save();
         $out['gallery_cleared'] = count($broken_gallery);
     }
-    if ($state === 'broken' || $state === 'missing') {
+    if ($state === 'sizes-missing') {
+        // 22.035: the original is fine but the shop's smaller copies are gone: make them again (nothing is replaced or removed).
+        require_once ABSPATH . 'wp-admin/includes/image.php';
+        $made = wp_generate_attachment_metadata($main, (string) get_attached_file($main));
+        if (is_array($made) && !empty($made)) { wp_update_attachment_metadata($main, $made); }
+        $out['result'] = uminion_store_attachment_sizes_ok($main) ? 'sizes-remade' : 'sizes-failed';
+    }
+    if (!$leave_main && ($state === 'broken' || $state === 'missing')) {
         delete_post_meta($id, '_uhub_image_source');
         $result = uminion_store_picture($id, $image_url);
         if ($result === 'set') {
@@ -688,6 +716,93 @@ function uminion_store_picture_placeholder($body) {
     }
     update_option('woocommerce_placeholder_image', 0);
     return new WP_REST_Response(['ok' => true, 'state' => 'built-in-now']);
+}
+
+/* ------------------------------ 22.035 (Salem 2026-12-17): twins made by "Send the rest" (kept: the original) ------------------------------ */
+// Salem: "I dont want twice; i want original but with picture fixed and duplicates not in there."
+// A twin is a WooCommerce product that "Send the rest" made (marked _uhub_managed, SKU starting 2026_) for a uHub product that already had
+// a WooCommerce product of its own under a slightly different name (made in WooCommerce, not linked). uhub-api finds the pairs by a careful
+// name match; this route checks one pair and, in fix mode, keeps the ORIGINAL: the twin goes to WooCommerce's Trash (restorable for 30 days,
+// never deleted for good), the original is linked to the uHub product (its own SKU, or the twin's 2026_ SKU when it had none) and takes the
+// twin's seller. A twin with orders or reviews is never touched. Runs only when user id 1 presses "Fix WooCommerce pictures".
+
+/** How many order lines point at this product (or variation). Read straight from WooCommerce's order item table. */
+function uminion_store_product_order_lines($id) {
+    global $wpdb;
+    if (!isset($wpdb) || !is_object($wpdb)) { return 0; }
+    $table = $wpdb->prefix . 'woocommerce_order_itemmeta';
+    return (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE meta_key IN ('_product_id', '_variation_id') AND meta_value = %s", (string) (int) $id));
+}
+
+/** Reviews and comments on the product (approved or waiting). */
+function uminion_store_product_reviews($id) {
+    return (int) get_comments(['post_id' => (int) $id, 'count' => true, 'status' => 'all']);
+}
+
+/** One pair: mode check → can ('yes' or why not); mode fix → result 'merged' or why not. Never deletes anything for good. */
+function uminion_store_duplicate_merge($body) {
+    $fix = ($body['mode'] ?? 'check') === 'fix';
+    $original_id = (int) ($body['original_id'] ?? 0);
+    $copy_id = (int) ($body['copy_id'] ?? 0);
+    $uhub = (int) ($body['uhub_product_id'] ?? 0);
+    if ($original_id <= 0 || $copy_id <= 0 || $uhub <= 0 || $original_id === $copy_id) {
+        return new WP_REST_Response(['ok' => false, 'error' => 'original_id, copy_id and uhub_product_id are needed'], 400);
+    }
+    $no = function ($can, $detail = '') { return new WP_REST_Response(['ok' => true, 'can' => $can, 'result' => $can, 'detail' => $detail]); };
+    $original = wc_get_product($original_id);
+    $copy = wc_get_product($copy_id);
+    if (!$original || $original->is_type('variation') || $original->get_status() === 'trash') { return $no('original-gone'); }
+    if (!$copy || $copy->get_status() === 'trash') { return $no('copy-gone'); }
+    if (!$copy->is_type('simple')) { return $no('copy-not-simple'); }
+    $copy_sku = (string) $copy->get_sku();
+    if (stripos($copy_sku, '2026_') !== 0) { return $no('copy-not-2026'); }
+    if (get_post_meta($copy_id, '_uhub_managed', true) !== '1') { return $no('copy-made-in-woocommerce'); }
+    $copy_owner = (int) get_post_meta($copy_id, '_uhub_product_id', true);
+    if ($copy_owner && $copy_owner !== $uhub) { return $no('copy-other-uhub'); }
+    if (get_post_meta($original_id, '_uhub_managed', true) === '1') { return $no('original-made-by-uhub'); }
+    $original_owner = (int) get_post_meta($original_id, '_uhub_product_id', true);
+    if ($original_owner && $original_owner !== $uhub) { return $no('original-other-uhub'); }
+    $lines = uminion_store_product_order_lines($copy_id);
+    if ($lines > 0) { return $no('copy-has-orders', $lines . ' order line' . ($lines === 1 ? '' : 's')); }
+    $reviews = uminion_store_product_reviews($copy_id);
+    if ($reviews > 0) { return $no('copy-has-reviews', $reviews . ' review' . ($reviews === 1 ? '' : 's')); }
+    $original_sku = trim((string) $original->get_sku());
+    $sku = $original_sku !== '' ? $original_sku : $copy_sku;
+    $out = ['ok' => true, 'can' => 'yes', 'result' => 'can-merge', 'sku' => $sku, 'original_had_sku' => $original_sku !== '', 'detail' => ''];
+    if (!$fix) {
+        $out['original'] = uminion_store_item($original);
+        $out['copy'] = uminion_store_item($copy);
+        return new WP_REST_Response($out);
+    }
+    // The twin: remember what it was, free its SKU (so the original may take it) and move it to WooCommerce's Trash.
+    $copy_status = $copy->get_status();
+    update_post_meta($copy_id, '_uhub_duplicate_of', (string) $original_id);
+    update_post_meta($copy_id, '_uhub_deleted_sku', $copy_sku);
+    $copy->set_sku('');
+    $copy->save();
+    wp_trash_post($copy_id);
+    if ($original_sku === '') {
+        try {
+            $original->set_sku($sku);
+            $original->save();
+        } catch (Throwable $e) {
+            // Put the twin back exactly as it was, so nothing is lost.
+            wp_untrash_post($copy_id);
+            $back = wc_get_product($copy_id);
+            if ($back) { $back->set_status($copy_status); $back->set_sku($copy_sku); $back->save(); }
+            delete_post_meta($copy_id, '_uhub_duplicate_of');
+            delete_post_meta($copy_id, '_uhub_deleted_sku');
+            return $no('sku-failed', substr($e->getMessage(), 0, 200));
+        }
+    }
+    update_post_meta($original_id, '_uhub_product_id', (string) $uhub);
+    $seller = (int) get_post_meta($copy_id, '_uhub_seller_user_id', true);
+    if ($seller > 0) { update_post_meta($original_id, '_uhub_seller_user_id', (string) $seller); }
+    $out['result'] = 'merged';
+    $out['original'] = uminion_store_item(wc_get_product($original_id));
+    $trashed = wc_get_product($copy_id);
+    if ($trashed) { $out['copy'] = uminion_store_item($trashed); }
+    return new WP_REST_Response($out);
 }
 
 /* ------------------------------------------------------------------ orders ------------------------------------------------------------------ */

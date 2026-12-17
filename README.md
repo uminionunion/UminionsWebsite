@@ -4400,7 +4400,8 @@ picture fix (22.031), and optional Quest 152 (22.032).*
 [22.031 Fix WooCommerce pictures + comma SKUs](#22031-fix-woocommerce-pictures-broken-and-missing-pictures-and-skus-with-commas) ·
 [22.032 Quest 152 volume-button votes](#22032-optional-quest-152-volume-buttons-vote-in-the-apps) ·
 [22.033 v3.6.5 lilFix: ON AIR above mute, site starts unmuted](#22033-v365-lilfix-on-air-above-the-mute-button-on-phones-and-the-site-starts-unmuted) ·
-[22.034 v3.6.6 adminHelp + uA radio mod](#22034-v366-adminhelp-and-ua-the-unionradio15-moderator)
+[22.034 v3.6.6 adminHelp + uA radio mod](#22034-v366-adminhelp-and-ua-the-unionradio15-moderator) ·
+[22.035 Same picture button: unlinked products + twins](#22035-fix-woocommerce-pictures-also-fixes-products-not-linked-to-the-uhub-and-the-twins-send-the-rest-made)
 
 ### 22.001 How to read section 22, and the map
 
@@ -4883,3 +4884,52 @@ product and woocommerce connection".*
   a revert, set user 10's `is_traffic_viewer`, `is_radio_moderator`, `is_limited_admin` and `is_high_high_admin` to 0 in uhub-sqlite-web.
   Anyone banned stays banned until `is_banned_from_unionradio` is set back to 0 (or "Lift ban").
 
+### 22.035 Fix WooCommerce pictures also fixes products not linked to the uHub, and the twins Send the rest made
+
+*Salem (2026-12-17), after the first live Fix (added 341, broken replaced 73, could not copy 1, linked 415), sent the products still without a
+picture (Samira's Wares shoes/suits/pouches, Zeena's Stickers "Vote Nov 3rd", Sister Union posters #00 #02 #03 #05 #07 #13 #25, UnionDrive#16,
+T-shirt 2026_TShirt) and asked: "can we make sure the woocommerce button fixes it like the last one? Id like it to be same button", and on the
+twins: "I dont want twice; i want original but with picture fixed and duplicates not in there".*
+
+- **Why they were left:** 22.031 only looked at WooCommerce products LINKED to a uHub product (same SKU). These are WooCommerce products made in
+  WooCommerce under a slightly different name (for example `Samira&#8217;s Wares: … &ndash; Size 10.50` or `Poster- Sister Union #13 …`), so
+  nothing linked them. For many of them Send the rest had then made a second WooCommerce product (a 2026_ SKU) for the same uHub product: a twin.
+- **Same button, more work** (Admin Hub → Store → WooCommerce items → Check only / Fix WooCommerce pictures; `uhub-api/server/store/picture-sync.ts`):
+  1. **Careful name match** (`uhub-api/server/store/picture-match.ts`, new): every WooCommerce product with no uHub link (not variations,
+     PixelTickets or trashed) is matched to a uHub product by name, strict first: HTML signs decoded (`&amp;`, `&#8217;`, `&ndash;`), accents,
+     capitals, dashes and quotes made the same, `10.50` = `10.5`, a shop name in front (`Samira's Wares:`) dropped, then without spaces and
+     signs, then without the word "Poster" in front, then the same words in another order (`2025Classic(A4)` = `2025 Classic (A4)`). A match
+     counts only when exactly ONE uHub product fits at that step (or several with the very same picture). Otherwise it is **unclear** or
+     **no match**: nothing is copied, and the list shows the uHub products that fit or the closest uHub name (never used).
+  2. **Pictures:** a clear match with a missing or broken WooCommerce picture gets the uHub picture, exactly like 22.031 (a working picture is
+     never replaced; one removed on purpose stays removed). A broken picture with no clear match is left as it is (not taken off).
+  3. **Twins** (new bridge route `duplicate-merge`): when the matched uHub product is linked to a 2026_ copy that the uHub made
+     (`_uhub_managed`), the **original is kept**: the copy's SKU is freed and the copy goes to **WooCommerce's Trash** (restorable from
+     Products → Trash; WordPress empties the Trash after 30 days; nothing is deleted for good here); the original keeps its SKU (or takes the
+     copy's 2026_ SKU when it had none), gets `_uhub_product_id` and the copy's seller, and the uHub product is linked to it, then gets its
+     picture. Never touched: a copy with **orders** (WooCommerce's order lines or the uHub's `StoreOrderLines`) or **reviews**, a copy made in
+     WooCommerce, a copy whose SKU does not start with 2026_, a copy with variations, or a uHub product that more than one WooCommerce product
+     matches. Those are listed as "twin left alone" / "maybe a twin" with the reason. If WooCommerce refuses the SKU, the copy is put back exactly.
+     The copy remembers what it was (`_uhub_deleted_sku`, `_uhub_duplicate_of`).
+  4. **Links:** when the matched uHub product has no WooCommerce product of its own (for example a comma SKU that never went over), the two
+     are linked like Send the rest's joins (the uHub product takes the WooCommerce SKU; if WooCommerce has none, the WooCommerce product gets
+     the uHub SKU or a new 2026_ one), so the next Send the rest makes no twin of it.
+  5. **Small copies:** a WooCommerce picture whose file is fine but whose small shop copies are gone (they show as broken in the shop) now
+     counts as `sizes-missing`; Fix makes the small copies again (nothing replaced).
+- **Check only** changes nothing and lists, per product: `[twin]` (what the fix will do, or why it stays), `[link]` (with the SKU), `[not linked]`
+  (the match and how it was found, unclear matches, no match + closest name, "the uHub product has no picture"). The box's summary counts them.
+  **Fix** does it; every merge and link is logged first in `StoreActionLog` (kinds `duplicate-merge`, `picture-join`), the whole run as
+  `picture-sync`. Only user id 1, only when the button is pressed. Money never moves.
+- **Files:** `uhub-api/server/store/picture-match.ts` (new), `picture-sync.ts`; `wp-content/themes/astra-child/inc/uminion-store-bridge.php`
+  (route `duplicate-merge`, `sizes-missing` / `sizes-remade`, `leave_main`; not a protected file); `includes/uhub/src/features/store/WooItemsEditor.tsx`
+  (`PictureSyncBox` texts and lines); adminHelp pages `store-woo` and `fix-pictures`; tests `uhub-api/tests/store-pictures-22035.test.mjs` (new)
+  and `tests/fixtures/store-bridge-pictures-harness.php` (+32 checks: twins, rollback, orders/reviews/not-2026/made-in-WooCommerce refused,
+  small copies, leave_main); rebuilt `includes/uhub/dist/` and `uhub-api/dist/`.
+- **Tests:** full API suite 192/192, run twice; secret scan clean.
+- **Commit:** "v3.6.7 miniminiminiPatch" (Salem's name).
+- **Steps for Salem after the push and the VPS rebuild:** WooCommerce items → **Check only**; read the `[twin]`, `[link]` and `[not linked]` lines
+  (the twin lines say which copy goes to the Trash). Then **Fix WooCommerce pictures**, then **Send the rest** if it shows anything new, then
+  **Check only** once more. For an unclear or unmatched product, make its name the same as the uHub product's in the WooCommerce editor (or add
+  the picture by hand) and press Fix again.
+- **Undo:** `git revert` this commit. A twin moved to the Trash: WooCommerce → Products → Trash → Restore, then give it back its SKU from
+  `_uhub_deleted_sku` and run "Sync now" (the uHub product follows the SKU). Pictures already added stay in the media library.
