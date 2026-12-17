@@ -22,11 +22,50 @@ module.exports = function initSweepBatches(db, dataDir) {
     addColumn('UserBroadcastEpisodes', 'posted_from', 'TEXT');
   })();
 
+  // 22.034 (v3.6.6, Salem C): limited admins + the UnionRadio ban + the moderation log.
+  grantLimitedAdmins(db, tableExists, columnsOf, addColumn);
+
   // 22.011 (Quest 82, the LAST UnionRadio quest): the preview-only "legacy" test entries (Quest 78) are removed for good: their rows,
   // everything that points at them, their copied files (uploads/legacy-unionradio) and then the `legacy` column itself. Production
   // never had any; the start log says how many were found ("0 legacy rows" in production), which is the production check.
   removeLegacyRadio(db, dataDir, tableExists, columnsOf);
 };
+
+/**
+ * 22.034: four 0/1 switches on `users` (admin-roles.ts, site-bans.ts) and RadioModerationLog. The FIRST time the switches are made,
+ * user id 10 gets them if (and only if) its username is "uA" (Salem: user id 10, "A" / "uA"): a high-high admin limited to the
+ * Traffic button and Admin Hub → UnionRadio#15 moderation. This runs once (when the column is new), so a switch Salem later turns
+ * off by hand stays off. Undo by hand: uhub-sqlite-web → users → id 10 → set is_traffic_viewer, is_radio_moderator and
+ * is_high_high_admin to 0 (is_limited_admin can stay 1).
+ */
+function grantLimitedAdmins(db, tableExists, columnsOf, addColumn) {
+  if (!tableExists('users')) return;
+  const isNew = !columnsOf('users').includes('is_radio_moderator');
+  db.transaction(() => {
+    addColumn('users', 'is_traffic_viewer', 'INTEGER NOT NULL DEFAULT 0');
+    addColumn('users', 'is_radio_moderator', 'INTEGER NOT NULL DEFAULT 0');
+    addColumn('users', 'is_limited_admin', 'INTEGER NOT NULL DEFAULT 0');
+    addColumn('users', 'is_banned_from_unionradio', 'INTEGER NOT NULL DEFAULT 0');
+    db.exec(`CREATE TABLE IF NOT EXISTS RadioModerationLog (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      moderator_id INTEGER NOT NULL,
+      action TEXT NOT NULL,
+      episode_id INTEGER,
+      target_user_id INTEGER,
+      was_anonymous INTEGER NOT NULL DEFAULT 0,
+      title TEXT,
+      score INTEGER,
+      reason TEXT
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_radio_moderation_log_at ON RadioModerationLog(at)');
+    if (isNew) {
+      const changed = db.prepare(`UPDATE users SET is_traffic_viewer = 1, is_radio_moderator = 1, is_limited_admin = 1, is_high_high_admin = 1
+        WHERE id = 10 AND username = 'uA' AND coalesce(is_high_high_high_admin, 0) = 0`).run().changes;
+      console.log(`[init] 22.034: limited admin switches added; user id 10 (uA) ${changed ? 'is now the UnionRadio moderator + Traffic viewer' : 'was not found as "uA", so nobody was given them'}.`);
+    }
+  })();
+}
 
 function removeLegacyRadio(db, dataDir, tableExists, columnsOf) {
   const hasEpisodes = tableExists('UserBroadcastEpisodes') && columnsOf('UserBroadcastEpisodes').includes('legacy');

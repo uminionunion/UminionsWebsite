@@ -1,6 +1,7 @@
 import { PERMABAN_TEXT } from './site-bans.js';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
+import { adminFieldsFor } from './admin-roles.js'; // 22.034
 import { db } from './db.js';
 import { sql } from 'kysely';
 import path from 'path';
@@ -342,7 +343,8 @@ router.post('/login', async (req, res) => {
   is_special_special_special_user: user.is_special_special_special_user,
   is_blocked: user.is_blocked,
   is_banned_from_chatrooms: user.is_banned_from_chatrooms,
-  is_new_user: user.is_new_user || 0
+  is_new_user: user.is_new_user || 0,
+  ...adminFieldsFor(user as any), // 22.034: limited admins (effective is_high_high_admin, can_view_traffic, is_radio_moderator)
 });
   } catch (error) {
     console.error('[LOGIN] Error:', error);
@@ -409,7 +411,8 @@ router.get('/me', async (req, res) => {
       is_special_special_special_user: user.is_special_special_special_user,
       is_blocked: user.is_blocked,
       is_banned_from_chatrooms: user.is_banned_from_chatrooms,
-      is_new_user: user.is_new_user || 0
+      is_new_user: user.is_new_user || 0,
+      ...adminFieldsFor(user as any), // 22.034: limited admins (WordPress's limited Traffic routes read can_view_traffic)
     });
   } catch (error) {
     console.error('[AUTH] Failed to retrieve current account:', error);

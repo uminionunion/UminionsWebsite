@@ -14,6 +14,8 @@ import { dayOf, ERROR_KEEP_DAYS, logsDb, RAW_KEEP_DAYS } from './monitor-db.js';
 import { noteRadio, recentMediaDebug } from './unionradio-log.js';
 import { audienceNow } from './unionradio-audience.js';
 import { uploadedFilePath } from './unionradio.js';
+import { isTopAdmin } from './community.js'; // 22.034
+const userOf = (req) => Number(req.user?.userId) || null;
 const PERIODS = [{ label: '24 hours', days: 1 }, { label: '7 days', days: 7 }, { label: '30 days', days: 30 }, { label: '90 days', days: 90 },
     { label: '180 days', days: 180 }, { label: '1 year', days: 365 }];
 const DAY = 24 * 60 * 60 * 1000;
@@ -51,18 +53,19 @@ async function periodCounts(days) {
         ...Object.fromEntries(LOGGED.map(kind => [kind, logged(kind, days)])),
     };
 }
-async function topUploaders(days) {
+async function topUploaders(days, named = true) {
     const since = sql.raw(`datetime('now', '-${days * 24} hours')`);
+    const onlyNamed = sql.raw(named ? '' : 'AND e.is_anonymous = 0'); // 22.034: a limited viewer's list leaves anonymous posts out
     const result = await sql `
     SELECT e.user_id, u.username, SUM(e.kind = 'talk') AS talks, SUM(e.kind != 'talk') AS episodes, COUNT(*) AS total, MAX(e.created_at) AS last_at
     FROM UserBroadcastEpisodes e LEFT JOIN users u ON u.id = e.user_id
-    WHERE e.created_at >= ${since} GROUP BY e.user_id ORDER BY total DESC LIMIT 15`.execute(db).catch(() => ({ rows: [] }));
+    WHERE e.created_at >= ${since} ${onlyNamed} GROUP BY e.user_id ORDER BY total DESC LIMIT 15`.execute(db).catch(() => ({ rows: [] }));
     return result.rows.map(r => ({ ...r, talks: Number(r.talks), episodes: Number(r.episodes), total: Number(r.total) }));
 }
-async function unionRadioPage() {
+async function unionRadioPage(topAdmin = true) {
     const periods = [];
     for (const p of PERIODS)
-        periods.push({ ...p, ...(await periodCounts(p.days)), top: await topUploaders(p.days) });
+        periods.push({ ...p, ...(await periodCounts(p.days)), top: await topUploaders(p.days, topAdmin) });
     const nowIso = new Date().toISOString();
     const now = {
         onAir: await count(sql `SELECT COUNT(*) AS n FROM UserBroadcastEpisodes WHERE scheduled_at <= ${nowIso} AND duration_seconds > 0 AND last_played_at IS NULL AND media_url IS NOT NULL`),
@@ -99,7 +102,37 @@ async function unionRadioPage() {
     SELECT substr(created_at, 1, 10) AS day, SUM(kind != 'talk') AS episodes, SUM(kind = 'talk') AS talks FROM UserBroadcastEpisodes
     WHERE created_at >= datetime('now', '-30 days') GROUP BY day ORDER BY day`.execute(db).catch(() => ({ rows: [] }))).rows
         .map(d => ({ day: d.day, episodes: Number(d.episodes), talks: Number(d.talks) }));
-    return { periods, now, problems: withName(problems), recent: withName(recent), reports, audience, daily, keep: { rawDays: RAW_KEEP_DAYS, errorDays: ERROR_KEEP_DAYS } };
+    const page = { periods, now, problems: withName(problems), recent: withName(recent), reports, audience, daily, keep: { rawDays: RAW_KEEP_DAYS, errorDays: ERROR_KEEP_DAYS } };
+    return topAdmin ? page : await hideAnonymousPosters(page);
+}
+/**
+ * 22.034 (Salem C): a limited Traffic viewer (uA) never learns who posted an anonymous item. On their copy of the UnionRadio and
+ * unionTV pages every member name/number tied to an anonymous (or logged-out) item, or to an item that is gone, is taken off.
+ * Reports: reporter and host are taken off too (reports belong to the top admins). Top admins see everything as before.
+ */
+async function anonymousSet(ids) {
+    const wanted = [...new Set(ids.filter((id) => !!id))];
+    const rows = wanted.length ? await db.selectFrom('UserBroadcastEpisodes').select(['id', 'is_anonymous', 'user_id']).where('id', 'in', wanted).execute() : [];
+    const named = new Set(rows.filter(r => !Number(r.is_anonymous) && Number(r.user_id) > 0).map(r => r.id));
+    return (id) => !id || !named.has(id); // true = hide the poster (anonymous, logged-out, deleted or unknown)
+}
+const ANON_NOTE = /anonym|logged-out visitor|front page/i;
+export async function hideAnonymousPosters(page) {
+    const lists = ['problems', 'recent', 'audience', 'mostWatched', 'diagnostics'];
+    const hide = await anonymousSet(lists.flatMap(key => (Array.isArray(page[key]) ? page[key].map((r) => r.episode_id) : [])));
+    const scrub = (row) => {
+        if (!hide(row.episode_id) && !ANON_NOTE.test(String(row.note || row.summary || '')))
+            return row;
+        const { user_id: _u, username: _n, host: _h, ...rest } = row;
+        return { ...rest, user_id: null, username: null, host: null, poster_hidden: true };
+    };
+    const out = { ...page };
+    for (const key of lists)
+        if (Array.isArray(out[key]))
+            out[key] = out[key].map(scrub);
+    if (Array.isArray(out.reports))
+        out.reports = out.reports.map((r) => ({ ...r, reporter: null, reporter_id: null, host: null }));
+    return out;
 }
 /**
  * Removes an episode and everything hanging off it (votes, comments, favorites, reminders, plays, top picks) and its file.
@@ -188,29 +221,49 @@ async function unionTvPage() {
     };
 }
 export function addUnionRadioStatsRoutes(router, admin) {
-    router.get('/api/monitor/uniontv', ...admin, async (_req, res, next) => {
+    router.get('/api/monitor/uniontv', ...admin, async (req, res, next) => {
         try {
-            res.json(await unionTvPage());
+            const page = await unionTvPage();
+            res.json(await isTopAdmin(userOf(req)) ? page : await hideAnonymousPosters(page)); // 22.034
         }
         catch (error) {
             next(error);
         }
     });
     // 13.059 (Salem A): the heavy playback/recording/upload diagnostics, newest first (?problems=1 = only the problems).
-    router.get('/api/monitor/media-debug', ...admin, (req, res) => {
-        res.set('Cache-Control', 'no-store').json({ rows: recentMediaDebug(Number(req.query.limit) || 100, req.query.problems === '1') });
-    });
-    router.get('/api/monitor/unionradio', ...admin, async (_req, res, next) => {
+    router.get('/api/monitor/media-debug', ...admin, async (req, res, next) => {
         try {
-            res.json(await unionRadioPage());
+            const rows = recentMediaDebug(Number(req.query.limit) || 100, req.query.problems === '1');
+            res.set('Cache-Control', 'no-store').json(await isTopAdmin(userOf(req)) ? { rows } : { rows: (await hideAnonymousPosters({ diagnostics: rows })).diagnostics }); // 22.034
         }
         catch (error) {
             next(error);
         }
     });
+    router.get('/api/monitor/unionradio', ...admin, async (req, res, next) => {
+        try {
+            res.json(await unionRadioPage(await isTopAdmin(userOf(req))));
+        }
+        catch (error) {
+            next(error);
+        } // 22.034: limited viewers get the masked copy
+    });
     router.post('/api/monitor/unionradio/episodes/:id/delete', ...admin, async (req, res, next) => {
         try {
             const id = Number.parseInt(String(req.params.id), 10);
+            const who = Number(req.user?.userId) || 0;
+            if (!(await isTopAdmin(who))) { // 22.034: uA (Traffic viewer) — goes through the moderator delete so it is logged in RadioModerationLog
+                const { canModerateRadio } = await import('./admin-roles.js');
+                if (!Number.isFinite(id) || !(await canModerateRadio(who)))
+                    return res.status(403).json({ error: 'Only UnionRadio moderators can delete entries.' });
+                const { deleteEntry } = await import('./radio-moderation.js');
+                const { found, deleted: gone } = await deleteEntry(id, who, 'Traffic → UnionRadio, by ID');
+                if (!found)
+                    return res.status(404).json({ error: `There is no episode #${req.params.id}.` });
+                if (!gone)
+                    return res.status(409).json({ error: `Entry #${id} was already removed.` });
+                return res.json({ ok: true, id, name: found.row.name });
+            }
             const deleted = Number.isFinite(id) ? await deleteEpisodeById(id, { reason: 'deleted by the top admin (Traffic → UnionRadio, by ID)', deletedBy: Number(req.user?.userId) || null }) : null;
             if (!deleted)
                 return res.status(404).json({ error: `There is no episode #${req.params.id}.` });

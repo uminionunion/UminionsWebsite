@@ -221,6 +221,7 @@ app.use(userPhotosRouter);
 // Register social media posts + feed routes
 app.use(socialPostsRouter);
 app.use(userChatroomsRouter); // 13.055
+app.use((await import('./radio-moderation.js')).default); // 22.034 (Salem C): Admin Hub → UnionRadio#15 moderation
 // Register broadcast/episode routes
 app.use(broadcastsRouter);
 // README 13.053: UnionRadio#15 (channels, talks, uploads, favorites, follows, reminders, archive search)

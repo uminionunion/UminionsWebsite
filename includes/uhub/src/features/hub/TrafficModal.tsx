@@ -8,6 +8,8 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { X, BarChart3, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../../components/ui/button';
+import { fetchWpStats, NOT_ALLOWED_TEXT } from '../../lib/traffic-viewer'; // 22.034
+import { useAuth } from '../../hooks/useAuth'; // 22.034
 
 const HealthPage = React.lazy(() => import('./HealthPages'));
 // Same order as HEALTH_PAGES in HealthPages.tsx (written here too so the titles show before that file loads).
@@ -33,11 +35,13 @@ const TrafficModal = ({ onClose }: { onClose: () => void }) => {
   const [hovered, setHovered] = useState<number | null>(null);
   const [showTable, setShowTable] = useState(false);
   const [page, setPage] = useState(0);
+  // 22.034 (Salem C): pages 17–19 (Store sales, Error traces) are user id 1's only, so other Traffic viewers (uA) get pages 1–16.
+  const pageCount = useAuth().user?.id === 1 ? PAGE_TITLES.length : 16;
 
   useEffect(() => {
-    fetch('/?rest_route=/uminion/v1/traffic', { credentials: 'include', cache: 'no-store' })
+    fetchWpStats('traffic') // 22.034: ~~'/?rest_route=/uminion/v1/traffic'~~ (top admin only); now every admin with the Traffic button
       .then(async response => {
-        if (response.status === 401 || response.status === 403) throw new Error('Only the top admin can see the traffic. Try logging out and in again.');
+        if (response.status === 401 || response.status === 403) throw new Error(NOT_ALLOWED_TEXT);
         if (!response.ok) throw new Error(`The traffic numbers could not be loaded (${response.status}).`);
         const data = await response.json() as Stats;
         if (!Array.isArray(data.periods) || !Array.isArray(data.days)) throw new Error('The traffic answer was not understood.');
@@ -64,10 +68,10 @@ const TrafficModal = ({ onClose }: { onClose: () => void }) => {
       <nav className="mb-3 flex flex-wrap items-center gap-2" aria-label="Traffic pages">
         <Button type="button" variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(p => Math.max(0, p - 1))}><ChevronLeft className="mr-1 h-4 w-4" />Previous page</Button>
         <select aria-label="Go to page" value={page} onChange={e => setPage(Number(e.target.value))} className="rounded border bg-gray-900 p-1 text-sm text-white" style={{ color: "#ffffff" }}>
-          {PAGE_TITLES.map((title, i) => <option key={title} value={i}>{i + 1}. {title}</option>)}
+          {PAGE_TITLES.slice(0, pageCount).map((title, i) => <option key={title} value={i}>{i + 1}. {title}</option>)}
         </select>
-        <Button type="button" variant="outline" size="sm" disabled={page === PAGE_TITLES.length - 1} onClick={() => setPage(p => Math.min(PAGE_TITLES.length - 1, p + 1))}>Next page<ChevronRight className="ml-1 h-4 w-4" /></Button>
-        <span className="text-xs text-gray-400">{page + 1} of {PAGE_TITLES.length}</span>
+        <Button type="button" variant="outline" size="sm" disabled={page >= pageCount - 1} onClick={() => setPage(p => Math.min(pageCount - 1, p + 1))}>Next page<ChevronRight className="ml-1 h-4 w-4" /></Button>
+        <span className="text-xs text-gray-400">{page + 1} of {pageCount}</span>
       </nav>
       {page > 0 && <Suspense fallback={<div className="h-40 animate-pulse rounded border border-gray-800 bg-gray-900" aria-busy="true" />}><HealthPage key={page} index={page - 1} /></Suspense>}
       {page === 0 && <>

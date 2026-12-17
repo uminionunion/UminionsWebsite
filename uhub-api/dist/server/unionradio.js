@@ -18,6 +18,7 @@ import { alreadyChecked, noteMediaDebug, noteRadio, notePlayError } from './unio
 import { siteSettings } from './site-settings.js';
 import { clientAddress, hashAddress } from './client-address.js';
 import { isTopAdmin } from './community.js';
+import { radioBanned, RADIO_BAN_TEXT } from './site-bans.js'; // 22.034
 import { notePresence, sampleAudience } from './unionradio-audience.js';
 import { level } from './monitor-db.js';
 import { deletedFavoriteEpisodes, softDelete } from './soft-delete.js';
@@ -476,6 +477,8 @@ router.post('/api/unionradio/upload', authenticateOptional, parseRadioUpload, as
         if ('banned' in who)
             return refuse(403, 'You can no longer share here.');
         userId = who.userId;
+        if (await radioBanned(userId))
+            return refuse(403, RADIO_BAN_TEXT); // 22.034 (Salem C): banned by a UnionRadio moderator
         const anonPosterId = who.anonPosterId;
         if (frontPage && kind !== 'talk')
             return refuse(400, 'The front page record button only makes Share-A-Thoughts.');

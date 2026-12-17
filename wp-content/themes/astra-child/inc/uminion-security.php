@@ -76,3 +76,51 @@ function uminion_alert_mail_list_route() {
     ]);
 }
 add_action('rest_api_init', 'uminion_alert_mail_list_route');
+
+/**
+ * README 22.034 (Salem C, 2026-12-17): the Traffic window for admins Salem gave ONLY the Traffic button (user id 10, "uA").
+ * uminion-traffic.php is protected, so its three routes still answer the top admin only. This one route answers anyone whose
+ * /api/auth/me says can_view_traffic = 1 (the top admin too) and returns the very same numbers by calling the same functions.
+ * Address: /?rest_route=/uminion/v1/traffic-viewer&part=traffic|health|store-health. Counts and sizes only, never rows of data.
+ * Undo: delete this block (the Traffic window then shows "Only the admins with the Traffic button…" on those pages for uA).
+ */
+function uminion_traffic_viewer_allowed() {
+    $token = isset($_COOKIE['token']) ? (string) $_COOKIE['token'] : '';
+    if ($token === '' || strlen($token) > 4096 || !preg_match('/^[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+$/', $token)) {
+        return false;
+    }
+    if (!function_exists('uminion_traffic_uhub_api_base')) { return false; }
+    $response = wp_remote_get(uminion_traffic_uhub_api_base() . '/api/auth/me', [
+        'timeout' => 5,
+        'redirection' => 0,
+        'headers' => ['Cookie' => 'token=' . $token, 'Accept' => 'application/json'],
+    ]);
+    if (is_wp_error($response) || (int) wp_remote_retrieve_response_code($response) !== 200) {
+        return false;
+    }
+    $me = json_decode(wp_remote_retrieve_body($response), true);
+    return is_array($me) && ((int) ($me['can_view_traffic'] ?? 0) === 1 || (int) ($me['is_high_high_high_admin'] ?? 0) === 1);
+}
+function uminion_traffic_viewer_route() {
+    register_rest_route('uminion/v1', '/traffic-viewer', [
+        'methods' => 'GET',
+        'permission_callback' => 'uminion_traffic_viewer_allowed',
+        'callback' => static function (WP_REST_Request $request) {
+            $part = (string) $request->get_param('part');
+            if ($part === 'traffic' && function_exists('uminion_traffic_stats')) {
+                $body = uminion_traffic_stats();
+            } elseif ($part === 'health' && function_exists('uminion_health_stats')) {
+                $body = uminion_health_stats();
+            } elseif ($part === 'store-health' && function_exists('uminion_store_stats')) {
+                $mail = get_option('uminion_mail_stats', []);
+                $body = ['store' => uminion_store_stats(), 'mail' => is_array($mail) ? $mail : [], 'adminEmailSet' => is_email(get_option('admin_email')) ? true : false];
+            } else {
+                return new WP_REST_Response(['error' => 'unknown part'], 400);
+            }
+            $response = rest_ensure_response($body);
+            $response->header('Cache-Control', 'no-store, private');
+            return $response;
+        },
+    ]);
+}
+add_action('rest_api_init', 'uminion_traffic_viewer_route');

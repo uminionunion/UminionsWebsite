@@ -14,6 +14,10 @@ interface User {
   is_high_high_admin?: number;
   is_high_admin?: number;
   is_new_user?: number;
+  // 22.034 (Salem C): limited admins (user id 10 "uA"): Traffic + UnionRadio#15 moderation only. Worked out by uhub-api (admin-roles.ts).
+  can_view_traffic?: number;
+  is_radio_moderator?: number;
+  is_limited_admin?: number;
 }
 
 interface AuthState {

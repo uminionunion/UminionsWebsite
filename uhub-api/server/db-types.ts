@@ -199,6 +199,11 @@ export interface Users {
   is_banned_from_worldfeed?: Generated<number>; // 13.055: 1 = may read but not post/reply/vote on the World Feed
   unionradio_takeover?: Generated<number>; // 13.056: 1 (default) = while something is live, UnionRadio takes over the UnionNews top
   token_version?: Generated<number>; // 21.002: raised to end every older login token (session-cookie.ts)
+  // 22.034 (v3.6.6, Salem C): limited admins (admin-roles.ts). 0/1 switches, flipped by hand in uhub-sqlite-web if needed.
+  is_traffic_viewer?: Generated<number>; // 1 = may open the Traffic button (every page a top admin who is not user id 1 sees)
+  is_radio_moderator?: Generated<number>; // 1 = Admin Hub → UnionRadio#15 moderation (delete entries, radio-ban the recorder)
+  is_limited_admin?: Generated<number>; // 1 = a high-high admin who reaches ONLY the switches above (regional stores 1–30 stay closed)
+  is_banned_from_unionradio?: Generated<number>; // 1 = may listen/watch, but not share, vote or comment on UnionRadio#15 / unionTV#15
   is_new_user: Boolean;
   signed_up_at?: string | null; // 13.045: sign-up time (UTC) for "came back after 1/7/30 days"; NULL for older accounts
 }
@@ -754,6 +759,20 @@ export interface SiteSettings {
 
 // 13.056 (Salem MM): what was deleted (30 net thumbs down, or an admin). is_deleted 1 = gone from the site; set it to 0 and
 // soft-delete.ts puts the saved rows back (within a minute). saved_rows = JSON {table: rows[]}.
+// 22.034 (v3.6.6, Salem C): every delete / radio ban / lifted ban made from Admin Hub → UnionRadio#15 moderation.
+export interface RadioModerationLog {
+  id: Generated<number>;
+  at: Generated<string>;
+  moderator_id: number;
+  action: string; // delete | ban | unban
+  episode_id: number | null;
+  target_user_id: number | null; // the recorder (kept even when the entry was anonymous; never shown to a limited moderator)
+  was_anonymous: Generated<number>;
+  title: string | null;
+  score: number | null; // 👎 − 👍 when it was acted on
+  reason: string | null;
+}
+
 export interface DeletedContent {
   id: Generated<number>;
   kind: string; // episode | chat | worldfeed | comment
@@ -946,6 +965,7 @@ export interface DB {
   LoginAttempts: LoginAttempts; // 13.059
   SignupsByAddress: SignupsByAddress; // 13.059
   DeletedContent: DeletedContent; // 13.056
+  RadioModerationLog: RadioModerationLog; // 22.034
   // 21.003 (V3.06): scripts/init-v306.cjs
   UhubDataMigrations: UhubDataMigrations;
   SecretSettings: SecretSettings;

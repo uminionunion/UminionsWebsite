@@ -103,7 +103,9 @@ we make, update the "Change log" and any section below that the change affects.*
 - 10,000 buttons: `features/custom-buttons/` (pages = `custom-button-pages.ts` + `additional-hard-coded-custom-button-pages.ts`, actions =
   `runCustomButton`, look = `CustomButtonGrid.tsx`); all clicks go through the hub's `activateCustomButton()` (README section 3). Center view = `centerView` + `broadcastView`.
 - Roles: `is_high_high_high_admin` (top: main store, Admin Hub, UnionNews#14 images) > `is_high_high_admin`
-  (regional stores 1–30) > `is_high_admin`.
+  (regional stores 1–30) > `is_high_admin`. 22.034: `is_limited_admin` = no high-high powers; `is_traffic_viewer` / `is_radio_moderator`
+  open Traffic / UnionRadio#15 moderation (user id 10 "uA"); all worked out in `uhub-api/server/admin-roles.ts`. **New admin button →
+  add its adminHelp page** (`features/admin-help/admin-help-pages.ts`).
 - Deploy: push/merge to `main` → `.github/workflows/deploy.yml` → `scripts/deploy-vps.sh` on the Hostinger VPS
   (Docker Compose rebuild, health checks, served-bundle byte check). Salem pushes; Claude does not.
 - Tests: `node --experimental-vm-modules --test tests\<file>.test.mjs` from `uhub-api`.
@@ -149,6 +151,12 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 22.034 v3.6.6 2026-12-17 — Admin Hub → **adminHelp** (`features/admin-help/admin-help-pages.ts`: a page per button/Store tab/Traffic page;
+  `admin-help-22034.test.mjs` fails if one is missing) and **uA (user id 10)** = high-high admin LIMITED to Traffic (pages 1–16) + Admin Hub →
+  UnionRadio#15 moderation (`server/radio-moderation.ts`, `/api/radio-mod/*`; list starts at −5; delete anyone's entry, ban only logged-in
+  members, anonymous posters never shown; `RadioModerationLog`). Powers: `server/admin-roles.ts`; ban `users.is_banned_from_unionradio`.
+  WordPress Traffic numbers for uA via new `/uminion/v1/traffic-viewer` in `inc/uminion-security.php` (protected traffic PHP untouched).
 
 - 22.032 2026-12-17 — Optional Quest 152 (end of Part 7): in the apps, one press of the volume buttons votes on what is playing
   (up = upvote, down = downvote; Salem confirms). Text only, no code.

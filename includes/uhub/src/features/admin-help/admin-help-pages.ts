@@ -1,0 +1,315 @@
+// README 22.034 (v3.6.6, 2026-12-17, Salem A): the pages of Admin Hub → "adminHelp".
+// One entry per page. Written from the real code (AdminHub.tsx, StoreAdminPanel.tsx, WooItemsEditor.tsx, SiteSettingsPanel.tsx,
+// FriendReportsPanel.tsx, RadioModerationPanel.tsx, TrafficModal.tsx, HealthPages.tsx …) on 2026-12-17.
+//
+// TO ADD A PAGE when a new button or Traffic page is made:
+//   1. Add an entry below (where it lives, who sees it, what it does, what it collects, the steps in order).
+//   2. Put the button's exact label (or the Traffic page title) in `covers`.
+//   3. `tests/admin-help-22034.test.mjs` fails until every Admin Hub button and every Traffic page title is covered.
+// `who` decides which admins see the page:  'top' = every top admin (is_high_high_high_admin) · 'userOne' = user id 1 only ·
+// 'radio' = UnionRadio#15 moderators (uA, and the top admins) · 'traffic' = everyone with the Traffic button (uA, and the top admins).
+
+export type HelpWho = 'top' | 'userOne' | 'radio' | 'traffic';
+export type HelpSteps = { title: string; steps: string[] };
+export type HelpPage = {
+  id: string;
+  section: 'Start' | 'Admin Hub: Pictures + carousels' | 'Admin Hub: Members + reports' | 'Admin Hub: Site + traffic' | 'Store' | 'Traffic' | 'Fixes, step by step';
+  title: string;
+  where: string;
+  who: HelpWho[];
+  covers?: string[];
+  what: string;
+  collects?: string[];
+  howTo?: HelpSteps[];
+  notes?: string[];
+};
+
+export const ADMIN_HELP_PAGES: HelpPage[] = [
+  // ───────────────────────── Start ─────────────────────────
+  {
+    id: 'start', section: 'Start', title: 'Start here', where: 'Admin Hub → adminHelp', who: ['top', 'radio', 'traffic'], covers: ['adminHelp'],
+    what: 'adminHelp is page after page explaining each admin button: what it does, what it collects, and the order of steps for jobs that take more than one press. You only see the pages for the buttons you have.',
+    howTo: [{ title: 'Finding a page', steps: [
+      'Use Next page / Previous page, or pick a page from the list.',
+      'Type a word (for example "pictures" or "ban") in the search box to jump to the pages that mention it.',
+      'The "Fixes, step by step" pages at the end collect the multi-step jobs in one place.',
+    ] }],
+    notes: ['Every button checks on the server who you are, so a button you do not have will refuse even if someone sends you a link to it.'],
+  },
+  {
+    id: 'roles', section: 'Start', title: 'Who can do what', where: 'Everywhere', who: ['top', 'radio', 'traffic'],
+    what: 'The site has a few kinds of admin. User id 1 (the unionHouse) can do everything. Top admins (is_high_high_high_admin) see the whole Admin Hub and Traffic. User id 10 ("uA") is a high-high admin limited to two things: the Traffic button and UnionRadio#15 moderation.',
+    collects: ['Nothing: this page only explains.'],
+    notes: [
+      'uA cannot add products to regional stores 1–30, open Site settings, Reports, Store, or Draft uminionMail, even though uA is marked high-high admin. The server refuses those for a limited admin.',
+      'uA never sees who posted an anonymous entry, anywhere (Traffic pages 15 and 16 hide those names too).',
+      'Switches in the users table (edit by hand in uhub-sqlite-web only if needed): is_traffic_viewer, is_radio_moderator, is_limited_admin, is_banned_from_unionradio.',
+    ],
+  },
+
+  // ───────────────────────── Pictures + carousels ─────────────────────────
+  {
+    id: 'add-images', section: 'Admin Hub: Pictures + carousels', title: 'Add Images?', where: 'Admin Hub → Pictures + carousels → Add Images?', who: ['top'], covers: ['Add Images?'],
+    what: 'Opens the UnionNews#14 images window: the pictures shown in the UnionNews#14 spot at the top of the uHub.',
+    collects: ['The pictures and words you upload. Every picture is checked and re-saved by the server (15 MB, JPG/PNG/GIF/WebP).'],
+  },
+  {
+    id: 'carousels', section: 'Admin Hub: Pictures + carousels', title: 'L, C, R, Up, Down (carousels)', where: 'Admin Hub → Pictures + carousels', who: ['top'], covers: ['L', 'C', 'R', 'Up', 'Down'],
+    what: 'Each letter opens the editor for one rotating picture strip: L = left (two strips: above and below the uHome-Hub), C = the center image carousel (up to 49), R = right, Up = the cover strip at the top (up to 10, includes the default cover that shows each member their own cover), Down = the bottom promo strip (up to 10 pictures and/or captions).',
+    collects: ['Pictures, captions, descriptions, prices/button text and website links you type. Up and Down entries can also open one of the 10,000 buttons.'],
+    howTo: [{ title: 'Change a carousel', steps: [
+      'Press the letter (L, C, R, Up or Down). For L, pick "Above uHome-Hub" or "Below uHome-Hub".',
+      'Add image adds an empty entry; choose its picture, then fill in caption, description, price and website.',
+      'Move up / Move down to reorder; Remove to take one out (only after you save).',
+      'Press Save carousel. Visitors see it on their next page load.',
+    ] }],
+    notes: ['Down: tick "Is this caption a URL?" to make the caption a link (http://, https:// or www.). Color, bold, italic and size change the caption look.'],
+  },
+  {
+    id: 'welcome-title', section: 'Admin Hub: Pictures + carousels', title: 'T (welcome title)', where: 'Admin Hub → Pictures + carousels → T', who: ['top'], covers: ['T'],
+    what: 'Edits the welcome text (the welcome words in the uHub). It can hold headings, pictures and links.',
+    collects: ['The words you type.'],
+  },
+  {
+    id: '30bkg', section: 'Admin Hub: Pictures + carousels', title: '30BKG', where: 'Admin Hub → Pictures + carousels → 30BKG', who: ['top'], covers: ['30BKG'],
+    what: 'Titles and background pictures for the uHome-Hub buttons #01–#30. A blank title shows the button number; a button with no picture stays see-through.',
+    collects: ['Titles and pictures.'],
+    howTo: [{ title: 'Change a uHome-Hub button', steps: ['Press 30BKG.', 'Type a title and/or press Add image / Change image (Remove image takes it off).', 'Press Save.'] }],
+  },
+
+  // ───────────────────────── Members + reports ─────────────────────────
+  {
+    id: 'reports', section: 'Admin Hub: Members + reports', title: 'Reports', where: 'Admin Hub → Members + reports → Reports (also inside Traffic → UnionRadio for the top admin)', who: ['top'], covers: ['Reports'],
+    what: 'One list of every report: chat rooms, World Feed, direct messages and profiles, MemeBox, UnionRadio and unionTV#15. Each report has a copy of what was reported, who reported it (or "Automatic" when net dislikes reach 10), and ID numbers.',
+    collects: ['Reports made by members and automatic reports. Every button press is written to CommunityModerationLog.'],
+    howTo: [{ title: 'Handle a report', steps: [
+      'Pick a filter (Open, Archived, Talking-banned, Deleted) and a group (Chat rooms, World Feed, Profiles + DMs, MemeBox, UnionRadio, unionTV#15, or All).',
+      'Read the copy of what was reported.',
+      'Remove what was reported (it is kept and can be brought back with Undelete), and/or ban: Talking ban, Ban from chats, Ban from World Feed, Ban visitor, or PermaBan (the whole site).',
+      'Archive the report when you are done, or Delete report to hide the report itself. Reopen brings one back.',
+    ] }],
+    notes: ['Each ban has a Lift button (Lift talking ban, Lift chat ban, Lift World Feed ban, Lift visitor ban, Lift PermaBan).', 'UmiMatch reports stay in UmiMatch → Reports.'],
+  },
+  {
+    id: 'draft-mail', section: 'Admin Hub: Members + reports', title: 'Draft uminionMail', where: 'Admin Hub → Members + reports → Draft uminionMail', who: ['top'], covers: ['Draft uminionMail'],
+    what: 'Sends ONE umiMail to every account, from uminion@umiMail.com, kept 3 years. A second press confirms, because it cannot be taken back.',
+    collects: ['The subject and words you write.'],
+    howTo: [{ title: 'Send an announcement', steps: ['Write the subject and message.', 'Press send once; read the confirm text.', 'Press again to send to everyone.'] }],
+  },
+  {
+    id: 'reaction-emojis', section: 'Admin Hub: Members + reports', title: 'reactionEmojisButton', where: 'Admin Hub → Members + reports → reactionEmojisButton', who: ['userOne'], covers: ['reactionEmojisButton'],
+    what: 'Upload a picture and everyone can react with it in UmiMatch chats.',
+    collects: ['The pictures you upload.'],
+  },
+  {
+    id: 'radio-mod', section: 'Admin Hub: Members + reports', title: 'UnionRadio#15 moderation', where: 'Admin Hub → UnionRadio#15 moderation', who: ['radio'], covers: ['UnionRadio#15 moderation'],
+    what: 'Take bad UnionRadio#15 and unionTV#15 entries off the site, and ban the logged-in member who recorded one. Anonymous entries can be deleted, but never lead to a ban, and never show who posted them.',
+    collects: ['Nothing new from members. Every delete, ban and lifted ban is written to RadioModerationLog (who did it, when, the entry, its score, the reason) and the UnionRadio log (Traffic page 15).'],
+    howTo: [
+      { title: 'Delete a bad entry', steps: [
+        'Open the Flagged tab: every entry members voted down to −5 or lower (👎 minus 👍 = 5 or more). It is already hidden from listeners at −5.',
+        'Press play to listen (or watch) and decide.',
+        'Press Delete, type why (optional), OK. It leaves the site at once and is kept in DeletedContent, so the top admin can bring it back.',
+      ] },
+      { title: 'Ban the member who recorded it', steps: [
+        'Only entries with a member name show the ban buttons. Anonymous, front-page-button and logged-out entries show "Anonymous entries can be deleted, but not banned."',
+        'Press "Ban the member + delete" (or "Ban only" to leave the entry up), type why, OK.',
+        'They can still listen and watch, but cannot post, vote or comment on UnionRadio#15 / unionTV#15. They see: "You\'ve been banned from sharing on UnionRadio#15…".',
+      ] },
+      { title: 'Undo a ban', steps: ['Open the Bans tab.', 'Press Lift ban next to the member, OK.'] },
+      { title: 'Find one entry', steps: ['Open Look up by ID.', 'Type its ID number (Traffic → UnionRadio shows ID numbers) and press Look up.'] },
+    ],
+    notes: [
+      'Score marks: −5 hidden (shown in Flagged), −10 sends an automatic report (Reported tab), −30 deletes it by itself.',
+      'Admin accounts are never banned here, and you cannot ban yourself.',
+      'The Log tab shows every action; an anonymous entry\'s poster is never named there either.',
+    ],
+  },
+
+  // ───────────────────────── Site + traffic ─────────────────────────
+  {
+    id: 'site-settings', section: 'Admin Hub: Site + traffic', title: 'Site settings', where: 'Admin Hub → Site + traffic → Site settings', who: ['userOne'], covers: ['Site settings'],
+    what: 'Switches for the whole site, saved on the server; every visitor gets them on their next page load.',
+    collects: ['Only your choices.'],
+    howTo: [{ title: 'The four pages', steps: [
+      'Page 1 Site: ads up top / down bottom (and phones), left/right carousel ads, the middle scrollbar, show account numbers, the far-right default store, phone up-top banners, the Monthly24th background picture and its words.',
+      'Page 2 Store titles: the "Store NN" titles in the far-right column; press Save the store titles.',
+      'Page 3 Posting: who may post without logging in (Share-A-Thought, Go-Live!, the front-page phone microphone) and whether logged-out visitors can read the World Feed.',
+      'Page 4 Alerts: the same switches as the Alerts button.',
+    ] }],
+  },
+  {
+    id: 'alerts', section: 'Admin Hub: Site + traffic', title: 'Alerts', where: 'Admin Hub → Site + traffic → Alerts', who: ['userOne'], covers: ['Alerts'],
+    what: 'Which problems send an alert email, the number each one watches, who gets the email (the WordPress admin address and/or your list), quiet hours and a limit per problem per day.',
+    collects: ['The email addresses you add (kept in uhub-api, never in the public site settings).'],
+    notes: ['Alerts you can turn on: a site check fails twice in a row, many failed log-ins in an hour, the data disk getting full, memory nearly used up, the newest backup too old, a burst of server errors, a jump in reports, user 3\'s MemeBox queue stuck.'],
+  },
+  {
+    id: 'traffic-button', section: 'Admin Hub: Site + traffic', title: 'Traffic', where: 'The Traffic button (top-left of the uHub; on phones it is in the Admin Hub and the bottom bar)', who: ['traffic'], covers: ['Traffic'],
+    what: 'Opens the Traffic window: 16 pages of numbers about the site (19 for user id 1). Use Next page / Previous page or the page list. Each page is explained on the "Traffic" pages of adminHelp.',
+    collects: ['See each Traffic page. Counts and sizes only: no passwords, card numbers or message text.'],
+  },
+
+  // ───────────────────────── Store ─────────────────────────
+  {
+    id: 'store', section: 'Store', title: 'Store (overview)', where: 'Admin Hub → Site + traffic → Store', who: ['top'], covers: ['Store', 'Sync now'],
+    what: 'The store\'s admin window. WooCommerce is the source of truth for products, prices, cart and Stripe; the uHub copies it by SKU. Tabs: Seller payouts, SKU report, WooCommerce items (user id 1), Problems, Switches.',
+    collects: ['Store actions are logged first in StoreActionLog (never paid twice, payments never retried).'],
+    howTo: [{ title: 'Sync now', steps: ['Press Sync now (top right) to copy WooCommerce\'s products onto the uHub right away (it also runs by itself).', 'The SKU report tab shows when the last sync ran and whether it failed.'] }],
+  },
+  {
+    id: 'store-payouts', section: 'Store', title: 'Store → Seller payouts', where: 'Admin Hub → Store → Seller payouts', who: ['top'], covers: ['Seller payouts'],
+    what: 'UnionWallet totals and every member sale. A member sale is held until the seller ticks "I shipped it" with photos; then user id 1 releases exactly the seller\'s 97% (3% stays in UnionWallet), or denies it and the buyer is refunded in full.',
+    collects: ['Sales, amounts, shipping photos. Every cent moves through WalletLedger; rows are never edited.'],
+    howTo: [
+      { title: 'Release a sale (user id 1)', steps: [
+        'Find the sale marked "Seller says shipped: check the photos".',
+        'Look at the photos.',
+        'Press Release $X, read the box (97% to the seller, 3% stays), OK.',
+        'Send the money to the seller yourself, then press Payout sent (or Payout failed). The site never sends or retries a payment.',
+      ] },
+      { title: 'Deny a sale', steps: ['Press Deny and refund buyer.', 'Write the reason (the seller and buyer are told).', 'If the refund failed, press Refund again.'] },
+    ],
+    notes: ['"Money check" in the UnionWallet box must say all sales add up. If not, releases/refunds/payouts it can\'t cover are stopped; see Problems.'],
+  },
+  {
+    id: 'store-skus', section: 'Store', title: 'Store → SKU report + Send the rest', where: 'Admin Hub → Store → SKU report', who: ['top'], covers: ['SKU report', 'Send the rest to WooCommerce', 'Copy missing pictures only'],
+    what: 'Lists uHub products with no WooCommerce match, WooCommerce products no uHub product uses, and SKUs used twice. For user id 1 it also has "Send the rest to WooCommerce".',
+    collects: ['Nothing new: it compares the two product lists.'],
+    howTo: [{ title: 'Send the rest to WooCommerce (user id 1)', steps: [
+      'Read "Ready now" (how many new 2026_ SKUs, joins by exact name, pictures to copy).',
+      'Press Send the rest to WooCommerce and wait for "Last run".',
+      'Open Problems inside the box if any; fix those products in the WooCommerce items tab.',
+      'Every SKU starting 2026_ was made by this button: recheck its price, picture, name and URL slug.',
+      '"Copy missing pictures only" copies uHub pictures onto WooCommerce products that have none, without sending anything new.',
+    ] }],
+  },
+  {
+    id: 'store-woo', section: 'Store', title: 'Store → WooCommerce items (editor + picture fix)', where: 'Admin Hub → Store → WooCommerce items', who: ['userOne'], covers: ['WooCommerce items', 'Fix WooCommerce pictures', 'Check only', 'Save in WooCommerce'],
+    what: 'Every WooCommerce product, searchable. Edit name, pictures, SKU, URL slug, descriptions, prices and shipping; saved in WooCommerce first, then copied onto the linked uHub product. The tab also has Send the rest and Fix WooCommerce pictures.',
+    collects: ['What you type, saved into WooCommerce.'],
+    howTo: [
+      { title: 'Edit one product', steps: ['Search, press Edit.', 'Change what you need.', 'Press Save in WooCommerce. Back to the list returns.'] },
+      { title: 'Fix WooCommerce pictures', steps: [
+        'Press Check only first: it shows what would happen and changes nothing.',
+        'Press Fix WooCommerce pictures: every linked product with a missing or broken picture gets the uHub picture. A working picture is never replaced; one you removed on purpose stays removed.',
+        'Read the result; anything still missing is listed with why.',
+      ] },
+    ],
+  },
+  {
+    id: 'store-problems', section: 'Store', title: 'Store → Problems + Switches', where: 'Admin Hub → Store → Problems / Switches', who: ['top'], covers: ['Problems', 'Switches'],
+    what: 'Problems: store steps that failed (tried again every hour; payments are never retried). Switches (user id 1): open or close the Million-Pixel board, Chatroom 3 passwords (one per page, or the shared one), and give PixelTickets for an order bought while logged out.',
+    collects: ['Passwords are stored only as a hash.'],
+    howTo: [{ title: 'Give PixelTickets for a logged-out order', steps: ['Fill in the WooCommerce order number, the item number and the member\'s user id.', 'Press Give.'] }],
+  },
+
+  // ───────────────────────── Traffic pages ─────────────────────────
+  {
+    id: 't1', section: 'Traffic', title: 'Traffic 1: Traffic', where: 'Traffic → page 1', who: ['traffic'], covers: ['Traffic'],
+    what: 'Page hits for the past day, week, 30, 90, 180 days and year, plus the last 30 days one by one (hover a bar for that day).',
+    collects: ['Counted by WordPress per hour: hits, phone hits, logged-in hits, and different visitors per day. No addresses are shown.'],
+  },
+  {
+    id: 't2', section: 'Traffic', title: 'Traffic 2: Endpoints + uptime', where: 'Traffic → page 2', who: ['traffic'], covers: ['Endpoints + uptime'],
+    what: 'Is the website up (checked every 5 minutes), open alerts (a check that failed twice in a row), API requests and server errors per day, a tester for any page, and every endpoint with its count and speed.',
+    collects: ['Each request\'s address pattern, answer code and time (raw kept 7 days).'],
+  },
+  {
+    id: 't3', section: 'Traffic', title: 'Traffic 3: Errors + logs', where: 'Traffic → page 3', who: ['traffic'], covers: ['Errors + logs', 'Mark as looked at', 'Clean up now'],
+    what: 'Errors grouped (the same error in the same place), errors per day, and the logs database size.',
+    collects: ['Error messages and where they happened (kept 90 days), never passwords or tokens.'],
+    howTo: [{ title: 'Deal with a repeating error', steps: ['Fix the cause (or ask Claude).', 'Press Mark as looked at.', 'Come back later: if it shows again it is not fixed.'] }],
+    notes: ['Clean up now deletes old log rows past their keep time right away (it also runs by itself).'],
+  },
+  { id: 't4', section: 'Traffic', title: 'Traffic 4: Speed', where: 'Traffic → page 4', who: ['traffic'], covers: ['Speed'],
+    what: 'Slow answers per hour, average answer time per day, the slowest endpoints, how fast pages load for visitors, and slow database queries.',
+    collects: ['Timings only.'] },
+  { id: 't5', section: 'Traffic', title: 'Traffic 5: Clicks + time on page', where: 'Traffic → page 5', who: ['traffic'], covers: ['Clicks + time on page'],
+    what: 'The most-clicked buttons, which windows people click in, time on each page or window, visit length, clicks and visits per day, and how fresh the last backup is.',
+    collects: ['Button names and times from browsers (no names of people).'] },
+  { id: 't6', section: 'Traffic', title: 'Traffic 6: Databases', where: 'Traffic → page 6', who: ['traffic'], covers: ['Databases', 'Check health'],
+    what: 'The disk the databases live on, each SQLite database with size and use, size and queries per day, and MySQL (WordPress + WooCommerce).',
+    collects: ['Sizes and counts only.'],
+    notes: ['"Check health" runs a read-only check. Anything but ✓ Healthy: take a backup first, then ask for help before changing anything.'] },
+  { id: 't7', section: 'Traffic', title: 'Traffic 7: Servers', where: 'Traffic → page 7', who: ['traffic'], covers: ['Servers'],
+    what: 'Memory and disk, each container every 5 minutes, API CPU and memory, the VPS load, disk used per day.', collects: ['Machine numbers only.'] },
+  { id: 't8', section: 'Traffic', title: 'Traffic 8: Connections', where: 'Traffic → page 8', who: ['traffic'], covers: ['Connections'],
+    what: 'Requests per minute in the last hour, chat rooms with people in them now, connections to the other services (WordPress, pantry, MySQL), and the most live connections in a day.', collects: ['Counts only.'] },
+  { id: 't9', section: 'Traffic', title: 'Traffic 9: Growth + capacity', where: 'Traffic → page 9', who: ['traffic'], covers: ['Growth + capacity'],
+    what: 'A rough guess of how many people the site can hold at once, what fills up first, disk growth and which parts of the site do the most work.', collects: ['Worked out from the other pages.'] },
+  { id: 't10', section: 'Traffic', title: 'Traffic 10: Members + sign-ups', where: 'Traffic → page 10', who: ['traffic'], covers: ['Members + sign-ups'],
+    what: 'The sign-up funnel, how many come back after 1, 7 and 30 days, failed log-ins, sign-ups and active members per day.', collects: ['Counts only, no names.'] },
+  { id: 't11', section: 'Traffic', title: 'Traffic 11: Store + email', where: 'Traffic → page 11', who: ['traffic'], covers: ['Store + email', 'Month by month', 'Last 30 days'],
+    what: 'WooCommerce numbers, paid orders (last 30 days or month by month), all orders by state, and emails sent by WordPress.', collects: ['Order counts and totals, no buyer details.'] },
+  { id: 't12', section: 'Traffic', title: 'Traffic 12: UmiMatch', where: 'Traffic → page 12', who: ['traffic'], covers: ['UmiMatch'],
+    what: 'Joining and leaving, swiping, talking and playing, safety (blocks, reports), button clicks inside UmiMatch, and what members are looking for.', collects: ['Counts only.'] },
+  { id: 't13', section: 'Traffic', title: 'Traffic 13: MemeBox', where: 'Traffic → page 13', who: ['traffic'], covers: ['MemeBox'],
+    what: 'Votes, favorites, comments and posts, button clicks, the most viewed posts, views per day, and user 3\'s post queue.', collects: ['Counts only.'] },
+  { id: 't14', section: 'Traffic', title: 'Traffic 14: Databases + ports', where: 'Traffic → page 14', who: ['traffic'], covers: ['Databases + ports'],
+    what: 'Missing tables or columns the code expects (checked on start and every 5 minutes), each database up or down, and every port with where to change it.', collects: ['Names of tables and ports only.'] },
+  {
+    id: 't15', section: 'Traffic', title: 'Traffic 15: UnionRadio', where: 'Traffic → page 15', who: ['traffic'], covers: ['UnionRadio', 'Delete'],
+    what: 'Uploads, airing on time, listeners, who uploads the most, uploads per day, who heard each airing, the shared talk queue, reports, what went wrong and everything that happened lately. Every entry shows its ID number.',
+    collects: ['Radio events (kept 7 days, problems 90 days) and airing audiences (open tabs, never accounts, kept 400 days).'],
+    howTo: [{ title: 'Delete an entry by ID', steps: ['Find its ID on this page.', 'Type it in "Delete an episode or talk by its ID number" and press Delete.', 'For uA this goes through the same log as UnionRadio#15 moderation.'] }],
+    notes: ['uA sees this page without the names of anonymous posters, and without the Reports list (that one shows who reported, so it is the top admin\'s only).'],
+  },
+  { id: 't16', section: 'Traffic', title: 'Traffic 16: unionTV + diagnostics', where: 'Traffic → page 16', who: ['traffic'], covers: ['unionTV + diagnostics'],
+    what: 'unionTV#15 and Go-Live! right now, views, the most watched airings, what went wrong, and every browser\'s own play and record report.',
+    collects: ['Playback reports from browsers (no names for anonymous posts when uA looks).'] },
+  { id: 't17', section: 'Traffic', title: 'Traffic 17: Store sales', where: 'Traffic → page 17', who: ['userOne'], covers: ['Store sales'],
+    what: 'Sales, shipping, sellers and products for the past week, 30 days, 90 days and year, and every sale newest first (who bought what from whom).', collects: ['Sales records (no card numbers or addresses).'] },
+  { id: 't18', section: 'Traffic', title: 'Traffic 18–19: Error traces', where: 'Traffic → pages 18 and 19', who: ['userOne'], covers: ['Error traces', 'Error trace detail'],
+    what: 'Every error with the steps that led to it, grouped by "same error, same place", and a detail page for one trace.',
+    collects: ['Error traces, always cleaned: never tokens, passwords, emails, phones, card numbers, IP addresses or what was typed.'] },
+
+  // ───────────────────────── Fixes, step by step ─────────────────────────
+  {
+    id: 'fix-pictures', section: 'Fixes, step by step', title: 'Broken or missing WooCommerce pictures', where: 'Admin Hub → Store → WooCommerce items', who: ['userOne'],
+    what: 'When product pictures are missing or broken in the WooCommerce store.',
+    howTo: [{ title: 'In this order', steps: [
+      'Admin Hub → Site + traffic → Store → WooCommerce items.',
+      'Fix WooCommerce pictures → Check only (changes nothing; read what it would do).',
+      'Press Fix WooCommerce pictures.',
+      'Then press Send the rest to WooCommerce again, so items that were skipped before (for example SKUs with commas) go over too.',
+      'Check a few products in the store. Anything still listed under Problems: open it with Edit and add the picture by hand.',
+    ] }],
+  },
+  {
+    id: 'fix-radio', section: 'Fixes, step by step', title: 'Someone said something bad on UnionRadio#15', where: 'Admin Hub → UnionRadio#15 moderation', who: ['radio'],
+    what: 'When listeners vote an entry down, or you hear something that must go.',
+    howTo: [{ title: 'In this order', steps: [
+      'Admin Hub → UnionRadio#15 moderation → Flagged (or Look up by ID if you know the number).',
+      'Listen to it.',
+      'Logged-in member: "Ban the member + delete". Anonymous: Delete (no ban is possible).',
+      'Check the Log tab: your action is there.',
+    ] }],
+  },
+  {
+    id: 'fix-site-down', section: 'Fixes, step by step', title: 'An alert says a check failed', where: 'Traffic → page 2', who: ['traffic'],
+    what: 'When an alert email or the red dot says a site check failed twice in a row.',
+    howTo: [{ title: 'In this order', steps: [
+      'Traffic → page 2 Endpoints + uptime: see which check is red.',
+      'Use "Test an endpoint or page" on it.',
+      'Traffic → page 3 Errors + logs: look for errors at the same time.',
+      'Traffic → page 7 Servers and page 14 Databases + ports: is something down or full?',
+      'Tell the unionHouse (user id 1) what you saw, with the times.',
+    ] }],
+  },
+];
+
+export type HelpViewer = { isUserOne: boolean; topAdmin: boolean; radioModerator: boolean; trafficViewer: boolean };
+
+/** The pages this admin may read (a page shows when any of its `who` fits). */
+export function pagesFor(viewer: HelpViewer): HelpPage[] {
+  return ADMIN_HELP_PAGES.filter(page => page.who.some(who =>
+    who === 'userOne' ? viewer.isUserOne
+      : who === 'top' ? viewer.topAdmin || viewer.isUserOne
+        : who === 'radio' ? viewer.radioModerator || viewer.topAdmin
+          : viewer.trafficViewer || viewer.topAdmin));
+}
+
+/** For the search box: every word of the page in one lower-case string. */
+export const pageText = (page: HelpPage) => [page.title, page.where, page.what, ...(page.collects || []), ...(page.notes || []),
+  ...(page.howTo || []).flatMap(h => [h.title, ...h.steps])].join(' ').toLowerCase();
