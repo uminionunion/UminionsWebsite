@@ -150,6 +150,9 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
+- 22.032 2026-12-17 — Optional Quest 152 (end of Part 7): in the apps, one press of the volume buttons votes on what is playing
+  (up = upvote, down = downvote; Salem confirms). Text only, no code.
+
 - 22.030 2026-12-17 — Front-page mic: everyone by default + Admin Hub switch `frontPageMicNeedsLogin` (Site settings → Posting, user id 1);
   its posts are "AnonymousRecording N" (counter in SiteSettings key `frontPageRecordingCounter`), card/tile show time + votes (`FrontPageStamp`).
 

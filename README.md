@@ -4364,8 +4364,8 @@ sale, admin 1 can release the payout, PixelTickets are only ever bought, and a f
 code parts of 121; Quest 26 moved to the optional quests), **2** UnionRadio (79, 135, 114, 82), **3** polish (120, 87, 75, 63, plus a
 password for each private chat room), **4** speed (Quest 5 code side, written options for Quest 88). Each entry is one patch: what changed,
 files, how it was checked, and how to undo it. Entries continue 22.0NN. Security details are kept short on purpose (the repo is public).
-Every later update lives here too: v3.6.01 miniPatch (22.021–22.027), Part 8 quests (22.028), v3.6.02 and v3.6.03 (22.029–22.030), and the
-picture fix (22.031).*
+Every later update lives here too: v3.6.01 miniPatch (22.021–22.027), Part 8 quests (22.028), v3.6.02 and v3.6.03 (22.029–22.030), the
+picture fix (22.031), and optional Quest 152 (22.032).*
 
 **Jump to:** [22.001 Map](#22001-how-to-read-section-22-and-the-map) ·
 [22.002 Start-up file](#22002-one-start-up-file-for-these-batches) ·
@@ -4397,7 +4397,8 @@ picture fix (22.031).*
 [22.028 Secondary Optional Quests](#22028-secondary-optional-quests-part-8-of-the-quests-file) ·
 [22.029 Phone record button](#22029-the-big-platinum-share-a-thought-record-button-on-phones-front-page-button-version) ·
 [22.030 Front-page mic for everyone + AnonymousRecording N](#22030-front-page-mic-for-everyone-admin-hub-switch-and-anonymousrecording-n) ·
-[22.031 Fix WooCommerce pictures + comma SKUs](#22031-fix-woocommerce-pictures-broken-and-missing-pictures-and-skus-with-commas)
+[22.031 Fix WooCommerce pictures + comma SKUs](#22031-fix-woocommerce-pictures-broken-and-missing-pictures-and-skus-with-commas) ·
+[22.032 Quest 152 volume-button votes](#22032-optional-quest-152-volume-buttons-vote-in-the-apps)
 
 ### 22.001 How to read section 22, and the map
 
@@ -4805,3 +4806,11 @@ product and woocommerce connection".*
   **Fix WooCommerce pictures**, then **Send the rest to WooCommerce** once more for the 17 comma-SKU products (their pictures come with them).
   Anything still listed as "could not copy" names its reason; a "the uHub answered 404" means the uHub no longer has that file.
 - **Undo:** `git revert` this commit. Pictures already added stay in WooCommerce's media library (remove them there if wanted).
+
+### 22.032 Optional Quest 152: volume buttons vote in the apps
+
+- **What:** Salem asked (2026-12-17) for an optional quest: in the Apple and Android apps, one press of the phone's volume buttons votes on
+  what is playing (volume up = upvote, volume down = downvote, to be confirmed by Salem). Added as Quest 152 at the end of Part 7 (Optional
+  Extras) in `Quests-To-Tackle-On-Before-3rd-Birthday.md`, with what it builds on (Quest 118), the code it would touch, what to look into
+  (holding the button still changes the volume, Apple's rules) and what Salem decides. Text only, no code.
+- **Undo:** `git revert` this commit.
