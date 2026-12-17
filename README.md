@@ -4398,7 +4398,8 @@ picture fix (22.031), and optional Quest 152 (22.032).*
 [22.029 Phone record button](#22029-the-big-platinum-share-a-thought-record-button-on-phones-front-page-button-version) ·
 [22.030 Front-page mic for everyone + AnonymousRecording N](#22030-front-page-mic-for-everyone-admin-hub-switch-and-anonymousrecording-n) ·
 [22.031 Fix WooCommerce pictures + comma SKUs](#22031-fix-woocommerce-pictures-broken-and-missing-pictures-and-skus-with-commas) ·
-[22.032 Quest 152 volume-button votes](#22032-optional-quest-152-volume-buttons-vote-in-the-apps)
+[22.032 Quest 152 volume-button votes](#22032-optional-quest-152-volume-buttons-vote-in-the-apps) ·
+[22.033 v3.6.5 lilFix: ON AIR above mute, site starts unmuted](#22033-v365-lilfix-on-air-above-the-mute-button-on-phones-and-the-site-starts-unmuted)
 
 ### 22.001 How to read section 22, and the map
 
@@ -4814,3 +4815,23 @@ product and woocommerce connection".*
   Extras) in `Quests-To-Tackle-On-Before-3rd-Birthday.md`, with what it builds on (Quest 118), the code it would touch, what to look into
   (holding the button still changes the volume, Apple's rules) and what Salem decides. Text only, no code.
 - **Undo:** `git revert` this commit.
+
+### 22.033 v3.6.5 lilFix: ON AIR above the mute button on phones, and the site starts unmuted
+
+- **What (Salem, 2026-12-17, after testing the front-page mic on a phone: "It works"):**
+  - **A.** On phones, "ON AIR" used to appear beside the mute button and push the platinum record button to the left. Now it appears
+    ABOVE the mute button, and the mute button moves down under it (`index.css`, 22.033 block: `.uhub-mobile-sound` is a column on phones;
+    the chip is 22 px tall there).
+  - **B.** The site starts UNMUTED. Mute is only for people who press it (the site-wide mute was getting in the way of the radio).
+    `lib/media-sound.ts` `siteSound.muted` now starts `false`; it is still not saved, so every visit starts unmuted.
+    Kept from 13.059 (Salem B.2.1): an airing Go-Live! / unionTV#15 video still starts by itself in the takeover spots, MUTED (browsers only
+    start a video by itself when it is muted). That mute is now the radio engine's own (`setMutedWatch` in `lib/radio-engine.ts`: the player
+    is muted while the site is muted OR while such a video plays by itself). It ends when the person asks for sound: the phone/desktop
+    Unmute button, "🔇 Tap for sound", Listen, a pick, or the site speaker switched back on (`soundOn()`). While it runs the speaker buttons
+    show as muted.
+- **Files:** `includes/uhub/src/index.css`, `lib/media-sound.ts`, `lib/radio-engine.ts`, `features/unionradio/radio-takeover.tsx`,
+  `radio-video.tsx`, `features/hub/hub-buttons.tsx`; tests `uhub-api/tests/phone-sound-22033.test.mjs` (new) and `meme-media.test.mjs`
+  (now expects an unmuted start); rebuilt `includes/uhub/dist/`.
+- **Tests:** full API suite 183/183, run twice (181 before + 2 new); secret scan clean. Not seen here: a real phone (no phone in this environment).
+- **Commit:** "v3.6.5 lilFix" (Salem's name); the same push carries Quest 152 (22.032).
+- **Undo:** `git revert` this commit (the site then starts muted again and ON AIR sits beside the mute button).

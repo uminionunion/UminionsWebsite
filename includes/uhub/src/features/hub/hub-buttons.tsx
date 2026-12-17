@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { BarChart3, Volume2, VolumeX, Wrench } from 'lucide-react';
 import { useSiteWideMute } from '../../lib/media-sound';
+import { soundOn, useRadioWatchingMuted } from '../../lib/radio-engine';
 
 export const AccountStatusButton = ({ showLogout, onClick }: { showLogout: boolean; onClick: () => void }) => (
   <button type="button" className={showLogout ? 'rounded bg-red-600 px-2 py-1 text-xs text-white hover:bg-red-700' : 'uhub-login-status flex items-center gap-1 rounded bg-transparent px-2 py-1 text-xs text-gray-400 hover:text-gray-200'} style={{ border: 0, boxShadow: 'none', outline: 'none' }} onClick={onClick}>
@@ -11,8 +12,10 @@ export const AccountStatusButton = ({ showLogout, onClick }: { showLogout: boole
 );
 
 export const SiteWideMuteButton = ({ small = false }: { small?: boolean }) => {
-  const { muted, toggle } = useSiteWideMute();
-  return <Button type="button" variant="outline" size="icon" className={`${small ? 'h-8 w-8 ' : ''}uhub-play-button`} style={{ backgroundColor: 'transparent', color: '#ffffff', borderColor: '#374151' }} onClick={toggle} aria-label={muted ? 'Unmute UnionRadio audio and video' : 'Mute UnionRadio audio and video'} aria-pressed={!muted} title={muted ? 'Site sound muted' : 'Site sound on'}>
+  const { muted: siteMuted, toggle } = useSiteWideMute();
+  const watchingMuted = useRadioWatchingMuted(); // 22.033: a video playing by itself counts as muted; a click gives it sound
+  const muted = siteMuted || watchingMuted;
+  return <Button type="button" variant="outline" size="icon" className={`${small ? 'h-8 w-8 ' : ''}uhub-play-button`} style={{ backgroundColor: 'transparent', color: '#ffffff', borderColor: '#374151' }} onClick={() => (watchingMuted && !siteMuted ? soundOn() : toggle())} aria-label={muted ? 'Unmute UnionRadio audio and video' : 'Mute UnionRadio audio and video'} aria-pressed={!muted} title={muted ? 'Site sound muted' : 'Site sound on'}>
     {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
   </Button>;
 };

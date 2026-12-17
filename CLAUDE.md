@@ -153,6 +153,9 @@ we make, update the "Change log" and any section below that the change affects.*
 - 22.032 2026-12-17 — Optional Quest 152 (end of Part 7): in the apps, one press of the volume buttons votes on what is playing
   (up = upvote, down = downvote; Salem confirms). Text only, no code.
 
+- 22.033 v3.6.5 lilFix 2026-12-17 — Phones: ON AIR stacks above the mute button; the site starts UNMUTED (`media-sound.ts`); airing videos
+  that start by themselves keep the engine's own mute (`setMutedWatch`, `soundOn()` in `radio-engine.ts`).
+
 - 22.030 2026-12-17 — Front-page mic: everyone by default + Admin Hub switch `frontPageMicNeedsLogin` (Site settings → Posting, user id 1);
   its posts are "AnonymousRecording N" (counter in SiteSettings key `frontPageRecordingCounter`), card/tile show time + votes (`FrontPageStamp`).
 

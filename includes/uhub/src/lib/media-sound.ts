@@ -6,7 +6,9 @@ interface MutePreference {
   key?: string;
 }
 
-const siteSound: MutePreference = { muted: true, listeners: new Set() };
+// ~~{ muted: true, ... }~~ (out of date, 22.033, Salem B 2026-12-17: the site starts UNMUTED; Mute is only for people who pick it.
+// Airing videos that start by themselves stay muted through the radio engine's own mute, see radio-engine.ts setMutedWatch.)
+const siteSound: MutePreference = { muted: false, listeners: new Set() };
 const memeSounds = new Map<string, MutePreference>();
 
 function usePreference(preference: MutePreference) {
