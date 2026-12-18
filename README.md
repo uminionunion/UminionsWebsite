@@ -5346,3 +5346,25 @@ Salem's A–G message of 2026-12-18.
 - **Undo:** `git revert` the commit and rebuild both. The new tables are harmless if left (MillionPixelPaintLog refuses deletes by design: to
   drop it, `DROP TRIGGER MillionPixelPaintLog_no_delete; DROP TABLE MillionPixelPaintLog;`). Smaller: put the struck-out lines back in
   `GardenBuxModal.tsx` for the admin buttons, or in `CheckoutPanel.tsx` for the old colours and text.
+
+### 22.045 v3.6.12 laaaaastPotentialPatch: the seller under the close-up's title, +cart next to every far-right eye button
+
+Salem, 2026-12-18, two pictures (the close-up of "Poster- The North American Hosts -WorldCupSpecial Collective"; the far-right UnionSAM#20
+Union Store list and the Users' Stores tiles, each with a white eye button).
+
+- **A. Who sells it**: under the close-up's title, right-aligned, "-<username>" for a member's product (the username as stored, with its "u")
+  or "-UnionStore" for the main store, stores 01–30 and the Union's carousel items. Most lists already carry the name (`creator_username`,
+  `seller_username`, `store_owner_username`, the cart's `seller_name`); when one doesn't, the close-up asks the new public
+  `GET /api/products/<id>/seller` once (answer `{ seller, union }`, names only; a product in the Trash or unknown = 404) and remembers it for
+  the visit (`useSellerName` in `MainUhubFeatureV001ForProductDetailModal.tsx`).
+- **B. +cart button**: a small white plus-and-cart button (`features/store/QuickAddToCartButton.tsx`) just LEFT of the eye button on every far-right
+  Union Store row and every Users' Stores tile, the same 28 px box as the eye (`.uhub-store-quick-add` only trims its padding so both icons fit).
+  One press adds that item to the Main Cart (`addToMainCart`, the same as the close-up's Add to cart; logged-out visitors get the log-in screen);
+  it never opens the close-up. On the tiles the eye stays at the bottom-right corner and the +cart sits right next to it (`right-8`).
+- **Tests:** new `tests/last-potential-22045.test.mjs` (real server on throwaway databases, deleted at the end: the seller route for the main
+  store, a store 01–30 product, a member's product, the Trash and a bad id; source checks for the seller line and both +cart placements).
+- **Not checked in a real browser** (no browser here): the seller line on a phone, and the +cart next to the eye on the list and on the tiles
+  (that nothing else moved, and that a press adds to the cart without opening the close-up).
+- **Commit:** "v3.6.12 laaaaastPotentialPatch" (Salem's title and go-ahead).
+- **Undo:** `git revert` the commit and rebuild both. Smaller: delete the two `<QuickAddToCartButton …/>` lines in
+  `MainUhubFeatureV001ForMyProfileModal.tsx`, or the `data-product-detail-seller` line in the close-up; the seller route is harmless if left.

@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -32,6 +32,40 @@ const ProductDescription = ({ text }: { text: string }) => {
   </div>;
 };
 
+// 22.045 (Salem A, v3.6.12): who sells it, for the right-aligned "-<seller>" line under the title. Union-owned products (main store,
+// stores 01–30, the Union's carousel items) say "UnionStore"; a member's product says that member's username. Most lists already
+// carry the name; when one doesn't, it is asked once from /api/products/<id>/seller (and remembered for the visit).
+const sellerCache = new Map<number, string | null>();
+const isUnionOwned = (product: any) => product?.store_type === 'main' || product?.store_type === 'store' || Boolean(product?.carousel_item_id);
+const knownSellerName = (product: any): string | null => {
+  if (!product) return null;
+  if (isUnionOwned(product)) return 'UnionStore';
+  const name = product.creator_username || product.seller_username || product.store_owner_username
+    || (product.seller_name && product.seller_name !== 'Unknown seller' ? product.seller_name : null);
+  return typeof name === 'string' && name.trim() ? name.trim() : null;
+};
+export const useSellerName = (product: any): string | null => {
+  const known = knownSellerName(product);
+  const id = Number(product?.id);
+  const [fetched, setFetched] = useState<string | null>(() => (Number.isInteger(id) && sellerCache.has(id) ? sellerCache.get(id)! : null));
+  useEffect(() => {
+    if (known || !Number.isInteger(id) || id <= 0) return;
+    if (sellerCache.has(id)) { setFetched(sellerCache.get(id)!); return; }
+    let cancelled = false;
+    setFetched(null);
+    fetch(`/api/products/${id}/seller`, { credentials: 'include' })
+      .then(response => (response.ok ? response.json() : null))
+      .then(body => {
+        const name = typeof body?.seller === 'string' && body.seller ? body.seller : null;
+        sellerCache.set(id, name);
+        if (!cancelled) setFetched(name);
+      })
+      .catch(() => { /* no seller line; nothing else changes */ });
+    return () => { cancelled = true; };
+  }, [known, id]);
+  return known || fetched;
+};
+
 interface MainUhubFeatureV001ForProductDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -42,6 +76,7 @@ const MainUhubFeatureV001ForProductDetailModal: React.FC<MainUhubFeatureV001ForP
   const { user } = useAuth();
   const [messageText, setMessageText] = useState('');
   const [isSendingMessage, setIsSendingMessage] = useState(false);
+  const sellerName = useSellerName(product); // 22.045 (Salem A)
 
   if (!product) return null;
 
@@ -113,6 +148,8 @@ const MainUhubFeatureV001ForProductDetailModal: React.FC<MainUhubFeatureV001ForP
         <DialogHeader className="border-b border-gray-800 px-12 py-4 text-center sm:text-center" data-product-detail-title>
           <DialogTitle className="text-2xl font-bold sm:text-3xl">{product.name}</DialogTitle>
           {product.subtitle && <DialogDescription className="mt-1 text-base text-muted-foreground">{product.subtitle}</DialogDescription>}
+          {/* 22.045 (Salem A): who sells it, right-aligned under the title */}
+          {sellerName && <p className="mt-1 w-full text-right text-sm font-semibold text-gray-300" data-product-detail-seller>-{sellerName}</p>}
         </DialogHeader>
 
         {/* Middle - Picture */}

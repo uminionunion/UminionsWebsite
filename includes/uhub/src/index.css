@@ -1869,3 +1869,9 @@ img.uhub-skeleton { font-size: 0; }
 .uhub-root .uhub-checkout-blue button:not(.uhub-checkout-go):hover:not(:disabled) { background: rgba(11, 42, 64, 0.65); }
 .uhub-root .uhub-checkout-blue input:focus,
 .uhub-root .uhub-checkout-blue select:focus { outline: 2px solid #8cc4e3; outline-offset: 1px; }
+
+/* 22.045 (Salem B, v3.6.12): the white "+cart" next to each far-right eye button: same 28px box, the plus and the cart side by side */
+.uhub-root button.uhub-store-action.uhub-store-quick-add {
+  padding: 2px;
+  gap: 0;
+}
