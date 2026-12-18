@@ -68,7 +68,7 @@ we make, update the "Change log" and any section below that the change affects.*
   lines or the lines directly next to them, or `stash pop` conflicts. `tests/v306-infrastructure.test.mjs` checks them.
 - **Astra rule (Salem F, V3.06):** `functions.php` and `front-page.php` hook the child theme onto Astra. Put new WordPress code in its own
   `inc/*.php` file that `functions.php` only `require_once`s; never touch the enqueue code or the template header.
-- **Store (V3.06, README 21.007–21.011; editor 22.021–22.023; pictures 22.031):** WooCommerce is the source of truth (products, prices, cart, Stripe). Admin Hub's
+- **Store (V3.06, README 21.007–21.011; editor 22.021–22.023; pictures 22.031; side panel 22.043):** WooCommerce is the source of truth (products, prices, cart, Stripe). Checkout panel = `CheckoutPanel.tsx` (inside `uhubPortalRoot()`, never `document.body`); one-product buys = `openQuickBuy` (22.043). Admin Hub's
   WooCommerce items editor (user id 1) writes to WooCommerce first, then copies onto the linked uHub product. A SKU starting `2026_` = made by
   "Send the rest", for Salem to recheck. SKUs may hold commas (22.031). Twins made by Send the rest: the ORIGINAL WooCommerce product is kept, the 2026_ copy goes to the Trash, never deleted for good (22.035). WordPress never fetches from the uHub with `download_url` (it refuses
   `http://uhub-api:4001`): use `uminion_store_fetch_uhub_picture` (wp_remote_get). "Fix WooCommerce pictures" = `server/store/picture-sync.ts`. uhub-api `server/store/` mirrors it by
@@ -158,6 +158,12 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 22.043 2026-12-18 — **v3.6.10 reeeeealllytiiinyfix**: Main Cart Checkout looked blocked (old grey `not-allowed` CSS) and the side panel was
+  portaled into `<body>` outside `.uhub-root` = unstyled and out of sight → `uhubPortalRoot()`, orange button; trashed/draft items say so,
+  `wooInfoFor` also finds by `wc_product_id`; Million-Pixel cash stacks → `openQuickBuy` (only that pack in the Woo cart, panel at the pay step,
+  Main Cart untouched, tickets still only after payment); product close-up = title top, picture middle, description right (none = nothing),
+  Add to cart · payment · price row; Union products always "Through the Union". Test `checkout-panel-22043.test.mjs`.
 
 - 22.042 2026-12-18 — **v3.6.9 soooooTINYYYYYYPatch** (Salem's marked-up picture): palm tree didn't light for everyone after "Open" → public
   `GET /api/features-open` + `lib/features-open.ts`; the Million-Pixel switch writes `million_pixel_open` + `gardenbux_open` (`gardenBuxOpen()`

@@ -5247,3 +5247,48 @@ Salem tested Million-Pixel#23 and TheGardenBux (2026-12-18) and sent a marked-up
 - **Commit:** "v3.6.9 soooooTINYYYYYYPatch" (Salem's title and go-ahead).
 - **Undo:** `git revert` the commit and rebuild both. Without a revert: Store → Switches → "Close both" puts both buttons back to user id 1
   only; to keep TheGardenBux closed while the board is open, point `gardenBuxOpen()` back at `gardenbux_open` alone.
+
+### 22.043 v3.6.10 reeeeealllytiiinyfix: Main Cart Checkout opens the side panel, cash stacks pay in it, new product close-up
+
+Salem tested the store (2026-12-18): Main Cart → Checkout showed the "not allowed" cursor; a Million-Pixel cash stack opened a new tab; the
+product close-up was two panels.
+
+- **Why Checkout seemed blocked (two causes):**
+  1. `index.css` still had the grey look from before WooCommerce was connected (`.uhub-root button.uhub-cart-checkout` with
+     `cursor: not-allowed`), so the working button looked switched off. Now it is orange; grey and "not allowed" only while the cart is empty.
+  2. The right-side checkout panel (`features/store/CheckoutPanel.tsx`) was drawn straight into `<body>`, outside `.uhub-root`, where the
+     uHub's Tailwind classes don't work (`important: '.uhub-root'`). Pressing Checkout drew it with no styles at the very bottom of the page,
+     out of sight, so nothing seemed to happen. It now goes into `uhubPortalRoot()` (`lib/uhub-portal.ts`, the same box as the popovers).
+     Its shipping choices were `<label>`s, which front-page.php's old `label { opacity: .4; font-size: 24px … }` would fade inside the uHub
+     (Quest 89), so they are buttons with a radio dot now.
+  Also: `MainCartView.tsx` now calls `openCheckout()` with nothing (it passed the click event along).
+- **The two items in Salem's cart** were "Send the rest" copies (SKUs `2026_NewLondonConnecticut`, `2026_PortOrfordOregon`, sold by
+  uStorytellingSalem). The panel now tells such items apart: a product moved to WooCommerce's Trash says "Removed from the store, so it can't
+  be bought. Remove it to check out the rest."; a draft says it isn't for sale right now; when nothing in the cart can be bought, a line says
+  so. The rest of the cart still checks out. `/api/store/woo-info` (`server/store/catalog.ts` `wooInfoFor`) also finds a uHub product by the
+  WooCommerce product it is linked to (`wc_product_id`) when its SKU no longer matches, so the panel can give the real reason instead of
+  "no matching SKU".
+- **Cash stacks pay right here** (`MillionPixelView.tsx`): each stack is a button that calls `openQuickBuy` (`lib/woo-cart.ts`): the panel
+  empties the WooCommerce cart, adds only that pack, and opens WooCommerce's checkout page inside the panel (Stripe). The Main Cart is left
+  as it is, a quick buy has no "Back to cart", and after "order received" the panel says the PixelTickets are added once the payment is
+  confirmed; the board looks the tickets up again after 4, 15 and 45 seconds (`ORDER_PLACED_EVENT`). If the pack can't be added, the panel
+  says why, with Try again and the store page as a fallback. Tickets still come only from a paid order line (unchanged). Only published packs
+  are offered (`million-pixel.ts` inventory answer). Still hidden in the apps.
+- **Product close-up, one layout for every product** (`MainUhubFeatureV001ForProductDetailModal.tsx`, the only close-up window): title on top;
+  picture in the middle with the description on its right (nothing at all when there is no description, never "No description available.");
+  then one row: Add to cart (left), Payment Method (middle), price (right). On a phone the description goes under the picture and the payment
+  box drops under the cart button and price. Contact Seller stays for members' own products only.
+- **Payment method on Union products:** the poster in Salem's picture said "Purchase through user's website" with a uminion.com link because
+  that is what was saved on the product when it was entered (the products table's `payment_method` / `payment_url`), from before the uHub had
+  its own checkout. Union-owned products (main store, stores 01–30, the Union's carousel items) are sold through WooCommerce and paid in the
+  side panel, so they now always show "Through the Union: add to cart, then pay here by card (Stripe)" and no outside link. The saved value is
+  left as it is. Members' own products keep the method the member chose.
+- **Tests:** new `tests/checkout-panel-22043.test.mjs` (a real server with a throwaway database, deleted at the end: found by link when the SKU
+  differs, a trashed product comes back as trash and not purchasable, nothing linked = nothing found, only published packs offered and no
+  tickets given; plus source checks of the panel, the quick buy, the cash stacks and the close-up order). `product-images.test.mjs` updated
+  (old grey Checkout check struck out).
+- **Not checked in a real browser** (no browser here): the panel sliding in over the Main Cart, WooCommerce's checkout page inside it, a real
+  pack payment end to end, and the close-up on a phone.
+- **Commit:** "v3.6.10 reeeeealllytiiinyfix" (Salem's title and go-ahead).
+- **Undo:** `git revert` the commit and rebuild both. Smaller: in `CheckoutPanel.tsx` put `document.body` back for `uhubPortalRoot()` (the panel
+  disappears again); in `MillionPixelView.tsx` put the struck-out `<a href={pack.permalink} target="_blank">` back for the new-tab stacks.
