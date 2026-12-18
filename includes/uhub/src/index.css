@@ -1734,6 +1734,14 @@ img.uhub-skeleton { font-size: 0; }
   color: #ffffff !important;
 }
 .uhub-root .uhub-gardenbux-button:hover { filter: brightness(1.1); }
+/* 22.042 (Salem): the palm tree (button 4, Million-Pixel#23) on a bright yellow gradient, like the bee's green one. Shown while the
+   board can be opened (user id 1 always, everyone once the switch is on); the open board keeps the plain yellow skull. */
+.uhub-root .uhub-millionpixel-button {
+  background-image: linear-gradient(45deg, #a16207 0%, #eab308 25%, #fde047 50%, #fef9c3 60%, #facc15 80%, #ca8a04 100%) !important;
+  border-color: #fde68a !important;
+  color: #14532d !important; /* dark green palm */
+}
+.uhub-root .uhub-millionpixel-button:hover { filter: brightness(1.08); }
 
 /* 13.059 (Quest 120, accessibility): when the visitor's system asks for less motion, the ticker, U pulse, shimmer, skeletons and
    sliding stop (one quick change instead). Keyboard users always see where they are (orange ring); mouse clicks show no ring. */
@@ -1801,6 +1809,10 @@ img.uhub-skeleton { font-size: 0; }
 }
 /* The rest are low-weight (one class), so a colour or size written on the element itself still wins. */
 .uhub-root :where(.uhub-admin-text14 :is(input, select, textarea, option, td, th, label, summary, pre, code)) { font-size: 14px; }
+/* 22.042 (Salem: "upgrade the font to 14 font or something the font is too small"): TheGardenBux window, the same 14px rules. */
+.uhub-root .uhub-gardenbux-text14 { font-size: 14px; }
+.uhub-root .uhub-gardenbux-text14 :is(.text-xs, .text-sm, .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[13px\]) { font-size: 14px; line-height: 1.4; }
+.uhub-root :where(.uhub-gardenbux-text14 :is(input, select, textarea, option, label, summary)) { font-size: 14px; }
 /* 22.036 (Salem B): typing boxes and pickers there read white on dark (the Chatroom 3 room picker was dark on dark) */
 .uhub-root :where(.uhub-admin-text14 :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]), select, textarea)) {
   color: #fff;

@@ -12,6 +12,7 @@ import { X, RefreshCw } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { useAuth } from '../../hooks/useAuth';
 import { ALL_STORES } from '../profile/stores-data'; // 22.015: room names for the Chatroom 3 passwords
+import { setFeaturesOpen, refreshFeaturesOpen } from '../../lib/features-open'; // 22.042: the switch lights the palm tree + bee at once
 import WooItemsEditor, { SendRestBox } from './WooItemsEditor'; // 22.021–22.023 (v3.6.01): user id 1 only
 
 const api = async (path: string, init: RequestInit = {}) => {
@@ -242,10 +243,16 @@ function Switches({ isOne, pixel, act }: { isOne: boolean; pixel: any; act: (lab
   return (
     <div className="space-y-4">
       <div>
-        <h4 className="font-semibold">Million-Pixel board</h4>
-        <p className="mb-1 text-gray-400">Closed: only you can change pixels. Open it once PixelTickets are on sale in the store.</p>
-        <Button size="sm" onClick={() => act('Million-Pixel', () => api('/api/million-pixel/admin/open', { method: 'PUT', body: JSON.stringify({ open: !pixel?.open }) }))}>
-          {pixel?.open ? 'Close the board' : 'Open the board to everyone'}
+        <h4 className="font-semibold">Million-Pixel board + TheGardenBux</h4>
+        {/* 22.042 (Salem): one switch opens both: the palm tree (button 4, Million-Pixel#23) and the bee (button 14, TheGardenBux). */}
+        <p className="mb-1 text-gray-400">Closed: only you see the palm tree (Million-Pixel#23) and the bee (TheGardenBux). Open: every member gets both buttons at once.</p>
+        <Button size="sm" onClick={() => act('Million-Pixel + TheGardenBux', async () => {
+          const answer = await api('/api/million-pixel/admin/open', { method: 'PUT', body: JSON.stringify({ open: !pixel?.open }) });
+          setFeaturesOpen(answer?.open === true);
+          void refreshFeaturesOpen();
+          return answer;
+        })}>
+          {pixel?.open ? 'Close both' : 'Open both to everyone'}
         </Button> <span className="ml-2">Now: {pixel?.open ? 'open' : 'closed'}</span>
       </div>
       <div data-chatroom3-passwords>

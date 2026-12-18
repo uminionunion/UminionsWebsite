@@ -80,12 +80,15 @@ test('circled custom buttons use shared SVG icons rather than platform emoji', (
   for (const [number, inactive, active] of [
     [3, 'Heart', 'Heart'], [4, 'TreePalm', 'Skull'], [6, 'ShipWheel', 'ShipWheel'],
     [7, 'ShipWheel', 'Ship'], [8, 'Star', 'Star'], [9, 'BookOpen', 'BookOpen'],
-    [13, 'KeyRound', 'KeyRound'], [14, 'Wrench', 'Wrench'], [15, 'Projector', 'Projector'], // 13.059 (Salem B.2.6): always the white projector on copper (~~'ImageIcon' when active~~)
+    [13, 'KeyRound', 'KeyRound'], [14, 'span', 'span'], // 22.042: 14 is the 🐝 (~~'Wrench'~~ moved to button 24, page 2) [15, 'Projector', 'Projector'], // 13.059 (Salem B.2.6): always the white projector on copper (~~'ImageIcon' when active~~)
     ['CustomButtonsFirstPagesNextPageButton', 'SkipForward', 'SkipForward'],
   ]) {
     assert.equal(render(number, false).type, inactive);
     assert.equal(render(number, true).type, active);
   }
+  const page2 = compile(`const ${helper('isPreviousPageButton')}; const ${helper('isNextPageButton')}; ${face.getText(tree)};
+    slot => buttonFace(2, slot, { isButton18Active: false, areProfileSurfacesOpaque: true, areFeatureIconsActive: {} })`, { ...globals });
+  assert.equal(page2(24).type, 'Wrench', '22.042: the wrench is button 24');
 });
 
 test('mobile account rows keep status beneath mute and editing outside the identity grid', async () => {

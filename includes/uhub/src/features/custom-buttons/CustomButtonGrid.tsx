@@ -9,6 +9,7 @@ import React, { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Mail } from 'lucide-react'; // 13.058 (Salem N): the gear turns into a mail icon while there is unread umiMail
 import { useUmiMailUnread } from '../../lib/umimail';
 import { hasNoUmiMatch, UMIMATCH_BUTTON } from '@/lib/umimatch-access'; // 22.039
+import { useFeaturesOpen, mayUseMillionPixel, mayUseGardenBux, type FeaturesOpen } from '../../lib/features-open'; // 22.042
 import { Users, Code, Settings, Heart, TreePalm, Skull, ShipWheel, Ship, Star, BookOpen, KeyRound, Wrench, Projector, Image as ImageIcon, SkipForward, SkipBack } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { CUSTOM_BUTTON_PAGE_COUNT, customButtonSlots, isNextPageButton, isPreviousPageButton, type CustomButtonSlot } from './custom-button-pages';
@@ -194,9 +195,10 @@ function buttonFace(page: number, slot: number | string, p: CustomButtonGridProp
       case 11: return '🦬';
       case 12: return '🦣';
       case 13: return <KeyRound />;
-      // 22.041 (Salem): user id 1 sees TheGardenBux's yellow bumblebee on green here; everyone else keeps the wrench (GitHub link).
-      // When Salem approves TheGardenBux for everyone (Quest 154) the bee shows for all and the wrench moves to button 24.
-      case 14: return p.user?.id === 1 ? <span aria-hidden className="text-base leading-none" data-gardenbux-bee>🐝</span> : <Wrench />;
+      // ~~case 14: return p.user?.id === 1 ? 🐝 : <Wrench />;~~ (out of date, 22.042: Salem moved the wrench to button 24 so the palm
+      // tree and the bee open together.) Button 14 is TheGardenBux's yellow bumblebee for everyone: lit on green once the
+      // Million-Pixel switch is on (user id 1 always), greyed out until then.
+      case 14: return <span aria-hidden className="text-base leading-none" data-gardenbux-bee>🐝</span>;
       // ~~case 15: return icons.movie ? <ImageIcon /> : <Projector />;~~ (out of date, 13.059: always the white projector on copper)
       case 15: return <Projector color="#ffffff" />;
     }
@@ -206,20 +208,25 @@ function buttonFace(page: number, slot: number | string, p: CustomButtonGridProp
   if (page === 715 && slot === 9998) return <GroupIcon />;
   if (page === 715 && slot === 9999) return <GroupIcon withChat />;
   if (page === 715 && slot === 10000) return '🐾';
+  if (page === 2 && slot === 24) return <Wrench />; // 22.042 (Salem): the wrench (GitHub link) moved here from button 14
   return slot;
 }
 
-function isSwitchedOff(page: number, slot: number | string, p: CustomButtonGridProps) {
+function isSwitchedOff(page: number, slot: number | string, p: CustomButtonGridProps, open: FeaturesOpen) {
   const { user } = p;
   return (page === 715 && ((slot === 9998 && !p.aboutEnabled) || (slot === 9999 && !p.termsEnabled)) && user?.is_high_high_high_admin !== 1)
     || (typeof slot === 'number' && slot >= 10001 && slot <= 10012 && !(page === 715 && slot === 10011 && (user?.id === 1 || user?.id === 2)))
-    || (page === 1 && ((slot === 4 && user?.id !== 1) || slot === 6))
+    // ~~|| (page === 1 && ((slot === 4 && user?.id !== 1) || slot === 6))~~ (out of date, 22.042: 4 and 14 follow the Million-Pixel switch)
+    || (page === 1 && ((slot === 4 && !mayUseMillionPixel(user?.id, open)) || (slot === 14 && !mayUseGardenBux(user?.id, open)) || slot === 6))
     || (page === 1 && slot === UMIMATCH_BUTTON && hasNoUmiMatch(user)); // 22.039 (Salem): no UmiMatch for uA (user id 10)
 }
 
 export const CustomButtonGrid = (p: CustomButtonGridProps) => {
   const { page, user, areFeatureIconsActive: icons } = p;
   const unreadMail = useUmiMailUnread(user?.id); // 13.058 (Salem N)
+  const open = useFeaturesOpen(); // 22.042: the Million-Pixel switch lights the palm tree (4) and the bee (14) for everyone
+  const palmOn = mayUseMillionPixel(user?.id, open);
+  const beeOn = mayUseGardenBux(user?.id, open);
   const slots: CustomButtonSlot[] = customButtonSlots(page);
   return (
     <div className="uhub-custom-button-grid grid grid-cols-4 gap-1 w-fit" style={{ position: 'sticky', top: 0, scrollSnapAlign: 'start' }}>
@@ -248,21 +255,22 @@ export const CustomButtonGrid = (p: CustomButtonGridProps) => {
             key={slot}
             variant="outline"
             size="sm"
-            className={`flex flex-col items-center justify-center h-8 w-12 gap-0 text-xs text-white border-gray-700 hover:bg-gray-700 hover:text-white ${page === 1 && slot === 6 ? 'opacity-50 cursor-not-allowed' : ''} ${page === 1 && slot === 15 ? 'uhub-projector-button' : ''} ${page === 1 && slot === 14 && user?.id === 1 ? 'uhub-gardenbux-button' : ''} ${page === 1 && slot === 4 && user?.id !== 1 ? 'opacity-50 cursor-not-allowed' : ''} ${page === 1 && slot === UMIMATCH_BUTTON && hasNoUmiMatch(user) ? 'opacity-50 cursor-not-allowed' : ''} ${typeof slot === 'number' && slot >= 10001 && slot <= 10012 ? 'text-[0.65rem] text-gray-500 opacity-50 cursor-not-allowed hover:bg-transparent' : ''}`}
+            className={`flex flex-col items-center justify-center h-8 w-12 gap-0 text-xs text-white border-gray-700 hover:bg-gray-700 hover:text-white ${page === 1 && slot === 6 ? 'opacity-50 cursor-not-allowed' : ''} ${page === 1 && slot === 15 ? 'uhub-projector-button' : ''} ${page === 1 && slot === 14 ? (beeOn ? 'uhub-gardenbux-button' : 'opacity-50 cursor-not-allowed') : ''} ${page === 1 && slot === 4 ? (palmOn ? (icons.palm ? '' : 'uhub-millionpixel-button') : 'opacity-50 cursor-not-allowed') : ''} ${page === 1 && slot === UMIMATCH_BUTTON && hasNoUmiMatch(user) ? 'opacity-50 cursor-not-allowed' : ''} ${typeof slot === 'number' && slot >= 10001 && slot <= 10012 ? 'text-[0.65rem] text-gray-500 opacity-50 cursor-not-allowed hover:bg-transparent' : ''}`}
             style={{
               color: '#ffffff',
               backgroundColor: slot === 18 && p.isButton18Active ? '#22c55e'
                 : page === 1 && slot === 3 ? '#dc2626' /* 13.058 (Salem L): ~~&& icons.heart~~ red when not clicked too */
                 : page === 1 && slot === 4 && icons.palm ? '#facc15'
                 : page === 1 && slot === 5 ? '#2563eb'
-                : page === 1 && slot === 14 && user?.id === 1 ? '#15803d' /* 22.041: green; the gradient is .uhub-gardenbux-button in index.css */
+                : page === 1 && slot === 4 && palmOn ? '#facc15' /* 22.042 (Salem): bright yellow; the gradient is .uhub-millionpixel-button in index.css */
+                : page === 1 && slot === 14 && beeOn ? '#15803d' /* 22.041: green; the gradient is .uhub-gardenbux-button in index.css */
                 : page === 1 && slot === 15 ? '#b87333' /* 13.059 (Salem B.2.6): copper; the gradient is .uhub-projector-button in index.css */
                 : 'transparent',
               borderColor: slot === 18 ? (p.isButton18Active ? '#22c55e' : '#374151') : undefined,
               boxShadow: slot === 18 && p.isButton18Active ? '0 0 0 2px rgba(34, 197, 94, 0.45)' : 'none',
             }}
             onClick={() => p.onActivate(slot)}
-            disabled={isSwitchedOff(page, slot, p)}
+            disabled={isSwitchedOff(page, slot, p, open)}
             title={buttonTitle(page, slot)}
           >
             <span className={page === 1 && [3, 4, 5, 6, 7, 8, 15, 16].includes(slot as number) ? 'text-[1.5625rem] leading-none' : 'text-xl leading-none'}>

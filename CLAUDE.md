@@ -29,8 +29,8 @@ we make, update the "Change log" and any section below that the change affects.*
 - Inventory (22.038): `uhub-api/server/inventory.ts` `addInventoryItem()` is the ONE way to add anything a member owns (server-side, after a
   confirmed purchase/reward, once per `ref`); PixelTickets are its first kind. Browser `lib/inventory.ts`; Home → My Inventory; README 22.038. 22.040: tickets
   shown as colours; `creditPixelTickets` adds only for a PAID order line (exact amount, its buyer); ledger `source` + `balance_after`.
-- TheGardenBux (22.041): `uhub-api/server/gardenbux.ts` + `gardenbux-stats.ts`, browser `features/gardenbux/`; button 14 for user id 1 only until Quest 154
-  (then the wrench moves to button 24). Its Black tickets enter the ledger as `source = 'gardenbux'`, never as bought.
+- TheGardenBux (22.041): `uhub-api/server/gardenbux.ts` + `gardenbux-stats.ts`, browser `features/gardenbux/`; button 14 = the bee (22.042: lit for everyone by the
+  Million-Pixel switch, which opens both; wrench/GitHub = button 24; open state = `lib/features-open.ts` + `GET /api/features-open`). Its Black tickets enter the ledger as `source = 'gardenbux'`, never as bought.
 - Bans (13.047): `server/site-bans.ts` (`users.is_permabanned` / `is_banned_from_umimatch` 0/1, 30 s cache, `/api/ban-status`, refuses
   PermaBanned requests + sockets); browser `lib/ban-status.ts` + `components/BanNotice.tsx` (black/orange notice). User 1 is never banned.
 - Friends/DMs/blocks/community reports (13.044): `server/friends.ts` + `community.ts` (talking ban), `features/friends/` (`PersonActions.tsx` =
@@ -158,6 +158,13 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 22.042 2026-12-18 — **v3.6.9 soooooTINYYYYYYPatch** (Salem's marked-up picture): palm tree didn't light for everyone after "Open" → public
+  `GET /api/features-open` + `lib/features-open.ts`; the Million-Pixel switch writes `million_pixel_open` + `gardenbux_open` (`gardenBuxOpen()`
+  reads either) so one press gives everyone the palm tree (4) and the bee (14); wrench/GitHub → button 24 (page 2); palm tree yellow gradient
+  `.uhub-millionpixel-button`; MillionPixelView: layers column left, pixel box right with Find a pixel (x, y) + `PixelColourPicker.tsx`, packs as
+  coloured cash stacks below (`MillionPixelCashStack.tsx`); GardenBuxModal centred title/caption, green X, 14px (`.uhub-gardenbux-text14`).
+  Quest 154 done. Test `million-pixel-22042.test.mjs`.
 
 - 22.041 2026-12-17 — **TheGardenBux** (Salem): button 14 = yellow 🐝 on green for user id 1 only (`.uhub-gardenbux-button`; others keep the
   wrench) → `features/gardenbux/GardenBuxModal.tsx`; server `server/gardenbux.ts` (posts of 1–30 pictures/videos, start at +1, own votes ok;

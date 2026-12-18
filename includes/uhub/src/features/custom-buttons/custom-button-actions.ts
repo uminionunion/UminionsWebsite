@@ -8,6 +8,7 @@ import { getBanState, showBanNotice, UMIMATCH_BAN_TEXT } from '@/lib/ban-status'
 // look in ./CustomButtonGrid.tsx. Page/slot positions are in ./custom-button-pages.ts.
 import { CUSTOM_BUTTON_PAGE_COUNT, isNextPageButton, isPreviousPageButton } from './custom-button-pages';
 import { nextProjectorKind, requestUploadKind } from '../unionradio/radio-upload-pick';
+import { featuresOpenNow, mayUseMillionPixel, mayUseGardenBux } from '@/lib/features-open'; // 22.042
 
 type Setter<T> = (value: T | ((current: T) => T)) => void;
 export type FeatureIcons = { heart: boolean; palm: boolean; lion: boolean; microphone: boolean; steeringWheel?: boolean; movie?: boolean; [key: string]: boolean | undefined };
@@ -40,8 +41,10 @@ export const runCustomButton = (buttonNumber: number | string, page: number, ctx
     else if (isNextPageButton(buttonNumber)) ctx.setCustomizableButtonPage(Math.min(CUSTOM_BUTTON_PAGE_COUNT, page + 1));
     return;
   }
-  // Switched-off buttons: 6 (always), 4 (except user 1), About/Terms while their page is off (except top admins).
-  if ((page === 1 && (buttonNumber === 6 || (buttonNumber === 4 && user?.id !== 1))) ||
+  // Switched-off buttons: 6 (always), 4 and 14 (except user 1, until the Million-Pixel switch is on; 22.042), About/Terms while
+  // their page is off (except top admins). ~~(buttonNumber === 4 && user?.id !== 1)~~ (out of date, 22.042)
+  const open = featuresOpenNow();
+  if ((page === 1 && (buttonNumber === 6 || (buttonNumber === 4 && !mayUseMillionPixel(user?.id, open)) || (buttonNumber === 14 && !mayUseGardenBux(user?.id, open)))) ||
     (page === 715 && ((buttonNumber === 9998 && !ctx.aboutEnabled) || (buttonNumber === 9999 && !ctx.termsEnabled)) && user?.is_high_high_high_admin !== 1)) return;
   // 1 Friends, 7 Settings (members only)
   if (page === 1 && (buttonNumber === 1 || buttonNumber === 7)) {
@@ -56,8 +59,9 @@ export const runCustomButton = (buttonNumber: number | string, page: number, ctx
     });
     return;
   }
-  // 22.041 (Salem): button 14 opens TheGardenBux for user id 1 only (for now); everyone else still gets the GitHub link below.
-  if (page === 1 && buttonNumber === 14 && user?.id === 1 && ctx.openGardenBux) {
+  // 22.041 (Salem): button 14 opens TheGardenBux. ~~for user id 1 only (for now); everyone else still gets the GitHub link below.~~
+  // (out of date, 22.042: everyone once the Million-Pixel switch is on; the GitHub link moved to button 24.)
+  if (page === 1 && buttonNumber === 14 && mayUseGardenBux(user?.id, open) && ctx.openGardenBux) {
     ctx.openGardenBux();
     return;
   }
@@ -69,8 +73,13 @@ export const runCustomButton = (buttonNumber: number | string, page: number, ctx
     11: 'https://www.facebook.com/share/g/1EfPw4uW8k/',
     12: 'https://www.facebook.com/share/g/1PD9kge6ZL/',
     13: 'https://github.com/uminionunion/UminionsWebsite/discussions/13',
-    14: 'https://github.com/uminionunion/UminionsWebsite',
+    // ~~14: 'https://github.com/uminionunion/UminionsWebsite',~~ (out of date, 22.042: moved to button 24, page 2)
   };
+  // 22.042 (Salem): the wrench (GitHub link) is button 24 now, on button page 2, so 14 can be the bee for everyone.
+  if (page === 2 && buttonNumber === 24) {
+    window.open('https://github.com/uminionunion/UminionsWebsite', '_blank', 'noopener,noreferrer');
+    return;
+  }
   if (page === 1 && externalLinks[buttonNumber]) {
     window.open(externalLinks[buttonNumber], '_blank', 'noopener,noreferrer');
     return;

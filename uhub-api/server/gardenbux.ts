@@ -66,9 +66,11 @@ export const levelOf = (post: { upvotes: unknown; downvotes: unknown; admin_bonu
 /** The marks a score has reached: 30 → [10, 20, 30]; anything under 10 → []. */
 export const marksReached = (score: number) => Array.from({ length: Math.max(0, Math.min(1000, Math.floor(score / MARK_EVERY))) }, (_, i) => (i + 1) * MARK_EVERY);
 
+// 22.042 (Salem): Admin Hub → Store → Switches → Million-Pixel "Open" opens TheGardenBux too, so either key = open.
+const MILLION_PIXEL_OPEN_KEY = 'million_pixel_open';
 export async function gardenBuxOpen() {
-  const row = await db.selectFrom('SecretSettings').select('value').where('key', '=', OPEN_KEY).executeTakeFirst().catch(() => undefined);
-  return row?.value === 'yes';
+  const rows = await db.selectFrom('SecretSettings').select(['key', 'value']).where('key', 'in', [OPEN_KEY, MILLION_PIXEL_OPEN_KEY]).execute().catch(() => []);
+  return rows.some(row => row.value === 'yes');
 }
 export async function mayUseGardenBux(userId: number | null | undefined) {
   if (!userId) return false;

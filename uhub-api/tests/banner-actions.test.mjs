@@ -68,6 +68,7 @@ function hooks() {
 
 test('ads invoke the actual shared button dispatcher independently of the visible button page', () => {
   const events = [], errors = [], flags = { heart: false, palm: false, lion: false, microphone: false };
+  const open = { millionPixel: false, gardenBux: false }; // 22.042: lib/features-open.ts stand-in (the Million-Pixel switch)
   const globals = {
     customizableButtonPage: 715, user: { id: 3, is_high_high_high_admin: 0 }, isMobile: false,
     areFeatureIconsActive: flags,
@@ -87,6 +88,8 @@ test('ads invoke the actual shared button dispatcher independently of the visibl
     // 13.047: lib/ban-status.ts stand-ins (not banned unless a check below says so).
     getBanState: () => banState, showBanNotice: text => events.push(['notice', text]), UMIMATCH_BAN_TEXT: 'banned from UmiMatch',
     hasNoUmiMatch: user => Number(user?.is_limited_admin) === 1, // 22.039: lib/umimatch-access.ts stand-in
+    featuresOpenNow: () => open, mayUseMillionPixel: (id, o) => id === 1 || o.millionPixel, mayUseGardenBux: (id, o) => id === 1 || (Boolean(id) && o.gardenBux),
+    refreshFeaturesOpen: async () => open, setIsGardenBuxOpen: value => events.push(['gardenbux', value]),
   };
   const banState = { umimatchBanned: false };
   // 13.041: the button actions live in custom-buttons/custom-button-actions.ts (runCustomButton) and custom-button-pages.ts.
@@ -113,6 +116,20 @@ test('ads invoke the actual shared button dispatcher independently of the visibl
   events.length = 0;
   for (const disabled of [4, 6, 9998, 9999]) actions.banner(disabled);
   assert.deepEqual(events, [], 'Ads cannot bypass disabled features or page visibility');
+  actions.banner(14);
+  assert.deepEqual(events, [], 'the bee stays shut while the switch is off');
+  // 22.042 (Salem): the Million-Pixel switch opens the palm tree (4) and the bee (14) for everyone, banners too; the wrench is button 24.
+  open.millionPixel = true; open.gardenBux = true;
+  actions.banner(4);
+  assert.equal(events.at(-1)[1], 'Million-Pixel#23');
+  actions.banner(4);
+  assert.equal(events.at(-1)[1], 'UnionNews#14');
+  actions.banner(14);
+  assert.deepEqual(events.at(-1), ['gardenbux', true]);
+  actions.banner(24);
+  assert.deepEqual(events.at(-1), ['external', 'https://github.com/uminionunion/UminionsWebsite', '_blank', 'noopener,noreferrer']);
+  open.millionPixel = false; open.gardenBux = false;
+  events.length = 0;
   globals.user = null;
   actions.banner(1);
   actions.banner(7);

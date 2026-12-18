@@ -177,7 +177,7 @@ let lastCpu = process.cpuUsage();
 let lastCpuAt = Date.now();
 let lastCgroupCpu = null;
 let ioRef = null;
-const QUIET_ROUTES = new Set(['/api/unionradio/presence', '/api/monitor/beacon', '/api/umimail/unread']); // 13.058: + umiMail's unread check // 13.056: totals only, no raw rows
+const QUIET_ROUTES = new Set(['/api/unionradio/presence', '/api/monitor/beacon', '/api/umimail/unread', '/api/features-open']); // 22.042: + the palm tree / bee open check (every 2 min) // 13.058: + umiMail's unread check // 13.056: totals only, no raw rows
 let presence = () => ({});
 let uploadsBytes = null;
 let uploadsCountedAt = null;

@@ -124,7 +124,8 @@ import { showUmiMatchNotification } from '../umimatch/umimatch-notify'; // 13.04
 import { hasNoUmiMatch } from '@/lib/umimatch-access'; // 22.039
 
 const SnakeGame = React.lazy(() => import('./SnakeGame'));
-const GardenBuxModal = React.lazy(() => import('../gardenbux/GardenBuxModal')); // 22.041 (button 14, user id 1 for now)
+const GardenBuxModal = React.lazy(() => import('../gardenbux/GardenBuxModal')); // 22.041 (button 14; 22.042: everyone once the Million-Pixel switch is on)
+import { featuresOpenNow, refreshFeaturesOpen } from '../../lib/features-open'; // 22.042
 // Quest 25 (README 13.038): the Admin Hub and its carousel editor load only when a high-high-high admin opens them.
 const AdminHubModal = React.lazy(() => import('./AdminHub'));
 const TrafficModal = React.lazy(() => import('../hub/TrafficModal')); // 13.042 round 2: TrafficButton's window
@@ -1705,8 +1706,10 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
     setCustomizableButtonPage, handleTopLeftButtonClick, setIsButton18Active, setIsSnakeModalOpen, setOpenSitePage,
     setAreProfileSurfacesOpaque, setAreFeatureIconsActive, setMobileSection, setCenterView, setBroadcastView, setIsQuadrantsModalOpen,
     openRadio, // 13.059 (Salem B.2.6): button 15
-    openGardenBux: () => setIsGardenBuxOpen(true), // 22.041 (button 14, user id 1)
+    openGardenBux: () => setIsGardenBuxOpen(true), // 22.041 (button 14; 22.042: everyone once open)
   });
+  // 22.042: ask whether the Million-Pixel switch is on as the hub opens, so the palm tree / bee (and banners to them) work on the first tap.
+  useEffect(() => { if (isOpen) { featuresOpenNow(); void refreshFeaturesOpen(); } }, [isOpen]);
   const activateBannerButtonRef = useRef<(number: number) => void>(() => undefined);
   const activateBannerButton = (number: number) => {
     if (!Number.isInteger(number) || number < 1 || number > 10000) {

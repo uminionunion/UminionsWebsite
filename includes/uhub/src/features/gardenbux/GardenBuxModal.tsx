@@ -169,14 +169,15 @@ export default function GardenBuxModal({ userId, onClose }: { userId: number; on
   const me = feed?.me;
   return (
     <div className="fixed inset-0 z-[2147483647] flex items-center justify-center bg-black/75 p-3" role="dialog" aria-modal="true" aria-label="TheGardenBux" data-gardenbux>
-      <div className="flex max-h-[92vh] w-full max-w-[640px] flex-col overflow-hidden rounded-2xl border border-green-700/60 bg-[#06120a] text-white shadow-2xl">
-        <header className="flex items-start gap-2 border-b border-green-900 p-3">
-          <span aria-hidden className="text-3xl leading-none">🐝</span>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-bold text-green-300">{feed?.title || 'TheGardenBux'}</h2>
-            <p className="text-sm text-yellow-200">{feed?.caption || 'Share your Garden & Self: Gardening for upvotes! For every 10 upvotes? Win a BlackTicket for the MillionPixelBoard!'}</p>
-          </div>
-          <button type="button" onClick={close} aria-label="Close TheGardenBux" className="rounded p-1 text-gray-300 hover:bg-gray-800"><X className="h-5 w-5" /></button>
+      {/* 22.042 (Salem): text at 14px (uhub-gardenbux-text14 in index.css), the title + caption centred, the bee stays top-left and the
+          close X uses the green colours of the window (it was grey). */}
+      <div className="uhub-gardenbux-text14 flex max-h-[92vh] w-full max-w-[640px] flex-col overflow-hidden rounded-2xl border border-green-700/60 bg-[#06120a] text-white shadow-2xl">
+        <header className="relative border-b border-green-900 px-14 py-3 text-center" data-gardenbux-header>
+          <span aria-hidden className="absolute left-3 top-3 text-3xl leading-none" data-gardenbux-header-bee>🐝</span>
+          <h2 className="text-2xl font-bold text-green-300">{feed?.title || 'TheGardenBux'}</h2>
+          <p className="mx-auto mt-1 max-w-[30rem] text-base text-yellow-200">{feed?.caption || 'Share your Garden & Self: Gardening for upvotes! For every 10 upvotes? Win a BlackTicket for the MillionPixelBoard!'}</p>
+          <button type="button" onClick={close} aria-label="Close TheGardenBux" data-gardenbux-close
+            className="absolute right-3 top-3 rounded-full border border-green-500 bg-green-900/70 p-1 text-green-100 shadow hover:bg-green-600 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow-300"><X className="h-5 w-5" /></button>
         </header>
 
         <div className="flex-1 overflow-y-auto p-3">

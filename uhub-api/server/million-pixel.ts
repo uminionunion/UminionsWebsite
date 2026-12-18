@@ -15,6 +15,9 @@ async function boardOpen() {
   const row = await db.selectFrom('SecretSettings').select('value').where('key', '=', OPEN_KEY).executeTakeFirst();
   return row?.value === 'yes';
 }
+// 22.042 (Salem): the same switch opens TheGardenBux too (both buttons for everyone at once); gardenbux.ts reads either key.
+const GARDENBUX_OPEN_KEY = 'gardenbux_open';
+const openAnswerLimit = makeRateLimiter(120, 60_000);
 const changeBurst = makeRateLimiter(10, 10_000);   // 10 changes in 10 seconds
 const changePerHour = makeRateLimiter(600, 3600_000);
 
@@ -137,10 +140,31 @@ router.put('/api/million-pixel/admin/open', requireAuth, async (req: Request, re
   if (req.user!.userId !== 1) return res.status(403).json({ error: 'Only user id 1' });
   const value = req.body?.open === true ? 'yes' : 'no';
   const now = new Date().toISOString();
-  await db.insertInto('SecretSettings').values({ key: OPEN_KEY, value, updated_at: now })
-    .onConflict(oc => oc.column('key').doUpdateSet({ value, updated_at: now })).execute();
-  console.log(`[MILLION_PIXEL] board ${value === 'yes' ? 'opened' : 'closed'} by user 1`);
-  res.json({ open: value === 'yes' });
+  // 22.042: one switch, both keys (Million-Pixel#23 = button 4 palm tree, TheGardenBux = button 14 bee), in one transaction.
+  await db.transaction().execute(async trx => {
+    for (const key of [OPEN_KEY, GARDENBUX_OPEN_KEY]) {
+      await trx.insertInto('SecretSettings').values({ key, value, updated_at: now })
+        .onConflict(oc => oc.column('key').doUpdateSet({ value, updated_at: now })).execute();
+    }
+  });
+  console.log(`[MILLION_PIXEL] board + TheGardenBux ${value === 'yes' ? 'opened' : 'closed'} by user 1`);
+  res.json({ open: value === 'yes', gardenBux: value === 'yes' });
+});
+
+// 22.042 (Salem: "I noticed the palm tree did not turn on for everyone"): the buttons asked nobody whether the switch was on, so
+// they stayed greyed for everyone but user id 1. This answer is public (logged out too; it holds only two yes/no values) and the
+// uHub reads it to light the palm tree (button 4) and the bee (button 14). The routes themselves still check on every call.
+router.get('/api/features-open', async (req: Request, res: Response) => {
+  if (!openAnswerLimit(`open:${req.ip}`)) return res.status(429).json({ error: 'Too many requests' });
+  try {
+    const rows = await db.selectFrom('SecretSettings').select(['key', 'value']).where('key', 'in', [OPEN_KEY, GARDENBUX_OPEN_KEY]).execute();
+    const yes = (key: string) => rows.some(row => row.key === key && row.value === 'yes');
+    const millionPixel = yes(OPEN_KEY);
+    res.set('Cache-Control', 'no-store').json({ millionPixel, gardenBux: millionPixel || yes(GARDENBUX_OPEN_KEY) });
+  } catch (error) {
+    console.error('[MILLION_PIXEL] open answer failed:', error);
+    res.json({ millionPixel: false, gardenBux: false });
+  }
 });
 
 export default router;
