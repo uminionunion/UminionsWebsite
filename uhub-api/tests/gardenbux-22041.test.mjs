@@ -318,12 +318,14 @@ test('TheGardenBux: the sign-up cap, ledger guard and source wiring', async () =
     // Source checks: the button, the window, the switch, the Traffic page, the help pages and the README notes.
     const src = file => readFile(path.join(repo, 'includes', 'uhub', 'src', file), 'utf8');
     const grid = await src('features/custom-buttons/CustomButtonGrid.tsx');
-    assert.match(grid, /case 14: return p\.user\?\.id === 1 \? .*🐝.* : <Wrench \/>/);
+    // ~~case 14: user id 1 bee, everyone else the wrench~~ (out of date, 22.042: the bee is button 14 for everyone, lit by the switch;
+    // the wrench moved to button 24; million-pixel-22042.test.mjs checks the rest)
+    assert.match(grid, /case 14: return <span[^>]*data-gardenbux-bee>🐝<\/span>;/);
     assert.match(grid, /uhub-gardenbux-button/);
     assert.match(await src('index.css'), /\.uhub-gardenbux-button \{[^}]*linear-gradient/);
     const actions = await src('features/custom-buttons/custom-button-actions.ts');
-    assert.match(actions, /buttonNumber === 14 && user\?\.id === 1 && ctx\.openGardenBux/);
-    assert.match(actions, /14: 'https:\/\/github\.com\/uminionunion\/UminionsWebsite'/, 'everyone else keeps the wrench');
+    assert.match(actions, /buttonNumber === 14 && mayUseGardenBux\(user\?\.id, open\) && ctx\.openGardenBux/);
+    assert.match(actions, /page === 2 && buttonNumber === 24\) \{\s*window\.open\('https:\/\/github\.com\/uminionunion\/UminionsWebsite'/, 'the wrench is button 24 now');
     const modal = await src('features/gardenbux/GardenBuxModal.tsx');
     for (const piece of ['/api/gardenbux/posts', '/boost', '/remove', '/ban', '/permaban', '/admin-log/', 'HiddenByVotes']) assert.ok(modal.includes(piece), piece);
     // Salem 2026-12-18: one post at a time; a hidden post is tapped to show it, or Next post, or it moves on by itself like MemeBox posts.

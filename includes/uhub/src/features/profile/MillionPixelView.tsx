@@ -7,7 +7,9 @@ import { isNativeApp } from '../../lib/native-app'; // 21.010 (V3.06)
 import { refreshInventory, quantityOf, useInventory } from '../../lib/inventory'; // 22.038: the same inventory as Home → My Inventory
 import { trackMillionPixel } from '../../lib/site-monitor'; // 22.038: Traffic page 20 (counts only)
 import TicketColourChips from '../inventory/TicketColourChips'; // 22.040: tickets shown as colours
-import { ticketColoursText } from '../../lib/pixel-ticket-colours';
+import { ticketColoursText, TICKET_COLOURS } from '../../lib/pixel-ticket-colours';
+import CashStack from './MillionPixelCashStack'; // 22.042: coloured cash stacks for the packs
+import PixelColourPicker from './PixelColourPicker'; // 22.042: the nicer colour picker
 
 // README 22.038 (Salem 2026-12-17): clicking a pixel opens a popup that says whether it is EMPTY or TAKEN (and by you), what painting it
 // costs (1, 2, 4 … 512 PixelTickets for coats 1 to 10), which layer the new coat would be, the colours already under it, and how many
@@ -31,6 +33,10 @@ const MillionPixelView = () => {
   const myTickets = user && inventoryState.status === 'ready' ? quantityOf(inventoryState, 'pixeltickets') : null;
   const [selectedColor, setSelectedColor] = useState('#ff0000');
   const [historyPage, setHistoryPage] = useState<number | null>(null);
+  // 22.042 (Salem): "the ability to also choose which pixel you want by typing in the coordinates you want and seeing if that pixel is available"
+  const [findX, setFindX] = useState('');
+  const [findY, setFindY] = useState('');
+  const [findNote, setFindNote] = useState('');
 
   const loadPixels = useCallback(() => {
     fetch(`/api/million-pixel/pixels${historyPage ? `?historyPage=${historyPage}` : ''}`, { credentials: 'include' })
@@ -62,16 +68,41 @@ const MillionPixelView = () => {
     });
   }, [pixels]);
 
+  /** Opens the pixel's popup (from a click on the board or the coordinates box). */
+  const openPixel = async (x: number, y: number) => {
+    setMessage('');
+    const response = await fetch(`/api/million-pixel/pixels/${x}/${y}`, { credentials: 'include' }).catch(() => null);
+    const data = response?.ok ? await response.json() : null;
+    const found: PixelInfo = data?.pixel ? data as PixelInfo
+      : { pixel: { x, y, color: '#ffffff', change_count: 0 }, nextCost: 1, empty: true, locked: false, nextLayer: 1, maxLayers: 10, layers: [], mine: false };
+    setSelectedPixel(found);
+    setFindX(String(x)); setFindY(String(y));
+    return found;
+  };
+
   const handleCanvasClick = async (event: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     const x = Math.max(0, Math.min(999, Math.floor((event.clientX - rect.left) / rect.width * 1000)));
     const y = Math.max(0, Math.min(999, Math.floor((event.clientY - rect.top) / rect.height * 1000)));
-    setMessage('');
     trackMillionPixel('pick pixel');
-    const response = await fetch(`/api/million-pixel/pixels/${x}/${y}`, { credentials: 'include' }).catch(() => null);
-    const data = response?.ok ? await response.json() : null;
-    setSelectedPixel(data?.pixel ? data as PixelInfo
-      : { pixel: { x, y, color: '#ffffff', change_count: 0 }, nextCost: 1, empty: true, locked: false, nextLayer: 1, maxLayers: 10, layers: [], mine: false });
+    setFindNote('');
+    await openPixel(x, y);
+  };
+
+  /** 22.042: the coordinates box. Whole numbers 0–999 only; says at once whether the pixel is free, taken or full. */
+  const findPixel = async (event?: React.FormEvent) => {
+    event?.preventDefault();
+    const x = Number(findX.trim());
+    const y = Number(findY.trim());
+    if (!findX.trim() || !findY.trim() || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x > 999 || y < 0 || y > 999) {
+      setFindNote('Type two whole numbers from 0 to 999 (x across, y down).');
+      return;
+    }
+    trackMillionPixel('find pixel');
+    const found = await openPixel(x, y);
+    setFindNote(found.locked ? `Pixel (${x}, ${y}) is full (10 of 10 coats). Try another one.`
+      : found.empty ? `Pixel (${x}, ${y}) is available: nobody has painted it yet.`
+      : `Pixel (${x}, ${y}) is taken${found.mine ? ' by you' : ''} (${found.pixel.change_count} of 10 coats), but you can paint over it.`);
   };
 
   const changePixel = async () => {
@@ -99,42 +130,104 @@ const MillionPixelView = () => {
   const tickets = myTickets ?? inventory?.total_pixeltickets ?? null;
   const short = cost !== null && tickets !== null && tickets < cost;
   const closed = Boolean(user) && !boardOpen;
+  const showPacks = Boolean(user) && !isNativeApp() && packs.length > 0; // 21.010: buying happens on the website's store; never in the apps
+  const layerButton = (page: number | null) => {
+    const active = historyPage === page;
+    return <Button key={page ?? 'live'} size="sm" aria-label={page === null ? 'Live board' : `Layer ${page}`} aria-pressed={active} variant={active ? 'default' : 'outline'}
+      className={`h-8 w-full min-w-[3.25rem] justify-center px-2 ${page === null ? 'font-semibold' : 'tabular-nums'}`}
+      onClick={() => { trackMillionPixel(page === null ? 'live layer' : `layer ${page}`); setHistoryPage(page); }}>{page === null ? 'Live' : page}</Button>;
+  };
 
-  return <div className="h-full overflow-y-auto rounded-md border bg-black p-3 text-white">
+  // README 22.042 (Salem 2026-12-18, from the marked-up picture): layers as a COLUMN to the LEFT of the board, the pixel box to the RIGHT
+  // (with a coordinates box and a nicer colour picker), and the PixelTickets packs as coloured cash stacks BELOW the board (the blue
+  // "Buy PixelTickets" text links are gone). On a narrow screen the right box wraps under the board.
+  return <div className="h-full overflow-y-auto rounded-md border bg-black p-3 text-white" data-million-pixel-layout="layers-left board popup-right packs-below">
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold text-cyan-300">Million-Pixel#23</h3><span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground" data-pixel-tickets>Your PixelTickets: {tickets !== null ? Number(tickets).toLocaleString() : (user ? '...' : 'Log in')}{tickets !== null && <TicketColourChips total={Number(tickets)} size="sm" />}</span></div>
-    <div className="mb-3 flex flex-wrap items-center gap-1"><span className="text-xs text-muted-foreground">Layers:</span><Button size="sm" variant={historyPage === null ? 'default' : 'outline'} onClick={() => { trackMillionPixel('live layer'); setHistoryPage(null); }}>Live</Button>{Array.from({ length: 10 }, (_, index) => index + 1).map(page => <Button key={page} size="sm" aria-label={`Layer ${page}`} variant={historyPage === page ? 'default' : 'outline'} onClick={() => { trackMillionPixel(`layer ${page}`); setHistoryPage(page); }}>{page}</Button>)}</div>
-    {/* 21.010: buying PixelTickets happens on the website's store (WooCommerce + Stripe). App-store rules: not shown in the apps. */}
-    {user && !isNativeApp() && packs.length > 0 && <div className="mb-3 flex flex-wrap items-center gap-1 text-xs"><span className="text-muted-foreground">Buy PixelTickets:</span>{packs.map(pack => pack.permalink && <a key={pack.wc_id} href={pack.permalink} target="_blank" rel="noopener" onClick={() => trackMillionPixel('buy pack')} title={ticketColoursText(pack.pixeltickets)} className="rounded border border-cyan-700 px-2 py-1 text-cyan-300 hover:bg-cyan-950">{pack.pixeltickets} ({ticketColoursText(pack.pixeltickets)}) for ${pack.price}</a>)}</div>}
     {user && !boardOpen && <p className="mb-2 text-xs text-amber-400">The board opens to everyone soon. Your PixelTickets are kept until then.</p>}
-    <canvas ref={canvasRef} width={1000} height={1000} onClick={handleCanvasClick} className="mx-auto aspect-square max-h-[58vh] w-full max-w-[620px] cursor-crosshair rounded border bg-white" />
-    {message && <p role="status" className="mt-2 text-xs text-cyan-200" data-pixel-message>{message}</p>}
-    {info && <div className="mt-3 space-y-2 rounded border p-2 text-sm" data-pixel-popup role="dialog" aria-label={`Pixel ${info.pixel.x}, ${info.pixel.y}`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold">Pixel ({info.pixel.x}, {info.pixel.y})</span>
-        {info.empty ? <span className="rounded bg-green-900 px-2 py-0.5 text-xs text-green-200" data-pixel-state="empty">Empty</span>
-          : <span className="flex items-center gap-1 rounded bg-gray-800 px-2 py-0.5 text-xs" data-pixel-state={info.locked ? 'locked' : 'taken'}>
-            <span className="inline-block h-3 w-3 rounded-sm border" style={{ background: info.pixel.color }} aria-hidden="true" />
-            {info.locked ? 'Full: 10 of 10 coats' : `Taken${info.mine ? ' by you' : ''}: ${info.pixel.change_count} of 10 coats`}</span>}
+    <div className="flex flex-wrap items-start gap-3">
+      <div className="flex min-w-0 flex-1 items-start gap-2" style={{ flexBasis: '22rem' }}>
+        {/* Pink in Salem's picture: Live + layers 1–10, one under another, left of the board. */}
+        <nav className="flex shrink-0 flex-col gap-1" aria-label="Layers" data-pixel-layer-column>
+          <span className="text-center text-[11px] uppercase tracking-wide text-muted-foreground">Layer</span>
+          {layerButton(null)}
+          {Array.from({ length: 10 }, (_, index) => layerButton(index + 1))}
+        </nav>
+        <div className="min-w-0 flex-1">
+          <div className="relative mx-auto aspect-square w-full max-w-[620px]" data-pixel-board>
+            <canvas ref={canvasRef} width={1000} height={1000} onClick={handleCanvasClick} className="block h-full w-full cursor-crosshair rounded border bg-white" style={{ imageRendering: 'pixelated' }} aria-label="Million-Pixel board" />
+            {info && <span aria-hidden className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-fuchsia-500 shadow-[0_0_0_2px_#ffffff]"
+              style={{ left: `${(info.pixel.x + 0.5) / 10}%`, top: `${(info.pixel.y + 0.5) / 10}%` }} data-pixel-marker />}
+          </div>
+          {message && <p role="status" className="mt-2 text-xs text-cyan-200" data-pixel-message>{message}</p>}
+          {/* Blue in Salem's picture, replaced: each pack is a stack of cash in its ticket colour, below the board. */}
+          {showPacks && <div className="mt-3" data-pixel-packs>
+            <p className="mb-1 text-xs text-muted-foreground">Buy PixelTickets (opens the store):</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              {packs.map(pack => {
+                if (!pack.permalink) return null;
+                const colour = TICKET_COLOURS.find(c => c.value <= pack.pixeltickets) || TICKET_COLOURS[TICKET_COLOURS.length - 1];
+                const label = `${pack.pixeltickets.toLocaleString()} PixelTicket${pack.pixeltickets === 1 ? '' : 's'} (${ticketColoursText(pack.pixeltickets)}) for $${pack.price}`;
+                return <a key={pack.wc_id} href={pack.permalink} target="_blank" rel="noopener" onClick={() => trackMillionPixel('buy pack')} title={label} aria-label={`Buy ${label}`}
+                  className="flex w-[4.75rem] flex-col items-center rounded-lg border border-gray-700 px-1 py-1 text-center hover:border-cyan-400 hover:bg-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300"
+                  data-pixel-pack={colour.key}>
+                  <CashStack colour={colour} />
+                  <span className="text-[11px] font-semibold leading-tight">{colour.name}</span>
+                  <span className="text-[11px] leading-tight text-muted-foreground tabular-nums">{pack.pixeltickets.toLocaleString()} · ${pack.price}</span>
+                </a>;
+              })}
+            </div>
+          </div>}
+        </div>
       </div>
-      {info.layers.length > 0 && <div className="flex flex-wrap items-center gap-1 text-xs" data-pixel-layers><span className="text-muted-foreground">Layers under it:</span>
-        {info.layers.map(layer => <span key={layer.layer} title={`Layer ${layer.layer}: ${layer.color}`} className="flex items-center gap-0.5 rounded border border-gray-700 px-1">
-          {layer.layer}<span className="inline-block h-3 w-3 rounded-sm" style={{ background: layer.color }} aria-hidden="true" /></span>)}</div>}
-      {info.locked ? <p className="text-xs text-amber-300">This pixel can't be painted any more. Pick another one.</p>
-        : <><p className="text-xs" data-pixel-cost>Painting it costs <b>{cost} PixelTicket{cost === 1 ? '' : 's'}</b> (layer {info.nextLayer} of 10).
-          {user && tickets !== null && !short && <> You have {Number(tickets).toLocaleString()}, so {(Number(tickets) - Number(cost)).toLocaleString()} will be left.</>}
-          {user && short && <span className="text-amber-300"> You have {Number(tickets).toLocaleString()}, so you need {(Number(cost) - Number(tickets)).toLocaleString()} more{!isNativeApp() && packs.length ? ': buy a pack above' : ''}.</span>}
-          {!user && <span className="text-muted-foreground"> Log in to paint it.</span>}</p>
-          {/* 22.040: the same cost and what's left, as coloured tickets (1 PixelTicket = 1 Black, piled up to the biggest colours). */}
-          {cost !== null && <div className="flex flex-wrap items-center gap-1 text-xs" data-pixel-cost-colours><span className="text-muted-foreground">Cost:</span><TicketColourChips total={Number(cost)} size="sm" /></div>}
-          {user && tickets !== null && !short && cost !== null && <div className="flex flex-wrap items-center gap-1 text-xs" data-pixel-left-colours><span className="text-muted-foreground">Left after:</span><TicketColourChips total={Number(tickets) - Number(cost)} size="sm" /></div>}</>}
-      {closed && <p className="text-xs text-amber-400">The board isn't open to everyone yet, so painting waits until it opens.</p>}
-      <div className="flex flex-wrap items-center gap-2">
-        {!info.locked && <><input type="color" aria-label="Pick a colour" value={selectedColor} onChange={event => { setSelectedColor(event.target.value); trackMillionPixel('pick color'); }} />
-          <Button size="sm" onClick={() => { if (short) { trackMillionPixel('not enough tickets'); setMessage(`You need ${Number(cost) - Number(tickets)} more PixelTickets for this pixel.`); return; } void changePixel(); }}
-            disabled={!user || painting || closed} data-pixel-paint>{painting ? 'Painting…' : `Paint for ${cost} PixelTicket${cost === 1 ? '' : 's'}`}</Button></>}
-        <Button size="sm" variant="outline" onClick={() => { trackMillionPixel('cancel'); setSelectedPixel(null); }}>Cancel</Button>
-      </div>
-    </div>}
+
+      {/* Yellow in Salem's picture: the pixel box, now right of the board. */}
+      <aside className="w-full space-y-3 rounded border border-gray-700 p-2 text-sm sm:w-72 sm:shrink-0" aria-label="Pick a pixel" data-pixel-side>
+        {/* No <label> here: front-page.php's old `label { opacity: .4; font-size: 24px … }` leaks into the uHub (Quest 89). */}
+        <form onSubmit={findPixel} className="space-y-1" data-pixel-find>
+          <p className="text-xs font-semibold text-cyan-200">Find a pixel</p>
+          <div className="flex items-end gap-1">
+            <div className="flex flex-col text-[11px] text-muted-foreground">x (across)
+              <input inputMode="numeric" value={findX} onChange={event => setFindX(event.target.value.replace(/[^0-9]/g, '').slice(0, 3))} placeholder="0–999"
+                className="w-16 rounded border border-gray-600 bg-gray-900 px-1.5 py-1 text-sm text-white" aria-label="x coordinate" data-pixel-find-x /></div>
+            <div className="flex flex-col text-[11px] text-muted-foreground">y (down)
+              <input inputMode="numeric" value={findY} onChange={event => setFindY(event.target.value.replace(/[^0-9]/g, '').slice(0, 3))} placeholder="0–999"
+                className="w-16 rounded border border-gray-600 bg-gray-900 px-1.5 py-1 text-sm text-white" aria-label="y coordinate" data-pixel-find-y /></div>
+            <Button type="submit" size="sm" data-pixel-find-go>Check</Button>
+          </div>
+          {findNote && <p role="status" className="text-xs text-cyan-100" data-pixel-find-note>{findNote}</p>}
+          {!info && !findNote && <p className="text-xs text-muted-foreground">Or tap a spot on the board.</p>}
+        </form>
+
+        {info && <div className="space-y-2 border-t border-gray-800 pt-2" data-pixel-popup role="dialog" aria-label={`Pixel ${info.pixel.x}, ${info.pixel.y}`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold">Pixel ({info.pixel.x}, {info.pixel.y})</span>
+            {info.empty ? <span className="rounded bg-green-900 px-2 py-0.5 text-xs text-green-200" data-pixel-state="empty">Empty</span>
+              : <span className="flex items-center gap-1 rounded bg-gray-800 px-2 py-0.5 text-xs" data-pixel-state={info.locked ? 'locked' : 'taken'}>
+                <span className="inline-block h-3 w-3 rounded-sm border" style={{ background: info.pixel.color }} aria-hidden="true" />
+                {info.locked ? 'Full: 10 of 10 coats' : `Taken${info.mine ? ' by you' : ''}: ${info.pixel.change_count} of 10 coats`}</span>}
+          </div>
+          {info.layers.length > 0 && <div className="flex flex-wrap items-center gap-1 text-xs" data-pixel-layers><span className="text-muted-foreground">Layers under it:</span>
+            {info.layers.map(layer => <span key={layer.layer} title={`Layer ${layer.layer}: ${layer.color}`} className="flex items-center gap-0.5 rounded border border-gray-700 px-1">
+              {layer.layer}<span className="inline-block h-3 w-3 rounded-sm" style={{ background: layer.color }} aria-hidden="true" /></span>)}</div>}
+          {info.locked ? <p className="text-xs text-amber-300">This pixel can't be painted any more. Pick another one.</p>
+            : <><p className="text-xs" data-pixel-cost>Painting it costs <b>{cost} PixelTicket{cost === 1 ? '' : 's'}</b> (layer {info.nextLayer} of 10).
+              {user && tickets !== null && !short && <> You have {Number(tickets).toLocaleString()}, so {(Number(tickets) - Number(cost)).toLocaleString()} will be left.</>}
+              {/* ~~buy a pack above~~ (out of date, 22.042: the packs are below the board now) */}
+              {user && short && <span className="text-amber-300"> You have {Number(tickets).toLocaleString()}, so you need {(Number(cost) - Number(tickets)).toLocaleString()} more{showPacks ? ': buy a pack below the board' : ''}.</span>}
+              {!user && <span className="text-muted-foreground"> Log in to paint it.</span>}</p>
+              {/* 22.040: the same cost and what's left, as coloured tickets (1 PixelTicket = 1 Black, piled up to the biggest colours). */}
+              {cost !== null && <div className="flex flex-wrap items-center gap-1 text-xs" data-pixel-cost-colours><span className="text-muted-foreground">Cost:</span><TicketColourChips total={Number(cost)} size="sm" /></div>}
+              {user && tickets !== null && !short && cost !== null && <div className="flex flex-wrap items-center gap-1 text-xs" data-pixel-left-colours><span className="text-muted-foreground">Left after:</span><TicketColourChips total={Number(tickets) - Number(cost)} size="sm" /></div>}</>}
+          {closed && <p className="text-xs text-amber-400">The board isn't open to everyone yet, so painting waits until it opens.</p>}
+          {!info.locked && <PixelColourPicker value={selectedColor} onChange={(colour, how) => { setSelectedColor(colour); trackMillionPixel(how === 'swatch' ? 'pick swatch' : 'pick color'); }} />}
+          <div className="flex flex-wrap items-center gap-2">
+            {!info.locked && <Button size="sm" onClick={() => { if (short) { trackMillionPixel('not enough tickets'); setMessage(`You need ${Number(cost) - Number(tickets)} more PixelTickets for this pixel.`); return; } void changePixel(); }}
+              disabled={!user || painting || closed} data-pixel-paint>{painting ? 'Painting…' : `Paint for ${cost} PixelTicket${cost === 1 ? '' : 's'}`}</Button>}
+            <Button size="sm" variant="outline" onClick={() => { trackMillionPixel('cancel'); setSelectedPixel(null); setFindNote(''); }}>Cancel</Button>
+          </div>
+        </div>}
+      </aside>
+    </div>
   </div>;
 };
 

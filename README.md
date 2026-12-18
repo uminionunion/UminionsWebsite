@@ -5154,7 +5154,7 @@ TheGardenBux Being Given Out: Yes or no?".
 
 - **Button 14 (page 1):** user id 1 sees a yellow bumblebee 🐝 on a green gradient (`.uhub-gardenbux-button` in `index.css`); a click opens
   TheGardenBux. Everyone else still sees the wrench, which opens GitHub (`CustomButtonGrid.tsx`, `custom-button-actions.ts`).
-- **Only user id 1 for now:** the server refuses everyone else until SecretSettings `gardenbux_open` = `yes`. When Salem approves, Quest 154:
+- ~~**Only user id 1 for now:**~~ (out of date, 22.042: one switch opens it with Million-Pixel#23, and the wrench is button 24) the server refuses everyone else until SecretSettings `gardenbux_open` = `yes`. When Salem approves, Quest 154:
   set that key, show the bee to every member on button 14, and **move the wrench (GitHub link) to replace button 24**.
 - **The window** (`includes/uhub/src/features/gardenbux/GardenBuxModal.tsx`, lazy): the title and caption, a post of 1–30 pictures and/or
   videos (JPG, PNG, GIF, MP4, MOV; checked and cleaned like the MemeBox, `sanitizeUploadedMedia`, stored in `uploads/gardenbux`) with an
@@ -5203,3 +5203,47 @@ TheGardenBux Being Given Out: Yes or no?".
 - **Commit:** "MinininininininiUpgrade", together with 22.037 to 22.040 (made and pushed only on Salem's word).
 - **Undo:** `git revert` the commit, rebuild both. The GardenBux tables can stay (nothing else reads them). To stop the tickets without a
   revert, switch "Bux From TheGardenBux Being Given Out" to No.
+
+### 22.042 v3.6.9 soooooTINYYYYYYPatch: Million-Pixel layout, one switch for the palm tree and the bee, wrench to button 24
+
+Salem tested Million-Pixel#23 and TheGardenBux (2026-12-18) and sent a marked-up picture of the board.
+
+- **Bug fixed, "the palm tree did not turn on for everyone":** Admin Hub → Store → Switches → Million-Pixel "Open" did open the board on the
+  server, but the buttons never asked the server, so the palm tree (button 4) stayed greyed for everyone but user id 1. New public answer
+  `GET /api/features-open` (`uhub-api/server/million-pixel.ts`; logged out too; only two yes/no values; 120 a minute per address) →
+  `{ millionPixel, gardenBux }`. The uHub reads it at start, every 2 minutes and right after user id 1 flips the switch
+  (`includes/uhub/src/lib/features-open.ts`: `useFeaturesOpen`, `featuresOpenNow`, `mayUseMillionPixel`, `mayUseGardenBux`). It is a quiet route (totals only, no raw log rows; `monitor.ts` `QUIET_ROUTES`).
+- **One switch opens both:** the switch's PUT writes both SecretSettings keys, `million_pixel_open` and `gardenbux_open`, in one transaction;
+  `gardenbux.ts` `gardenBuxOpen()` is yes when either key is yes. Open: every visitor gets the palm tree (logged-out visitors can look; painting
+  still needs an account and tickets), every logged-in member gets the bee. Closed: only user id 1, both. The Switches tab now says
+  "Million-Pixel board + TheGardenBux" with "Open both to everyone" / "Close both". The server still checks every paint, post and vote itself;
+  the `userId !== 1` paint gate line stays. This finishes **Quest 154**.
+- **Wrench → button 24:** the wrench and its GitHub link moved from page 1 button 14 to button 24 (button page 2, `CustomButtonGrid.tsx`
+  `buttonFace`, `custom-button-actions.ts`). Button 14 is the 🐝 for everyone: lit on the green gradient when open (user id 1 always), greyed
+  out and not clickable until then.
+- **Palm tree on bright yellow:** `.uhub-millionpixel-button` in `index.css` (a yellow gradient like the bee's green one, dark green palm),
+  whenever the palm tree can be used. While the board is open in the middle the button keeps its plain yellow skull, as before.
+- **Million-Pixel#23 layout** (`features/profile/MillionPixelView.tsx`), from Salem's picture:
+  - pink → the layers (Live, 1–10) are a **column to the left** of the board;
+  - yellow → the pixel box is **right** of the board (wraps under it on a narrow screen), with **Find a pixel**: type x and y (0–999) and press
+    Check; it says "available", "taken (… of 10 coats), but you can paint over it" or "full", opens that pixel's box and rings it on the board;
+  - a nicer **colour picker** (`PixelColourPicker.tsx`): 24 round swatches, a rainbow swatch for any colour (the device's own picker), a colour
+    code box, and a big preview;
+  - blue → the "Buy PixelTickets" text links are gone; **below the board** each pack is a **stack of cash in its ticket colour**
+    (`MillionPixelCashStack.tsx`, a small drawing because an emoji can't be recoloured exactly; Black, Purple, Emerald, Ruby, Sapphire, Silver,
+    Gold, Diamond, Double Diamond) with its colour name, tickets and price; still hidden in the apps, still opens the store page;
+  - "buy a pack above" now says "buy a pack below the board". Buying is unchanged: tickets are added only for a paid order line.
+  - Traffic page 20 counts two more clicks: `find pixel`, `pick swatch` (`million-pixel-stats.ts`).
+- **TheGardenBux window** (`GardenBuxModal.tsx`): the title and caption are centred, the 🐝 stays top-left, the close X is green (green border,
+  dark green fill, light text) instead of grey, and the text is 14px (`.uhub-gardenbux-text14`, the same rules as the Admin Hub's 14px).
+- **adminHelp:** Store → Problems + Switches (how to open both) and the board test steps; TheGardenBux page.
+- **Tests:** `tests/million-pixel-22042.test.mjs` (a real server with a throwaway database, deleted at the end): closed = user id 1 only (public
+  answer no/no, members refused on both, only user id 1 may flip), open = both keys yes, everyone in, opening gives nobody tickets (402, no
+  ledger row), the coordinates (1000, −1, 1.5, letters refused; 999,999 empty), a coat lands in layer 1 and the lookup says taken, closed again,
+  the old `gardenbux_open` key alone still opens only TheGardenBux; plus source checks of the layout, buttons, yellow gradient and header.
+  `gardenbux-22041.test.mjs` updated for button 14/24.
+- **Not checked in a real browser** (no browser here): how the three columns look at each screen width, the cash stack drawings, the colour
+  picker on a phone.
+- **Commit:** "v3.6.9 soooooTINYYYYYYPatch" (Salem's title and go-ahead).
+- **Undo:** `git revert` the commit and rebuild both. Without a revert: Store → Switches → "Close both" puts both buttons back to user id 1
+  only; to keep TheGardenBux closed while the board is open, point `gardenBuxOpen()` back at `gardenbux_open` alone.

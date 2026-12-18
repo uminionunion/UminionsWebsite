@@ -475,7 +475,8 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
 - **Code it touches:** `uhub-api/scripts/init-sweep-batches.cjs` (`takeBackFirst300Gift` is the model), `PixelTicketLedger`, `MillionPixelUserTickets`.
 - **Done when:** Salem has said to, every one of the first 300 accounts holds the gift exactly once, and the ledger adds up to every balance.
 
-### [ ] Quest 154: Open TheGardenBux to everyone and move the wrench to button 24, on Salem's word (Salem, 2026-12-17, README 22.041)
+### [x] Quest 154: Open TheGardenBux to everyone and move the wrench to button 24, on Salem's word (Salem, 2026-12-17, README 22.041)
+- **Done (README 22.042, 2026-12-18, Salem):** the wrench is button 24; the Million-Pixel switch (Admin Hub → Store → Switches) opens TheGardenBux too, so one press gives every member the palm tree and the bee.
 - **What brought it up:** Salem: "when it gets approved; we will "move the wrench button" from button 14 and make it replace "button 24"". TheGardenBux
   (22.041) is user id 1's only while Salem tests it: the bee shows on button 14 for user id 1, everyone else keeps the wrench (GitHub link).
 - **What:** set SecretSettings `gardenbux_open` = `yes` (the server then lets every logged-in member post and vote), show the bumblebee on green on

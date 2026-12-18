@@ -207,10 +207,16 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
   },
   {
     id: 'store-problems', section: 'Store', title: 'Store → Problems + Switches', where: 'Admin Hub → Store → Problems / Switches', who: ['top'], covers: ['Problems', 'Switches'],
-    what: 'Problems: store steps that failed (tried again every hour; payments are never retried). Switches (user id 1): open or close the Million-Pixel board, Chatroom 3 passwords (one per page, or the shared one), and give PixelTickets for an order bought while logged out.',
+    what: 'Problems: store steps that failed (tried again every hour; payments are never retried). Switches (user id 1): open or close the Million-Pixel board and TheGardenBux together (one switch lights the palm tree, button 4, and the bee, button 14, for everyone), Chatroom 3 passwords (one per page, or the shared one), and give PixelTickets for an order bought while logged out.',
     collects: ['Passwords are stored only as a hash.'],
     howTo: [
       { title: 'Set a Chatroom 3 password', steps: ['Switches → Chatroom 3 passwords.', 'Pick a room #01–#30 in the list, or "All rooms (shared password)" for every room without its own.', 'Type the new password (8 to 200 characters) and press Save.', 'To send a room back to the shared password, pick it and press "Use the shared password".'] },
+      { title: 'Open Million-Pixel#23 and TheGardenBux to everyone (22.042)', steps: [
+        'Switches → "Million-Pixel board + TheGardenBux" → press "Open both to everyone".',
+        'Within 2 minutes every visitor\'s palm tree (button 4) turns on with its yellow background, and every logged-in member\'s bee (button 14) turns on with its green one. Your own screen changes at once.',
+        'Logged-out visitors can look at the board; painting, posting and voting need an account.',
+        'Press "Close both" to go back to only you. Tickets members already hold are kept.',
+      ] },
       { title: 'Give PixelTickets for a logged-out order', steps: ['Fill in the WooCommerce order number, the item number and the member\'s user id.', 'Press Give.'] },
       { title: 'Sell a PixelTickets pack (22.037)', steps: [
         'In WooCommerce, make a normal product (not one sent from the uHub) whose name ends in "= N PixelTickets", for example "Pro- 1 GoldTicket = 250 PixelTickets", or give it the SKU PIXELTICKETS-250.',
@@ -220,8 +226,10 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
       ] },
       { title: 'Test the board as a member (22.038)', steps: [
         'Log in and open Million-Pixel#23 (custom button 4, or Home → My Inventory → Use next to PixelTickets).',
+        'The board (22.042): layers Live and 1–10 are the column on the left, the pixel box is on the right (on a narrow screen it goes under the board), and the PixelTickets packs are the coloured stacks of cash under the board.',
+        'Type x (across) and y (down), each 0 to 999, in "Find a pixel" and press Check: it says whether that pixel is available, taken or full, and opens its box. Or click a pixel on the board.',
         'Click a pixel: the box says Empty or Taken (and "by you"), what painting it costs (1, 2, 4 … 512 PixelTickets for coats 1 to 10), which layer it would be, and how many tickets you have and will have left.',
-        'Press Paint. Your tickets go down in the board and in Home → My Inventory (its Recent changes list the pixel and layer). Paint the same pixel again to put a second layer on top; the Layers 1–10 buttons show each layer of the whole board.',
+        'Pick a colour from the round swatches, the rainbow swatch (any colour) or type its code, then press Paint. Your tickets go down in the board and in Home → My Inventory (its Recent changes list the pixel and layer). Paint the same pixel again to put a second layer on top; the Layers 1–10 buttons show each layer of the whole board.',
         'A 1,000 pack pays for a 1-ticket pixel and leaves 999: tickets are one balance, never kept as one big ticket.',
       ] },
     ],
@@ -310,7 +318,7 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
     ] }] },
   {
     id: 'gardenbux', section: 'TheGardenBux', title: 'TheGardenBux (button 14)', where: 'Page 1 of the 10,000 buttons → button 14 (the bumblebee on green)', who: ['userOne'],
-    what: 'A second MemeBox: members share a post of up to 30 pictures or videos and vote up or down (their own post too; every post starts at +1 with its owner\'s vote). The first time a post reaches +10, +20, +30 … its owner gets 1 Black ticket (1 PixelTicket) in My Inventory and a umiMail; each mark pays once, at most 100 per member. Posts show one at a time and move on by themselves like MemeBox posts. −5 only hides a post (members can tap it to show it or go to the next post), −10 reports it to user id 1 for moderation, −30 removes it. For now only user id 1 sees the bee; everyone else still gets the wrench (GitHub).',
+    what: 'A second MemeBox: members share a post of up to 30 pictures or videos and vote up or down (their own post too; every post starts at +1 with its owner\'s vote). The first time a post reaches +10, +20, +30 … its owner gets 1 Black ticket (1 PixelTicket) in My Inventory and a umiMail; each mark pays once, at most 100 per member. Posts show one at a time and move on by themselves like MemeBox posts. −5 only hides a post (members can tap it to show it or go to the next post), −10 reports it to user id 1 for moderation, −30 removes it. The bee is greyed out for members until you open it with the Million-Pixel switch (Admin Hub → Store → Switches), which opens Million-Pixel#23 at the same time. The wrench (GitHub) is button 24 now, on button page 2.',
     collects: ['The pictures, videos and caption a member shares, their votes and reports, and every Black ticket given (with the member).'],
     howTo: [{ title: 'Your tools on every post', steps: [
       '+10: gives the post 10 points at once; if that passes a mark, the owner gets the Black ticket straight away.',
@@ -318,8 +326,8 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
       'Ban: the member can\'t post, vote or win tickets in TheGardenBux; their posts stay up.',
       'PermaBan: bans the member from the whole site.',
       'Open "Admin log, reports and bans": every action, and every removal at −30, has Undo. Undo of +10 takes the points off but keeps a ticket already given.',
-    ] }, { title: 'Open it to everyone later (Quest 154)', steps: [
-      'Tell Claude to open TheGardenBux: the bee then shows on button 14 for every member, and the wrench moves to replace button 24.',
+    ] }, { title: 'Open it to everyone (22.042, was Quest 154)', steps: [
+      'Admin Hub → Store → Switches → "Open both to everyone": the bee lights up on button 14 for every logged-in member, together with the palm tree (Million-Pixel#23).',
     ] }],
   },
   {

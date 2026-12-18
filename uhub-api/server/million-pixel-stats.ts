@@ -30,6 +30,7 @@ export function noteMillionPixel(kind: MillionPixelNote, tickets = 0) {
 export const MILLION_PIXEL_ACTIONS = new Set([
   'open board', 'pick pixel', 'pick color', 'paint', 'cancel', 'buy pack', 'live layer', 'layer 1', 'layer 2', 'layer 3', 'layer 4', 'layer 5',
   'layer 6', 'layer 7', 'layer 8', 'layer 9', 'layer 10', 'not enough tickets', 'open from home', 'inventory opened',
+  'find pixel', 'pick swatch', // 22.042: the coordinates box and the colour swatches
 ]);
 export function noteMillionPixelClick(name: unknown) {
   const value = typeof name === 'string' ? name.trim().toLowerCase().slice(0, 40) : '';

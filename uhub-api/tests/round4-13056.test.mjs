@@ -91,6 +91,6 @@ test('once an admin brings something back it is never auto-deleted again (Salem 
 });
 
 test('"I\'m here" and browser-health notes are counted in totals only, never one raw log row each (Salem F, 13.056)', () => {
-  assert.match(src('monitor.ts'), /QUIET_ROUTES = new Set\(\['\/api\/unionradio\/presence', '\/api\/monitor\/beacon'(, '\/api\/umimail\/unread')?\]\)/); // 13.058: + umiMail unread
+  assert.match(src('monitor.ts'), /QUIET_ROUTES = new Set\(\['\/api\/unionradio\/presence', '\/api\/monitor\/beacon'(, '\/api\/umimail\/unread')?(, '\/api\/features-open')?\]\)/); // 13.058: + umiMail unread; 22.042: + features-open
   assert.match(src('monitor.ts'), /if \(!QUIET_ROUTES\.has\(route\)\) logRequest/);
 });
