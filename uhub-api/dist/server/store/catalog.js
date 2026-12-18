@@ -20,6 +20,21 @@ import { logAction, setActionState } from './store-log.js';
 export const SKU_PATTERN = /^[A-Za-z0-9][A-Za-z0-9.,_-]{1,63}$/;
 export const SKU_RULE = 'A SKU is 2 to 64 letters, numbers, dots, commas, dashes or underscores, starting with a letter or number.';
 export const PIXELTICKET_SKU = /^PIXELTICKETS?-(\d{1,6})$/i;
+// 22.037 (v3.6.9, Salem): Salem's ticket products in WooCommerce have no SKU and no _uhub_pixeltickets; their NAMES say how many
+// tickets they hold, e.g. "Pro- 1 BlackTicket = 1 PixelTicket" … "Pro- 1 DoubleDiamondTicket = 1,000 PixelTickets". So, after the SKU
+// and the meta, a name that ENDS in "= N PixelTicket(s)" (one "=" only, N up to 1,000,000, commas only as thousands) counts too.
+// Only for a product made in WooCommerce: never one linked to a uHub product or a member seller (a seller could name a cheap item
+// "= 1,000 PixelTickets"). Same rule in inc/uminion-store-bridge.php (uminion_store_pixeltickets_from_name).
+export const PIXELTICKET_NAME = /^[^=]{1,200}=\s*(\d{1,3}(?:,\d{3}){1,2}|\d{1,7})\s*PixelTickets?\s*$/i;
+export const MAX_PIXELTICKETS_PER_ITEM = 1000000;
+/** How many PixelTickets a product's name promises (0 = none). Callers must first check the product is not a uHub/seller product. */
+export function pixelticketsFromName(name) {
+    const match = PIXELTICKET_NAME.exec(String(name ?? '').replace(/\s+/g, ' ').trim());
+    if (!match)
+        return 0;
+    const count = Number(match[1].replace(/,/g, ''));
+    return Number.isInteger(count) && count > 0 && count <= MAX_PIXELTICKETS_PER_ITEM ? count : 0;
+}
 export const normalizeSku = (value) => String(value ?? '').trim();
 /** The id of another (not this) uHub product already using this SKU (any letter case), or null. */
 export async function skuTakenBy(sku, exceptProductId = null) {
@@ -39,11 +54,16 @@ export async function skuProblem(sku, exceptProductId = null) {
         return `The SKU "${sku}" is already used by another product. Every product needs its own SKU.`;
     return null;
 }
-const pixelticketsOf = (item) => {
+export const pixelticketsOf = (item) => {
     if (item.pixeltickets > 0)
         return item.pixeltickets;
     const match = PIXELTICKET_SKU.exec(item.sku || '');
-    return match ? Number(match[1]) : 0;
+    if (match)
+        return Number(match[1]);
+    // 22.037: by name, only for a product made in WooCommerce itself (not a variation, not linked to a uHub product).
+    if (item.uhub_product_id || item.type === 'variation')
+        return 0;
+    return pixelticketsFromName(item.name);
 };
 /** Saves one WooCommerce product/variation (as WordPress describes it) into WooProducts. Used by the sync and the Admin Hub editor (v3.6.01). */
 export async function saveWooItem(item, now = new Date().toISOString()) {
@@ -87,7 +107,8 @@ export function syncCatalog() {
             // Products that were not in this sync are gone from WooCommerce (deleted for good): keep the row, mark when it went missing.
             await db.updateTable('WooProducts').set({ missing_since: started }).where('synced_at', '<', started).where('missing_since', 'is', null).execute();
             const linked = await linkBySku();
-            await setActionState(key, 'confirmed', null, { products: total, linked });
+            const resent = await resendFailedPushes(); // 22.039
+            await setActionState(key, 'confirmed', null, { products: total, linked, resent });
             return { products: total, linked };
         }
         catch (error) {
@@ -178,6 +199,32 @@ export async function pushProductStatus(productId, action, knownWcId, knownSku) 
             await db.updateTable('MainHubUpgradeV001ForProducts').set({ woo_error: message.slice(0, 300) }).where('id', '=', productId).execute();
         await setActionState(key, 'failed', message);
     }
+}
+/**
+ * 22.039 (Salem: "Lets say a user adds wares to their userStore. Does it get added to our woocommerce? It should."): a new or changed
+ * product is sent to WooCommerce the moment it is saved (products.ts, pushLater). When WordPress could not take it right then (busy,
+ * restarting), the product kept the problem in woo_error and waited for "Send the rest". Now every catalog sync (each hour, and Admin
+ * Hub → Store → Sync now) sends those again by itself: only products whose own send FAILED (woo_error set, not linked, not in the
+ * Trash, with a SKU), never one whose WooCommerce product was deleted there on purpose, at most 25 a run.
+ * Old products that were never sent at all (made before V3.06) still go with "Send the rest" (Salem's choice, woo-editor.ts).
+ */
+export async function resendFailedPushes(limit = 25) {
+    const rows = await db.selectFrom('MainHubUpgradeV001ForProducts').select(['id', 'sku_id'])
+        .where('woo_error', 'is not', null).where('wc_product_id', 'is', null).where('sku_id', 'is not', null)
+        .where(eb => eb.or([eb('is_in_trash', 'is', null), eb('is_in_trash', '=', 0)]))
+        .orderBy('id').limit(limit).execute().catch(() => []);
+    let sent = 0;
+    for (const row of rows) {
+        const sku = normalizeSku(row.sku_id).toLowerCase();
+        if (!sku)
+            continue;
+        const deletedThere = await db.selectFrom('WooProducts').select('wc_id').where('sku_lower', '=', sku).where('missing_since', 'is not', null).executeTakeFirst();
+        if (deletedThere)
+            continue; // deleted in WooCommerce for good: left alone
+        await pushProduct(Number(row.id), 'create');
+        sent += 1;
+    }
+    return sent;
 }
 /** Runs a push in the background (the member's request does not wait for WordPress). */
 export const pushLater = (work) => { setTimeout(() => { void work().catch(error => console.error('[STORE] push failed:', error)); }, 10); };

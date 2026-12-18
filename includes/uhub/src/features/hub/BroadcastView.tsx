@@ -13,6 +13,7 @@ import { ChevronLeft, ChevronRight, Settings } from 'lucide-react';
 const UnionRadioView = React.lazy(() => import('../unionradio/UnionRadioView'));
 export const LazyUnionRadioView = UnionRadioView; // 13.056: the hub shows it for My Broadcasts too
 import { WelcomeDescription } from './site-pages';
+import { hasNoUmiMatch } from '@/lib/umimatch-access'; // 22.039
 import { renderTheMemeBox, unmountTheMemeBox } from '@/TheMemeBoxRenderer';
 import { useMobileViewport } from '../../hooks/useMobileViewport';
 
@@ -320,6 +321,7 @@ export const BroadcastView = ({
   if (broadcastView === 'UnionRadio#15') return <React.Suspense fallback={<div className="uhub-skeleton h-full min-h-[50vh] w-full rounded-md" role="status" aria-label="Loading UnionRadio" />}><UnionRadioView initialTab={radioTab} onOpenMyBroadcasts={onOpenMyBroadcasts} /></React.Suspense>;
   if (broadcastView === 'Find-a-Pantry#13') return <PantryFinderBroadcastView />;
   if (broadcastView === 'Beta-Button-10,011') return <BetaButtonView />;
+  if (broadcastView === 'UmiMatch#22' && hasNoUmiMatch(user)) return null; // 22.039 (Salem): never for uA (user id 10)
   if (broadcastView === 'UmiMatch#22') return <React.Suspense fallback={<div className="uhub-skeleton h-full min-h-[50vh] w-full rounded-md" role="status" aria-label="Loading UmiMatch" />}><UmiMatchView onExit={onExitUmiMatch} /></React.Suspense>;
   if (broadcastView === 'Million-Pixel#23') return <React.Suspense fallback={<div className="uhub-skeleton h-full min-h-[300px] w-full rounded-md" role="status" aria-label="Loading Million-Pixel" />}><MillionPixelView /></React.Suspense>;
 

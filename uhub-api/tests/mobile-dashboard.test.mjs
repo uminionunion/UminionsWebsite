@@ -246,6 +246,7 @@ test('mobile header orders Profile, hub, radio, rotating UmiMatch / anvil and fe
   const actions = [];
   const renderWith = showTopAnvilFeature => compile(`(${nav.getText(tree)})`, {
     showTopAnvilFeature, activateBannerButton: value => actions.push(['banner', value]), Heart: 'icon',
+    hasNoUmiMatch: user => Number(user?.is_limited_admin) === 1, // 22.039: lib/umimatch-access.ts stand-in
     React: { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }) },
     Button: 'button', MessageSquare: 'icon', Anvil: 'icon', Radio: 'icon', Home: 'icon',
     user: { id: 1 }, mobileSection: 'front', unreadChatrooms: new Set(), isRadioOpen: false, // 13.056 (Salem I): gold UnionRadio button

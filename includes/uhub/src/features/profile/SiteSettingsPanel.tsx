@@ -98,6 +98,8 @@ export default function SiteSettingsPanel({ onClose }: { onClose: () => void }) 
           {toggle('shareAThoughtNeedsLogin', 'Only Logged in Users can use: Share-a-Thought', 'On: only members can add a Share-A-Thought. Off: logged-out visitors can too (shown as "Anonymous visitor"; admins still see which visitor).')}
           {/* 22.030 (Salem, 2026-12-17): the big platinum record button at the top of the phone layout; off (everyone) by default */}
           {toggle('frontPageMicNeedsLogin', 'Only Logged in Users can use: the front page microphone', 'Off (the start): everyone can record with the big platinum button at the top of the phone layout, logged-out visitors too (anonymous, at most 30 a day per connection). On: only logged-in members can. Separate from the Share-a-Thought switch above.')}
+          {/* 22.041 (Salem I): pause / resume the Black tickets TheGardenBux gives at every +10 mark */}
+          {toggle('gardenBuxGivingTickets', 'Bux From TheGardenBux Being Given Out: Yes or No?', 'On (Yes, the start): a post that first reaches +10, +20, +30 … gives its owner 1 Black ticket (at most 100 each). Off (No): nobody gets one; marks reached while paused are paid at that post\'s next vote or +10 after you switch it back on. Votes and posts keep working.')}
           {toggle('goLiveNeedsLogin', 'Only Logged in Users can use: Go-Live', 'On: only members can Go-Live!. Off: logged-out visitors can too (same rules as above).')}
           {/* 13.060 (Salem A): the Quest 115 switch */}
           {toggle('worldFeedVisitorsCanRead', 'Logged-out visitors can read the World Feed', 'On: visitors see the posts (posting, replies and votes still need an account). Off: visitors see "Log-in to: View & Use" instead.')}

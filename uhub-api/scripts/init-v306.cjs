@@ -238,19 +238,15 @@ module.exports = function initV306(db) {
     else db.exec("CREATE UNIQUE INDEX IF NOT EXISTS ux_products_sku_lower ON MainHubUpgradeV001ForProducts(lower(trim(sku_id))) WHERE sku_id IS NOT NULL AND trim(sku_id) <> ''");
   }
 
-  // 21.010 (Salem P): nobody gets the free 1,000 PixelTickets any more. The first 300 accounts ever made (lowest ids) get ONE
-  // PixelTicket each; everyone else starts at 0 and buys PixelTickets in the WooCommerce store. Runs once (marker).
+  // 21.010 (Salem P): nobody gets the free 1,000 PixelTickets any more; everyone starts at 0 and buys PixelTickets in the WooCommerce
+  // store. Runs once (marker). 22.037 (v3.6.9, Salem 2026-12-17): the one-time gift of 1 PixelTicket to the first 300 accounts is OFF
+  // until Salem has tested buying tickets ("0 tickets even for first 300 accounts till i test it. Then reimplement later": Quest 153).
+  // A copy that never ran this step only has its old free 1,000 wiped; init-sweep-batches.cjs takes back the gift where it was given.
   if (tableExists('MillionPixelUserTickets') && tableExists('users') && !migrated('v306-pixeltickets-first-300')) {
     db.transaction(() => {
-      const first300 = db.prepare('SELECT id FROM users ORDER BY id ASC LIMIT 300').all().map(r => r.id);
-      const gifted = new Set(first300);
       db.prepare('UPDATE MillionPixelUserTickets SET total_pixeltickets = 0').run();
-      const upsert = db.prepare(`INSERT INTO MillionPixelUserTickets (user_id, total_pixeltickets) VALUES (?, 1)
-        ON CONFLICT(user_id) DO UPDATE SET total_pixeltickets = 1`);
-      const ledger = db.prepare("INSERT OR IGNORE INTO PixelTicketLedger (user_id, delta, reason, ref) VALUES (?, 1, 'first-300 gift', ?)");
-      for (const id of gifted) { upsert.run(id); ledger.run(id, `gift:first300:${id}`); }
       markMigrated('v306-pixeltickets-first-300');
-      console.log(`[init-v306] PixelTickets: the free 1,000 were removed; ${gifted.size} first account(s) got 1 PixelTicket each.`);
+      console.log('[init-v306] PixelTickets: the free 1,000 were removed; every account starts at 0 (the first-300 gift is off, 22.037).');
     })();
   }
 

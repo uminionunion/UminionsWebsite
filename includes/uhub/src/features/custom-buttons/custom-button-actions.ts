@@ -1,3 +1,4 @@
+import { hasNoUmiMatch } from '@/lib/umimatch-access'; // 22.039
 import { getBanState, showBanNotice, UMIMATCH_BAN_TEXT } from '@/lib/ban-status';
 // What each of the 10,000 Customizable-Buttons DOES when clicked (13.041, moved out of MainUhubFeatureV001ForMyProfileModal.tsx;
 // README section 3). Every click goes through here: the grid buttons, the cover/bottom banners and adverts
@@ -12,7 +13,7 @@ type Setter<T> = (value: T | ((current: T) => T)) => void;
 export type FeatureIcons = { heart: boolean; palm: boolean; lion: boolean; microphone: boolean; steeringWheel?: boolean; movie?: boolean; [key: string]: boolean | undefined };
 
 export interface CustomButtonContext {
-  user: { id: number; is_high_high_high_admin?: number } | null | undefined;
+  user: { id: number; is_high_high_high_admin?: number; is_limited_admin?: number } | null | undefined;
   aboutEnabled: boolean;              // About Us page switched on (button 9998)
   termsEnabled: boolean;              // Terms of Use & Service page switched on (button 9999)
   areFeatureIconsActive: FeatureIcons;
@@ -28,6 +29,7 @@ export interface CustomButtonContext {
   setBroadcastView: Setter<string>;
   setIsQuadrantsModalOpen: (open: boolean) => void;
   openRadio?: (tab: 'air' | 'schedule' | 'archive' | 'favorites' | 'mine') => void; // 13.059 (button 15)
+  openGardenBux?: () => void; // 22.041 (button 14 for user id 1)
 }
 
 /** Runs button `buttonNumber` as if it were clicked on button page `page`. */
@@ -52,6 +54,11 @@ export const runCustomButton = (buttonNumber: number | string, page: number, ctx
       ctx.setIsSnakeModalOpen(!current);
       return !current;
     });
+    return;
+  }
+  // 22.041 (Salem): button 14 opens TheGardenBux for user id 1 only (for now); everyone else still gets the GitHub link below.
+  if (page === 1 && buttonNumber === 14 && user?.id === 1 && ctx.openGardenBux) {
+    ctx.openGardenBux();
     return;
   }
   // Page 1 buttons that open another website in a new tab
@@ -86,6 +93,7 @@ export const runCustomButton = (buttonNumber: number | string, page: number, ctx
   // 3 UmiMatch#22, 4 Million-Pixel#23, 5 Find-a-Pantry#13: shown in the centre; clicking again goes back to UnionNews#14
   if (page === 1 && [3, 4, 5].includes(buttonNumber)) {
     // README 13.047 (Salem): a member removed from UmiMatch keeps the uHub, but UmiMatch shows the notice instead of opening.
+    if (buttonNumber === 3 && hasNoUmiMatch(user)) return; // 22.039 (Salem): UmiMatch never opens for uA (user id 10), from any button or banner
     if (buttonNumber === 3 && !ctx.areFeatureIconsActive.heart && getBanState().umimatchBanned) { showBanNotice(UMIMATCH_BAN_TEXT); return; }
     const key = buttonNumber === 3 ? 'heart' : buttonNumber === 4 ? 'palm' : 'lion';
     const nextState = !ctx.areFeatureIconsActive[key];

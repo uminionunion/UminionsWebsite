@@ -16,9 +16,10 @@ import { sql } from 'kysely';
 import { db } from '../db.js';
 import { wpStore } from './wp-bridge.js';
 import { logAction, setActionState, onceAction, reached, PURCHASE_RETAIN } from './store-log.js';
-import { PIXELTICKET_SKU, normalizeSku } from './catalog.js';
+import { PIXELTICKET_SKU, normalizeSku, pixelticketsFromName } from './catalog.js';
 import { sendSystemNotice } from '../umimail.js';
 import { settleEscrowLedger, settleUnionLineLedger } from './wallet.js';
+import { addInventoryItem } from '../inventory.js'; // 22.038
 
 export const SELLER_SHARE = 0.97; // Salem L: 97% to the seller, 3% to the Union (on the whole sale: item + tax + shipping share)
 const ADMIN_ID = 1;
@@ -93,8 +94,11 @@ export async function syncOrder(wcOrderId: number): Promise<{ status: string; pa
       uhubProductId = product?.id ?? null;
     }
     const pixelMatch = PIXELTICKET_SKU.exec(line.sku || '');
-    const pixeltickets = line.pixeltickets > 0 ? line.pixeltickets : pixelMatch ? Number(pixelMatch[1]) : 0;
     const sellerId = product?.store_type === 'user' && product.user_id ? product.user_id : null;
+    // 22.037: Salem's ticket products are known by their name ("… = 1,000 PixelTickets"), but only when the line is NOT a uHub or
+    // member seller's product (WordPress says so with seller_user_id; the uHub by the link above), so a seller can never sell tickets.
+    const byName = !product && !uhubProductId && !line.seller_user_id && !line.variation_id ? pixelticketsFromName(line.name) : 0;
+    const pixeltickets = line.pixeltickets > 0 ? line.pixeltickets : pixelMatch ? Number(pixelMatch[1]) : byName;
     const kind = pixeltickets > 0 ? 'pixeltickets' : sellerId ? 'seller' : 'union';
     const lineValues = {
       wc_product_id: line.product_id || null, wc_variation_id: line.variation_id || null, sku: line.sku || null, name: String(line.name || '').slice(0, 300),
@@ -158,7 +162,8 @@ export async function deliverPaidOrder(wcOrderId: number) {
       }
       const amount = line.pixeltickets_each * line.quantity;
       const result = await onceAction(`pixeltickets:${wcOrderId}:${line.wc_item_id}`, 'pixeltickets-credit', `${wcOrderId}/${line.wc_item_id}`, 'purchase', async () => {
-        await creditPixelTickets(order.buyer_user_id!, amount, `wc:${wcOrderId}:${line.wc_item_id}`, `bought (order #${wcOrderId})`);
+        // 22.038: through the inventory's one door (server/inventory.ts), once per order line, only after the order reads paid.
+        await addInventoryItem(order.buyer_user_id!, { kind: 'pixeltickets', delta: amount, ref: `wc:${wcOrderId}:${line.wc_item_id}`, reason: `bought (order #${wcOrderId}): ${line.quantity} × ${line.name}`.slice(0, 300), source: 'woocommerce' });
         await sendSystemNotice([order.buyer_user_id!], `${amount} PixelTicket${amount === 1 ? '' : 's'} added`, `Thank you! Order #${wcOrderId} added ${amount} PixelTicket${amount === 1 ? '' : 's'} to your Million-Pixel inventory.`, null, true, true);
         return { amount };
       }, { user: order.buyer_user_id, amount });
@@ -267,24 +272,14 @@ async function handleRefunds(wcOrderId: number) {
     if (line.kind === 'pixeltickets' && whole && order?.buyer_user_id) {
       const amount = line.pixeltickets_each * line.quantity;
       await onceAction(`pixeltickets:${wcOrderId}:${line.wc_item_id}:refund`, 'pixeltickets-refund', `${wcOrderId}/${line.wc_item_id}`, 'purchase', async () => {
-        await creditPixelTickets(order.buyer_user_id!, -amount, `wc-refund:${wcOrderId}:${line.wc_item_id}`, `refunded (order #${wcOrderId})`);
+        await addInventoryItem(order.buyer_user_id!, { kind: 'pixeltickets', delta: -amount, ref: `wc-refund:${wcOrderId}:${line.wc_item_id}`, reason: `refunded (order #${wcOrderId})`, source: 'woocommerce' });
       });
     }
   }
 }
 
-/** Adds (or, negative, takes back) PixelTickets once per ref. The balance never goes below 0. */
-export async function creditPixelTickets(userId: number, delta: number, ref: string, reason: string) {
-  await db.transaction().execute(async trx => {
-    const inserted = await trx.insertInto('PixelTicketLedger').values({ user_id: userId, delta, reason, ref })
-      .onConflict(oc => oc.column('ref').doNothing()).executeTakeFirst();
-    if (!Number(inserted.numInsertedOrUpdatedRows)) return; // this ref was already counted
-    const current = await trx.selectFrom('MillionPixelUserTickets').select('total_pixeltickets').where('user_id', '=', userId).executeTakeFirst();
-    const next = Math.max(0, (current?.total_pixeltickets || 0) + delta);
-    if (current) await trx.updateTable('MillionPixelUserTickets').set({ total_pixeltickets: next }).where('user_id', '=', userId).execute();
-    else await trx.insertInto('MillionPixelUserTickets').values({ user_id: userId, total_pixeltickets: next }).execute();
-  });
-}
+// 22.038: creditPixelTickets moved to ../inventory.ts (the one way to add anything to a member's inventory); kept exported here too.
+export { creditPixelTickets } from '../inventory.js';
 
 const LAST_SYNC_KEY = 'store_orders_last_sync';
 /** Hourly: every order changed since the last look; and delivery steps that failed are tried again. */

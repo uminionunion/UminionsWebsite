@@ -86,11 +86,18 @@ test('ads invoke the actual shared button dispatcher independently of the visibl
     window: { open: (...args) => events.push(['external', ...args]) }, console: { error: (...args) => errors.push(args) },
     // 13.047: lib/ban-status.ts stand-ins (not banned unless a check below says so).
     getBanState: () => banState, showBanNotice: text => events.push(['notice', text]), UMIMATCH_BAN_TEXT: 'banned from UmiMatch',
+    hasNoUmiMatch: user => Number(user?.is_limited_admin) === 1, // 22.039: lib/umimatch-access.ts stand-in
   };
   const banState = { umimatchBanned: false };
   // 13.041: the button actions live in custom-buttons/custom-button-actions.ts (runCustomButton) and custom-button-pages.ts.
   const helpers = ['CUSTOM_BUTTON_PAGE_COUNT', 'isPreviousPageButton', 'isNextPageButton', 'pageOfButton', 'runCustomButton'].map(declaration).join('');
   const actions = compile(`${helpers}${declaration('activateCustomButton')}${declaration('activateBannerButton')}({ button: activateCustomButton, banner: activateBannerButton })`, globals);
+  // 22.039 (Salem): uA (a limited admin) never opens UmiMatch, from the heart or from a banner.
+  const before = globals.user;
+  globals.user = { id: 10, is_limited_admin: 1 };
+  actions.banner(3); actions.button(3, 1);
+  assert.deepEqual(events, [], 'UmiMatch does not launch for uA');
+  globals.user = before;
   actions.banner(3);
   assert.deepEqual(events, [['mobile', 'front'], ['center', 'broadcasts'], ['broadcast', 'UmiMatch#22']]);
   assert.equal(flags.heart, true);

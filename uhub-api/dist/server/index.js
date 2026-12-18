@@ -21,6 +21,7 @@ import siteSettingsRouter from './site-settings.js';
 import alertSettingsRouter from './alert-settings.js'; // 22.014 (Quest 75)
 import umiMatchRouter, { attachUmiMatchSockets } from './umimatch.js';
 import millionPixelRouter from './million-pixel.js';
+import { inventoryRouter } from './inventory.js'; // 22.038: GET /api/inventory (Home → My Inventory)
 import userPhotosRouter from './user-photos.js';
 import { validateRequestInput } from './input-validation.js';
 import os from 'os';
@@ -242,6 +243,8 @@ storeModule.startStore();
 app.use(umiMatchRouter);
 // Register Million-Pixel routes
 app.use(millionPixelRouter);
+app.use((await import('./gardenbux.js')).default); // 22.041 (Salem): TheGardenBux (button 14 for user id 1)
+app.use(inventoryRouter); // 22.038
 // 13.044: site-health pages (top admin only) + the browser's anonymous beacon. Prefixes of the mounted routers, so the
 // Endpoints page can list every endpoint by its full address.
 setMonitorMounts([['/api/auth', authRouter], ['/api/friends', friendsRouter], ['/api/products', productsRouter]]);

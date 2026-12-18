@@ -4402,7 +4402,12 @@ picture fix (22.031), and optional Quest 152 (22.032).*
 [22.033 v3.6.5 lilFix: ON AIR above mute, site starts unmuted](#22033-v365-lilfix-on-air-above-the-mute-button-on-phones-and-the-site-starts-unmuted) ·
 [22.034 v3.6.6 adminHelp + uA radio mod](#22034-v366-adminhelp-and-ua-the-unionradio15-moderator) ·
 [22.035 Same picture button: unlinked products + twins](#22035-fix-woocommerce-pictures-also-fixes-products-not-linked-to-the-uhub-and-the-twins-send-the-rest-made) ·
-[22.036 uA answers, Chatroom 3 picker, 14px admin text](#22036-ua-answers-chatroom-3-room-picker-and-14px-text-in-the-admin-hub-and-traffic)
+[22.036 uA answers, Chatroom 3 picker, 14px admin text](#22036-ua-answers-chatroom-3-room-picker-and-14px-text-in-the-admin-hub-and-traffic) ·
+[22.037 Million-Pixel: 0 tickets for all, ticket products by name](#22037-million-pixel-0-tickets-for-everyone-and-salems-ticket-products-counted-by-name) ·
+[22.038 My Inventory, the pixel popup, Traffic page 20](#22038-my-inventory-the-million-pixel-popup-and-traffic-page-20)
+[22.039 Members' items reach WooCommerce by themselves; uA gets Traffic, not UmiMatch](#22039-members-items-reach-woocommerce-by-themselves-ua-gets-traffic-not-umimatch) ·
+[22.040 Coloured PixelTickets, user id 3's tickets, the money trail](#22040-coloured-pixeltickets-user-id-3s-tickets-and-the-money-trail) ·
+[22.041 TheGardenBux (button 14), Black tickets for +10 marks](#22041-thegardenbux-button-14-black-tickets-for-every-10-mark)
 
 ### 22.001 How to read section 22, and the map
 
@@ -4966,3 +4971,235 @@ twins: "I dont want twice; i want original but with picture fixed and duplicates
 - **Commit:** "v3.6.8 Miiiiniiiiipatch" (Salem's name).
 - **Undo:** `git revert` this commit, then `npm run build` in `includes/uhub` and `npx tsc --project tsconfig.server.json` in `uhub-api`.
   No database change (the log's `was_anonymous` column already existed). A hidden ban can also be lifted by hand: `users.is_banned_from_unionradio` → 0.
+
+### 22.037 Million-Pixel: 0 tickets for everyone, and Salem's ticket products counted by name
+
+2026-12-17. Salem: "its 0 tickets even for first 300 accounts till i test it. Then reimplement later. But keep the board closed; however
+you seem to have the fix; so fix it please". Branch `V3.06-TeenyTinyUpgrade`, on top of 22.036.
+
+- **The first-300 gift is taken back** (`uhub-api/scripts/init-sweep-batches.cjs`, `takeBackFirst300Gift`, runs once: marker
+  `v369-first300-gift-taken-back`). Every account that got the 21.010 gift gives back exactly that 1 PixelTicket, with one ledger row each
+  (`PixelTicketLedger`, ref `gift-removed:first300:<id>`; delta 0 if the ticket was already used). Tickets someone bought stay theirs, and a
+  balance never goes below 0. The start log says how many accounts and tickets ("22.037: the first-300 PixelTicket gift was taken back from N
+  account(s)"), which is the production check.
+- **The gift never runs again** (`uhub-api/scripts/init-v306.cjs`): a copy that never had the 21.010 step only has its old free 1,000 wiped,
+  and nobody is given a ticket. Bringing the gift back, on Salem's word, is new **Quest 153** (Part 2, after Quest 17).
+- **Salem's ticket products now count** (the fix): "Pro- 1 BlackTicket = 1 PixelTicket" … "Pro- 1 DoubleDiamondTicket = 1,000 PixelTickets"
+  have no SKU and no `_uhub_pixeltickets`, so they were not seen as packs (no Buy buttons, and a purchase would have added nothing). Now a
+  product whose **name ends in "= N PixelTicket(s)"** counts as N tickets, after the SKU (`PIXELTICKETS-<N>`) and the meta, which still win.
+  The rule is strict: one "=", N from 1 to 1,000,000, commas only as thousands ("1,000"). It is the same in WordPress
+  (`inc/uminion-store-bridge.php`, `uminion_store_pixeltickets_of` + `uminion_store_pixeltickets_from_name`) and in the uHub
+  (`uhub-api/server/store/catalog.ts`, `PIXELTICKET_NAME`, `pixelticketsFromName`, `pixelticketsOf`; `orders.ts` for order lines).
+  **Only a product made in WooCommerce counts by name:** never a variation, and never one the uHub made or a member sells
+  (`_uhub_managed`, `_uhub_product_id`, `_uhub_seller_user_id`; in the uHub a linked uHub product or a seller), so a member can never sell a
+  cheap item named "= 1,000 PixelTickets" and get tickets. **Why a name rule and not writing `_uhub_pixeltickets` onto the products:** it
+  changes nothing in WooCommerce, works the moment the files are deployed, and both sides read the same rule; a written meta would need a new
+  write route and a button press, and would silently go stale if Salem renamed a pack.
+- **Board still closed:** the open switch and the `userId !== 1` gate are untouched; painting is still refused to members.
+- **adminHelp:** Store → Problems + Switches gains "Sell a PixelTickets pack". **Quest 17** notes this.
+- **Salem's steps after the deploy:** Admin Hub → Store → **Sync now** (or wait up to an hour). Million-Pixel#23 then shows "Buy PixelTickets"
+  with the nine packs, for logged-in members on the website (not in the phone apps). Test one purchase while logged in to the uHub.
+- **Tests:** new `million-pixel-22037.test.mjs` (the name rule; the gift taken back once with bought tickets kept; a running API with a pretend
+  WordPress: nine packs shown, 2 × 250 + 1,000 credited once even nudged three times, the seller's look-alike stays a sale, refund takes all
+  back once, the board still closed), `v306-store-flow.test.mjs` now expects 0 at the start, and the PHP harness checks the bridge rule.
+  Full API suite 198/198, run twice; secret scan clean.
+- **Commit:** ~~"v3.6.9 TITLE-PENDING"~~ (out of date: Salem's rule since 2026-12-17, no commit until Salem says push with a title; 22.037 and
+  22.038 go out together in that one commit; 22.041: it is "MinininininininiUpgrade").
+- **Undo:** `git revert` that commit, then `npm run build` in `includes/uhub` and `npx tsc --project tsconfig.server.json` in `uhub-api`.
+  The tickets already taken back stay taken back (the ledger rows stay); to give them back, do Quest 153.
+
+### 22.038 My Inventory, the Million-Pixel popup, and Traffic page 20
+
+2026-12-17. Salem's test, in their words: log in, go to the Million-Pixel board, click a pixel; "The pixel will tell me that its empty and
+costs (howMuch?) or not empty, and costs (howMuch?)"; see "my inventory of items (primarily, right now, only my pixel tickets)", which "is
+tied to my log in home button"; buy one pixel, another, some on top of others, and check the layers. Branch `V3.06-TeenyTinyUpgrade`, on top
+of 22.037, ~~**not committed**~~ (out of date: goes into the commit "MinininininininiUpgrade" with 22.041).
+
+**Inventory needs easy way to add items, so other 10,000 buttons can add items to inventory** (Salem, word for word). How it works now:
+
+- **One door in:** `uhub-api/server/inventory.ts` `addInventoryItem(userId, { kind, itemKey, delta, ref, reason, source })`, server-side
+  only, called where a purchase or reward is CONFIRMED (never because a browser says so). `ref` is unique per purchase (a WooCommerce line is
+  `wc:<order>:<line>`, its refund `wc-refund:<order>:<line>`), so a payment nudged three times still counts once; a quantity never goes
+  below 0. PixelTickets are the first kind and keep their own tables (`MillionPixelUserTickets` = balance, `PixelTicketLedger` = every
+  change); every other kind goes into the new `UserInventoryItems` (balance) + `UserInventoryLedger` (every change, ref UNIQUE), made in
+  `scripts/init-sweep-batches.cjs`. `creditPixelTickets` moved into `inventory.ts` (still exported from `store/orders.ts`).
+- **A new item from another of the 10,000 buttons, in three steps:** (1) add its kind to `INVENTORY_KINDS` in `server/inventory.ts` (name,
+  what it is for, which button uses it) and to `ITEM_LOOK` in `includes/uhub/src/lib/inventory.ts` (which custom button "Use" opens);
+  (2) call `addInventoryItem` from the server route that confirms the purchase or reward; (3) nothing else: it shows in Home → My Inventory.
+  An eItem or eProduct sold in WooCommerce would be one more `line.kind` in `store/orders.ts` `deliverPaidOrder`, next to the PixelTickets one.
+- **Read side:** `GET /api/inventory` (logged in) = the member's items + their last 15 changes. Browser: `lib/inventory.ts` (one shared copy,
+  `useInventory`, `refreshInventory`), so painting a pixel updates Home and a purchase updates the board.
+- **Home → My Inventory** (`features/hub/HomeModal.tsx` → `features/inventory/InventoryPanel.tsx`): was a placeholder ("Custom features
+  you've purchased appear here", never connected). Now it lists PixelTickets with the number, what they are for, a **Use** button that opens
+  Million-Pixel#23 (custom button 4), and "Recent changes" (bought from order #…, refunded, painted pixel (x, y) layer N).
+- **Tickets land only after the payment is stored** (already so since 21.010, now tested end to end): Stripe confirms the payment to
+  WooCommerce, WooCommerce marks the order processing and nudges the uHub, the uHub reads the order again from WordPress (it never trusts the
+  nudge), saves it as paid in `StoreOrders`, logs the step first in `StoreActionLog`, and only then adds the tickets, once per line, with a
+  `PixelTicketLedger` row. The new test nudges an UNPAID order and checks that nothing lands.
+- **The pixel popup** (`features/profile/MillionPixelView.tsx`, `server/million-pixel.ts` GET `/api/million-pixel/pixels/:x/:y`): says
+  **Empty** or **Taken** ("by you" when the last coat is yours) or **Full: 10 of 10 coats**; "Painting it costs N PixelTickets (layer L of
+  10)"; how many you have and will have left, or how many more you need; the colours of the layers already under it; the button reads
+  "Paint for N PixelTickets". After painting: "Painted pixel (x, y), layer L: N used, M left." The board's "Layers: Live, 1–10" buttons
+  show each layer of the whole board. The ticket number at the top comes from the same inventory as Home.
+- **What a PixelTicket is worth (unchanged):** tickets are one balance. Packs add 1, 5, 10, 25, 50, 100, 250, 500 or 1,000. Coats 1 to 10 of a
+  pixel cost 1, 2, 4, 8, 16, 32, 64, 128, 256, 512 (1,023 for all ten); then the pixel is full. A 1,000 pack on an empty pixel leaves 999:
+  nothing to break down, nothing wasted.
+- **Logged for Traffic and analytics:** new **Traffic page 20 "Million-Pixel"** (user id 1 only, it names buyers and painters;
+  `uhub-api/server/million-pixel-stats.ts`, `GET /api/monitor/million-pixel`; `features/hub/MillionPixelTrafficPage.tsx`). For 24 hours, 7, 30,
+  90 days and a year: packs sold + paid, tickets bought / refunded / spent, buyers, coats (on empty pixels / on top), painters, pixel looks
+  (empty / taken / full), refused paints and why (board closed, not enough tickets, pixel full, too fast, bad input), the board's buttons;
+  plus the layers, packs sold, members with tickets, every ticket change (who, +/−, why) and the newest coats. Kept for good in
+  database.sqlite (ledger, `MillionPixelHistory`, store orders); looks, refusals and clicks as daily counts in logs.sqlite (400 days, no
+  accounts; browser kind `pixel`, `lib/site-monitor.ts` `trackMillionPixel`, only the names in `MILLION_PIXEL_ACTIONS`).
+- **Unchanged:** the board is still closed to everyone but user id 1 (the `userId !== 1` gate and the switch are untouched), and the limit of
+  10 paints in 10 seconds stays.
+- **adminHelp:** new "Traffic 20: Million-Pixel" page; Store → Problems + Switches gains "Test the board as a member".
+- **Tests:** new `million-pixel-inventory-22038.test.mjs` (addInventoryItem once per ref, never below 0, unknown kinds refused, a new kind
+  works; and Salem's test against a running API with a pretend WordPress: an unpaid order adds nothing, the paid one adds 1,000 once, the
+  popup says empty / cost 1 / layer 1, then taken by you / cost 2, 1,000 → 999 → 997, layers 1 and 2 show, coats 3–9, the 10th refused at
+  489 tickets, a second pack, the pixel full, 1,023 spent in all, Traffic page 20's numbers, user id 1 only).
+- **Undo:** `git revert` the commit that holds it, then rebuild both (`npm run build` in `includes/uhub`, `npm run build` in `uhub-api`).
+  The two new tables can stay (nothing else reads them).
+
+### 22.039 Members' items reach WooCommerce by themselves; uA gets Traffic, not UmiMatch
+
+Salem (2026-12-17): "Lets say a user adds wares to their userStore. Does it get added to our woocommerce? It should. Do i have to
+click sync now or not? They dont get released funds till admin user id 1 approves it." / "Lets remove everything umimatch related for
+user id 10. The heart button is disabled and the stuff dont launch. The banner for unimatch is doesnt show up." / "uA is complete,
+anything traffic related except umimatch he can see."
+
+- **Members' items (already so since 21.007):** a new item is sent to WooCommerce the moment the member saves it (`products.ts` →
+  `pushLater(pushProduct)`, category `member-stores`, with the seller's user id so the money goes to escrow); edits, Trash, restore and
+  delete follow too. Nobody has to press Sync now. Sync now copies the other way (WooCommerce → uHub).
+- **New: a failed send is sent again by itself.** When WordPress could not take the item right then (busy, restarting), the item kept the
+  problem (`woo_error`) and waited for "Send the rest". Now every catalog sync (each hour, and Admin Hub → Store → Sync now) runs
+  `resendFailedPushes()` (`server/store/catalog.ts`): items whose own send failed, not linked, not in the Trash, with a SKU, at most 25 a
+  run, never one whose WooCommerce product was deleted there on purpose. The sync's log line counts them (`resent`). Old items that were
+  never sent at all (made before V3.06) still go with "Send the rest". Seller money is unchanged: released only by user id 1.
+- **uA (user id 10) has no UmiMatch:** `includes/uhub/src/lib/umimatch-access.ts` (`hasNoUmiMatch`, = `users.is_limited_admin`): the heart
+  (button 3) is greyed out, button 3 never opens UmiMatch (from the grid, a banner or anywhere), banners that open button 3 are left
+  out (`useManagedCarouselItems`), the phone's UmiMatch button shows "Coming Soon", and `BroadcastView` never draws UmiMatch for them.
+  Server: `admin-roles.ts` `hasNoUmiMatch`; every `/api/umimatch` request is refused (`umimatchOff: true`; `/profile` answers "not signed
+  up", so Settings offers nothing) and `/api/monitor/umimatch` too. Start-up (`init-sweep-batches.cjs`) takes a limited admin's UmiMatch
+  profile out (`is_enrolled = 0`, like "remove" in Settings; rows kept).
+- **Traffic:** every admin with the Traffic button now sees every page; a limited admin (uA) sees all but page 12 UmiMatch
+  (`TrafficModal.tsx` page list). Pages 17 Store sales, 18–19 Error traces and 20 Million-Pixel were user id 1's only; they now use
+  `trafficWatchers()` (`admin-roles.ts`): watch only, so "mark seen" on error traces stays with the top admins. Salem holds every top-admin
+  account, so those see them too. adminHelp updated (Who can do what, Store, pages 12, 17–20).
+- **Tests:** `tests/store-member-wares-22039.test.mjs` (the browser checks; a member's item reaches a pretend WooCommerce at once, a send
+  during a WordPress restart fails and Sync now sends it, a Trash item and one deleted in WooCommerce are left alone, no money moved; uA's
+  old UmiMatch profile taken out at start-up) and `tests/admin-roles-22034.test.mjs` (uA reads pages 17–20, cannot mark traces seen, gets
+  no UmiMatch page and no UmiMatch).
+- ~~**Not committed**~~ (out of date: goes into the commit "MinininininininiUpgrade" with 22.041).
+- **Undo:** `git revert` the commit that holds it, then rebuild both (`npm run build` in `includes/uhub` and in `uhub-api`). To give uA
+  UmiMatch back sooner: make `hasNoUmiMatch` return false in both `admin-roles.ts` and `lib/umimatch-access.ts`, rebuild; uA signs up
+  for UmiMatch again in the usual way.
+
+### 22.040 Coloured PixelTickets, user id 3's tickets and the money trail
+
+Salem (2026-12-17): "id like to see the packs kept by color; so four black becomes one purple when it gains one more black. Always
+piling up to highest … A pixelTicket equals one blackTicket" / "Give user id 3 "Salem" and/or "uSalem" (same user) 1 ticket of each so
+i can test them correctly" / "in the logs we are careful about tracking where each pixelTicket came from and went because that does
+represent money … Only bought tickets go into inventory. Only bought tickets get logged into database first; and from the database once
+purchase went through that number is updated in that users account's inventory once confirmed that purchase went through." / "Lets make
+sure the traffic page keeps track of how many total pixels there are of each and who has the top 10pixelTickets each."
+
+- **Colours (display only):** the database still keeps ONE number per member (`MillionPixelUserTickets`). It is shown as coloured tickets,
+  always piled up into the biggest: Double Diamond 1,000, Diamond 500, Gold 250, Silver 100, Sapphire 50, Ruby 25, Emerald 10, Purple 5,
+  Black 1 (1 PixelTicket = 1 Black; 6 = 1 Purple + 1 Black, never 6 Black). Browser: `includes/uhub/src/lib/pixel-ticket-colours.ts` +
+  `features/inventory/TicketColourChips.tsx`; server copy `uhub-api/server/pixel-ticket-colours.ts` (the test checks both lists match).
+  Shown in Home → My Inventory (chips under the number; every recent change in colours too), the Million-Pixel header, the buy-pack
+  buttons, and the pixel popup ("Cost:" and "Left after:" in colours, e.g. the 6th coat = 32 = 1 Ruby, 1 Purple, 2 Black).
+  `GET /api/inventory` also gives `colours` / `coloursText` for PixelTickets.
+- **User id 3's tickets:** at start-up, once, user id 1 gives user id 3 1,941 PixelTickets (one of each colour), only if that account's
+  username is uSalem or Salem (`scripts/init-sweep-batches.cjs` `grantSalemTickets`). Salem (2026-12-17): "Add it to the count. Make the
+  count see these extra coming in from here but these are real." They are ordinary tickets in every total (balance, inventory, page 20's
+  colours, top 10s, held total, "Tickets in"). The ledger row only says where they came in from: `source = 'admin-grant'`, ref
+  `admin-grant:22040:user3`, reason "given by user id 1: one ticket of each colour". Page 20 shows "Given" next to "Bought". It never runs
+  twice, even after the tickets are spent.
+- **Money trail:** every `PixelTicketLedger` row now has `source` (purchase, refund, spend, gift, gift-removed, admin-grant) and
+  `balance_after` (old rows filled in once at start-up). `creditPixelTickets` (`server/inventory.ts`, the inventory's one door) ADDS tickets
+  only for a WooCommerce order line already stored as paid (`StoreOrders.is_paid = 1`, written by `store/orders.ts` after re-reading the
+  order from WordPress), of kind pixeltickets, for exactly quantity × tickets per pack, to that order's buyer (or, for an order bought
+  logged out, to the account user id 1 credits). Anything else is refused with a reason. Taking back (refund, paint) records what was
+  really taken, so the ledger always adds up to the balance. The order of events is unchanged: the order and its lines are saved in the
+  database first, the store action is logged first (`StoreActionLog`), then the tickets are added.
+- **Traffic page 20 (new boxes):** PixelTickets of each colour (members' balances piled into colours, added up, with how many members hold
+  each), Top 10 PixelTicket holders (with their colours), Top 10 holders of each colour, Where every PixelTicket came from and went (all
+  time, by source), "Tickets in" = bought + given per period, and the **Ticket check**: every member's ledger must add up to their balance (and the last `balance_after` must
+  match), every bought row must point at a paid order line worth exactly that many tickets for that buyer; anything else is listed in red.
+  The ledger list shows each row's source and the balance after it. adminHelp t20 explains how to read it.
+- **Board:** still closed (the `userId !== 1` gate is unchanged).
+- **Tests:** `tests/million-pixel-colours-22040.test.mjs` (colours, both lists, user id 3's 1,941 once and only for uSalem/Salem, real and in the totals, refused credits:
+  unpaid order, more than the line is worth, a non-ticket line, another member's order, anything that isn't a purchase; refund recorded as
+  really taken; page 20 colours, top 10s, sources; tampering caught). `million-pixel-inventory-22038.test.mjs` now stores a paid order
+  before adding tickets.
+- ~~**Not committed**~~ (out of date: goes into the commit "MinininininininiUpgrade" with 22.041).
+- **Undo:** `git revert` the commit, rebuild both. The two new ledger columns can stay (nothing else reads them). To take user id 3's 1,941
+  back by hand: uhub-sqlite-web → MillionPixelUserTickets → user_id 3 → lower `total_pixeltickets` by what is left of the 1,941, and add a
+  `PixelTicketLedger` row (user_id 3, delta = minus that amount, ref `admin-grant-removed:22040:user3`, source `admin-grant`,
+  balance_after = the new balance), so the Ticket check stays green.
+
+### 22.041 TheGardenBux (button 14): Black tickets for every +10 mark
+
+Salem (2026-12-17): "when a logged in admin user id 1 logs in, id like that button to change into a bumbleeBee-icon' with a green gradient
+background … something similar to a memebox, where people can upload a post full of pics or videos (max of 30). And others can upvote or
+downvote … "Share your Garden & Self: Gardening for upvotes! For every 10 upvotes? Win a BlackTicket for the MillionPixelBoard!" … for every
++10Total points … +1 black ticket at 10, +1 black ticket at 20 … (once; each time) … each logged in user can only ever win 100 total black
+tickets like this … limit how many people can sign up to 50,000 per day." Then: rename to "TheGardenBux"; own posts can be voted on and start
+with the owner's upvote (+1); marks count per post; −5 / −10 / −30 like the other votes, reports to user id 1 only; user id 1 can give +10,
+remove a post, ban someone from the event or PermaBan; log it all for Traffic; "we will "move the wrench button" from button 14 and make it
+replace "button 24""; the backend must show "which tickets were bought, which tickets come from TheGardenBux"; and a switch "Bux From
+TheGardenBux Being Given Out: Yes or no?".
+
+- **Button 14 (page 1):** user id 1 sees a yellow bumblebee 🐝 on a green gradient (`.uhub-gardenbux-button` in `index.css`); a click opens
+  TheGardenBux. Everyone else still sees the wrench, which opens GitHub (`CustomButtonGrid.tsx`, `custom-button-actions.ts`).
+- **Only user id 1 for now:** the server refuses everyone else until SecretSettings `gardenbux_open` = `yes`. When Salem approves, Quest 154:
+  set that key, show the bee to every member on button 14, and **move the wrench (GitHub link) to replace button 24**.
+- **The window** (`includes/uhub/src/features/gardenbux/GardenBuxModal.tsx`, lazy): the title and caption, a post of 1–30 pictures and/or
+  videos (JPG, PNG, GIF, MP4, MOV; checked and cleaned like the MemeBox, `sanitizeUploadedMedia`, stored in `uploads/gardenbux`) with an
+  optional caption, the posts newest first with green thumbs, the score, the tickets each post earned, Report, "N of 100" Black tickets, and
+  the paused / banned notices. 10 posts an hour and 60 votes a minute per member.
+- **Votes:** every post starts at +1 (the owner's own 👍, a real vote row they can take back). Members may vote on their own posts.
+  Score = 👍 − 👎 + user id 1's boosts.
+- **Black tickets** (`uhub-api/server/gardenbux.ts` `payMarks`): the first time a post's score reaches +10, +20, +30 … its owner gets 1
+  Black ticket (1 PixelTicket) and a umiMail ("You earned a BlackTicket for the MillionPixelBoard!", saved). Each mark pays once, ever
+  (`GardenBuxRewards` UNIQUE(post_id, mark)); falling back and climbing again pays nothing; −9 back to +1 pays nothing. At most 100 per
+  member. The reward row and the ticket go in ONE transaction through the inventory's door (`creditPixelTicketsIn`), which only accepts a
+  'gardenbux' ticket that matches its reward row (same post, mark, member, exactly 1).
+- **Bought vs TheGardenBux:** ledger rows have `source = 'gardenbux'`, ref `gardenbux:<post>:<mark>`, reason "TheGardenBux: post #N reached
+  +M (1 Black ticket)". Bought tickets stay `source = 'purchase'`. Traffic page 20 shows "From TheGardenBux" next to "Bought", a TheGardenBux
+  column per period, and its Ticket check checks these rows too.
+- **One post at a time** (Salem 2026-12-18): the window shows one post, with ‹ Previous / Next post › and "Post N of M"; it moves on by itself
+  like MemeBox posts, hidden ones too (6 s for a picture post, 16 s for a post with a video or GIF), and waits while the pointer is over the post, a video plays, a post is being
+  shared or the admin panel is open. After the last post it loads 10 older ones, and after the oldest it starts again at the newest.
+- **−5 / −10 / −30:** at −5 (5 more 👎 than 👍, boosts count as 👍) the post is **only hidden** (Salem 2026-12-18): it shows as "This post
+  was hidden by members … Click to show it", and a member can tap it to show it, tap Next post, or let it move on by itself. No report and no
+  umiMail at −5. At −10 it is marked for moderation: reported once to
+  user id 1 (a `GardenBuxReports` row + umiMail; nobody else sees TheGardenBux reports); at −30 it is removed into DeletedContent. A post user
+  id 1 brought back is never removed by itself again (`keptByAdmin`).
+- **User id 1's tools** (on every post): +10 (pays any mark it passes, at once), Remove, Ban from TheGardenBux (can't post, vote or win; their
+  posts stay up), PermaBan (whole site). Every action, and every −30 removal, goes in `GardenBuxAdminLog` and has **Undo** (once; an undo is
+  logged too and can't itself be undone). Undo of +10 takes the 10 points off but keeps a ticket already given. Undo of PermaBan lifts it only
+  if the member wasn't PermaBanned before. User id 1 can never be banned.
+- **Pause switch:** Admin Hub → Site settings → page 3, "Bux From TheGardenBux Being Given Out: Yes or No?" (`gardenBuxGivingTickets`, on by
+  default). No = no tickets; posts and votes keep working. A mark reached while paused is paid at that post's next vote or +10 after Yes.
+- **Sign-ups:** at most 50,000 new accounts per day, site-wide, the day starting at **midnight Eastern time** (Salem 2026-12-18: "midnight
+  est time"; America/New_York, so it follows daylight saving: 05:00 UTC in winter, 04:00 UTC in summer; `auth.ts` `SIGNUPS_PER_DAY_SITE`,
+  `easternDayStart`, `signupCapReached`); past it,
+  sign-up answers "So many people joined today that sign-ups are paused for a little while. Please try again tomorrow."
+- **Traffic page 21 "TheGardenBux"** (every Traffic viewer, watch only; `features/hub/GardenBuxTrafficPage.tsx`, server
+  `server/gardenbux-stats.ts` `GET /api/monitor/gardenbux`): posts, posters, Black tickets and winners per period, votes and button clicks
+  (beacon kind `garden`), totals, tickets from TheGardenBux next to bought ones, top 10 winners and posts, the last 50 tickets, the admin log,
+  and a ticket check (every reward has exactly one ledger row of 1 ticket; nobody over 100). adminHelp pages `gardenbux`, `gardenbux-switch`, `t21`.
+- **Also:** My stuff lists and deletes a member's TheGardenBux posts; account erase removes `uploads/gardenbux/` files; tables in
+  `scripts/init-sweep-batches.cjs` (`createGardenBuxTables`) + `db-types.ts`; the upload route is in `STREAMED_UPLOAD_PATHS` and
+  `tests/upload-inventory.test.mjs`.
+- **Tests:** `tests/gardenbux-22041.test.mjs` (a real server with a throwaway database, deleted at the end): closed gate, 1–30 files, fake
+  pictures refused, +1 start and own votes, marks once, pause and resume, +10 and its undo, the 100 limit, ban / PermaBan and their undos,
+  reports to user id 1 only, −5 only hides (no report), −10 / −30 and undo, the ledger sources, Traffic pages 21 and 20, the beacon, the sign-up
+  cap from midnight Eastern (winter, summer and both daylight-saving days), the one-post-at-a-time window, refused fake
+  'gardenbux' credits.
+- **Commit:** "MinininininininiUpgrade", together with 22.037 to 22.040 (made and pushed only on Salem's word).
+- **Undo:** `git revert` the commit, rebuild both. The GardenBux tables can stay (nothing else reads them). To stop the tickets without a
+  revert, switch "Bux From TheGardenBux Being Given Out" to No.

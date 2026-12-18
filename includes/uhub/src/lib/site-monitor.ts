@@ -7,7 +7,8 @@
 // Sent in one small batch every 60 s and when the tab is hidden (navigator.sendBeacon) to POST /api/monitor/beacon.
 // Nothing at all is sent when the browser asks not to be tracked (Global Privacy Control / Do Not Track), except errors.
 // 13.046: + 'memebox' (a MemeBox button, by name) and 'memeview' (a MemeBox post was on screen 2 s; its number only).
-type Ev = { k: 'click' | 'view' | 'vital' | 'error' | 'funnel' | 'memebox' | 'memeview'; n: string; a?: string; ms?: number; p?: string };
+// 22.038: + 'pixel' (a Million-Pixel#23 button, by name; counts only).
+type Ev = { k: 'click' | 'view' | 'vital' | 'error' | 'funnel' | 'memebox' | 'memeview' | 'pixel' | 'garden'; n: string; a?: string; ms?: number; p?: string };
 
 const ENDPOINT = '/api/monitor/beacon';
 const FLUSH_MS = 60_000;
@@ -116,6 +117,14 @@ export function trackFunnel(step: 'opened uHub') {
 /** README 13.046: a MemeBox button was used (only the names the server knows are counted; see memebox-stats.ts). */
 export function trackMemeBox(action: string) {
   push({ k: 'memebox', n: action });
+}
+/** README 22.038: a Million-Pixel#23 button was used (only the names in million-pixel-stats.ts MILLION_PIXEL_ACTIONS are counted). */
+export function trackMillionPixel(action: string) {
+  push({ k: 'pixel', n: action });
+}
+/** README 22.041: a TheGardenBux button was used (only the names in gardenbux-stats.ts GARDENBUX_ACTIONS are counted). */
+export function trackGardenBux(action: string) {
+  push({ k: 'garden', n: action });
 }
 const memeViewsSent = new Set<string>();
 /** README 13.046: a MemeBox post was on screen for 2 seconds. Sent once per post per tab per day (the server checks again). */

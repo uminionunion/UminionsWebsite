@@ -1,3 +1,4 @@
+import { trafficWatchers } from './admin-roles.js'; // 22.039
 import { randomUUID, createHash } from 'crypto';
 import path from 'path';
 import { logsDb, ERROR_KEEP_DAYS } from './monitor-db.js';
@@ -128,7 +129,9 @@ export function startTraceCleanup() {
     catch { /* next hour */ } }, 60 * 60 * 1000).unref();
 }
 export function addErrorTraceRoutes(router, authenticate) {
-    const userOne = (req, res, next) => (Number(req.user?.userId) === 1 ? next() : res.status(403).json({ error: 'Only the admin user id 1 can see error traces.' }));
+    // ~~const userOne: Handler = (req, res, next) => (Number((req as any).user?.userId) === 1 ? next() : res.status(403).json({ error: 'Only the admin user id 1 can see error traces.' }));~~
+    // (out of date, 22.039: every admin with the Traffic button, watch only; "mark seen" stays with the top admins. admin-roles.ts trafficWatchers)
+    const userOne = trafficWatchers('error traces');
     const guard = [authenticate, userOne];
     // Page "Error traces": the newest traces, grouped by the same place in the code, with filters.
     router.get('/api/monitor/traces', ...guard, (req, res) => {

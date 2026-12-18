@@ -829,12 +829,99 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "updated_at"
     ],
     "PixelTicketLedger": [
+      "balance_after",
       "created_at",
       "delta",
       "id",
       "reason",
       "ref",
+      "source",
       "user_id"
+    ],
+    "UserInventoryItems": [
+      "created_at",
+      "id",
+      "item_key",
+      "kind",
+      "name",
+      "quantity",
+      "updated_at",
+      "user_id"
+    ],
+    "UserInventoryLedger": [
+      "created_at",
+      "delta",
+      "id",
+      "item_key",
+      "kind",
+      "reason",
+      "ref",
+      "source",
+      "user_id"
+    ],
+    "GardenBuxPosts": [
+      "admin_bonus",
+      "caption",
+      "created_at",
+      "downvotes",
+      "id",
+      "reported_at",
+      "upvotes",
+      "user_id"
+    ],
+    "GardenBuxMedia": [
+      "display_order",
+      "id",
+      "kind",
+      "post_id",
+      "url"
+    ],
+    "GardenBuxVotes": [
+      "created_at",
+      "id",
+      "post_id",
+      "user_id",
+      "vote"
+    ],
+    "GardenBuxRewards": [
+      "created_at",
+      "id",
+      "mark",
+      "post_id",
+      "ref",
+      "user_id"
+    ],
+    "GardenBuxBans": [
+      "banned_by",
+      "created_at",
+      "id",
+      "lifted_at",
+      "lifted_by",
+      "reason",
+      "user_id"
+    ],
+    "GardenBuxReports": [
+      "auto",
+      "created_at",
+      "handled_at",
+      "id",
+      "owner_id",
+      "post_id",
+      "reason",
+      "reporter_id",
+      "status"
+    ],
+    "GardenBuxAdminLog": [
+      "action",
+      "admin_id",
+      "created_at",
+      "detail",
+      "id",
+      "post_id",
+      "target_user_id",
+      "undo_of",
+      "undone_at",
+      "undone_by"
     ],
     "WalletLedger": [
       "account",

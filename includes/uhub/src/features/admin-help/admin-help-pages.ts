@@ -13,7 +13,7 @@ export type HelpWho = 'top' | 'userOne' | 'radio' | 'traffic';
 export type HelpSteps = { title: string; steps: string[] };
 export type HelpPage = {
   id: string;
-  section: 'Start' | 'Admin Hub: Pictures + carousels' | 'Admin Hub: Members + reports' | 'Admin Hub: Site + traffic' | 'Store' | 'Traffic' | 'Fixes, step by step';
+  section: 'Start' | 'Admin Hub: Pictures + carousels' | 'Admin Hub: Members + reports' | 'Admin Hub: Site + traffic' | 'Store' | 'Traffic' | 'TheGardenBux' | 'Fixes, step by step';
   title: string;
   where: string;
   who: HelpWho[];
@@ -38,13 +38,14 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
   },
   {
     id: 'roles', section: 'Start', title: 'Who can do what', where: 'Everywhere', who: ['top', 'radio', 'traffic'],
-    what: 'The site has a few kinds of admin. User id 1 (the unionHouse) can do everything. Top admins (is_high_high_high_admin) see the whole Admin Hub and Traffic. User id 10 ("uA") is a high-high admin limited to two things: the Traffic button and UnionRadio#15 moderation.',
+    what: 'The site has a few kinds of admin. User id 1 (the unionHouse) can do everything. Top admins (is_high_high_high_admin) see the whole Admin Hub and Traffic. User id 10 ("uA") is a high-high admin limited to two things: the Traffic button (every page but UmiMatch, 22.039) and UnionRadio#15 moderation.',
     collects: ['Nothing: this page only explains.'],
     notes: [
       'uA cannot add products to regional stores 1–30, open Site settings, Store, or Draft uminionMail, even though uA is marked high-high admin. The server refuses those for a limited admin.',
       'uA reads every report (Traffic → page 15, the Reports box) but cannot press the buttons on a report; uA acts through UnionRadio#15 moderation.',
       'uA watches Traffic but cannot press the buttons that run or change something there (Check now, Mark as looked at, Clean up now, I made a backup today, Check health, Check everything now). The server refuses them too.',
       'uA never sees who posted an anonymous entry, anywhere (moderation, Reports, Traffic pages 15 and 16).',
+      '22.039 (Salem): uA has no UmiMatch at all: the heart (button 3) is greyed out, nothing opens UmiMatch, no UmiMatch banners, no phone UmiMatch button, no Traffic page 12. A UmiMatch profile uA had is taken out at start-up.',
       'Switches in the users table (edit by hand in uhub-sqlite-web only if needed): is_traffic_viewer, is_radio_moderator, is_limited_admin, is_banned_from_unionradio.',
     ],
   },
@@ -138,7 +139,7 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
     howTo: [{ title: 'The four pages', steps: [
       'Page 1 Site: ads up top / down bottom (and phones), left/right carousel ads, the middle scrollbar, show account numbers, the far-right default store, phone up-top banners, the Monthly24th background picture and its words.',
       'Page 2 Store titles: the "Store NN" titles in the far-right column; press Save the store titles.',
-      'Page 3 Posting: who may post without logging in (Share-A-Thought, Go-Live!, the front-page phone microphone) and whether logged-out visitors can read the World Feed.',
+      'Page 3 Posting: who may post without logging in (Share-A-Thought, Go-Live!, the front-page phone microphone), whether logged-out visitors can read the World Feed, and (22.041) whether TheGardenBux gives out Black tickets.',
       'Page 4 Alerts: the same switches as the Alerts button.',
     ] }],
   },
@@ -160,6 +161,7 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
     what: 'The store\'s admin window. WooCommerce is the source of truth for products, prices, cart and Stripe; the uHub copies it by SKU. Tabs: Seller payouts, SKU report, WooCommerce items (user id 1), Problems, Switches.',
     collects: ['Store actions are logged first in StoreActionLog (never paid twice, payments never retried).'],
     howTo: [{ title: 'Sync now', steps: ['Press Sync now (top right) to copy WooCommerce\'s products onto the uHub right away (it also runs by itself).', 'The SKU report tab shows when the last sync ran and whether it failed.'] }],
+    notes: ['22.039: a member\'s new or changed item goes to WooCommerce by itself the moment it is saved; nobody has to press Sync now. If WordPress could not take it right then, the next sync (each hour, or Sync now) sends it again, up to 25 a time. Never one in the Trash or one deleted in WooCommerce on purpose.'],
   },
   {
     id: 'store-payouts', section: 'Store', title: 'Store → Seller payouts', where: 'Admin Hub → Store → Seller payouts', who: ['top'], covers: ['Seller payouts'],
@@ -210,6 +212,18 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
     howTo: [
       { title: 'Set a Chatroom 3 password', steps: ['Switches → Chatroom 3 passwords.', 'Pick a room #01–#30 in the list, or "All rooms (shared password)" for every room without its own.', 'Type the new password (8 to 200 characters) and press Save.', 'To send a room back to the shared password, pick it and press "Use the shared password".'] },
       { title: 'Give PixelTickets for a logged-out order', steps: ['Fill in the WooCommerce order number, the item number and the member\'s user id.', 'Press Give.'] },
+      { title: 'Sell a PixelTickets pack (22.037)', steps: [
+        'In WooCommerce, make a normal product (not one sent from the uHub) whose name ends in "= N PixelTickets", for example "Pro- 1 GoldTicket = 250 PixelTickets", or give it the SKU PIXELTICKETS-250.',
+        'Publish it with a price. Within an hour (or after Store → Sync now) it shows under "Buy PixelTickets" in Million-Pixel#23.',
+        'A paid order adds the tickets to the buyer once; a refund takes them back. A product a member sells never counts as tickets.',
+        'Everyone starts at 0 PixelTickets, the first 300 accounts too, until you have tested (bringing the gift back is Quest 153). The board stays closed until you open it here.',
+      ] },
+      { title: 'Test the board as a member (22.038)', steps: [
+        'Log in and open Million-Pixel#23 (custom button 4, or Home → My Inventory → Use next to PixelTickets).',
+        'Click a pixel: the box says Empty or Taken (and "by you"), what painting it costs (1, 2, 4 … 512 PixelTickets for coats 1 to 10), which layer it would be, and how many tickets you have and will have left.',
+        'Press Paint. Your tickets go down in the board and in Home → My Inventory (its Recent changes list the pixel and layer). Paint the same pixel again to put a second layer on top; the Layers 1–10 buttons show each layer of the whole board.',
+        'A 1,000 pack pays for a 1-ticket pixel and leaves 999: tickets are one balance, never kept as one big ticket.',
+      ] },
     ],
   },
 
@@ -251,8 +265,9 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
     what: 'The sign-up funnel, how many come back after 1, 7 and 30 days, failed log-ins, sign-ups and active members per day.', collects: ['Counts only, no names.'] },
   { id: 't11', section: 'Traffic', title: 'Traffic 11: Store + email', where: 'Traffic → page 11', who: ['traffic'], covers: ['Store + email', 'Month by month', 'Last 30 days'],
     what: 'WooCommerce numbers, paid orders (last 30 days or month by month), all orders by state, and emails sent by WordPress.', collects: ['Order counts and totals, no buyer details.'] },
-  { id: 't12', section: 'Traffic', title: 'Traffic 12: UmiMatch', where: 'Traffic → page 12', who: ['traffic'], covers: ['UmiMatch'],
-    what: 'Joining and leaving, swiping, talking and playing, safety (blocks, reports), button clicks inside UmiMatch, and what members are looking for.', collects: ['Counts only.'] },
+  { id: 't12', section: 'Traffic', title: 'Traffic 12: UmiMatch', where: 'Traffic → page 12', who: ['top'], covers: ['UmiMatch'],
+    what: 'Joining and leaving, swiping, talking and playing, safety (blocks, reports), button clicks inside UmiMatch, and what members are looking for.', collects: ['Counts only.'],
+    notes: ['22.039 (Salem): the one Traffic page uA (user id 10) does not get.'] },
   { id: 't13', section: 'Traffic', title: 'Traffic 13: MemeBox', where: 'Traffic → page 13', who: ['traffic'], covers: ['MemeBox'],
     what: 'Votes, favorites, comments and posts, button clicks, the most viewed posts, views per day, and user 3\'s post queue.', collects: ['Counts only.'] },
   { id: 't14', section: 'Traffic', title: 'Traffic 14: Databases + ports', where: 'Traffic → page 14', who: ['traffic'], covers: ['Databases + ports'],
@@ -267,11 +282,50 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
   { id: 't16', section: 'Traffic', title: 'Traffic 16: unionTV + diagnostics', where: 'Traffic → page 16', who: ['traffic'], covers: ['unionTV + diagnostics'],
     what: 'unionTV#15 and Go-Live! right now, views, the most watched airings, what went wrong, and every browser\'s own play and record report.',
     collects: ['Playback reports from browsers (no names for anonymous posts when uA looks).'] },
-  { id: 't17', section: 'Traffic', title: 'Traffic 17: Store sales', where: 'Traffic → page 17', who: ['userOne'], covers: ['Store sales'],
+  { id: 't17', section: 'Traffic', title: 'Traffic 17: Store sales', where: 'Traffic → page 17', who: ['traffic'], covers: ['Store sales'],
     what: 'Sales, shipping, sellers and products for the past week, 30 days, 90 days and year, and every sale newest first (who bought what from whom).', collects: ['Sales records (no card numbers or addresses).'] },
-  { id: 't18', section: 'Traffic', title: 'Traffic 18–19: Error traces', where: 'Traffic → pages 18 and 19', who: ['userOne'], covers: ['Error traces', 'Error trace detail'],
+  { id: 't18', section: 'Traffic', title: 'Traffic 18–19: Error traces', where: 'Traffic → pages 18 and 19', who: ['traffic'], covers: ['Error traces', 'Error trace detail'],
     what: 'Every error with the steps that led to it, grouped by "same error, same place", and a detail page for one trace.',
     collects: ['Error traces, always cleaned: never tokens, passwords, emails, phones, card numbers, IP addresses or what was typed.'] },
+  { id: 't20', section: 'Traffic', title: 'Traffic 20: Million-Pixel', where: 'Traffic → page 20', who: ['traffic'], covers: ['Million-Pixel'],
+    what: 'Million-Pixel#23 for the past day, week, 30, 90 days and year: packs sold and paid, PixelTickets bought, refunded and spent, coats of paint (on empty pixels and on top of others), painters, pixel looks, refused paints and why, the board\'s button clicks, layers, packs sold, members with tickets, every ticket change (who, +/−, why) and the newest coats. 22.040: PixelTickets of each colour (every member\'s tickets piled up into the biggest colours, 1 PixelTicket = 1 Black, then added up), the top 10 holders, the top 10 holders of each colour, where every ticket came from and went (bought, given by user id 1, refunded, spent, gifts), and the Ticket check (money check).',
+    collects: ['Every ticket change and every coat of paint, with the member (kept for good, like the store records).', 'Pixel looks, refusals and button clicks as daily counts only (kept 400 days, no accounts).'],
+    howTo: [{ title: 'Check a test purchase (22.038)', steps: [
+      'Buy a pack while logged in, then open Traffic → page 20.',
+      '"Every ticket change" shows +N "Bought (order #…)" for your account once the payment went through, and Home → My Inventory shows the same number.',
+      'Paint a pixel: a −1 line (first coat) or −2, −4 … (coats on top) shows up, and "Newest coats of paint" names the pixel and its layer.',
+    ] }, { title: 'Read the Ticket check (22.040)', steps: [
+      'Green "All good" means every member\'s ledger adds up to their balance and every bought row points at a paid order line worth exactly that many tickets.',
+      'Anything listed in red is worth a look (possible fraud or a bug): it names the member and the ledger row.',
+      'The 1,941 tickets user id 1 gave user id 3 (one of each colour) are real tickets: they are in every total, and their ledger row says "Given by user id 1".',
+    ] }] },
+
+  { id: 't21', section: 'Traffic', title: 'Traffic 21: TheGardenBux', where: 'Traffic → page 21', who: ['traffic'], covers: ['TheGardenBux'],
+    what: 'TheGardenBux (22.041) for the past day, week, 30, 90 days and year: posts, posters, Black tickets given and winners, votes and button clicks; totals (posts, pictures and videos, votes, removed posts, bans, reports); the Black tickets TheGardenBux gave next to the tickets bought (kept apart in the PixelTicket ledger as "TheGardenBux"), the top 10 winners and posts, the last 50 tickets, the admin log, and the ticket check.',
+    collects: ['Posts, votes, tickets and admin actions with the member (kept like the store records).', 'Button clicks and server steps as daily counts only (kept 400 days, no accounts).'],
+    howTo: [{ title: 'Read the ticket check', steps: [
+      'Green means every Black ticket TheGardenBux gave has exactly one PixelTicket ledger row of 1 ticket for the same member, and nobody has more than 100.',
+      'Anything in red names the reward or ledger row to look at (possible fraud or a bug).',
+      'Traffic → page 20 also shows these tickets as "From TheGardenBux", apart from "Bought (paid orders)".',
+    ] }] },
+  {
+    id: 'gardenbux', section: 'TheGardenBux', title: 'TheGardenBux (button 14)', where: 'Page 1 of the 10,000 buttons → button 14 (the bumblebee on green)', who: ['userOne'],
+    what: 'A second MemeBox: members share a post of up to 30 pictures or videos and vote up or down (their own post too; every post starts at +1 with its owner\'s vote). The first time a post reaches +10, +20, +30 … its owner gets 1 Black ticket (1 PixelTicket) in My Inventory and a umiMail; each mark pays once, at most 100 per member. Posts show one at a time and move on by themselves like MemeBox posts. −5 only hides a post (members can tap it to show it or go to the next post), −10 reports it to user id 1 for moderation, −30 removes it. For now only user id 1 sees the bee; everyone else still gets the wrench (GitHub).',
+    collects: ['The pictures, videos and caption a member shares, their votes and reports, and every Black ticket given (with the member).'],
+    howTo: [{ title: 'Your tools on every post', steps: [
+      '+10: gives the post 10 points at once; if that passes a mark, the owner gets the Black ticket straight away.',
+      'Remove: takes the post down (kept in DeletedContent).',
+      'Ban: the member can\'t post, vote or win tickets in TheGardenBux; their posts stay up.',
+      'PermaBan: bans the member from the whole site.',
+      'Open "Admin log, reports and bans": every action, and every removal at −30, has Undo. Undo of +10 takes the points off but keeps a ticket already given.',
+    ] }, { title: 'Open it to everyone later (Quest 154)', steps: [
+      'Tell Claude to open TheGardenBux: the bee then shows on button 14 for every member, and the wrench moves to replace button 24.',
+    ] }],
+  },
+  {
+    id: 'gardenbux-switch', section: 'TheGardenBux', title: 'Pause the Black tickets', where: 'Admin Hub → Site + traffic → Site settings → page 3', who: ['userOne'],
+    what: 'The switch "Bux From TheGardenBux Being Given Out: Yes or No?". No pauses every Black ticket from TheGardenBux; posts and votes keep working. Marks a post reaches while paused are paid at that post\'s next vote or +10 after you switch it back to Yes.',
+    collects: ['Only your choice.'] },
 
   // ───────────────────────── Fixes, step by step ─────────────────────────
   {

@@ -1,3 +1,4 @@
+import { hasNoUmiMatch } from './admin-roles.js'; // 22.039
 import { sql } from 'kysely';
 import { db } from './db.js';
 import { dayOf, logsDb } from './monitor-db.js';
@@ -66,7 +67,12 @@ async function umiMatchPage() {
     return { periods, now, intentions, daily };
 }
 export function addUmiMatchStatsRoutes(router, admin) {
-    router.get('/api/monitor/umimatch', ...admin, async (_req, res, next) => {
+    router.get('/api/monitor/umimatch', ...admin, async (req, res, next) => {
+        // 22.039 (Salem): uA (user id 10) sees every Traffic page except this one.
+        if (await hasNoUmiMatch(req.user?.userId)) {
+            res.status(403).json({ error: 'UmiMatch is turned off for this account.' });
+            return;
+        }
         try {
             res.json(await umiMatchPage());
         }

@@ -1727,6 +1727,13 @@ img.uhub-skeleton { font-size: 0; }
   color: #ffffff !important;
 }
 .uhub-root .uhub-projector-button:hover { filter: brightness(1.15); }
+/* 22.041 (Salem): TheGardenBux button (14 on page 1, user id 1 for now): yellow bumblebee on a green gradient, like the platinum/gold ones. */
+.uhub-root .uhub-gardenbux-button {
+  background-image: linear-gradient(45deg, #14532d 0%, #15803d 25%, #4ade80 50%, #bbf7d0 60%, #22c55e 80%, #166534 100%) !important;
+  border-color: #86efac !important;
+  color: #ffffff !important;
+}
+.uhub-root .uhub-gardenbux-button:hover { filter: brightness(1.1); }
 
 /* 13.059 (Quest 120, accessibility): when the visitor's system asks for less motion, the ticker, U pulse, shimmer, skeletons and
    sliding stop (one quick change instead). Keyboard users always see where they are (orange ring); mouse clicks show no ring. */

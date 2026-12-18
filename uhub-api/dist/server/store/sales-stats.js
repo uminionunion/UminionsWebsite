@@ -1,3 +1,4 @@
+import { trafficWatchers } from '../admin-roles.js'; // 22.039
 import { db } from '../db.js';
 const DAY = 86400000;
 const hoursBetween = (from, to) => {
@@ -92,11 +93,8 @@ export async function salesPage(now = Date.now()) {
     };
 }
 export function addSalesStatsRoutes(router, authenticate) {
-    const userOne = (req, res, next) => {
-        if (Number(req.user?.userId) === 1)
-            return next();
-        res.status(403).json({ error: 'Only user id 1 can see the store sales.' });
-    };
+    // ~~user id 1 only~~ (out of date, 22.039: every admin with the Traffic button, watch only; admin-roles.ts trafficWatchers)
+    const userOne = trafficWatchers('the store sales');
     router.get('/api/monitor/sales', authenticate, userOne, async (_req, res, next) => {
         try {
             res.set('Cache-Control', 'no-store, private').json(await salesPage());

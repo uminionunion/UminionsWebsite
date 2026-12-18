@@ -52,14 +52,14 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
     await promisify(execFile)(process.execPath, ['scripts/init-data.cjs'], { cwd: root, env });
 
     const db = new Database(path.join(directory, 'database.sqlite'));
-    // V3.06 schema (21.003) and the first-300 gift (21.010): every account here is in the first 300, so each has exactly 1 ticket.
+    // V3.06 schema (21.003). 22.037 (v3.6.9, Salem): the first-300 gift (21.010) is off until Salem has tested, so everyone starts at 0.
     const userColumns = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
     for (const column of ['token_version', 'email', 'phone_number']) assert.ok(userColumns.includes(column), column);
     for (const table of ['WooProducts', 'StoreOrders', 'StoreOrderLines', 'SellerEscrow', 'StoreActionLog', 'PixelTicketLedger', 'UmiMailQueue', 'SecretSettings']) {
       assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table), table);
     }
     const tickets = id => db.prepare('SELECT total_pixeltickets AS n FROM MillionPixelUserTickets WHERE user_id = ?').get(id)?.n ?? 0;
-    assert.deepEqual([tickets(1), tickets(4), tickets(5)], [1, 1, 1], 'the first 300 accounts get 1 PixelTicket each');
+    assert.deepEqual([tickets(1), tickets(4), tickets(5)], [0, 0, 0], 'everyone starts at 0, the first 300 accounts too (22.037)');
     // The seller's own product, linked to WooCommerce by its SKU.
     db.prepare("INSERT INTO MainHubUpgradeV001ForProducts(name,store_type,user_id,price,sku_id) VALUES ('Seller tee','user',4,20,'SELLER-TEE')").run();
 
@@ -155,7 +155,7 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
     const gross = 2000 + 140 + shippingShare;
     assert.deepEqual([escrow[0].seller_user_id, escrow[0].gross_cents, escrow[0].seller_cents, escrow[0].union_cents, escrow[0].state],
       [4, gross, Math.floor(gross * 0.97), gross - Math.floor(gross * 0.97), 'awaiting_shipment'], '97% seller / 3% Union of item + tax + shipping share');
-    assert.equal(tickets(5), 1 + 200, '2 packs × 100 PixelTickets, credited once');
+    assert.equal(tickets(5), 200, '2 packs × 100 PixelTickets, credited once');
     assert.equal(db.prepare("SELECT count(*) AS n FROM PixelTicketLedger WHERE ref LIKE 'wc:101:%'").get().n, 1);
     assert.equal(notes.filter(n => n.id === 101 && n.delivered).length, 1, '"delivered" written back to WooCommerce once');
     const purchase = db.prepare("SELECT * FROM StoreActionLog WHERE action_key = 'order:101:paid'").get();
@@ -240,7 +240,7 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
     await sleep(3500);
     await nudge(101);
     await sleep(3500);
-    assert.equal(tickets(5), 1, 'the 200 bought tickets are taken back, once');
+    assert.equal(tickets(5), 0, 'the 200 bought tickets are taken back, once');
     assert.equal(db.prepare('SELECT state FROM SellerEscrow WHERE id = ?').get(escrowId).state, 'payout_sent', 'money already sent is not silently changed');
 
     // ---- 5. A failed payment: the buyer is told once, nothing is held or credited ----
@@ -255,7 +255,7 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
     orders.set(103, order(103, 'processing', [line(4, 'SELLER-TEE', 'Seller tee', 1, '20.00', '0'), line(5, 'PIXELTICKETS-100', '100 PixelTickets', 1, '10.00', '0')]));
     await nudge(103);
     await sleep(3500);
-    assert.equal(tickets(5), 101, 'order 103 adds 100 tickets');
+    assert.equal(tickets(5), 100, 'order 103 adds 100 tickets');
     assert.equal(db.prepare('SELECT state FROM SellerEscrow WHERE wc_order_id = 103').get().state, 'awaiting_shipment');
     Object.assign(orders.get(103), { status: 'refunded', total_refunded: '35.00' }); // the lines keep refunded_total '0'
     await nudge(103);
@@ -263,7 +263,7 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
     await nudge(103);
     await sleep(3500);
     assert.equal(db.prepare('SELECT state FROM SellerEscrow WHERE wc_order_id = 103').get().state, 'refunded', 'a refund with no lines still clears the hold');
-    assert.equal(tickets(5), 1, 'and takes the tickets back, once');
+    assert.equal(tickets(5), 0, 'and takes the tickets back, once');
     // A part refund with no lines can't be matched to a seller: user 1 is told once, nothing else changes.
     orders.set(104, order(104, 'processing', [line(6, 'SELLER-TEE', 'Seller tee', 1, '20.00', '0')]));
     await nudge(104);

@@ -10,6 +10,7 @@ import { X, BarChart3, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { fetchWpStats, NOT_ALLOWED_TEXT } from '../../lib/traffic-viewer'; // 22.034
 import { useAuth } from '../../hooks/useAuth'; // 22.034
+import { hasNoUmiMatch } from '../../lib/umimatch-access'; // 22.039
 
 const HealthPage = React.lazy(() => import('./HealthPages'));
 // Same order as HEALTH_PAGES in HealthPages.tsx (written here too so the titles show before that file loads).
@@ -17,8 +18,11 @@ const PAGE_TITLES = ['Traffic', 'Endpoints + uptime', 'Errors + logs', 'Speed', 
   'UmiMatch', 'MemeBox', 'Databases + ports', // 13.046: + pages 12–14
   'UnionRadio', // 13.054: + page 15
   'unionTV + diagnostics', // 13.059: + page 16
-  'Store sales', // 21.028: + page 17 (user id 1 only)
-  'Error traces', 'Error trace detail']; // 21.031: + pages 18–19 (user id 1 only)
+  'Store sales', // 21.028: + page 17 (~~user id 1 only~~ 22.039: every Traffic viewer)
+  'Error traces', 'Error trace detail', // 21.031: + pages 18–19 (~~user id 1 only~~ 22.039: every Traffic viewer)
+  'Million-Pixel', // 22.038: + page 20 (~~user id 1 only~~ 22.039: every Traffic viewer)
+  'TheGardenBux']; // 22.041: + page 21 (every Traffic viewer, watch only)
+const UMIMATCH_PAGE = PAGE_TITLES.indexOf('UmiMatch'); // 22.039: hidden from uA (user id 10)
 
 type Period = { label: string; days: number; hits: number; mobile: number; logged: number; visitors: number };
 type Day = { day: string; hits: number; visitors: number };
@@ -35,8 +39,14 @@ const TrafficModal = ({ onClose }: { onClose: () => void }) => {
   const [hovered, setHovered] = useState<number | null>(null);
   const [showTable, setShowTable] = useState(false);
   const [page, setPage] = useState(0);
-  // 22.034 (Salem C): pages 17–19 (Store sales, Error traces) are user id 1's only, so other Traffic viewers (uA) get pages 1–16.
-  const pageCount = useAuth().user?.id === 1 ? PAGE_TITLES.length : 16;
+  // ~~22.034 (Salem C): pages 17–19 (Store sales, Error traces) and 20 (Million-Pixel, 22.038) are user id 1's only, so other Traffic viewers (uA) get pages 1–16.~~
+  // ~~const pageCount = useAuth().user?.id === 1 ? PAGE_TITLES.length : 16;~~ (out of date, 22.039)
+  // 22.039 (Salem): "uA is complete, anything traffic related except umimatch he can see." Every admin with the Traffic button sees
+  // every page; a limited admin (uA, user id 10) sees all but page 12 (UmiMatch). `page` stays the page's real number (0-based).
+  const noUmiMatch = hasNoUmiMatch(useAuth().user);
+  const pages = PAGE_TITLES.map((_, i) => i).filter(i => !(noUmiMatch && i === UMIMATCH_PAGE));
+  const at = Math.max(0, pages.indexOf(page));
+  const pageCount = pages.length;
 
   useEffect(() => {
     fetchWpStats('traffic') // 22.034: ~~'/?rest_route=/uminion/v1/traffic'~~ (top admin only); now every admin with the Traffic button
@@ -67,12 +77,12 @@ const TrafficModal = ({ onClose }: { onClose: () => void }) => {
         <Button type="button" variant="outline" size="icon" aria-label="Close Traffic" onClick={onClose}><X className="h-4 w-4" /></Button>
       </div>
       <nav className="mb-3 flex flex-wrap items-center gap-2" aria-label="Traffic pages">
-        <Button type="button" variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(p => Math.max(0, p - 1))}><ChevronLeft className="mr-1 h-4 w-4" />Previous page</Button>
+        <Button type="button" variant="outline" size="sm" disabled={at === 0} onClick={() => setPage(pages[Math.max(0, at - 1)])}><ChevronLeft className="mr-1 h-4 w-4" />Previous page</Button>
         <select aria-label="Go to page" value={page} onChange={e => setPage(Number(e.target.value))} className="rounded border bg-gray-900 p-1 text-sm text-white" style={{ color: "#ffffff" }}>
-          {PAGE_TITLES.slice(0, pageCount).map((title, i) => <option key={title} value={i}>{i + 1}. {title}</option>)}
+          {pages.map(i => <option key={PAGE_TITLES[i]} value={i}>{i + 1}. {PAGE_TITLES[i]}</option>)}
         </select>
-        <Button type="button" variant="outline" size="sm" disabled={page >= pageCount - 1} onClick={() => setPage(p => Math.min(pageCount - 1, p + 1))}>Next page<ChevronRight className="ml-1 h-4 w-4" /></Button>
-        <span className="text-xs text-gray-400">{page + 1} of {pageCount}</span>
+        <Button type="button" variant="outline" size="sm" disabled={at >= pageCount - 1} onClick={() => setPage(pages[Math.min(pageCount - 1, at + 1)])}>Next page<ChevronRight className="ml-1 h-4 w-4" /></Button>
+        <span className="text-xs text-gray-400">{at + 1} of {pageCount}</span>
       </nav>
       {page > 0 && <Suspense fallback={<div className="h-40 animate-pulse rounded border border-gray-800 bg-gray-900" aria-busy="true" />}><HealthPage key={page} index={page - 1} /></Suspense>}
       {page === 0 && <>
