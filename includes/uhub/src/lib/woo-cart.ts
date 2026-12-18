@@ -5,7 +5,19 @@
 // out prices, tax, shipping and the total, and its checkout page takes the payment (Stripe). Nothing about money is computed here.
 // Which WooCommerce product a uHub product is comes from /api/store/woo-info (matched by SKU).
 export const OPEN_CHECKOUT_EVENT = 'uhub-open-checkout';
-export const openCheckout = () => window.dispatchEvent(new CustomEvent(OPEN_CHECKOUT_EVENT));
+/** One WooCommerce product bought straight away (22.043: a Million-Pixel cash stack), without touching the Main Cart. */
+export interface QuickBuy { wcId: number; name: string; quantity: number; permalink: string | null; }
+// 22.043: takes no arguments on purpose: MainCartView used to pass it straight to onClick, so a click event arrived here.
+// ~~export const openCheckout = () => window.dispatchEvent(new CustomEvent(OPEN_CHECKOUT_EVENT));~~ (same thing, now says so)
+export const openCheckout = () => { window.dispatchEvent(new CustomEvent(OPEN_CHECKOUT_EVENT, { detail: null })); };
+/** 22.043: opens the right-side checkout panel with only this product in the WooCommerce cart, straight to the pay step. */
+export const openQuickBuy = (item: QuickBuy) => {
+  if (!Number.isInteger(item.wcId) || item.wcId <= 0) return;
+  const quantity = Number.isInteger(item.quantity) && item.quantity > 0 && item.quantity <= 99 ? item.quantity : 1;
+  window.dispatchEvent(new CustomEvent(OPEN_CHECKOUT_EVENT, { detail: { quickBuy: { ...item, quantity } } }));
+};
+/** 22.043: sent when the checkout panel sees WooCommerce's "order received" page (MillionPixelView reloads its tickets). */
+export const ORDER_PLACED_EVENT = 'uhub-order-placed';
 
 export interface WooVariation { wc_id: number; name: string; price: string; purchasable: boolean; attributes: Record<string, string> | null; sku: string; }
 export interface WooInfo {

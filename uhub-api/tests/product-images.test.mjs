@@ -17,13 +17,16 @@ test('all store row/detail and cart controls retain handlers with explicit scope
   assert.match(css, /\.uhub-root button\.uhub-store-action \{[^}]*background-color: transparent;[^}]*color: #fff;/);
   assert.match(css, /\.uhub-root button\.uhub-store-action:hover \{[^}]*background-color: transparent;[^}]*color: #fff;/);
   const detail = await readFile(new URL('features/profile/MainUhubFeatureV001ForProductDetailModal.tsx', root), 'utf8');
-  assert.match(detail, /onClick=\{handleAddToCart\}\s*className="uhub-store-action uhub-detail-cart-button h-12 w-full"/);
+  // ~~className="uhub-store-action uhub-detail-cart-button h-12 w-full"~~ (out of date, 22.043: the cart button sits left in the buy row)
+  assert.match(detail, /onClick=\{handleAddToCart\}\s*className="uhub-store-action uhub-detail-cart-button h-12 /);
   assert.ok(detail.includes('const handleAddToCart = () => addToMainCart(product, Boolean(user));'));
   assert.ok(!/bg-orange-400 hover:bg-orange-500 text-white h-12/.test(detail), 'Detail cart is a transparent white icon, not an orange button');
   assert.ok(!main.includes('getCartUrl'), 'No cart button adds the first product SKU to the external cart');
   assert.ok(!main.includes('page001.uminion.com/cart'));
   assert.equal(main.split('onClick={showMainCart}').length - 1, 3, 'Union Store, Users\' Stores and Store 01-30 header carts open the Main Cart');
-  assert.match(css, /\.uhub-root button\.uhub-cart-checkout,[\s\S]*?cursor: not-allowed;/);
+  // ~~assert.match(css, /\.uhub-root button\.uhub-cart-checkout,[\s\S]*?cursor: not-allowed;/);~~ (out of date, 22.043: Checkout works,
+  // so it is orange; grey and "not allowed" only while the cart is empty)
+  assert.match(css, /\.uhub-root button\.uhub-cart-checkout:disabled \{[^}]*cursor: not-allowed;/);
   assert.ok(main.includes('void addToMainCart(p, Boolean(user));'), 'Each Store 01-30 product row has a cart button that adds that product');
   assert.equal(main.split('uhub-store-action uhub-tile-cart absolute bottom-1 right-9').length - 1, 2, 'Mountain store pages 2+ and user-store pages have a cart button left of the eye');
   assert.ok(main.includes('className="uhub-store-browser-close"'), 'Mountain modal X uses the black/white close style');

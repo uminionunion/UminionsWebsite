@@ -73,13 +73,28 @@
   color: #d1d5db;
 }
 
-.uhub-root button.uhub-cart-checkout,
+/* 22.043: ~~background-color: #374151; color: #9ca3af; border: 1px solid #4b5563; cursor: not-allowed; opacity: 1;~~
+   (out of date: that was the look from before WooCommerce was connected, so Checkout showed the "not allowed" cursor even
+   though it worked). Now an orange button that you can press; grey and "not allowed" only while the cart is empty. */
+.uhub-root button.uhub-cart-checkout {
+  background-color: #ea580c;
+  color: #ffffff;
+  border: 1px solid #fb923c;
+  cursor: pointer;
+  opacity: 1;
+  font-weight: 700;
+}
+
 .uhub-root button.uhub-cart-checkout:hover {
+  background-color: #f97316;
+  color: #ffffff;
+}
+
+.uhub-root button.uhub-cart-checkout:disabled {
   background-color: #374151;
   color: #9ca3af;
   border: 1px solid #4b5563;
   cursor: not-allowed;
-  opacity: 1;
 }
 
 .uhub-root .uhub-cart-toast {

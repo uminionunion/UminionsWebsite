@@ -10,6 +10,7 @@ import TicketColourChips from '../inventory/TicketColourChips'; // 22.040: ticke
 import { ticketColoursText, TICKET_COLOURS } from '../../lib/pixel-ticket-colours';
 import CashStack from './MillionPixelCashStack'; // 22.042: coloured cash stacks for the packs
 import PixelColourPicker from './PixelColourPicker'; // 22.042: the nicer colour picker
+import { openQuickBuy, ORDER_PLACED_EVENT } from '../../lib/woo-cart'; // 22.043: a cash stack pays in the right-side checkout panel
 
 // README 22.038 (Salem 2026-12-17): clicking a pixel opens a popup that says whether it is EMPTY or TAKEN (and by you), what painting it
 // costs (1, 2, 4 … 512 PixelTickets for coats 1 to 10), which layer the new coat would be, the colours already under it, and how many
@@ -56,6 +57,18 @@ const MillionPixelView = () => {
   useEffect(() => { loadPixels(); }, [loadPixels]);
   useEffect(() => { loadInventory(); if (user) void refreshInventory(); }, [user]);
   useEffect(() => { trackMillionPixel('open board'); }, []);
+  // 22.043: after an order is placed in the checkout panel, the tickets arrive once WooCommerce confirms the payment (a few seconds
+  // to a minute), so look again a few times instead of asking the member to reopen the board.
+  useEffect(() => {
+    if (!user) return;
+    const timers: number[] = [];
+    const onPlaced = () => {
+      for (const wait of [4_000, 15_000, 45_000]) timers.push(window.setTimeout(() => { loadInventory(); void refreshInventory(); }, wait));
+    };
+    window.addEventListener(ORDER_PLACED_EVENT, onPlaced);
+    return () => { window.removeEventListener(ORDER_PLACED_EVENT, onPlaced); timers.forEach(id => window.clearTimeout(id)); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
@@ -161,19 +174,24 @@ const MillionPixelView = () => {
           {message && <p role="status" className="mt-2 text-xs text-cyan-200" data-pixel-message>{message}</p>}
           {/* Blue in Salem's picture, replaced: each pack is a stack of cash in its ticket colour, below the board. */}
           {showPacks && <div className="mt-3" data-pixel-packs>
-            <p className="mb-1 text-xs text-muted-foreground">Buy PixelTickets (opens the store):</p>
+            {/* ~~Buy PixelTickets (opens the store):~~ (22.043: pays right here, in the checkout panel) */}
+            <p className="mb-1 text-xs text-muted-foreground">Buy PixelTickets (pay right here):</p>
             <div className="flex flex-wrap justify-center gap-2">
               {packs.map(pack => {
-                if (!pack.permalink) return null;
+                // ~~if (!pack.permalink) return null;~~ (22.043: the panel needs only the WooCommerce product number)
+                if (!Number.isInteger(pack.wc_id) || pack.wc_id <= 0) return null;
                 const colour = TICKET_COLOURS.find(c => c.value <= pack.pixeltickets) || TICKET_COLOURS[TICKET_COLOURS.length - 1];
                 const label = `${pack.pixeltickets.toLocaleString()} PixelTicket${pack.pixeltickets === 1 ? '' : 's'} (${ticketColoursText(pack.pixeltickets)}) for $${pack.price}`;
-                return <a key={pack.wc_id} href={pack.permalink} target="_blank" rel="noopener" onClick={() => trackMillionPixel('buy pack')} title={label} aria-label={`Buy ${label}`}
-                  className="flex w-[4.75rem] flex-col items-center rounded-lg border border-gray-700 px-1 py-1 text-center hover:border-cyan-400 hover:bg-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300"
-                  data-pixel-pack={colour.key}>
+                // 22.043: ~~<a href={pack.permalink} target="_blank" …>~~ opened a new tab; now this exact pack goes alone into the WooCommerce
+                // cart and the right-side checkout panel opens at the pay step. Tickets still arrive only after the payment is confirmed.
+                return <button key={pack.wc_id} type="button" title={label} aria-label={`Buy ${label}`}
+                  onClick={() => { trackMillionPixel('buy pack'); openQuickBuy({ wcId: pack.wc_id, name: label, quantity: 1, permalink: pack.permalink }); }}
+                  className="flex w-[4.75rem] flex-col items-center rounded-lg border border-gray-700 bg-transparent px-1 py-1 text-center text-white hover:border-cyan-400 hover:bg-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300"
+                  data-pixel-pack={colour.key} data-pixel-pack-wc={pack.wc_id}>
                   <CashStack colour={colour} />
                   <span className="text-[11px] font-semibold leading-tight">{colour.name}</span>
                   <span className="text-[11px] leading-tight text-muted-foreground tabular-nums">{pack.pixeltickets.toLocaleString()} · ${pack.price}</span>
-                </a>;
+                </button>;
               })}
             </div>
           </div>}

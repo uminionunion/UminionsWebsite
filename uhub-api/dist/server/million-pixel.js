@@ -34,7 +34,9 @@ router.get('/api/million-pixel/inventory', requireAuth, async (req, res) => {
         const inventory = await ensureInventory(req.user.userId);
         // 21.010: the PixelTickets packs for sale (from the WooCommerce catalog copy), so the uHub can offer "Buy PixelTickets".
         const packs = await db.selectFrom('WooProducts').select(['wc_id', 'parent_id', 'name', 'price', 'pixeltickets', 'permalink', 'sku'])
-            .where('pixeltickets', '>', 0).where('purchasable', '=', 1).where('missing_since', 'is', null).orderBy('pixeltickets').execute();
+            .where('pixeltickets', '>', 0).where('purchasable', '=', 1).where('missing_since', 'is', null)
+            .where('status', '=', 'publish') // 22.043: a cash stack now pays straight away, so a draft or trashed pack is never offered
+            .orderBy('pixeltickets').execute();
         res.json({ inventory, packs, open: req.user.userId === 1 || await boardOpen() });
     }
     catch (error) {

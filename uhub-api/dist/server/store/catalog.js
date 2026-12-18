@@ -290,6 +290,22 @@ export async function wooInfoFor(productIds, skus) {
     const byProduct = {};
     for (const p of products)
         byProduct[String(p.id)] = bySku[normalizeSku(p.sku_id).toLowerCase()] || null;
+    // 22.043: a uHub product whose SKU no longer matches (for example a 2026_ copy moved to the Trash before the link was fixed) is
+    // still found by the WooCommerce product it is linked to, so the cart panel can say what is wrong instead of "no matching SKU".
+    const byLink = products.filter(p => !byProduct[String(p.id)] && Number.isInteger(p.wc_product_id) && Number(p.wc_product_id) > 0);
+    if (byLink.length) {
+        const linked = await db.selectFrom('WooProducts').selectAll().where('wc_id', 'in', byLink.map(p => Number(p.wc_product_id)))
+            .where('missing_since', 'is', null).execute();
+        const linkedVariations = linked.some(w => w.type === 'variable')
+            ? await db.selectFrom('WooProducts').selectAll().where('parent_id', 'in', linked.filter(w => w.type === 'variable').map(w => w.wc_id))
+                .where('missing_since', 'is', null).execute()
+            : [];
+        for (const p of byLink) {
+            const w = linked.find(row => row.wc_id === Number(p.wc_product_id));
+            if (w)
+                byProduct[String(p.id)] = { ...shape(w), variations: w.type === 'variable' ? linkedVariations.filter(v => v.parent_id === w.wc_id).map(shape) : [] };
+        }
+    }
     return { bySku, byProduct };
 }
 let timer = null;

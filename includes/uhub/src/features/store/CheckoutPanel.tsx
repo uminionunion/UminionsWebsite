@@ -2,14 +2,20 @@
 // It slides in from the right with everything in the Main Cart: quantity +/-, remove, the size/colour choice for products that
 // have them, then WooCommerce's own numbers (items, shipping, tax, total). "Checkout" at the bottom opens WooCommerce's checkout
 // page inside the panel, where Stripe takes the payment. When the order is placed the panel says thank you and empties the cart.
+// 22.043: the panel is drawn into uhubPortalRoot() (a `.uhub-root` box at the end of <body>). It was portaled straight into <body>,
+// where the uHub's Tailwind classes don't work (tailwind.config `important: '.uhub-root'`), so pressing Checkout drew it with no
+// styles at the very bottom of the page, out of sight: the button seemed to do nothing. Also new: a "quick buy" for one product
+// (openQuickBuy in lib/woo-cart.ts, used by the Million-Pixel cash stacks) that puts only that product in the WooCommerce cart and
+// opens the pay step at once, leaving the Main Cart alone.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { uhubPortalRoot } from '../../lib/uhub-portal';
 import { ExternalLink, Loader2, Minus, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { removeFromMainCart, useMainCart, MAIN_CART_UPDATED_EVENT, type MainCartEntry } from '../../lib/internal-cart';
 import {
-  OPEN_CHECKOUT_EVENT, addStoreItem, clearStoreCart, estimateShipping, fetchWooInfo, formatMinor, getStoreCart, removeStoreItem,
-  selectShippingRate, setMainCartQuantity, stripTags, updateStoreItem, type StoreCart, type WooInfo,
+  OPEN_CHECKOUT_EVENT, ORDER_PLACED_EVENT, addStoreItem, clearStoreCart, estimateShipping, fetchWooInfo, formatMinor, getStoreCart, removeStoreItem,
+  selectShippingRate, setMainCartQuantity, stripTags, updateStoreItem, type QuickBuy, type StoreCart, type WooInfo,
 } from '../../lib/woo-cart';
 import { isNativeApp } from '../../lib/native-app';
 
@@ -19,7 +25,10 @@ const ADDRESS_KEY = 'uhub-checkout-address';
 
 const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<'cart' | 'pay' | 'done'>('cart');
+  // 22.043: 'quick' = getting a quick-buy product into the WooCommerce cart before the pay step.
+  const [mode, setMode] = useState<'cart' | 'quick' | 'pay' | 'done'>('cart');
+  const [quick, setQuick] = useState<QuickBuy | null>(null);
+  const [quickTry, setQuickTry] = useState(0);
   const { cart, isLoading, reload } = useMainCart(isLoggedIn && open);
   const [info, setInfo] = useState<{ bySku: Record<string, WooInfo>; byProduct: Record<string, WooInfo | null> } | null>(null);
   const [choices, setChoices] = useState<Record<number, number>>({});
@@ -31,10 +40,24 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
   });
   const syncedSig = useRef('');
   const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const quickRef = useRef(quick);
+  quickRef.current = quick;
   const native = useMemo(() => isNativeApp(), []);
 
   useEffect(() => {
-    const show = () => { setOpen(true); setMode('cart'); setError(null); syncedSig.current = ''; };
+    // ~~const show = () => { setOpen(true); setMode('cart'); setError(null); syncedSig.current = ''; };~~ (22.043: + quick buy)
+    const show = (event: Event) => {
+      const asked = (event as CustomEvent<{ quickBuy?: QuickBuy } | null>).detail?.quickBuy;
+      const item = asked && Number.isInteger(asked.wcId) && asked.wcId > 0 ? asked : null;
+      setQuick(item);
+      setOpen(true);
+      setMode(item ? 'quick' : 'cart');
+      setError(null);
+      setStoreCart(null);
+      syncedSig.current = '';
+    };
     window.addEventListener(OPEN_CHECKOUT_EVENT, show);
     return () => window.removeEventListener(OPEN_CHECKOUT_EVENT, show);
   }, []);
@@ -53,6 +76,9 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
     if (!info) return { entry, info: null, wcId: null, problem: null };
     if (entry.unavailable) return { entry, info: found, wcId: null, problem: 'No longer available.' };
     if (!found) return { entry, info: null, wcId: null, problem: 'Not in the checkout store yet (no matching SKU in WooCommerce).' };
+    // 22.043: a product moved to WooCommerce's Trash (or a draft) can't be bought; say so plainly, the rest still checks out.
+    if (found.status === 'trash') return { entry, info: found, wcId: null, problem: 'Removed from the store, so it can\'t be bought. Remove it to check out the rest.' };
+    if (found.status && found.status !== 'publish') return { entry, info: found, wcId: null, problem: 'Not for sale in the store right now. Remove it to check out the rest.' };
     if (native && found.pixeltickets > 0) return { entry, info: found, wcId: null, problem: 'PixelTickets can be bought on www.uminion.com.' };
     if (found.type === 'variable') {
       const chosen = choices[entry.id];
@@ -92,6 +118,28 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, info, signature, mode]);
+
+  // 22.043: quick buy: only this product goes into the WooCommerce cart, then straight to the pay step.
+  useEffect(() => {
+    if (!open || mode !== 'quick' || !quick || !isLoggedIn) return;
+    let cancelled = false;
+    (async () => {
+      setBusy(true);
+      setError(null);
+      try {
+        await getStoreCart(); // gets the Store API's Nonce
+        await clearStoreCart();
+        const latest = await addStoreItem(quick.wcId, quick.quantity);
+        if (!latest.items.some(item => item.id === quick.wcId)) throw new Error('The store did not take this item just now.');
+        if (!cancelled) { setStoreCart(latest); setMode('pay'); }
+      } catch (failure) {
+        if (!cancelled) setError(failure instanceof Error ? failure.message : 'The store could not be reached.');
+      } finally {
+        if (!cancelled) setBusy(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [open, mode, quick, isLoggedIn, quickTry]);
 
   const storeKeyFor = (line: Line) => storeCart?.items.find(item => item.id === line.wcId)?.key;
 
@@ -141,11 +189,15 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
   };
 
   const finish = useCallback(async () => {
+    if (modeRef.current === 'done') return; // 22.043: the page's message and the frame's load can both say "order received"
+    modeRef.current = 'done';
     setMode('done');
+    window.dispatchEvent(new CustomEvent(ORDER_PLACED_EVENT));
+    syncedSig.current = '';
+    if (quickRef.current) return; // 22.043: a quick buy never touches the Main Cart
     // The bought lines leave the Main Cart (WooCommerce already emptied its own cart).
     const bought = lines.filter(l => l.wcId).map(l => l.entry.id);
     for (const id of bought) { try { await removeFromMainCart(id); } catch { /* the cart can be tidied by hand */ } }
-    syncedSig.current = '';
     reload();
   }, [lines, reload]);
 
@@ -165,6 +217,7 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
   };
 
   if (!open) return null;
+  const isQuick = Boolean(quick);
   const t = storeCart?.totals;
   const unit = t?.currency_minor_unit ?? 2;
   const symbol = t?.currency_symbol || '$';
@@ -180,17 +233,34 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
         aria-label="Checkout"
       >
         <header className="flex items-center justify-between gap-2 border-b border-gray-800 p-3">
-          <h2 className="flex items-center gap-2 text-lg font-bold"><ShoppingCart className="h-5 w-5" />{mode === 'pay' ? 'Pay' : mode === 'done' ? 'Thank you' : 'Checkout'}</h2>
+          <h2 className="flex items-center gap-2 text-lg font-bold"><ShoppingCart className="h-5 w-5" />{mode === 'pay' || mode === 'quick' ? 'Pay' : mode === 'done' ? 'Thank you' : 'Checkout'}</h2>
           <div className="flex items-center gap-1">
-            {mode === 'pay' && <Button type="button" variant="ghost" size="sm" onClick={() => { setMode('cart'); syncedSig.current = ''; }}>Back to cart</Button>}
+            {/* 22.043: a quick buy has no cart to go back to */}
+            {mode === 'pay' && !isQuick && <Button type="button" variant="ghost" size="sm" onClick={() => { setMode('cart'); syncedSig.current = ''; }}>Back to cart</Button>}
             <Button type="button" variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label="Close checkout"><X className="h-5 w-5" /></Button>
           </div>
         </header>
 
         {!isLoggedIn ? (
           <p className="p-4 text-sm text-gray-300">Please log in to check out.</p>
+        ) : mode === 'quick' ? (
+          <div className="p-4 text-sm" data-checkout-quick>
+            <p className="mb-2 font-semibold">{quick?.name}</p>
+            {error ? (
+              <>
+                <p role="alert" className="mb-3 rounded border border-red-800 p-2 text-xs text-red-400">{error}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" size="sm" className="uhub-checkout-go" disabled={busy} onClick={() => setQuickTry(n => n + 1)}>Try again</Button>
+                  {quick?.permalink && <a href={quick.permalink} target="_blank" rel="noopener" className="flex items-center gap-1 text-xs text-gray-400 underline">Open it in the store instead <ExternalLink className="h-3 w-3" /></a>}
+                </div>
+              </>
+            ) : (
+              <p className="flex items-center gap-2 text-gray-400" role="status"><Loader2 className="h-4 w-4 animate-spin" />Getting the payment page ready</p>
+            )}
+          </div>
         ) : mode === 'pay' ? (
           <div className="flex min-h-0 flex-1 flex-col">
+            {isQuick && <p className="border-b border-gray-800 px-3 py-2 text-xs text-gray-300" data-checkout-quick-pay>Buying {quick?.name}. Your Main Cart is left as it is.</p>}
             <iframe ref={frameRef} title="Checkout" src="/checkout/" allow="payment *" onLoad={onFrameLoad} className="min-h-0 w-full flex-1 border-0 bg-white" />
             <a href="/checkout/" target="_blank" rel="noopener" className="flex items-center justify-center gap-1 p-2 text-xs text-gray-400 underline">
               Open the checkout in its own page <ExternalLink className="h-3 w-3" />
@@ -199,6 +269,7 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
         ) : mode === 'done' ? (
           <div className="p-4 text-sm">
             <p className="mb-2 text-base font-semibold text-green-400">Your order was placed.</p>
+            {isQuick && <p className="mb-2 text-gray-300">Your PixelTickets are added as soon as the payment is confirmed.</p>}
             <p className="text-gray-300">A receipt is on its way to your email and to your UmiMail. You can follow it in Settings → My orders.</p>
           </div>
         ) : (
@@ -259,13 +330,21 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
                     <input className="flex-1 rounded bg-gray-900 p-1" value={address.postcode} placeholder="ZIP / postcode" aria-label="ZIP or postcode" onChange={e => setAddress(a => ({ ...a, postcode: e.target.value }))} />
                     <Button type="button" size="sm" variant="outline" disabled={busy} onClick={applyAddress}>Update</Button>
                   </div>
+                  {/* 22.043: ~~<label>~~ now that the panel is inside the uHub: front-page.php's old `label { opacity: .4; font-size: 24px … }`
+                      leaks into it (Quest 89), so each rate is a button with a radio dot. */}
                   {storeCart.shipping_rates.map(pkg => pkg.shipping_rates.map(rate => (
-                    <label key={`${pkg.package_id}-${rate.rate_id}`} className="mt-1 flex items-center gap-2">
-                      <input type="radio" name={`rate-${pkg.package_id}`} checked={rate.selected} onChange={() => chooseRate(pkg.package_id, rate.rate_id)} />
+                    <button key={`${pkg.package_id}-${rate.rate_id}`} type="button" role="radio" aria-checked={rate.selected} disabled={busy}
+                      onClick={() => chooseRate(pkg.package_id, rate.rate_id)} className="mt-1 flex w-full items-center gap-2 rounded bg-transparent p-1 text-left text-xs text-white hover:bg-gray-900">
+                      <span aria-hidden className={`h-3 w-3 flex-shrink-0 rounded-full border border-gray-400 ${rate.selected ? 'bg-orange-500' : 'bg-transparent'}`} />
                       {stripTags(rate.name)}: {formatMinor(rate.price, rate.currency_minor_unit, symbol)}
-                    </label>
+                    </button>
                   )))}
                 </div>
+              )}
+
+              {/* 22.043: say it plainly when nothing in the cart can be bought (each line already says why) */}
+              {info && lines.length > 0 && !ready.length && (
+                <p className="mt-3 rounded border border-amber-700 p-2 text-xs text-amber-300" data-checkout-nothing-ready>None of these items can be bought right now. The note under each one says why.</p>
               )}
 
               {(error || storeErrors.length > 0) && (
@@ -296,7 +375,8 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
         )}
       </aside>
     </div>,
-    document.body,
+    // ~~document.body~~ (22.043: outside `.uhub-root` the panel had no styles at all and sat out of sight at the bottom of the page)
+    uhubPortalRoot(),
   );
 };
 

@@ -131,7 +131,8 @@ const MainCartView = ({ isLoggedIn, onClose, onViewProduct, closeLabel }: MainCa
       )}
 
       <div className="border-t border-gray-700 pt-3">
-        <Button type="button" className="uhub-cart-checkout h-10 w-full" disabled={!cart.items.length} onClick={openCheckout}>
+        {/* 22.043: ~~onClick={openCheckout}~~ (passed the click event along); the grey "not allowed" look is gone from index.css. */}
+        <Button type="button" className="uhub-cart-checkout h-10 w-full" disabled={!cart.items.length} onClick={() => openCheckout()} data-cart-checkout>
           Checkout
         </Button>
         <p className="mt-1 text-center text-[11px] text-gray-500">{CHECKOUT_NOTE}</p>
