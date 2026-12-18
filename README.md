@@ -5292,3 +5292,57 @@ product close-up was two panels.
 - **Commit:** "v3.6.10 reeeeealllytiiinyfix" (Salem's title and go-ahead).
 - **Undo:** `git revert` the commit and rebuild both. Smaller: in `CheckoutPanel.tsx` put `document.body` back for `uhubPortalRoot()` (the panel
   disappears again); in `MillionPixelView.tsx` put the struck-out `<a href={pack.permalink} target="_blank">` back for the new-tab stacks.
+
+### 22.044 v3.6.11 ittybittylittlePatchhh: pixel toast + paint history, close-up Checkout, TheGardenBux edit/comments, admin tools in the Admin Hub, blue checkout panel
+
+Salem's A–G message of 2026-12-18.
+
+- **A. Toast after painting + the paint history** (`MillionPixelView.tsx`, `lib/uhub-toast.ts`, `lib/colour-names.ts`, `server/million-pixel.ts`,
+  `scripts/init-sweep-batches.cjs`): after a pixel is painted a black toast says "Congratulations! You claimed pixel (x, y) on layer N and
+  coloured it Red (#EF4444).", with a swatch of the colour, for 6 seconds. `showUhubToast` now takes `{ tone: 'black' | 'orange', swatch, title,
+  ms }` (orange stays the default) and builds its text without innerHTML. New table **MillionPixelPaintLog**: one row per coat of paint, written
+  in the same transaction as the paint: who (id + username at that moment), pixel x/y, layer, colour, the colour it covered, tickets spent and
+  when (UTC). Two triggers refuse any UPDATE or DELETE, so the history can always rebuild the board. Old coats from `MillionPixelHistory` are
+  copied in once (`from_history = 1`, marker `v3611-paint-log-from-history`). User id 1 reads it at `GET /api/million-pixel/admin/paint-log`
+  (`?x=&y=` for one pixel's coats, otherwise the newest 200, `?before=` for older).
+- **B. Product close-up** (`MainUhubFeatureV001ForProductDetailModal.tsx`): the long Payment Method bar is replaced by a **Checkout** button. Title on
+  top, picture in the middle, and under the picture one row: the description up to the halfway mark (4 lines; "Read more" only when the text is
+  longer, "Show less" closes it; nothing when there is no description), then Add to cart, then Checkout, then the price. Checkout puts the item
+  in the Main Cart (without adding a second one if it is already there: `ensure: true` in `/api/products/cart/add`) and opens the side panel
+  (`checkoutNow` in `lib/internal-cart.ts`). Contact Seller is unchanged.
+- **C. TheGardenBux** (`features/gardenbux/GardenBuxModal.tsx`, `server/gardenbux.ts`): the window is now drawn into `uhubPortalRoot()` over the
+  whole screen and its X is bigger (40px, green with a yellow ring), so it is always in view top right. The poster sees **Edit** on their own
+  post: the description (up to 500 characters, now shown below the pictures), the order of the pictures/videos (arrows), Save, Cancel and
+  **Delete post** (into DeletedContent; Black tickets it already won stay). "Edited" shows in light grey bottom right only once a post was really
+  changed (`GardenBuxPosts.edited_at`; saving with no change does not set it). **Comments** like the MemeBox: everyone who may use TheGardenBux
+  reads and writes them (500 characters, 60 an hour), votes 👍/👎 (−5 hides like everywhere), and deletes their own (user id 1 any); tables
+  `GardenBuxComments` + `GardenBuxCommentVotes`, soft-delete kind `gardenbuxcomment`, and a removed post keeps its comments in its DeletedContent
+  copy. Routes: `POST /api/gardenbux/posts/:id/edit`, `POST /api/gardenbux/posts/:id/delete`, `GET|POST /api/gardenbux/posts/:id/comments`,
+  `POST /api/gardenbux/comments/:id/vote`, `POST /api/gardenbux/comments/:id/delete`.
+- **D. Admin tools moved to the Admin Hub** (`features/gardenbux/GardenBuxAdminPanel.tsx`, `AdminHub.tsx`): Admin Hub → Members + reports →
+  **🐝 TheGardenBux** (user id 1). Tab "All posts (newest first)" lists every post, 20 at a time with Load older, with its pictures/videos, score,
+  votes, tickets and comments, and +10, Remove, Ban, PermaBan; tabs Reports (Handled), Bans and Log (Undo). New route
+  `GET /api/gardenbux/admin/posts?before=`. The bee window has no admin buttons any more. The −10 and report umiMails now point to the Admin Hub.
+  adminHelp page `gardenbux-admin`.
+- **E. Everything checks out in the side panel; the panel is blue** (`features/hub/carousels.tsx`, `server/products.ts`, `CheckoutPanel.tsx`,
+  `index.css`): a right-side carousel item for sale (its button shows a price) now puts itself in the cart and opens the side panel from both its
+  title and its price, instead of opening its website in a new tab. A carousel item whose link is a uminion.com product page now finds its SKU
+  by that page (`skuForCarouselWebsite`: `?add-to-cart=` SKU or WooCommerce id, else the product page address matched to the catalog copy), so the
+  panel can sell it; carts that already hold such an item get the SKU filled in when the cart is read. The stores window and members' items
+  already used the close-up, which now has Checkout. The panel's grey, orange and yellow are replaced by the calm blues of the "You're offline"
+  page (#1f5f82 → #0f3550 background, #2f6f94 lines, #0b2a40 boxes, #2477a6 Checkout button; the chosen shipping dot is a soft yellow).
+- **F. "Choose files"** in TheGardenBux: the browser's grey file box is hidden; a green "Choose files" button opens it and the chosen file names
+  show next to it. The caption box border is green (it went orange-red when typing).
+- **G. Thank-you screen**: in the centre of the panel, green "Thank-YOU, for supporting our Union!", then "Your PixelTickets are added as soon as the
+  payment is confirmed! A receipt is on its way to your UmiMail." For other things it names them ("Your Poster- UnionLegal#23 (2026) is added …",
+  two names, or "Your 3 items are added …").
+- **Tests:** new `tests/ittybitty-22044.test.mjs` (real server on throwaway databases, deleted at the end: paint log rows + both triggers + user-1
+  route; edit/reorder/"Edited"/500 limit/comments/votes/own delete/admin list newest first and refused for others; carousel SKU from a product page
+  and `ensure` keeping the quantity; source checks for A–G; the thank-you wording). Updated (old lines struck out): `checkout-panel-22043`
+  (close-up order), `gardenbux-22041` (admin buttons now in the admin panel), `million-pixel-22042` (bigger X).
+- **Not checked in a real browser** (no browser here): the toast, the close-up row on a phone, the blue panel and its done screen, the
+  TheGardenBux Edit/comments/X on a phone, and a real payment from a carousel item.
+- **Commit:** "v3.6.11 ittybittylittlePatchhh" (Salem's title and go-ahead).
+- **Undo:** `git revert` the commit and rebuild both. The new tables are harmless if left (MillionPixelPaintLog refuses deletes by design: to
+  drop it, `DROP TRIGGER MillionPixelPaintLog_no_delete; DROP TABLE MillionPixelPaintLog;`). Smaller: put the struck-out lines back in
+  `GardenBuxModal.tsx` for the admin buttons, or in `CheckoutPanel.tsx` for the old colours and text.

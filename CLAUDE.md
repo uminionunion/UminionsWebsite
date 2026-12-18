@@ -30,7 +30,7 @@ we make, update the "Change log" and any section below that the change affects.*
   confirmed purchase/reward, once per `ref`); PixelTickets are its first kind. Browser `lib/inventory.ts`; Home → My Inventory; README 22.038. 22.040: tickets
   shown as colours; `creditPixelTickets` adds only for a PAID order line (exact amount, its buyer); ledger `source` + `balance_after`.
 - TheGardenBux (22.041): `uhub-api/server/gardenbux.ts` + `gardenbux-stats.ts`, browser `features/gardenbux/`; button 14 = the bee (22.042: lit for everyone by the
-  Million-Pixel switch, which opens both; wrench/GitHub = button 24; open state = `lib/features-open.ts` + `GET /api/features-open`). Its Black tickets enter the ledger as `source = 'gardenbux'`, never as bought.
+  Million-Pixel switch, which opens both; wrench/GitHub = button 24; open state = `lib/features-open.ts` + `GET /api/features-open`). Its Black tickets enter the ledger as `source = 'gardenbux'`, never as bought. 22.044: its admin tools live in Admin Hub → 🐝 TheGardenBux (`GardenBuxAdminPanel.tsx`), not in the bee window; comments = `GardenBuxComments`.
 - Bans (13.047): `server/site-bans.ts` (`users.is_permabanned` / `is_banned_from_umimatch` 0/1, 30 s cache, `/api/ban-status`, refuses
   PermaBanned requests + sockets); browser `lib/ban-status.ts` + `components/BanNotice.tsx` (black/orange notice). User 1 is never banned.
 - Friends/DMs/blocks/community reports (13.044): `server/friends.ts` + `community.ts` (talking ban), `features/friends/` (`PersonActions.tsx` =
@@ -158,6 +158,14 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 22.044 2026-12-18 — **v3.6.11 ittybittylittlePatchhh** (Salem A–G): black "you claimed pixel (x, y) on layer N, colour" toast (`showUhubToast`
+  tone black) + append-only `MillionPixelPaintLog` (triggers refuse UPDATE/DELETE; user-1 route `/api/million-pixel/admin/paint-log`); close-up row
+  under the picture = description (Read more) · Add to cart · Checkout (`checkoutNow`, cart add `ensure: true`) · price; TheGardenBux window in
+  `uhubPortalRoot()` with a big X, owner Edit (500-char description below, reorder media, delete), "Edited" (`edited_at`), comments
+  (`GardenBuxComments`, soft-delete kind `gardenbuxcomment`); admin tools → Admin Hub → 🐝 TheGardenBux (`GardenBuxAdminPanel.tsx`, all posts
+  newest first); carousel items for sale check out in the panel (SKU from the product page, `skuForCarouselWebsite`); panel in calm blues
+  (`.uhub-checkout-blue`); green Choose files; centred "Thank-YOU, for supporting our Union!". Test `ittybitty-22044.test.mjs`.
 
 - 22.043 2026-12-18 — **v3.6.10 reeeeealllytiiinyfix**: Main Cart Checkout looked blocked (old grey `not-allowed` CSS) and the side panel was
   portaled into `<body>` outside `.uhub-root` = unstyled and out of sight → `uhubPortalRoot()`, orange button; trashed/draft items say so,

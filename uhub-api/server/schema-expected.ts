@@ -838,6 +838,36 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "source",
       "user_id"
     ],
+    "GardenBuxComments": [
+      "body",
+      "created_at",
+      "downvotes",
+      "id",
+      "post_id",
+      "upvotes",
+      "user_id"
+    ],
+    "GardenBuxCommentVotes": [
+      "comment_id",
+      "created_at",
+      "id",
+      "post_id",
+      "user_id",
+      "vote"
+    ],
+    "MillionPixelPaintLog": [
+      "color",
+      "from_history",
+      "id",
+      "layer",
+      "painted_at",
+      "pixel_x",
+      "pixel_y",
+      "previous_color",
+      "tickets_spent",
+      "user_id",
+      "username"
+    ],
     "UserInventoryItems": [
       "created_at",
       "id",
@@ -864,6 +894,7 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "caption",
       "created_at",
       "downvotes",
+      "edited_at",
       "id",
       "reported_at",
       "upvotes",

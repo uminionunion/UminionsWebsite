@@ -106,6 +106,17 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
     collects: ['The pictures you upload.'],
   },
   {
+    // 22.044 (v3.6.11, Salem D): the admin tools moved out of the bee window into the Admin Hub.
+    id: 'gardenbux-admin', section: 'Admin Hub: Members + reports', title: 'TheGardenBux', where: 'Admin Hub → Members + reports → 🐝 TheGardenBux', who: ['userOne'], covers: ['🐝 TheGardenBux'],
+    what: 'Every TheGardenBux post, newest upload first, so you can scan them quickly and give points. Each post has +10 (10 points; a Black ticket is paid each time a post first reaches +10, +20, +30 …), Remove, Ban (from TheGardenBux only) and PermaBan (whole site). The other tabs hold the reports, the bans and the log, where every action can be undone once.',
+    collects: ['Nothing new from members. Every +10, remove, ban, PermaBan and undo is written to GardenBuxAdminLog (who, when, which post or member).'],
+    howTo: [
+      { title: 'Scan new posts and give points', steps: ['Open All posts (newest first).', 'Look at the pictures, videos and score of each post.', 'Press +10 on a post that deserves points. Press Load older posts at the bottom for the next 20.'] },
+      { title: 'Undo something', steps: ['Open the Log tab.', 'Press Undo next to the action, OK. A +10 already paid as a Black ticket stays paid.'] },
+      { title: 'Handle a report', steps: ['Open the Reports tab (−10 posts are reported by themselves).', 'Look at the post in All posts, remove it or not, then press Handled.'] },
+    ],
+  },
+  {
     id: 'radio-mod', section: 'Admin Hub: Members + reports', title: 'UnionRadio#15 moderation', where: 'Admin Hub → UnionRadio#15 moderation', who: ['radio'], covers: ['UnionRadio#15 moderation'],
     what: 'Take bad UnionRadio#15 and unionTV#15 entries off the site, and ban the logged-in member who recorded one, even when they posted it anonymously. An anonymous entry never shows who posted it. Logged-out visitors (no account) can only be deleted.',
     collects: ['Nothing new from members. Every delete, ban and lifted ban is written to RadioModerationLog (who did it, when, the entry, its score, the reason) and the UnionRadio log (Traffic page 15).'],

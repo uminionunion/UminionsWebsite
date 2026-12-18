@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { openCheckout } from './woo-cart'; // 22.044: checkoutNow opens the right-side panel
 
 // uHub's internal Main Cart (MainHubUpgradeV001ForInternalCart, /api/products/cart).
 export const MAIN_CART_UPDATED_EVENT = 'uhub-cart-updated';
@@ -63,6 +64,27 @@ export const addToMainCart = async (source: MainCartSource, isLoggedIn: boolean)
     await cartFetch('/add', { method: 'POST', body: JSON.stringify(body) });
     announceCartChange();
     showCartToast('Added to your cart');
+    return true;
+  } catch (error) {
+    showCartToast(error instanceof Error ? error.message : 'The cart could not be updated.', true);
+    return false;
+  }
+};
+
+/**
+ * 22.044 (Salem B/E): the Checkout buttons (product close-up, carousel items). Makes sure this item is in the Main Cart (adds it once;
+ * one already there keeps its quantity, and a saved-for-later one comes back), then opens the right-side checkout panel. Never a new tab.
+ */
+export const checkoutNow = async (source: MainCartSource, isLoggedIn: boolean): Promise<boolean> => {
+  if (!isLoggedIn) {
+    requestLogin();
+    return false;
+  }
+  const body = source.carousel_item_id ? { carousel_item_id: source.carousel_item_id, ensure: true } : { product_id: source.id, ensure: true };
+  try {
+    await cartFetch('/add', { method: 'POST', body: JSON.stringify(body) });
+    announceCartChange();
+    openCheckout();
     return true;
   } catch (error) {
     showCartToast(error instanceof Error ? error.message : 'The cart could not be updated.', true);

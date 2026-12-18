@@ -16,7 +16,7 @@ import { memeDb } from './meme-db.js';
 
 // 13.059 (Salem B.2.5 + DD): + 'meme' (MemeBox post, in memebox.sqlite), 'memecomment', 'episodecomment' (comments on UnionRadio/unionTV).
 // ~~export type DeletedKind = 'episode' | 'chat' | 'worldfeed' | 'comment' | 'broadcast';~~ (out of date, 13.059)
-export type DeletedKind = 'episode' | 'chat' | 'worldfeed' | 'comment' | 'broadcast' | 'meme' | 'memecomment' | 'episodecomment' | 'gardenbux'; // 13.058: + broadcast; 22.041: + gardenbux
+export type DeletedKind = 'episode' | 'chat' | 'worldfeed' | 'comment' | 'broadcast' | 'meme' | 'memecomment' | 'episodecomment' | 'gardenbux' | 'gardenbuxcomment'; // 13.058: + broadcast; 22.041: + gardenbux; 22.044: + gardenbuxcomment
 
 /** For each kind: the main table, and the tables whose rows hang off it (column = the main row's id). database 'meme' = memebox.sqlite
  *  (the copy still goes into DeletedContent in database.sqlite, so there is one place to bring things back from). */
@@ -43,7 +43,10 @@ const PLAN: Record<DeletedKind, { main: string; children: [string, string][]; da
   memecomment: { main: 'MemeImplementation001Comments', database: 'meme', children: [['MemeImplementation001CommentVotes', 'comment_id']] },
   episodecomment: { main: 'UserBroadcastEpisodeComments', children: [] },
   // 22.041: a TheGardenBux post with its pictures/videos and votes. Its GardenBuxRewards rows are NEVER removed (they are paid tickets).
-  gardenbux: { main: 'GardenBuxPosts', children: [['GardenBuxMedia', 'post_id'], ['GardenBuxVotes', 'post_id']] },
+  // ~~gardenbux: { main: 'GardenBuxPosts', children: [['GardenBuxMedia', 'post_id'], ['GardenBuxVotes', 'post_id']] },~~ (22.044: + comments)
+  gardenbux: { main: 'GardenBuxPosts', children: [['GardenBuxMedia', 'post_id'], ['GardenBuxVotes', 'post_id'], ['GardenBuxCommentVotes', 'post_id'], ['GardenBuxComments', 'post_id']] },
+  // 22.044 (Salem C): one comment under a TheGardenBux post, with its votes.
+  gardenbuxcomment: { main: 'GardenBuxComments', children: [['GardenBuxCommentVotes', 'comment_id']] },
 };
 const PLAN_EPISODE_FOLLOWS: [string, string] = ['UserEpisodeFollows', 'episode_id']; // 13.059
 PLAN.episode.children.push(PLAN_EPISODE_FOLLOWS);

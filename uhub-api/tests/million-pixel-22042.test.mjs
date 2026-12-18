@@ -167,7 +167,8 @@ test('the new Million-Pixel layout, the buttons and TheGardenBux header (source 
   assert.match(modal, /uhub-gardenbux-text14/);
   assert.match(modal, /className="relative border-b border-green-900 px-14 py-3 text-center" data-gardenbux-header/, 'title + caption centred');
   assert.match(modal, /absolute left-3 top-3[^"]*" data-gardenbux-header-bee>🐝/, 'the bee stays top-left');
-  assert.match(modal, /data-gardenbux-close[\s\S]{0,120}border-green-500 bg-green-900/, 'the X uses the green colours');
+  // ~~assert.match(modal, /data-gardenbux-close[\s\S]{0,120}border-green-500 bg-green-900/, 'the X uses the green colours');~~ (22.044: bigger X)
+  assert.match(modal, /data-gardenbux-close[\s\S]{0,200}border-yellow-300 bg-gradient-to-b from-green-500 to-green-700/, 'the X uses the green colours');
   assert.match(await src('index.css'), /\.uhub-root \.uhub-gardenbux-text14 \{ font-size: 14px; \}/);
   const server = await readFile(path.join(root, 'server/million-pixel.ts'), 'utf8');
   assert.match(server, /if \(userId !== 1 && !\(await boardOpen\(\)\)\)/, 'the user-1 gate line stays');
