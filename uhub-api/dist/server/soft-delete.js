@@ -37,6 +37,8 @@ const PLAN = {
     },
     memecomment: { main: 'MemeImplementation001Comments', database: 'meme', children: [['MemeImplementation001CommentVotes', 'comment_id']] },
     episodecomment: { main: 'UserBroadcastEpisodeComments', children: [] },
+    // 22.041: a TheGardenBux post with its pictures/videos and votes. Its GardenBuxRewards rows are NEVER removed (they are paid tickets).
+    gardenbux: { main: 'GardenBuxPosts', children: [['GardenBuxMedia', 'post_id'], ['GardenBuxVotes', 'post_id']] },
 };
 const PLAN_EPISODE_FOLLOWS = ['UserEpisodeFollows', 'episode_id']; // 13.059
 PLAN.episode.children.push(PLAN_EPISODE_FOLLOWS);

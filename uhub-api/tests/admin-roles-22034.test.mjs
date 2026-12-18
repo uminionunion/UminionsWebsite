@@ -267,7 +267,26 @@ test('uA moderates UnionRadio#15: deletes, bans logged-in members (anonymous one
       assert.match(refused.body.error, /only the top admins can press this/);
     }
     assert.equal((await call(1, 'POST', '/api/monitor/cleanup-now')).status, 200, 'the top admin still can');
-    assert.equal((await call(10, 'GET', '/api/monitor/traces')).status, 403, 'error traces: user id 1 only');
+    // ~~assert.equal((await call(10, 'GET', '/api/monitor/traces')).status, 403, 'error traces: user id 1 only');~~ (out of date, 22.039)
+    // 22.039 (Salem): "uA is complete, anything traffic related except umimatch he can see." Pages 17–20 open to watch; UmiMatch stays shut.
+    for (const url of ['/api/monitor/traces', '/api/monitor/sales', '/api/monitor/million-pixel']) {
+      const seen = await call(10, 'GET', url);
+      assert.equal(seen.status, 200, `${url}: ${seen.text}`);
+    }
+    assert.equal((await call(10, 'POST', '/api/monitor/traces/seen', { fingerprint: 'x' })).status, 403, 'marking traces seen stays with the top admins');
+    assert.equal((await call(10, 'GET', '/api/monitor/umimatch')).status, 403, 'no UmiMatch Traffic page for uA');
+    assert.equal((await call(1, 'GET', '/api/monitor/umimatch')).status, 200, 'user id 1 still has it');
+    assert.equal((await call(3, 'GET', '/api/monitor/sales')).status, 403, 'members without the Traffic button: still no store sales');
+    // 22.039: no UmiMatch at all for uA: shown as not signed up, everything else refused.
+    const umiProfile = await call(10, 'GET', '/api/umimatch/profile');
+    assert.equal(umiProfile.status, 200);
+    assert.equal(umiProfile.body.profile.is_enrolled, 0);
+    assert.equal(umiProfile.body.off, true);
+    for (const [method, url] of [['GET', '/api/umimatch/discover'], ['POST', '/api/umimatch/enroll'], ['GET', '/api/umimatch/all-markers']]) {
+      const refused = await call(10, method, url, method === 'POST' ? {} : undefined);
+      assert.equal(refused.status, 403, `${url}: ${refused.text}`);
+      assert.equal(refused.body.umimatchOff, true);
+    }
     assert.notEqual((await call(10, 'GET', '/api/radio-mod/entries?view=removed')).status, 403);
 
     // No other admin powers for uA.

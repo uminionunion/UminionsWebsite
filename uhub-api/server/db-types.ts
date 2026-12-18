@@ -977,6 +977,15 @@ export interface DB {
   SellerEscrow: SellerEscrow;
   StoreActionLog: StoreActionLog;
   PixelTicketLedger: PixelTicketLedger;
+  UserInventoryItems: UserInventoryItems; // 22.038
+  UserInventoryLedger: UserInventoryLedger; // 22.038
+  GardenBuxPosts: GardenBuxPosts; // 22.041 TheGardenBux
+  GardenBuxMedia: GardenBuxMedia; // 22.041
+  GardenBuxVotes: GardenBuxVotes; // 22.041
+  GardenBuxRewards: GardenBuxRewards; // 22.041
+  GardenBuxBans: GardenBuxBans; // 22.041
+  GardenBuxReports: GardenBuxReports; // 22.041
+  GardenBuxAdminLog: GardenBuxAdminLog; // 22.041
   WalletLedger: WalletLedger; // 21.026
   SellerEscrowPhotos: SellerEscrowPhotos; // 21.029
 }
@@ -1028,4 +1037,32 @@ export interface WalletLedger {
   id: Generated<number>; account: string; user_id: number | null; delta_cents: number; currency: Generated<string>; reason: string; ref: string;
   wc_order_id: number | null; escrow_id: number | null; created_at: Generated<string>; retain_until: string;
 }
-export interface PixelTicketLedger { id: Generated<number>; user_id: number; delta: number; reason: string; ref: string; created_at: Generated<string>; }
+// 22.038: the inventory any button can add to (server/inventory.ts; tables made in scripts/init-sweep-batches.cjs).
+export interface UserInventoryItems {
+  id: Generated<number>; user_id: number; kind: string; item_key: string; name: string | null; quantity: Generated<number>;
+  created_at: Generated<string | null>; updated_at: Generated<string | null>;
+}
+export interface UserInventoryLedger {
+  id: Generated<number>; user_id: number; kind: string; item_key: string; delta: number; reason: string | null; ref: string; source: string | null;
+  created_at: Generated<string>;
+}
+export interface PixelTicketLedger { id: Generated<number>; user_id: number; delta: number; reason: string; ref: string; created_at: Generated<string>;
+  source: string | null; balance_after: number | null; } // 22.040: where the tickets came from or went + the balance right after
+
+// ---- 22.041 TheGardenBux tables: created in scripts/init-sweep-batches.cjs ----
+export interface GardenBuxPosts {
+  id: Generated<number>; user_id: number; caption: string | null; upvotes: Generated<number>; downvotes: Generated<number>; admin_bonus: Generated<number>;
+  reported_at: string | null; created_at: Generated<string>;
+}
+export interface GardenBuxMedia { id: Generated<number>; post_id: number; url: string; kind: string; display_order: Generated<number>; }
+export interface GardenBuxVotes { id: Generated<number>; post_id: number; user_id: number; vote: number; created_at: Generated<string>; }
+export interface GardenBuxRewards { id: Generated<number>; post_id: number; mark: number; user_id: number; ref: string; created_at: Generated<string>; }
+export interface GardenBuxBans { id: Generated<number>; user_id: number; banned_by: number | null; reason: string | null; created_at: Generated<string>; lifted_at: string | null; lifted_by: number | null; }
+export interface GardenBuxReports {
+  id: Generated<number>; post_id: number; reporter_id: number | null; owner_id: number | null; auto: Generated<number>; reason: string | null;
+  status: Generated<string>; created_at: Generated<string>; handled_at: Generated<string | null>;
+}
+export interface GardenBuxAdminLog {
+  id: Generated<number>; admin_id: number | null; action: string; post_id: number | null; target_user_id: number | null; detail: string | null;
+  undo_of: number | null; undone_at: string | null; undone_by: number | null; created_at: Generated<string>;
+}

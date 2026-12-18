@@ -109,7 +109,23 @@ function uminion_store_pixeltickets_of($product) {
     $meta = (int) get_post_meta($product->get_id(), '_uhub_pixeltickets', true);
     if ($meta <= 0 && $id !== $product->get_id()) { $meta = (int) get_post_meta($id, '_uhub_pixeltickets', true); }
     if ($meta > 0) { return $meta; }
-    return preg_match('/^PIXELTICKETS?-(\d{1,6})$/i', (string) $product->get_sku(), $m) ? (int) $m[1] : 0;
+    if (preg_match('/^PIXELTICKETS?-(\d{1,6})$/i', (string) $product->get_sku(), $m)) { return (int) $m[1]; }
+    // 22.037 (v3.6.9, Salem): Salem's ticket products have no SKU and no meta; their name says it ("Pro- 1 GoldTicket = 250 PixelTickets").
+    // Only for a product made in WooCommerce: never a variation, never one the uHub made or a member seller sells (see catalog.ts).
+    if ($product->get_parent_id()) { return 0; }
+    foreach (['_uhub_managed', '_uhub_product_id', '_uhub_seller_user_id'] as $key) {
+        if ((string) get_post_meta($id, $key, true) !== '') { return 0; }
+    }
+    return uminion_store_pixeltickets_from_name($product->get_name());
+}
+
+/** 22.037: N from a name that ends in "= N PixelTicket(s)" (one "=", N up to 1,000,000, commas only as thousands), else 0.
+ *  Same rule as PIXELTICKET_NAME in uhub-api/server/store/catalog.ts. */
+function uminion_store_pixeltickets_from_name($name) {
+    $name = trim(preg_replace('/\s+/u', ' ', wp_strip_all_tags((string) $name)));
+    if (!preg_match('/^[^=]{1,200}=\s*(\d{1,3}(?:,\d{3}){1,2}|\d{1,7})\s*PixelTickets?\s*$/i', $name, $m)) { return 0; }
+    $count = (int) str_replace(',', '', $m[1]);
+    return ($count > 0 && $count <= 1000000) ? $count : 0;
 }
 
 function uminion_store_item($product) {

@@ -13,6 +13,7 @@
 // also kept in the existing "Errors + logs" page's groups; this table only adds the detail. Kept 90 days, like every error log.
 // Never stored: passwords, tokens, cookies, card or bank numbers, email addresses, phone numbers, IP addresses, query or body VALUES.
 import type { Request } from 'express';
+import { trafficWatchers } from './admin-roles.js'; // 22.039
 import { randomUUID, createHash } from 'crypto';
 import path from 'path';
 import { logsDb, ERROR_KEEP_DAYS } from './monitor-db.js';
@@ -152,7 +153,9 @@ export function startTraceCleanup() {
 // ---------- the two Traffic pages (user id 1 only) ----------
 type Handler = (req: Request, res: any, next: any) => unknown;
 export function addErrorTraceRoutes(router: { get: Function; post: Function }, authenticate: Handler) {
-  const userOne: Handler = (req, res, next) => (Number((req as any).user?.userId) === 1 ? next() : res.status(403).json({ error: 'Only the admin user id 1 can see error traces.' }));
+  // ~~const userOne: Handler = (req, res, next) => (Number((req as any).user?.userId) === 1 ? next() : res.status(403).json({ error: 'Only the admin user id 1 can see error traces.' }));~~
+  // (out of date, 22.039: every admin with the Traffic button, watch only; "mark seen" stays with the top admins. admin-roles.ts trafficWatchers)
+  const userOne: Handler = trafficWatchers('error traces');
   const guard = [authenticate, userOne];
 
   // Page "Error traces": the newest traces, grouped by the same place in the code, with filters.

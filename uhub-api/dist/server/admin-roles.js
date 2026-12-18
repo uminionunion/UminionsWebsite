@@ -47,6 +47,30 @@ export const forgetAdminPowers = (userId) => { if (userId)
 else
     cache.clear(); };
 export const canViewTraffic = async (userId) => (await adminPowers(userId)).trafficViewer;
+// 22.039 (Salem): "Lets remove everything umimatch related for user id 10" (uA). A limited admin has no UmiMatch at all (umimatch.ts,
+// umimatch-stats.ts); the browser hides it too (includes/uhub/src/lib/umimatch-access.ts). Undo: return false here.
+export const hasNoUmiMatch = async (userId) => (await adminPowers(userId)).limited;
+/**
+ * 22.039 (Salem): "uA is complete, anything traffic related except umimatch he can see." The Traffic pages that used to be user id 1's
+ * only (17 Store sales, 18–19 Error traces, 20 Million-Pixel) now open for every admin with the Traffic button, to WATCH: anything
+ * that changes something there stays with the top admins (see monitor.ts topAdminOnly). ~~user id 1 only~~ (out of date, 22.039).
+ */
+export function trafficWatchers(what) {
+    return async (req, res, next) => {
+        try {
+            const powers = await adminPowers(req.user?.userId);
+            if (!powers.trafficViewer && !powers.userOne)
+                return res.status(403).json({ error: `Only the admins with the Traffic button can see ${what}.` });
+            if (!['GET', 'HEAD'].includes(req.method) && !powers.topAdmin && !powers.userOne)
+                return res.status(403).json({ error: 'You can watch Traffic, but only the top admins can press this.' });
+            res.setHeader('Cache-Control', 'no-store, private');
+            next();
+        }
+        catch (error) {
+            next(error);
+        }
+    };
+}
 export const canModerateRadio = async (userId) => (await adminPowers(userId)).radioModerator;
 /**
  * The admin fields the browser gets at log-in and from /api/auth/me. is_high_high_admin is the EFFECTIVE value (0 for a limited

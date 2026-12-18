@@ -16,6 +16,7 @@ import { addToMainCart, isCartPriceLabel } from '../../lib/internal-cart';
 import { parseCaptionStyle, type CaptionStyle, type ManagedCarouselItem, type ManagedCarouselSlot } from '../profile/admin-hub-shared';
 import { pictureAsset } from '../../lib/picture-assets';
 import { useAuth } from '../../hooks/useAuth';
+import { hasNoUmiMatch, UMIMATCH_BUTTON } from '../../lib/umimatch-access'; // 22.039
 import { useQueuedImageSlot } from '../../lib/carousel-rotation-queue';
 import { union24thWords, useSiteSettings } from '../../lib/site-settings';
 
@@ -88,7 +89,10 @@ if (typeof window !== 'undefined') {
 }
 
 export const useManagedCarouselItems = (slot: ManagedCarouselSlot) => {
-  const [items, setItems] = useState<ManagedCarouselItem[]>(() => carouselEntry(slot).items);
+  const [allItems, setItems] = useState<ManagedCarouselItem[]>(() => carouselEntry(slot).items);
+  // 22.039 (Salem): "The banner for unimatch doesnt show up" for uA (user id 10): banners that open button 3 (UmiMatch) are left out.
+  const noUmiMatch = hasNoUmiMatch(useAuth().user);
+  const items = useMemo(() => (noUmiMatch ? allItems.filter(item => Number(item.button_number) !== UMIMATCH_BUTTON) : allItems), [allItems, noUmiMatch]);
   useEffect(() => {
     const entry = carouselEntry(slot);
     const update = () => setItems(entry.items);

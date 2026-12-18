@@ -8,6 +8,7 @@ import { useSiteSettings } from '../../lib/site-settings';
 import React, { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Mail } from 'lucide-react'; // 13.058 (Salem N): the gear turns into a mail icon while there is unread umiMail
 import { useUmiMailUnread } from '../../lib/umimail';
+import { hasNoUmiMatch, UMIMATCH_BUTTON } from '@/lib/umimatch-access'; // 22.039
 import { Users, Code, Settings, Heart, TreePalm, Skull, ShipWheel, Ship, Star, BookOpen, KeyRound, Wrench, Projector, Image as ImageIcon, SkipForward, SkipBack } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { CUSTOM_BUTTON_PAGE_COUNT, customButtonSlots, isNextPageButton, isPreviousPageButton, type CustomButtonSlot } from './custom-button-pages';
@@ -193,7 +194,9 @@ function buttonFace(page: number, slot: number | string, p: CustomButtonGridProp
       case 11: return '🦬';
       case 12: return '🦣';
       case 13: return <KeyRound />;
-      case 14: return <Wrench />;
+      // 22.041 (Salem): user id 1 sees TheGardenBux's yellow bumblebee on green here; everyone else keeps the wrench (GitHub link).
+      // When Salem approves TheGardenBux for everyone (Quest 154) the bee shows for all and the wrench moves to button 24.
+      case 14: return p.user?.id === 1 ? <span aria-hidden className="text-base leading-none" data-gardenbux-bee>🐝</span> : <Wrench />;
       // ~~case 15: return icons.movie ? <ImageIcon /> : <Projector />;~~ (out of date, 13.059: always the white projector on copper)
       case 15: return <Projector color="#ffffff" />;
     }
@@ -210,7 +213,8 @@ function isSwitchedOff(page: number, slot: number | string, p: CustomButtonGridP
   const { user } = p;
   return (page === 715 && ((slot === 9998 && !p.aboutEnabled) || (slot === 9999 && !p.termsEnabled)) && user?.is_high_high_high_admin !== 1)
     || (typeof slot === 'number' && slot >= 10001 && slot <= 10012 && !(page === 715 && slot === 10011 && (user?.id === 1 || user?.id === 2)))
-    || (page === 1 && ((slot === 4 && user?.id !== 1) || slot === 6));
+    || (page === 1 && ((slot === 4 && user?.id !== 1) || slot === 6))
+    || (page === 1 && slot === UMIMATCH_BUTTON && hasNoUmiMatch(user)); // 22.039 (Salem): no UmiMatch for uA (user id 10)
 }
 
 export const CustomButtonGrid = (p: CustomButtonGridProps) => {
@@ -244,13 +248,14 @@ export const CustomButtonGrid = (p: CustomButtonGridProps) => {
             key={slot}
             variant="outline"
             size="sm"
-            className={`flex flex-col items-center justify-center h-8 w-12 gap-0 text-xs text-white border-gray-700 hover:bg-gray-700 hover:text-white ${page === 1 && slot === 6 ? 'opacity-50 cursor-not-allowed' : ''} ${page === 1 && slot === 15 ? 'uhub-projector-button' : ''} ${page === 1 && slot === 4 && user?.id !== 1 ? 'opacity-50 cursor-not-allowed' : ''} ${typeof slot === 'number' && slot >= 10001 && slot <= 10012 ? 'text-[0.65rem] text-gray-500 opacity-50 cursor-not-allowed hover:bg-transparent' : ''}`}
+            className={`flex flex-col items-center justify-center h-8 w-12 gap-0 text-xs text-white border-gray-700 hover:bg-gray-700 hover:text-white ${page === 1 && slot === 6 ? 'opacity-50 cursor-not-allowed' : ''} ${page === 1 && slot === 15 ? 'uhub-projector-button' : ''} ${page === 1 && slot === 14 && user?.id === 1 ? 'uhub-gardenbux-button' : ''} ${page === 1 && slot === 4 && user?.id !== 1 ? 'opacity-50 cursor-not-allowed' : ''} ${page === 1 && slot === UMIMATCH_BUTTON && hasNoUmiMatch(user) ? 'opacity-50 cursor-not-allowed' : ''} ${typeof slot === 'number' && slot >= 10001 && slot <= 10012 ? 'text-[0.65rem] text-gray-500 opacity-50 cursor-not-allowed hover:bg-transparent' : ''}`}
             style={{
               color: '#ffffff',
               backgroundColor: slot === 18 && p.isButton18Active ? '#22c55e'
                 : page === 1 && slot === 3 ? '#dc2626' /* 13.058 (Salem L): ~~&& icons.heart~~ red when not clicked too */
                 : page === 1 && slot === 4 && icons.palm ? '#facc15'
                 : page === 1 && slot === 5 ? '#2563eb'
+                : page === 1 && slot === 14 && user?.id === 1 ? '#15803d' /* 22.041: green; the gradient is .uhub-gardenbux-button in index.css */
                 : page === 1 && slot === 15 ? '#b87333' /* 13.059 (Salem B.2.6): copper; the gradient is .uhub-projector-button in index.css */
                 : 'transparent',
               borderColor: slot === 18 ? (p.isButton18Active ? '#22c55e' : '#374151') : undefined,

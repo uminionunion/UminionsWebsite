@@ -40,7 +40,7 @@ test('every Admin Hub button, Store tab and Traffic page has an adminHelp page',
   const traffic = await read('features/hub/TrafficModal.tsx');
   const block = traffic.slice(traffic.indexOf('const PAGE_TITLES'), traffic.indexOf('];', traffic.indexOf('const PAGE_TITLES')));
   const titles = [...block.matchAll(/'([^']+)'/g)].map(m => m[1]);
-  assert.equal(titles.length, 19);
+  assert.equal(titles.length, 21); // 22.038: + page 20 Million-Pixel; 22.041: + page 21 TheGardenBux
   for (const title of titles) assert.ok(covered.has(title), `Traffic page "${title}" has no adminHelp page`);
 });
 
@@ -52,7 +52,9 @@ test('each admin sees only the pages for their own buttons', async () => {
   assert.equal(new Set(ADMIN_HELP_PAGES.map(p => p.id)).size, ADMIN_HELP_PAGES.length, 'ids are unique');
   const uA = pagesFor({ isUserOne: false, topAdmin: false, radioModerator: true, trafficViewer: true }).map(p => p.id);
   assert.ok(uA.includes('radio-mod') && uA.includes('t1') && uA.includes('t16') && uA.includes('fix-radio'));
-  for (const hidden of ['store', 'store-woo', 'site-settings', 'reports', 'draft-mail', 't17', 't18', 'fix-pictures', 'carousels']) {
+  // ~~'t17', 't18'~~ (out of date, 22.039: Salem "anything traffic related except umimatch he can see"): uA sees 17–20, not 12.
+  assert.ok(uA.includes('t17') && uA.includes('t18') && uA.includes('t20'), 'uA sees Traffic pages 17–20');
+  for (const hidden of ['store', 'store-woo', 'site-settings', 'reports', 'draft-mail', 't12', 'fix-pictures', 'carousels']) {
     assert.ok(!uA.includes(hidden), `uA does not see ${hidden}`);
   }
   const one = pagesFor({ isUserOne: true, topAdmin: true, radioModerator: true, trafficViewer: true }).map(p => p.id);

@@ -3,6 +3,7 @@
 // Everything comes from the store's own records (StoreOrders, StoreOrderLines, SellerEscrow), which are kept 27 years, so the page
 // can look back as far as needed. Shipping time = from the sale (order paid) to the seller's "I shipped it" with a photo.
 import type { Router, Request, Response, NextFunction, RequestHandler } from 'express';
+import { trafficWatchers } from '../admin-roles.js'; // 22.039
 import { db } from '../db.js';
 
 const DAY = 86400_000;
@@ -96,10 +97,8 @@ export async function salesPage(now = Date.now()) {
 }
 
 export function addSalesStatsRoutes(router: Router, authenticate: RequestHandler) {
-  const userOne: RequestHandler = (req: Request, res: Response, next: NextFunction) => {
-    if (Number(req.user?.userId) === 1) return next();
-    res.status(403).json({ error: 'Only user id 1 can see the store sales.' });
-  };
+  // ~~user id 1 only~~ (out of date, 22.039: every admin with the Traffic button, watch only; admin-roles.ts trafficWatchers)
+  const userOne = trafficWatchers('the store sales') as RequestHandler;
   router.get('/api/monitor/sales', authenticate, userOne, async (_req: Request, res: Response, next: NextFunction) => {
     try { res.set('Cache-Control', 'no-store, private').json(await salesPage()); } catch (error) { next(error); }
   });

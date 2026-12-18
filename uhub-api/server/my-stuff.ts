@@ -30,7 +30,7 @@ type Item = { kind: DeletedKind; id: number; title: string; created_at: string |
 type Category = { key: string; label: string; items: Item[] };
 
 async function myStuff(userId: number): Promise<Category[]> {
-  const [memes, memeComments, broadcasts, episodes, posts, postComments, episodeComments, chats] = await Promise.all([
+  const [memes, memeComments, broadcasts, episodes, posts, postComments, episodeComments, chats, gardenPosts] = await Promise.all([
     memeDb.selectFrom('MemeImplementation001Posts').select(['id', 'title', 'created_at']).where('user_id', '=', userId).orderBy('id', 'desc').limit(LIMIT).execute(),
     memeDb.selectFrom('MemeImplementation001Comments').select(['id', 'title', 'description', 'created_at']).where('user_id', '=', userId).orderBy('id', 'desc').limit(LIMIT).execute(),
     db.selectFrom('UserBroadcasts').select(['id', 'name', 'medium', 'created_at']).where('user_id', '=', userId).orderBy('id', 'desc').limit(LIMIT).execute(),
@@ -39,6 +39,7 @@ async function myStuff(userId: number): Promise<Category[]> {
     db.selectFrom('SocialMediaPostComments').select(['id', 'content', 'created_at']).where('user_id', '=', userId).orderBy('id', 'desc').limit(LIMIT).execute(),
     db.selectFrom('UserBroadcastEpisodeComments').select(['id', 'content', 'created_at']).where('user_id', '=', userId).orderBy('id', 'desc').limit(LIMIT).execute(),
     db.selectFrom('messages').select(['id', 'content', 'room', 'timestamp']).where('user_id', '=', userId).orderBy('id', 'desc').limit(LIMIT).execute(),
+    db.selectFrom('GardenBuxPosts').select(['id', 'caption', 'created_at']).where('user_id', '=', userId).orderBy('id', 'desc').limit(LIMIT).execute().catch(() => []), // 22.041
   ]);
   const radioKinds = new Set(['talk', 'episode']);
   const kindName: Record<string, string> = { talk: 'Share-A-Thought', episode: 'unionRadio#15 episode', golive: 'Go-Live!', tv: 'unionTV#15 episode' };
@@ -61,6 +62,8 @@ async function myStuff(userId: number): Promise<Category[]> {
     ] },
     { key: 'comments', label: 'Comments on episodes', items: episodeComments.map(c => ({ kind: 'episodecomment' as const, id: c.id, title: short(c.content), created_at: c.created_at })) },
     { key: 'chat', label: 'Chat messages', items: chats.map(m => ({ kind: 'chat' as const, id: m.id, title: short(m.content), created_at: m.timestamp, detail: `Room ${m.room}` })) },
+    // 22.041: TheGardenBux posts (a removed post keeps the Black tickets it already earned)
+    { key: 'gardenbux', label: 'TheGardenBux', items: gardenPosts.map(p => ({ kind: 'gardenbux' as const, id: p.id, title: short(p.caption) || 'Garden post', created_at: p.created_at, detail: 'Post' })) },
   ];
 }
 
@@ -121,12 +124,18 @@ async function deleteMine(userId: number, kind: DeletedKind, id: number, reason:
       await softDelete('chat', id, { reason, deletedBy: userId, title: short(row.label, 60), ownerId: userId });
       return true;
     }
+    case 'gardenbux': { // 22.041
+      const row = await owned(db.selectFrom('GardenBuxPosts').select(['user_id', 'caption as label']).where('id', '=', id).executeTakeFirst());
+      if (!row) return false;
+      await softDelete('gardenbux', id, { reason, deletedBy: userId, title: short(row.label, 60) || 'Garden post', ownerId: userId });
+      return true;
+    }
     default:
       return false;
   }
 }
 
-const KINDS = new Set<DeletedKind>(['meme', 'memecomment', 'broadcast', 'episode', 'worldfeed', 'comment', 'episodecomment', 'chat']);
+const KINDS = new Set<DeletedKind>(['meme', 'memecomment', 'broadcast', 'episode', 'worldfeed', 'comment', 'episodecomment', 'chat', 'gardenbux']); // 22.041: + gardenbux
 
 router.get('/api/my-stuff', requireAuth, async (req: Request, res: Response) => {
   try {

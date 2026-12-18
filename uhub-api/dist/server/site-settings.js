@@ -30,6 +30,9 @@ export const SITE_SETTING_DEFAULTS = {
     // 13.060 (Salem A): the Quest 115 switch. On = logged-out visitors can read the World Feed (posting, replies, votes still need an
     // account); off = they see "Log-in to: View & Use" (the 13.055 behaviour). Only user id 1 changes it (Admin Hub → Site settings → Posting).
     worldFeedVisitorsCanRead: true,
+    // 22.041 (Salem I): "Bux From TheGardenBux Being Given Out: Yes or no?" Yes (the default) = a TheGardenBux post that reaches +10, +20 …
+    // pays its poster a Black ticket; No = paused (a mark reached meanwhile is paid at that post's next vote after Yes). User id 1 only.
+    gardenBuxGivingTickets: true,
 };
 const SETTINGS_ADMIN_ID = 1; // Salem: "user id 1" only
 const PICTURE = /^\/(api\/uploads|includesUserPictures|defaultUminionUassets)\/[A-Za-z0-9._\-/,]+\.(jpe?g|png|gif|webp)$/i;

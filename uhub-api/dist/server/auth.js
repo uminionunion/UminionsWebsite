@@ -57,6 +57,31 @@ async function noteFailure(keys) {
     // Old rows are not needed once their 3 hours are over.
     await db.deleteFrom('LoginAttempts').where('updated_at', '<', new Date(now - 2 * LOCK_MS).toISOString()).execute().catch(() => undefined);
 }
+// 22.041 (Salem 2026-12-17): "to help stop bots from ever taking advantagae of this; lets also limit how many people can sign up to 50,000
+// per day". Site-wide: at most 50,000 new accounts per day, counted from users.signed_up_at. Salem 2026-12-18: the day starts at
+// "midnight est time" (America/New_York, so it follows daylight saving: 05:00 UTC in winter, 04:00 UTC in summer).
+// Undo: comment out the signupCapReached call in /signup below.
+export const SIGNUPS_PER_DAY_SITE = 50000;
+export const SIGNUP_CAP_TEXT = 'So many people joined today that sign-ups are paused for a little while. Please try again tomorrow.';
+const EASTERN = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+/** How far New York's wall clock is from UTC at this moment, in ms (−5 h in winter, −4 h in summer). */
+function easternOffset(at) {
+    const part = Object.fromEntries(EASTERN.formatToParts(new Date(at)).map(p => [p.type, Number(p.value)]));
+    return Date.UTC(part.year, part.month - 1, part.day, part.hour % 24, part.minute, part.second) - Math.floor(at / 1000) * 1000;
+}
+/** The moment today's day began in New York (midnight Eastern time), as a UTC Date. */
+export function easternDayStart(at = Date.now()) {
+    const part = Object.fromEntries(EASTERN.formatToParts(new Date(at)).map(p => [p.type, Number(p.value)]));
+    const wallMidnight = Date.UTC(part.year, part.month - 1, part.day, 0, 0, 0);
+    let start = wallMidnight - easternOffset(wallMidnight);
+    start = wallMidnight - easternOffset(start); // second pass: uses the offset in force at that midnight (daylight saving days)
+    return new Date(start);
+}
+export async function signupCapReached(limit = SIGNUPS_PER_DAY_SITE, at = Date.now()) {
+    const since = easternDayStart(at).toISOString();
+    const row = await db.selectFrom('users').select(db.fn.countAll().as('n')).where('signed_up_at', '>=', since).executeTakeFirst().catch(() => undefined);
+    return Number(row?.n || 0) >= limit;
+}
 async function signupLimit(req) {
     const address = hashAddress(clientAddress(req));
     if (!address)
@@ -112,6 +137,11 @@ router.post('/signup', async (req, res) => {
         const prefixedUsername = 'u' + username;
         if (String(username).length > 60) {
             res.status(400).json({ error: 'Usernames can be up to 60 characters.' });
+            return;
+        }
+        if (await signupCapReached()) { // 22.041 (Salem): 50,000 new accounts a day at most, site-wide
+            console.warn('[SIGNUP] Refused: the site-wide 50,000 sign-ups in 24 hours were reached');
+            res.status(429).json({ error: SIGNUP_CAP_TEXT });
             return;
         }
         const limited = await signupLimit(req);

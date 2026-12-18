@@ -16,7 +16,7 @@ import { uploadsDirectory, removePictureAsset } from './picture-assets.js';
 
 export const PURGE_AFTER_DAYS = 30;
 // Only folders where every file belongs to the member who uploaded it (never shared pictures such as carousels).
-const OWN_FOLDERS = ['memes/', 'unionradio/', 'uniontv/', 'unionradio-covers/', 'user-photos/'];
+const OWN_FOLDERS = ['memes/', 'unionradio/', 'uniontv/', 'unionradio-covers/', 'user-photos/', 'gardenbux/']; // 22.041: + TheGardenBux posts
 
 /** Every /api/uploads/<own folder>/... address inside a saved copy (JSON text). */
 export function ownUploadsIn(text: string | null | undefined): string[] {

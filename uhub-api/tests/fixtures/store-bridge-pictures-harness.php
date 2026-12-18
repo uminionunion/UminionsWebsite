@@ -263,5 +263,29 @@ same($merge(391, 392, 999, 'fix')['can'], 'copy-other-uhub', 'the copy must belo
 foreach ([332, 342, 352, 362, 372, 382, 392] as $kept) { same($GLOBALS['products'][$kept]->status, 'publish', "copy $kept untouched"); }
 same(count($GLOBALS['trashed']), 2, 'only the two real twins went to the Trash');
 
+// 22.037: ticket products known by name (Salem's nine "Pro- 1 … = N PixelTicket(s)" products have no SKU and no meta).
+class FakeNamedProduct extends FakeShopProduct {
+  public $name; public $parent = 0;
+  function __construct($id, $name, $sku = '') { parent::__construct($id, $sku); $this->name = $name; }
+  function get_name() { return $this->name; } function get_parent_id() { return $this->parent; }
+}
+$tickets = ['Pro- 1 BlackTicket = 1 PixelTicket' => 1, 'Pro- 1 PurpleTicket = 5 PixelTickets' => 5, 'Pro- 1 EmeraldTicket = 10 PixelTickets' => 10,
+  'Pro- 1 RubyTicket = 25 PixelTickets' => 25, 'Pro- 1 Sapphire Ticket = 50 PixelTickets' => 50, 'Pro- 1 SilverTicket = 100 PixelTickets' => 100,
+  'Pro- 1 GoldTicket = 250 PixelTickets' => 250, 'Pro- 1 DiamondTicket = 500 PixelTickets' => 500, 'Pro- 1 DoubleDiamondTicket = 1,000 PixelTickets' => 1000];
+$n = 800;
+foreach ($tickets as $name => $want) { $n++; same(uminion_store_pixeltickets_of(new FakeNamedProduct($n, $name)), $want, "ticket product by name: $name"); }
+foreach (['Support a Pro-Ukranian Candidate Running For Office $10 -Package', 'T-shirt', 'A = 5 = 10 PixelTickets', 'Pack = 1,00 PixelTickets',
+  'Pack = 2,000,000 PixelTickets', 'Pack = 0 PixelTickets', 'PixelTickets = 5', 'Pack = 5 PixelTickets extra'] as $name) {
+  $n++; same(uminion_store_pixeltickets_of(new FakeNamedProduct($n, $name)), 0, "not a ticket product: $name");
+}
+$n++; same(uminion_store_pixeltickets_of(new FakeNamedProduct($n, 'Ticket pack', 'PIXELTICKETS-7')), 7, 'the SKU still wins');
+$n++; $GLOBALS['meta'][$n] = ['_uhub_pixeltickets' => '9']; same(uminion_store_pixeltickets_of(new FakeNamedProduct($n, 'Pack = 5 PixelTickets')), 9, 'the meta still wins');
+foreach (['_uhub_managed' => '1', '_uhub_product_id' => '44', '_uhub_seller_user_id' => '12'] as $key => $value) {
+  $n++; $GLOBALS['meta'][$n] = [$key => $value];
+  same(uminion_store_pixeltickets_of(new FakeNamedProduct($n, 'My cheap thing = 1,000 PixelTickets')), 0, "a uHub/seller product ($key) never counts by name");
+}
+$n++; $variation = new FakeNamedProduct($n, 'Pack = 5 PixelTickets'); $variation->parent = 801;
+same(uminion_store_pixeltickets_of($variation), 0, 'a variation never counts by name');
+
 echo "OK $count\n";
 exec('rm -rf ' . escapeshellarg($root));

@@ -15,6 +15,8 @@ import { addMemeBoxStatsRoutes, noteMemeBoxEvent } from './memebox-stats.js';
 import { addUmiMatchStatsRoutes } from './umimatch-stats.js';
 import { addUnionRadioStatsRoutes } from './unionradio-stats.js';
 import { addSalesStatsRoutes } from './store/sales-stats.js'; // 21.028
+import { addMillionPixelStatsRoutes, noteMillionPixelClick } from './million-pixel-stats.js'; // 22.038
+import { addGardenBuxStatsRoutes, noteGardenBuxClick } from './gardenbux-stats.js'; // 22.041 (Salem): Traffic page 21 TheGardenBux
 import { addErrorTraceRoutes, newRequestId, recordTrace, startTraceCleanup } from './error-trace.js'; // 21.031
 import { addExtraRoutes, backupsInfo, containerReadings, noteAnswerForAlerts, noteAuthAnswer, noteCheckResult, noteMemberRequest, openAlertCount, runAlertRules, sampleContainers } from './monitor-extras.js';
 const HOUR = 60 * 60 * 1000;
@@ -412,7 +414,7 @@ const onlineSessions = new Map();
 const sessionsToday = { day: '', seen: new Set() };
 const clickKeysToday = { day: '', seen: new Set() };
 const beaconHits = new Map();
-const KINDS = new Set(['click', 'view', 'vital', 'error', 'funnel', 'memebox', 'memeview']); // 13.046: + MemeBox buttons and views
+const KINDS = new Set(['click', 'view', 'vital', 'error', 'funnel', 'memebox', 'memeview', 'pixel', 'garden']); // 22.041: + TheGardenBux buttons; // 13.046: + MemeBox buttons and views; 22.038: + Million-Pixel buttons
 // 13.045: funnel steps the page may report (once per visit per day).
 const FUNNEL_STEPS = new Set(['opened uHub']);
 const funnelToday = { day: '', seen: new Set() };
@@ -479,6 +481,14 @@ router.post('/api/monitor/beacon', (req, res) => {
                 noteMemeBoxEvent(kind, e.n, session);
                 continue;
             } // 13.046: memebox-stats.ts
+            if (kind === 'pixel') {
+                noteMillionPixelClick(e.n);
+                continue;
+            } // 22.038: million-pixel-stats.ts
+            if (kind === 'garden') {
+                noteGardenBuxClick(e.n);
+                continue;
+            } // 22.041: gardenbux-stats.ts
             if (kind === 'funnel') {
                 const step = short(e.n, 40);
                 if (!FUNNEL_STEPS.has(step) || !session)
@@ -793,6 +803,8 @@ export function monitorRouter(app) {
     addUmiMatchStatsRoutes(router, admin); // 13.046: UmiMatch page
     addUnionRadioStatsRoutes(router, admin); // 13.054: UnionRadio page
     addSalesStatsRoutes(router, authenticate); // 21.028 (Salem): Store sales page, user id 1 only
+    addMillionPixelStatsRoutes(router, authenticate); // 22.038 (Salem): Million-Pixel page 20, user id 1 only
+    addGardenBuxStatsRoutes(router, authenticate); // 22.041 (Salem): TheGardenBux page 21, every Traffic viewer (watch only)
     addErrorTraceRoutes(router, authenticate); // 21.031 (Salem A): Error traces pages, user id 1 only
     return router;
 }

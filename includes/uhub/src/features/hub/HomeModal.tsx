@@ -9,9 +9,11 @@ import { usePaginatedFeed } from '../../hooks/usePaginatedFeed';
 import { RadioFavorites } from '../unionradio/radio-ui';
 import React from 'react';
 const SalesSection = React.lazy(() => import('../store/SalesSection')); // 21.026 (Salem C): the seller's Sales Section
+import InventoryPanel from '../inventory/InventoryPanel'; // 22.038 (Salem): My Inventory, the same one Million-Pixel#23 uses
 
 // HOME MODAL
-const HomeModal = ({ isOpen, onClose, userProducts = [], user = null }: { isOpen: boolean; onClose: () => void; userProducts?: any[]; user?: any }) => {
+const HomeModal = ({ isOpen, onClose, userProducts = [], user = null, onUseInventoryItem }: { isOpen: boolean; onClose: () => void; userProducts?: any[]; user?: any;
+  onUseInventoryItem?: (button: { page: number; number: number }) => void }) => {
   const [newPostContent, setNewPostContent] = useState('');
   const [isSubmittingPost, setIsSubmittingPost] = useState(false);
   const [worldFeedRefreshKey, setWorldFeedRefreshKey] = useState(0);
@@ -192,11 +194,12 @@ const HomeModal = ({ isOpen, onClose, userProducts = [], user = null }: { isOpen
           <RadioFavorites compact />
         </div>
 
-        <div className="border rounded-lg p-4 mt-4 h-32 overflow-auto">
+        {/* README 22.038 (Salem): ~~"Custom features you've purchased appear here"~~ (a placeholder until 22.038). Now the member's real
+            inventory: PixelTickets (bought in the store, used on Million-Pixel#23) and, later, anything another button adds. */}
+        <div className="border rounded-lg p-4 mt-4 max-h-[50vh] overflow-auto" data-home-my-inventory>
           <h3 className="font-bold mb-3">My Inventory</h3>
-          <div className="text-center text-muted-foreground">
-            Custom features you've purchased appear here
-          </div>
+          {user ? <InventoryPanel active={isOpen} onUse={onUseInventoryItem ? (_item, button) => { onClose(); onUseInventoryItem(button); } : undefined} />
+            : <div className="text-center text-muted-foreground">Log in to see your inventory.</div>}
         </div>
       </div>
     </div>

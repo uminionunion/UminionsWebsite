@@ -15,6 +15,7 @@ export const STREAMED_UPLOAD_PATHS = [
     /^\/api\/auth\/(?:profile-image|cover-image)\/?$/i, // profile + cover pictures (auth.ts)
     /^\/api\/unionradio\/upload\/?$/i, // UnionRadio talks + episodes (unionradio.ts, 13.053)
     /^\/api\/unionradio\/cover\/?$/i, // UnionRadio cover pictures, drawn again by sharp (unionradio.ts, 13.056)
+    /^\/api\/gardenbux\/posts\/?$/i, // TheGardenBux posts, up to 30 pictures or videos (gardenbux.ts, 22.041)
 ];
 export const isStreamedUploadPath = (method, requestPath) => method === 'POST' && STREAMED_UPLOAD_PATHS.some(pattern => pattern.test(requestPath));
 /** True when express-fileupload (or anything else) already read this request's body. */

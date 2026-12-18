@@ -121,8 +121,10 @@ const ProductBox = ({ product, onMagnify, onAddToCart }) => {
 };
 
 import { showUmiMatchNotification } from '../umimatch/umimatch-notify'; // 13.041: tiny, always loaded
+import { hasNoUmiMatch } from '@/lib/umimatch-access'; // 22.039
 
 const SnakeGame = React.lazy(() => import('./SnakeGame'));
+const GardenBuxModal = React.lazy(() => import('../gardenbux/GardenBuxModal')); // 22.041 (button 14, user id 1 for now)
 // Quest 25 (README 13.038): the Admin Hub and its carousel editor load only when a high-high-high admin opens them.
 const AdminHubModal = React.lazy(() => import('./AdminHub'));
 const TrafficModal = React.lazy(() => import('../hub/TrafficModal')); // 13.042 round 2: TrafficButton's window
@@ -251,6 +253,7 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   useEffect(() => { setRadioHubSeeThrough(!areProfileSurfacesOpaque); return () => setRadioHubSeeThrough(false); }, [areProfileSurfacesOpaque]);
   const [isButton18Active, setIsButton18Active] = useState(false);
   const [isSnakeModalOpen, setIsSnakeModalOpen] = useState(false);
+  const [isGardenBuxOpen, setIsGardenBuxOpen] = useState(false); // 22.041
   const [openSitePage, setOpenSitePage] = useState<SitePageKey | null>(null);
   const aboutPage = useSitePage('about', customizableButtonPage === 715);
   const termsPage = useSitePage('terms', customizableButtonPage === 715);
@@ -1702,6 +1705,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
     setCustomizableButtonPage, handleTopLeftButtonClick, setIsButton18Active, setIsSnakeModalOpen, setOpenSitePage,
     setAreProfileSurfacesOpaque, setAreFeatureIconsActive, setMobileSection, setCenterView, setBroadcastView, setIsQuadrantsModalOpen,
     openRadio, // 13.059 (Salem B.2.6): button 15
+    openGardenBux: () => setIsGardenBuxOpen(true), // 22.041 (button 14, user id 1)
   });
   const activateBannerButtonRef = useRef<(number: number) => void>(() => undefined);
   const activateBannerButton = (number: number) => {
@@ -1768,7 +1772,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
               <Button type="button" variant="outline" aria-current={mobileSection === 'hub' ? 'page' : undefined} onClick={() => setMobileSection('hub')}><MessageSquare /><span>uHome-Hub</span>{unreadChatrooms.size > 0 && <span className="uhub-mobile-unread" aria-label="Unread chats" />}</Button>
               {/* 13.056 (Salem I): gold on phones too; platinum while UnionRadio is open (same as desktop). */}
               <Button type="button" variant="outline" className={`uhub-radio-top-button ${isRadioOpen ? 'uhub-radio-platinum' : 'uhub-radio-gold'}`} aria-pressed={isRadioOpen} onClick={handleMicrophoneButtonClick} data-mobile-radio-button><Radio /><span>UnionRadio</span></Button>
-              {showTopAnvilFeature
+              {showTopAnvilFeature && !hasNoUmiMatch(user) /* 22.039 (Salem): uA (user id 10) never sees the UmiMatch button */
                 ? <Button id="uhub-mobile-coming-soon-top" type="button" variant="outline" title="UmiMatch" style={{ backgroundColor: '#dc2626', borderColor: '#dc2626', color: '#ffffff' }} onClick={() => activateBannerButton(3)}><Heart fill="currentColor" /><span>UmiMatch</span></Button>
                 : <Button id="uhub-mobile-coming-soon-top" type="button" variant="outline" disabled><Anvil /><span>Coming Soon</span></Button>}
               <Button type="button" variant="outline" aria-current={mobileSection === 'features' ? 'page' : undefined} onClick={() => setMobileSection('features')}><img src="/uhub/dist/mobile-custom-buttons-logo.png" alt="" className="uhub-custom-buttons-logo exclude-zoom" /><span>10,000</span></Button>
@@ -2059,6 +2063,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
         </React.Suspense>)}
 
         {isSnakeModalOpen && <React.Suspense fallback={null}><SnakeGame onClose={closeSnakeGame} /></React.Suspense>}
+        {isGardenBuxOpen && user && <React.Suspense fallback={null}><GardenBuxModal userId={user.id} onClose={() => setIsGardenBuxOpen(false)} /></React.Suspense>}
 
         {isAddProductModalOpen && (
   <MainUhubFeatureV001ForAddProductModal 
@@ -2319,6 +2324,8 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
           onClose={() => setIsHomeModalOpen(false)}
           userProducts={userStoreProducts}
           user={user}
+          // 22.038: "Use" on an inventory item opens the button that uses it (PixelTickets → Million-Pixel#23), unless it is already open.
+          onUseInventoryItem={button => { if (!(button.page === 1 && button.number === 4 && broadcastView === 'Million-Pixel#23' && centerView === 'broadcasts')) activateCustomButton(button.number, button.page); }}
         /></React.Suspense>}
     </>
     );

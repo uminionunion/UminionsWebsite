@@ -26,6 +26,11 @@ we make, update the "Change log" and any section below that the change affects.*
   13.046: `db-health.ts` (databases + ports page; **schema guard**: `scripts/schema-list.cjs` turns `db-types.ts` into `schema-expected.ts`
   at `prebuild`, compared with the real DBs on start + every 5 min; **after changing db-types.ts run `node scripts/schema-list.cjs`** and add the
   column in init-data.cjs), `memebox-stats.ts`, `umimatch-stats.ts`. User 3's MemeBox uploads over 20 files → `MemeBoxPostQueue` (memes.ts).
+- Inventory (22.038): `uhub-api/server/inventory.ts` `addInventoryItem()` is the ONE way to add anything a member owns (server-side, after a
+  confirmed purchase/reward, once per `ref`); PixelTickets are its first kind. Browser `lib/inventory.ts`; Home → My Inventory; README 22.038. 22.040: tickets
+  shown as colours; `creditPixelTickets` adds only for a PAID order line (exact amount, its buyer); ledger `source` + `balance_after`.
+- TheGardenBux (22.041): `uhub-api/server/gardenbux.ts` + `gardenbux-stats.ts`, browser `features/gardenbux/`; button 14 for user id 1 only until Quest 154
+  (then the wrench moves to button 24). Its Black tickets enter the ledger as `source = 'gardenbux'`, never as bought.
 - Bans (13.047): `server/site-bans.ts` (`users.is_permabanned` / `is_banned_from_umimatch` 0/1, 30 s cache, `/api/ban-status`, refuses
   PermaBanned requests + sockets); browser `lib/ban-status.ts` + `components/BanNotice.tsx` (black/orange notice). User 1 is never banned.
 - Friends/DMs/blocks/community reports (13.044): `server/friends.ts` + `community.ts` (talking ban), `features/friends/` (`PersonActions.tsx` =
@@ -76,7 +81,7 @@ we make, update the "Change log" and any section below that the change affects.*
   `checkCanPayout` in `wallet.ts`; a failed check moves nothing, logs `money-blocked` and umiMails user 1 once. Each sale's ledger rows must add up
   to its `gross_cents` (`moneyCheck()`). user id 1 is called "The unionHouse" to sellers and buyers. Shipping photos: 1–5 JPG/PNG, 15 MB each.
 - **Error tracing (21.031):** errors go to `error_traces` in logs.sqlite through `recordTrace()` (`server/error-trace.ts`), always through `redact()`;
-  never store tokens, passwords, emails, phones, card numbers, IPs or field VALUES. Traffic pages 18–19, user id 1 only.
+  never store tokens, passwords, emails, phones, card numbers, IPs or field VALUES. Traffic pages 18–19 (~~user id 1 only~~ 22.039: every Traffic viewer, watch only).
 - **Deleted accounts (21.027):** `account-purge.ts` erases leftovers 30 days after delete; keep the username and purchase/wallet records.
 - **Secrets:** `tests/v306-secret-scan.test.mjs` fails on live keys in tracked files; `node uhub-api/scripts/secret-scan.mjs [--history]` (also on
   GitHub for every push, 22.008). The preview's JWT secret lives in the git-ignored `.env` (`launch.ps1` writes it). The repo is public.
@@ -128,7 +133,7 @@ we make, update the "Change log" and any section below that the change affects.*
 - MemeBox redesign (Quest 2): 10 posts + up to 10 user posts, load just in time, rotate entries, comments on demand.
   Salem rejected: sharing one copy of posts across MemeBoxes, and paginating posts.
 - ~~Million-Pixel must give NO free PixelTickets (currently `ensureInventory` grants 1000)~~ (out of date, V3.06 21.010: new accounts start at 0,
-  the first 300 got 1, tickets are WooCommerce products `PIXELTICKETS-<N>`, the board opens only by user 1's switch; the `userId !== 1` line stays).
+  ~~the first 300 got 1~~ (22.037: taken back, everyone 0 until Salem tests; Quest 153), tickets are WooCommerce products `PIXELTICKETS-<N>` or named "… = N PixelTickets" (22.037), the board opens only by user 1's switch; the `userId !== 1` line stays).
 - **VPS map: README sections 14 + 15 (Salem's, authoritative).** Stack `uminionclassicv001` serves uminion.com incl.
   WordPress+WooCommerce (`uminiondb` in shared `container_uminionmysql`). Never prune volumes / `down -v`; never touch
   `/root/private-includes`. Later contributors start at README section 18 (16 = preview vs production, 17 = UmiMatch,
@@ -146,11 +151,45 @@ we make, update the "Change log" and any section below that the change affects.*
   `uhub-api/server/lag-trace.ts`, active only with `UMINION_LAGTRACE=1` (preview compose). Measure before/after every lag fix.
 - Every change: add the next numbered entry to README.md section 13 (13.001, 13.002, …; section 13 = Salem + Claude,
   sections 14–15 = Salem's VPS docs; sections 16–17 = preview-vs-production and UmiMatch guides; later contributors use section 18, 19, …) with how to undo it, AND a line in the log below.
+- **No commits until Salem says push with a commit title (Salem, 2026-12-17).** Leave work uncommitted so Salem can keep adding; then
+  commit and push together, with Salem's title.
 - Salem pushes to GitHub after checking the local preview. Before launching the preview, stop the old
   `F:\testing002` stack (`docker compose -p uminionswebsite stop`; it has `restart: always` and holds port 4002).
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 22.041 2026-12-17 — **TheGardenBux** (Salem): button 14 = yellow 🐝 on green for user id 1 only (`.uhub-gardenbux-button`; others keep the
+  wrench) → `features/gardenbux/GardenBuxModal.tsx`; server `server/gardenbux.ts` (posts of 1–30 pictures/videos, start at +1, own votes ok;
+  1 Black ticket the first time a post reaches each +10, once, ≤100 per member, umiMail; −5 only hide (tap to show, Next post, moves on like MemeBox, one post at a time) / −10 report to user id 1 / −30 remove;
+  +10, remove, event ban, PermaBan, all logged with Undo in `GardenBuxAdminLog`); ledger `source = 'gardenbux'` only via a matching
+  `GardenBuxRewards` row (`creditPixelTicketsIn`); Site settings p3 `gardenBuxGivingTickets` pauses; 50,000 sign-ups a day from midnight Eastern (`auth.ts` `easternDayStart`);
+  Traffic page 21 (`GardenBuxTrafficPage.tsx`, `gardenbux-stats.ts`) + page 20 "From TheGardenBux". Open to all + wrench → button 24 = Quest 154
+  (SecretSettings `gardenbux_open`). Test `gardenbux-22041.test.mjs`. Commit "MinininininininiUpgrade" (with 22.037–22.040), on Salem's word.
+
+- 22.037 2026-12-17 — Million-Pixel: first-300 gift taken back once (`init-sweep-batches.cjs` `takeBackFirst300Gift`, ledger ref
+  `gift-removed:first300:<id>`, bought tickets kept); gift never runs again (bring back = Quest 153). Ticket products count by NAME ending
+  "= N PixelTicket(s)" (after SKU + meta; never a variation, uHub-made or seller product) in `catalog.ts` + `orders.ts` + the bridge PHP. Board still
+  closed. Test `million-pixel-22037.test.mjs`. ~~Commit "v3.6.9 TITLE-PENDING"~~ (undone: no commit until Salem says push with a title).
+
+- 22.040 2026-12-17 — Coloured PixelTickets: ONE number in the DB, shown greedily as colours (Double Diamond 1,000 … Black 1;
+  `lib/pixel-ticket-colours.ts` + `TicketColourChips.tsx`, server copy `server/pixel-ticket-colours.ts`) in My Inventory, the board header,
+  pack buttons and the pixel popup (cost + left after). User id 1 gives user id 3 (uSalem/Salem only) 1,941 REAL tickets once, one of each colour
+  (`grantSalemTickets`, source `admin-grant`; Salem: "these are real", counted in every total). `PixelTicketLedger.source` + `balance_after`; `creditPixelTickets` adds ONLY for a paid
+  order line, its exact amount, its buyer; refunds record what was really taken. Traffic page 20: tickets per colour, top 10 holders,
+  top 10 per colour, sources, Ticket check (money check). Test `million-pixel-colours-22040.test.mjs`. Goes in commit "MinininininininiUpgrade".
+
+- 22.039 2026-12-17 — Members' items already go to WooCommerce on save (no Sync now needed); NEW: each catalog sync (hourly + Sync now)
+  re-sends items whose send failed (`resendFailedPushes`, catalog.ts; ≤25/run; never Trash or deleted-in-Woo). uA (user id 10, limited
+  admin) has no UmiMatch (`lib/umimatch-access.ts` + server `admin-roles.ts hasNoUmiMatch`: heart greyed, never opens, no banners, phone
+  button = Coming Soon, `/api/umimatch` refused, profile un-enrolled at start-up). Traffic: every Traffic viewer sees all pages (17–20 via
+  `trafficWatchers`, watch only), uA all but 12 UmiMatch (Salem: don't ask about uA again). Test `store-member-wares-22039.test.mjs`. Goes in commit "MinininininininiUpgrade".
+
+- 22.038 2026-12-17 — Home → My Inventory is real (`features/inventory/InventoryPanel.tsx`, `lib/inventory.ts`, `GET /api/inventory`); the one
+  door in is `server/inventory.ts` `addInventoryItem` (once per ref; new kinds: `INVENTORY_KINDS` + `ITEM_LOOK`; tables `UserInventoryItems` +
+  `UserInventoryLedger`), "Inventory needs easy way to add items, so other 10,000 buttons can add items to inventory". Pixel popup: Empty / Taken
+  (by you) / Full, cost, layer, layers under it, tickets left. Traffic page 20 Million-Pixel (user id 1, `million-pixel-stats.ts`). Board still
+  closed. Test `million-pixel-inventory-22038.test.mjs`. Goes in commit "MinininininininiUpgrade" (with 22.037).
 
 - 22.036 2026-12-17 — uA follow-ups (Salem): UnionRadio#15 ban also covers anonymous posts by logged-in members (name stays hidden; lifted
   by log line, `/api/radio-mod/bans/by-log/:logId/lift`); uA reads Reports on Traffic page 15 (read-only, anonymous posters masked,

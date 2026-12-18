@@ -421,6 +421,12 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
 
 ### [x] Quest 17: ⚠ DANGEROUS. Million-Pixel: no free PixelTickets; tickets only by purchase (2-I, 3-B)
 - **Done in V3.06 (README 21.010): new accounts start at 0, the first 300 got 1, tickets are WooCommerce products PIXELTICKETS-<N>; the board opens only by user 1's switch (the `userId !== 1` line stays).**
+- **22.037 (v3.6.9, Salem 2026-12-17):** the first-300 gift is **taken back** (everyone at 0 until Salem has tested; bringing it back = Quest 153), and
+  Salem's own ticket products ("Pro- 1 BlackTicket = 1 PixelTicket" … "Pro- 1 DoubleDiamondTicket = 1,000 PixelTickets") count by their **name**
+  ("= N PixelTicket(s)" at the end), after the SKU and the `_uhub_pixeltickets` meta. The board is still closed.
+- **22.038 (Salem 2026-12-17):** Home → My Inventory now shows the member's PixelTickets (the same balance the board uses), the pixel popup says
+  Empty / Taken / Full, the cost and the layer, and Traffic page 20 logs every pack, ticket and coat. Salem tests the board next (README 22.038).
+  "Inventory needs easy way to add items, so other 10,000 buttons can add items to inventory": `uhub-api/server/inventory.ts` `addInventoryItem`.
 - **Code it touches (13.058):** `uhub-api/server/million-pixel.ts` (`ensureInventory`), `includes/uhub/src/features/hub/MillionPixelView.tsx`, a new webhook route in `uhub-api/server/` + WooCommerce.
 - **Why it's dangerous:** PixelTickets will be sold, so free tickets are free money. Every account that opens Million-Pixel already gets 1,000 saved in the database. The only thing stopping them being spent today is the user-1 gate. **Rule until this quest is done: never remove the `userId !== 1` gate.** This is also listed in README 13.000 Open warnings.
 - **Current state (2026-12-10):**
@@ -459,6 +465,26 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
   - **Analytics:** tickets bought, tickets spent, pixels painted per day (Quest 54).
 - **Done when:** buying a ticket pack in test payment mode credits the right account once, painting spends it, refunds behave as decided, no account
   gets free tickets, and the user-1 gate is removed.
+
+### [ ] Quest 153: Bring back the first-300 PixelTicket gift, on Salem's word (Salem, 2026-12-17, README 22.037)
+- **What brought it up:** Salem: "its 0 tickets even for first 300 accounts till i test it. Then reimplement later." 22.037 took the gift (1 PixelTicket
+  for each of the first 300 accounts, given once in 21.010) back, with one ledger row each (`gift-removed:first300:<id>`).
+- **What:** once Salem has tested buying tickets and says so, give the first 300 accounts (lowest ids) 1 PixelTicket each again, once: a new start-up step
+  in `uhub-api/scripts/init-sweep-batches.cjs` that adds 1 with a new ledger ref per account (for example `gift-again:first300:<id>`), so it can never
+  happen twice. Salem may pick another number of tickets or accounts then.
+- **Code it touches:** `uhub-api/scripts/init-sweep-batches.cjs` (`takeBackFirst300Gift` is the model), `PixelTicketLedger`, `MillionPixelUserTickets`.
+- **Done when:** Salem has said to, every one of the first 300 accounts holds the gift exactly once, and the ledger adds up to every balance.
+
+### [ ] Quest 154: Open TheGardenBux to everyone and move the wrench to button 24, on Salem's word (Salem, 2026-12-17, README 22.041)
+- **What brought it up:** Salem: "when it gets approved; we will "move the wrench button" from button 14 and make it replace "button 24"". TheGardenBux
+  (22.041) is user id 1's only while Salem tests it: the bee shows on button 14 for user id 1, everyone else keeps the wrench (GitHub link).
+- **What:** set SecretSettings `gardenbux_open` = `yes` (the server then lets every logged-in member post and vote), show the bumblebee on green on
+  button 14 for every logged-in member (logged-out visitors: decide with Salem), and move the wrench and its GitHub link to replace button 24 on page 1.
+  Update adminHelp `gardenbux` and README 22.041.
+- **Code it touches:** `includes/uhub/src/features/custom-buttons/CustomButtonGrid.tsx` (`buttonFace` cases 14 and 24, the `uhub-gardenbux-button` class),
+  `custom-button-actions.ts` (button 14 → `openGardenBux`, the external link 14 → 24), `uhub-api/server/gardenbux.ts` (`mayUseGardenBux`), SecretSettings.
+- **Done when:** Salem has approved it, every member sees the bee on 14 and can post and vote, the wrench opens GitHub from button 24, and the
+  Black tickets still add up on Traffic page 21's ticket check.
 
 ### [~] Quest 5: Caching for the VPS app: uHub bundle, uploads, media and public API reads (2-C)
 - **Code side done (README 22.018, 2026-12-16):** uploads and originals are kept a year ("immutable"; file names are never reused); the photo library stays no-store; the public lists (store products, UnionNews#14 images, home buttons, site pages) are kept 60 seconds by the visitor's own browser, and an unchanged answer is a tiny 304. Tested in `sweep-batch4.test.mjs`. **Left for the VPS:** nginx/Apache cache rules (README 22.018). ~~the emoji cache length (Salem)~~ Settled (22.026, Salem): emoji

@@ -29,6 +29,7 @@ import sharp from 'sharp';
 import zlib from 'zlib';
 import { db } from './db.js';
 import { requireAuth } from './auth-middleware.js';
+import { hasNoUmiMatch } from './admin-roles.js'; // 22.039
 import { clientAddress } from './client-address.js';
 import { accountBans, addressPermabanned, setBanFlags, syncBanFlags, UMIMATCH_BAN_TEXT } from './site-bans.js';
 import { queuePictureAsset, removePictureAsset, uploadsDirectory } from './picture-assets.js';
@@ -158,11 +159,19 @@ async function isBanned(userId, ip) {
         return true;
     return addressPermabanned(ip);
 }
+export const UMIMATCH_OFF_TEXT = 'UmiMatch is turned off for this account.'; // 22.039
 const BANNED_TEXT = UMIMATCH_BAN_TEXT; // ~~'You can no longer use UmiMatch.'~~ (out of date, 13.047: Salem's wording)
 // Every UmiMatch request: signed in, not banned. The address is kept only for members who signed up (for PermaBan).
 router.use('/api/umimatch', requireAuth, async (req, res, next) => {
     try {
         const userId = req.user.userId;
+        // 22.039 (Salem): "Lets remove everything umimatch related for user id 10." A limited admin (uA) has no UmiMatch: not shown as
+        // signed up (so Settings offers nothing), and every other UmiMatch request is refused. admin-roles.ts hasNoUmiMatch.
+        if (userId !== TOP_ADMIN_ID && await hasNoUmiMatch(userId)) {
+            if (req.method === 'GET' && req.path === '/profile')
+                return res.json({ profile: { is_enrolled: 0, photos: [] }, off: true, message: UMIMATCH_OFF_TEXT });
+            return res.status(403).json({ error: UMIMATCH_OFF_TEXT, umimatchOff: true });
+        }
         const ip = clientAddress(req);
         if (userId !== TOP_ADMIN_ID && await isBanned(userId, ip)) {
             if (req.method === 'GET' && req.path === '/profile')
