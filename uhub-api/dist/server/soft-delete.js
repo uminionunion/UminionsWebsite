@@ -38,7 +38,10 @@ const PLAN = {
     memecomment: { main: 'MemeImplementation001Comments', database: 'meme', children: [['MemeImplementation001CommentVotes', 'comment_id']] },
     episodecomment: { main: 'UserBroadcastEpisodeComments', children: [] },
     // 22.041: a TheGardenBux post with its pictures/videos and votes. Its GardenBuxRewards rows are NEVER removed (they are paid tickets).
-    gardenbux: { main: 'GardenBuxPosts', children: [['GardenBuxMedia', 'post_id'], ['GardenBuxVotes', 'post_id']] },
+    // ~~gardenbux: { main: 'GardenBuxPosts', children: [['GardenBuxMedia', 'post_id'], ['GardenBuxVotes', 'post_id']] },~~ (22.044: + comments)
+    gardenbux: { main: 'GardenBuxPosts', children: [['GardenBuxMedia', 'post_id'], ['GardenBuxVotes', 'post_id'], ['GardenBuxCommentVotes', 'post_id'], ['GardenBuxComments', 'post_id']] },
+    // 22.044 (Salem C): one comment under a TheGardenBux post, with its votes.
+    gardenbuxcomment: { main: 'GardenBuxComments', children: [['GardenBuxCommentVotes', 'comment_id']] },
 };
 const PLAN_EPISODE_FOLLOWS = ['UserEpisodeFollows', 'episode_id']; // 13.059
 PLAN.episode.children.push(PLAN_EPISODE_FOLLOWS);

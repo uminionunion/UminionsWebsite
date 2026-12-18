@@ -327,7 +327,11 @@ test('TheGardenBux: the sign-up cap, ledger guard and source wiring', async () =
     assert.match(actions, /buttonNumber === 14 && mayUseGardenBux\(user\?\.id, open\) && ctx\.openGardenBux/);
     assert.match(actions, /page === 2 && buttonNumber === 24\) \{\s*window\.open\('https:\/\/github\.com\/uminionunion\/UminionsWebsite'/, 'the wrench is button 24 now');
     const modal = await src('features/gardenbux/GardenBuxModal.tsx');
-    for (const piece of ['/api/gardenbux/posts', '/boost', '/remove', '/ban', '/permaban', '/admin-log/', 'HiddenByVotes']) assert.ok(modal.includes(piece), piece);
+    // ~~for (const piece of ['/api/gardenbux/posts', '/boost', '/remove', '/ban', '/permaban', '/admin-log/', 'HiddenByVotes']) assert.ok(modal.includes(piece), piece);~~
+    // (out of date, 22.044 Salem D: the admin tools moved to Admin Hub → TheGardenBux, GardenBuxAdminPanel.tsx)
+    for (const piece of ['/api/gardenbux/posts', 'HiddenByVotes']) assert.ok(modal.includes(piece), piece);
+    const adminPanel = await src('features/gardenbux/GardenBuxAdminPanel.tsx');
+    for (const piece of ['/boost', '/remove', '/ban', '/permaban', '/admin-log/']) assert.ok(adminPanel.includes(piece), piece);
     // Salem 2026-12-18: one post at a time; a hidden post is tapped to show it, or Next post, or it moves on by itself like MemeBox posts.
     for (const piece of ['Next post', 'data-gardenbux-nav', 'ROTATE_PICTURE_MS = 6000', 'ROTATE_VIDEO_MS = 16000', 'onPointerEnter', "trackGardenBux('next post')", '.gif', 'goNext(false)']) assert.ok(modal.includes(piece), piece);
     assert.match(await src('features/profile/SiteSettingsPanel.tsx'), /toggle\('gardenBuxGivingTickets', 'Bux From TheGardenBux Being Given Out: Yes or No\?'/);

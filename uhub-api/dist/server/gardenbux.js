@@ -156,7 +156,7 @@ async function applyVoteRules(postId) {
             reason: `Automatic: ${post.downvotes} 👎, ${post.upvotes} 👍 and ${post.admin_bonus} boost points (−10 reached). Hidden for everyone; removed at −30.`, created_at: now() }).execute();
         noteGardenBux('auto_report');
         void sendSystemNotice([GARDENBUX_ADMIN_ID], `TheGardenBux: post #${postId} reached −10`, `Post #${postId} now has ${post.downvotes} 👎 and ${post.upvotes} 👍. It is hidden for everyone and is removed by itself at −30. `
-            + 'Open TheGardenBux (the bumblebee) → Admin to look at it.', null, true, false);
+            + 'Open the Admin Hub → TheGardenBux to look at it.', null, true, false); // 22.044 (Salem D): ~~TheGardenBux (the bumblebee) → Admin~~
     }
     if (level === 'deleted' && !(await keptByAdmin('gardenbux', postId))) {
         const deletedId = await softDelete('gardenbux', postId, { reason: 'Members: 30 more 👎 than 👍', deletedBy: null, title: post.caption || `TheGardenBux post #${postId}`, ownerId: post.user_id });
@@ -178,7 +178,7 @@ async function logAdmin(adminId, action, opts) {
 /** The post list, newest first, with media, the asker's vote and what the post earned. */
 export async function listPosts(viewerId, beforeId, limit = PAGE_SIZE, onlyPostId = null) {
     let query = db.selectFrom('GardenBuxPosts as p').leftJoin('users as u', 'u.id', 'p.user_id')
-        .select(['p.id', 'p.user_id', 'u.username', 'p.caption', 'p.upvotes', 'p.downvotes', 'p.admin_bonus', 'p.created_at']).orderBy('p.id', 'desc').limit(limit);
+        .select(['p.id', 'p.user_id', 'u.username', 'p.caption', 'p.upvotes', 'p.downvotes', 'p.admin_bonus', 'p.created_at', 'p.edited_at']).orderBy('p.id', 'desc').limit(limit);
     if (beforeId)
         query = query.where('p.id', '<', beforeId);
     if (onlyPostId)
@@ -190,6 +190,9 @@ export async function listPosts(viewerId, beforeId, limit = PAGE_SIZE, onlyPostI
     const media = await db.selectFrom('GardenBuxMedia').selectAll().where('post_id', 'in', ids).orderBy('display_order').execute();
     const votes = await db.selectFrom('GardenBuxVotes').select(['post_id', 'vote']).where('post_id', 'in', ids).where('user_id', '=', viewerId).execute();
     const rewards = await db.selectFrom('GardenBuxRewards').select(['post_id', db.fn.countAll().as('n')]).where('post_id', 'in', ids).groupBy('post_id').execute();
+    // 22.044 (Salem C): how many comments each post has (shown on its comments button).
+    const commentCounts = await db.selectFrom('GardenBuxComments').select(['post_id', db.fn.countAll().as('n')]).where('post_id', 'in', ids).groupBy('post_id').execute();
+    const comments = new Map(commentCounts.map(r => [Number(r.post_id), Number(r.n)]));
     const myVote = new Map(votes.map(v => [Number(v.post_id), Number(v.vote)]));
     const earned = new Map(rewards.map(r => [Number(r.post_id), Number(r.n)]));
     return posts.map(post => {
@@ -199,7 +202,9 @@ export async function listPosts(viewerId, beforeId, limit = PAGE_SIZE, onlyPostI
             upvotes: Number(post.upvotes), downvotes: Number(post.downvotes), boost: Number(post.admin_bonus), score: scoreOf(post),
             hidden: level === 'hidden' || level === 'reported', myVote: myVote.get(Number(post.id)) || 0, ticketsEarned: earned.get(Number(post.id)) || 0,
             mine: Number(post.user_id) === viewerId,
-            media: media.filter(m => Number(m.post_id) === Number(post.id)).map(m => ({ url: m.url, kind: m.kind, display_url: m.kind === 'picture' ? pictureAssetUrl(m.url) : m.url })),
+            // 22.044 (Salem C): "Edited" shows only on a post that was edited at least once; the comment count for the comments button.
+            edited: Boolean(post.edited_at), comment_count: comments.get(Number(post.id)) || 0,
+            media: media.filter(m => Number(m.post_id) === Number(post.id)).map(m => ({ id: Number(m.id), url: m.url, kind: m.kind, display_url: m.kind === 'picture' ? pictureAssetUrl(m.url) : m.url })),
         };
     });
 }
@@ -364,12 +369,215 @@ router.post('/api/gardenbux/posts/:id/report', requireAuth, async (req, res) => 
         const reason = cleanText(req.body?.reason, 500) || 'No reason given';
         await db.insertInto('GardenBuxReports').values({ post_id: postId, reporter_id: userId, owner_id: post.user_id, auto: 0, status: 'open', reason, created_at: now() }).execute();
         noteGardenBux('report');
-        void sendSystemNotice([GARDENBUX_ADMIN_ID], `TheGardenBux: post #${postId} was reported`, `A member reported post #${postId}: ${reason}`, null, true, false);
+        void sendSystemNotice([GARDENBUX_ADMIN_ID], `TheGardenBux: post #${postId} was reported`, `A member reported post #${postId}: ${reason} (Admin Hub → TheGardenBux)`, null, true, false);
         res.status(201).json({ reported: true });
     }
     catch (error) {
         console.error('[GARDENBUX] report failed:', error);
         res.status(500).json({ error: 'Could not send the report' });
+    }
+});
+// ---------- 22.044 (Salem C): the poster edits or deletes their own post; everyone comments ----------
+const editsPerHour = makeRateLimiter(60, 3600000);
+const commentsPerHour = makeRateLimiter(60, 3600000);
+const commentVotesPerMinute = makeRateLimiter(60, 60000);
+export const MAX_GARDENBUX_DESCRIPTION = 500;
+export const MAX_GARDENBUX_COMMENT = 500;
+/**
+ * Edit: the description (up to 500 characters) and the order of the post's own pictures/videos. `order` must hold exactly the post's
+ * media ids, each once. edited_at is set only when something really changed, so "Edited" never shows on a post nobody changed.
+ */
+export async function editOwnPost(userId, postId, body) {
+    const post = await db.selectFrom('GardenBuxPosts').select(['id', 'user_id', 'caption']).where('id', '=', postId).executeTakeFirst();
+    if (!post)
+        return { status: 404, error: 'That post is gone.' };
+    if (Number(post.user_id) !== userId)
+        return { status: 403, error: 'Only the person who shared this post can edit it.' };
+    const media = await db.selectFrom('GardenBuxMedia').select(['id', 'display_order']).where('post_id', '=', postId).orderBy('display_order').orderBy('id').execute();
+    const current = media.map(m => Number(m.id));
+    let order = null;
+    if (body.order !== undefined) {
+        if (!Array.isArray(body.order))
+            return { status: 400, error: 'order must be a list.' };
+        order = body.order.map(Number);
+        const same = order.length === current.length && new Set(order).size === order.length && order.every(id => current.includes(id));
+        if (!same)
+            return { status: 400, error: 'The new order must hold each of this post’s pictures and videos once.' };
+    }
+    const caption = body.caption === undefined ? undefined : (cleanText(body.caption, MAX_GARDENBUX_DESCRIPTION) || null);
+    if (typeof body.caption === 'string' && body.caption.trim().length > MAX_GARDENBUX_DESCRIPTION)
+        return { status: 400, error: 'The description can be up to 500 characters.' };
+    const captionChanged = caption !== undefined && (caption ?? null) !== (post.caption ?? null);
+    const orderChanged = !!order && order.some((id, index) => id !== current[index]);
+    if (!captionChanged && !orderChanged)
+        return { status: 200, changed: false };
+    await db.transaction().execute(async (trx) => {
+        if (orderChanged)
+            for (const [index, id] of order.entries())
+                await trx.updateTable('GardenBuxMedia').set({ display_order: index }).where('id', '=', id).where('post_id', '=', postId).execute();
+        await trx.updateTable('GardenBuxPosts').set({ ...(captionChanged ? { caption: caption ?? null } : {}), edited_at: now() }).where('id', '=', postId).execute();
+    });
+    return { status: 200, changed: true };
+}
+router.post('/api/gardenbux/posts/:id/edit', requireAuth, async (req, res) => {
+    try {
+        const userId = await gate(req, res);
+        if (!userId)
+            return;
+        if (!(await notBanned(userId, res)))
+            return;
+        const postId = asId(req.params.id);
+        if (!postId)
+            return res.status(400).json({ error: 'Which post?' });
+        if (!editsPerHour(`gardenbux-edit:${userId}`))
+            return res.status(429).json({ error: 'Too many edits in an hour.' });
+        const result = await editOwnPost(userId, postId, req.body || {});
+        if (result.error)
+            return res.status(result.status).json({ error: result.error });
+        if (result.changed)
+            noteGardenBux('edit');
+        const [post] = await listPosts(userId, null, 1, postId);
+        res.json({ post, changed: result.changed });
+    }
+    catch (error) {
+        console.error('[GARDENBUX] edit failed:', error);
+        res.status(500).json({ error: 'Could not save the changes' });
+    }
+});
+// The poster deletes their own post (into DeletedContent like every deletion; its paid tickets stay paid).
+router.post('/api/gardenbux/posts/:id/delete', requireAuth, async (req, res) => {
+    try {
+        const userId = Number(req.user?.userId) || 0;
+        const postId = asId(req.params.id);
+        const post = postId ? await db.selectFrom('GardenBuxPosts').select(['id', 'user_id', 'caption']).where('id', '=', postId).executeTakeFirst() : undefined;
+        if (!post)
+            return res.status(404).json({ error: 'That post is gone.' });
+        if (Number(post.user_id) !== userId)
+            return res.status(403).json({ error: 'Only the person who shared this post can delete it.' });
+        await softDelete('gardenbux', postId, { reason: 'Deleted by the poster', deletedBy: userId, title: post.caption || `TheGardenBux post #${postId}`, ownerId: userId });
+        noteGardenBux('delete_own');
+        res.json({ deleted: true });
+    }
+    catch (error) {
+        console.error('[GARDENBUX] own delete failed:', error);
+        res.status(500).json({ error: 'Could not delete the post' });
+    }
+});
+/** Comments under one post, oldest first (like the MemeBox), with the asker's own votes. */
+export async function listComments(viewerId, postId) {
+    const rows = await db.selectFrom('GardenBuxComments as c').leftJoin('users as u', 'u.id', 'c.user_id')
+        .select(['c.id', 'c.post_id', 'c.user_id', 'u.username', 'c.body', 'c.upvotes', 'c.downvotes', 'c.created_at'])
+        .where('c.post_id', '=', postId).orderBy('c.id', 'asc').limit(500).execute();
+    const ids = rows.map(r => Number(r.id));
+    const mine = ids.length ? await db.selectFrom('GardenBuxCommentVotes').select(['comment_id', 'vote']).where('comment_id', 'in', ids).where('user_id', '=', viewerId).execute() : [];
+    const myVote = new Map(mine.map(v => [Number(v.comment_id), Number(v.vote)]));
+    return rows.map(r => {
+        const level = voteLevel(r.upvotes, r.downvotes);
+        return {
+            id: Number(r.id), post_id: Number(r.post_id), user_id: Number(r.user_id), username: r.username, body: r.body, created_at: r.created_at,
+            upvotes: Number(r.upvotes), downvotes: Number(r.downvotes), myVote: myVote.get(Number(r.id)) || 0,
+            hidden: level !== 'ok', mine: Number(r.user_id) === viewerId, canDelete: Number(r.user_id) === viewerId || viewerId === GARDENBUX_ADMIN_ID,
+        };
+    });
+}
+router.get('/api/gardenbux/posts/:id/comments', requireAuth, async (req, res) => {
+    try {
+        const userId = await gate(req, res);
+        if (!userId)
+            return;
+        const postId = asId(req.params.id);
+        if (!postId || !(await db.selectFrom('GardenBuxPosts').select('id').where('id', '=', postId).executeTakeFirst()))
+            return res.status(404).json({ error: 'That post is gone.' });
+        res.set('Cache-Control', 'no-store, private').json({ comments: await listComments(userId, postId), max: MAX_GARDENBUX_COMMENT });
+    }
+    catch (error) {
+        console.error('[GARDENBUX] comments failed:', error);
+        res.status(500).json({ error: 'Could not load the comments' });
+    }
+});
+router.post('/api/gardenbux/posts/:id/comments', requireAuth, async (req, res) => {
+    try {
+        const userId = await gate(req, res);
+        if (!userId)
+            return;
+        if (!(await notBanned(userId, res)))
+            return;
+        const postId = asId(req.params.id);
+        const post = postId ? await db.selectFrom('GardenBuxPosts').select(['id', 'user_id']).where('id', '=', postId).executeTakeFirst() : undefined;
+        if (!post)
+            return res.status(404).json({ error: 'That post is gone.' });
+        const raw = String(req.body?.body ?? '');
+        if (raw.trim().length > MAX_GARDENBUX_COMMENT)
+            return res.status(400).json({ error: 'A comment can be up to 500 characters.' });
+        const body = cleanText(raw, MAX_GARDENBUX_COMMENT);
+        if (!body)
+            return res.status(400).json({ error: 'Write something first.' });
+        if (!commentsPerHour(`gardenbux-comment:${userId}`))
+            return res.status(429).json({ error: 'Too many comments in an hour. Please try again later.' });
+        await db.insertInto('GardenBuxComments').values({ post_id: postId, user_id: userId, body, upvotes: 0, downvotes: 0, created_at: now() }).execute();
+        noteGardenBux('comment');
+        res.status(201).json({ comments: await listComments(userId, postId) });
+    }
+    catch (error) {
+        console.error('[GARDENBUX] comment failed:', error);
+        res.status(500).json({ error: 'Could not post the comment' });
+    }
+});
+router.post('/api/gardenbux/comments/:id/vote', requireAuth, async (req, res) => {
+    try {
+        const userId = await gate(req, res);
+        if (!userId)
+            return;
+        if (!(await notBanned(userId, res)))
+            return;
+        const commentId = asId(req.params.id);
+        const clicked = Number(req.body?.vote);
+        if (!commentId || (clicked !== 1 && clicked !== -1))
+            return res.status(400).json({ error: 'vote must be 1 or -1' });
+        if (!commentVotesPerMinute(`gardenbux-comment-vote:${userId}`))
+            return res.status(429).json({ error: 'Too many votes in a minute. Please slow down.' });
+        const postId = await db.transaction().execute(async (trx) => {
+            const comment = await trx.selectFrom('GardenBuxComments').select(['id', 'post_id']).where('id', '=', commentId).executeTakeFirst();
+            if (!comment)
+                return null;
+            const previous = Number((await trx.selectFrom('GardenBuxCommentVotes').select('vote').where('comment_id', '=', commentId).where('user_id', '=', userId).executeTakeFirst())?.vote || 0);
+            const change = applyVote(previous, clicked);
+            if (change.next === 0)
+                await trx.deleteFrom('GardenBuxCommentVotes').where('comment_id', '=', commentId).where('user_id', '=', userId).execute();
+            else
+                await trx.insertInto('GardenBuxCommentVotes').values({ comment_id: commentId, post_id: Number(comment.post_id), user_id: userId, vote: change.next, created_at: now() })
+                    .onConflict(oc => oc.columns(['comment_id', 'user_id']).doUpdateSet({ vote: change.next, created_at: now() })).execute();
+            await trx.updateTable('GardenBuxComments').set({ upvotes: sql `MAX(0, upvotes + ${change.up})`, downvotes: sql `MAX(0, downvotes + ${change.down})` }).where('id', '=', commentId).execute();
+            return Number(comment.post_id);
+        });
+        if (!postId)
+            return res.status(404).json({ error: 'That comment is gone.' });
+        noteGardenBux('comment_vote');
+        res.json({ comments: await listComments(userId, postId) });
+    }
+    catch (error) {
+        console.error('[GARDENBUX] comment vote failed:', error);
+        res.status(500).json({ error: 'Could not save the vote' });
+    }
+});
+// Delete a comment: its writer, or user id 1 (into DeletedContent, kind gardenbuxcomment).
+router.post('/api/gardenbux/comments/:id/delete', requireAuth, async (req, res) => {
+    try {
+        const userId = Number(req.user?.userId) || 0;
+        const commentId = asId(req.params.id);
+        const comment = commentId ? await db.selectFrom('GardenBuxComments').select(['id', 'post_id', 'user_id', 'body']).where('id', '=', commentId).executeTakeFirst() : undefined;
+        if (!comment)
+            return res.status(404).json({ error: 'That comment is gone.' });
+        if (Number(comment.user_id) !== userId && userId !== GARDENBUX_ADMIN_ID)
+            return res.status(403).json({ error: 'Only its writer can delete this comment.' });
+        await softDelete('gardenbuxcomment', commentId, { reason: userId === Number(comment.user_id) ? 'Deleted by its writer' : 'Removed by user id 1', deletedBy: userId,
+            title: String(comment.body).slice(0, 120), ownerId: Number(comment.user_id) });
+        noteGardenBux('comment_delete');
+        res.json({ deleted: true, comments: await listComments(userId, Number(comment.post_id)) });
+    }
+    catch (error) {
+        console.error('[GARDENBUX] comment delete failed:', error);
+        res.status(500).json({ error: 'Could not delete the comment' });
     }
 });
 // ---------- user id 1 only ----------
@@ -399,6 +607,20 @@ router.get('/api/gardenbux/admin', requireAuth, async (req, res) => {
     catch (error) {
         console.error('[GARDENBUX] admin list failed:', error);
         res.status(500).json({ error: 'Could not load the admin list' });
+    }
+});
+// 22.044 (Salem D): every post, newest upload first, for a quick scan in the Admin Hub → TheGardenBux (20 at a time, ?before=<id>).
+router.get('/api/gardenbux/admin/posts', requireAuth, async (req, res) => {
+    try {
+        if (!adminOnly(req, res))
+            return;
+        const before = asId(req.query.before);
+        const posts = await listPosts(GARDENBUX_ADMIN_ID, before, 20);
+        res.set('Cache-Control', 'no-store, private').json({ posts, more: posts.length === 20 });
+    }
+    catch (error) {
+        console.error('[GARDENBUX] admin posts failed:', error);
+        res.status(500).json({ error: 'Could not load the posts' });
     }
 });
 router.post('/api/gardenbux/posts/:id/boost', requireAuth, async (req, res) => {

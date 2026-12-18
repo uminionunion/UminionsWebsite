@@ -128,9 +128,14 @@ router.post('/api/million-pixel/pixels/:x/:y/change', requireAuth, async (req, r
                 ? await trx.updateTable('MillionPixels').set({ color, change_count: nextCount, next_cost_tickets: nextCost, last_changed_by: userId, last_changed_at: new Date().toISOString() }).where('x', '=', x).where('y', '=', y).returningAll().executeTakeFirstOrThrow()
                 : await trx.insertInto('MillionPixels').values({ x, y, color, change_count: nextCount, next_cost_tickets: nextCost, last_changed_by: userId, last_changed_at: new Date().toISOString() }).returningAll().executeTakeFirstOrThrow();
             await trx.insertInto('MillionPixelHistory').values({ pixel_x: x, pixel_y: y, change_number: nextCount, color, changed_by_user_id: userId }).execute();
+            // 22.044 (Salem A): the permanent paint history (append-only, never edited or deleted): who, which pixel, which layer, what colour,
+            // what it covered, what it cost and when. Same transaction: no paint without its log row, and no log row without the paint.
+            const painter = await trx.selectFrom('users').select('username').where('id', '=', userId).executeTakeFirst();
+            await trx.insertInto('MillionPixelPaintLog').values({ user_id: userId, username: painter?.username ?? null, pixel_x: x, pixel_y: y, layer: nextCount,
+                color: color.toLowerCase(), previous_color: existing?.color ? String(existing.color).toLowerCase() : null, tickets_spent: cost, from_history: 0, painted_at: new Date().toISOString() }).execute();
             await trx.updateTable('MillionPixelUserTickets').set({ total_pixeltickets: inventory.total_pixeltickets - cost }).where('user_id', '=', userId).execute();
             await trx.insertInto('PixelTicketLedger').values({ user_id: userId, delta: -cost, reason: `pixel ${x},${y} change ${nextCount}`, ref: `spend:${x}:${y}:${nextCount}`, source: 'spend', balance_after: inventory.total_pixeltickets - cost }).execute(); // "change N" = layer N
-            return { pixel, costUsed: cost, newUserTotalTickets: inventory.total_pixeltickets - cost, layer: nextCount, wasEmpty: changeCount === 0 };
+            return { pixel, costUsed: cost, newUserTotalTickets: inventory.total_pixeltickets - cost, layer: nextCount, wasEmpty: changeCount === 0, x, y, color: color.toLowerCase() };
         });
         noteMillionPixel('paint');
         noteMillionPixel(result.wasEmpty ? 'paint_empty' : 'paint_layer');
@@ -142,6 +147,32 @@ router.post('/api/million-pixel/pixels/:x/:y/change', requireAuth, async (req, r
         noteMillionPixel(message.includes('Insufficient') ? 'refused_tickets' : message.includes('maximum') ? 'refused_locked' : 'refused_bad');
         console.error('[MILLION_PIXEL] Failed to change pixel:', error);
         res.status(message.includes('Insufficient') ? 402 : 400).json({ error: message });
+    }
+});
+// 22.044 (Salem A): user id 1 reads the paint history: every coat, newest first, or one pixel's coats in order (?x=&y=). Read only.
+router.get('/api/million-pixel/admin/paint-log', requireAuth, async (req, res) => {
+    if (req.user.userId !== 1)
+        return res.status(403).json({ error: 'Only user id 1' });
+    try {
+        const x = req.query.x === undefined ? null : Number(req.query.x);
+        const y = req.query.y === undefined ? null : Number(req.query.y);
+        const before = Number(req.query.before) || 0;
+        let query = db.selectFrom('MillionPixelPaintLog').selectAll();
+        if (x !== null || y !== null) {
+            if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x > 999 || y < 0 || y > 999)
+                return res.status(400).json({ error: 'Invalid pixel coordinates' });
+            query = query.where('pixel_x', '=', x).where('pixel_y', '=', y).orderBy('layer').orderBy('id');
+        }
+        else {
+            if (before > 0)
+                query = query.where('id', '<', before);
+            query = query.orderBy('id', 'desc').limit(200);
+        }
+        res.set('Cache-Control', 'no-store, private').json({ coats: await query.execute() });
+    }
+    catch (error) {
+        console.error('[MILLION_PIXEL] Failed to read the paint log:', error);
+        res.status(500).json({ error: 'Failed to read the paint log' });
     }
 });
 // 21.010: user id 1 opens or closes the board for everyone (default closed).

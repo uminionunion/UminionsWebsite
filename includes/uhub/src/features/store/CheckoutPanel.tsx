@@ -23,6 +23,17 @@ type Line = { entry: MainCartEntry; info: WooInfo | null; wcId: number | null; p
 
 const ADDRESS_KEY = 'uhub-checkout-address';
 
+// 22.044 (G): what the thank-you screen says was bought. A PixelTicket pack = "Your PixelTickets are added";
+// anything else is named ("Your Poster- UnionLegal#23 (2026) is added", "Your 3 items are added").
+export const boughtPhrase = (quickName: string, cartNames: string[]): string => {
+  const names = quickName ? [quickName] : cartNames;
+  if (names.length && names.every(n => /pixel\s*tickets?/i.test(n))) return 'Your PixelTickets are added';
+  if (names.length === 1) return `Your ${names[0]} is added`;
+  if (names.length === 2) return `Your ${names[0]} and ${names[1]} are added`;
+  if (names.length > 2) return `Your ${names.length} items are added`;
+  return 'Your items are added';
+};
+
 const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
   const [open, setOpen] = useState(false);
   // 22.043: 'quick' = getting a quick-buy product into the WooCommerce cart before the pay step.
@@ -43,6 +54,7 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const quickRef = useRef(quick);
+  const boughtNames = useRef<string[]>([]); // 22.044 (G): named on the thank-you screen
   quickRef.current = quick;
   const native = useMemo(() => isNativeApp(), []);
 
@@ -191,6 +203,7 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
   const finish = useCallback(async () => {
     if (modeRef.current === 'done') return; // 22.043: the page's message and the frame's load can both say "order received"
     modeRef.current = 'done';
+    boughtNames.current = lines.filter(l => l.wcId).map(l => l.info?.name || l.entry.name || 'Item');
     setMode('done');
     window.dispatchEvent(new CustomEvent(ORDER_PLACED_EVENT));
     syncedSig.current = '';
@@ -218,21 +231,24 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
 
   if (!open) return null;
   const isQuick = Boolean(quick);
+  // 22.044 (G): "Your PixelTickets are added as soon as the payment is confirmed! A receipt is on its way to your UmiMail."
+  // (or whatever they bought, when it isn't PixelTickets)
+  const doneWords = `${boughtPhrase(isQuick ? quick?.name || '' : '', boughtNames.current)} as soon as the payment is confirmed! A receipt is on its way to your UmiMail.`;
   const t = storeCart?.totals;
   const unit = t?.currency_minor_unit ?? 2;
   const symbol = t?.currency_symbol || '$';
   const storeErrors = (storeCart?.errors || []).map(e => stripTags(e.message)).filter(Boolean);
 
   return createPortal(
-    <div className="uhub-checkout-backdrop fixed inset-0 z-[2147483000] flex justify-end bg-black/50" onClick={() => setOpen(false)}>
+    <div className="uhub-checkout-backdrop fixed inset-0 z-[2147483000] flex justify-end bg-[#04121c]/60" onClick={() => setOpen(false)}>
       <aside
-        className="uhub-checkout-panel flex h-full w-full max-w-[560px] flex-col bg-gray-950 text-white shadow-2xl animate-in slide-in-from-right"
+        className="uhub-checkout-panel uhub-checkout-blue flex h-full w-full max-w-[560px] flex-col text-white shadow-2xl animate-in slide-in-from-right"
         onClick={event => event.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label="Checkout"
       >
-        <header className="flex items-center justify-between gap-2 border-b border-gray-800 p-3">
+        <header className="flex items-center justify-between gap-2 border-b border-[#2f6f94] p-3">
           <h2 className="flex items-center gap-2 text-lg font-bold"><ShoppingCart className="h-5 w-5" />{mode === 'pay' || mode === 'quick' ? 'Pay' : mode === 'done' ? 'Thank you' : 'Checkout'}</h2>
           <div className="flex items-center gap-1">
             {/* 22.043: a quick buy has no cart to go back to */}
@@ -242,7 +258,7 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
         </header>
 
         {!isLoggedIn ? (
-          <p className="p-4 text-sm text-gray-300">Please log in to check out.</p>
+          <p className="p-4 text-sm text-[#d8ebf6]">Please log in to check out.</p>
         ) : mode === 'quick' ? (
           <div className="p-4 text-sm" data-checkout-quick>
             <p className="mb-2 font-semibold">{quick?.name}</p>
@@ -251,50 +267,50 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
                 <p role="alert" className="mb-3 rounded border border-red-800 p-2 text-xs text-red-400">{error}</p>
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" size="sm" className="uhub-checkout-go" disabled={busy} onClick={() => setQuickTry(n => n + 1)}>Try again</Button>
-                  {quick?.permalink && <a href={quick.permalink} target="_blank" rel="noopener" className="flex items-center gap-1 text-xs text-gray-400 underline">Open it in the store instead <ExternalLink className="h-3 w-3" /></a>}
+                  {quick?.permalink && <a href={quick.permalink} target="_blank" rel="noopener" className="flex items-center gap-1 text-xs text-[#b9d6e8] underline">Open it in the store instead <ExternalLink className="h-3 w-3" /></a>}
                 </div>
               </>
             ) : (
-              <p className="flex items-center gap-2 text-gray-400" role="status"><Loader2 className="h-4 w-4 animate-spin" />Getting the payment page ready</p>
+              <p className="flex items-center gap-2 text-[#b9d6e8]" role="status"><Loader2 className="h-4 w-4 animate-spin" />Getting the payment page ready</p>
             )}
           </div>
         ) : mode === 'pay' ? (
           <div className="flex min-h-0 flex-1 flex-col">
-            {isQuick && <p className="border-b border-gray-800 px-3 py-2 text-xs text-gray-300" data-checkout-quick-pay>Buying {quick?.name}. Your Main Cart is left as it is.</p>}
+            {isQuick && <p className="border-b border-[#2f6f94] px-3 py-2 text-xs text-[#d8ebf6]" data-checkout-quick-pay>Buying {quick?.name}. Your Main Cart is left as it is.</p>}
             <iframe ref={frameRef} title="Checkout" src="/checkout/" allow="payment *" onLoad={onFrameLoad} className="min-h-0 w-full flex-1 border-0 bg-white" />
-            <a href="/checkout/" target="_blank" rel="noopener" className="flex items-center justify-center gap-1 p-2 text-xs text-gray-400 underline">
+            <a href="/checkout/" target="_blank" rel="noopener" className="flex items-center justify-center gap-1 p-2 text-xs text-[#b9d6e8] underline">
               Open the checkout in its own page <ExternalLink className="h-3 w-3" />
             </a>
           </div>
         ) : mode === 'done' ? (
-          <div className="p-4 text-sm">
-            <p className="mb-2 text-base font-semibold text-green-400">Your order was placed.</p>
-            {isQuick && <p className="mb-2 text-gray-300">Your PixelTickets are added as soon as the payment is confirmed.</p>}
-            <p className="text-gray-300">A receipt is on its way to your email and to your UmiMail. You can follow it in Settings → My orders.</p>
+          // 22.044 (G): ~~"Your order was placed." at the top~~ → Salem's words, in the centre of the panel.
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center p-6 text-center" data-checkout-done>
+            <p className="mb-3 text-xl font-bold text-green-400" data-checkout-done-title>Thank-YOU, for supporting our Union!</p>
+            <p className="max-w-sm text-base text-[#d8ebf6]" data-checkout-done-words>{doneWords}</p>
           </div>
         ) : (
           <>
             <div className="min-h-0 flex-1 overflow-y-auto p-3">
               {(isLoading && !cart.items.length) || !info ? (
-                <p className="flex items-center gap-2 py-6 text-sm text-gray-400"><Loader2 className="h-4 w-4 animate-spin" />Getting your cart ready</p>
+                <p className="flex items-center gap-2 py-6 text-sm text-[#b9d6e8]"><Loader2 className="h-4 w-4 animate-spin" />Getting your cart ready</p>
               ) : !cart.items.length ? (
-                <p className="py-6 text-center text-sm text-gray-400">Your cart is empty.</p>
+                <p className="py-6 text-center text-sm text-[#b9d6e8]">Your cart is empty.</p>
               ) : (
                 <ul className="flex flex-col gap-2" aria-label="Items">
                   {lines.map(line => {
                     const store = line.wcId ? storeCart?.items.find(item => item.id === line.wcId) : undefined;
                     return (
-                      <li key={line.entry.id} className="rounded border border-gray-800 p-2 text-sm">
+                      <li key={line.entry.id} className="rounded border border-[#2f6f94] p-2 text-sm">
                         <div className="flex items-start gap-2">
                           {(line.info?.image_url || line.entry.image_url) && <img src={line.info?.image_url || line.entry.image_url || ''} alt="" className="exclude-zoom h-12 w-12 flex-shrink-0 rounded object-cover" />}
                           <div className="min-w-0 flex-1">
                             <p className="truncate font-semibold">{line.info?.name || line.entry.name || 'Item'}</p>
-                            <p className="text-xs text-gray-400">
+                            <p className="text-xs text-[#b9d6e8]">
                               {store ? formatMinor(store.totals.line_total, store.totals.currency_minor_unit, symbol) : line.info?.price ? `$${line.info.price}` : line.entry.price || ''}
                             </p>
                             {line.info?.type === 'variable' && (
                               <select
-                                className="mt-1 w-full rounded bg-gray-900 p-1 text-xs"
+                                className="mt-1 w-full rounded bg-[#0b2a40] p-1 text-xs"
                                 value={choices[line.entry.id] || ''}
                                 onChange={event => setChoices(current => ({ ...current, [line.entry.id]: Number(event.target.value) }))}
                                 aria-label="Choose an option"
@@ -307,7 +323,7 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
                                 ))}
                               </select>
                             )}
-                            {line.problem && <p className="mt-1 text-xs text-amber-400">{line.problem}</p>}
+                            {line.problem && <p className="mt-1 text-xs text-[#ffd98a]">{line.problem}</p>}
                           </div>
                           <div className="flex items-center gap-1">
                             <Button type="button" variant="ghost" size="icon" className="h-7 w-7" disabled={busy || line.entry.quantity <= 1} onClick={() => changeQuantity(line, line.entry.quantity - 1)} aria-label="One fewer"><Minus className="h-4 w-4" /></Button>
@@ -323,19 +339,19 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
               )}
 
               {storeCart?.needs_shipping && (
-                <div className="mt-3 rounded border border-gray-800 p-2 text-xs">
+                <div className="mt-3 rounded border border-[#2f6f94] p-2 text-xs">
                   <p className="mb-1 font-semibold">Shipping estimate</p>
                   <div className="flex gap-1">
-                    <input className="w-16 rounded bg-gray-900 p-1" value={address.country} maxLength={2} aria-label="Country code" onChange={e => setAddress(a => ({ ...a, country: e.target.value.toUpperCase() }))} />
-                    <input className="flex-1 rounded bg-gray-900 p-1" value={address.postcode} placeholder="ZIP / postcode" aria-label="ZIP or postcode" onChange={e => setAddress(a => ({ ...a, postcode: e.target.value }))} />
-                    <Button type="button" size="sm" variant="outline" disabled={busy} onClick={applyAddress}>Update</Button>
+                    <input className="w-16 rounded bg-[#0b2a40] p-1" value={address.country} maxLength={2} aria-label="Country code" onChange={e => setAddress(a => ({ ...a, country: e.target.value.toUpperCase() }))} />
+                    <input className="flex-1 rounded bg-[#0b2a40] p-1" value={address.postcode} placeholder="ZIP / postcode" aria-label="ZIP or postcode" onChange={e => setAddress(a => ({ ...a, postcode: e.target.value }))} />
+                    <Button type="button" size="sm" variant="outline" className="border-[#5fa8d3] bg-[#0b2a40] text-white" disabled={busy} onClick={applyAddress}>Update</Button>
                   </div>
                   {/* 22.043: ~~<label>~~ now that the panel is inside the uHub: front-page.php's old `label { opacity: .4; font-size: 24px … }`
                       leaks into it (Quest 89), so each rate is a button with a radio dot. */}
                   {storeCart.shipping_rates.map(pkg => pkg.shipping_rates.map(rate => (
                     <button key={`${pkg.package_id}-${rate.rate_id}`} type="button" role="radio" aria-checked={rate.selected} disabled={busy}
-                      onClick={() => chooseRate(pkg.package_id, rate.rate_id)} className="mt-1 flex w-full items-center gap-2 rounded bg-transparent p-1 text-left text-xs text-white hover:bg-gray-900">
-                      <span aria-hidden className={`h-3 w-3 flex-shrink-0 rounded-full border border-gray-400 ${rate.selected ? 'bg-orange-500' : 'bg-transparent'}`} />
+                      onClick={() => chooseRate(pkg.package_id, rate.rate_id)} className="mt-1 flex w-full items-center gap-2 rounded bg-transparent p-1 text-left text-xs text-white hover:bg-[#0b2a40]">
+                      <span aria-hidden className={`h-3 w-3 flex-shrink-0 rounded-full border border-[#9cc7e0] ${rate.selected ? 'bg-[#f5c542]' : 'bg-transparent'}`} />
                       {stripTags(rate.name)}: {formatMinor(rate.price, rate.currency_minor_unit, symbol)}
                     </button>
                   )))}
@@ -344,7 +360,7 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
 
               {/* 22.043: say it plainly when nothing in the cart can be bought (each line already says why) */}
               {info && lines.length > 0 && !ready.length && (
-                <p className="mt-3 rounded border border-amber-700 p-2 text-xs text-amber-300" data-checkout-nothing-ready>None of these items can be bought right now. The note under each one says why.</p>
+                <p className="mt-3 rounded border border-[#5fa8d3] p-2 text-xs text-[#ffe6a8]" data-checkout-nothing-ready>None of these items can be bought right now. The note under each one says why.</p>
               )}
 
               {(error || storeErrors.length > 0) && (
@@ -352,12 +368,12 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
               )}
             </div>
 
-            <footer className="border-t border-gray-800 p-3 text-sm">
+            <footer className="border-t border-[#2f6f94] p-3 text-sm">
               {t && (
                 <dl className="mb-2 grid grid-cols-2 gap-y-0.5 text-xs">
-                  <dt className="text-gray-400">Items</dt><dd className="text-right">{formatMinor(t.total_items, unit, symbol)}</dd>
-                  <dt className="text-gray-400">Shipping</dt><dd className="text-right">{t.total_shipping === null ? 'at checkout' : formatMinor(t.total_shipping, unit, symbol)}</dd>
-                  <dt className="text-gray-400">Tax</dt><dd className="text-right">{formatMinor(t.total_tax, unit, symbol)}</dd>
+                  <dt className="text-[#b9d6e8]">Items</dt><dd className="text-right">{formatMinor(t.total_items, unit, symbol)}</dd>
+                  <dt className="text-[#b9d6e8]">Shipping</dt><dd className="text-right">{t.total_shipping === null ? 'at checkout' : formatMinor(t.total_shipping, unit, symbol)}</dd>
+                  <dt className="text-[#b9d6e8]">Tax</dt><dd className="text-right">{formatMinor(t.total_tax, unit, symbol)}</dd>
                   <dt className="font-semibold">Total</dt><dd className="text-right font-semibold">{formatMinor(t.total_price, unit, symbol)} {t.currency_code}</dd>
                 </dl>
               )}
@@ -369,7 +385,7 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
               >
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : `Checkout${ready.length < lines.length && ready.length ? ` (${ready.length} of ${lines.length} items)` : ''}`}
               </Button>
-              <p className="mt-1 text-center text-[11px] text-gray-500">Payment is taken by Stripe on the next page. Tax and shipping are final there.</p>
+              <p className="mt-1 text-center text-[11px] text-[#9cc7e0]">Payment is taken by Stripe on the next page. Tax and shipping are final there.</p>
             </footer>
           </>
         )}

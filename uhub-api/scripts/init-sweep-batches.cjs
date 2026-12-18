@@ -66,10 +66,58 @@ module.exports = function initSweepBatches(db, dataDir) {
   // row per post per +10 mark (UNIQUE: a mark is paid once, ever; these rows are never deleted, they are paid Black tickets). Bans from
   // TheGardenBux, reports (to user id 1 only) and every admin action with its undo.
   createGardenBuxTables(db);
+  // 22.044 (Salem C): a member edits their own post's description (500 characters) and the order of its pictures/videos; edited_at is
+  // set the first time (the post then shows "Edited"). Comments on posts, like the MemeBox's, with their own 👍 / 👎.
+  addColumn('GardenBuxPosts', 'edited_at', 'TEXT');
+  createGardenBuxCommentTables(db);
+
+  // 22.044 (Salem A): "be sure we are logging what each user colored which pixel ... we have the logs of the history for which pixel was
+  // painted by who when." MillionPixelPaintLog = one row per coat of paint, written in the same transaction as the paint: who (id + the
+  // username at that moment), which pixel, which layer, the colour, the colour it covered, the tickets it cost and when (UTC). It is
+  // append-only: two triggers refuse any UPDATE or DELETE, so the history can always rebuild the board. Old coats (MillionPixelHistory,
+  // which already held who/where/layer/colour/when) are copied in once, marked from_history = 1.
+  createMillionPixelPaintLog(db, tableExists);
 
   // 22.041 (Salem): at most 50,000 new accounts a day, site-wide (server/auth.ts signupCapReached counts users.signed_up_at).
   if (tableExists('users') && columnsOf('users').includes('signed_up_at')) db.exec('CREATE INDEX IF NOT EXISTS users_signed_up_at ON users(signed_up_at)');
 };
+
+function createGardenBuxCommentTables(db) {
+  const ISO_NOW = "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))";
+  db.exec(`CREATE TABLE IF NOT EXISTS GardenBuxComments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, user_id INTEGER NOT NULL, body TEXT NOT NULL, upvotes INTEGER NOT NULL DEFAULT 0,
+    downvotes INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT ${ISO_NOW})`);
+  db.exec('CREATE INDEX IF NOT EXISTS GardenBuxComments_post ON GardenBuxComments(post_id, id)');
+  db.exec(`CREATE TABLE IF NOT EXISTS GardenBuxCommentVotes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, comment_id INTEGER NOT NULL, post_id INTEGER NOT NULL, user_id INTEGER NOT NULL, vote INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT ${ISO_NOW}, UNIQUE(comment_id, user_id))`);
+  db.exec('CREATE INDEX IF NOT EXISTS GardenBuxCommentVotes_post ON GardenBuxCommentVotes(post_id)');
+}
+
+function createMillionPixelPaintLog(db, tableExists) {
+  db.exec(`CREATE TABLE IF NOT EXISTS MillionPixelPaintLog (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, username TEXT, pixel_x INTEGER NOT NULL, pixel_y INTEGER NOT NULL,
+    layer INTEGER NOT NULL, color TEXT NOT NULL, previous_color TEXT, tickets_spent INTEGER, from_history INTEGER NOT NULL DEFAULT 0,
+    painted_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')))`);
+  db.exec('CREATE INDEX IF NOT EXISTS MillionPixelPaintLog_pixel ON MillionPixelPaintLog(pixel_x, pixel_y, layer)');
+  db.exec('CREATE INDEX IF NOT EXISTS MillionPixelPaintLog_user ON MillionPixelPaintLog(user_id, id)');
+  db.exec(`CREATE TRIGGER IF NOT EXISTS MillionPixelPaintLog_no_update BEFORE UPDATE ON MillionPixelPaintLog
+    BEGIN SELECT RAISE(ABORT, 'MillionPixelPaintLog is append-only (22.044)'); END`);
+  db.exec(`CREATE TRIGGER IF NOT EXISTS MillionPixelPaintLog_no_delete BEFORE DELETE ON MillionPixelPaintLog
+    BEGIN SELECT RAISE(ABORT, 'MillionPixelPaintLog is append-only (22.044)'); END`);
+  if (!tableExists('MillionPixelHistory')) return;
+  const marker = 'v3611-paint-log-from-history';
+  if (tableExists('UhubDataMigrations') && db.prepare('SELECT 1 FROM UhubDataMigrations WHERE name = ?').get(marker)) return;
+  const copied = db.prepare(`INSERT INTO MillionPixelPaintLog (user_id, username, pixel_x, pixel_y, layer, color, previous_color, tickets_spent, from_history, painted_at)
+    SELECT h.changed_by_user_id, u.username, h.pixel_x, h.pixel_y, h.change_number, h.color,
+      (SELECT p.color FROM MillionPixelHistory p WHERE p.pixel_x = h.pixel_x AND p.pixel_y = h.pixel_y AND p.change_number = h.change_number - 1),
+      NULL, 1, COALESCE(h.changed_at, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    FROM MillionPixelHistory h LEFT JOIN users u ON u.id = h.changed_by_user_id
+    WHERE NOT EXISTS (SELECT 1 FROM MillionPixelPaintLog l WHERE l.pixel_x = h.pixel_x AND l.pixel_y = h.pixel_y AND l.layer = h.change_number)
+    ORDER BY h.id`).run().changes;
+  if (tableExists('UhubDataMigrations')) db.prepare('INSERT OR IGNORE INTO UhubDataMigrations (name) VALUES (?)').run(marker);
+  if (copied) console.log(`[init] 22.044: ${copied} earlier coat(s) of paint copied into MillionPixelPaintLog.`);
+}
 
 function createGardenBuxTables(db) {
   const ISO_NOW = "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))";

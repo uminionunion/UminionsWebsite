@@ -12,7 +12,7 @@ import QueuedImage from '../../components/QueuedImage';
 import { Button } from '../../components/ui/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { IMAGE_LOAD_PRIORITY } from '../../lib/image-load-queue';
-import { addToMainCart, isCartPriceLabel } from '../../lib/internal-cart';
+import { checkoutNow, isCartPriceLabel } from '../../lib/internal-cart'; // 22.044: ~~addToMainCart~~ checkoutNow (Salem E)
 import { parseCaptionStyle, type CaptionStyle, type ManagedCarouselItem, type ManagedCarouselSlot } from '../profile/admin-hub-shared';
 import { pictureAsset } from '../../lib/picture-assets';
 import { useAuth } from '../../hooks/useAuth';
@@ -114,6 +114,8 @@ const ManagedProductCarousel = ({ slot }: { slot: ManagedCarouselSlot }) => {
   useEffect(() => setIndex(0), [items]);
   const item = items[index] || items[0];
   if (!item) return <div className="uhub-header-product-carousel" />;
+  const forSale = Boolean(item.id) && isCartPriceLabel(item.price);
+  const buyNow = () => { if (item.id) void checkoutNow({ carousel_item_id: item.id }, Boolean(user)); };
   return <div className="uhub-header-product-carousel" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
     <button type="button" className="uhub-mini-carousel-arrow left" onClick={() => setIndex(value => (value - 1 + items.length) % items.length)}>‹</button>
     {imageVisible && <QueuedImage
@@ -123,18 +125,25 @@ const ManagedProductCarousel = ({ slot }: { slot: ManagedCarouselSlot }) => {
       queuePriority={IMAGE_LOAD_PRIORITY.carousel}
     />}
     <div className="uhub-header-product-overlay">
-      {item.title && (item.website
-        ? <a href={item.website} target="_blank" rel="noopener noreferrer" title="Open website">{item.title}</a>
-        : <span>{item.title}</span>)}
+      {/* 22.044 (Salem E): an item that is for sale (its button shows a price) is paid in the right-side checkout panel: its title and its
+          price both put it in the cart and open the panel. ~~title = link to its website in a new tab~~ (out of date for items for sale).
+          Items that are only a link (no price) still open their website. */}
+      {item.title && (forSale
+        ? <button type="button" className="uhub-carousel-title-buy" title={user ? 'Checkout' : 'Log in to check out'} onClick={buyNow} data-carousel-checkout-title>{item.title}</button>
+        : item.website
+          ? <a href={item.website} target="_blank" rel="noopener noreferrer" title="Open website">{item.title}</a>
+          : <span>{item.title}</span>)}
       {item.description && <small>{item.description}</small>}
       <div className="flex gap-1">
         {item.price && <button
           type="button"
-          title={isCartPriceLabel(item.price) ? (user ? 'Add to cart' : 'Log in to add to cart') : 'Open website'}
+          title={forSale ? (user ? 'Checkout' : 'Log in to check out') : 'Open website'}
           onClick={() => {
-            if (item.id && isCartPriceLabel(item.price)) addToMainCart({ carousel_item_id: item.id }, Boolean(user));
+            // ~~if (item.id && isCartPriceLabel(item.price)) addToMainCart({ carousel_item_id: item.id }, Boolean(user));~~ (22.044: + opens the panel)
+            if (forSale) buyNow();
             else if (item.website) window.open(item.website, '_blank', 'noopener,noreferrer');
           }}
+          data-carousel-checkout={forSale ? '' : undefined}
         >{item.price}</button>}
       </div>
     </div>

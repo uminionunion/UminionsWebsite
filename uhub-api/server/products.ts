@@ -488,6 +488,41 @@ const skuFromWebsite = (website: string | null | undefined): string | null => {
   }
 };
 
+// 22.044 (Salem E): every carousel item that is sold in the store checks out in the right-side panel, so its line needs the WooCommerce
+// SKU. The entry's website may be a cart link (?add-to-cart=SKU, or ?add-to-cart=<WooCommerce product number>) or the product's own
+// page on uminion.com; both are matched against the WooCommerce catalog copy (WooProducts). Null when nothing matches.
+const pathOf = (address: string) => {
+  try {
+    const url = new URL(address, 'https://uminion.com');
+    if (!/(^|\.)uminion\.com$/i.test(url.hostname)) return null;
+    return url.pathname.replace(/\/+$/, '').toLowerCase() || '/';
+  } catch {
+    return null;
+  }
+};
+export async function skuForCarouselWebsite(website: string | null | undefined): Promise<string | null> {
+  if (!website) return null;
+  const fromLink = skuFromWebsite(website);
+  try {
+    if (fromLink) {
+      const bySku = await db.selectFrom('WooProducts').select('sku').where('sku_lower', '=', fromLink.toLowerCase()).where('missing_since', 'is', null).executeTakeFirst();
+      if (bySku?.sku) return bySku.sku;
+      if (/^\d+$/.test(fromLink)) {
+        const byNumber = await db.selectFrom('WooProducts').select('sku').where('wc_id', '=', Number(fromLink)).where('missing_since', 'is', null).executeTakeFirst();
+        if (byNumber?.sku) return byNumber.sku;
+      }
+      return fromLink; // an SKU the catalog copy has not seen yet: kept as it was before 22.044
+    }
+    const wanted = pathOf(website);
+    if (!wanted || wanted === '/' || wanted === '/cart' || wanted === '/shop') return null;
+    const candidates = await db.selectFrom('WooProducts').select(['sku', 'permalink']).where('permalink', 'is not', null).where('sku', 'is not', null)
+      .where('missing_since', 'is', null).where('type', '<>', 'variation').execute();
+    return candidates.find(row => pathOf(String(row.permalink)) === wanted)?.sku ?? null;
+  } catch {
+    return fromLink;
+  }
+}
+
 const formatProductPrice = (price: unknown): string | null => {
   const value = Number(price);
   return price === null || price === undefined || price === '' || !Number.isFinite(value) ? null : `$${value.toFixed(2)}`;
@@ -553,7 +588,7 @@ router.post('/cart/add', authenticate, async (req, res) => {
         item_name: entry.title || 'Uminion Union item',
         item_price: entry.price || null,
         item_image_url: entry.image_url,
-        item_sku: skuFromWebsite(entry.website),
+        item_sku: await skuForCarouselWebsite(entry.website), // ~~skuFromWebsite(entry.website)~~ (22.044: product pages match too)
       };
       existingQuery = existingQuery.where('product_id', '=', 0).where('carousel_item_id', '=', entry.id);
     } else {
@@ -564,9 +599,11 @@ router.post('/cart/add', authenticate, async (req, res) => {
     const existingItem = await existingQuery.executeTakeFirst();
     if (existingItem) {
       // Adding again increases the quantity and moves a saved-for-later entry back into the cart.
+      // 22.044 (Salem B/E): `ensure: true` (the Checkout buttons) only makes sure it is in the cart: the quantity stays as it was.
+      const ensureOnly = req.body?.ensure === true;
       await db
         .updateTable('MainHubUpgradeV001ForInternalCart')
-        .set({ ...snapshot, quantity: existingItem.quantity + quantity, saved_for_later: 0 })
+        .set({ ...snapshot, quantity: ensureOnly ? existingItem.quantity : existingItem.quantity + quantity, saved_for_later: 0 })
         .where('id', '=', existingItem.id)
         .execute();
       res.json({ message: 'Item added to cart', item_id: existingItem.id });
@@ -608,6 +645,17 @@ router.get('/cart', authenticate, async (req, res) => {
       .where('c.user_id', '=', req.user.userId)
       .orderBy('c.id', 'desc')
       .execute();
+
+    // 22.044 (Salem E): a carousel line saved before its SKU could be found gets it now from the carousel entry's website, so it can
+    // be paid in the right-side panel. Saved back onto the line, so this happens once.
+    for (const row of rows) {
+      if (row.product_id || row.item_sku || !row.carousel_item_id) continue;
+      const entry = await db.selectFrom('UhubManagedCarouselItems').select('website').where('id', '=', row.carousel_item_id).executeTakeFirst();
+      const sku = await skuForCarouselWebsite(entry?.website);
+      if (!sku) continue;
+      row.item_sku = sku;
+      await db.updateTable('MainHubUpgradeV001ForInternalCart').set({ item_sku: sku }).where('id', '=', row.id).execute();
+    }
 
     const entries = rows.map(row => {
       const isCarouselEntry = !row.product_id;

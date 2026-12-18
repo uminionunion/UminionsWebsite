@@ -977,6 +977,9 @@ export interface DB {
   SellerEscrow: SellerEscrow;
   StoreActionLog: StoreActionLog;
   PixelTicketLedger: PixelTicketLedger;
+  GardenBuxComments: GardenBuxComments; // 22.044
+  GardenBuxCommentVotes: GardenBuxCommentVotes; // 22.044
+  MillionPixelPaintLog: MillionPixelPaintLog; // 22.044
   UserInventoryItems: UserInventoryItems; // 22.038
   UserInventoryLedger: UserInventoryLedger; // 22.038
   GardenBuxPosts: GardenBuxPosts; // 22.041 TheGardenBux
@@ -1053,6 +1056,14 @@ export interface PixelTicketLedger { id: Generated<number>; user_id: number; del
 export interface GardenBuxPosts {
   id: Generated<number>; user_id: number; caption: string | null; upvotes: Generated<number>; downvotes: Generated<number>; admin_bonus: Generated<number>;
   reported_at: string | null; created_at: Generated<string>;
+  edited_at: string | null; // 22.044: set the first time the owner edits the description or the order (shows "Edited")
+}
+// ---- 22.044: comments on TheGardenBux posts + the append-only Million-Pixel paint log (scripts/init-sweep-batches.cjs) ----
+export interface GardenBuxComments { id: Generated<number>; post_id: number; user_id: number; body: string; upvotes: Generated<number>; downvotes: Generated<number>; created_at: Generated<string>; }
+export interface GardenBuxCommentVotes { id: Generated<number>; comment_id: number; post_id: number; user_id: number; vote: number; created_at: Generated<string>; }
+export interface MillionPixelPaintLog {
+  id: Generated<number>; user_id: number; username: string | null; pixel_x: number; pixel_y: number; layer: number; color: string;
+  previous_color: string | null; tickets_spent: number | null; from_history: Generated<number>; painted_at: Generated<string>;
 }
 export interface GardenBuxMedia { id: Generated<number>; post_id: number; url: string; kind: string; display_order: Generated<number>; }
 export interface GardenBuxVotes { id: Generated<number>; post_id: number; user_id: number; vote: number; created_at: Generated<string>; }

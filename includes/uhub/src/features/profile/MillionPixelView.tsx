@@ -4,6 +4,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '../../components/ui/button';
 import { useAuth } from '../../hooks/useAuth';
 import { isNativeApp } from '../../lib/native-app'; // 21.010 (V3.06)
+import { showUhubToast } from '../../lib/uhub-toast'; // 22.044 (Salem A): the "you claimed a pixel" toast
+import { colourLabel } from '../../lib/colour-names';
 import { refreshInventory, quantityOf, useInventory } from '../../lib/inventory'; // 22.038: the same inventory as Home → My Inventory
 import { trackMillionPixel } from '../../lib/site-monitor'; // 22.038: Traffic page 20 (counts only)
 import TicketColourChips from '../inventory/TicketColourChips'; // 22.040: tickets shown as colours
@@ -129,6 +131,10 @@ const MillionPixelView = () => {
       const body = await response.json().catch(() => ({}));
       if (!response.ok) { setMessage(body.error || 'Unable to change pixel.'); return; }
       setSelectedPixel(null);
+      // 22.044 (Salem A): a black toast congratulating the member: which pixel, which layer and the colour they painted it.
+      const painted = /^#[0-9a-fA-F]{6}$/.test(String(body.color || '')) ? String(body.color) : selectedColor;
+      showUhubToast(`You claimed pixel (${x}, ${y}) on layer ${body.layer ?? '?'} and coloured it ${colourLabel(painted)}.`,
+        { tone: 'black', swatch: painted, title: 'Congratulations!', ms: 6000 });
       setMessage(`Painted pixel (${x}, ${y}), layer ${body.layer ?? '?'}: ${body.costUsed} PixelTicket${body.costUsed === 1 ? '' : 's'} used (${ticketColoursText(Number(body.costUsed) || 0)}), ${Number(body.newUserTotalTickets ?? 0).toLocaleString()} left (${ticketColoursText(Number(body.newUserTotalTickets) || 0)}).`);
       loadPixels();
       loadInventory();

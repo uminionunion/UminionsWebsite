@@ -1837,3 +1837,35 @@ img.uhub-skeleton { font-size: 0; }
 .uhub-root :where(.uhub-admin-text14) :is(input, textarea)::placeholder { color: #d1d5db; opacity: 1; }
 .uhub-root .uhub-admin-text14 select.uhub-admin-field,
 .uhub-root .uhub-admin-text14 input.uhub-admin-field { color: #fff; background-color: #111827; }
+
+/* 22.044 (Salem A): the black toast ("You claimed a pixel!"): the cart toast's box on black, with a square of the colour that was painted. */
+.uhub-root .uhub-cart-toast.uhub-toast-black { background: #050505; border: 1px solid #64748b; color: #ffffff; display: flex; align-items: center; gap: 10px; }
+.uhub-root .uhub-cart-toast .uhub-toast-swatch { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 6px; border: 2px solid rgba(255, 255, 255, 0.75); }
+.uhub-root .uhub-cart-toast .uhub-toast-words { display: block; min-width: 0; }
+.uhub-root .uhub-cart-toast .uhub-toast-title { display: block; margin-bottom: 2px; color: #86efac; font-size: 15px; }
+
+/* 22.044 (Salem B): the product close-up's Checkout button, in the checkout panel's calm blues. */
+.uhub-root button.uhub-detail-checkout-button { background: #1d5f86; color: #ffffff; border: 1px solid #5fa8d3; cursor: pointer; }
+.uhub-root button.uhub-detail-checkout-button:hover { background: #2477a6; }
+
+/* 22.044 (Salem E): a carousel item for sale: its title is a button (opens the checkout panel) that looks like the old title link. */
+.uhub-root .uhub-header-product-overlay button.uhub-carousel-title-buy {
+  min-width: 0; min-height: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap;
+  background: transparent; padding: 0; color: inherit; text-decoration: underline; cursor: pointer;
+}
+
+/* 22.044 (E): the checkout side panel in the calm blues of the "You're offline" page (was grey with orange/yellow). */
+.uhub-root .uhub-checkout-blue {
+  background: linear-gradient(180deg, #1f5f82 0%, #164a6b 45%, #0f3550 100%);
+  color: #ffffff;
+}
+.uhub-root .uhub-checkout-blue button.uhub-checkout-go,
+.uhub-root button.uhub-checkout-go {
+  background: #2477a6;
+  border: 1px solid #8cc4e3;
+  color: #ffffff;
+}
+.uhub-root .uhub-checkout-blue button.uhub-checkout-go:hover:not(:disabled) { background: #2b8bc2; }
+.uhub-root .uhub-checkout-blue button:not(.uhub-checkout-go):hover:not(:disabled) { background: rgba(11, 42, 64, 0.65); }
+.uhub-root .uhub-checkout-blue input:focus,
+.uhub-root .uhub-checkout-blue select:focus { outline: 2px solid #8cc4e3; outline-offset: 1px; }
