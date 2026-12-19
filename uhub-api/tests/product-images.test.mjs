@@ -18,7 +18,8 @@ test('all store row/detail and cart controls retain handlers with explicit scope
   assert.match(css, /\.uhub-root button\.uhub-store-action:hover \{[^}]*background-color: transparent;[^}]*color: #fff;/);
   const detail = await readFile(new URL('features/profile/MainUhubFeatureV001ForProductDetailModal.tsx', root), 'utf8');
   // ~~className="uhub-store-action uhub-detail-cart-button h-12 w-full"~~ (out of date, 22.043: the cart button sits left in the buy row)
-  assert.match(detail, /onClick=\{handleAddToCart\}\s*className="uhub-store-action uhub-detail-cart-button h-12 /);
+  // ~~assert.match(detail, /onClick=\{handleAddToCart\}\s*className="uhub-store-action uhub-detail-cart-button h-12 /);~~ (22.046: h-10, h-11 on wider screens)
+  assert.match(detail, /onClick=\{handleAddToCart\}\s*className="uhub-store-action uhub-detail-cart-button h-10 /);
   assert.ok(detail.includes('const handleAddToCart = () => addToMainCart(product, Boolean(user));'));
   assert.ok(!/bg-orange-400 hover:bg-orange-500 text-white h-12/.test(detail), 'Detail cart is a transparent white icon, not an orange button');
   assert.ok(!main.includes('getCartUrl'), 'No cart button adds the first product SKU to the external cart');

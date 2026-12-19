@@ -15,6 +15,7 @@ import { IMAGE_LOAD_PRIORITY } from '../../lib/image-load-queue';
 import { MoreHorizontal, Radio, Heart, Shield, Activity } from 'lucide-react';
 // Quest 3: enqueueProductImageBatch (bulk preload of every product picture) is no longer used here.
 import { addToMainCart, LOGIN_REQUEST_EVENT, MAIN_CART_OPEN_EVENT } from '../../lib/internal-cart';
+import { QuickAddToCartButton } from '../store/QuickAddToCartButton'; // 22.045 (Salem B): +cart left of each eye
 import MainCartView from './MainCartView';
 import QuadrantsModal from './QuadrantsModal';
 import { ALL_STORES, type Product } from './stores-data';
@@ -1212,6 +1213,8 @@ const resetRightSection = () => {
                 <p className="font-semibold truncate">{p.name}</p>
                 {p.price && <p className="text-orange-400">${p.price.toFixed(2)}</p>}
               </div>
+              {/* 22.045 (Salem B): white +cart, same size as the eye, just left of it */}
+              <QuickAddToCartButton product={p} isLoggedIn={Boolean(user)} />
               <Button
                 variant="ghost"
                 size="icon"
@@ -1304,6 +1307,9 @@ const resetRightSection = () => {
                 ${product.price.toFixed(2)}
               </div>
             )}
+
+            {/* 22.045 (Salem B): white +cart, same size as the eye, just left of it (eye = right-1, w-7; this = right-8) */}
+            <QuickAddToCartButton product={product} isLoggedIn={Boolean(user)} className="absolute bottom-1 right-8 z-20" />
 
             {/* Eye Button */}
             <button

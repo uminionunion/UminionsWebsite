@@ -159,6 +159,16 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
+- 22.046 2026-12-19 — **v3.6.13 teeeeenyTiiiinyLastOneProbablyPatch** (Salem): close-up picture + buy row share one column (Add to cart at the
+  picture's bottom-left, Checkout next to it, price at its bottom-right, never wraps; description under it); close-up Checkout = whole Main Cart (as
+  before, now said); TheGardenBux comments carry one picture (JPG/PNG/WebP/HEIC/HEIF, `safe-picture.ts` `PHONE_PICTURE_EXTENSIONS`, HEIC → JPG by
+  new dependency heic-convert, then sharp; `GardenBuxComments.picture_url`); **README section 23 = step-by-step store guides** (side-panel checkout,
+  payment → inventory, money path; seller self-withdrawal NOT BUILT YET). Test `teeny-tiny-22046.test.mjs`.
+
+- 22.045 2026-12-18 — **v3.6.12 laaaaastPotentialPatch** (Salem A–B): close-up names its seller right-aligned under the title ("-<username>" or
+  "-UnionStore"; `useSellerName`, public `GET /api/products/<id>/seller` when a list lacks the name); white +cart (`features/store/QuickAddToCartButton.tsx`,
+  same 28 px as the eye) left of the eye on every far-right Union Store row and Users' Stores tile → `addToMainCart`. Test `last-potential-22045.test.mjs`.
+
 - 22.044 2026-12-18 — **v3.6.11 ittybittylittlePatchhh** (Salem A–G): black "you claimed pixel (x, y) on layer N, colour" toast (`showUhubToast`
   tone black) + append-only `MillionPixelPaintLog` (triggers refuse UPDATE/DELETE; user-1 route `/api/million-pixel/admin/paint-log`); close-up row
   under the picture = description (Read more) · Add to cart · Checkout (`checkoutNow`, cart add `ensure: true`) · price; TheGardenBux window in

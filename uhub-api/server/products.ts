@@ -322,6 +322,35 @@ router.get('/user/:userId', async (req, res) => {
   }
 });
 
+// 22.045 (Salem A, v3.6.12): who sells a product, for the line under the close-up's title. Union-owned products (the main store and
+// stores 01–30) are "UnionStore"; a member's own product is that member's username (with its "u", as stored). Public, names only.
+router.get('/:productId/seller', async (req, res) => {
+  const productId = Number((req.params as Record<string, string>).productId);
+  if (!Number.isInteger(productId) || productId <= 0) {
+    res.status(400).json({ message: 'Unknown product' });
+    return;
+  }
+  try {
+    const row = await db
+      .selectFrom('MainHubUpgradeV001ForProducts as p')
+      .leftJoin('users as u', 'p.user_id', 'u.id')
+      .select(['p.store_type', 'u.username'])
+      .where('p.id', '=', productId)
+      .where('p.is_in_trash', '=', 0)
+      .executeTakeFirst();
+    if (!row) {
+      res.status(404).json({ message: 'Product not found' });
+      return;
+    }
+    const isUnion = row.store_type === 'main' || row.store_type === 'store';
+    res.set('Cache-Control', 'private, max-age=60');
+    res.json({ seller: isUnion ? 'UnionStore' : (row.username || null), union: isUnion });
+  } catch (error) {
+    console.error('[PRODUCTS] Error reading a product\'s seller:', error);
+    res.status(500).json({ message: 'Failed to read the seller' });
+  }
+});
+
 // GET - Get all products for "Everything" (all sources, no duplicates)
 router.get('/everything/all', async (req, res) => {
   try {

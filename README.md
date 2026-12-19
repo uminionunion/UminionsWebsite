@@ -5346,3 +5346,263 @@ Salem's A–G message of 2026-12-18.
 - **Undo:** `git revert` the commit and rebuild both. The new tables are harmless if left (MillionPixelPaintLog refuses deletes by design: to
   drop it, `DROP TRIGGER MillionPixelPaintLog_no_delete; DROP TABLE MillionPixelPaintLog;`). Smaller: put the struck-out lines back in
   `GardenBuxModal.tsx` for the admin buttons, or in `CheckoutPanel.tsx` for the old colours and text.
+
+### 22.045 v3.6.12 laaaaastPotentialPatch: the seller under the close-up's title, +cart next to every far-right eye button
+
+Salem, 2026-12-18, two pictures (the close-up of "Poster- The North American Hosts -WorldCupSpecial Collective"; the far-right UnionSAM#20
+Union Store list and the Users' Stores tiles, each with a white eye button).
+
+- **A. Who sells it**: under the close-up's title, right-aligned, "-<username>" for a member's product (the username as stored, with its "u")
+  or "-UnionStore" for the main store, stores 01–30 and the Union's carousel items. Most lists already carry the name (`creator_username`,
+  `seller_username`, `store_owner_username`, the cart's `seller_name`); when one doesn't, the close-up asks the new public
+  `GET /api/products/<id>/seller` once (answer `{ seller, union }`, names only; a product in the Trash or unknown = 404) and remembers it for
+  the visit (`useSellerName` in `MainUhubFeatureV001ForProductDetailModal.tsx`).
+- **B. +cart button**: a small white plus-and-cart button (`features/store/QuickAddToCartButton.tsx`) just LEFT of the eye button on every far-right
+  Union Store row and every Users' Stores tile, the same 28 px box as the eye (`.uhub-store-quick-add` only trims its padding so both icons fit).
+  One press adds that item to the Main Cart (`addToMainCart`, the same as the close-up's Add to cart; logged-out visitors get the log-in screen);
+  it never opens the close-up. On the tiles the eye stays at the bottom-right corner and the +cart sits right next to it (`right-8`).
+- **Tests:** new `tests/last-potential-22045.test.mjs` (real server on throwaway databases, deleted at the end: the seller route for the main
+  store, a store 01–30 product, a member's product, the Trash and a bad id; source checks for the seller line and both +cart placements).
+- **Not checked in a real browser** (no browser here): the seller line on a phone, and the +cart next to the eye on the list and on the tiles
+  (that nothing else moved, and that a press adds to the cart without opening the close-up).
+- **Commit:** "v3.6.12 laaaaastPotentialPatch" (Salem's title and go-ahead).
+- **Undo:** `git revert` the commit and rebuild both. Smaller: delete the two `<QuickAddToCartButton …/>` lines in
+  `MainUhubFeatureV001ForMyProfileModal.tsx`, or the `data-product-detail-seller` line in the close-up; the seller route is harmless if left.
+
+### 22.046 v3.6.13 teeeeenyTiiiinyLastOneProbablyPatch: close-up row lined up with the picture, whole-cart Checkout, picture comments, README section 23
+
+Salem, 2026-12-19.
+
+- **A. Product close-up**: Salem's picture showed Add to cart, Checkout and the price "almost like they were thrown in there". The picture and
+  the buy row now share ONE column (`data-product-detail-column`, `sm:w-2/3`), so the row starts and ends exactly where the picture's box does:
+  Add to cart at its bottom-left (one line below it), Checkout right next to Add to cart, the price at its bottom-right (`ml-auto`). The row
+  never wraps (`flex-nowrap`); on a phone the buttons are a little smaller (h-10, text-xl price) so it still fits on one line. The labels are
+  always "Add to cart" and "Checkout" (logged out, pressing either opens the log-in screen; the tooltip says so). The description moved under
+  that line, as wide as the picture ("Read more" only when it is long); no description = nothing shown.
+- **Checkout on a close-up pays for the whole cart** (Salem's answer: "When an item gets added to cart? Its added to cart. When they click
+  checkout? All items in their cart; are being checked out; unless they remove an item"). This was already how it worked (`checkoutNow` adds the
+  item once, then `openCheckout()` with no quick buy = the whole Main Cart); the code comments and the tooltip now say so.
+- **TheGardenBux comments with a picture** (Salem: "comments and pictures (jpgs pngs jpegs and whatever apple and android upload as default
+  pics) are fine. Make sure they're sanitized."): each comment may carry one picture: JPG, PNG, WebP, or a phone's own HEIC/HEIF (iPhones save
+  HEIC; Android saves JPG, some HEIF). Text, a picture, or both.
+  - Browser: a green "Picture" button next to Post (`data-gardenbux-comment-add-picture`), the chosen file's name with an X to remove it; with a
+    picture the comment is sent as a form (`body` + `picture`), without one as before (JSON). The picture shows under the comment (the small
+    WebP copy; a tap opens the original, like a post's pictures).
+  - Server: `POST /api/gardenbux/posts/:id/comments` reads the one `picture` field (site-wide express-fileupload, signed-in only, temp files),
+    refuses two, and stores it through `safe-picture.ts` with `PHONE_PICTURE_EXTENSIONS` (15 MB). New in `safe-picture.ts`: a `.heic`/`.heif`
+    file must really start like HEIF (its `ftyp` box brand), is turned into a JPG by **heic-convert** (new dependency, ISC licence; sharp's own
+    build can't read iPhone HEIC), and then goes through the same clean-up as every picture (sharp reads it and writes it out again, dropping
+    camera data and GPS position; the name is made by the server). Stored in `uploads/gardenbux-comments/`, new column
+    `GardenBuxComments.picture_url` (start-up step in `init-sweep-batches.cjs`). The text is cleaned as before (control characters out, 500
+    characters, shown as text, never as HTML). Added to `tests/upload-inventory.test.mjs`.
+- **README section 23** (below): three step-by-step guides for future coders and AI agents: the checkout inside the side panel, how a bought item
+  reaches the buyer's inventory, and the whole money path from the buyer to UnionWallet to the seller.
+- **Tests:** new `tests/teeny-tiny-22046.test.mjs` (real server on throwaway databases, deleted at the end: text + PNG comment with its hidden
+  picture data dropped, an iPhone HEIC comment stored as a 48 × 32 JPG, refused: a fake PNG, a fake HEIC, a broken HEIC, an SVG, two pictures,
+  an empty comment, with nothing saved or left behind; text-only JSON comments unchanged; source checks for the lined-up row, the whole-cart
+  Checkout and the Picture button). Fixture `tests/fixtures/phone-picture-22046.heic` (a tiny made-up HEIC). Updated, old lines struck out:
+  `checkout-panel-22043`, `ittybitty-22044`, `product-images`.
+- **Not checked in a real browser** (no browser here): the close-up row on a phone and a computer, and a comment with a picture straight from an
+  iPhone and an Android phone.
+- **Commit:** "v3.6.13 teeeeenyTiiiinyLastOneProbablyPatch" (Salem's title and go-ahead).
+- **Undo:** `git revert` the commit, rebuild both, and `npm ci` in `uhub-api` (takes heic-convert out again). The new column is harmless if left.
+  Smaller: put the struck-out block back in `MainUhubFeatureV001ForProductDetailModal.tsx` for the old row.
+
+## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
+
+Written for whoever works on the store next, person or AI agent. Salem asked for "very highly detailed explanations … so future coders and ai
+agents know how to replicate it", from point A to Z. Everything here describes what the code does today; anything not built yet is marked
+**NOT BUILT YET**. File names are from the repo root. When the code and this section disagree, the code wins: fix this section.
+
+The one rule under all three guides: **WooCommerce is the source of truth for products, prices, carts, orders and payment (Stripe).** The uHub
+(the React app plus `uhub-api`) keeps a copy and reacts to orders, but it never computes a price and never believes a browser, a nudge or a
+webhook about money: it always re-reads the order from WordPress first.
+
+### 23.1 Checkout inside the right-side panel (WooCommerce in an iframe)
+
+What the buyer sees: they press Checkout (in the Main Cart, on a product close-up, on a carousel item for sale, or a Million-Pixel cash stack).
+A blue panel slides in from the right with everything in their cart, then WooCommerce's own checkout page opens inside that panel, they pay
+with Stripe there, and the panel says "Thank-YOU, for supporting our Union!". They never leave the page and no new tab opens.
+
+**The pieces**
+
+| Piece | File | Job |
+| --- | --- | --- |
+| Main Cart (the person's list) | `uhub-api/server/products.ts` (`/api/products/cart…`), table `MainHubUpgradeV001ForInternalCart`; browser `includes/uhub/src/lib/internal-cart.ts` | What the member chose. Lives in the uHub database. |
+| Open the panel | `includes/uhub/src/lib/woo-cart.ts` (`openCheckout`, `openQuickBuy`) | Fires the browser event `uhub-open-checkout`. |
+| The panel | `includes/uhub/src/features/store/CheckoutPanel.tsx` | Copies the Main Cart into the WooCommerce cart, shows WooCommerce's numbers, then shows WooCommerce's checkout page in an iframe. |
+| uHub product → WooCommerce product | `GET /api/store/woo-info` (`uhub-api/server/store/routes.ts`, catalog in `store/catalog.ts`) | Matches by SKU (one SKU = one product, any case). |
+| WooCommerce cart | WooCommerce Store API `/wp-json/wc/store/v1` (same website, same cookies) | Prices, tax, shipping, total, stock. |
+| Page inside the panel | `wp-content/themes/astra-child/inc/uminion-store-bridge.php` (the `wp_head` block "checkout inside the uHub's side panel") | Hides the site header/footer in the frame and tells the panel when the order is placed. |
+| Frame permission | `apache-uminion-security.conf` (`X-Frame-Options SAMEORIGIN`), `uhub-api/server/index.ts` (`X-Frame-Options SAMEORIGIN`, CSP `frame-ancestors 'self'`) | Lets our own page show our own checkout in a frame; nobody else's page can. |
+
+**Step by step**
+
+1. **Something calls `openCheckout()`** (whole Main Cart) or `openQuickBuy({ wcId, name, quantity })` (one WooCommerce product only, used by
+   the Million-Pixel cash stacks; the Main Cart is left alone). The close-up's Checkout first adds its item to the Main Cart once
+   (`checkoutNow`: `POST /api/products/cart/add` with `ensure: true`, so an item already there keeps its quantity), then calls `openCheckout()`.
+2. **The panel opens** (`CheckoutPanel.tsx`, listening for `uhub-open-checkout`). It is drawn with `createPortal` into `uhubPortalRoot()` (a
+   `.uhub-root` box at the end of `<body>`). This matters: the uHub's Tailwind classes only work inside `.uhub-root`
+   (`tailwind.config important: '.uhub-root'`); portaled straight into `<body>`, the panel was drawn unstyled and out of sight (22.043).
+3. **Which WooCommerce product is each cart line?** The panel asks `GET /api/store/woo-info?products=…&skus=…`. The answer gives, per line,
+   the WooCommerce id, type (simple or variable, with its variations), status, price, whether it can be bought, and how many PixelTickets it is
+   worth. A line with no SKU match, a product in WooCommerce's Trash, a draft, or a sold-out product is shown with the reason, and the rest of
+   the cart still checks out. A variable product (size, colour) asks the buyer to choose an option first.
+4. **The Main Cart is copied into the WooCommerce cart** through WooCommerce's own Store API, from the browser, on the same website, so the
+   buyer's WooCommerce session cookie is used: `GET /cart` (gets the Store API's `Nonce` header, sent back on every later call), `DELETE
+   /cart/items` (empty it), then `POST /cart/add-item {id, quantity}` for each ready line. Only lines that changed are copied again (a
+   signature of `[wcId, quantity]`). Quantity +/- and Remove change both carts (`/cart/update-item`, `/cart/remove-item` and the Main Cart's
+   own route). A postcode asks WooCommerce for shipping (`/cart/update-customer`, `/cart/select-shipping-rate`). Every number shown (items,
+   shipping, tax, total) is WooCommerce's; the panel computes nothing about money.
+5. **Pay:** the panel shows `<iframe src="/checkout/" allow="payment *">`. That is WooCommerce's normal checkout page, with Stripe's card form.
+   Because the frame is the same website, it shares the WooCommerce cart from step 4. In the frame, the theme's script sees it is inside a frame
+   (`window.top !== window.self`), adds the class `uhub-in-panel` to `<html>`, and the CSS hides the site header, footer and admin bar so only
+   the checkout shows.
+6. **Who is buying:** while WooCommerce creates the order, `uminion_store_tag_order()` reads the buyer's uHub login cookie (`token`), asks
+   `uhub-api` `GET /api/auth/me` who that is, and saves the uHub user id on the order as `_uhub_user_id`. A cart with PixelTickets can't be
+   paid while logged out of the uHub (both WooCommerce checkout paths refuse it with a clear message), because the tickets need an account.
+7. **Order placed:** WooCommerce opens its "order received" page in the frame. Two signals tell the panel (whichever comes first; the panel
+   handles it once): the theme's script posts `{ type: 'uminion-order-received' }` to the parent window with our own origin, and the panel's
+   `onLoad` reads the frame's address (`/order-received/`). A bank's own check page (3-D Secure) on another site can't be read, so the panel
+   simply keeps waiting.
+8. **Thank you:** the panel switches to its centred done screen ("Thank-YOU, for supporting our Union!" and what was bought, `boughtPhrase`),
+   fires `uhub-order-placed` (Million-Pixel reloads its tickets), and removes the bought lines from the Main Cart (a quick buy touches nothing).
+   The panel does NOT add tickets or mark anything paid: that happens on the server (23.2) once the payment is confirmed.
+
+**To reuse it for something new to sell**
+
+1. Make the product in WooCommerce with a SKU (or have the uHub send it: Admin Hub → Store → Send the rest / the items editor). The uHub's copy
+   arrives with the next catalog sync (hourly, on a product nudge, or Store → Sync now).
+2. To sell it through the cart: add it to the Main Cart (`addToMainCart({ id })` for a uHub product) and call `openCheckout()`. To sell one
+   thing at once without the cart: `openQuickBuy({ wcId, name, quantity: 1 })`.
+3. Keep the panel inside `uhubPortalRoot()`, keep `X-Frame-Options SAMEORIGIN` / `frame-ancestors 'self'` (DENY would break the panel; a wider
+   value would let other sites frame our checkout), and never open `/checkout/` in a new tab (Salem: everything pays in the panel).
+4. What it does after payment (deliver tickets, hold seller money, …) is decided on the server from the paid order: see 23.2.
+
+### 23.2 From payment to inventory (example: buying an Emerald ticket)
+
+Background: PixelTickets are ONE number per member in the database. The colours are only how that number is shown (22.040, greedy, from
+Double Diamond 1,000 down to Black 1; Emerald is worth 10). So "buying an Emerald ticket" means buying a WooCommerce product worth 10
+PixelTickets, for example one named "Pro- 1 EmeraldTicket = 10 PixelTickets".
+
+**Step by step**
+
+1. **The product says how many tickets it holds**, checked in this order (`uminion_store_pixeltickets_of()` in the bridge PHP, and
+   `store/catalog.ts` + `store/orders.ts` in `uhub-api`): the product meta `_uhub_pixeltickets`, else a SKU like `PIXELTICKETS-10`, else a name
+   that ENDS in "= 10 PixelTickets" (22.037). Never a variation, never a uHub-made or member seller's product, so a seller can't sell tickets.
+2. **The buyer pays in the side panel** (23.1). Stripe confirms the payment to WooCommerce, and WooCommerce marks the order `processing`
+   (or `completed`). The order carries the buyer's uHub id (`_uhub_user_id`, step 6 of 23.1).
+3. **WordPress nudges the uHub** (`uminion_store_nudge()` in the bridge PHP): on `woocommerce_payment_complete`, `woocommerce_order_status_changed`
+   and `woocommerce_order_refunded` it sends `{type: 'order.paid', id}` to `uhub-api` `POST /api/store/internal/event`, inside Docker only,
+   without waiting for an answer. The route refuses anything that came through the public website (it carries `X-Forwarded-For`). The nudge is
+   only a hint: "order 123 changed, come and look".
+   - Optional second door: a WooCommerce webhook (WooCommerce → Settings → Advanced → Webhooks) to `https://www.uminion.com/api/store/webhooks`,
+     signed with `WOOCOMMERCE_WEBHOOK_SECRET` (checked with HMAC-SHA256 in `storeWebhookHandler`, `store/routes.ts`). Also only a hint.
+   - Safety net: every hour (`store/index.ts`, first look 2.5 minutes after start) `reconcileOrders()` asks WordPress for every order changed
+     since the last look (`orders-changed`), so a lost nudge is caught within the hour, and it retries delivery steps that failed.
+4. **The uHub reads the order itself** (`syncOrder()` in `store/orders.ts`), a couple of seconds after the nudge (several nudges for the same
+   order collapse into one look). It calls WordPress's private store route `order` (`wpStore('order', {id})`, `store/wp-bridge.ts`): the call
+   carries a one-time code that WordPress checks back with `uhub-api` (`/api/store/internal/verify`: once, for that route, 2 minutes); both
+   doors work inside Docker only. WordPress answers with the order: status, paid or not, buyer's uHub id, totals, and each line (SKU, quantity,
+   totals, refunds, tickets per item, linked uHub product, seller).
+5. **The copy is saved**: `StoreOrders` (one row per order) and `StoreOrderLines` (one per line). Each line gets a kind: `pixeltickets` (worth
+   tickets), `seller` (a member's product, see 23.3) or `union` (a Union store product). Shipping is shared between lines by price.
+6. **Only a PAID order goes on** (`deliverPaidOrder()`): paid = WooCommerce says paid, or status `processing` / `completed`. First the purchase
+   is logged in `StoreActionLog` (kept 27 years). Every step below has its own unique key, so it runs once however many nudges arrive.
+7. **The tickets are added** (`onceAction('pixeltickets:<order>:<line>')` → `addInventoryItem(buyer, { kind: 'pixeltickets', delta: quantity ×
+   tickets per item, ref: 'wc:<order>:<line>', source: 'woocommerce' })` in `uhub-api/server/inventory.ts`). Before adding, `inventory.ts`
+   checks again (`checkBoughtTickets`) that this ref is a line of an order already stored as PAID, for exactly that amount, for that buyer;
+   anything else is refused. The balance (`MillionPixelUserTickets`) and a ledger row (`PixelTicketLedger`, with `source` and `balance_after`)
+   are written in one transaction. An order bought while logged out has no account: it is logged, and user id 1 can credit it in
+   Admin Hub → Store (`/api/store/admin/credit-pixeltickets`, once per line).
+8. **The buyer is told**: a priority umiMail ("10 PixelTickets added"), and a receipt umiMail for the whole order. User id 1 gets a umiMail
+   saying what UnionWallet now holds.
+9. **Both databases learn it was delivered**: the uHub writes an order note and `_uhub_delivered = 1` back to WooCommerce (`order-note`
+   route), and sets `StoreOrders.delivered_at`. If that fails, the hourly check tries again (deliveries are retried; payments never are).
+10. **The buyer sees it**: Home → My Inventory and the Million-Pixel board read `GET /api/inventory` (`inventoryFor()`), which now shows 10
+    more PixelTickets, drawn as one Emerald chip (`TicketColourChips.tsx`). The board also reloads its tickets when the panel says
+    "order placed".
+11. **A refund** (whole or part, in WooCommerce): the refund nudge brings the uHub back to the order; `handleRefunds()` takes the refunded
+    tickets back once (`ref: 'wc-refund:<order>:<line>'`, never below 0, the ledger records what was really taken).
+
+**To add a new kind of item that people can buy** (for example an eItem):
+
+1. Add the kind to `INVENTORY_KINDS` in `uhub-api/server/inventory.ts` (name, unit, what it is for, which button uses it) and to `ITEM_LOOK`
+   in `includes/uhub/src/lib/inventory.ts` (which button "Use" opens).
+2. Decide how a WooCommerce product says it is that item (a meta field like `_uhub_pixeltickets`, a SKU pattern, or a name rule), and read it
+   in both places that read tickets today: `uminion_store_item()` / `uminion_store_order()` in the bridge PHP (so the order line carries it),
+   and `syncOrder()` in `store/orders.ts` (so the line gets its own `kind`).
+3. In `deliverPaidOrder()`, for that kind, call `addInventoryItem(buyer, { kind: 'eitem', itemKey, delta, ref: 'wc:<order>:<line>', reason,
+   source: 'woocommerce' })` inside `onceAction(...)`, exactly like the tickets. Never add items anywhere a browser can ask for it.
+4. In `handleRefunds()`, the same call with a negative delta and `ref: 'wc-refund:<order>:<line>'`.
+5. Add a test like `tests/million-pixel-inventory-22038.test.mjs` (a paid order adds once; an unpaid order or a second nudge adds nothing; a
+   refund takes back once).
+
+### 23.3 The money path: buyer → UnionWallet → seller (and back to the buyer if a sale is denied)
+
+Who holds what: user id 1 is "The unionHouse" to sellers and buyers, and holds UnionWallet. Every cent is a row in `WalletLedger`
+(`uhub-api/server/store/wallet.ts`); rows are never edited, a balance is the sum of its rows. The accounts:
+
+- `union_held`: UnionWallet holding a member's sale until user id 1 releases or denies it (the row names the buyer)
+- `union`: UnionWallet's own money (Union stores 01–30, PixelTickets, and the 3% of every released member sale)
+- `seller`: what the Union owes one seller (+97% when released, back to 0 when the payout is sent)
+- `paid_to_seller`: money sent out to the seller
+- `refunded_to_buyer`: money given back to the buyer
+
+For every sale, `union_held + seller + union + paid_to_seller + refunded_to_buyer` = the sale's whole amount (`moneyCheck()`). Nobody types
+amounts into the ledger: after every change, `settleEscrowLedger()` works out from the sale's state what each account SHOULD hold for that sale
+and adds one row for the difference (running it twice adds nothing). Before any money moves out, a guard checks that UnionWallet really holds
+it (`checkCanRelease`, `checkCanRefund`, `checkCanPayout`); a failed check moves nothing, logs `money-blocked` and umiMails user id 1 once.
+
+**Step by step**
+
+1. **The buyer pays** for a member's product in the side panel (23.1). Stripe pays the money into the Union's own Stripe account, through
+   WooCommerce. (Union store products and PixelTickets go the same way; that money is all UnionWallet's.)
+2. **The uHub reads the paid order** (23.2 steps 3–6). The line is a member's product (`store_type = 'user'`, linked by the WooCommerce meta
+   `_uhub_product_id` / `_uhub_seller_user_id` or by SKU), so its kind is `seller`.
+3. **The money is held** (`deliverPaidOrder()`, `onceAction('escrow:<order>:<line>')`): one `SellerEscrow` row with `gross_cents` = the line +
+   its tax + its share of shipping, `seller_cents` = 97% of that (rounded down), `union_cents` = the rest (3%), state `awaiting_shipment`. The
+   ledger puts the gross in `union_held`.
+4. **Everyone is told**: the seller gets a priority umiMail ("You made a sale: ship it by <date>"): their 97%, that The unionHouse holds the
+   money, and the steps. The buyer gets a receipt saying the money is held until the seller shows it was shipped. User id 1 gets a umiMail
+   saying what UnionWallet now holds and what goes to which seller once released.
+5. **The seller ships** within 7 days. In uHub → Home → My Store → Sales Section they see the address (read from WooCommerce when they open it,
+   never stored by the uHub: `/api/store/my-sales/:id/ship-to`). They press "I shipped it" and attach 1 to 5 photos of the shipped item (JPG or
+   PNG, 15 MB each, through `safe-picture.ts`; carrier and tracking are optional) (`/api/store/my-sales/:id/photos` and `…/shipped`).
+   The photos go to the private folder `store-proofs` (never served publicly; only the seller and user id 1 can open them through
+   `/api/store/proof/:id`). State → `shipped_proof_submitted`.
+   - Late: after 5 days the seller gets one reminder; after 7 days the seller is told it is late and user id 1 is told they may deny it
+     (`remindLateShipping()`, hourly). Nothing is refunded by itself: user id 1 decides.
+6. **User id 1 is told**: a umiMail "Shipped: sale #N" with a link to the first photo; all photos are in Admin Hub → Store → Seller payouts.
+7. **User id 1 decides**, in Admin Hub → Store → Seller payouts:
+   - **Release** (`POST /api/store/admin/escrow/:id/approve`, user id 1 only): only a sale marked shipped with a photo. The request must carry
+     the EXACT `seller_cents` shown (a mismatch moves nothing). The guard checks UnionWallet holds it; the action is logged first; state →
+     `admin_approved`. The ledger moves the gross out of `union_held`: 97% to `seller` (owed to that seller) and 3% to `union`. The seller gets a
+     umiMail ("Approved: $X is now in your seller account").
+   - **Deny** (`…/deny`): the buyer gets the sale's whole amount back (item + tax + shipping share). Logged first; then the uHub asks WordPress
+     to refund that line through the order's own payment method (`refund-line` route → `wc_create_refund(... 'refund_payment' => true)`, Stripe
+     sends it back to the card). Done → state `denied`, the ledger moves the gross to `refunded_to_buyer`, seller and buyer get umiMails. If the
+     refund fails, the sale stays denied with the error and user id 1 can press "Refund again" or refund it by hand in WooCommerce → Orders.
+     The server never retries a refund by itself.
+8. **The seller is paid** (today, by hand): user id 1 sends the seller's 97% OUTSIDE the site (a bank transfer, a Stripe transfer, …), then
+   records it in Seller payouts with its reference (`…/payout` with `outcome: 'sent'` and `reference`). The guard checks the money is owed and
+   held; the payout is logged first (`payout:<sale>:<n>`, never recorded twice); state → `payout_sent`; the ledger moves it from `seller` to
+   `paid_to_seller`; the seller gets a umiMail "Payment sent: $X" with the reference. If a transfer failed, user id 1 records `outcome:
+   'failed'` (state `payout_failed`, the seller is told), and records a new payout when it is sent again. A payout is never retried by the
+   server.
+9. **What the seller sees**: Home → My Store → Sales Section shows each sale's state and their own totals (`sellerSummary()`: waiting,
+   released to them, paid out).
+10. **Traffic → Store sales** and Admin Hub → Store show the totals, every action (`StoreActionLog`) and the money check, for user id 1.
+
+**NOT BUILT YET** (Salem described the seller moving released money to their own wallet or bank):
+
+- The seller pressing "Withdraw" to move their released money to their own bank or wallet themselves. Today user id 1 sends it by hand and
+  records it (step 8).
+- Saving a seller's bank or payout details on the site (on purpose nothing like that is stored now; details are agreed by umiMail).
+- Automatic payouts through Stripe (for example Stripe Connect accounts for sellers, paid when user id 1 presses Release).
+  If one of these is built: the money must still leave only from the `seller` account, through `checkCanPayout`, logged first, never retried
+  by itself, and the ledger must still add up for every sale (`moneyCheck()`).
+
+**Rules that keep it safe** (also in CLAUDE.md "Rules that bite"): never trust a nudge, webhook or browser about money (always re-read the order
+from WordPress); never move money without the guard; log first, then act; one key per action so nothing happens twice; never retry a payment,
+refund or payout by itself; never store the buyer's address; every cent in `WalletLedger`.

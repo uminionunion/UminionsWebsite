@@ -185,7 +185,9 @@ test('22.044: front-end pieces for A–G (source checks)', async () => {
   const detail = await src('features/profile/MainUhubFeatureV001ForProductDetailModal.tsx');
   assert.match(detail, /\{\(long \|\| open\) && <button[\s\S]{0,300}data-product-detail-read-more/, 'Read more only when the text is longer than the box');
   assert.match(detail, /handleCheckout = \(\) => \{ void checkoutNow\(product, Boolean\(user\)\); \}/);
-  assert.match(detail, /sm:w-1\/2" data-product-detail-description/, 'the description goes to the halfway mark');
+  // ~~assert.match(detail, /sm:w-1\/2" data-product-detail-description/, 'the description goes to the halfway mark');~~ (22.046, Salem A:
+  // the buy row lines up with the picture and the description goes under it, as wide as the picture)
+  assert.match(detail, /"w-full min-w-0" data-product-detail-description/, 'the description takes the picture\'s width (22.046)');
 
   // C + D + F: TheGardenBux window
   const modal = await src('features/gardenbux/GardenBuxModal.tsx');

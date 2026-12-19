@@ -29,7 +29,7 @@ type Feed = {
   me: { ticketsWon: number; maxTickets: number; banned: boolean; admin: boolean };
 };
 // 22.044 (Salem C): comments, like the MemeBox's.
-type Comment = { id: number; user_id: number; username: string | null; body: string; created_at: string; upvotes: number; downvotes: number; myVote: number; hidden: boolean; mine: boolean; canDelete: boolean };
+type Comment = { id: number; user_id: number; username: string | null; body: string; created_at: string; picture_url?: string | null; picture_display_url?: string | null; /* 22.046 */ upvotes: number; downvotes: number; myVote: number; hidden: boolean; mine: boolean; canDelete: boolean };
 type Editing = { postId: number; caption: string; order: Media[] };
 // ~~LogRow / ReportRow / AdminData / ACTION_NAMES~~ (22.044: moved with the admin tools to GardenBuxAdminPanel.tsx)
 
@@ -44,6 +44,9 @@ async function call(url: string, init?: RequestInit) {
   if (!response.ok) throw Object.assign(new Error(body.error || 'Something went wrong. Please try again.'), body);
   return body;
 }
+// 22.046: the picture kinds a comment takes (iPhones save HEIC, Android phones JPG or sometimes HEIF), and the 15 MB limit.
+const COMMENT_PICTURE_ACCEPT = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif';
+const COMMENT_PICTURE_MAX_BYTES = 15 * 1024 * 1024;
 const post = (url: string, data?: unknown) => call(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) });
 
 export default function GardenBuxModal({ onClose }: { userId?: number; onClose: () => void }) {
@@ -58,6 +61,9 @@ export default function GardenBuxModal({ onClose }: { userId?: number; onClose: 
   const [commentsFor, setCommentsFor] = useState<number | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
   const [commentText, setCommentText] = useState('');
+  // 22.046 (Salem): one picture per comment (JPG, PNG, WebP, or a phone's own HEIC/HEIF; the server checks and cleans it).
+  const [commentPicture, setCommentPicture] = useState<File | null>(null);
+  const commentPictureInput = useRef<HTMLInputElement>(null);
   const [shownComments, setShownComments] = useState<Set<number>>(new Set());
   const fileInput = useRef<HTMLInputElement>(null);
   const [index, setIndex] = useState(0); // the one post on screen (Salem 2026-12-18: one at a time, like the MemeBox)
@@ -193,18 +199,30 @@ export default function GardenBuxModal({ onClose }: { userId?: number; onClose: 
   const openComments = async (item: Post) => {
     if (commentsFor === item.id) { setCommentsFor(null); return; }
     trackGardenBux('comments open');
-    setEditing(null); setCommentsFor(item.id); setComments([]); setCommentText('');
+    setEditing(null); setCommentsFor(item.id); setComments([]); setCommentText(''); setCommentPicture(null);
     try { const result = await call(`/api/gardenbux/posts/${item.id}/comments`); setComments(result.comments); setCount(item.id, result.comments.length); }
     catch (problem) { setNotice((problem as Error).message); }
   };
   const addComment = async (item: Post) => {
     const text = commentText.trim();
-    if (!text || busy) return;
+    if ((!text && !commentPicture) || busy) return;
+    if (commentPicture && commentPicture.size > COMMENT_PICTURE_MAX_BYTES) { setNotice('Pictures can be up to 15 MB.'); return; }
     setBusy(true);
     try {
-      const result = await post(`/api/gardenbux/posts/${item.id}/comments`, { body: text.slice(0, 500) });
+      let result;
+      if (commentPicture) {
+        // 22.046: with a picture the comment goes as a form (text in "body", the file in "picture").
+        const form = new FormData();
+        form.append('body', text.slice(0, 500));
+        form.append('picture', commentPicture);
+        result = await call(`/api/gardenbux/posts/${item.id}/comments`, { method: 'POST', body: form });
+        trackGardenBux('comment picture');
+      } else {
+        result = await post(`/api/gardenbux/posts/${item.id}/comments`, { body: text.slice(0, 500) });
+      }
       trackGardenBux('comment');
-      setComments(result.comments); setCount(item.id, result.comments.length); setCommentText('');
+      setComments(result.comments); setCount(item.id, result.comments.length); setCommentText(''); setCommentPicture(null);
+      if (commentPictureInput.current) commentPictureInput.current.value = '';
     } catch (problem) { setNotice((problem as Error).message); } finally { setBusy(false); }
   };
   const voteComment = async (comment: Comment, value: 1 | -1) => {
@@ -314,13 +332,31 @@ export default function GardenBuxModal({ onClose }: { userId?: number; onClose: 
                       {c.canDelete && <button type="button" className={`${button} ml-auto px-1 py-0`} aria-label="Delete comment" onClick={() => void deleteComment(c, item)}><Trash2 className="h-3 w-3" /></button>}
                     </div>
                     {c.hidden && !shownComments.has(c.id) ? <HiddenByVotes up={c.upvotes} down={c.downvotes} what="comment" onShow={() => setShownComments(current => new Set(current).add(c.id))} />
-                      : <p className="whitespace-pre-wrap break-words">{c.body}</p>}
+                      : <>
+                        {c.body && <p className="whitespace-pre-wrap break-words">{c.body}</p>}
+                        {/* 22.046: the comment's picture (small WebP copy on screen; a tap opens the original, like the post's pictures) */}
+                        {c.picture_url && <a href={c.picture_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block" data-gardenbux-comment-picture>
+                          <img src={c.picture_display_url || c.picture_url} alt="" loading="lazy" className="max-h-48 max-w-full rounded object-contain" /></a>}
+                      </>}
                     <GreenThumbs up={c.upvotes} down={c.downvotes} myVote={c.myVote} signedIn={!me.banned} size={14} onVote={value => void voteComment(c, value)} />
                   </div>)}
-                  {!me.banned && <div className="flex gap-2">
-                    <textarea value={commentText} maxLength={500} rows={2} onChange={event => setCommentText(event.target.value)} placeholder="Write a comment (up to 500 characters)" aria-label="Write a comment"
-                      className="min-w-0 flex-1 rounded border border-green-800 bg-black p-2 text-sm text-white focus:border-green-500 focus:outline-none" data-gardenbux-comment-box />
-                    <button type="button" className={`${button} self-end border-green-500`} disabled={busy || !commentText.trim()} onClick={() => void addComment(item)} data-gardenbux-comment-send>Post</button>
+                  {!me.banned && <div className="space-y-1">
+                    <div className="flex gap-2">
+                      <textarea value={commentText} maxLength={500} rows={2} onChange={event => setCommentText(event.target.value)} placeholder="Write a comment (up to 500 characters)" aria-label="Write a comment"
+                        className="min-w-0 flex-1 rounded border border-green-800 bg-black p-2 text-sm text-white focus:border-green-500 focus:outline-none" data-gardenbux-comment-box />
+                      <div className="flex flex-col justify-end gap-1">
+                        {/* 22.046 (Salem): add one picture to the comment, in the window's green like Choose files */}
+                        <input ref={commentPictureInput} type="file" accept={COMMENT_PICTURE_ACCEPT} className="sr-only" tabIndex={-1} aria-hidden="true"
+                          onChange={event => setCommentPicture(event.target.files?.[0] || null)} data-gardenbux-comment-picture-input />
+                        <button type="button" className="uhub-gardenbux-choose inline-flex items-center gap-1 rounded-lg border border-green-500 bg-gradient-to-b from-green-700 to-green-900 px-2 py-1 text-xs font-semibold text-yellow-100 shadow hover:from-green-600 hover:to-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow-300" onClick={() => commentPictureInput.current?.click()}
+                          aria-label="Add a picture to the comment" data-gardenbux-comment-add-picture><ImagePlus className="h-3 w-3" />Picture</button>
+                        <button type="button" className={`${button} border-green-500`} disabled={busy || (!commentText.trim() && !commentPicture)} onClick={() => void addComment(item)} data-gardenbux-comment-send>Post</button>
+                      </div>
+                    </div>
+                    {commentPicture && <div className="flex items-center gap-2 text-xs text-gray-300" data-gardenbux-comment-picture-chosen>
+                      <span className="truncate">{commentPicture.name}</span>
+                      <button type="button" className={`${button} px-1 py-0`} aria-label="Remove the picture" onClick={() => { setCommentPicture(null); if (commentPictureInput.current) commentPictureInput.current.value = ''; }}><X className="h-3 w-3" /></button>
+                    </div>}
                   </div>}
                 </div>}
                 {item.edited && <p className="mt-1 text-right text-xs text-gray-400" data-gardenbux-edited>Edited</p>}

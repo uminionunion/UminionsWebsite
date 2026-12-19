@@ -843,6 +843,7 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "created_at",
       "downvotes",
       "id",
+      "picture_url",
       "post_id",
       "upvotes",
       "user_id"
