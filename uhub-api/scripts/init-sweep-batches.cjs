@@ -70,6 +70,8 @@ module.exports = function initSweepBatches(db, dataDir) {
   // set the first time (the post then shows "Edited"). Comments on posts, like the MemeBox's, with their own 👍 / 👎.
   addColumn('GardenBuxPosts', 'edited_at', 'TEXT');
   createGardenBuxCommentTables(db);
+  // 22.046 (Salem, v3.6.13): a comment may carry one picture (JPG, PNG, WebP or a phone's HEIC/HEIF, stored as a cleaned file).
+  addColumn('GardenBuxComments', 'picture_url', 'TEXT');
 
   // 22.044 (Salem A): "be sure we are logging what each user colored which pixel ... we have the logs of the history for which pixel was
   // painted by who when." MillionPixelPaintLog = one row per coat of paint, written in the same transaction as the paint: who (id + the

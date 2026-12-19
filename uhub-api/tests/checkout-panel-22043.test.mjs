@@ -126,18 +126,22 @@ test('product close-up: title top, picture middle, then description · Add to ca
   const detail = await src('features/profile/MainUhubFeatureV001ForProductDetailModal.tsx');
   assert.ok(!/["']No description available\.?["']/.test(detail.replace(/\/\/[^\n]*|\{\/\*[\s\S]*?\*\/\}/g, '')), 'never "No description available"');
   // ~~assert.ok(detail.includes('{description && ('), 'the description shows only when there is one');~~ (22.044)
-  assert.ok(detail.includes('{description && <ProductDescription text={description} />}'), 'the description shows only when there is one');
+  // ~~assert.ok(detail.includes('{description && <ProductDescription text={description} />}'), …)~~ (22.046: the description sits in its own row)
+  assert.ok(detail.includes('{description && <div className="mt-3 w-full border-t border-gray-800 pt-3" data-product-detail-description-row><ProductDescription text={description} /></div>}'), 'the description shows only when there is one'); // 22.046
   const layout = detail.slice(detail.indexOf('data-product-detail-layout'));
   // ~~… 'data-product-detail-description', 'data-product-detail-buy-row', 'data-product-detail-cart', 'data-product-detail-payment', …~~ (22.044)
-  const order = ['data-product-detail-title', 'data-product-detail-picture', 'data-product-detail-buy-row', '<ProductDescription',
-    'data-product-detail-cart', 'data-product-detail-checkout', 'data-product-detail-price'].map(mark => layout.indexOf(mark));
+  // ~~const order = ['data-product-detail-title', 'data-product-detail-picture', 'data-product-detail-buy-row', '<ProductDescription',
+  //   'data-product-detail-cart', 'data-product-detail-checkout', 'data-product-detail-price']~~ (22.046, Salem A: the description moved under the buy row)
+  const order = ['data-product-detail-title', 'data-product-detail-picture', 'data-product-detail-buy-row',
+    'data-product-detail-cart', 'data-product-detail-checkout', 'data-product-detail-price', '<ProductDescription'].map(mark => layout.indexOf(mark));
   assert.ok(order.every(i => i > 0), 'every part is there');
-  assert.deepEqual([...order].sort((a, b) => a - b), order, 'title, picture, then description · cart · checkout · price in that order');
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'title, picture, then cart · checkout · price, then the description (22.046)');
   assert.ok(!layout.replace(/\/\/[^\n]*|\{\/\*[\s\S]*?\*\/\}/g, '').includes('data-product-detail-payment'), 'the long payment bar is gone');
   assert.ok(detail.includes("const isUnionProduct = product.store_type === 'main' || product.store_type === 'store' || Boolean(product.carousel_item_id);"));
   assert.ok(detail.includes("const paymentMethod = isUnionProduct ? 'through_union' : product.payment_method;"), 'Union products pay through the Union');
   // ~~assert.ok(detail.includes("paymentMethod === 'through_site' && product.payment_url"), …)~~ (22.044: went with the payment bar)
   assert.ok(detail.includes('const handleAddToCart = () => addToMainCart(product, Boolean(user));'));
   // ~~assert.match(detail, /sm:flex-row[\s\S]*flex-wrap[\s\S]*sm:flex-nowrap/, 'stacks on a phone');~~ (22.044)
-  assert.match(layout, /flex-wrap[\s\S]*sm:flex-nowrap/, 'stacks on a phone');
+  // ~~assert.match(layout, /flex-wrap[\s\S]*sm:flex-nowrap/, 'stacks on a phone');~~ (22.046, Salem A: one line lined up with the picture, phone too)
+  assert.match(layout, /flex w-full flex-nowrap items-center gap-2" data-product-detail-buy-row/, 'one line under the picture (22.046)');
 });

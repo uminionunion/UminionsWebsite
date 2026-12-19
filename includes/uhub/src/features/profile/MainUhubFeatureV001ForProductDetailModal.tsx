@@ -24,7 +24,8 @@ const ProductDescription = ({ text }: { text: string }) => {
     if (!element || open) return;
     setLong(element.scrollHeight > element.clientHeight + 2);
   }, [text, open]);
-  return <div className="w-full min-w-0 sm:w-1/2" data-product-detail-description>
+  // 22.046 (Salem A): ~~sm:w-1/2, left of the buttons~~ → under the button row, as wide as the picture.
+  return <div className="w-full min-w-0" data-product-detail-description>
     <div ref={box} className="whitespace-pre-wrap text-sm text-gray-200"
       style={open ? undefined : { display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{text}</div>
     {(long || open) && <button type="button" className="mt-1 bg-transparent p-0 text-xs font-semibold text-orange-400 hover:underline" onClick={() => setOpen(value => !value)}
@@ -132,15 +133,19 @@ const MainUhubFeatureV001ForProductDetailModal: React.FC<MainUhubFeatureV001ForP
 
   const handleAddToCart = () => addToMainCart(product, Boolean(user));
   // 22.044 (Salem B): Checkout puts this product in the Main Cart (once; its quantity stays if it is already there) and opens the
-  // right-side checkout panel. Every product pays there, never in a new tab (Salem E).
+  // right-side checkout panel. Every product pays there, never in a new tab (Salem E). 22.046 (Salem): the panel checks out everything
+  // in the Main Cart, this item and anything already there; a buyer who wants less removes items from the cart first.
   const handleCheckout = () => { void checkoutNow(product, Boolean(user)); };
 
   // 22.043: ~~two panels: picture on the left, title / description / price / payment method on the right~~ (out of date).
   // 22.044 (Salem B): ~~the description to the right of the picture, then Add to cart | payment method | price~~ (out of date).
-  // Title on top, picture in the middle, and everything else in one row UNDER the picture: the description (up to the halfway mark,
-  // with "Read more" only when there is one and it is longer than fits), then Add to cart, Checkout and the price. The payment-method
-  // bar is gone: every product is paid in the uHub's own checkout panel. No description = nothing shown (never "No description
-  // available."). On a phone the description takes the whole width and the buttons and price go under it.
+  // ~~Title on top, picture in the middle, and everything else in one row UNDER the picture: the description (up to the halfway mark), then
+  // Add to cart, Checkout and the price~~ (22.046, Salem A: it looked thrown together).
+  // 22.046: title on top (with "-<seller>" right-aligned under it), the picture, then ONE line lined up with the picture's own edges: Add to
+  // cart at its bottom-left, Checkout right next to it, the price at its bottom-right. The description (Read more only when it is long) comes
+  // under that line, as wide as the picture. No description = nothing shown. Checkout pays for the WHOLE Main Cart, like every other
+  // Checkout (Salem, 2026-12-19: "When they click checkout? All items in their cart; are being checked out; unless they remove an item").
+  // The payment-method bar stays gone: every product is paid in the uHub's own checkout panel.
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="flex max-h-[90vh] max-w-4xl flex-col gap-0 overflow-y-auto p-0" data-product-detail-layout="title-top picture-middle under-picture-row">
@@ -152,51 +157,55 @@ const MainUhubFeatureV001ForProductDetailModal: React.FC<MainUhubFeatureV001ForP
           {sellerName && <p className="mt-1 w-full text-right text-sm font-semibold text-gray-300" data-product-detail-seller>-{sellerName}</p>}
         </DialogHeader>
 
-        {/* Middle - Picture */}
+        {/* Middle - Picture, then (22.046, Salem A) the buy row lined up with the picture's own edges, then the description */}
         <div className="flex flex-col items-center p-4 sm:p-6" data-product-detail-middle>
-          <div className="flex w-full items-center justify-center overflow-hidden rounded bg-black sm:w-2/3" data-product-detail-picture>
-            {product.image_url ? (
-              <img src={product.image_url} alt={product.name} className="max-h-[52vh] max-w-full object-contain" />
-            ) : (
-              <div className="flex h-40 items-center justify-center text-muted-foreground">
-                No image available
-              </div>
-            )}
+          <div className="flex w-full flex-col sm:w-2/3" data-product-detail-column>
+            <div className="flex w-full items-center justify-center overflow-hidden rounded bg-black" data-product-detail-picture>
+              {product.image_url ? (
+                <img src={product.image_url} alt={product.name} className="max-h-[52vh] max-w-full object-contain" />
+              ) : (
+                <div className="flex h-40 items-center justify-center text-muted-foreground">
+                  No image available
+                </div>
+              )}
+            </div>
+
+            {/* 22.046 (Salem A): one line under the picture. Add to cart starts at the picture's bottom-left edge, Checkout sits right next to
+                it, and the price ends at the picture's bottom-right edge. The row is exactly as wide as the picture's box (same column), never
+                wraps, and keeps the same shape on a phone (smaller text there). */}
+            <div className="mt-3 flex w-full flex-nowrap items-center gap-2" data-product-detail-buy-row>
+              <Button
+                variant="ghost"
+                onClick={handleAddToCart}
+                className="uhub-store-action uhub-detail-cart-button h-10 shrink-0 gap-1.5 px-2 sm:h-11 sm:px-3"
+                aria-label={user ? 'Add to cart' : 'Log in to add to cart'}
+                title={user ? 'Add to cart' : 'Log in to add to cart'}
+                data-product-detail-cart
+              >
+                <ShoppingCart className="h-5 w-5" />
+                <span className="text-sm font-semibold">Add to cart</span>
+              </Button>
+              <Button
+                type="button"
+                onClick={handleCheckout}
+                className="uhub-detail-checkout-button h-10 shrink-0 gap-1.5 px-3 sm:h-11 sm:px-4"
+                aria-label={user ? 'Checkout' : 'Log in to check out'}
+                title={user ? 'Check out everything in your cart, here in the checkout panel' : 'Log in to check out'}
+                data-product-detail-checkout
+              >
+                <CreditCard className="h-5 w-5" />
+                <span className="text-sm font-semibold">Checkout</span>
+              </Button>
+              <p className="ml-auto shrink-0 text-right text-xl font-bold leading-none text-orange-400 sm:text-3xl" data-product-detail-price>{priceText}</p>
+            </div>
+
+            {/* ~~{product.description || "No description available."}~~ (22.043: no description = nothing shown) */}
+            {description && <div className="mt-3 w-full border-t border-gray-800 pt-3" data-product-detail-description-row><ProductDescription text={description} /></div>}
           </div>
         </div>
 
-        {/* Under the picture - Description (left half), Add to cart, Checkout, Price */}
-        <div className="flex flex-wrap items-center gap-3 border-t border-gray-800 px-4 py-3 sm:flex-nowrap sm:px-6" data-product-detail-buy-row>
-          {/* ~~{product.description || "No description available."}~~ (22.043: no description = nothing shown) */}
-          {description && <ProductDescription text={description} />}
-          <div className={`flex min-w-0 flex-wrap items-center gap-3 sm:flex-nowrap ${description ? 'w-full sm:w-1/2 sm:justify-end' : 'w-full justify-center'}`} data-product-detail-actions>
-            <Button
-              variant="ghost"
-              onClick={handleAddToCart}
-              className="uhub-store-action uhub-detail-cart-button h-12 shrink-0 gap-2 px-3"
-              aria-label={user ? 'Add to cart' : 'Log in to add to cart'}
-              title={user ? 'Add to cart' : 'Log in to add to cart'}
-              data-product-detail-cart
-            >
-              <ShoppingCart className="h-6 w-6" />
-              <span className="text-sm font-semibold">{user ? 'Add to cart' : 'Log in to add to cart'}</span>
-            </Button>
-            {/* ~~Payment Method box (Through the Union: add to cart, then pay here by card (Stripe))~~ (22.044, Salem B: a Checkout button instead) */}
-            <Button
-              type="button"
-              onClick={handleCheckout}
-              className="uhub-detail-checkout-button h-12 shrink-0 gap-2 px-4"
-              aria-label={user ? 'Checkout' : 'Log in to check out'}
-              title={user ? 'Pay for it here, in the checkout panel' : 'Log in to check out'}
-              data-product-detail-checkout
-            >
-              <CreditCard className="h-5 w-5" />
-              <span className="text-sm font-semibold">{user ? 'Checkout' : 'Log in to check out'}</span>
-            </Button>
-            {/* Price */}
-            <p className="ml-auto shrink-0 text-2xl font-bold text-orange-400 sm:ml-0 sm:text-3xl" data-product-detail-price>{priceText}</p>
-          </div>
-        </div>
+        {/* ~~Under the picture: Description (left half) · Add to cart · Checkout · Price in one wrapping row~~ (22.046, Salem A: "almost like they
+            were thrown in there": the row now lines up with the picture's edges, above) */}
 
         {/* Contact Seller - members' own products only, and not when they are bought on the seller's website */}
         {!isUnionProduct && paymentMethod !== 'through_site' && (

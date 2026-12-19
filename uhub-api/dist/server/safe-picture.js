@@ -11,6 +11,37 @@ import { randomUUID } from 'crypto';
 import { sanitizeUploadedMedia, InvalidMediaError } from './media-sanitizer.js';
 export const PICTURE_MAX_BYTES = 15 * 1024 * 1024;
 const PICTURE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp']);
+// 22.046 (Salem, v3.6.13): pictures straight from a phone. iPhones save HEIC (and some Android phones HEIF); Android's default is JPG.
+// A route that passes PHONE_PICTURE_EXTENSIONS also takes .heic/.heif: the file must really be HEIF (its first box says so), it is
+// turned into a JPG by heic-convert (sharp's own build can't read iPhone HEIC), and that JPG then goes through the same clean-up as
+// every other picture (sharp reads it and writes it out again, dropping camera data and GPS position). The stored file is a .jpg.
+export const HEIC_EXTENSIONS = new Set(['.heic', '.heif']);
+export const PHONE_PICTURE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif']);
+const HEIF_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'hevm', 'hevs', 'mif1', 'msf1', 'heif']);
+/** True when the file starts like a HEIF picture (an ftyp box whose brand is a HEIF brand). */
+export async function looksLikeHeif(file) {
+    const handle = await fs.open(file, 'r');
+    try {
+        const header = Buffer.alloc(12);
+        await handle.read(header, 0, 12, 0);
+        return header.toString('ascii', 4, 8) === 'ftyp' && HEIF_BRANDS.has(header.toString('ascii', 8, 12));
+    }
+    finally {
+        await handle.close();
+    }
+}
+/** Turns a HEIC/HEIF picture into JPG bytes; a file that is not a picture we can read is refused as InvalidMediaError. */
+export async function heicToJpeg(file) {
+    if (!(await looksLikeHeif(file)))
+        throw new InvalidMediaError('The file is not a HEIC/HEIF picture');
+    try {
+        const convert = (await import('heic-convert')).default;
+        return Buffer.from(await convert({ buffer: await fs.readFile(file), format: 'JPEG', quality: 0.9 }));
+    }
+    catch (error) {
+        throw new InvalidMediaError(`The HEIC/HEIF picture could not be read: ${String(error?.message || error).slice(0, 200)}`);
+    }
+}
 export const isPictureName = (name) => PICTURE_EXTENSIONS.has(path.extname(String(name || '')).toLowerCase());
 /** Checks, cleans and stores the picture in `folder` as `<baseName>.<ext>`. Returns the stored file name, or an error for the visitor. */
 /** options (21.029): a route can allow fewer kinds (shipping photos: JPG/PNG only) and its own size limit. */
@@ -28,10 +59,17 @@ export async function storeUploadedPicture(file, folder, baseName, options = {})
     await fs.mkdir(folder, { recursive: true });
     const staging = await fs.mkdtemp(path.join(folder, '.picture-'));
     try {
-        const source = path.join(staging, `source${extension}`);
+        let source = path.join(staging, `source${extension}`);
         await file.mv(source);
         if ((await fs.stat(source)).size > maxBytes)
             return { error: tooBig };
+        if (HEIC_EXTENSIONS.has(extension)) {
+            // 22.046: iPhone/Android HEIC → JPG first, then the usual clean-up below.
+            const jpeg = path.join(staging, 'from-phone.jpg');
+            await fs.writeFile(jpeg, await heicToJpeg(source));
+            source = jpeg;
+            extension = '.jpg';
+        }
         const cleaned = await sanitizeUploadedMedia(source, extension);
         const safeBase = String(baseName).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80) || randomUUID();
         const fileName = `${safeBase}${extension}`;

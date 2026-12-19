@@ -39,6 +39,7 @@ import { creditPixelTicketsIn } from './inventory.js';
 import { noteMillionPixel } from './million-pixel-stats.js';
 import { siteSettings } from './site-settings.js';
 import { makeRateLimiter } from './request-guards.js';
+import { storeUploadedPicture, PHONE_PICTURE_EXTENSIONS } from './safe-picture.js'; // 22.046: comment pictures
 import { noteGardenBux } from './gardenbux-stats.js';
 export const GARDENBUX_TITLE = 'TheGardenBux';
 export const GARDENBUX_CAPTION = 'Share your Garden & Self: Gardening for upvotes! For every 10 upvotes? Win a BlackTicket for the MillionPixelBoard!';
@@ -463,10 +464,23 @@ router.post('/api/gardenbux/posts/:id/delete', requireAuth, async (req, res) => 
         res.status(500).json({ error: 'Could not delete the post' });
     }
 });
+// 22.046: where comment pictures live, and the one picture a comment form may carry (express-fileupload puts it on req.files).
+const commentPictureDirectory = () => path.join(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), 'uploads', 'gardenbux-comments');
+function commentPicture(files) {
+    if (!files)
+        return null;
+    const names = Object.keys(files);
+    if (names.some(name => name !== 'picture'))
+        return 'many';
+    const picture = files.picture;
+    if (Array.isArray(picture))
+        return picture.length > 1 ? 'many' : (picture[0] || null);
+    return picture || null;
+}
 /** Comments under one post, oldest first (like the MemeBox), with the asker's own votes. */
 export async function listComments(viewerId, postId) {
     const rows = await db.selectFrom('GardenBuxComments as c').leftJoin('users as u', 'u.id', 'c.user_id')
-        .select(['c.id', 'c.post_id', 'c.user_id', 'u.username', 'c.body', 'c.upvotes', 'c.downvotes', 'c.created_at'])
+        .select(['c.id', 'c.post_id', 'c.user_id', 'u.username', 'c.body', 'c.picture_url', 'c.upvotes', 'c.downvotes', 'c.created_at'])
         .where('c.post_id', '=', postId).orderBy('c.id', 'asc').limit(500).execute();
     const ids = rows.map(r => Number(r.id));
     const mine = ids.length ? await db.selectFrom('GardenBuxCommentVotes').select(['comment_id', 'vote']).where('comment_id', 'in', ids).where('user_id', '=', viewerId).execute() : [];
@@ -475,6 +489,7 @@ export async function listComments(viewerId, postId) {
         const level = voteLevel(r.upvotes, r.downvotes);
         return {
             id: Number(r.id), post_id: Number(r.post_id), user_id: Number(r.user_id), username: r.username, body: r.body, created_at: r.created_at,
+            picture_url: r.picture_url || null, picture_display_url: r.picture_url ? (pictureAssetUrl(r.picture_url) || r.picture_url) : null, // 22.046 (WebP copy on screen, original on click)
             upvotes: Number(r.upvotes), downvotes: Number(r.downvotes), myVote: myVote.get(Number(r.id)) || 0,
             hidden: level !== 'ok', mine: Number(r.user_id) === viewerId, canDelete: Number(r.user_id) === viewerId || viewerId === GARDENBUX_ADMIN_ID,
         };
@@ -510,11 +525,24 @@ router.post('/api/gardenbux/posts/:id/comments', requireAuth, async (req, res) =
         if (raw.trim().length > MAX_GARDENBUX_COMMENT)
             return res.status(400).json({ error: 'A comment can be up to 500 characters.' });
         const body = cleanText(raw, MAX_GARDENBUX_COMMENT);
-        if (!body)
-            return res.status(400).json({ error: 'Write something first.' });
+        // 22.046 (Salem): a comment may carry ONE picture (sent as a form with the field "picture"): JPG, PNG, WebP, or a phone's HEIC/HEIF.
+        const pictureFile = commentPicture(req.files);
+        if (pictureFile === 'many')
+            return res.status(400).json({ error: 'One picture per comment.' });
+        if (!body && !pictureFile)
+            return res.status(400).json({ error: 'Write something or add a picture first.' });
         if (!commentsPerHour(`gardenbux-comment:${userId}`))
             return res.status(429).json({ error: 'Too many comments in an hour. Please try again later.' });
-        await db.insertInto('GardenBuxComments').values({ post_id: postId, user_id: userId, body, upvotes: 0, downvotes: 0, created_at: now() }).execute();
+        let pictureUrl = null;
+        if (pictureFile) {
+            // Checked, turned into a JPG when it is HEIC, drawn again by sharp (camera data and GPS position dropped), stored under a name we make.
+            const stored = await storeUploadedPicture(pictureFile, commentPictureDirectory(), randomUUID(), { extensions: PHONE_PICTURE_EXTENSIONS, kindsText: 'JPG, PNG, WebP or HEIC (iPhone/Android)' });
+            if ('error' in stored)
+                return res.status(400).json({ error: stored.error });
+            pictureUrl = `/api/uploads/gardenbux-comments/${stored.fileName}`;
+            queuePictureAsset(`gardenbux-comments/${stored.fileName}`);
+        }
+        await db.insertInto('GardenBuxComments').values({ post_id: postId, user_id: userId, body, picture_url: pictureUrl, upvotes: 0, downvotes: 0, created_at: now() }).execute();
         noteGardenBux('comment');
         res.status(201).json({ comments: await listComments(userId, postId) });
     }

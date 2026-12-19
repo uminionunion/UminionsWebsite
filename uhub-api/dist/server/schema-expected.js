@@ -843,6 +843,7 @@ export const EXPECTED_SCHEMA = {
             "created_at",
             "downvotes",
             "id",
+            "picture_url",
             "post_id",
             "upvotes",
             "user_id"

@@ -1059,7 +1059,7 @@ export interface GardenBuxPosts {
   edited_at: string | null; // 22.044: set the first time the owner edits the description or the order (shows "Edited")
 }
 // ---- 22.044: comments on TheGardenBux posts + the append-only Million-Pixel paint log (scripts/init-sweep-batches.cjs) ----
-export interface GardenBuxComments { id: Generated<number>; post_id: number; user_id: number; body: string; upvotes: Generated<number>; downvotes: Generated<number>; created_at: Generated<string>; }
+export interface GardenBuxComments { id: Generated<number>; post_id: number; user_id: number; body: string; upvotes: Generated<number>; downvotes: Generated<number>; created_at: Generated<string>; picture_url: string | null; /* 22.046 */ }
 export interface GardenBuxCommentVotes { id: Generated<number>; comment_id: number; post_id: number; user_id: number; vote: number; created_at: Generated<string>; }
 export interface MillionPixelPaintLog {
   id: Generated<number>; user_id: number; username: string | null; pixel_x: number; pixel_y: number; layer: number; color: string;
