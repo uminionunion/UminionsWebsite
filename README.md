@@ -4065,7 +4065,7 @@ folder) with that exact name:
    `UMINION_ANDROID_KEY_PASSWORD`.
 4. GitHub → Actions → "Build Android app" → Run workflow. Download the `uminion-android` artifact: the `.aab` goes to Play Console
    (internal testing first), the debug `.apk` can be installed on a phone to try.
-5. iPhone: open `apps/uminion-app/ios/App/App.xcworkspace` in Xcode on a Mac (or a cloud Mac service such as Codemagic or a rented
+5. iPhone: open ~~`apps/uminion-app/ios/App/App.xcworkspace`~~ `apps/uminion-app/ios/App/App.xcodeproj` (22.047: the project uses Swift packages, so there is no `.xcworkspace`; see section 24) in Xcode on a Mac (or a cloud Mac service such as Codemagic or a rented
    Mac), set the team, then Product → Archive → upload to App Store Connect → TestFlight first.
 6. Fill in the store forms with 21.021 (privacy page, delete-account page, data safety, reviewer account, age rating).
 
@@ -5408,6 +5408,131 @@ Salem, 2026-12-19.
 - **Undo:** `git revert` the commit, rebuild both, and `npm ci` in `uhub-api` (takes heic-convert out again). The new column is harmless if left.
   Smaller: put the struck-out block back in `MainUhubFeatureV001ForProductDetailModal.tsx` for the old row.
 
+### 22.047 SellerAccount + Withdraw, close-up description, Million-Pixel Option 2, Log Out, apps guide (v3.6.14 okayOkayOkayOneeeeMoreeee)
+
+Salem, 2026-12-19, in order: "if i send a seller their $100, that their SellerAccount info would show it got $100 approved to cash out. (And
+however much, before shipped, would be: "Bought&NotYetShipped" …) Once their money is in their SellerAccount? They should be able to click
+withdraw …"; "withdraw requests should not come to me first. I already approved the money going to the sellerAccount when i approve pictures.
+Thats the check."; "$100.00 is the smallest widthdrawl / Limit of 1 a week …"; "Remove venmo and cashapp then. … I dont like venmo and
+cashapp."; then A–G: description beside the close-up's picture, Million-Pixel Option 1 / Option 2, Log Out goes to Broadcasts, the apps guide,
+"no send by hand. Just area that says stripe connect and await for it", crypto commented out but ready, "have it come out of the sellers
+withdrawl. Never have the union pay anything without my permission."
+
+- **SellerAccount** (top of Home → My Store → Sales Section, `features/store/SellerAccountPanel.tsx`, `GET /api/store/seller-account`):
+  Bought&NotYetShipped · Shipped, waiting for approval · **Approved to cash out** · On its way · Paid out. **Bought&NotYetShipped and Shipped,
+  waiting for approval now come from the ledger** (Salem E): each sale counts only as far as `WalletLedger` `union_held` rows for that sale
+  (`escrow_id`) really hold the buyer's payment, as the seller's 97% of it; `held_in_union_wallet_cents` is the buyers' whole payments for both.
+  "Approved to cash out" = the seller's `seller` ledger account (the lower of the sales and the ledger) minus withdrawals on their way.
+- **Withdraw** (`server/store/withdrawals.ts`, `POST /api/store/seller-account/withdraw`): $100.00 or more (`MIN_WITHDRAW_CENTS`), once a week per
+  seller (`WITHDRAWALS_PER_WEEK`; cancelled / returned ones don't count), to a **bank account or debit card through Stripe Connect**. Held at once,
+  one press = one withdrawal (`request_key`), logged first, oldest released sale paid first (`SellerEscrow.paid_out_cents`,
+  `SellerWithdrawalAllocations`), ledger `seller` → `paid_to_seller`, `moneyCheck()` still true. **It is OFF until Stripe Connect is set up**
+  (Salem E): `WITHDRAW_READY.stripeConnect = false` refuses every withdrawal with "Withdrawals open once The unionHouse finishes connecting
+  Stripe…", and the seller's screen shows a "Withdraw with Stripe Connect" box with the Withdraw button disabled (code comment: "make withdrawl
+  button undisabled when this part is ready"). Nothing is sent by hand: the "Mark sent" / "Return to seller" buttons and their routes are switched
+  off (Stripe's webhook will call `completeWithdrawal` / `returnWithdrawal`). Stripe's fees come out of the seller's amount (`fee_cents`, Salem G).
+  Venmo, Cash App and the PayPal Payouts code from the first draft are gone.
+- **Crypto (Tether)** is **ready but commented out and off** (Salem F): `server/store/crypto-options.ts` (Tether on Tron / Ethereum, address
+  format + checksum checks, its own Keccak-256) stays and is tested; every line that would use it is commented out and marked `CRYPTO` in
+  `withdrawals.ts`, `SellerAccountPanel.tsx`, `site-settings.ts`, `lib/site-settings.ts` and `SiteSettingsPanel.tsx`. README 23.4 says how it
+  would work and what to put back. adminHelp page `withdraw-crypto-switch` explains it.
+- **A. Product close-up:** the description sits BESIDE the picture, in the empty space on its right, right under the "-<seller>" line
+  (`data-product-detail-description-side`, up to 16 lines before Read more); on a phone it goes under the buy row.
+- **B. Million-Pixel#23:** "Buy PixelTickets (pay right here):" → "Option 1: Get PixelTickets to paint the MillionPixelBoard:" (tiles unchanged),
+  then a new category **Option 2** with Salem's words and the real bright green bee button: it presses button 14 through the hub's
+  `activateCustomButton()` (new `features/custom-buttons/press-button-event.ts`, only button 1:14 allowed), so it opens TheGardenBux exactly like
+  the grid; logged out → "Please log in to share in TheGardenBux and earn free PixelTickets." The paragraph after the bee starts on its own line.
+  Option 2 shows for visitors too (Option 1 only shows to members, as before).
+- **C. Log Out** now does what the Broadcast button does (UnionNews#14, front section) as a visitor; Settings and Friends are never drawn while
+  logged out. The account isn't touched: a member signed up for UmiMatch stays signed up and sees their matches after logging back in.
+- **D.** New README section 24: the Android and iPhone apps, step by step.
+- **Schema** (`init-sweep-batches.cjs`): `SellerEscrow.paid_out_cents`; `SellerWithdrawals` (method `bank` / `card` / `crypto`, `crypto_asset`,
+  `crypto_network`, `crypto_address`, `fee_cents`; states `queued` / `sending` / `sent` / `returned` / `cancelled`); `SellerWithdrawalAllocations`.
+- **Tests:** `tests/seller-withdraw-22047.test.mjs` (real server: numbers from the ledger, an unsettled sale not counted, Withdraw refused until
+  Stripe, Venmo / Cash App / PayPal / crypto refused, no hand-send routes; a separate process switches Stripe Connect on and checks $100, once a
+  week, held, one press = one, cancel / return free the week, two racing withdrawals, oldest sale first, ledger moved, `moneyCheck()` true,
+  logged first; crypto address checks; screen and Option 2 / Log Out / close-up source checks). Updated: `admin-help-22034`, `checkout-panel-22043`,
+  `teeny-tiny-22046` (the description moved beside the picture).
+- **Round 4: unionDollars, and the seller pays every cost** (Salem, 2026-12-19: "Lets have the money then appear as a useable inventory item known
+  as: "unionDollars"…"; "Its sellers responsibility to cover." "The 3% to union goes last." "If theyre in the negative they gotta pay it off with
+  roundedDown pixelTickets' worth amount… Its not automatic and log every unionDollar…"; "Make sure the stripe is connected has a comment to
+  connect to unionDollars"). Full guide: 23.5 (money path) and 23.6 (unionDollars).
+  - **Split** (`server/store/seller-split.ts`, used by `orders.ts` `saleSplitOf`): sales tax and the line's share of Stripe's card fee come off
+    first, seller gets 97% of what is left (rounded down), the Union's 3% is what remains. Stripe's real fee comes from WooCommerce
+    (`inc/uminion-store-bridge.php` now sends `stripe_fee` = order meta `_stripe_fee`; not a protected file); unknown → 2.9% + 30¢ estimate,
+    replaced by the real fee while the sale is held (`refreshHeldSplits`). New ledger accounts `sales_tax`, `card_fee`, `seller_debt`.
+  - **unionDollars** = the seller's `seller` ledger account (`server/store/union-dollars.ts`): shown as "$X unionDollars" in Home → My Inventory,
+    the SellerAccount box "Approved: unionDollars" and `GET /api/uniondollars`. Paper copy `UnionDollarLog` (append-only by triggers, written in
+    the same transaction as every `seller` ledger row via `logUnionDollars` / `ledgerRow` in `wallet.ts`; `moneyCheck()` checks it matches).
+  - **Spend on PixelTickets**: Million-Pixel Option 1 ~~"Pay with: Card / unionDollars"~~ (22.049: asked on the click) → `POST /api/uniondollars/pixeltickets`.
+  - **Owing**: a denied / refunded sale's card fee is the seller's (`seller_debt`); while owing, new items, restores, cart adds of their items and
+    Withdraw are refused. Pay off by hand: `POST /api/store/seller-account/pay-debt` with unionDollars (rounded down to whole dollars) or
+    PixelTickets ($2 packs, through the quick-buy checkout; `SellerDebtPayoffs`). ~~Rounded down, the rounded-off cents written off; the tickets
+    are the payment~~ (22.048: rounded UP with a roundingUpPenaltyFee; the tickets go into the inventory too).
+  - **Withdraw** pays out from unionDollars only; "CONNECT TO unionDollars" comments in `withdrawals.ts` and `SellerAccountPanel.tsx`; 23.6 has
+    the step-by-step joining guide. Buying members' items with unionDollars is not built (Salem 22.049: PixelTickets only for now; 23.6 "Connecting unionDollars to anything else later").
+  - User id 1 can read anyone's log: `GET /api/store/admin/uniondollars/<userId>`. Privacy page: new section "Selling, unionDollars and fees".
+  - **Schema:** `StoreOrders.card_fee_cents`; `SellerEscrow.tax_cents`, `card_fee_cents`, `card_fee_source`; tables `UnionDollarLog` (+ triggers
+    `UnionDollarLog_no_update` / `_no_delete`, opening rows for any existing balance) and `SellerDebtPayoffs`.
+  - **Tests:** new `tests/union-dollars-22047.test.mjs` (the scenarios in Salem's read-back: $100 sale, small sale with the fee estimate, sale
+    with tax, denied sale → owing → paused → payoff with rounding, PixelTickets with unionDollars, log matches the ledger, log rows can't be edited).
+  - **Undo round 4:** in `orders.ts` put back the struck-out `SELLER_SHARE` split line (97% of gross); remove the `ledgerRow` / `logUnionDollars`
+    calls and the `sales_tax` / `card_fee` / `seller_debt` targets in `wallet.ts`; remove the four unionDollars routes in `store/routes.ts`, the
+    `debtOf` checks in `products.ts` and `withdrawals.ts`, and the unionDollars toggle in `MillionPixelView.tsx`. The new columns and tables are
+    harmless if left (the log's triggers only stop edits).
+- **Not checked in a real browser** (none here).
+- **Undo:** remove the `<SellerAccountPanel />` line in `SalesSection.tsx` and the withdrawals routes in `store/routes.ts`; put back the
+  struck-out per-sale payout buttons. A, B, C: put back the struck-out lines in the close-up, `MillionPixelView.tsx` and the hub (the Log Out
+  effect and the two `if (!user)` lines). The new column and tables are harmless if left.
+
+### 22.048 Copies of every store umiMail, clearer money words, debts round up, payoff tickets into the inventory (v3.6.14 okayOkayOkayOneeeeMoreeee)
+
+Salem, 2026-12-19, after the $100 walk-through: "Sounds good" to fixing the screen and umiMail words; "Lets make sure the database that tracks
+these logs also tracks any umiMails we sent to these individuals more specifically like their receipts from purchases made. So that way we can
+double check if we sent them the right tax percentage or wrong numbers or so; just by checking in the database what their emailed receipt
+contents said."; then "debts should be rounded up with a roondingUpPenaltyFee being the reason for rounding up when going to debt. The rounding
+up being to reach wholeNumber." and payoff PixelTickets into the seller's inventory: "of course."
+
+- **Copies of store umiMails** (`server/store/store-mail.ts`, table `StoreMailRecords`): every store file now imports `sendSystemNotice` from
+  `store-mail.ts`, which sends the umiMail exactly as before and keeps one row per person: `kind` (receipt, sale, paid, shipped, approved,
+  denied, refund, refund-part, payment-failed, pixeltickets, ship-reminder, ship-late, debt-payoff, withdrawal, withdrawal-sent, …), the subject
+  and text as the umiMail holds them, `wc_order_id` / `escrow_id` / `withdrawal_id` / `payoff_id`, and `amounts_json` (the numbers it was
+  built from; a receipt keeps total, items, shipping, tax, "tax_percent_of_items_and_shipping" and every line with its own tax). Append-only
+  (triggers), kept 27 years. Read it in uhub-sqlite-web, or `GET /api/store/admin/mail-records?user=&order=&sale=` (user id 1 only).
+- **Words:** Admin Hub → Store → Seller payouts shows "Sale = tax + card fee + seller (97%, unionDollars) + UnionWallet (3%)"; the Release box
+  lists tax and card fee; a released sale reads "Released: in the seller's unionDollars"; the "Paid", "Shipped", "Approved", "Not approved" and
+  "Refund" umiMails show the tax, card fee, 97% and 3% and say unionDollars; a refund or denial tells the seller the card fee they owe.
+  adminHelp `store-payouts` updated (no more "send the money yourself").
+- **Debts round UP** (`roundUpDollars`, `ticketsFor`, `PENALTY_NAME = 'roundingUpPenaltyFee'` in `union-dollars.ts`): unionDollars payoff =
+  next whole dollar; PixelTickets payoff = whole $2 packs. The extra goes to `union` with the reason roundingUpPenaltyFee
+  (`SellerDebtPayoffs.rounding_penalty_cents`). The Union no longer writes anything off.
+- **Payoff PixelTickets go into the seller's inventory** (`orders.ts` no longer skips crediting them).
+- An order that comes through with no total still pays the card fee (`saleSplitOf` treats the line as the order).
+- Privacy page and the Terms text to paste (23.6) updated. README 23.5 / 23.6 updated.
+- **Tests:** `union-dollars-22047` (round up: $2.33 → $3.00 with 67¢ fee, $2.14 → 2 packs with $1.86 fee, tickets in the inventory, receipt and
+  payoff copies kept word for word, copies can't be edited or deleted, no store file skips `store-mail.ts`), `v306-store-flow` (split with
+  tax + estimated fee; sale / shipped / approved / receipt copies match what was sent; only user id 1 reads them).
+- **Not checked in a real browser** (none here).
+- **Undo:** put back the struck-out `import { sendSystemNotice } from '../umimail.js'` lines in `store/orders.ts`, `routes.ts`,
+  `union-dollars.ts`, `withdrawals.ts` (the table can stay); put back the struck-out `roundDownDollars` / write-off lines and the `continue`
+  in `orders.ts`'s PixelTickets payoff branch; put back the struck-out words.
+
+### 22.049 unionDollars for PixelTickets only, asked on the click (v3.6.15 ONEMOREEEE)
+
+Salem, 2026-12-19: "Users can only use unionDollars for pixelTickets for now. When they click em; they get asked if they wanna use unionDollars
+(if they have enough in their inventory to even be asked. If they dont have enough for that pixelTicket; it defaults to checkout of sidebar)";
+"We'll build pay with uniondollars for anything else another time. Just make sure readme explains how to create such connections"; mixing with
+a card and Union Store items: "nope. Not yet."; the payment method and its functions.php line: "add it as a comment inside the readme".
+
+- **Million-Pixel#23 → Option 1** (`MillionPixelView.tsx`): the "Pay with: Card / unionDollars" switch is gone. Clicking a pack whose price the
+  member's unionDollars cover asks "Use $X of your unionDollars for …? OK = pay with unionDollars, Cancel = pay by card instead". Not enough
+  unionDollars (or logged out) → no question, straight to the side-panel checkout, as before. A line above the packs says how many
+  unionDollars they have. The server is unchanged: PixelTickets are still the only thing unionDollars can buy.
+- **README 23.6** "Connecting unionDollars to anything else later": the rules, the WooCommerce payment method step by step, the one
+  `functions.php` line as a comment (not added to `functions.php`; it's protected), refunds, mixing with a card, tests.
+- **Tests:** `union-dollars-22047` checks the click question, the fallback to the side panel and that no switch is left.
+- **Undo:** put back the struck-out switch and `payWith` lines in `MillionPixelView.tsx`.
+
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
 Written for whoever works on the store next, person or AI agent. Salem asked for "very highly detailed explanations … so future coders and ai
@@ -5561,7 +5686,8 @@ it (`checkCanRelease`, `checkCanRefund`, `checkCanPayout`); a failed check moves
 2. **The uHub reads the paid order** (23.2 steps 3–6). The line is a member's product (`store_type = 'user'`, linked by the WooCommerce meta
    `_uhub_product_id` / `_uhub_seller_user_id` or by SKU), so its kind is `seller`.
 3. **The money is held** (`deliverPaidOrder()`, `onceAction('escrow:<order>:<line>')`): one `SellerEscrow` row with `gross_cents` = the line +
-   its tax + its share of shipping, `seller_cents` = 97% of that (rounded down), `union_cents` = the rest (3%), state `awaiting_shipment`. The
+   its tax + its share of shipping, ~~`seller_cents` = 97% of that (rounded down), `union_cents` = the rest (3%)~~ (22.047 round 4: tax and Stripe's card fee come off
+   first, then `seller_cents` = 97% of what is left, `union_cents` = the 3% that remains; 23.5 step 2), state `awaiting_shipment`. The
    ledger puts the gross in `union_held`.
 4. **Everyone is told**: the seller gets a priority umiMail ("You made a sale: ship it by <date>"): their 97%, that The unionHouse holds the
    money, and the steps. The buyer gets a receipt saying the money is held until the seller shows it was shipped. User id 1 gets a umiMail
@@ -5584,25 +5710,350 @@ it (`checkCanRelease`, `checkCanRefund`, `checkCanPayout`); a failed check moves
      sends it back to the card). Done → state `denied`, the ledger moves the gross to `refunded_to_buyer`, seller and buyer get umiMails. If the
      refund fails, the sale stays denied with the error and user id 1 can press "Refund again" or refund it by hand in WooCommerce → Orders.
      The server never retries a refund by itself.
-8. **The seller is paid** (today, by hand): user id 1 sends the seller's 97% OUTSIDE the site (a bank transfer, a Stripe transfer, …), then
-   records it in Seller payouts with its reference (`…/payout` with `outcome: 'sent'` and `reference`). The guard checks the money is owed and
+8. **The seller cashes out themselves** (22.047, below in 23.4): the released 97% is in their SellerAccount (~~"Approved to cash out"~~
+   22.047 round 4: "Approved: unionDollars", 23.6); they press
+   Withdraw, pick an amount ($100.00 or more, once a week) and their bank account or debit card, and Stripe Connect sends it (no approval step,
+   nothing sent by hand; Stripe's fee comes out of their amount). Until Stripe Connect is set up the Withdraw button is disabled (23.4). ~~Today user id 1 sends it by hand and records it per sale~~ (22.047: the old per-sale way, described in the rest of this step,
+   is switched off in the Admin Hub and refused by the server while a withdrawal is on its way). The old way: user id 1 sends the seller's 97%
+   OUTSIDE the site (a bank transfer, a Stripe transfer, …), then records it in Seller payouts with its reference (`…/payout` with `outcome: 'sent'` and `reference`). The guard checks the money is owed and
    held; the payout is logged first (`payout:<sale>:<n>`, never recorded twice); state → `payout_sent`; the ledger moves it from `seller` to
    `paid_to_seller`; the seller gets a umiMail "Payment sent: $X" with the reference. If a transfer failed, user id 1 records `outcome:
    'failed'` (state `payout_failed`, the seller is told), and records a new payout when it is sent again. A payout is never retried by the
    server.
-9. **What the seller sees**: Home → My Store → Sales Section shows each sale's state and their own totals (`sellerSummary()`: waiting,
-   released to them, paid out).
+9. **What the seller sees**: Home → My Store → Sales Section shows the SellerAccount (Bought&NotYetShipped, Shipped waiting for approval,
+   Approved to cash out, On its way, Paid out; `sellerAccount()` in `withdrawals.ts`) and each sale's state.
 10. **Traffic → Store sales** and Admin Hub → Store show the totals, every action (`StoreActionLog`) and the money check, for user id 1.
 
-**NOT BUILT YET** (Salem described the seller moving released money to their own wallet or bank):
-
-- The seller pressing "Withdraw" to move their released money to their own bank or wallet themselves. Today user id 1 sends it by hand and
-  records it (step 8).
-- Saving a seller's bank or payout details on the site (on purpose nothing like that is stored now; details are agreed by umiMail).
-- Automatic payouts through Stripe (for example Stripe Connect accounts for sellers, paid when user id 1 presses Release).
-  If one of these is built: the money must still leave only from the `seller` account, through `checkCanPayout`, logged first, never retried
-  by itself, and the ledger must still add up for every sale (`moneyCheck()`).
+~~**NOT BUILT YET**: the seller pressing "Withdraw" …; saving bank or payout details; automatic payouts through Stripe~~ (22.047: Withdraw is built
+with no approval step and waits for Stripe Connect (23.4); bank and card numbers are still never stored, on purpose).
+Every way out must keep the same rules: money leaves only from the seller's own `seller` account, through a check that it is really there,
+logged first, never sent twice or retried by itself, and the ledger adds up for every sale (`moneyCheck()`). See 23.4.
 
 **Rules that keep it safe** (also in CLAUDE.md "Rules that bite"): never trust a nudge, webhook or browser about money (always re-read the order
 from WordPress); never move money without the guard; log first, then act; one key per action so nothing happens twice; never retry a payment,
 refund or payout by itself; never store the buyer's address; every cent in `WalletLedger`.
+
+### 23.4 Every way a seller can withdraw: what is built, how it was set up, and how to set up the rest
+
+The seller presses Withdraw in Home → My Store → SellerAccount (22.047). The money is already theirs (user id 1 approved the shipping photos), so
+nothing needs anyone's approval. **A withdrawal is paid from the seller's unionDollars** (23.6; joining steps in 23.6 "Joining unionDollars to
+Withdraw"). Salem's rules: **$100.00 is the smallest withdrawal, once a week per seller, no Venmo, no Cash App, nothing sent
+by hand, and fees come out of the seller's withdrawal (the Union never pays anything without Salem's permission).**
+
+| Way | State today | What is kept on the site |
+| --- | --- | --- |
+| Bank account (Stripe Connect) | Built, **waiting for Stripe Connect**: the Withdraw button is disabled until it is set up | nothing (Stripe keeps it) |
+| Debit card (Stripe Connect) | Built, **waiting for Stripe Connect**: same | nothing (Stripe keeps it) |
+| Tether (USDT) on Tron or Ethereum | **Ready, commented out, off** ("Crypto: ready, not switched on" below) | would keep the public wallet address |
+| Venmo, Cash App | Taken out (Salem, 2026-12-19: "I dont like venmo and cashapp") | — |
+
+#### Changing the limits ($100.00 smallest, once a week)
+
+Both are two lines at the top of `uhub-api/server/store/withdrawals.ts`:
+```
+export const MIN_WITHDRAW_CENTS = 10_000;   // $100.00, the smallest withdrawal
+export const WITHDRAWALS_PER_WEEK = 1;      // per seller, in any 7 days (cancelled / returned ones don't count)
+```
+1. Change the number (cents: $50.00 = `5_000`, $250.00 = `25_000`; per week: `2` = twice in any 7 days). Ask Claude to do it if you like.
+2. Change the matching numbers in `uhub-api/tests/seller-withdraw-22047.test.mjs` (`10000`, `WITHDRAWALS_PER_WEEK = 1`), run the tests.
+3. Rebuild the API (`npm run build` in `uhub-api`), commit, push, deploy. The Withdraw screen reads both numbers from the server, so it changes by
+   itself; nothing in the front end needs rebuilding.
+"A week" is any 7 days after the seller's last withdrawal that was waiting or sent (not a calendar week). The screen tells them the exact day and
+time their next one can start. A cancelled or returned withdrawal never uses up their week.
+
+#### Bank account and debit card through Stripe Connect (waiting; then the Withdraw button turns on)
+
+What is built (22.047): the SellerAccount, the Withdraw form, every money rule (held at once, $100, once a week, oldest sale first, ledger,
+`moneyCheck()`, logged first, one press = one withdrawal) and a `fee_cents` column for Stripe's fee. What is NOT built yet: the Stripe sending
+itself. Until it is, `WITHDRAW_READY.stripeConnect = false` in `withdrawals.ts` refuses every withdrawal, and the seller sees "Withdraw with
+Stripe Connect … open once The unionHouse finishes connecting Stripe" with the Withdraw button disabled (the code comment there says "make
+withdrawl button undisabled when this part is ready").
+
+**Step by step to turn it on:**
+1. In the Union's Stripe dashboard (the one WooCommerce already uses): **Connect** → Get started → choose **Express** accounts (Stripe hosts each
+   seller's sign-up and keeps their bank and card details, so the site never sees them) and the **platform** profile: the Union pays sellers;
+   sellers don't take payments themselves.
+2. Fill in Stripe's platform questions (what the site does, where sellers are: US) and wait for Stripe to allow transfers to connected accounts.
+3. Connect → Settings → your name and logo (sellers see them on Stripe's sign-up page).
+4. Developers → API keys: copy the **secret key** (test mode first: `sk_test_…`). Developers → Webhooks → add
+   `https://www.uminion.com/api/store/stripe-connect-webhook` with the events `account.updated`, `transfer.created`, `transfer.reversed` and
+   `payout.failed`; copy its signing secret (`whsec_…`).
+5. On the VPS, add two lines to `docker-compose.yml` under `uhub-api:` → `environment:`, right below the line `PORT: 4001` (never next to the
+   `JWT_SECRET` line, and never in the repo, which is public): `STRIPE_CONNECT_SECRET_KEY: <sk_…>` and `STRIPE_CONNECT_WEBHOOK_SECRET: <whsec_…>`.
+   Then `docker compose up -d uhub-api` (restarts the API only). These are local edits like the JWT_SECRET one; `git stash` / `stash pop` keeps them.
+6. Tell Claude it is set up. The code then gets:
+   - a "Connect your bank or card" button in the SellerAccount that opens Stripe's own page (the uHub stores only the seller's Stripe account id
+     `acct_…`);
+   - the webhook route (signature checked) that marks a seller ready when Stripe says payouts are allowed;
+   - in `requestWithdrawal()`, one Stripe Transfer per withdrawal from the Union's Stripe balance to the seller's account (idempotency key
+     `uminion-withdrawal-<id>`, never retried by itself), **with Stripe's fees taken out of the seller's amount** and saved in `fee_cents`;
+     `completeWithdrawal()` when Stripe confirms, `returnWithdrawal()` when it fails (money back in the SellerAccount);
+   - **then `WITHDRAW_READY.stripeConnect` becomes `true`**: that one line turns the server on, and the browser's Withdraw button lights up by
+     itself because it reads `withdraw_ready` from the server. The test `seller-withdraw-22047` gets its "refused until Stripe" lines updated.
+7. Test in Stripe's test mode: a test seller connects through Stripe's page, withdraws $100, the transfer shows in Stripe, the SellerAccount
+   shows it under Paid out with Stripe's fee, and Traffic → Store sales still shows the money check as OK. Then switch to the live keys.
+
+Stripe's fees on payouts (Express accounts, check Stripe's current price page): a fee per payout (a percentage plus a few cents), a small monthly
+fee per seller who was paid that month, and an extra percentage for an instant payout to a debit card. Following Salem's rule, all of them come
+out of that seller's withdrawal, and the seller sees the fee before and after.
+
+#### Crypto: ready, not switched on — heres how its ready for implemention if we want to implement it like so
+
+(Salem F: "Comment out all the crypto part … explain how it works in read me … So that way we can discover other options and atleast have this
+crypto path ready while keeping it off.") Nothing about crypto shows anywhere on the site today. This is how it would work:
+
+- **Coins and networks:** `uhub-api/server/store/crypto-options.ts` (live, tested, used by nothing yet): Tether (USDT) on Tron (TRC-20) and
+  Ethereum (ERC-20). A Tron address must start with T, be 34 characters and pass its base58 checksum; an Ethereum address must be `0x` + 40 hex
+  and, with mixed case, pass its EIP-55 checksum. Transaction ids: Tron 64 hex, Ethereum `0x` + 64 hex.
+- **The seller** would pick Crypto wallet → coin → network, paste their address twice (both must match and pass the check), and confirm "Send $X
+  as Tether on Tron to T…?". Only the public address is kept (it can receive, never spend). The site never holds a wallet, private key or seed phrase.
+- **Sending:** 1 USDT = $1.00. The Union sends from its own wallet (an exchange account with an address allow-list, or a hardware wallet). **The
+  network fee comes out of the seller's withdrawal** (Salem G): the seller receives the amount minus the fee, and both are shown. Today that send
+  would be by hand, which Salem doesn't want, so before switching crypto on, pick a provider that can send by itself (a custody/exchange API with
+  per-withdrawal limits), built the same way as Stripe: one key per withdrawal, never retried by itself, logged first.
+- **The lines to put back** (all marked `CRYPTO`): the import and `cryptoOpen()` in `withdrawals.ts`; `'crypto'` in `WITHDRAW_METHODS`; the
+  commented block in `requestWithdrawal()`; the `methods` / `crypto` lines in `sellerAccount()`; the transaction-id check in
+  `completeWithdrawal()`; `withdrawCryptoOpen: false` in `server/site-settings.ts` and `includes/uhub/src/lib/site-settings.ts`; the toggle in
+  `SiteSettingsPanel.tsx` (Admin Hub → Site + traffic → Site settings, page 3, user id 1 only); and the Tether boxes in `SellerAccountPanel.tsx`
+  (coin and network pickers, two address boxes with "The two addresses are not the same", the warning "A wrong address or network loses the money
+  for good", and a confirm before sending). The database columns (`crypto_asset`, `crypto_network`, `crypto_address`) already exist.
+- **Check before switching on** (Salem's calls): fees per network (Tron usually about a dollar or a few; Ethereum several dollars or more when
+  busy); coins sent to a wrong address or on the wrong network are usually lost for good (the checks catch typos and wrong formats, not a seller
+  pasting someone else's real address); records (each transaction id with its withdrawal number and the dollar value that day); legal and tax rules
+  (money-transmission and know-your-customer rules, seller tax forms, gains or losses if a coin's price moves); ask an accountant or lawyer first.
+  Tether is tied to the dollar but run by a private company, not a bank or the government.
+- **Adding another coin or network later:** add it to `CRYPTO_ASSETS` in `crypto-options.ts` (for example USDC on Ethereum and Polygon, both
+  `address: 'evm'`); a network with a different address style (Bitcoin, Solana …) needs its own format + checksum + transaction-id check written
+  there first, never without a real checksum; add one good and one mistyped address to the crypto test; a coin not worth $1.00 also needs a price
+  looked up at send time instead of "1 coin = $1.00".
+
+### 23.5 The whole money path in one list: from purchase to the seller's withdrawal
+
+(Rewritten in 22.047 round 4. Salem, 2026-12-19: "Its sellers responsibility to cover." "Seller covers all costs like so." "The 3% to union
+goes last." "Union doesnt pay. Its just a middle man.")
+
+1. **Buyer pays** in the side panel (23.1). Stripe takes its card fee and puts the rest in the Union's Stripe balance. WooCommerce records the
+   order and Stripe's real fee for it (order meta `_stripe_fee`, sent to the uHub as `stripe_fee` by `inc/uminion-store-bridge.php`).
+2. **The uHub reads the paid order from WordPress** (never trusting the nudge itself) and, for a member's item, writes one `SellerEscrow` row
+   with the split from `server/store/seller-split.ts` `splitSale()`:
+   - gross = item + its tax + its shipping share (what the buyer paid for that line)
+   - minus the line's **sales tax** (`tax_cents`, kept in the ledger account `sales_tax`, never the seller's or the Union's)
+   - minus the line's share of **Stripe's card fee** (`card_fee_cents`, rounded UP; ledger account `card_fee`). Stripe's real fee when
+     WooCommerce has it (`card_fee_source = 'stripe'`); otherwise an estimate of 2.9% + 30¢ per order (`'estimate'`), replaced by the real
+     fee while the sale is still held (`refreshHeldSplits()` in `orders.ts`)
+   - = base; **seller = 97% of base, rounded down** (`seller_cents`); **Union = what is left** (`union_cents`, the 3%, worked out last)
+   - if tax + fee were ever more than the sale, seller and Union get 0 and the difference is owed by the seller (`seller_debt`)
+3. **Bought&NotYetShipped**: the ledger writes the gross into `union_held` with that sale's `escrow_id` (and the buyer's id). The seller's
+   SellerAccount shows their share of what that row holds.
+4. **Seller ships** and adds 1–5 photos → "Shipped, waiting for approval" (still `union_held`).
+5. **User id 1 checks the photos** and releases the EXACT seller amount shown (or denies, step 8). Release moves the `union_held` rows:
+   tax → `sales_tax`, fee → `card_fee`, seller amount → `seller` (that seller), Union's 3% → `union`. **The seller amount is now unionDollars**
+   (23.6) and one `UnionDollarLog` row "approved" is written in the same step.
+6. **Approved: unionDollars** = the seller's `seller` ledger balance; "available" = that minus withdrawals on their way.
+7. **Use or withdraw**: spend unionDollars on PixelTickets now (23.6), or Withdraw once Stripe Connect is on (23.4): $100+, once a week,
+   Stripe's payout fee comes out of the seller's amount (`fee_cents`); ledger `seller` → `paid_to_seller`; log row "withdrawn".
+8. **Denied or refunded sale**: the buyer gets the whole gross back through Stripe (`refunded_to_buyer`). Stripe keeps its card fee on refunds,
+   so that fee is the **seller's** to pay: ledger `card_fee` + fee and `seller_debt` − fee. While they owe anything, the seller can't put items
+   up, restore items or have their items added to carts, and can't withdraw. They pay it off by hand (23.6). A partial refund works the split out
+   again on what is left (the whole card fee stays on the seller's side).
+
+Every step is logged first in `StoreActionLog`; every sale's ledger rows add up to its gross; the `UnionDollarLog` total for each seller must
+equal their `seller` ledger total (`moneyCheck()`, shown in Traffic → Store sales).
+
+~~**What the Union pays or absorbs in today's code**~~ (22.047 round 4: Stripe's card fee and sales tax now come out of the seller's side before
+the 3%, and a denied sale's card fee is the seller's debt. Salem: "Union doesnt pay.") **What the Union still absorbs:**
+- ~~**The cents left by rounding down a payoff.**~~ (22.048: payoffs round UP; the extra is the seller's roundingUpPenaltyFee, so the Union
+  absorbs nothing here.)
+- **Free PixelTickets** (no money): TheGardenBux's Black tickets and the 1,941 tickets given to user id 3.
+- Union stores 01–30 and PixelTickets are the Union's own sales, so their Stripe fee is the Union's normal cost of selling.
+
+### 23.6 unionDollars: what they are, the paper-copy log, using them, paying off what a seller owes, and joining them to Withdraw
+
+(Salem, 2026-12-19: "Lets have the money then appear as a useable inventory item known as: "unionDollars". So if it shows as $100, it still
+shows as $100; but as $100 unionDollars" … "when they click "withdraw" itd be "from whatever amount of unionDollars" they have; that would be
+equal to 1 us dollar for 1 unionDollar" … "if they wish to use any of their inventory unionDollars … on pixelTickets or other future items;
+theyll be able to.")
+
+**What they are.** 1 unionDollar = 1 US dollar. A seller's unionDollars ARE their `seller` account in `WalletLedger` (stored in cents). There
+is no second balance to keep in step: the inventory (Home → My Inventory, item `uniondollars`, computed in `server/inventory.ts`), the
+SellerAccount box "Approved: unionDollars" and `GET /api/uniondollars` all read the same ledger sum. Code: `server/store/union-dollars.ts`.
+
+**The paper-copy log** (Salem: "log every unionDollar from how it arrived from approval to used where so we paper copy logs"). Table
+`UnionDollarLog`: one row for every change, written in the same transaction as the ledger row (`logUnionDollars` / `ledgerRow` in `wallet.ts`),
+with `kind` (`opening`, `approved`, `spent`, `withdrawn`, `debt-payoff`), what it was for, the sale / order / withdrawal it belongs to, and the
+balance after. Triggers refuse every UPDATE and DELETE, so rows are never edited. `moneyCheck()` fails (`union_dollars_off`) if a seller's log
+total ever differs from their ledger total. The seller sees their last 30 rows in the SellerAccount; user id 1 can read anyone's with
+`GET /api/store/admin/uniondollars/<userId>`.
+
+**Using them on PixelTickets** (built). ~~Million-Pixel#23 → Option 1 → "Pay with: Card / unionDollars"~~ (22.049, Salem: no switch) Million-Pixel#23 → Option 1: clicking a
+pack asks "Use $X of your unionDollars for …?" only when the member's unionDollars cover that pack; OK pays with them, Cancel (or not
+enough unionDollars) opens the normal side-panel checkout. Paying with them goes through (`POST /api/uniondollars/pixeltickets`, `spendOnPixelTickets`). The pack's price comes from WooCommerce (published,
+purchasable). One transaction: ledger `seller` − price, `union` + price (the Union sold the tickets), log row "spent", tickets added with ref
+`uniondollars:<user>:<key>` and ledger source `uniondollars`. `inventory.ts` refuses that ref unless the same transaction already holds the
+matching log row, so tickets can't be added this way without the unionDollars really being taken. One `request_key` = one buy; logged first.
+
+**Owing and paying it off** (built; Salem: "They cant sell anymore till its paid off … Its not automatic"). Owing = minus the `seller_debt`
+ledger sum (`debtOf`). While owing, `products.ts` refuses new member items and restores, cart/add refuses the seller's items (409 "This
+seller's items are paused…"), and Withdraw refuses. The SellerAccount shows a "You owe" box with two buttons (`POST
+/api/store/seller-account/pay-debt`):
+~~Rounded DOWN, the leftover cents written off by the Union; PixelTickets bought for a payoff not added to inventory.~~ (22.048, Salem: "debts
+should be rounded up with a roondingUpPenaltyFee being the reason for rounding up when going to debt. The rounding up being to reach
+wholeNumber." and payoff tickets go into the inventory: "of course.")
+- **Pay with unionDollars**: takes the owed amount rounded UP to the next whole dollar ($2.14 → $3.00; $2.00 stays $2.00; 33¢ → $1.00). Ledger:
+  `seller` − $3.00 (log row "debt-payoff"), `seller_debt` + $2.14, `union` + 86¢ with the reason **roundingUpPenaltyFee**.
+- **Pay with PixelTickets**: opens the quick-buy checkout for whole 1-ticket packs ($2 each) covering the owed amount, rounded UP ($2.14 → 2
+  packs = $4.00; at most 99). When the paid order arrives the payoff is applied once (`applyDebtPayoffFromOrder`): `seller_debt` + $2.14, and
+  of the $4.00 ticket sale, $2.14 counts as the payoff and $1.86 is labelled roundingUpPenaltyFee. **The tickets also go into the seller's
+  inventory**, like any bought tickets. `SellerDebtPayoffs.rounding_penalty_cents` keeps the fee.
+Either way the debt ends at exactly 0, the Union absorbs nothing, and the SellerAccount shows the fee before they press.
+
+**Changing the rounding:** `roundUpDollars` and `ticketsFor` at the top of `union-dollars.ts` (name of the fee: `PENALTY_NAME`); update
+`union-dollars-22047.test.mjs`.
+
+#### Joining unionDollars to Withdraw with Stripe Connect, step by step (for future coders and AI agents)
+
+The pieces are already joined in the code; these steps keep them joined when Stripe Connect is switched on (23.4). Search for the comment
+**"CONNECT TO unionDollars"** in `withdrawals.ts` and `SellerAccountPanel.tsx`.
+
+1. **The amount comes from unionDollars only.** `requestWithdrawal()` checks `unionDollarsOf(userId).available` (inside its transaction) and
+   refuses more than that, refuses while `debtOf(userId) > 0`, and keeps $100 smallest / once a week. Never read a sale total from anywhere else.
+2. **Hold it at once.** The withdrawal row in state `queued` already lowers "available" (`onTheWay`), so the seller can't spend the same
+   unionDollars on PixelTickets while it is on its way.
+3. **Send it.** In `requestWithdrawal()` (or a worker right after it), make one Stripe Transfer from the Union's Stripe balance to the seller's
+   connected account: amount = the withdrawal amount minus Stripe's payout fee (the seller pays it, Salem's rule), idempotency key
+   `uminion-withdrawal-<id>`, logged first in `StoreActionLog`, never retried by itself. Save the fee in `fee_cents`.
+4. **When Stripe confirms** (webhook `/api/store/stripe-connect-webhook`, signature checked): call `completeWithdrawal(id)`. It moves the money
+   `seller` → `paid_to_seller` with `ledgerRow(... kind 'withdrawn')`, which writes the `UnionDollarLog` row in the same transaction, and fills
+   the oldest released sales first. **Never write to `WalletLedger` `seller` without going through `ledgerRow` / `moveTo`**, or the log and
+   `moneyCheck()` go out of step.
+5. **When Stripe fails or reverses it:** `returnWithdrawal(id)`; nothing left the `seller` account, so the unionDollars are usable again.
+6. **Turn it on:** `WITHDRAW_READY.stripeConnect = true` in `withdrawals.ts`; the seller's Withdraw button lights up by itself (it reads
+   `withdraw_ready`). Update the "refused until Stripe" lines in `seller-withdraw-22047.test.mjs`.
+7. **Check:** in test mode, withdraw $100 of unionDollars; the SellerAccount shows $100 less, the log shows "withdrawn −$100.00", Paid out shows
+   it with Stripe's fee, and Traffic → Store sales shows the money check OK.
+
+#### Connecting unionDollars to anything else later (members' items, Union Store, mixing with a card): NOT built, step by step
+
+~~#### Buying members' items with unionDollars (NEXT, not built)~~ (22.049, Salem, 2026-12-19: "Users can only use unionDollars for
+pixelTickets for now." … "We'll build pay with uniondollars for anything else another time. Just make sure readme explains how to create such
+connections when its time to connect unionDollars for other stuff." Mixing unionDollars and a card on one cart, and Union Store items 01–30:
+"nope. Not yet. Only pixelTickets can unionDollars be used on for now. Everything else is regular checkout." The payment method and its
+functions.php line: "add it as a comment inside the readme for when we integrate it for unionDollars".)
+
+**Today:** unionDollars pay for PixelTickets only (`POST /api/uniondollars/pixeltickets`, `spendOnPixelTickets` in `union-dollars.ts`).
+Everything else goes through the normal side-panel checkout with a card. Nothing below exists in the code yet.
+
+**The rules every new connection must keep** (the same as the PixelTickets one):
+- The amount leaves only the buyer's own `seller` ledger account (their unionDollars), checked inside ONE transaction against
+  `unionDollarsOf(userId, trx).available` (withdrawals on their way already count as used).
+- Every `seller` row goes through `ledgerRow(...)` / `moveTo(...)` in `wallet.ts`, so the `UnionDollarLog` row is written in the same
+  transaction (kind `spent`, with what it bought and the order id). Never insert into `WalletLedger` `seller` any other way.
+- Logged first in `StoreActionLog`; one `request_key` (or one WooCommerce order id) = one payment, never twice, never retried by itself.
+- `moneyCheck()` must stay true; the umiMail goes through `store/store-mail.ts` so its copy is kept.
+- A refund goes back as unionDollars (log row kind `refund`), never to a card.
+
+**Step by step: "Pay with unionDollars" at the WooCommerce checkout** (members' items first; Union Store items are the same steps with the
+whole line going to `union` instead of escrow):
+1. New file `wp-content/themes/astra-child/inc/uminion-uniondollars-gateway.php`: a WooCommerce payment method (a class extending
+   `WC_Payment_Gateway`, id `uminion_uniondollars`, title "Pay with unionDollars"). `is_available()` is true only when the shopper is logged
+   in to the uHub and uhub-api says their unionDollars cover the cart total (ask `GET /api/uniondollars` through the store bridge with the
+   member's uHub id; never trust a number from the browser).
+2. Register it in that same file:
+   ```php
+   add_filter('woocommerce_payment_gateways', function ($gateways) { $gateways[] = 'Uminion_UnionDollars_Gateway'; return $gateways; });
+   ```
+3. **Switch it on in `functions.php` (protected: only with Salem's OK).** This is the one line to add, next to the other `require_once` lines
+   of the child theme's `inc/` files (never near the enqueue code or the template header):
+   ```php
+   // 22.049 (for later, Salem's OK needed): unionDollars as a WooCommerce payment method. README 23.6 "Connecting unionDollars to anything else later".
+   // require_once get_stylesheet_directory() . '/inc/uminion-uniondollars-gateway.php';
+   ```
+   Until then the file can sit in the repo and nothing loads it.
+4. `process_payment($order_id)` in the gateway calls uhub-api inside Docker (the store bridge's one-time code, like the order nudge):
+   `POST /api/store/internal/uniondollars/pay-order` with only the order id. uhub-api re-reads the order from WordPress (never trusting the
+   call's body), then in one transaction: buyer's `seller` − total (log `spent`, order id), and for each member line `union_held` + its gross
+   (the normal escrow: ship, photos, release). For Union Store lines the money goes to `union`. Logged first, key `ud-order:<order id>`.
+   If there isn't enough, nothing moves and the gateway answers "not enough unionDollars" (the order stays unpaid).
+5. WordPress marks the order paid; the normal delivery (`deliverPaidOrder`) runs. There is no Stripe card fee on such an order, so
+   `card_fee` is 0 for its lines (set `card_fee_source = 'uniondollars'`).
+6. Refunds: `handleRefunds` sees `payment_method = uminion_uniondollars` and gives the refund back as unionDollars (kind `refund`), not to a card.
+7. **Mixing unionDollars and a card on one cart** (only if Salem says so later): WooCommerce pays an order with one method. Either split it into
+   two orders (the unionDollars part and the card part), or take unionDollars as a store credit (a negative fee line "unionDollars used: −$X")
+   held for 30 minutes and given back if the card payment fails. Both need their own tests; the store-credit way is simpler for buyers.
+8. **Tests** (copy `tests/union-dollars-22047.test.mjs`): a buyer with too little is refused and nothing moves; two "Place order" presses pay
+   once; the seller's escrow is made with `card_fee = 0`; a refund comes back as unionDollars; `moneyCheck()` true; the umiMail copy is kept.
+9. README: a new 22.0NN entry, and change "Today" above.
+
+#### Terms text to paste (the Terms page lives in the database; user id 1 edits it in the uHub)
+
+> **Selling, unionDollars and fees.** When you sell an item through the uminion stores, The unionHouse holds the buyer's payment until you show
+> it was shipped. Sales tax and the card processor's fee come out of the sale first; you receive 97% of what is left, and The unionHouse keeps
+> 3%. Your share arrives as unionDollars (1 unionDollar = 1 US dollar), which you can spend on the site or withdraw to your bank account or debit
+> card once withdrawals are open (smallest withdrawal $100, once a week; the payout fee comes out of your withdrawal). If a sale is denied or
+> refunded, the buyer gets everything back and you owe the card processor's fee that was kept; you can't sell or withdraw until you pay it off
+> in your SellerAccount. A payoff is rounded up to the whole dollar (or to whole PixelTicket packs); the extra is a roundingUpPenaltyFee, and
+> PixelTickets bought to pay it off go into your inventory. Every unionDollar you receive, spend or withdraw is recorded and kept, and so is a
+> copy of every store umiMail we send you (receipts, sale, shipping, approval, refund, payoff and withdrawal notices).
+
+## 24. The Android and iPhone apps, step by step (2026-12-19)
+
+(Salem D: "update in the readme step by step instructions on how to implement this as an app for android and apple … Id like to move towards it
+now as the main new focus.") The apps are already built as a thin shell (21.017): `apps/uminion-app/` (Capacitor 9, app id `com.uminion.app`,
+name "Uminion"). It opens https://www.uminion.com/?source=app inside the app and adds `UminionApp/1.0` to its browser name, so the site knows it is
+inside the app (`includes/uhub/src/lib/native-app.ts`). **Because the app shows the live website, every website update reaches the apps at once;
+a new app build is only needed when the shell itself changes** (icon, name, permissions, version number). Store rules that shape it are in 21.021.
+
+### 24.1 What you need first (one time)
+1. **Google Play Console** account (play.google.com/console, one-time fee) and **Apple Developer Program** (developer.apple.com/programs, yearly
+   fee), both in the Union's name. An organisation needs a D-U-N-S number (free from Dun & Bradstreet; Apple links to it). This takes days, so
+   start here.
+2. A **reviewer test account** on the site: a normal member account (not an admin) for Google's and Apple's reviewers.
+3. The store pages the forms ask for already exist: https://www.uminion.com/privacy-policy.html and https://www.uminion.com/delete-account.html.
+
+### 24.2 Android (no computer needed: GitHub builds it)
+1. **Make the upload key once.** On any computer with Java (or ask someone you trust to do it with you):
+   `keytool -genkeypair -v -keystore uminion-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias uminion`.
+   Keep the file and both passwords in your password manager; never put them in the repo (it is public).
+2. **Give GitHub the key.** github.com → the repository → Settings → Secrets and variables → Actions → New repository secret, four times:
+   `UMINION_ANDROID_KEYSTORE_BASE64` (the .jks file turned into text: `base64 -w0 uminion-upload.jks`), `UMINION_ANDROID_KEYSTORE_PASSWORD`,
+   `UMINION_ANDROID_KEY_ALIAS` (`uminion`), `UMINION_ANDROID_KEY_PASSWORD`.
+3. **Build it.** github.com → Actions → "Build the Android app (manual)" → Run workflow (pick the branch) → wait about 10 minutes → open the run →
+   Artifacts → download `uminion-android`. Inside: a `.aab` (for Google Play) and a debug `.apk` (to install on an Android phone and try).
+4. **Try it on a phone:** send the `.apk` to an Android phone, open it, allow "install unknown apps" for that once. Log in, play UnionRadio, open
+   the stores and Million-Pixel (Option 1's packs are hidden inside the app on purpose: digital goods must be bought on the website, 21.021).
+5. **Create the app in Play Console:** Create app → name "Uminion", app, free. Fill in: App access (the reviewer account), Ads (no), Content
+   rating questionnaire (answer honestly; the +18 areas mean Mature/18+), Target audience (13 and over, or 18+), Data safety (21.021 lists the
+   answers), Data deletion (the delete-account page; leftovers are erased 30 days later, purchase records kept for tax law).
+6. **Store listing:** short and full description, the icon (`apps/uminion-app/resources/icon.png`), at least two phone screenshots, and a
+   feature graphic (1024 × 500).
+7. **Upload:** Testing → Internal testing → Create release → upload the `.aab` → add your own Google account as a tester → install it from the
+   Play Store link. Google signs the final app for you (Play App Signing) the first time.
+8. **Go public:** once internal testing looks right, Production → Create release (the same `.aab` or a new one) → Send for review. New personal
+   developer accounts must first run a closed test with a number of testers for some days; Play Console says exactly what it wants.
+9. **Every later app build:** raise `versionCode` by 1 (and `versionName` if you like) in `apps/uminion-app/android/app/build.gradle`, then repeat
+   steps 3 and 7. Website changes need no new build.
+
+### 24.3 iPhone (needs a Mac, or a cloud Mac service)
+Apple only builds iPhone apps on a Mac with Xcode. Without a Mac, use a **cloud Mac build service** such as Codemagic (works from a web page, connects to
+GitHub and to App Store Connect); a rented Mac or a friend's Mac also works.
+1. **App Store Connect** (appstoreconnect.apple.com) → Apps → + → New App: platform iOS, name "Uminion", bundle id `com.uminion.app` (register it
+   first in developer.apple.com → Certificates, Identifiers & Profiles → Identifiers), SKU `uminion-app`.
+2. **With Codemagic:** sign in with GitHub → add the repository → choose "Capacitor/iOS" (or a custom workflow) with the project folder
+   `apps/uminion-app` → in Codemagic's settings connect App Store Connect with an **App Store Connect API key** (App Store Connect → Users and
+   Access → Integrations → App Store Connect API → + → role App Manager; download the key once and give it to Codemagic, never the repo) → let it
+   handle signing automatically → the build steps are `npm ci`, `npx cap sync ios`, then build and sign `ios/App/App.xcodeproj` (scheme `App`) →
+   publish to App Store Connect. Codemagic's free monthly minutes are usually enough for a first build.
+3. **With a Mac instead:** install Xcode from the App Store and Node.js; in `apps/uminion-app` run `npm ci` and `npx cap sync ios`; open
+   `ios/App/App.xcodeproj` in Xcode; Signing & Capabilities → pick the Union's team; Product → Archive → Distribute App → App Store Connect → Upload.
+4. **TestFlight:** in App Store Connect → the app → TestFlight, add yourself as a tester and install it with the TestFlight app on your iPhone. Check
+   the same things as on Android (log in, UnionRadio, stores, recordings, camera for Go-Live!).
+5. **App Store page:** description, keywords, support URL (https://www.uminion.com), privacy policy URL, iPhone screenshots in the sizes App Store Connect asks for,
+   App Privacy answers (21.021), age rating (expect 17+ with the +18 areas), the reviewer account, and in the review notes say what the app adds
+   beyond the website (camera and microphone for Go-Live! and recordings, maps, member community), because Apple refuses apps that are "just a
+   website" (guideline 4.2; 21.021).
+6. **Submit for review.** Apple's answer usually comes within a few days. If they ask for changes, they say which guideline.
+7. **Every later app build:** raise the version in Xcode (or Codemagic's build number setting), build, upload, submit. Website changes need no new build.
+
+### 24.4 What would make the apps stronger next (ideas, not quests)
+Push notifications for umiMail and UnionRadio live shows (Quest 65), saving episodes to listen offline (Quest 130), and the volume buttons voting
+on what is playing (Quest 152). Each one also helps Apple see the app as more than a website.

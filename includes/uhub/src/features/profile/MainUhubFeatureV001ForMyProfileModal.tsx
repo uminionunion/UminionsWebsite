@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo, startTransition } from 'react';
+import { PRESS_BUTTON_EVENT, mayPressFromElsewhere, type PressButtonDetail } from '../custom-buttons/press-button-event'; // 22.047
 import { Button } from '../../components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '../../components/ui/avatar';
 import { Users, Megaphone, MessageSquare, ShoppingCart, Eye, ChevronLeft, ChevronRight, Plus, Minus, Search, X, Mountain, Home, ChevronDown, ChevronUp, Anvil, Pencil, Loader2 } from 'lucide-react';
@@ -1431,11 +1432,18 @@ const resetRightSection = () => {
     );
   };
 
+  // 22.047 (Salem C): "When i log out it goes back to broadcastsButtonBeingClicked and acts like an anonymous user is here". Logging out
+  // does what the Broadcast button does (UnionNews#14, front section). Nothing about the account changes: a member signed up for UmiMatch
+  // stays signed up, and sees their matches again after logging back in.
+  const renderBroadcastsAfterLogout = () => null; // only for the one moment before the effect below moves the screen to Broadcasts
   const renderCenterContent = () => {
     switch (centerView) {
+        // 22.047 (Salem C): Friends and Settings are members' screens; after Log Out they must never stay on screen (they fall to Broadcasts).
         case 'friends':
+            if (!user) return renderBroadcastsAfterLogout();
             return <MainUhubFeatureV001ForFriendsView pendingRequests={pendingFriendRequests} setPendingRequests={setPendingFriendRequests} openWith={friendChatWith} />;
         case 'settings':
+            if (!user) return renderBroadcastsAfterLogout();
             return <MainUhubFeatureV001ForSettingsView />;
         case 'broadcasts':
 default:
@@ -1730,6 +1738,29 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
     });
   };
   activateBannerButtonRef.current = activateBannerButton;
+  // 22.047 (Salem C): after Log Out, go where the Broadcast button goes, as an anonymous visitor.
+  const wasLoggedInRef = useRef(Boolean(user));
+  useEffect(() => {
+    const was = wasLoggedInRef.current;
+    wasLoggedInRef.current = Boolean(user);
+    if (!was || user) return;
+    setShowLogout(false);
+    setAreFeatureIconsActive(prev => ({ ...prev, heart: false, lion: false, microphone: false }));
+    setCenterView('broadcasts');
+    setMobileSection('front');
+    setBroadcastView('UnionNews#14');
+  }, [user]);
+  // 22.047 (Salem B): Million-Pixel#23's Option 2 presses the bee (button 14) through here, exactly like the grid does.
+  const activateCustomButtonRef = useRef(activateCustomButton);
+  activateCustomButtonRef.current = activateCustomButton;
+  useEffect(() => {
+    const press = (event: Event) => {
+      const detail = (event as CustomEvent<PressButtonDetail>).detail;
+      if (mayPressFromElsewhere(detail)) activateCustomButtonRef.current(detail.number, detail.page);
+    };
+    window.addEventListener(PRESS_BUTTON_EVENT, press);
+    return () => window.removeEventListener(PRESS_BUTTON_EVENT, press);
+  }, []);
 
   if (!isOpen) return null;
 

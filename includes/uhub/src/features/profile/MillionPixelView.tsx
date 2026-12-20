@@ -13,6 +13,8 @@ import { ticketColoursText, TICKET_COLOURS } from '../../lib/pixel-ticket-colour
 import CashStack from './MillionPixelCashStack'; // 22.042: coloured cash stacks for the packs
 import PixelColourPicker from './PixelColourPicker'; // 22.042: the nicer colour picker
 import { openQuickBuy, ORDER_PLACED_EVENT } from '../../lib/woo-cart'; // 22.043: a cash stack pays in the right-side checkout panel
+import { useFeaturesOpen, mayUseGardenBux } from '../../lib/features-open'; // 22.047 (Salem B): Option 2's bee button
+import { PRESS_BUTTON_EVENT } from '../custom-buttons/press-button-event'; // 22.047: runs button 14 exactly like the grid's bee
 
 // README 22.038 (Salem 2026-12-17): clicking a pixel opens a popup that says whether it is EMPTY or TAKEN (and by you), what painting it
 // costs (1, 2, 4 … 512 PixelTickets for coats 1 to 10), which layer the new coat would be, the colours already under it, and how many
@@ -20,6 +22,35 @@ import { openQuickBuy, ORDER_PLACED_EVENT } from '../../lib/woo-cart'; // 22.043
 // 1-ticket pixel and leaves 999. "Layers": the Live board, or layer 1–10 (every pixel's 1st … 10th coat).
 type PixelInfo = { pixel: { x: number; y: number; color: string; change_count: number }; nextCost: number | null; empty: boolean; locked: boolean;
   nextLayer: number | null; maxLayers: number; layers: Array<{ layer: number; color: string; changed_at: string | null }>; mine: boolean };
+
+/** 22.047 (Salem B): "Option 2: Get FREE PixelTickets … by Sharing in TheGardenBux Here: [bee] something Green for the Earth …" */
+const GardenBuxOption = () => {
+  const { user } = useAuth();
+  const open = useFeaturesOpen();
+  const beeOn = mayUseGardenBux(user?.id, open);
+  const pressBee = () => {
+    if (!user) { showUhubToast('Please log in to share in TheGardenBux and earn free PixelTickets.'); return; }
+    if (!beeOn) { showUhubToast('TheGardenBux is not open yet. Please check back soon.'); return; }
+    trackMillionPixel('gardenbux option');
+    window.dispatchEvent(new CustomEvent(PRESS_BUTTON_EVENT, { detail: { page: 1, number: 14 } }));
+  };
+  return (
+    <div className="mt-4" data-pixel-option-2>
+      <p className="mb-1 text-xs font-semibold text-white">
+        Option 2: Get FREE PixelTickets to paint the MillionPixelBoard; by &ldquo;Sharing in TheGardenBux Here:{' '}
+        <button type="button" onClick={pressBee} title={user ? 'Open TheGardenBux' : 'Please log in to use TheGardenBux'} aria-label="Open TheGardenBux"
+          className={`inline-flex h-8 w-12 items-center justify-center rounded-md border align-middle text-white ${beeOn ? 'uhub-gardenbux-button' : 'border-gray-700 opacity-60'}`}
+          style={{ backgroundColor: beeOn ? '#15803d' : 'transparent' }} data-pixel-gardenbux-bee>
+          <span aria-hidden className="text-base leading-none">🐝</span>
+        </button>
+      </p>
+      <p className="text-xs leading-relaxed text-gray-200" data-pixel-option-2-text>
+        something Green for the Earth, (Like if you post pics/vids of you gardening or cleaning up trash-outside (anything that&rsquo;d make the lorax) proud.
+        You get free PixelTickets for every +10 upvotes you get.&rdquo;
+      </p>
+    </div>
+  );
+};
 
 const MillionPixelView = () => {
   const { user } = useAuth();
@@ -47,6 +78,29 @@ const MillionPixelView = () => {
       .then(data => setPixels(data.pixels || []))
       .catch(() => setPixels([]));
   }, [historyPage]);
+
+  // 22.047 (Salem): PixelTickets can be paid for with unionDollars (a seller's approved sales, 1 unionDollar = $1) instead of a card.
+  // ~~const [payWith, setPayWith] = useState<'card' | 'uniondollars'>('card');~~ (22.049, Salem: no switch; clicking a pack asks, see below)
+  const [unionDollars, setUnionDollars] = useState(0);
+  const loadUnionDollars = useCallback(() => {
+    if (!user) { setUnionDollars(0); return; }
+    fetch('/api/uniondollars', { credentials: 'include', cache: 'no-store' }).then(r => r.ok ? r.json() : { available: 0 }).then(d => setUnionDollars(Number(d.available) || 0)).catch(() => setUnionDollars(0));
+  }, [user]);
+  useEffect(() => { loadUnionDollars(); }, [loadUnionDollars]);
+  const buyWithUnionDollars = async (pack: { wc_id: number; price: string | null; pixeltickets: number }, label: string) => {
+    const cents = Math.round(Number(pack.price) * 100);
+    // ~~if (!window.confirm(`Pay … in unionDollars for ${label}?`)) return;~~ (22.049: the question is asked once, when the pack is clicked)
+    void label;
+    try {
+      const response = await fetch('/api/uniondollars/pixeltickets', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ wc_id: pack.wc_id, request_key: (typeof crypto !== 'undefined' && 'randomUUID' in crypto) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}` }) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || 'It could not be bought just now.');
+      setMessage(`${pack.pixeltickets.toLocaleString()} PixelTicket${pack.pixeltickets === 1 ? '' : 's'} added, paid with $${(cents / 100).toFixed(2)} unionDollars.`);
+      setUnionDollars(Number(body.union_dollars?.available) || 0);
+      void refreshInventory(); loadInventory();
+    } catch (error) { setMessage((error as Error).message); }
+  };
 
   const loadInventory = () => {
     if (!user) return;
@@ -181,7 +235,14 @@ const MillionPixelView = () => {
           {/* Blue in Salem's picture, replaced: each pack is a stack of cash in its ticket colour, below the board. */}
           {showPacks && <div className="mt-3" data-pixel-packs>
             {/* ~~Buy PixelTickets (opens the store):~~ (22.043: pays right here, in the checkout panel) */}
-            <p className="mb-1 text-xs text-muted-foreground">Buy PixelTickets (pay right here):</p>
+            {/* ~~Buy PixelTickets (pay right here):~~ (22.047, Salem B: "Option 1: Get PixelTickets to paint the MillionPixelBoard:") */}
+            <p className="mb-1 text-xs font-semibold text-white" data-pixel-option-1>Option 1: Get PixelTickets to paint the MillionPixelBoard:</p>
+            {/* ~~"Pay with: Card / unionDollars" switch (data-pixel-pay-with)~~ (22.049, Salem: "When they click em; they get asked if they wanna use
+                unionDollars (if they have enough in their inventory to even be asked. If they dont have enough for that pixelTicket; it defaults to
+                checkout of sidebar)". unionDollars are for PixelTickets only for now; README 23.6 says how to connect them to anything else later.) */}
+            {unionDollars > 0 && <p className="mb-2 text-center text-[11px] text-muted-foreground" data-pixel-uniondollars-note>
+              You have ${(unionDollars / 100).toFixed(2)} unionDollars. Pick a pack they cover and you'll be asked whether to use them.
+            </p>}
             <div className="flex flex-wrap justify-center gap-2">
               {packs.map(pack => {
                 // ~~if (!pack.permalink) return null;~~ (22.043: the panel needs only the WooCommerce product number)
@@ -191,9 +252,19 @@ const MillionPixelView = () => {
                 // 22.043: ~~<a href={pack.permalink} target="_blank" …>~~ opened a new tab; now this exact pack goes alone into the WooCommerce
                 // cart and the right-side checkout panel opens at the pay step. Tickets still arrive only after the payment is confirmed.
                 return <button key={pack.wc_id} type="button" title={label} aria-label={`Buy ${label}`}
-                  onClick={() => { trackMillionPixel('buy pack'); openQuickBuy({ wcId: pack.wc_id, name: label, quantity: 1, permalink: pack.permalink }); }}
+                  onClick={() => {
+                    trackMillionPixel('buy pack');
+                    // ~~if (payWith === 'uniondollars') { void buyWithUnionDollars(pack, label); return; }~~ (22.049: asked on the click instead)
+                    const cents = Math.round(Number(pack.price) * 100);
+                    const enough = Boolean(user) && cents > 0 && unionDollars >= cents;
+                    if (enough && window.confirm(`Use $${(cents / 100).toFixed(2)} of your unionDollars for ${label}?\nYou have $${(unionDollars / 100).toFixed(2)} unionDollars.\n\nOK = pay with unionDollars\nCancel = pay by card instead`)) {
+                      void buyWithUnionDollars(pack, label);
+                      return;
+                    }
+                    openQuickBuy({ wcId: pack.wc_id, name: label, quantity: 1, permalink: pack.permalink }); // not enough unionDollars, or they said no
+                  }}
                   className="flex w-[4.75rem] flex-col items-center rounded-lg border border-gray-700 bg-transparent px-1 py-1 text-center text-white hover:border-cyan-400 hover:bg-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300"
-                  data-pixel-pack={colour.key} data-pixel-pack-wc={pack.wc_id}>
+                  data-pixel-pack={colour.key} data-pixel-pack-wc={pack.wc_id} data-pixel-pack-ask-uniondollars={unionDollars > 0 && unionDollars >= Math.round(Number(pack.price) * 100) ? 'yes' : undefined}>
                   <CashStack colour={colour} />
                   <span className="text-[11px] font-semibold leading-tight">{colour.name}</span>
                   <span className="text-[11px] leading-tight text-muted-foreground tabular-nums">{pack.pixeltickets.toLocaleString()} · ${pack.price}</span>
@@ -201,6 +272,10 @@ const MillionPixelView = () => {
               })}
             </div>
           </div>}
+          {/* 22.047 (Salem B): a second way to get tickets, as its own category under Option 1, same heading look. The bee is the real bright green
+              TheGardenBux button (button 14, page 1): pressing it runs that button through the hub, exactly like the grid. Logged out = the
+              log-in message. The paragraph after the button starts on its own line, lined up under the heading. */}
+          <GardenBuxOption />
         </div>
       </div>
 

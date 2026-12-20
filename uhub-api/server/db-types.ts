@@ -975,6 +975,11 @@ export interface DB {
   StoreOrders: StoreOrders;
   StoreOrderLines: StoreOrderLines;
   SellerEscrow: SellerEscrow;
+  SellerWithdrawals: SellerWithdrawals; // 22.047
+  UnionDollarLog: UnionDollarLog; // 22.047
+  StoreMailRecords: StoreMailRecords; // 22.048
+  SellerDebtPayoffs: SellerDebtPayoffs; // 22.047
+  SellerWithdrawalAllocations: SellerWithdrawalAllocations; // 22.047
   StoreActionLog: StoreActionLog;
   PixelTicketLedger: PixelTicketLedger;
   GardenBuxComments: GardenBuxComments; // 22.044
@@ -1012,6 +1017,7 @@ export interface WooProducts {
 export interface StoreOrders {
   wc_order_id: number; status: string; is_paid: Generated<number>; currency: string | null; total_cents: Generated<number>;
   tax_cents: Generated<number>; shipping_cents: Generated<number>; refunded_cents: Generated<number>; payment_method: string | null;
+  card_fee_cents: number | null; // 22.047: Stripe's real fee for the order (NULL = not known yet)
   buyer_user_id: number | null; created_at: string | null; paid_at: string | null; synced_at: string; delivered_at: string | null; retain_until: string;
 }
 export interface StoreOrderLines {
@@ -1023,12 +1029,49 @@ export interface StoreOrderLines {
 export interface SellerEscrow {
   id: Generated<number>; wc_order_id: number; wc_item_id: number; seller_user_id: number; uhub_product_id: number | null;
   gross_cents: number; seller_cents: number; union_cents: number; state: Generated<string>; carrier: string | null; tracking: string | null;
+  tax_cents: Generated<number>; card_fee_cents: Generated<number>; card_fee_source: string | null; // 22.047: taken off the seller's side before 97/3
   proof_image_url: string | null; proof_at: string | null; approved_by: number | null; approved_at: string | null;
   payout_reference: string | null; payout_at: string | null; payout_error: string | null; refunded_at: string | null;
   created_at: Generated<string>; updated_at: Generated<string>; retain_until: string;
   // 21.026: a sale user id 1 denied (the buyer is refunded)
   denied_at: string | null; denied_reason: string | null; refund_state: string | null; refund_error: string | null; wc_refund_id: number | null;
+  paid_out_cents: Generated<number>; // 22.047: sent to the seller so far (withdrawals fill it oldest sale first)
 }
+// 22.047 (Salem): a seller's withdrawal (held against "Approved to cash out" at once; no approval step).
+export interface SellerWithdrawals {
+  id: Generated<number>; seller_user_id: number; amount_cents: number; currency: Generated<string>; method: string; crypto_asset: string | null; crypto_network: string | null; crypto_address: string | null; fee_cents: Generated<number>;
+  state: Generated<string>; request_key: string; reference: string | null; return_reason: string | null; provider: string | null;
+  provider_ref: string | null; provider_status: string | null; provider_error: string | null; checked_at: string | null; decided_by: number | null;
+  decided_at: string | null; created_at: Generated<string>; retain_until: string;
+}
+/** 22.048: a copy of every store umiMail as each person got it (receipts, sale / shipped / approved notices), append-only, 27 years. */
+export interface StoreMailRecords {
+  id: Generated<number>;
+  user_id: number;
+  kind: string;
+  subject: string;
+  body: string;
+  link: string | null;
+  wc_order_id: number | null;
+  escrow_id: number | null;
+  withdrawal_id: number | null;
+  payoff_id: number | null;
+  amounts_json: string | null;
+  delivered: Generated<number>;
+  created_at: Generated<string>;
+  retain_until: string;
+}
+
+export interface UnionDollarLog {
+  id: Generated<number>; user_id: number; delta_cents: number; balance_after_cents: number; kind: string; purpose: string | null; ref: string;
+  escrow_id: number | null; wc_order_id: number | null; withdrawal_id: number | null; detail_json: string | null; created_at: Generated<string>;
+}
+export interface SellerDebtPayoffs {
+  id: Generated<number>; user_id: number; method: string; request_key: string; owed_cents: number; pay_cents: number; writeoff_cents: Generated<number>;
+  tickets: Generated<number>; rounding_penalty_cents: Generated<number>; // 22.048: the roundingUpPenaltyFee
+  state: Generated<string>; wc_order_id: number | null; created_at: Generated<string>; paid_at: string | null;
+}
+export interface SellerWithdrawalAllocations { id: Generated<number>; withdrawal_id: number; escrow_id: number; cents: number; created_at: Generated<string>; }
 export interface StoreActionLog {
   id: Generated<number>; action_key: string; kind: string; ref: string | null; state: Generated<string>; category: Generated<string>;
   detail_json: string | null; error: string | null; attempts: Generated<number>; created_at: Generated<string>; updated_at: Generated<string>;

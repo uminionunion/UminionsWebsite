@@ -6,6 +6,8 @@
 //   Members:                                 GET  /api/store/my-orders            what I bought
 //                                            GET  /api/store/my-sales             what I sold (escrow), POST .../:id/shipped (proof)
 //   Admin Hub (top admins read, user id 1 acts): /api/store/admin/...            SKU report, sync now, escrow, approve, payout
+//   22.047 SellerAccount (members):          GET  /api/store/seller-account, POST .../withdraw, POST .../withdrawals/:id/cancel
+//          Withdrawals (a list to read):    GET  /api/store/admin/withdrawals (Stripe Connect sends them once it is on; nobody sends by hand)
 import { Router, Request, Response, NextFunction } from 'express';
 import path from 'path';
 import fs from 'fs';
@@ -14,7 +16,8 @@ import { db } from '../db.js';
 import { requireAuth } from '../auth-middleware.js';
 import { isTopAdmin } from '../community.js';
 import { storeUploadedPicture } from '../safe-picture.js';
-import { sendSystemNotice } from '../umimail.js';
+// ~~import { sendSystemNotice } from '../umimail.js';~~ (22.048: through store-mail.ts, which keeps a copy of every store umiMail)
+import { sendSystemNotice, storeMailRecords } from './store-mail.js';
 import { fromInsideDockerOnly, verifyCode } from './wp-bridge.js';
 import { syncCatalog, skuReport, wooInfoFor, linkBySku } from './catalog.js';
 import { sendRestPreview, startSendRest, copyMissingPicturesNow, wooItems, wooItemDetail, editWooItem, type WooEdit } from './woo-editor.js';
@@ -23,6 +26,9 @@ import { syncOrder, reconcileOrders, creditPixelTickets, shipByOf, UNION_HOUSE }
 import { logAction, setActionState, reached, onceAction, PURCHASE_RETAIN } from './store-log.js';
 import { wpStore } from './wp-bridge.js';
 import { settleEscrowLedger, walletSummary, sellerSummary, checkCanRelease, checkCanRefund, checkCanPayout, type MoneyCheck } from './wallet.js';
+import { spendOnPixelTickets, payDebt, unionDollarsOf, unionDollarLog, debtSummary } from './union-dollars.js'; // 22.047
+import { sellerAccount, requestWithdrawal, cancelWithdrawal, listWithdrawals, hasOpenWithdrawal } from './withdrawals.js'; // 22.047 (completeWithdrawal / returnWithdrawal: for Stripe Connect's webhook)
+import { makeRateLimiter } from '../request-guards.js';
 
 const ADMIN_ID = 1; // Salem HH: payouts only by the logged-in admin user id 1
 const dataDir = () => process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data');
@@ -220,9 +226,13 @@ storeRouter.post('/api/store/my-sales/:id/shipped', requireAuth, async (req: Req
   const line = await db.selectFrom('StoreOrderLines').select(['name', 'quantity']).where('wc_order_id', '=', escrow.wc_order_id).where('wc_item_id', '=', escrow.wc_item_id).executeTakeFirst();
   await sendSystemNotice([ADMIN_ID], `Shipped: sale #${escrow.id} from ${seller?.username || 'a seller'}`,
     `${seller?.username || 'The seller'} checked off that they shipped ${line?.quantity ?? 1} × ${line?.name || 'the item'} (order #${escrow.wc_order_id}).`
-    + `${tracking ? `\nTracking: ${carrier || ''} ${tracking}` : ''}\nThey attached ${photos.length || 1} photo${(photos.length || 1) === 1 ? '' : 's'}; the first is at the link below, all of them in Admin Hub → Store → Seller payouts.\n\nIf it looks right, release ${money(escrow.seller_cents)} (97%) to them; ${money(escrow.union_cents)} (3%) stays in UnionWallet. `
-    + `If not, you can deny the sale and the buyer gets ${money(escrow.gross_cents)} back.`,
-    `/api/store/proof/${escrow.id}`, true, true);
+    + `${tracking ? `\nTracking: ${carrier || ''} ${tracking}` : ''}\nThey attached ${photos.length || 1} photo${(photos.length || 1) === 1 ? '' : 's'}; the first is at the link below, all of them in Admin Hub → Store → Seller payouts.\n\n`
+    // ~~If it looks right, release ${money(escrow.seller_cents)} (97%) to them; ${money(escrow.union_cents)} (3%) stays in UnionWallet.~~ (22.048: the costs are shown)
+    + `Sale ${money(escrow.gross_cents)}: sales tax ${money(Number(escrow.tax_cents) || 0)} and card fee ${money(Number(escrow.card_fee_cents) || 0)}${escrow.card_fee_source === 'estimate' ? ' (estimate)' : ''} come off first. `
+    + `If it looks right, release ${money(escrow.seller_cents)} unionDollars (97% of what is left) to them; ${money(escrow.union_cents)} (3%) stays in UnionWallet. `
+    + `If not, you can deny the sale and the buyer gets ${money(escrow.gross_cents)} back (the seller then owes the ${money(Number(escrow.card_fee_cents) || 0)} card fee).`,
+    `/api/store/proof/${escrow.id}`, true, true,
+    { kind: 'shipped', wcOrderId: escrow.wc_order_id, escrowId: escrow.id, amounts: { gross_cents: escrow.gross_cents, tax_cents: escrow.tax_cents, card_fee_cents: escrow.card_fee_cents, card_fee_source: escrow.card_fee_source, seller_cents: escrow.seller_cents, union_cents: escrow.union_cents, photos: photos.length } });
   await settleEscrowLedger(escrow.id);
   res.json({ ok: true, photos });
 });
@@ -350,7 +360,7 @@ storeRouter.get('/api/store/admin/escrow', requireAuth, topAdmin, async (req: Re
   const state = String(req.query.state || '');
   let query = db.selectFrom('SellerEscrow as e').leftJoin('users as u', 'u.id', 'e.seller_user_id')
     .leftJoin('StoreOrderLines as l', join => join.onRef('l.wc_order_id', '=', 'e.wc_order_id').onRef('l.wc_item_id', '=', 'e.wc_item_id'))
-    .select(['e.id', 'e.wc_order_id', 'e.wc_item_id', 'e.seller_user_id', 'u.username as seller', 'e.state', 'e.gross_cents', 'e.seller_cents', 'e.union_cents',
+    .select(['e.id', 'e.wc_order_id', 'e.wc_item_id', 'e.seller_user_id', 'u.username as seller', 'e.state', 'e.gross_cents', 'e.seller_cents', 'e.union_cents', 'e.tax_cents', 'e.card_fee_cents', 'e.card_fee_source',
       'e.carrier', 'e.tracking', 'e.proof_image_url', 'e.proof_at', 'e.approved_at', 'e.payout_reference', 'e.payout_at', 'e.payout_error', 'e.created_at', 'l.name', 'l.quantity',
       'e.denied_at', 'e.denied_reason', 'e.refund_state', 'e.refund_error',
       eb => eb.selectFrom('StoreOrders as o').leftJoin('users as b', 'b.id', 'o.buyer_user_id').select('b.username').whereRef('o.wc_order_id', '=', 'e.wc_order_id').as('buyer')]);
@@ -385,7 +395,8 @@ async function blockMoney(escrow: { id: number; wc_order_id: number }, what: key
   await onceAction(`escrow:${escrow.id}:blocked-mail:${what}:${check.code}`, 'money-blocked-mail', String(escrow.id), 'purchase', () =>
     sendSystemNotice([ADMIN_ID], `Blocked: ${BLOCKED_WORDS[what][0]} for sale #${escrow.id} (UnionWallet doesn't hold the money)`,
       `The ${BLOCKED_WORDS[what][0]} for sale #${escrow.id} (order #${escrow.wc_order_id}) was stopped, because ${check.reason}. Nothing moved.\n`
-      + `Please check the order in WooCommerce → Orders and Traffic → Store sales before trying again.`, null, true));
+      + `Please check the order in WooCommerce → Orders and Traffic → Store sales before trying again.`, null, true, false,
+      { kind: 'money-blocked', wcOrderId: escrow.wc_order_id, escrowId: escrow.id, amounts: { what, code: check.code } }));
   return res.status(409).json({ error: `Nothing was ${BLOCKED_WORDS[what][1]} for sale #${escrow.id}: ${check.reason}.`, blocked: check.code });
 }
 
@@ -408,8 +419,14 @@ storeRouter.post('/api/store/admin/escrow/:id/approve', requireAuth, userOne, as
   await db.updateTable('SellerEscrow').set({ state: 'admin_approved', approved_by: ADMIN_ID, approved_at: now, updated_at: now }).where('id', '=', escrow.id).execute();
   await settleEscrowLedger(escrow.id);
   await setActionState(`escrow:${escrow.id}:approved`, 'confirmed');
-  await sendSystemNotice([escrow.seller_user_id], `Approved: ${money(escrow.seller_cents)} is now in your seller account (sale #${escrow.id})`,
-    `${UNION_HOUSE} checked your shipping photos and approved this sale. ${money(escrow.seller_cents)} (your 97% of ${money(escrow.gross_cents)}) moved from the Union account (UnionWallet) to your seller account; the other 3% (${money(escrow.union_cents)}) stays with ${UNION_HOUSE}.\nOrder #${escrow.wc_order_id}. You'll get another umiMail when the money is sent to you.`, null, true, true);
+  // ~~`Approved: … is now in your seller account` / "(your 97% of ${gross}) … You'll get another umiMail when the money is sent to you."~~ (22.048: unionDollars, costs shown)
+  const tax = Number(escrow.tax_cents) || 0, fee = Number(escrow.card_fee_cents) || 0;
+  await sendSystemNotice([escrow.seller_user_id], `Approved: ${money(escrow.seller_cents)} unionDollars are now in your SellerAccount (sale #${escrow.id})`,
+    `${UNION_HOUSE} checked your shipping photos and approved this sale.\n`
+    + `Sale ${money(escrow.gross_cents)} − sales tax ${money(tax)} − card fee ${money(fee)} = ${money(escrow.gross_cents - tax - fee)}.\n`
+    + `Your 97%: ${money(escrow.seller_cents)} unionDollars (1 unionDollar = $1), now in Home → My Store → SellerAccount and My Inventory. The Union's 3%: ${money(escrow.union_cents)}.\n`
+    + `You can spend them on the site (PixelTickets) or withdraw them once withdrawals open. Order #${escrow.wc_order_id}.`, null, true, true,
+    { kind: 'approved', wcOrderId: escrow.wc_order_id, escrowId: escrow.id, amounts: { gross_cents: escrow.gross_cents, tax_cents: tax, card_fee_cents: fee, card_fee_source: escrow.card_fee_source, seller_cents: escrow.seller_cents, union_cents: escrow.union_cents } });
   res.json({ ok: true });
 });
 
@@ -449,11 +466,15 @@ storeRouter.post('/api/store/admin/escrow/:id/deny', requireAuth, userOne, async
   await settleEscrowLedger(escrow.id);
   await setActionState(key, 'confirmed');
   const order = await db.selectFrom('StoreOrders').select(['buyer_user_id']).where('wc_order_id', '=', escrow.wc_order_id).executeTakeFirst();
+  const deniedFee = Number(escrow.card_fee_cents) || 0;
   await sendSystemNotice([escrow.seller_user_id], `Sale #${escrow.id} was not approved`,
-    `${UNION_HOUSE} did not approve sale #${escrow.id} (order #${escrow.wc_order_id}), so the buyer was refunded and nothing will be paid out for it.\nReason: ${reason}`, null, true, true);
+    `${UNION_HOUSE} did not approve sale #${escrow.id} (order #${escrow.wc_order_id}), so the buyer was refunded and nothing will be paid out for it.\nReason: ${reason}`
+    + (deniedFee > 0 ? `\nStripe keeps its ${money(deniedFee)} card fee on refunds, so you owe it. Pay it off in Home → My Store → SellerAccount to sell again.` : ''), null, true, true,
+    { kind: 'denied', wcOrderId: escrow.wc_order_id, escrowId: escrow.id, amounts: { gross_cents: escrow.gross_cents, card_fee_cents: deniedFee, owed_cents: deniedFee } });
   if (order?.buyer_user_id) {
     await sendSystemNotice([order.buyer_user_id], `Refund for order #${escrow.wc_order_id}`,
-      `${money(escrow.gross_cents)} is on its way back to how you paid, because ${UNION_HOUSE} did not approve this sale (the seller didn't show it was shipped as needed). Banks can take a few days to show it.`, null, true, true);
+      `${money(escrow.gross_cents)} is on its way back to how you paid, because ${UNION_HOUSE} did not approve this sale (the seller didn't show it was shipped as needed). Banks can take a few days to show it.`, null, true, true,
+      { kind: 'refund', wcOrderId: escrow.wc_order_id, escrowId: escrow.id, amounts: { refunded_cents: escrow.gross_cents } });
   }
   await setActionState(key, 'delivered');
   void syncOrder(escrow.wc_order_id).catch(() => undefined); // brings our copy of the order up to date (refund lines)
@@ -470,6 +491,11 @@ storeRouter.post('/api/store/admin/escrow/:id/payout', requireAuth, userOne, asy
   if (!escrow) return res.status(404).json({ error: 'Not found' });
   const outcome = req.body?.outcome === 'failed' ? 'failed' : 'sent';
   if (!['admin_approved', 'payout_failed'].includes(escrow.state)) return res.status(409).json({ error: 'Approve the shipping proof first.' });
+  // 22.047: sellers cash out with Withdraw now. A sale already partly paid by a withdrawal, or a seller with a withdrawal waiting, is paid
+  // through Admin Hub → Store → Withdrawals, so the same money can never be sent twice.
+  if (outcome === 'sent' && ((Number((escrow as any).paid_out_cents) || 0) > 0 || await hasOpenWithdrawal(escrow.seller_user_id))) {
+    return res.status(409).json({ error: `This seller has a withdrawal waiting (or this sale was partly paid by one). Please use Store → Withdrawals for sale #${escrow.id}'s money.` });
+  }
   const reference = clean(req.body?.reference, 120);
   const reason = clean(req.body?.reason, 300);
   if (outcome === 'sent' && !reference) return res.status(400).json({ error: 'Give the payout reference (for example the bank or Stripe transfer id).' });
@@ -484,19 +510,92 @@ storeRouter.post('/api/store/admin/escrow/:id/payout', requireAuth, userOne, asy
   const now = new Date().toISOString();
   if (outcome === 'sent') {
     await setActionState(key, 'doing');
-    await db.updateTable('SellerEscrow').set({ state: 'payout_sent', payout_reference: reference, payout_at: now, payout_error: null, updated_at: now }).where('id', '=', escrow.id).execute();
+    await db.updateTable('SellerEscrow').set({ state: 'payout_sent', payout_reference: reference, payout_at: now, payout_error: null, updated_at: now, paid_out_cents: escrow.seller_cents } as any).where('id', '=', escrow.id).execute();
     await settleEscrowLedger(escrow.id);
     await setActionState(key, 'done');
     await setActionState(key, 'confirmed');
-    await sendSystemNotice([escrow.seller_user_id], `Payment sent: ${money(escrow.seller_cents)}`, `Your money for sale #${escrow.id} (order #${escrow.wc_order_id}) was sent. Reference: ${reference}.`, null, true, true);
+    await sendSystemNotice([escrow.seller_user_id], `Payment sent: ${money(escrow.seller_cents)}`, `Your money for sale #${escrow.id} (order #${escrow.wc_order_id}) was sent. Reference: ${reference}.`, null, true, true, { kind: 'payout-sent', wcOrderId: escrow.wc_order_id, escrowId: escrow.id, amounts: { seller_cents: escrow.seller_cents } });
     await setActionState(key, 'delivered');
   } else {
     await setActionState(key, 'failed', reason || 'Payout failed');
     await db.updateTable('SellerEscrow').set({ state: 'payout_failed', payout_error: reason || 'Payout failed', updated_at: now }).where('id', '=', escrow.id).execute();
-    await sendSystemNotice([escrow.seller_user_id], `Payment did not go through: sale #${escrow.id}`, `Sending your ${money(escrow.seller_cents)} failed${reason ? ` (${reason})` : ''}. Please check your payout details with ${UNION_HOUSE} by umiMail; it will be sent again by hand.`, null, true, true);
+    await sendSystemNotice([escrow.seller_user_id], `Payment did not go through: sale #${escrow.id}`, `Sending your ${money(escrow.seller_cents)} failed${reason ? ` (${reason})` : ''}. Please check your payout details with ${UNION_HOUSE} by umiMail; it will be sent again by hand.`, null, true, true, { kind: 'payout-failed', wcOrderId: escrow.wc_order_id, escrowId: escrow.id, amounts: { seller_cents: escrow.seller_cents } });
   }
   res.json({ ok: true });
 });
+
+// ---------- 22.047 (Salem): the seller's SellerAccount and Withdraw ----------
+// No approval step: the money is the seller's once user id 1 approved the shipping photos. A withdrawal ($100.00 or more, once a week) is
+// held at once and sent by Stripe Connect. Until Stripe Connect is set up (WITHDRAW_READY in withdrawals.ts) every withdrawal is refused.
+const withdrawsPerDay = makeRateLimiter(30, 24 * 3600_000); // tries, typos included
+type Done = { ok: boolean; status?: number; error?: string; id?: number; again?: boolean; state?: string };
+const refused = (result: Done, res: Response) => res.status(result.status || 409).json({ error: result.error || 'Nothing changed.' });
+/** What the seller has: Bought&NotYetShipped, waiting for approval, Approved to cash out, on its way, paid out, and their withdrawals. */
+storeRouter.get('/api/store/seller-account', requireAuth, async (req: Request, res: Response) => {
+  try { res.set('Cache-Control', 'no-store').json(await sellerAccount(me(req))); }
+  catch (error) { console.error('[STORE] seller account failed:', error); res.status(500).json({ error: 'Could not read your SellerAccount.' }); }
+});
+/** The seller withdraws: an amount up to "Approved to cash out" and a way (bank account or debit card, through Stripe Connect). */
+storeRouter.post('/api/store/seller-account/withdraw', requireAuth, async (req: Request, res: Response) => {
+  if (!withdrawsPerDay(`withdraw:${me(req)}`)) return res.status(429).json({ error: 'Too many withdrawals today. Please try again tomorrow.' });
+  try {
+    const result: Done = await requestWithdrawal(me(req), req.body || {});
+    if (!result.ok) return refused(result, res);
+    res.status(result.again ? 200 : 201).json({ ok: true, id: result.id, state: result.state, account: await sellerAccount(me(req)) });
+  } catch (error) { console.error('[STORE] withdraw failed:', error); res.status(500).json({ error: 'Could not start the withdrawal.' }); }
+});
+storeRouter.post('/api/store/seller-account/withdrawals/:id/cancel', requireAuth, async (req: Request, res: Response) => {
+  const result: Done = await cancelWithdrawal(me(req), Number(req.params.id));
+  if (!result.ok) return refused(result, res);
+  res.json({ ok: true, account: await sellerAccount(me(req)) });
+});
+// ---------- 22.047 (Salem): unionDollars (1 unionDollar = $1) and paying off what a refunded sale left a seller owing ----------
+const unionDollarUses = makeRateLimiter(60, 3600_000);
+/** The member's unionDollars and their log (where each one came from and went). */
+/** 22.048: user id 1 reads the copies of store umiMails (receipts, sale / shipped / approved notices) as each person got them. */
+storeRouter.get('/api/store/admin/mail-records', requireAuth, userOne, async (req: Request, res: Response) => {
+  res.set('Cache-Control', 'no-store').json({ records: await storeMailRecords({ user: req.query.user, order: req.query.order, sale: req.query.sale, limit: req.query.limit }) });
+});
+storeRouter.get('/api/uniondollars', requireAuth, async (req: Request, res: Response) => {
+  res.set('Cache-Control', 'no-store').json({ ...(await unionDollarsOf(me(req))), log: await unionDollarLog(me(req), 100), owing: await debtSummary(me(req)) });
+});
+/** Spend unionDollars on a PixelTickets pack (its WooCommerce price). */
+storeRouter.post('/api/uniondollars/pixeltickets', requireAuth, async (req: Request, res: Response) => {
+  if (!unionDollarUses(`ud:${me(req)}`)) return res.status(429).json({ error: 'Too many tries. Please wait a little.' });
+  const result = await spendOnPixelTickets(me(req), req.body || {});
+  if (!result.ok) return res.status(result.status || 409).json({ error: result.error });
+  res.status(result.again ? 200 : 201).json({ ok: true, tickets: result.tickets, cents: result.cents, union_dollars: await unionDollarsOf(me(req)) });
+});
+/** Pay off what is owed: with unionDollars (done at once) or with PixelTickets (answers the 1-ticket pack and how many to check out). */
+storeRouter.post('/api/store/seller-account/pay-debt', requireAuth, async (req: Request, res: Response) => {
+  if (!unionDollarUses(`debt:${me(req)}`)) return res.status(429).json({ error: 'Too many tries. Please wait a little.' });
+  const result = await payDebt(me(req), req.body || {});
+  if (!result.ok) return res.status(result.status || 409).json({ error: result.error });
+  res.status(result.again ? 200 : 201).json({ ok: true, payoff_id: result.payoffId, wc_id: result.wcId, quantity: result.quantity, account: await sellerAccount(me(req)) });
+});
+/** User id 1 / top admins: one member's unionDollar log (the paper copy). */
+storeRouter.get('/api/store/admin/uniondollars/:userId', requireAuth, topAdmin, async (req: Request, res: Response) => {
+  const userId = Number(req.params.userId);
+  if (!Number.isInteger(userId) || userId <= 0) return res.status(400).json({ error: 'Which member?' });
+  res.set('Cache-Control', 'no-store').json({ ...(await unionDollarsOf(userId)), owed_cents: (await debtSummary(userId)).owed_cents, log: await unionDollarLog(userId, 500) });
+});
+
+/** Admin Hub → Store → Withdrawals: top admins read the list. */
+storeRouter.get('/api/store/admin/withdrawals', requireAuth, topAdmin, async (req: Request, res: Response) => {
+  res.set('Cache-Control', 'no-store').json({ withdrawals: await listWithdrawals(String(req.query.state || '')) });
+});
+// 22.047 (Salem E: "no send by hand"): ~~POST /api/store/admin/withdrawals/:id/sent~~ and ~~…/:id/return~~ are switched off. Stripe Connect will
+// finish a withdrawal (completeWithdrawal) or give it back (returnWithdrawal) from its own webhook; nobody records a hand send.
+// storeRouter.post('/api/store/admin/withdrawals/:id/sent', requireAuth, userOne, async (req: Request, res: Response) => {
+//   const result: Done = await completeWithdrawal(Number(req.params.id), req.body?.reference, ADMIN_ID);
+//   if (!result.ok) return refused(result, res);
+//   res.json({ ok: true });
+// });
+// storeRouter.post('/api/store/admin/withdrawals/:id/return', requireAuth, userOne, async (req: Request, res: Response) => {
+//   const result: Done = await returnWithdrawal(Number(req.params.id), req.body?.reason, ADMIN_ID);
+//   if (!result.ok) return refused(result, res);
+//   res.json({ ok: true });
+// });
 
 /** User id 1: give PixelTickets for an order bought while logged out (the order line is credited once). */
 storeRouter.post('/api/store/admin/credit-pixeltickets', requireAuth, userOne, async (req: Request, res: Response) => {

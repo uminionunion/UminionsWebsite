@@ -169,25 +169,27 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
   // ───────────────────────── Store ─────────────────────────
   {
     id: 'store', section: 'Store', title: 'Store (overview)', where: 'Admin Hub → Site + traffic → Store', who: ['top'], covers: ['Store', 'Sync now'],
-    what: 'The store\'s admin window. WooCommerce is the source of truth for products, prices, cart and Stripe; the uHub copies it by SKU. Tabs: Seller payouts, SKU report, WooCommerce items (user id 1), Problems, Switches.',
+    what: 'The store\'s admin window. WooCommerce is the source of truth for products, prices, cart and Stripe; the uHub copies it by SKU. Tabs: Seller payouts, Withdrawals (22.047: bank, card, crypto), SKU report, WooCommerce items (user id 1), Problems, Switches.',
     collects: ['Store actions are logged first in StoreActionLog (never paid twice, payments never retried).'],
     howTo: [{ title: 'Sync now', steps: ['Press Sync now (top right) to copy WooCommerce\'s products onto the uHub right away (it also runs by itself).', 'The SKU report tab shows when the last sync ran and whether it failed.'] }],
     notes: ['22.039: a member\'s new or changed item goes to WooCommerce by itself the moment it is saved; nobody has to press Sync now. If WordPress could not take it right then, the next sync (each hour, or Sync now) sends it again, up to 25 a time. Never one in the Trash or one deleted in WooCommerce on purpose.'],
   },
   {
     id: 'store-payouts', section: 'Store', title: 'Store → Seller payouts', where: 'Admin Hub → Store → Seller payouts', who: ['top'], covers: ['Seller payouts'],
-    what: 'UnionWallet totals and every member sale. A member sale is held until the seller ticks "I shipped it" with photos; then user id 1 releases exactly the seller\'s 97% (3% stays in UnionWallet), or denies it and the buyer is refunded in full.',
-    collects: ['Sales, amounts, shipping photos. Every cent moves through WalletLedger; rows are never edited.'],
+    what: 'UnionWallet totals and every member sale. A member sale is held until the seller ticks "I shipped it" with photos; then user id 1 releases exactly the seller\'s share, or denies it and the buyer is refunded in full. Each sale shows sale = sales tax + card fee + seller (97% of what is left, as unionDollars) + UnionWallet (3%, last).',
+    collects: ['Sales, amounts, shipping photos. Every cent moves through WalletLedger; rows are never edited. A copy of every store umiMail (receipts, sale, shipped, approved, refund, payoff, withdrawal) is kept word for word in StoreMailRecords, 27 years.'],
     howTo: [
       { title: 'Release a sale (user id 1)', steps: [
         'Find the sale marked "Seller says shipped: check the photos".',
         'Look at the photos.',
-        'Press Release $X, read the box (97% to the seller, 3% stays), OK.',
-        'Send the money to the seller yourself, then press Payout sent (or Payout failed). The site never sends or retries a payment.',
+        'Press Release $X, read the box (tax, card fee, the seller\'s unionDollars, the Union\'s 3%), OK.',
+        'That is all: the money is now the seller\'s unionDollars. They spend it on the site or withdraw it themselves (Stripe Connect); nothing is sent by hand.',
       ] },
       { title: 'Deny a sale', steps: ['Press Deny and refund buyer.', 'Write the reason (the seller and buyer are told).', 'If the refund failed, press Refund again.'] },
     ],
-    notes: ['"Money check" in the UnionWallet box must say all sales add up. If not, releases/refunds/payouts it can\'t cover are stopped; see Problems.'],
+    notes: ['"Money check" in the UnionWallet box must say all sales add up. If not, releases/refunds/payouts it can\'t cover are stopped; see Problems.',
+      'A denied sale leaves the seller owing Stripe\'s card fee; they pay it off themselves, rounded up to the whole dollar (the extra is a roundingUpPenaltyFee).',
+      'To check what someone was told (a receipt\'s tax, a sale\'s numbers): table StoreMailRecords, or /api/store/admin/mail-records?user=&order=&sale= while signed in as user id 1.'],
   },
   {
     id: 'store-skus', section: 'Store', title: 'Store → SKU report + Send the rest', where: 'Admin Hub → Store → SKU report', who: ['top'], covers: ['SKU report', 'Send the rest to WooCommerce', 'Copy missing pictures only'],
@@ -215,6 +217,17 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
         'Read the result; anything still missing is listed with why. To fix an unclear one, make its name match the uHub product\'s name, then press Fix again.',
       ] },
     ],
+  },
+  {
+    id: 'store-withdrawals', section: 'Store', title: 'Store → Withdrawals (sellers cash out)', where: 'Admin Hub → Store → Withdrawals', who: ['top'],
+    covers: ['Withdrawals'],
+    what: 'Sellers withdraw their own money from Home → My Store → SellerAccount (22.047): $100.00 or more, once a week, to their bank account or debit card through Stripe Connect. It became theirs when you released the sale after checking the shipping photos, so this is NOT an approval list, and nothing is sent by hand (Salem). Stripe Connect is not set up yet, so the sellers\' Withdraw button is disabled and this list stays empty; README 23.4 says every step to turn it on.',
+    collects: ['Amount and the way (bank account or debit card). Stripe keeps the bank and card details; the site stores none. Stripe\'s fee is taken out of the seller\'s amount and shown here. Every step is logged first in StoreActionLog; the money moves in WalletLedger (seller → paid_to_seller).'],
+    howTo: [
+      { title: 'Turn withdrawals on (once)', steps: ['Set up Stripe Connect (README 23.4, steps 1–5).', 'Ask Claude to build the Stripe sending and switch WITHDRAW_READY on (README 23.4, step 6). The Withdraw button then lights up for sellers by itself.'] },
+      { title: 'Read the list', steps: ['Each row shows the seller, the amount, where it goes, Stripe\'s fee and whether Stripe has sent it. A returned one went back into the seller\'s SellerAccount and doesn\'t count toward their weekly limit.'] },
+    ],
+    notes: ['The old "Payout sent / Payout failed" buttons on each sale are switched off, and so are the old "Mark sent / Return to seller" buttons: Stripe finishes or returns each withdrawal itself.', 'Venmo and Cash App were taken out (Salem, 2026-12-19). Crypto is ready but switched off: see "Crypto withdrawals (ready, switched off)".'],
   },
   {
     id: 'store-problems', section: 'Store', title: 'Store → Problems + Switches', where: 'Admin Hub → Store → Problems / Switches', who: ['top'], covers: ['Problems', 'Switches'],
@@ -345,6 +358,11 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
     id: 'gardenbux-switch', section: 'TheGardenBux', title: 'Pause the Black tickets', where: 'Admin Hub → Site + traffic → Site settings → page 3', who: ['userOne'],
     what: 'The switch "Bux From TheGardenBux Being Given Out: Yes or No?". No pauses every Black ticket from TheGardenBux; posts and votes keep working. Marks a post reaches while paused are paid at that post\'s next vote or +10 after you switch it back to Yes.',
     collects: ['Only your choice.'] },
+
+  {
+    id: 'withdraw-crypto-switch', section: 'Store', title: 'Crypto withdrawals (ready, switched off)', where: 'Nowhere yet: it is commented out in the code (README 23.4)', who: ['userOne'],
+    what: 'What\'s up with crypto: a way for sellers to withdraw in Tether (USDT, on Tron or Ethereum) is built and tested (the wallet-address checks are in uhub-api/server/store/crypto-options.ts), but every line that would show it or use it is commented out, so it is OFF and nobody can pick it. There is no switch in the Admin Hub until it is turned on. README 23.4 "Crypto: ready, not switched on" lists the lines to put back, what to check first (network fees come out of the seller\'s withdrawal, wrong-network losses are permanent, records, tax), and how to add another coin.',
+    collects: ['Nothing while it is off. Turned on, it would keep only the seller\'s public wallet address; the site never holds a wallet key or seed phrase.'] },
 
   // ───────────────────────── Fixes, step by step ─────────────────────────
   {

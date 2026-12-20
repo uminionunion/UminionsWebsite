@@ -42,7 +42,7 @@ const KEY_PATTERN = /^[A-Za-z0-9_.:-]{1,80}$/;
 //   * Taking tickets back (refund, paint) records what was really taken, so the balance never goes below 0 and the ledger stays true.
 //   The one other way tickets were added: user id 1 gave user id 3 one of each colour (scripts/init-sweep-batches.cjs, source
 //   'admin-grant'). Those are REAL tickets (Salem: "these are real"), counted like any other; the ledger only says where they came from.
-export type TicketSource = 'purchase' | 'refund' | 'spend' | 'gift' | 'gift-removed' | 'admin-grant' | 'gardenbux' | 'other'; // 22.041: + gardenbux
+export type TicketSource = 'purchase' | 'refund' | 'spend' | 'gift' | 'gift-removed' | 'admin-grant' | 'gardenbux' | 'uniondollars' | 'other'; // 22.041: + gardenbux; 22.047: + uniondollars
 /** Where a ledger row's tickets came from or went, from its ref. */
 export function ticketSourceOf(ref: string): TicketSource {
   if (ref.startsWith('wc:')) return 'purchase';
@@ -52,6 +52,7 @@ export function ticketSourceOf(ref: string): TicketSource {
   if (ref.startsWith('gift:')) return 'gift';
   if (ref.startsWith('admin-grant:')) return 'admin-grant';
   if (ref.startsWith('gardenbux:')) return 'gardenbux'; // 22.041: a Black ticket won in TheGardenBux (a post reached +10, +20 …)
+  if (ref.startsWith('uniondollars:')) return 'uniondollars'; // 22.047: bought with the member's unionDollars
   return 'other';
 }
 
@@ -76,6 +77,22 @@ async function checkBoughtTickets(trx: any, userId: number, delta: number, ref: 
  * server/gardenbux.ts after its own checks: the switch is on, the member is under 100, not banned). Exactly 1 ticket, for that post's
  * owner. Anything else is refused, so nobody can add tickets by calling this with a made-up gardenbux ref.
  */
+/**
+ * 22.047 (Salem): PixelTickets bought with unionDollars are added only when THIS transaction already holds the UnionDollarLog row that spent
+ * them (store/union-dollars.ts spendOnPixelTickets: kind 'spent', for 'pixeltickets', the same member and exactly this many tickets).
+ */
+async function checkUnionDollarTickets(trx: any, userId: number, delta: number, ref: string) {
+  const match = /^uniondollars:(\d+):([A-Za-z0-9-]{8,64})$/.exec(ref);
+  if (!match) return false;
+  const spent = await trx.selectFrom('UnionDollarLog').select(['user_id', 'delta_cents', 'kind', 'detail_json']).where('ref', '=', `ud:ud-px:${match[1]}:${match[2]}:seller`).executeTakeFirst();
+  let detail: any = {};
+  try { detail = JSON.parse(spent?.detail_json || '{}'); } catch { detail = {}; }
+  if (!spent || Number(spent.user_id) !== userId || Number(match[1]) !== userId || spent.kind !== 'spent' || Number(spent.delta_cents) >= 0 || detail.for !== 'pixeltickets' || Number(detail.tickets) !== delta) {
+    throw new Error(`PixelTickets refused: ${ref} has no matching unionDollars payment.`);
+  }
+  return true;
+}
+
 async function checkGardenBuxTickets(trx: any, userId: number, delta: number, ref: string) {
   const match = /^gardenbux:(\d+):(\d+)$/.exec(ref);
   if (!match) return false;
@@ -90,7 +107,7 @@ async function checkGardenBuxTickets(trx: any, userId: number, delta: number, re
 export async function creditPixelTicketsIn(trx: any, userId: number, delta: number, ref: string, reason: string): Promise<number | null> {
   const already = await trx.selectFrom('PixelTicketLedger').select('id').where('ref', '=', ref).executeTakeFirst();
   if (already) return null; // this ref was already counted
-  if (delta > 0 && !(await checkGardenBuxTickets(trx, userId, delta, ref))) await checkBoughtTickets(trx, userId, delta, ref);
+  if (delta > 0 && !(await checkGardenBuxTickets(trx, userId, delta, ref)) && !(await checkUnionDollarTickets(trx, userId, delta, ref))) await checkBoughtTickets(trx, userId, delta, ref);
   const current = await trx.selectFrom('MillionPixelUserTickets').select('total_pixeltickets').where('user_id', '=', userId).executeTakeFirst();
   const before = Number(current?.total_pixeltickets || 0);
   const recorded = delta >= 0 ? delta : -Math.min(before, -delta); // what is really added or taken
@@ -141,7 +158,13 @@ export async function inventoryFor(userId: number, recentLimit = 15) {
   const tickets = await db.selectFrom('MillionPixelUserTickets').select('total_pixeltickets').where('user_id', '=', userId).executeTakeFirst();
   const others = await db.selectFrom('UserInventoryItems').select(['kind', 'item_key', 'name', 'quantity', 'updated_at'])
     .where('user_id', '=', userId).where('quantity', '>', 0).orderBy('kind').orderBy('item_key').execute();
+  // 22.047 (Salem): unionDollars are an inventory item too. Their number IS the ledger's seller account (store/union-dollars.ts), shown
+  // here in cents (the browser shows "$100.00 unionDollars"); only when the member has some.
+  const unionDollars = await db.selectFrom('WalletLedger').select(sql<number>`coalesce(sum(delta_cents), 0)`.as('cents')).where('account', '=', 'seller').where('user_id', '=', userId).executeTakeFirst();
+  const unionDollarCents = Math.max(0, Number(unionDollars?.cents || 0));
   const items = [
+    ...(unionDollarCents > 0 ? [{ kind: 'uniondollars', key: 'uniondollars', name: 'unionDollars', quantity: unionDollarCents,
+      usedFor: 'Spend on PixelTickets, pay off what you owe, or withdraw once Stripe Connect is on (1 unionDollar = $1)', usedIn: 'Home → My Store → SellerAccount' }] : []),
     { kind: 'pixeltickets', key: 'pixeltickets', name: INVENTORY_KINDS.pixeltickets.name, quantity: tickets?.total_pixeltickets || 0,
       usedFor: INVENTORY_KINDS.pixeltickets.usedFor, usedIn: INVENTORY_KINDS.pixeltickets.usedIn,
       // 22.040: the same number as coloured tickets (display only; the number is the truth).

@@ -3,7 +3,7 @@
 //   Seller payouts (README 21.026, Salem C/H/I): UnionWallet totals, then every member sale with its buyer and
 //     shipping photo. User id 1 either releases exactly that sale's 97% to the seller account (after seeing the
 //     amount; the 3% stays in UnionWallet), or denies the sale and the buyer is refunded in full through WooCommerce.
-//     Released money is then sent to the seller by hand and recorded with "Payout sent" (never retried by the site).
+//     ~~Released money is then sent to the seller by hand and recorded with "Payout sent"~~ (22.047: the seller withdraws it through Stripe Connect; nothing is sent by hand).
 //   Problems: store steps that failed (they are tried again every hour; payments are never retried).
 //   Million-Pixel switch and Chatroom 3 password (user id 1).
 //   v3.6.01 (README 22.021–22.023, user id 1): "Send the rest to WooCommerce" on the SKU report, and the WooCommerce items editor tab.
@@ -26,7 +26,7 @@ const api = async (path: string, init: RequestInit = {}) => {
 };
 const money = (cents: number) => `$${(Number(cents || 0) / 100).toFixed(2)}`;
 
-type Tab = 'skus' | 'payouts' | 'problems' | 'switches' | 'woo';
+type Tab = 'skus' | 'payouts' | 'withdrawals' | 'problems' | 'switches' | 'woo'; // 22.047: + withdrawals
 
 export default function StoreAdminPanel({ onClose }: { onClose: () => void }) {
   const { user } = useAuth();
@@ -44,6 +44,7 @@ export default function StoreAdminPanel({ onClose }: { onClose: () => void }) {
         const [escrow, wallet] = await Promise.all([api('/api/store/admin/escrow'), api('/api/store/admin/wallet').catch(() => null)]);
         setData({ ...escrow, wallet });
       }
+      if (tab === 'withdrawals') setData(await api('/api/store/admin/withdrawals')); // 22.047
       if (tab === 'problems') setData(await api('/api/store/admin/actions?problems=1'));
       if (tab === 'switches') setData({ pixel: isOne ? await api('/api/million-pixel/admin/open') : null });
       if (tab === 'woo') setData({}); // the editor loads its own list
@@ -74,7 +75,7 @@ export default function StoreAdminPanel({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <div className="mb-2 flex flex-wrap gap-1" role="tablist">
-          {([['payouts', 'Seller payouts'], ['skus', 'SKU report'], ...(isOne ? [['woo', 'WooCommerce items']] as const : []), ['problems', 'Problems'], ['switches', 'Switches']] as const).map(([key, label]) => (
+          {([['payouts', 'Seller payouts'], ['withdrawals', 'Withdrawals'], ['skus', 'SKU report'], ...(isOne ? [['woo', 'WooCommerce items']] as const : []), ['problems', 'Problems'], ['switches', 'Switches']] as const).map(([key, label]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
               className={`rounded px-3 py-1 text-xs font-semibold ${tab === key ? 'bg-orange-600 text-black' : 'border border-gray-700'}`}>{label}</button>
           ))}
@@ -86,6 +87,7 @@ export default function StoreAdminPanel({ onClose }: { onClose: () => void }) {
           {tab === 'skus' && data && <SkuReport report={data} />}
           {tab === 'woo' && isOne && <WooItemsEditor />}
           {tab === 'payouts' && data && <Payouts rows={data.escrow || []} wallet={data.wallet} isOne={isOne} act={act} />}
+          {tab === 'withdrawals' && data && <Withdrawals rows={data.withdrawals || []} isOne={isOne} act={act} />}
           {tab === 'problems' && data && (
             (data.actions || []).length === 0 ? <p className="text-gray-400">No failed store steps.</p> : (
               <table className="w-full"><tbody>
@@ -128,7 +130,8 @@ function SkuReport({ report }: { report: any }) {
 const ESCROW_STATES: Record<string, string> = {
   awaiting_shipment: 'Paid, waiting for the seller to ship (7 days)',
   shipped_proof_submitted: 'Seller says shipped: check the photos',
-  admin_approved: 'Released to seller (money still to send)',
+  // ~~admin_approved: 'Released to seller (money still to send)',~~ (22.048: the money is the seller's unionDollars now)
+  admin_approved: 'Released: in the seller\'s unionDollars (they spend or withdraw it)',
   payout_sent: 'Money sent to seller',
   payout_failed: 'Sending the money failed',
   denied: 'Denied, buyer refunded',
@@ -142,7 +145,7 @@ function WalletTotals({ wallet }: { wallet: any }) {
       <div className="font-semibold">UnionWallet</div>
       <div>Union's own money (3% shares and union store sales): {money(wallet.union_cents)}</div>
       <div>Held for sales not released yet: {money(wallet.held_cents)}</div>
-      <div>Released to sellers, still to send: {money(wallet.owed_to_sellers_cents)}</div>
+      <div>Released to sellers as unionDollars, not spent or withdrawn yet: {money(wallet.owed_to_sellers_cents)}</div>{/* ~~still to send~~ (22.048) */}
       {(wallet.owed_by_seller || []).length > 0 && (
         <ul className="ml-4 list-disc text-gray-300">
           {wallet.owed_by_seller.map((s: any) => <li key={s.user_id}>{s.username || `user ${s.user_id}`}: {money(s.cents)}</li>)}
@@ -168,7 +171,11 @@ function WalletTotals({ wallet }: { wallet: any }) {
 function Payouts({ rows, wallet, isOne, act }: { rows: any[]; wallet: any; isOne: boolean; act: (label: string, run: () => Promise<any>) => void }) {
   const release = (r: any) => {
     const who = r.seller || `user ${r.seller_user_id}`;
-    const ok = window.confirm(`Release sale #${r.id} (${r.name} ×${r.quantity}, sale ${money(r.gross_cents)})?\n\n${money(r.seller_cents)} (97%) goes to ${who}'s seller account.\n${money(r.union_cents)} (3%) stays in UnionWallet.\n\nOnly this sale's money is released.`);
+    // ~~`… ${money(r.seller_cents)} (97%) goes to ${who}'s seller account. …`~~ (22.048, Salem: show the costs so it adds up to the sale)
+    const tax = Number(r.tax_cents) || 0, fee = Number(r.card_fee_cents) || 0;
+    const ok = window.confirm(`Release sale #${r.id} (${r.name} ×${r.quantity}, sale ${money(r.gross_cents)})?\n\n`
+      + `Sales tax: ${money(tax)}\nCard fee: ${money(fee)}${r.card_fee_source === 'estimate' ? ' (estimate)' : ''}\n`
+      + `${money(r.seller_cents)} unionDollars (97% of what is left) go to ${who}'s SellerAccount.\n${money(r.union_cents)} (3%) stays in UnionWallet.\n\nOnly this sale's money is released.`);
     if (ok) act(`Release sale #${r.id}`, () => api(`/api/store/admin/escrow/${r.id}/approve`, { method: 'POST', body: JSON.stringify({ seller_cents: r.seller_cents }) }));
   };
   const deny = (r: any, again = false) => {
@@ -186,7 +193,8 @@ function Payouts({ rows, wallet, isOne, act }: { rows: any[]; wallet: any; isOne
             <li key={r.id} className="rounded border border-gray-800 p-2">
               <div className="font-semibold">Sale #{r.id} · {r.name} ×{r.quantity} <span className="font-normal text-gray-500">order {r.wc_order_id}</span></div>
               <div>Seller: {r.seller || `user ${r.seller_user_id}`} · Buyer: {r.buyer || 'unknown'}</div>
-              <div>Sale {money(r.gross_cents)} → seller {money(r.seller_cents)} (97%), UnionWallet {money(r.union_cents)} (3%)</div>
+              {/* ~~Sale → seller (97%), UnionWallet (3%)~~ (22.048: the tax and card fee are shown, so the parts add up to the sale) */}
+              <div data-sale-split>Sale {money(r.gross_cents)} = tax {money(Number(r.tax_cents) || 0)} + card fee {money(Number(r.card_fee_cents) || 0)}{r.card_fee_source === 'estimate' ? ' (estimate)' : ''} + seller {money(r.seller_cents)} unionDollars (97%) + UnionWallet {money(r.union_cents)} (3%)</div>
               <div className={['payout_failed', 'denied'].includes(r.state) ? 'text-red-400' : 'text-gray-300'}>{ESCROW_STATES[r.state] || String(r.state).replace(/_/g, ' ')}</div>
               {r.tracking && <div className="text-gray-400">{r.carrier} {r.tracking}</div>}
               {(r.photos || []).length > 0 ? (
@@ -211,7 +219,10 @@ function Payouts({ rows, wallet, isOne, act }: { rows: any[]; wallet: any; isOne
                   {r.state === 'shipped_proof_submitted' && <Button size="sm" onClick={() => release(r)}>Release {money(r.seller_cents)}</Button>}
                   {['awaiting_shipment', 'shipped_proof_submitted'].includes(r.state) && <Button size="sm" variant="outline" onClick={() => deny(r)}>Deny and refund buyer</Button>}
                   {r.state === 'denied' && r.refund_state === 'failed' && <Button size="sm" variant="outline" onClick={() => deny(r, true)}>Refund again</Button>}
-                  {['admin_approved', 'payout_failed'].includes(r.state) && (<>
+                  {/* 22.047 (Salem): the seller withdraws their released 97% themselves (Home → My Store → SellerAccount); what
+                      Stripe Connect sends shows in the Withdrawals tab (nothing by hand). ~~Payout sent / Payout failed buttons per sale~~ (kept below, switched off) */}
+                  {['admin_approved', 'payout_failed'].includes(r.state) && <span className="text-gray-400">In {r.seller || 'the seller'}'s SellerAccount: they withdraw it themselves.</span>}
+                  {false && ['admin_approved', 'payout_failed'].includes(r.state) && (<>
                     <Button size="sm" onClick={() => {
                       const reference = window.prompt(`You sent ${money(r.seller_cents)} to ${r.seller || 'the seller'}. Its reference (bank or Stripe transfer id):`);
                       if (reference) act(`Payout #${r.id}`, () => api(`/api/store/admin/escrow/${r.id}/payout`, { method: 'POST', body: JSON.stringify({ outcome: 'sent', reference }) }));
@@ -223,6 +234,33 @@ function Payouts({ rows, wallet, isOne, act }: { rows: any[]; wallet: any; isOne
                   </>)}
                 </div>
               )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// 22.047 (Salem): sellers' withdrawals ($100.00 or more, once a week). Not an approval list: the money is already theirs. Salem E: "no send
+// by hand": Stripe Connect sends each one once it is set up (README 23.4); until then sellers can't start one, so this list stays empty.
+// ~~Mark sent / Return to seller buttons~~ (switched off with their routes; Stripe Connect's webhook finishes or returns a withdrawal).
+// Venmo and Cash App were taken out; crypto is ready but switched off (Salem F).
+const WITHDRAW_STATES: Record<string, string> = { queued: 'Waiting for Stripe', sending: 'Being sent by Stripe', sent: 'Sent', returned: 'Returned to the seller', cancelled: 'Cancelled by the seller' };
+function Withdrawals({ rows }: { rows: any[]; isOne?: boolean; act?: (label: string, run: () => Promise<any>) => void }) {
+  return (
+    <div data-admin-withdrawals>
+      <p className="mb-2 text-gray-400">Sellers withdraw their own money (it became theirs when you released the sale). Stripe Connect sends each withdrawal once it is set up (README 23.4); nothing is sent by hand. Until then the Withdraw button is off for sellers.</p>
+      {!rows.length ? <p className="text-gray-400">No withdrawals yet.</p> : (
+        <ul className="space-y-2">
+          {rows.map(r => (
+            <li key={r.id} className="rounded border border-gray-800 p-2" data-admin-withdrawal={r.id}>
+              <div className="font-semibold">#{r.id} · {money(r.amount_cents)} · {r.seller || `user ${r.seller_user_id}`}</div>
+              <div className="break-all">To their {r.to} · asked {String(r.created_at || '').slice(0, 16).replace('T', ' ')}{r.fee_cents ? ` · Stripe's fee ${money(r.fee_cents)} (paid by the seller)` : ''}</div>
+              <div className={r.state === 'returned' ? 'text-red-400' : 'text-gray-300'}>{WITHDRAW_STATES[r.state] || r.state}</div>
+              {r.provider_error && <div className="text-red-400">No clear answer from Stripe: {r.provider_error}.</div>}
+              {r.reference && <div className="break-all text-gray-400">ref {r.reference}</div>}
+              {r.return_reason && <div className="text-gray-400">Why: {r.return_reason}</div>}
             </li>
           ))}
         </ul>

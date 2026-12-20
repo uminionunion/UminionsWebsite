@@ -21,8 +21,9 @@ export default function InventoryPanel({ active, onUse }: { active: boolean; onU
         const button = ITEM_LOOK[item.kind]?.button;
         return <li key={`${item.kind}:${item.key}`} className="flex flex-wrap items-center gap-2 rounded border border-gray-800 p-2" data-inventory-item={item.kind}>
           {item.kind === 'pixeltickets' ? <Ticket className="h-5 w-5 text-cyan-300" aria-hidden="true" /> : <Package className="h-5 w-5" aria-hidden="true" />}
-          <span className="font-semibold">{item.name}</span>
-          <span className="tabular-nums text-lg font-bold" data-inventory-quantity>{item.quantity.toLocaleString()}</span>
+          {item.kind !== 'uniondollars' && <span className="font-semibold">{item.name}</span>}
+          {/* 22.047 (Salem): unionDollars are kept in cents and shown as "$100.00 unionDollars" */}
+          <span className="tabular-nums text-lg font-bold" data-inventory-quantity>{item.kind === 'uniondollars' ? `$${(item.quantity / 100).toFixed(2)} unionDollars` : item.quantity.toLocaleString()}</span>
           {item.kind === 'pixeltickets' && <TicketColourChips total={item.quantity} className="basis-full" />}
           {item.usedFor && <span className="text-xs text-muted-foreground">{item.usedFor}{item.usedIn ? ` (${item.usedIn})` : ''}</span>}
           {button && onUse && <Button type="button" size="sm" variant="outline" className="ml-auto" onClick={() => {

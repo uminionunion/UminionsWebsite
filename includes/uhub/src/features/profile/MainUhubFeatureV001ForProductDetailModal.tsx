@@ -15,7 +15,7 @@ import { addToMainCart, checkoutNow } from '../../lib/internal-cart';
 
 // 22.044 (Salem B): the description under the picture, up to the halfway mark of the row. A few lines are shown; "Read more" appears
 // only when the text is longer than that, and opens the rest in place ("Show less" closes it).
-const ProductDescription = ({ text }: { text: string }) => {
+const ProductDescription = ({ text, lines = 4 }: { text: string; lines?: number }) => {
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [long, setLong] = useState(false);
@@ -27,7 +27,7 @@ const ProductDescription = ({ text }: { text: string }) => {
   // 22.046 (Salem A): ~~sm:w-1/2, left of the buttons~~ → under the button row, as wide as the picture.
   return <div className="w-full min-w-0" data-product-detail-description>
     <div ref={box} className="whitespace-pre-wrap text-sm text-gray-200"
-      style={open ? undefined : { display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{text}</div>
+      style={open ? undefined : { display: '-webkit-box', WebkitLineClamp: lines, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{text}</div>
     {(long || open) && <button type="button" className="mt-1 bg-transparent p-0 text-xs font-semibold text-orange-400 hover:underline" onClick={() => setOpen(value => !value)}
       aria-expanded={open} data-product-detail-read-more>{open ? 'Show less' : 'Read more'}</button>}
   </div>;
@@ -157,8 +157,9 @@ const MainUhubFeatureV001ForProductDetailModal: React.FC<MainUhubFeatureV001ForP
           {sellerName && <p className="mt-1 w-full text-right text-sm font-semibold text-gray-300" data-product-detail-seller>-{sellerName}</p>}
         </DialogHeader>
 
-        {/* Middle - Picture, then (22.046, Salem A) the buy row lined up with the picture's own edges, then the description */}
-        <div className="flex flex-col items-center p-4 sm:p-6" data-product-detail-middle>
+        {/* Middle - Picture, then (22.046, Salem A) the buy row lined up with the picture's own edges. 22.047 (Salem A): the description sits
+            BESIDE the picture, in the empty space on its right, right under the "-<seller>" line (on a phone it goes under the buy row). */}
+        <div className="flex flex-col items-center gap-4 p-4 sm:flex-row sm:items-start sm:justify-center sm:p-6" data-product-detail-middle>
           <div className="flex w-full flex-col sm:w-2/3" data-product-detail-column>
             <div className="flex w-full items-center justify-center overflow-hidden rounded bg-black" data-product-detail-picture>
               {product.image_url ? (
@@ -200,8 +201,10 @@ const MainUhubFeatureV001ForProductDetailModal: React.FC<MainUhubFeatureV001ForP
             </div>
 
             {/* ~~{product.description || "No description available."}~~ (22.043: no description = nothing shown) */}
-            {description && <div className="mt-3 w-full border-t border-gray-800 pt-3" data-product-detail-description-row><ProductDescription text={description} /></div>}
+            {/* ~~{description && <div className="mt-3 w-full border-t border-gray-800 pt-3" data-product-detail-description-row>…</div>}~~
+                (22.047, Salem A: "the description would look better underneath the author", in the black space right of the picture) */}
           </div>
+          {description && <div className="w-full min-w-0 border-t border-gray-800 pt-3 sm:flex-1 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0" data-product-detail-description-side><ProductDescription text={description} lines={16} /></div>}
         </div>
 
         {/* ~~Under the picture: Description (left half) · Add to cart · Checkout · Price in one wrapping row~~ (22.046, Salem A: "almost like they

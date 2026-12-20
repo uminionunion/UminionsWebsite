@@ -153,8 +153,14 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
     // Shipping 5.00 is shared by price: tee 20.00 of 40.00 → 2.50 (250 cents)... the tee line is 2000 of 3000 cents of line totals.
     const shippingShare = Math.floor(500 * 2000 / 3000);
     const gross = 2000 + 140 + shippingShare;
+    // ~~[4, gross, Math.floor(gross * 0.97), gross - Math.floor(gross * 0.97), 'awaiting_shipment'] (97% of item + tax + shipping share)~~
+    // 22.047 round 4 (Salem: "Seller covers all costs", "The 3% to union goes last"): tax and the card fee come off first, then 97% / 3%.
+    const fee = escrow[0].card_fee_cents;
+    assert.deepEqual([escrow[0].tax_cents, escrow[0].card_fee_source], [140, 'estimate'], 'the line\'s tax is kept apart; no Stripe fee on the order yet, so an estimate');
+    assert.ok(fee > 0 && fee < 200, `the line's share of the card fee (got ${fee})`);
+    const sellerShare = Math.floor((gross - 140 - fee) * 0.97);
     assert.deepEqual([escrow[0].seller_user_id, escrow[0].gross_cents, escrow[0].seller_cents, escrow[0].union_cents, escrow[0].state],
-      [4, gross, Math.floor(gross * 0.97), gross - Math.floor(gross * 0.97), 'awaiting_shipment'], '97% seller / 3% Union of item + tax + shipping share');
+      [4, gross, sellerShare, gross - 140 - fee - sellerShare, 'awaiting_shipment'], '97% seller / 3% Union of what is left after tax and card fee');
     assert.equal(tickets(5), 200, '2 packs × 100 PixelTickets, credited once');
     assert.equal(db.prepare("SELECT count(*) AS n FROM PixelTicketLedger WHERE ref LIKE 'wc:101:%'").get().n, 1);
     assert.equal(notes.filter(n => n.id === 101 && n.delivered).length, 1, '"delivered" written back to WooCommerce once');
@@ -177,7 +183,7 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
     // ---- 3. The seller and user 1 ----
     const sales = await (await call('/api/store/my-sales', { user: 4 })).json();
     assert.ok(JSON.stringify(sales).includes('Seller tee'), 'the seller sees the sale');
-    assert.equal(sales.summary.waiting_cents, Math.floor(gross * 0.97), 'Sales Section: money waiting for this sale');
+    assert.equal(sales.summary.waiting_cents, sellerShare, 'Sales Section: money waiting for this sale'); // ~~Math.floor(gross * 0.97)~~ (22.047 round 4)
     const escrowId = escrow[0].id;
     // Ship-to comes from the WooCommerce checkout, for the seller (and user 1) only.
     const shipTo = await call(`/api/store/my-sales/${escrowId}/ship-to`, { user: 4 });
@@ -217,6 +223,21 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
     assert.equal((await call(`/api/store/admin/escrow/${escrowId}/approve`, { user: 1, method: 'POST', body: { seller_cents: escrow[0].seller_cents } })).status, 200);
     const approvedMail = mail(4, 'Approved:%');
     assert.ok(approvedMail && approvedMail.body.includes(`${(escrow[0].seller_cents / 100).toFixed(2)}`) && approvedMail.body.includes('The unionHouse'), 'the seller is told how much moved to their seller account');
+    // 22.048 (Salem): the umiMails say unionDollars and show the costs, and a copy of each is kept with the numbers it was built from.
+    assert.ok(approvedMail.body.includes('unionDollars') && approvedMail.body.includes('card fee'), 'the approval says unionDollars and shows the fee');
+    const copies = db.prepare('SELECT kind, user_id, subject, body, amounts_json FROM StoreMailRecords WHERE escrow_id = ? ORDER BY id').all(escrowId);
+    for (const kind of ['sale', 'shipped', 'approved']) assert.ok(copies.some(c => c.kind === kind), `a copy of the "${kind}" umiMail is kept`);
+    const approvedCopy = copies.find(c => c.kind === 'approved');
+    assert.equal(approvedCopy.body, approvedMail.body, 'the copy is word for word what the seller got');
+    assert.deepEqual([JSON.parse(approvedCopy.amounts_json).seller_cents, JSON.parse(approvedCopy.amounts_json).tax_cents, JSON.parse(approvedCopy.amounts_json).card_fee_cents], [escrow[0].seller_cents, 140, fee]);
+    const receiptCopy = db.prepare("SELECT body, amounts_json FROM StoreMailRecords WHERE kind = 'receipt' AND wc_order_id = 101").get();
+    assert.ok(receiptCopy && receiptCopy.body === receiptMail.body, 'the buyer\'s receipt is kept word for word');
+    const receiptNumbers = JSON.parse(receiptCopy.amounts_json);
+    assert.ok(receiptCopy.body.includes(`Tax: ${(receiptNumbers.tax_cents / 100).toFixed(2)} USD`), 'with the tax it was built from (the order\'s tax as WooCommerce gave it)');
+    assert.equal(receiptNumbers.lines.find(l => l.name === 'Seller tee').tax_cents, 140, 'and each line\'s own tax');
+    const listed = await (await call('/api/store/admin/mail-records?order=101', { user: 1 })).json();
+    assert.ok(listed.records.some(x => x.kind === 'receipt'), 'user id 1 can read the copies');
+    assert.equal((await call('/api/store/admin/mail-records?order=101', { user: 5 })).status, 403, 'nobody else');
     assert.deepEqual([ledger(`escrow:${escrowId}:held`), ledger(`escrow:${escrowId}:seller`), ledger(`escrow:${escrowId}:union`)],
       [0, escrow[0].seller_cents, escrow[0].union_cents], 'release: 97% to the seller account, 3% to UnionWallet');
     const wallet = await (await call('/api/store/admin/wallet', { user: 1 })).json();

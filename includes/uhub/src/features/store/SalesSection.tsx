@@ -5,6 +5,7 @@
 // the sale and refunds the buyer. 21.029 (Salem B): ship and say so within 7 days ("Ship by"), up to 5 photos, "The unionHouse" wording.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '../../components/ui/button';
+import SellerAccountPanel from './SellerAccountPanel'; // 22.047 (Salem): SellerAccount + Withdraw
 
 const money = (cents: number) => `$${(Number(cents || 0) / 100).toFixed(2)}`;
 const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '');
@@ -12,9 +13,10 @@ const MAX_PHOTOS = 5;
 const STATES: Record<string, string> = {
   awaiting_shipment: 'Ship it to the address below, then press "I shipped it" and add photos',
   shipped_proof_submitted: 'You marked it shipped. The unionHouse is checking your photos',
-  admin_approved: 'Approved: your 97% is in your seller account. The unionHouse is sending it to you',
+  // ~~admin_approved: 'Approved: your 97% is in your seller account. The unionHouse is sending it to you',~~ (22.047: sellers withdraw it themselves)
+  admin_approved: 'Approved: your 97% is in your SellerAccount. Withdraw it whenever you like (above)',
   payout_sent: 'Paid to you',
-  payout_failed: 'Sending your money failed. The unionHouse will send it again',
+  payout_failed: 'Sending your money failed. It is still in your SellerAccount',
   refunded: 'Refunded to the buyer',
   denied: 'Not approved, so the buyer was refunded',
 };
@@ -44,15 +46,12 @@ export default function SalesSection() {
     <section className="uhub-sales-section rounded-lg border p-4 text-sm text-white" aria-label="Sales Section">
       <h3 className="mb-2 font-bold">Sales Section</h3>
       {error && <p className="text-red-400">{error}</p>}
-      {summary && (
-        <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4" data-sales-summary>
-          <Tile label="Made so far" value={money(summary.earned_cents)} sub="released to you" />
-          <Tile label="Waiting" value={money(summary.waiting_cents)} sub="until shipped and checked" />
-          <Tile label="Approved, not sent yet" value={money(summary.released_cents)} sub="The unionHouse sends it" />
-          <Tile label="Sent to you" value={money(summary.paid_out_cents)} sub="paid out" />
-        </div>
-      )}
-      <p className="mb-2 text-xs text-gray-400">You get 97% of each sale (the item, its tax and its share of shipping). The unionHouse holds the money in UnionWallet until you ship and it checks your photos. Please ship and press "I shipped it" within 7 days of the sale, or the money may be returned to the buyer.</p>
+      {/* 22.047 (Salem): the SellerAccount (Bought&NotYetShipped, waiting for approval, Approved to cash out, …) and the Withdraw button */}
+      <SellerAccountPanel />
+      {/* ~~The four tiles below (Made so far / Waiting / Approved, not sent yet / Sent to you)~~ (22.047: the SellerAccount above shows them) */}
+      {/* ~~{summary && (<div data-sales-summary> Made so far · Waiting · Approved, not sent yet · Sent to you </div>)}~~
+          (22.047: the SellerAccount above shows the same money, plus Withdraw; `summary` is still read for anything that needs it) */}
+      <p className="mb-2 text-xs text-gray-400">You get 97% of each sale (the item, its tax and its share of shipping). The unionHouse holds the money in UnionWallet until you ship and it checks your photos; then it moves into your SellerAccount, ready to withdraw. Please ship and press "I shipped it" within 7 days of the sale, or the money may be returned to the buyer.</p>
       {sales.length === 0 ? <p className="text-xs text-gray-400">No sales yet. When someone buys one of your products, it shows up here with the address to ship it to.</p> : (
         <ul className="space-y-2 text-xs">
           {sales.map(s => (

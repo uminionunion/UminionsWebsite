@@ -73,6 +73,34 @@ module.exports = function initSweepBatches(db, dataDir) {
   // 22.046 (Salem, v3.6.13): a comment may carry one picture (JPG, PNG, WebP or a phone's HEIC/HEIF, stored as a cleaned file).
   addColumn('GardenBuxComments', 'picture_url', 'TEXT');
 
+  // 22.047 (Salem, 2026-12-19): the seller's SellerAccount and Withdraw. A released sale can now be paid out in parts (paid_out_cents,
+  // filled by withdrawals oldest sale first); each withdrawal request is a SellerWithdrawals row (held against the seller's "Approved to
+  // cash out" from the moment it is asked for: no approval step, Salem's approval of the shipping photos is the check), and
+  // SellerWithdrawalAllocations records which sale paid how much of it. States: queued (waiting to be sent), sending (kept for a future
+  // automatic sender, Stripe Connect), sent, returned (could not be sent: the money is free again), cancelled (by the seller while queued).
+  // Ways: bank, card, crypto. No bank or card numbers are ever stored; for crypto the coin, network and public wallet address (crypto-options.ts).
+  addColumn('SellerEscrow', 'paid_out_cents', 'INTEGER NOT NULL DEFAULT 0');
+  createSellerWithdrawalTables(db);
+
+  // 22.047 (Salem, "Union doesnt pay. Its just a middle man. Seller covers all costs"): a sale's sales tax and its share of Stripe's card fee
+  // come out of the seller's side before the 97/3 split, and the Union's 3% comes last. StoreOrders.card_fee_cents = Stripe's real fee for the
+  // order (WooCommerce's `_stripe_fee`; NULL = not known yet, an estimate is used and marked). SellerEscrow keeps what was taken off.
+  addColumn('StoreOrders', 'card_fee_cents', 'INTEGER');
+  addColumn('SellerEscrow', 'tax_cents', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('SellerEscrow', 'card_fee_cents', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('SellerEscrow', 'card_fee_source', 'TEXT');
+  // unionDollars (1 unionDollar = $1): what the Union holds for a seller after user id 1 approves the shipping photos. The balance IS the
+  // ledger's `seller` account; UnionDollarLog is its paper copy: one append-only row for every unionDollar that arrives or leaves (where it
+  // came from, where it went, the balance after). SellerDebtPayoffs = a seller paying off what a refunded sale left them owing.
+  createUnionDollarTables(db, tableExists);
+  addColumn('SellerDebtPayoffs', 'rounding_penalty_cents', 'INTEGER NOT NULL DEFAULT 0'); // 22.048: the roundingUpPenaltyFee (Salem: debts round UP)
+
+  // 22.048 (Salem): "make sure the database that tracks these logs also tracks any umiMails we sent to these individuals more specifically
+  // like their receipts from purchases made. So that way we can double check if we sent them the right tax percentage or wrong numbers".
+  // StoreMailRecords = one row per store umiMail per person, written when it is sent (server/store/store-mail.ts): the exact subject and
+  // text they got, the order / sale / withdrawal / payoff it belongs to and the numbers it was built from. Append-only; kept 27 years.
+  createStoreMailRecords(db);
+
   // 22.044 (Salem A): "be sure we are logging what each user colored which pixel ... we have the logs of the history for which pixel was
   // painted by who when." MillionPixelPaintLog = one row per coat of paint, written in the same transaction as the paint: who (id + the
   // username at that moment), which pixel, which layer, the colour, the colour it covered, the tickets it cost and when (UTC). It is
@@ -83,6 +111,67 @@ module.exports = function initSweepBatches(db, dataDir) {
   // 22.041 (Salem): at most 50,000 new accounts a day, site-wide (server/auth.ts signupCapReached counts users.signed_up_at).
   if (tableExists('users') && columnsOf('users').includes('signed_up_at')) db.exec('CREATE INDEX IF NOT EXISTS users_signed_up_at ON users(signed_up_at)');
 };
+
+function createStoreMailRecords(db) {
+  const ISO_NOW = "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))";
+  db.exec(`CREATE TABLE IF NOT EXISTS StoreMailRecords (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, kind TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, link TEXT,
+    wc_order_id INTEGER, escrow_id INTEGER, withdrawal_id INTEGER, payoff_id INTEGER, amounts_json TEXT, delivered INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT ${ISO_NOW}, retain_until TEXT NOT NULL)`);
+  db.exec('CREATE INDEX IF NOT EXISTS StoreMailRecords_user ON StoreMailRecords(user_id, id)');
+  db.exec('CREATE INDEX IF NOT EXISTS StoreMailRecords_order ON StoreMailRecords(wc_order_id)');
+  db.exec('CREATE INDEX IF NOT EXISTS StoreMailRecords_escrow ON StoreMailRecords(escrow_id)');
+  db.exec(`CREATE TRIGGER IF NOT EXISTS StoreMailRecords_no_update BEFORE UPDATE ON StoreMailRecords
+    BEGIN SELECT RAISE(ABORT, 'StoreMailRecords is append-only (22.048)'); END`);
+  db.exec(`CREATE TRIGGER IF NOT EXISTS StoreMailRecords_no_delete BEFORE DELETE ON StoreMailRecords
+    BEGIN SELECT RAISE(ABORT, 'StoreMailRecords is append-only (22.048)'); END`);
+}
+
+function createUnionDollarTables(db, tableExists) {
+  const ISO_NOW = "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))";
+  db.exec(`CREATE TABLE IF NOT EXISTS UnionDollarLog (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, delta_cents INTEGER NOT NULL, balance_after_cents INTEGER NOT NULL,
+    kind TEXT NOT NULL, purpose TEXT, ref TEXT NOT NULL UNIQUE, escrow_id INTEGER, wc_order_id INTEGER, withdrawal_id INTEGER, detail_json TEXT,
+    created_at TEXT NOT NULL DEFAULT ${ISO_NOW})`);
+  db.exec('CREATE INDEX IF NOT EXISTS UnionDollarLog_user ON UnionDollarLog(user_id, id)');
+  db.exec(`CREATE TRIGGER IF NOT EXISTS UnionDollarLog_no_update BEFORE UPDATE ON UnionDollarLog
+    BEGIN SELECT RAISE(ABORT, 'UnionDollarLog is append-only (22.047)'); END`);
+  db.exec(`CREATE TRIGGER IF NOT EXISTS UnionDollarLog_no_delete BEFORE DELETE ON UnionDollarLog
+    BEGIN SELECT RAISE(ABORT, 'UnionDollarLog is append-only (22.047)'); END`);
+  db.exec(`CREATE TABLE IF NOT EXISTS SellerDebtPayoffs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, method TEXT NOT NULL CHECK (method IN ('uniondollars', 'pixeltickets')),
+    request_key TEXT NOT NULL, owed_cents INTEGER NOT NULL, pay_cents INTEGER NOT NULL, writeoff_cents INTEGER NOT NULL DEFAULT 0,
+    tickets INTEGER NOT NULL DEFAULT 0, rounding_penalty_cents INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'paid', 'cancelled', 'expired')),
+    wc_order_id INTEGER, created_at TEXT NOT NULL DEFAULT ${ISO_NOW}, paid_at TEXT, UNIQUE(user_id, request_key))`);
+  db.exec('CREATE INDEX IF NOT EXISTS SellerDebtPayoffs_user ON SellerDebtPayoffs(user_id, state)');
+  // An account whose `seller` ledger rows came before the log gets one opening row, so the paper copy adds up to the ledger from day one.
+  if (!tableExists('WalletLedger')) return;
+  const gaps = db.prepare(`SELECT w.user_id AS user_id, w.cents AS ledger, coalesce(l.cents, 0) AS logged FROM
+    (SELECT user_id, sum(delta_cents) AS cents FROM WalletLedger WHERE account = 'seller' AND user_id IS NOT NULL GROUP BY user_id) w
+    LEFT JOIN (SELECT user_id, sum(delta_cents) AS cents FROM UnionDollarLog GROUP BY user_id) l ON l.user_id = w.user_id
+    WHERE w.cents <> coalesce(l.cents, 0)`).all();
+  const insert = db.prepare(`INSERT OR IGNORE INTO UnionDollarLog (user_id, delta_cents, balance_after_cents, kind, purpose, ref) VALUES (?, ?, ?, 'opening', ?, ?)`);
+  for (const gap of gaps) {
+    insert.run(gap.user_id, gap.ledger - gap.logged, gap.ledger, 'unionDollars the Union already held for this seller when the log started (22.047)', `ud-opening:${gap.user_id}:${Date.now()}`);
+  }
+}
+
+function createSellerWithdrawalTables(db) {
+  const ISO_NOW = "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))";
+  db.exec(`CREATE TABLE IF NOT EXISTS SellerWithdrawals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, seller_user_id INTEGER NOT NULL, amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+    currency TEXT NOT NULL DEFAULT 'USD', method TEXT NOT NULL CHECK (method IN ('bank', 'card', 'crypto')),
+    crypto_asset TEXT, crypto_network TEXT, crypto_address TEXT, fee_cents INTEGER NOT NULL DEFAULT 0,
+    state TEXT NOT NULL DEFAULT 'queued' CHECK (state IN ('queued', 'sending', 'sent', 'returned', 'cancelled')), request_key TEXT NOT NULL,
+    reference TEXT, return_reason TEXT, provider TEXT, provider_ref TEXT, provider_status TEXT, provider_error TEXT, checked_at TEXT,
+    decided_by INTEGER, decided_at TEXT, created_at TEXT NOT NULL DEFAULT ${ISO_NOW}, retain_until TEXT NOT NULL,
+    UNIQUE(seller_user_id, request_key))`);
+  db.exec('CREATE INDEX IF NOT EXISTS SellerWithdrawals_state ON SellerWithdrawals(state, id)');
+  db.exec('CREATE INDEX IF NOT EXISTS SellerWithdrawals_seller ON SellerWithdrawals(seller_user_id, id)');
+  db.exec(`CREATE TABLE IF NOT EXISTS SellerWithdrawalAllocations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, withdrawal_id INTEGER NOT NULL, escrow_id INTEGER NOT NULL, cents INTEGER NOT NULL CHECK (cents > 0),
+    created_at TEXT NOT NULL DEFAULT ${ISO_NOW}, UNIQUE(withdrawal_id, escrow_id))`);
+}
 
 function createGardenBuxCommentTables(db) {
   const ISO_NOW = "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))";

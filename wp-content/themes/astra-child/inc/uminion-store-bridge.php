@@ -862,6 +862,8 @@ function uminion_store_order($body) {
         'shipping_tax' => (string) $order->get_shipping_tax(),
         'total_refunded' => (string) $order->get_total_refunded(),
         'payment_method' => (string) $order->get_payment_method(),
+        // 22.047 (Salem: the seller pays the card fee): Stripe's real fee for this order, saved by the WooCommerce Stripe plugin ('' until known).
+        'stripe_fee' => (string) $order->get_meta('_stripe_fee'),
         'date_created' => $created ? $created->date('c') : null,
         'date_paid' => $paid ? $paid->date('c') : null,
         'uhub_user_id' => $uhub_user > 0 ? $uhub_user : null,

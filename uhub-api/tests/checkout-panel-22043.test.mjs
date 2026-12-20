@@ -127,7 +127,8 @@ test('product close-up: title top, picture middle, then description · Add to ca
   assert.ok(!/["']No description available\.?["']/.test(detail.replace(/\/\/[^\n]*|\{\/\*[\s\S]*?\*\/\}/g, '')), 'never "No description available"');
   // ~~assert.ok(detail.includes('{description && ('), 'the description shows only when there is one');~~ (22.044)
   // ~~assert.ok(detail.includes('{description && <ProductDescription text={description} />}'), …)~~ (22.046: the description sits in its own row)
-  assert.ok(detail.includes('{description && <div className="mt-3 w-full border-t border-gray-800 pt-3" data-product-detail-description-row><ProductDescription text={description} /></div>}'), 'the description shows only when there is one'); // 22.046
+  // ~~assert.ok(detail.includes('{description && <div className="mt-3 w-full border-t border-gray-800 pt-3" data-product-detail-description-row>…'), …)~~ (22.047: beside the picture)
+  assert.match(detail, /\{description && <div className="[^"]*" data-product-detail-description-side><ProductDescription text=\{description\} lines=\{16\} \/><\/div>\}/, 'the description shows only when there is one'); // 22.047
   const layout = detail.slice(detail.indexOf('data-product-detail-layout'));
   // ~~… 'data-product-detail-description', 'data-product-detail-buy-row', 'data-product-detail-cart', 'data-product-detail-payment', …~~ (22.044)
   // ~~const order = ['data-product-detail-title', 'data-product-detail-picture', 'data-product-detail-buy-row', '<ProductDescription',

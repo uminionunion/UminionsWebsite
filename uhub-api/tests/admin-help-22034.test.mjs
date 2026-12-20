@@ -28,8 +28,9 @@ test('every Admin Hub button, Store tab and Traffic page has an adminHelp page',
   assert.ok(buttons.includes('adminHelp') && buttons.includes('UnionRadio#15 moderation'));
 
   const store = await read('features/store/StoreAdminPanel.tsx');
-  const tabs = [...store.matchAll(/\['(?:payouts|skus|woo|problems|switches)', '([^']+)'\]/g)].map(m => m[1]);
-  assert.equal(tabs.length, 5);
+  // ~~(?:payouts|skus|woo|problems|switches) … assert.equal(tabs.length, 5);~~ (22.047: + the Withdrawals tab)
+  const tabs = [...store.matchAll(/\['(?:payouts|withdrawals|skus|woo|problems|switches)', '([^']+)'\]/g)].map(m => m[1]);
+  assert.equal(tabs.length, 6);
   for (const label of tabs) assert.ok(covered.has(label), `Store tab "${label}" has no adminHelp page`);
   const woo = await read('features/store/WooItemsEditor.tsx');
   for (const label of ['Fix WooCommerce pictures', 'Check only', 'Send the rest to WooCommerce', 'Copy missing pictures only']) {
