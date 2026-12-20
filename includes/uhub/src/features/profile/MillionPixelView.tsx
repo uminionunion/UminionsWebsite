@@ -80,7 +80,7 @@ const MillionPixelView = () => {
   }, [historyPage]);
 
   // 22.047 (Salem): PixelTickets can be paid for with unionDollars (a seller's approved sales, 1 unionDollar = $1) instead of a card.
-  const [payWith, setPayWith] = useState<'card' | 'uniondollars'>('card');
+  // ~~const [payWith, setPayWith] = useState<'card' | 'uniondollars'>('card');~~ (22.049, Salem: no switch; clicking a pack asks, see below)
   const [unionDollars, setUnionDollars] = useState(0);
   const loadUnionDollars = useCallback(() => {
     if (!user) { setUnionDollars(0); return; }
@@ -89,7 +89,8 @@ const MillionPixelView = () => {
   useEffect(() => { loadUnionDollars(); }, [loadUnionDollars]);
   const buyWithUnionDollars = async (pack: { wc_id: number; price: string | null; pixeltickets: number }, label: string) => {
     const cents = Math.round(Number(pack.price) * 100);
-    if (!window.confirm(`Pay ${pack.price ? `$${pack.price}` : ''} in unionDollars for ${label}?`)) return;
+    // ~~if (!window.confirm(`Pay … in unionDollars for ${label}?`)) return;~~ (22.049: the question is asked once, when the pack is clicked)
+    void label;
     try {
       const response = await fetch('/api/uniondollars/pixeltickets', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ wc_id: pack.wc_id, request_key: (typeof crypto !== 'undefined' && 'randomUUID' in crypto) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}` }) });
@@ -236,13 +237,12 @@ const MillionPixelView = () => {
             {/* ~~Buy PixelTickets (opens the store):~~ (22.043: pays right here, in the checkout panel) */}
             {/* ~~Buy PixelTickets (pay right here):~~ (22.047, Salem B: "Option 1: Get PixelTickets to paint the MillionPixelBoard:") */}
             <p className="mb-1 text-xs font-semibold text-white" data-pixel-option-1>Option 1: Get PixelTickets to paint the MillionPixelBoard:</p>
-            {unionDollars > 0 && <div className="mb-2 flex flex-wrap items-center justify-center gap-2 text-[11px]" data-pixel-pay-with>
-              <span className="text-muted-foreground">Pay with:</span>
-              <button type="button" onClick={() => setPayWith('card')} aria-pressed={payWith === 'card'} className={`rounded border px-2 py-0.5 ${payWith === 'card' ? 'border-cyan-400 text-cyan-200' : 'border-gray-700 bg-transparent text-white'}`}>Card</button>
-              <button type="button" onClick={() => setPayWith('uniondollars')} aria-pressed={payWith === 'uniondollars'} className={`rounded border px-2 py-0.5 ${payWith === 'uniondollars' ? 'border-emerald-400 text-emerald-200' : 'border-gray-700 bg-transparent text-white'}`} data-pixel-pay-uniondollars>
-                unionDollars (${(unionDollars / 100).toFixed(2)})
-              </button>
-            </div>}
+            {/* ~~"Pay with: Card / unionDollars" switch (data-pixel-pay-with)~~ (22.049, Salem: "When they click em; they get asked if they wanna use
+                unionDollars (if they have enough in their inventory to even be asked. If they dont have enough for that pixelTicket; it defaults to
+                checkout of sidebar)". unionDollars are for PixelTickets only for now; README 23.6 says how to connect them to anything else later.) */}
+            {unionDollars > 0 && <p className="mb-2 text-center text-[11px] text-muted-foreground" data-pixel-uniondollars-note>
+              You have ${(unionDollars / 100).toFixed(2)} unionDollars. Pick a pack they cover and you'll be asked whether to use them.
+            </p>}
             <div className="flex flex-wrap justify-center gap-2">
               {packs.map(pack => {
                 // ~~if (!pack.permalink) return null;~~ (22.043: the panel needs only the WooCommerce product number)
@@ -254,11 +254,17 @@ const MillionPixelView = () => {
                 return <button key={pack.wc_id} type="button" title={label} aria-label={`Buy ${label}`}
                   onClick={() => {
                     trackMillionPixel('buy pack');
-                    if (payWith === 'uniondollars') { void buyWithUnionDollars(pack, label); return; } // 22.047
-                    openQuickBuy({ wcId: pack.wc_id, name: label, quantity: 1, permalink: pack.permalink });
+                    // ~~if (payWith === 'uniondollars') { void buyWithUnionDollars(pack, label); return; }~~ (22.049: asked on the click instead)
+                    const cents = Math.round(Number(pack.price) * 100);
+                    const enough = Boolean(user) && cents > 0 && unionDollars >= cents;
+                    if (enough && window.confirm(`Use $${(cents / 100).toFixed(2)} of your unionDollars for ${label}?\nYou have $${(unionDollars / 100).toFixed(2)} unionDollars.\n\nOK = pay with unionDollars\nCancel = pay by card instead`)) {
+                      void buyWithUnionDollars(pack, label);
+                      return;
+                    }
+                    openQuickBuy({ wcId: pack.wc_id, name: label, quantity: 1, permalink: pack.permalink }); // not enough unionDollars, or they said no
                   }}
                   className="flex w-[4.75rem] flex-col items-center rounded-lg border border-gray-700 bg-transparent px-1 py-1 text-center text-white hover:border-cyan-400 hover:bg-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300"
-                  data-pixel-pack={colour.key} data-pixel-pack-wc={pack.wc_id}>
+                  data-pixel-pack={colour.key} data-pixel-pack-wc={pack.wc_id} data-pixel-pack-ask-uniondollars={unionDollars > 0 && unionDollars >= Math.round(Number(pack.price) * 100) ? 'yes' : undefined}>
                   <CashStack colour={colour} />
                   <span className="text-[11px] font-semibold leading-tight">{colour.name}</span>
                   <span className="text-[11px] leading-tight text-muted-foreground tabular-nums">{pack.pixeltickets.toLocaleString()} · ${pack.price}</span>

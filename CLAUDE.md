@@ -173,13 +173,16 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
+- 22.049 2026-12-19 — unionDollars buy **PixelTickets only** (Salem; v3.6.15 ONEMOREEEE): clicking a Million-Pixel pack asks "use unionDollars?"
+  only when they cover it, else the side-panel checkout (switch removed); README 23.6 "Connecting unionDollars to anything else later" (payment
+  method steps + the protected `functions.php` line as a comment only, not added).
 - 22.048 2026-12-19 — **v3.6.14 okayOkayOkayOneeeeMoreeee** (Salem, with all of 22.047): copy of every store umiMail (`store/store-mail.ts` →
   `StoreMailRecords`, append-only, 27 y, `/api/store/admin/mail-records`); money words show tax + card fee + 97% + 3% + unionDollars (Seller
   payouts, Release box, umiMails); debts round UP, extra = `roundingUpPenaltyFee` to `union`; payoff PixelTickets go into the inventory.
 - 22.047 round 4 2026-12-19 — **unionDollars** (Salem; committed in v3.6.14): approved money = "$X unionDollars" (inventory + SellerAccount),
   `UnionDollarLog` paper copy, spend on PixelTickets (Million-Pixel "Pay with: unionDollars"), seller pays tax + Stripe fee before the 3%
   (bridge `stripe_fee`, estimate until known), refund fee → seller debt, selling paused, payoff by hand rounded down; Withdraw from unionDollars
-  ("CONNECT TO unionDollars"); members' items with unionDollars = NEXT (README 23.6). Privacy page updated. Test `union-dollars-22047.test.mjs`.
+  ("CONNECT TO unionDollars"); members' items with unionDollars = later, not built (22.049, README 23.6). Privacy page updated. Test `union-dollars-22047.test.mjs`.
 - 22.047 2026-12-19 — **SellerAccount + Withdraw** (Salem; committed in v3.6.14): `SellerAccountPanel.tsx` (Bought&NotYetShipped + waiting for approval
   counted from the ledger's `union_held` rows, Approved to cash out, on its way, paid out) + Withdraw with NO approval step (`server/store/withdrawals.ts`:
   $100.00 smallest, once a week, held at once, oldest sale first via `SellerEscrow.paid_out_cents` + `SellerWithdrawalAllocations`, ledger `seller` →

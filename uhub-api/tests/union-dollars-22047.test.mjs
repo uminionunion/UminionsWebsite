@@ -225,6 +225,13 @@ test('22.047: unionDollars wiring: seller pays costs, selling paused while owing
   assert.match(panel, /data-pay-debt-pixeltickets/);
   const view = noComments(await readFile(path.join(repo, 'includes', 'uhub', 'src', 'features', 'profile', 'MillionPixelView.tsx'), 'utf8'));
   assert.match(view, /fetch\('\/api\/uniondollars\/pixeltickets'/, 'PixelTickets can be paid with unionDollars');
+  // 22.049 (Salem): asked on the click only when the unionDollars cover the pack; otherwise (or on Cancel) the side-panel checkout; no switch.
+  assert.match(view, /const enough = Boolean\(user\) && cents > 0 && unionDollars >= cents;/);
+  assert.match(view, /if \(enough && window\.confirm\(`Use \$/, 'the question is only asked when they have enough');
+  assert.match(view, /void buyWithUnionDollars\(pack, label\);\s*return;\s*\}\s*openQuickBuy\(/, 'no, or not enough: the normal checkout');
+  assert.doesNotMatch(view, /data-pixel-pay-with|setPayWith/, 'the old Card / unionDollars switch is gone');
+  const routesCode = noComments(await readFile(path.join(root, 'server', 'store', 'routes.ts'), 'utf8'));
+  assert.deepEqual([...routesCode.matchAll(/storeRouter\.post\('(\/api\/uniondollars[^']*)'/g)].map(m => m[1]), ['/api/uniondollars/pixeltickets'], 'unionDollars buy PixelTickets only');
   const bridge = await readFile(path.join(repo, 'wp-content', 'themes', 'astra-child', 'inc', 'uminion-store-bridge.php'), 'utf8');
   assert.match(bridge, /'stripe_fee' => \(string\) \$order->get_meta\('_stripe_fee'\)/);
   const privacy = await readFile(path.join(repo, 'app-web', 'privacy-policy.html'), 'utf8');

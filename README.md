@@ -5464,13 +5464,13 @@ withdrawl. Never have the union pay anything without my permission."
   - **unionDollars** = the seller's `seller` ledger account (`server/store/union-dollars.ts`): shown as "$X unionDollars" in Home → My Inventory,
     the SellerAccount box "Approved: unionDollars" and `GET /api/uniondollars`. Paper copy `UnionDollarLog` (append-only by triggers, written in
     the same transaction as every `seller` ledger row via `logUnionDollars` / `ledgerRow` in `wallet.ts`; `moneyCheck()` checks it matches).
-  - **Spend on PixelTickets**: Million-Pixel Option 1 "Pay with: Card / unionDollars" → `POST /api/uniondollars/pixeltickets`.
+  - **Spend on PixelTickets**: Million-Pixel Option 1 ~~"Pay with: Card / unionDollars"~~ (22.049: asked on the click) → `POST /api/uniondollars/pixeltickets`.
   - **Owing**: a denied / refunded sale's card fee is the seller's (`seller_debt`); while owing, new items, restores, cart adds of their items and
     Withdraw are refused. Pay off by hand: `POST /api/store/seller-account/pay-debt` with unionDollars (rounded down to whole dollars) or
     PixelTickets ($2 packs, through the quick-buy checkout; `SellerDebtPayoffs`). ~~Rounded down, the rounded-off cents written off; the tickets
     are the payment~~ (22.048: rounded UP with a roundingUpPenaltyFee; the tickets go into the inventory too).
   - **Withdraw** pays out from unionDollars only; "CONNECT TO unionDollars" comments in `withdrawals.ts` and `SellerAccountPanel.tsx`; 23.6 has
-    the step-by-step joining guide. Buying members' items with unionDollars is NEXT, not built (23.6 steps).
+    the step-by-step joining guide. Buying members' items with unionDollars is not built (Salem 22.049: PixelTickets only for now; 23.6 "Connecting unionDollars to anything else later").
   - User id 1 can read anyone's log: `GET /api/store/admin/uniondollars/<userId>`. Privacy page: new section "Selling, unionDollars and fees".
   - **Schema:** `StoreOrders.card_fee_cents`; `SellerEscrow.tax_cents`, `card_fee_cents`, `card_fee_source`; tables `UnionDollarLog` (+ triggers
     `UnionDollarLog_no_update` / `_no_delete`, opening rows for any existing balance) and `SellerDebtPayoffs`.
@@ -5516,6 +5516,22 @@ up being to reach wholeNumber." and payoff PixelTickets into the seller's invent
 - **Undo:** put back the struck-out `import { sendSystemNotice } from '../umimail.js'` lines in `store/orders.ts`, `routes.ts`,
   `union-dollars.ts`, `withdrawals.ts` (the table can stay); put back the struck-out `roundDownDollars` / write-off lines and the `continue`
   in `orders.ts`'s PixelTickets payoff branch; put back the struck-out words.
+
+### 22.049 unionDollars for PixelTickets only, asked on the click (v3.6.15 ONEMOREEEE)
+
+Salem, 2026-12-19: "Users can only use unionDollars for pixelTickets for now. When they click em; they get asked if they wanna use unionDollars
+(if they have enough in their inventory to even be asked. If they dont have enough for that pixelTicket; it defaults to checkout of sidebar)";
+"We'll build pay with uniondollars for anything else another time. Just make sure readme explains how to create such connections"; mixing with
+a card and Union Store items: "nope. Not yet."; the payment method and its functions.php line: "add it as a comment inside the readme".
+
+- **Million-Pixel#23 → Option 1** (`MillionPixelView.tsx`): the "Pay with: Card / unionDollars" switch is gone. Clicking a pack whose price the
+  member's unionDollars cover asks "Use $X of your unionDollars for …? OK = pay with unionDollars, Cancel = pay by card instead". Not enough
+  unionDollars (or logged out) → no question, straight to the side-panel checkout, as before. A line above the packs says how many
+  unionDollars they have. The server is unchanged: PixelTickets are still the only thing unionDollars can buy.
+- **README 23.6** "Connecting unionDollars to anything else later": the rules, the WooCommerce payment method step by step, the one
+  `functions.php` line as a comment (not added to `functions.php`; it's protected), refunds, mixing with a card, tests.
+- **Tests:** `union-dollars-22047` checks the click question, the fallback to the side panel and that no switch is left.
+- **Undo:** put back the struck-out switch and `payWith` lines in `MillionPixelView.tsx`.
 
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
@@ -5869,8 +5885,9 @@ balance after. Triggers refuse every UPDATE and DELETE, so rows are never edited
 total ever differs from their ledger total. The seller sees their last 30 rows in the SellerAccount; user id 1 can read anyone's with
 `GET /api/store/admin/uniondollars/<userId>`.
 
-**Using them on PixelTickets** (built). Million-Pixel#23 → Option 1 → "Pay with: Card / unionDollars"; with unionDollars picked, a pack tile
-pays straight away (`POST /api/uniondollars/pixeltickets`, `spendOnPixelTickets`). The pack's price comes from WooCommerce (published,
+**Using them on PixelTickets** (built). ~~Million-Pixel#23 → Option 1 → "Pay with: Card / unionDollars"~~ (22.049, Salem: no switch) Million-Pixel#23 → Option 1: clicking a
+pack asks "Use $X of your unionDollars for …?" only when the member's unionDollars cover that pack; OK pays with them, Cancel (or not
+enough unionDollars) opens the normal side-panel checkout. Paying with them goes through (`POST /api/uniondollars/pixeltickets`, `spendOnPixelTickets`). The pack's price comes from WooCommerce (published,
 purchasable). One transaction: ledger `seller` − price, `union` + price (the Union sold the tickets), log row "spent", tickets added with ref
 `uniondollars:<user>:<key>` and ledger source `uniondollars`. `inventory.ts` refuses that ref unless the same transaction already holds the
 matching log row, so tickets can't be added this way without the unionDollars really being taken. One `request_key` = one buy; logged first.
@@ -5915,19 +5932,57 @@ The pieces are already joined in the code; these steps keep them joined when Str
 7. **Check:** in test mode, withdraw $100 of unionDollars; the SellerAccount shows $100 less, the log shows "withdrawn −$100.00", Paid out shows
    it with Stripe's fee, and Traffic → Store sales shows the money check OK.
 
-#### Buying members' items with unionDollars (NEXT, not built)
+#### Connecting unionDollars to anything else later (members' items, Union Store, mixing with a card): NOT built, step by step
 
-Salem: "Like buying other peoples wares and items with unionDollars". Steps when Salem says go:
-1. A small WooCommerce payment method "Pay with unionDollars" in a new `inc/uminion-uniondollars-gateway.php` (required from `functions.php`
-   only with Salem's OK, since `functions.php` is protected; or as a must-use plugin), shown only to a logged-in member whose unionDollars cover
-   the order total.
-2. At "Place order", WordPress asks uhub-api (`POST /api/uniondollars/pay-order`, inside-Docker only, with the order id) to take the total:
-   one transaction, ledger buyer's `seller` − total, `union_held` + total for each seller's line, log row "spent" with the order id, one
-   request key per order, logged first. If there isn't enough, nothing moves and the order stays unpaid.
-3. WordPress marks the order paid; the normal escrow then runs for each line (ship, photos, release). No Stripe card fee on such an order, so
-   `card_fee` is 0 for its lines.
-4. A refund of such an order goes back as unionDollars (log row "refund"), not to a card.
-5. Tests: buyer with too little is refused; two presses pay once; `moneyCheck()` stays true.
+~~#### Buying members' items with unionDollars (NEXT, not built)~~ (22.049, Salem, 2026-12-19: "Users can only use unionDollars for
+pixelTickets for now." … "We'll build pay with uniondollars for anything else another time. Just make sure readme explains how to create such
+connections when its time to connect unionDollars for other stuff." Mixing unionDollars and a card on one cart, and Union Store items 01–30:
+"nope. Not yet. Only pixelTickets can unionDollars be used on for now. Everything else is regular checkout." The payment method and its
+functions.php line: "add it as a comment inside the readme for when we integrate it for unionDollars".)
+
+**Today:** unionDollars pay for PixelTickets only (`POST /api/uniondollars/pixeltickets`, `spendOnPixelTickets` in `union-dollars.ts`).
+Everything else goes through the normal side-panel checkout with a card. Nothing below exists in the code yet.
+
+**The rules every new connection must keep** (the same as the PixelTickets one):
+- The amount leaves only the buyer's own `seller` ledger account (their unionDollars), checked inside ONE transaction against
+  `unionDollarsOf(userId, trx).available` (withdrawals on their way already count as used).
+- Every `seller` row goes through `ledgerRow(...)` / `moveTo(...)` in `wallet.ts`, so the `UnionDollarLog` row is written in the same
+  transaction (kind `spent`, with what it bought and the order id). Never insert into `WalletLedger` `seller` any other way.
+- Logged first in `StoreActionLog`; one `request_key` (or one WooCommerce order id) = one payment, never twice, never retried by itself.
+- `moneyCheck()` must stay true; the umiMail goes through `store/store-mail.ts` so its copy is kept.
+- A refund goes back as unionDollars (log row kind `refund`), never to a card.
+
+**Step by step: "Pay with unionDollars" at the WooCommerce checkout** (members' items first; Union Store items are the same steps with the
+whole line going to `union` instead of escrow):
+1. New file `wp-content/themes/astra-child/inc/uminion-uniondollars-gateway.php`: a WooCommerce payment method (a class extending
+   `WC_Payment_Gateway`, id `uminion_uniondollars`, title "Pay with unionDollars"). `is_available()` is true only when the shopper is logged
+   in to the uHub and uhub-api says their unionDollars cover the cart total (ask `GET /api/uniondollars` through the store bridge with the
+   member's uHub id; never trust a number from the browser).
+2. Register it in that same file:
+   ```php
+   add_filter('woocommerce_payment_gateways', function ($gateways) { $gateways[] = 'Uminion_UnionDollars_Gateway'; return $gateways; });
+   ```
+3. **Switch it on in `functions.php` (protected: only with Salem's OK).** This is the one line to add, next to the other `require_once` lines
+   of the child theme's `inc/` files (never near the enqueue code or the template header):
+   ```php
+   // 22.049 (for later, Salem's OK needed): unionDollars as a WooCommerce payment method. README 23.6 "Connecting unionDollars to anything else later".
+   // require_once get_stylesheet_directory() . '/inc/uminion-uniondollars-gateway.php';
+   ```
+   Until then the file can sit in the repo and nothing loads it.
+4. `process_payment($order_id)` in the gateway calls uhub-api inside Docker (the store bridge's one-time code, like the order nudge):
+   `POST /api/store/internal/uniondollars/pay-order` with only the order id. uhub-api re-reads the order from WordPress (never trusting the
+   call's body), then in one transaction: buyer's `seller` − total (log `spent`, order id), and for each member line `union_held` + its gross
+   (the normal escrow: ship, photos, release). For Union Store lines the money goes to `union`. Logged first, key `ud-order:<order id>`.
+   If there isn't enough, nothing moves and the gateway answers "not enough unionDollars" (the order stays unpaid).
+5. WordPress marks the order paid; the normal delivery (`deliverPaidOrder`) runs. There is no Stripe card fee on such an order, so
+   `card_fee` is 0 for its lines (set `card_fee_source = 'uniondollars'`).
+6. Refunds: `handleRefunds` sees `payment_method = uminion_uniondollars` and gives the refund back as unionDollars (kind `refund`), not to a card.
+7. **Mixing unionDollars and a card on one cart** (only if Salem says so later): WooCommerce pays an order with one method. Either split it into
+   two orders (the unionDollars part and the card part), or take unionDollars as a store credit (a negative fee line "unionDollars used: −$X")
+   held for 30 minutes and given back if the card payment fails. Both need their own tests; the store-credit way is simpler for buyers.
+8. **Tests** (copy `tests/union-dollars-22047.test.mjs`): a buyer with too little is refused and nothing moves; two "Place order" presses pay
+   once; the seller's escrow is made with `card_fee = 0`; a refund comes back as unionDollars; `moneyCheck()` true; the umiMail copy is kept.
+9. README: a new 22.0NN entry, and change "Today" above.
 
 #### Terms text to paste (the Terms page lives in the database; user id 1 edits it in the uHub)
 

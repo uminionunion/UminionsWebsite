@@ -21,7 +21,8 @@
 //      holds the matching UnionDollarLog row).
 //   2. Paying off what the seller owes (payDebt, method 'uniondollars').
 //   3. Withdraw (withdrawals.ts), once Stripe Connect is on (README 23.4).
-//   4. NEXT (not built, README 23.6 "Buying members' items with unionDollars"): a WooCommerce "Pay with unionDollars" payment method, so a
+//   4. LATER (not built; Salem 22.049: "Users can only use unionDollars for pixelTickets for now"; README 23.6 "Connecting unionDollars to
+//      anything else later"): a WooCommerce "Pay with unionDollars" payment method, so a
 //      buyer can pay for another member's item; the item's own sale then goes through escrow like any other.
 //
 // Owing (seller_debt): a denied or refunded sale gives the buyer everything back, but Stripe keeps its card fee, so the seller owes it (and a
