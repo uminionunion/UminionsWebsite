@@ -34,6 +34,9 @@ export const SITE_SETTING_DEFAULTS = {
   // 22.041 (Salem I): "Bux From TheGardenBux Being Given Out: Yes or no?" Yes (the default) = a TheGardenBux post that reaches +10, +20 …
   // pays its poster a Black ticket; No = paused (a mark reached meanwhile is paid at that post's next vote after Yes). User id 1 only.
   gardenBuxGivingTickets: true,
+  // 22.047 (Salem F): crypto withdrawals are READY but commented out and off. To turn them on later, uncomment this line, the toggle in
+  // SiteSettingsPanel.tsx and the lines marked CRYPTO in server/store/withdrawals.ts + SellerAccountPanel.tsx (README 23.4).
+  // withdrawCryptoOpen: false,
 };
 export type SiteSettingsValues = typeof SITE_SETTING_DEFAULTS;
 type Key = keyof SiteSettingsValues;

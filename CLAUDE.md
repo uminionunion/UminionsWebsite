@@ -77,6 +77,20 @@ we make, update the "Change log" and any section below that the change affects.*
 - **Seller money (V3.06, README 21.026, Salem C/H/I):** seller ticks "I shipped it" with a required photo in Home → My Store → Sales Section;
   user id 1 releases the EXACT 97% (`seller_cents` must match) or denies and refunds the buyer in full. Every cent moves through
   `WalletLedger` (`server/store/wallet.ts`, settle from state, rows never edited). Never store the buyer's address (read it from WooCommerce).
+- **Seller withdrawals (22.047):** no approval step (Salem: approving the shipping photos is the check). Money leaves only from the seller's own
+  ledger `seller` account, checked inside one transaction (lower of sales and ledger), logged first, one `request_key` = one withdrawal, never resent
+  by itself. $100.00 smallest, once a week (`MIN_WITHDRAW_CENTS` / `WITHDRAWALS_PER_WEEK` in withdrawals.ts, README 23.4). Ways: bank account or
+  debit card through Stripe Connect ONLY; OFF until it is set up (`WITHDRAW_READY.stripeConnect`, "make withdrawl button undisabled when this part
+  is ready"). **Nothing is ever sent by hand (Salem).** Crypto (Tether) is ready but commented out (`CRYPTO` marks; `crypto-options.ts`; never a
+  wallet key or seed phrase). No Venmo or Cash App (Salem). **Fees come out of the seller's withdrawal; the Union never pays anything without
+  Salem's permission** (README 23.5 lists what today's code has the Union absorb). Never store bank or card numbers. Payment keys (later `STRIPE_CONNECT_*`) live only in the VPS's compose environment, as local edits right below `PORT: 4001` (never change that spot in the repo).
+- **unionDollars + seller pays all costs (22.047 round 4, README 23.5–23.6, Salem):** split = gross − sales tax − card-fee share, seller 97% of
+  that, Union's 3% LAST (`server/store/seller-split.ts`); "Union doesnt pay. Its just a middle man." unionDollars = the ledger `seller` account
+  (`server/store/union-dollars.ts`); every `seller` row goes through `moveTo` / `ledgerRow` in `wallet.ts` so it writes `UnionDollarLog`
+  (append-only, must match the ledger in `moneyCheck()`). A refund's card fee = seller's `seller_debt`; while owing: no new items, restores, cart
+  adds or withdrawals; payoff only by hand (unionDollars or $2 PixelTicket packs), ~~rounded down, rest written off~~ rounded UP, the extra =
+  `roundingUpPenaltyFee` to `union` (22.048); payoff tickets go into the inventory. Bridge sends `stripe_fee`. **Store umiMails: import
+  `sendSystemNotice` from `store/store-mail.ts`, never `../umimail.js`** (it keeps the copy in `StoreMailRecords`; a test checks it).
 - **No-overspend guards (21.030, Salem round 4 B):** never move money (release, refund, payout) without `checkCanRelease` / `checkCanRefund` /
   `checkCanPayout` in `wallet.ts`; a failed check moves nothing, logs `money-blocked` and umiMails user 1 once. Each sale's ledger rows must add up
   to its `gross_cents` (`moneyCheck()`). user id 1 is called "The unionHouse" to sellers and buyers. Shipping photos: 1–5 JPG/PNG, 15 MB each.
@@ -158,6 +172,21 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 22.048 2026-12-19 — **v3.6.14 okayOkayOkayOneeeeMoreeee** (Salem, with all of 22.047): copy of every store umiMail (`store/store-mail.ts` →
+  `StoreMailRecords`, append-only, 27 y, `/api/store/admin/mail-records`); money words show tax + card fee + 97% + 3% + unionDollars (Seller
+  payouts, Release box, umiMails); debts round UP, extra = `roundingUpPenaltyFee` to `union`; payoff PixelTickets go into the inventory.
+- 22.047 round 4 2026-12-19 — **unionDollars** (Salem; committed in v3.6.14): approved money = "$X unionDollars" (inventory + SellerAccount),
+  `UnionDollarLog` paper copy, spend on PixelTickets (Million-Pixel "Pay with: unionDollars"), seller pays tax + Stripe fee before the 3%
+  (bridge `stripe_fee`, estimate until known), refund fee → seller debt, selling paused, payoff by hand rounded down; Withdraw from unionDollars
+  ("CONNECT TO unionDollars"); members' items with unionDollars = NEXT (README 23.6). Privacy page updated. Test `union-dollars-22047.test.mjs`.
+- 22.047 2026-12-19 — **SellerAccount + Withdraw** (Salem; committed in v3.6.14): `SellerAccountPanel.tsx` (Bought&NotYetShipped + waiting for approval
+  counted from the ledger's `union_held` rows, Approved to cash out, on its way, paid out) + Withdraw with NO approval step (`server/store/withdrawals.ts`:
+  $100.00 smallest, once a week, held at once, oldest sale first via `SellerEscrow.paid_out_cents` + `SellerWithdrawalAllocations`, ledger `seller` →
+  `paid_to_seller`, `fee_cents` paid by the seller); bank / debit card through Stripe Connect only, OFF until set up (`WITHDRAW_READY`, disabled button);
+  no hand-send (Mark sent / Return routes off); crypto ready but commented out (`CRYPTO`); Venmo / Cash App / PayPal Payouts removed. Also: close-up
+  description beside the picture; Million-Pixel Option 1 / Option 2 with the bee (`press-button-event.ts` → `activateCustomButton`); Log Out → Broadcasts
+  as a visitor; README 23.4 (limits, Stripe steps, crypto ready), 23.5 (whole money path + what the Union absorbs), 24 (apps). Test `seller-withdraw-22047.test.mjs`.
 
 - 22.046 2026-12-19 — **v3.6.13 teeeeenyTiiiinyLastOneProbablyPatch** (Salem): close-up picture + buy row share one column (Add to cart at the
   picture's bottom-left, Checkout next to it, price at its bottom-right, never wraps; description under it); close-up Checkout = whole Main Cart (as

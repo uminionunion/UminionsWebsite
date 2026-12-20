@@ -44,6 +44,8 @@ export function ticketSourceOf(ref) {
         return 'admin-grant';
     if (ref.startsWith('gardenbux:'))
         return 'gardenbux'; // 22.041: a Black ticket won in TheGardenBux (a post reached +10, +20 …)
+    if (ref.startsWith('uniondollars:'))
+        return 'uniondollars'; // 22.047: bought with the member's unionDollars
     return 'other';
 }
 /** Throws unless `delta` PixelTickets may be ADDED for this ref: a paid WooCommerce order line, its exact amount, its buyer. */
@@ -71,6 +73,27 @@ async function checkBoughtTickets(trx, userId, delta, ref) {
  * server/gardenbux.ts after its own checks: the switch is on, the member is under 100, not banned). Exactly 1 ticket, for that post's
  * owner. Anything else is refused, so nobody can add tickets by calling this with a made-up gardenbux ref.
  */
+/**
+ * 22.047 (Salem): PixelTickets bought with unionDollars are added only when THIS transaction already holds the UnionDollarLog row that spent
+ * them (store/union-dollars.ts spendOnPixelTickets: kind 'spent', for 'pixeltickets', the same member and exactly this many tickets).
+ */
+async function checkUnionDollarTickets(trx, userId, delta, ref) {
+    const match = /^uniondollars:(\d+):([A-Za-z0-9-]{8,64})$/.exec(ref);
+    if (!match)
+        return false;
+    const spent = await trx.selectFrom('UnionDollarLog').select(['user_id', 'delta_cents', 'kind', 'detail_json']).where('ref', '=', `ud:ud-px:${match[1]}:${match[2]}:seller`).executeTakeFirst();
+    let detail = {};
+    try {
+        detail = JSON.parse(spent?.detail_json || '{}');
+    }
+    catch {
+        detail = {};
+    }
+    if (!spent || Number(spent.user_id) !== userId || Number(match[1]) !== userId || spent.kind !== 'spent' || Number(spent.delta_cents) >= 0 || detail.for !== 'pixeltickets' || Number(detail.tickets) !== delta) {
+        throw new Error(`PixelTickets refused: ${ref} has no matching unionDollars payment.`);
+    }
+    return true;
+}
 async function checkGardenBuxTickets(trx, userId, delta, ref) {
     const match = /^gardenbux:(\d+):(\d+)$/.exec(ref);
     if (!match)
@@ -88,7 +111,7 @@ export async function creditPixelTicketsIn(trx, userId, delta, ref, reason) {
     const already = await trx.selectFrom('PixelTicketLedger').select('id').where('ref', '=', ref).executeTakeFirst();
     if (already)
         return null; // this ref was already counted
-    if (delta > 0 && !(await checkGardenBuxTickets(trx, userId, delta, ref)))
+    if (delta > 0 && !(await checkGardenBuxTickets(trx, userId, delta, ref)) && !(await checkUnionDollarTickets(trx, userId, delta, ref)))
         await checkBoughtTickets(trx, userId, delta, ref);
     const current = await trx.selectFrom('MillionPixelUserTickets').select('total_pixeltickets').where('user_id', '=', userId).executeTakeFirst();
     const before = Number(current?.total_pixeltickets || 0);
@@ -148,7 +171,13 @@ export async function inventoryFor(userId, recentLimit = 15) {
     const tickets = await db.selectFrom('MillionPixelUserTickets').select('total_pixeltickets').where('user_id', '=', userId).executeTakeFirst();
     const others = await db.selectFrom('UserInventoryItems').select(['kind', 'item_key', 'name', 'quantity', 'updated_at'])
         .where('user_id', '=', userId).where('quantity', '>', 0).orderBy('kind').orderBy('item_key').execute();
+    // 22.047 (Salem): unionDollars are an inventory item too. Their number IS the ledger's seller account (store/union-dollars.ts), shown
+    // here in cents (the browser shows "$100.00 unionDollars"); only when the member has some.
+    const unionDollars = await db.selectFrom('WalletLedger').select(sql `coalesce(sum(delta_cents), 0)`.as('cents')).where('account', '=', 'seller').where('user_id', '=', userId).executeTakeFirst();
+    const unionDollarCents = Math.max(0, Number(unionDollars?.cents || 0));
     const items = [
+        ...(unionDollarCents > 0 ? [{ kind: 'uniondollars', key: 'uniondollars', name: 'unionDollars', quantity: unionDollarCents,
+                usedFor: 'Spend on PixelTickets, pay off what you owe, or withdraw once Stripe Connect is on (1 unionDollar = $1)', usedIn: 'Home → My Store → SellerAccount' }] : []),
         { kind: 'pixeltickets', key: 'pixeltickets', name: INVENTORY_KINDS.pixeltickets.name, quantity: tickets?.total_pixeltickets || 0,
             usedFor: INVENTORY_KINDS.pixeltickets.usedFor, usedIn: INVENTORY_KINDS.pixeltickets.usedIn,
             // 22.040: the same number as coloured tickets (display only; the number is the truth).

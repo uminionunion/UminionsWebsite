@@ -63,6 +63,25 @@
     <li><strong>Links to social sites</strong> (Facebook, Instagram, YouTube and others) load nothing until you click them.</li>
   </ul>
 
+  <h2>Selling, unionDollars and fees</h2>
+  <!-- 22.047 (Salem, 2026-12-19): "Its sellers responsibility to cover. Make sure privacy policy is updated for all this too." -->
+  <ul>
+    <li><strong>The Union is a middle man and pays none of a sale's costs.</strong> When a member's item sells, the buyer's money is held
+        until the seller shows it was shipped. From that sale, the sales tax (kept for the state) and Stripe's card fee come off first,
+        then the Union keeps 3% of what is left, and the seller gets the rest.</li>
+    <li><strong>unionDollars:</strong> the seller's share arrives as unionDollars in their account (1 unionDollar = 1 US dollar). They can
+        spend them on the site (for example on PixelTickets) and, once bank and card withdrawals open through Stripe Connect, withdraw them.</li>
+    <li><strong>Refunds:</strong> if a sale is refunded, the buyer gets everything back. Stripe keeps its card fee, so the seller owes that
+        fee and can't sell until they pay it off (with unionDollars or by buying PixelTickets for it). The payoff is rounded up to the whole
+        dollar (or to whole PixelTicket packs); the extra is a "roundingUpPenaltyFee". PixelTickets bought to pay it off also go into the
+        seller's inventory.</li>
+    <li><strong>What we record:</strong> every unionDollar, where it came from (which approved sale) and where it went (what it bought, a
+        payoff, or a withdrawal), with the balance after each change. Bank and card details are kept by Stripe, never by us.</li>
+    <li><strong>Copies of store umiMails:</strong> we keep a copy of every store umiMail we send you (receipts, sale, shipping, approval,
+        refund, payoff and withdrawal notices), exactly as you got it, with the order numbers and amounts it was built from, so mistakes in
+        tax or totals can be checked and fixed.</li>
+  </ul>
+
   <h2>Why</h2>
   <p>To run your account and the features you use, deliver what you buy, pay sellers, stop abuse and spam, and fix problems.
      We do not sell your information and we do not show ads.</p>
@@ -78,7 +97,7 @@
   <h2>How long we keep it</h2>
   <ul>
     <li>Ordinary activity records: 7 days. Error records: 90 days.</li>
-    <li>Purchases and payout records: 27 years (tax and accounting rules).</li>
+    <li>Purchases, payout records, the unionDollar records and copies of store umiMails: 27 years (tax and accounting rules).</li>
     <li>Your account and posts: until you delete them. See <a href="/delete-account.html">how to delete your account</a>.</li>
     <li>After you delete your account, the removed posts, profile copy and UmiMail kept for handling mistakes and abuse reports are
         erased automatically 30 days later, together with your uploaded files.</li>

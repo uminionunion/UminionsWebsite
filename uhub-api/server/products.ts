@@ -7,6 +7,7 @@ import { randomUUID } from 'crypto';
 import { storeUploadedPicture } from './safe-picture.js'; // 13.059 (Quest 34)
 import { notifyFollowers } from './umimail.js'; // 13.058 (Salem N): umiMail notices to followers
 import { normalizeSku, skuProblem, pushLater, pushProduct, pushProductStatus } from './store/catalog.js'; // 21.007 (V3.06)
+import { debtOf, SELLING_PAUSED_TEXT } from './store/union-dollars.js'; // 22.047 (Salem): a seller who owes can't sell until it is paid off
 
 /** 21.007 (V3.06, Salem L): every product has its own SKU, which is also its WooCommerce SKU. A blank one is made for you. */
 const makeSku = (storeType: string, userId: number, storeId: number | null) =>
@@ -72,6 +73,12 @@ router.post('/', authenticate, async (req, res) => {
 
     if (!user || user.is_blocked) {
       res.status(403).json({ message: 'Your account is blocked' });
+      return;
+    }
+    // 22.047 (Salem): "They cant sell anymore till its paid off". Union store items (store_id) are the Union's own, so they are not paused.
+    const owedNow = await debtOf(req.user.userId);
+    if (owedNow > 0 && (store_id === undefined || store_id === null || store_id === '')) {
+      res.status(403).json({ message: SELLING_PAUSED_TEXT(owedNow) });
       return;
     }
 
@@ -467,6 +474,11 @@ router.post('/:productId/restore', authenticate, async (req, res) => {
       .where('id', '=', parseInt(productId))
       .executeTakeFirst();
 
+    // 22.047 (Salem): a member's item can't come back for sale while its seller owes anything.
+    if (product && product.store_type === 'user' && product.user_id) {
+      const owedNow = await debtOf(Number(product.user_id));
+      if (owedNow > 0) { res.status(403).json({ message: SELLING_PAUSED_TEXT(owedNow) }); return; }
+    }
     if (!product || !product.is_in_trash) {
       res.status(404).json({ message: 'Product not found or not in trash' });
       return;
@@ -591,11 +603,16 @@ router.post('/cart/add', authenticate, async (req, res) => {
     if (Number.isInteger(productId) && productId > 0) {
       const product = await db
         .selectFrom('MainHubUpgradeV001ForProducts')
-        .select(['id', 'is_in_trash'])
+        .select(['id', 'is_in_trash', 'store_type', 'user_id'])
         .where('id', '=', productId)
         .executeTakeFirst();
       if (!product || Boolean(product.is_in_trash)) {
         res.status(404).json({ message: 'Product not found' });
+        return;
+      }
+      // 22.047 (Salem): a member's items can't be bought while that seller owes anything from a refunded sale.
+      if (product.store_type === 'user' && product.user_id && (await debtOf(Number(product.user_id))) > 0) {
+        res.status(409).json({ message: 'This seller\'s items are paused for now. Please try again later.' });
         return;
       }
       cartProductId = productId;

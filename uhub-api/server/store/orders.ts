@@ -17,11 +17,16 @@ import { db } from '../db.js';
 import { wpStore } from './wp-bridge.js';
 import { logAction, setActionState, onceAction, reached, PURCHASE_RETAIN } from './store-log.js';
 import { PIXELTICKET_SKU, normalizeSku, pixelticketsFromName } from './catalog.js';
-import { sendSystemNotice } from '../umimail.js';
+// ~~import { sendSystemNotice } from '../umimail.js';~~ (22.048: through store-mail.ts, which keeps a copy of every store umiMail)
+import { sendSystemNotice } from './store-mail.js';
 import { settleEscrowLedger, settleUnionLineLedger } from './wallet.js';
 import { addInventoryItem } from '../inventory.js'; // 22.038
+import { applyDebtPayoffFromOrder } from './union-dollars.js'; // 22.047
 
-export const SELLER_SHARE = 0.97; // Salem L: 97% to the seller, 3% to the Union (on the whole sale: item + tax + shipping share)
+// ~~export const SELLER_SHARE = 0.97; // Salem L: 97% to the seller, 3% to the Union (on the whole sale: item + tax + shipping share)~~
+// 22.047 (Salem): the seller pays the sales tax and the card fee first, the Union's 3% comes last: seller-split.ts.
+import { SELLER_SHARE, splitSale, lineFeeShare, estimateOrderFee } from './seller-split.js';
+export { SELLER_SHARE };
 const ADMIN_ID = 1;
 // 21.029 (Salem B): user id 1 is called "The unionHouse" in everything sellers and buyers read (it holds UnionWallet, which takes the 3%).
 export const UNION_HOUSE = 'The unionHouse';
@@ -50,7 +55,7 @@ type WcLine = {
 type WcOrder = {
   id: number; status: string; is_paid: boolean; currency: string; total: string; total_tax: string; shipping_total: string; shipping_tax: string;
   total_refunded: string; payment_method: string; date_created: string | null; date_paid: string | null; uhub_user_id: number | null;
-  delivered: boolean; lines: WcLine[];
+  delivered: boolean; lines: WcLine[]; stripe_fee?: string; // 22.047: WooCommerce Stripe's `_stripe_fee` (empty until Stripe has said)
 };
 
 const PAID = new Set(['processing', 'completed']);
@@ -79,6 +84,7 @@ export async function syncOrder(wcOrderId: number): Promise<{ status: string; pa
   const orderValues = {
     status: order.status, is_paid: paid ? 1 : 0, currency: order.currency || 'USD', total_cents: cents(order.total), tax_cents: cents(order.total_tax),
     shipping_cents: shippingCents, refunded_cents: cents(order.total_refunded), payment_method: order.payment_method || null,
+    card_fee_cents: order.stripe_fee && Number(order.stripe_fee) > 0 ? cents(order.stripe_fee) : null, // 22.047: Stripe's real fee, or NULL
     buyer_user_id: order.uhub_user_id || null, created_at: order.date_created, paid_at: order.date_paid, synced_at: now, retain_until: PURCHASE_RETAIN(),
   };
   await db.insertInto('StoreOrders').values({ wc_order_id: order.id, ...orderValues, delivered_at: null })
@@ -115,8 +121,37 @@ export async function syncOrder(wcOrderId: number): Promise<{ status: string; pa
   // 21.026: the wallet ledger follows every change (paid, refunded, part refunded); settling twice adds nothing.
   for (const line of lines) await settleUnionLineLedger(order.id, line.item_id);
   const escrows = await db.selectFrom('SellerEscrow').select('id').where('wc_order_id', '=', order.id).execute();
+  await refreshHeldSplits(order.id); // 22.047: the real card fee replaces the estimate while a sale is still held
   for (const escrow of escrows) await settleEscrowLedger(escrow.id);
   return { status: order.status, paid };
+}
+
+type SplitOrder = { total_cents: number; card_fee_cents: number | null };
+type SplitLine = { line_cents: number; tax_cents: number; shipping_share_cents: number; refunded_cents: number };
+/** 22.047 (Salem): one sale line's split: gross − tax − its share of the card fee, then 97% to the seller, the Union's 3% last. */
+export function saleSplitOf(order: SplitOrder, line: SplitLine) {
+  const gross = Math.max(0, line.line_cents + line.tax_cents + line.shipping_share_cents - (line.refunded_cents || 0));
+  const known = order.card_fee_cents != null && Number(order.card_fee_cents) > 0;
+  const lineGross = line.line_cents + line.tax_cents + line.shipping_share_cents;
+  // An order that came through without its total still pays the fee: the line is then treated as the whole order.
+  const orderTotal = Number(order.total_cents) > 0 ? Number(order.total_cents) : lineGross;
+  const orderFee = known ? Number(order.card_fee_cents) : estimateOrderFee(orderTotal);
+  const fee = lineFeeShare(orderFee, orderTotal, lineGross);
+  const tax = Math.min(line.tax_cents, gross);
+  return { ...splitSale(gross, tax, fee), source: known ? 'stripe' : 'estimate' };
+}
+/** 22.047: while a sale is still held, its split follows the order (the real Stripe fee replaces the estimate). Never after release. */
+async function refreshHeldSplits(wcOrderId: number) {
+  const order = await db.selectFrom('StoreOrders').select(['total_cents', 'card_fee_cents']).where('wc_order_id', '=', wcOrderId).executeTakeFirst();
+  if (!order) return;
+  const held = await db.selectFrom('SellerEscrow').selectAll().where('wc_order_id', '=', wcOrderId).where('state', 'in', ['awaiting_shipment', 'shipped_proof_submitted']).execute();
+  for (const escrow of held) {
+    const line = await db.selectFrom('StoreOrderLines').selectAll().where('wc_order_id', '=', wcOrderId).where('wc_item_id', '=', escrow.wc_item_id).executeTakeFirst();
+    if (!line) continue;
+    const split = saleSplitOf(order as any, line);
+    if (split.seller === escrow.seller_cents && split.fee === Number(escrow.card_fee_cents) && split.tax === Number(escrow.tax_cents) && split.source === escrow.card_fee_source) continue;
+    await db.updateTable('SellerEscrow').set({ gross_cents: split.gross, seller_cents: split.seller, union_cents: split.union, tax_cents: split.tax, card_fee_cents: split.fee, card_fee_source: split.source, updated_at: new Date().toISOString() } as any).where('id', '=', escrow.id).execute();
+  }
 }
 
 /** Everything a paid order sets off, each step once. Delivery steps are tried again later if they fail. */
@@ -133,22 +168,28 @@ export async function deliverPaidOrder(wcOrderId: number) {
   for (const line of lines) {
     if (line.kind === 'seller' && line.seller_user_id) {
       const result = await onceAction(`escrow:${wcOrderId}:${line.wc_item_id}`, 'escrow-hold', `${wcOrderId}/${line.wc_item_id}`, 'purchase', async () => {
-        const gross = line.line_cents + line.tax_cents + line.shipping_share_cents;
-        const seller = Math.floor(gross * SELLER_SHARE);
+        // ~~const seller = Math.floor(gross * SELLER_SHARE);~~ (22.047, Salem: tax and card fee come off the seller's side first, 3% last)
+        const split = saleSplitOf(order, line);
+        const gross = split.gross;
+        const seller = split.seller;
         await db.insertInto('SellerEscrow').values({
           wc_order_id: wcOrderId, wc_item_id: line.wc_item_id, seller_user_id: line.seller_user_id!, uhub_product_id: line.uhub_product_id,
-          gross_cents: gross, seller_cents: seller, union_cents: gross - seller, state: 'awaiting_shipment', retain_until: PURCHASE_RETAIN(),
-        }).onConflict(oc => oc.columns(['wc_order_id', 'wc_item_id']).doNothing()).execute();
+          gross_cents: gross, seller_cents: seller, union_cents: split.union, tax_cents: split.tax, card_fee_cents: split.fee, card_fee_source: split.source,
+          state: 'awaiting_shipment', retain_until: PURCHASE_RETAIN(),
+        } as any).onConflict(oc => oc.columns(['wc_order_id', 'wc_item_id']).doNothing()).execute();
         // 21.029 (Salem B): a priority umiMail (sent first): what was bought, ship it, and say so within 7 days.
         const shipBy = shipByOf(new Date().toISOString());
+        const made = await db.selectFrom('SellerEscrow').select('id').where('wc_order_id', '=', wcOrderId).where('wc_item_id', '=', line.wc_item_id).executeTakeFirst();
         await sendSystemNotice([line.seller_user_id!], `You made a sale: ship ${line.quantity} × ${line.name || 'your item'} by ${day(shipBy)}`,
           `Someone bought ${line.quantity} × ${line.name || 'your item'} (order #${wcOrderId}).\n`
-          + `Your share (97%): ${money(seller, order.currency || 'USD')}. ${UNION_HOUSE} holds the money in UnionWallet until you ship.\n\n`
+          + `Your share: ${money(seller, order.currency || 'USD')} in unionDollars (1 unionDollar = $1). That is the sale's ${money(gross, order.currency || 'USD')} minus the sales tax (${money(split.tax, order.currency || 'USD')}) and the card fee (${money(split.fee, order.currency || 'USD')}${split.source === 'estimate' ? ', estimated until Stripe reports it' : ''}), then 97% of what is left (the Union's 3% comes last). ${UNION_HOUSE} holds the money in UnionWallet until you ship.\n\n`
           + `Please ship it and let us know within ${SHIP_WITHIN_DAYS} days, by ${day(shipBy)}. If it isn't marked shipped by then, the money may be returned to the buyer.\n\n`
           + `1. Open uHub → Home → My Store → Sales Section to see the address to ship to.\n`
           + `2. After you ship it, press "I shipped it" there and attach 1 to ${5} photos (JPG or PNG) of the shipped item.\n`
-          + `3. ${UNION_HOUSE} checks the photos and releases your 97% to your seller account. You get a umiMail when it does.`,
-          null, true, true);
+          // ~~+ `3. ${UNION_HOUSE} checks the photos and releases your 97% to your seller account. You get a umiMail when it does.`~~ (22.048)
+          + `3. ${UNION_HOUSE} checks the photos and releases your ${money(seller, order.currency || 'USD')} unionDollars to your SellerAccount. You get a umiMail when it does.`,
+          null, true, true,
+          { kind: 'sale', wcOrderId, escrowId: made?.id, amounts: { gross_cents: gross, tax_cents: split.tax, card_fee_cents: split.fee, card_fee_source: split.source, seller_cents: seller, union_cents: split.union, quantity: line.quantity, ship_by: shipBy } });
         return { gross, seller };
       }, { seller: line.seller_user_id });
       if (result.error) allDelivered = false;
@@ -161,10 +202,17 @@ export async function deliverPaidOrder(wcOrderId: number) {
         continue;
       }
       const amount = line.pixeltickets_each * line.quantity;
+      // 22.047 (Salem): a seller who pressed "Pay off with PixelTickets" pays what they owe with these packs: the payoff is applied once
+      // (union-dollars.ts applyDebtPayoffFromOrder). ~~those tickets are the payment, so they are not added to the inventory~~ (22.048, Salem:
+      // payoff tickets go into the inventory "of course"), so the tickets are still added just below.
+      if (await applyDebtPayoffFromOrder(wcOrderId, line, order.buyer_user_id)) {
+        await logAction(`pixeltickets:${wcOrderId}:${line.wc_item_id}:debt-payoff`, 'pixeltickets-credit', `${wcOrderId}/${line.wc_item_id}`, 'purchase', { reason: 'Paid off what the seller owed; the tickets are added to their inventory too.' });
+      }
       const result = await onceAction(`pixeltickets:${wcOrderId}:${line.wc_item_id}`, 'pixeltickets-credit', `${wcOrderId}/${line.wc_item_id}`, 'purchase', async () => {
         // 22.038: through the inventory's one door (server/inventory.ts), once per order line, only after the order reads paid.
         await addInventoryItem(order.buyer_user_id!, { kind: 'pixeltickets', delta: amount, ref: `wc:${wcOrderId}:${line.wc_item_id}`, reason: `bought (order #${wcOrderId}): ${line.quantity} × ${line.name}`.slice(0, 300), source: 'woocommerce' });
-        await sendSystemNotice([order.buyer_user_id!], `${amount} PixelTicket${amount === 1 ? '' : 's'} added`, `Thank you! Order #${wcOrderId} added ${amount} PixelTicket${amount === 1 ? '' : 's'} to your Million-Pixel inventory.`, null, true, true);
+        await sendSystemNotice([order.buyer_user_id!], `${amount} PixelTicket${amount === 1 ? '' : 's'} added`, `Thank you! Order #${wcOrderId} added ${amount} PixelTicket${amount === 1 ? '' : 's'} to your Million-Pixel inventory.`, null, true, true,
+          { kind: 'pixeltickets', wcOrderId, amounts: { tickets: amount, quantity: line.quantity, each: line.pixeltickets_each, line_cents: line.line_cents } });
         return { amount };
       }, { user: order.buyer_user_id, amount });
       if (result.error) allDelivered = false;
@@ -173,18 +221,23 @@ export async function deliverPaidOrder(wcOrderId: number) {
   // 21.026 (Salem I): user id 1 is told what UnionWallet now holds and how much goes to which seller once released.
   await onceAction(`order:${wcOrderId}:money-held-notice`, 'money-held-notice', String(wcOrderId), 'purchase', async () => {
     const escrows = await db.selectFrom('SellerEscrow as e').leftJoin('users as u', 'u.id', 'e.seller_user_id').leftJoin('StoreOrderLines as l', join => join.onRef('l.wc_order_id', '=', 'e.wc_order_id').onRef('l.wc_item_id', '=', 'e.wc_item_id'))
-      .select(['e.id', 'e.gross_cents', 'e.seller_cents', 'e.union_cents', 'u.username', 'l.name', 'l.quantity']).where('e.wc_order_id', '=', wcOrderId).execute();
+      .select(['e.id', 'e.gross_cents', 'e.seller_cents', 'e.union_cents', 'e.tax_cents', 'e.card_fee_cents', 'e.card_fee_source', 'u.username', 'l.name', 'l.quantity']).where('e.wc_order_id', '=', wcOrderId).execute();
     const union = lines.filter(l => l.kind !== 'seller');
     const unionCents = union.reduce((sum, l) => sum + l.line_cents + l.tax_cents + l.shipping_share_cents, 0);
     const buyer = order.buyer_user_id ? await db.selectFrom('users').select('username').where('id', '=', order.buyer_user_id).executeTakeFirst() : undefined;
     const currency = order.currency || 'USD';
     const parts = [
       `Order #${wcOrderId} was paid: ${money(order.total_cents, currency)}${buyer ? `, bought by ${buyer.username}` : ' (bought while logged out)'}. UnionWallet now holds this money.`,
-      ...escrows.map(e => `• Sale #${e.id}: ${e.quantity ?? 1} × ${e.name || 'item'} from ${e.username || 'a seller'}. Once you approve the shipping, ${money(e.seller_cents, currency)} (97%) goes to ${e.username || 'the seller'} and ${money(e.union_cents, currency)} (3%) stays in UnionWallet.`),
+      // ~~Once you approve the shipping, ${money(e.seller_cents)} (97%) goes to … and ${money(e.union_cents)} (3%) stays in UnionWallet.~~ (22.048: the costs are shown)
+      ...escrows.map(e => `• Sale #${e.id}: ${e.quantity ?? 1} × ${e.name || 'item'} from ${e.username || 'a seller'}, ${money(e.gross_cents, currency)}. `
+        + `Sales tax ${money(Number(e.tax_cents) || 0, currency)} and card fee ${money(Number(e.card_fee_cents) || 0, currency)}${e.card_fee_source === 'estimate' ? ' (estimate)' : ''} come off first. `
+        + `Once you approve the shipping, ${money(e.seller_cents, currency)} unionDollars (97% of what is left) go to ${e.username || 'the seller'} and ${money(e.union_cents, currency)} (3%) stays in UnionWallet.`),
       ...(union.length ? [`• Union store and PixelTickets items: ${money(unionCents, currency)}, all of it UnionWallet's.`] : []),
       escrows.length ? '\nAdmin Hub → Store → Seller payouts shows each sale; nothing is released until you check it.' : '',
     ];
-    await sendSystemNotice([ADMIN_ID], `Paid: order #${wcOrderId} (${money(order.total_cents, currency)} held by UnionWallet)`, parts.filter(Boolean).join('\n'), null, true, true);
+    await sendSystemNotice([ADMIN_ID], `Paid: order #${wcOrderId} (${money(order.total_cents, currency)} held by UnionWallet)`, parts.filter(Boolean).join('\n'), null, true, true,
+      { kind: 'paid', wcOrderId, amounts: { total_cents: order.total_cents, tax_cents: order.tax_cents, shipping_cents: order.shipping_cents, union_items_cents: unionCents,
+        sales: escrows.map(e => ({ sale: e.id, gross_cents: e.gross_cents, tax_cents: e.tax_cents, card_fee_cents: e.card_fee_cents, seller_cents: e.seller_cents, union_cents: e.union_cents })) } });
   });
   if (order.buyer_user_id) {
     await onceAction(`order:${wcOrderId}:receipt`, 'order-receipt', String(wcOrderId), 'purchase', async () => {
@@ -207,7 +260,8 @@ export async function deliverPaidOrder(wcOrderId: number) {
         lines.some(l => l.kind === 'seller') ? `Items from members' stores are shipped by their sellers within ${SHIP_WITHIN_DAYS} days. ${UNION_HOUSE} holds the money until the seller shows it was shipped, so you are covered if it isn't.` : null,
         `You can follow it in uHub → Home → My Store → My orders.`,
       ];
-      await sendSystemNotice([order.buyer_user_id!], `Receipt: order #${wcOrderId}, ${money(order.total_cents, currency)} paid`, receipt.filter(x => x !== null).join('\n'), null, true, true);
+      await sendSystemNotice([order.buyer_user_id!], `Receipt: order #${wcOrderId}, ${money(order.total_cents, currency)} paid`, receipt.filter(x => x !== null).join('\n'), null, true, true,
+        { kind: 'receipt', wcOrderId, amounts: receiptAmounts(order, lines) });
     });
   }
   if (!allDelivered) return;
@@ -225,18 +279,32 @@ export async function deliverPaidOrder(wcOrderId: number) {
   }
 }
 
+/** 22.048: the numbers a receipt was built from, kept with its copy (StoreMailRecords) so tax and totals can be checked later. */
+function receiptAmounts(order: { total_cents: number; tax_cents: number; shipping_cents: number; currency?: string | null; payment_method?: string | null },
+  lines: { wc_item_id: number; name: string | null; quantity: number; line_cents: number; tax_cents: number; shipping_share_cents: number; kind: string; seller_user_id: number | null }[]) {
+  const items = lines.reduce((sum, l) => sum + l.line_cents, 0);
+  const taxed = items + (Number(order.shipping_cents) || 0);
+  return {
+    currency: order.currency || 'USD', total_cents: order.total_cents, items_cents: items, shipping_cents: order.shipping_cents, tax_cents: order.tax_cents,
+    // what the tax came to as a share of items + shipping (WooCommerce worked out the tax; this only helps check it)
+    tax_percent_of_items_and_shipping: taxed > 0 ? Math.round((Number(order.tax_cents) || 0) / taxed * 100000) / 1000 : null,
+    payment_method: order.payment_method || null,
+    lines: lines.map(l => ({ item: l.wc_item_id, name: l.name, quantity: l.quantity, line_cents: l.line_cents, tax_cents: l.tax_cents, shipping_share_cents: l.shipping_share_cents, kind: l.kind, seller: l.seller_user_id })),
+  };
+}
+
 async function tellBuyerPaymentFailed(wcOrderId: number) {
   const order = await db.selectFrom('StoreOrders').select(['buyer_user_id']).where('wc_order_id', '=', wcOrderId).executeTakeFirst();
   if (!order?.buyer_user_id) return;
   await onceAction(`order:${wcOrderId}:payment-failed-notice`, 'payment-failed', String(wcOrderId), 'error', async () => {
     // 21.029 (Salem B): a priority umiMail, kept until the buyer deletes it.
     await sendSystemNotice([order.buyer_user_id!], `Your payment did not go through (order #${wcOrderId})`,
-      'Your payment for this order did not go through, so nothing was charged and nothing was bought. Please open the Main Cart and try again, or use another card.', null, true, true);
+      'Your payment for this order did not go through, so nothing was charged and nothing was bought. Please open the Main Cart and try again, or use another card.', null, true, true, { kind: 'payment-failed', wcOrderId });
   });
 }
 
 async function handleRefunds(wcOrderId: number) {
-  const order = await db.selectFrom('StoreOrders').select(['buyer_user_id', 'status', 'refunded_cents']).where('wc_order_id', '=', wcOrderId).executeTakeFirst();
+  const order = await db.selectFrom('StoreOrders').select(['buyer_user_id', 'status', 'refunded_cents', 'total_cents', 'card_fee_cents', 'currency']).where('wc_order_id', '=', wcOrderId).executeTakeFirst();
   const fullyRefunded = order?.status === 'refunded';
   // A whole-order refund often names no lines (a refund made in the Stripe dashboard, or an amount typed into WooCommerce's
   // refund box), so when the order itself says "refunded", every line counts as refunded in full.
@@ -246,7 +314,7 @@ async function handleRefunds(wcOrderId: number) {
   const namedCents = all.reduce((sum, l) => sum + l.refunded_cents, 0);
   if (!fullyRefunded && order && (order.refunded_cents || 0) > namedCents) {
     await onceAction(`order:${wcOrderId}:unassigned-refund:${order.refunded_cents}`, 'refund-unassigned', String(wcOrderId), 'purchase', async () => {
-      await sendSystemNotice([ADMIN_ID], `Part refund without lines: order #${wcOrderId}`, `Order #${wcOrderId} has a part refund that doesn't say which item it was for, so no seller share or PixelTickets were changed. Please check it by hand.`, null, true);
+      await sendSystemNotice([ADMIN_ID], `Part refund without lines: order #${wcOrderId}`, `Order #${wcOrderId} has a part refund that doesn't say which item it was for, so no seller share or PixelTickets were changed. Please check it by hand.`, null, true, false, { kind: 'refund-unassigned', wcOrderId, amounts: { refunded_cents: order.refunded_cents, named_cents: namedCents } });
     });
   }
   for (const line of lines) {
@@ -256,17 +324,24 @@ async function handleRefunds(wcOrderId: number) {
       if (!escrow || escrow.state === 'refunded' || escrow.state === 'denied') continue; // 21.026: a denied sale was refunded by the deny itself
       await onceAction(`escrow:${wcOrderId}:${line.wc_item_id}:refund:${line.refunded_cents}`, 'escrow-refund', `${wcOrderId}/${line.wc_item_id}`, 'purchase', async () => {
         if (escrow.state === 'payout_sent') {
-          await sendSystemNotice([ADMIN_ID], `Refund AFTER payout: order #${wcOrderId}`, `Line ${line.wc_item_id} (${line.name}) was refunded after the seller was paid. Please settle it with the seller by hand.`, null, true);
+          await sendSystemNotice([ADMIN_ID], `Refund AFTER payout: order #${wcOrderId}`, `Line ${line.wc_item_id} (${line.name}) was refunded after the seller was paid. Please settle it with the seller by hand.`, null, true, false, { kind: 'refund-after-payout', wcOrderId, escrowId: escrow.id });
           return;
         }
         if (whole) {
           await db.updateTable('SellerEscrow').set({ state: 'refunded', refunded_at: new Date().toISOString(), updated_at: new Date().toISOString() }).where('id', '=', escrow.id).execute();
         } else {
-          const gross = Math.max(0, line.line_cents + line.tax_cents + line.shipping_share_cents - line.refunded_cents);
-          const seller = Math.floor(gross * SELLER_SHARE);
-          await db.updateTable('SellerEscrow').set({ gross_cents: gross, seller_cents: seller, union_cents: gross - seller, updated_at: new Date().toISOString() }).where('id', '=', escrow.id).execute();
+          // ~~const seller = Math.floor(gross * SELLER_SHARE);~~ (22.047: the seller's costs first, then 97/3)
+          const split = saleSplitOf(order!, line);
+          await db.updateTable('SellerEscrow').set({ gross_cents: split.gross, seller_cents: split.seller, union_cents: split.union, tax_cents: split.tax, card_fee_cents: split.fee, card_fee_source: split.source, updated_at: new Date().toISOString() } as any).where('id', '=', escrow.id).execute();
         }
-        await sendSystemNotice([escrow.seller_user_id], `Refund on order #${wcOrderId}`, `${line.name}: ${whole ? 'refunded in full, so there is nothing to ship or pay out' : 'partly refunded; your share was lowered to match'}.`, null, true);
+        // ~~`${line.name}: ${whole ? 'refunded in full, so there is nothing to ship or pay out' : 'partly refunded; your share was lowered to match'}.`~~ (22.048: says what is owed)
+        const after = await db.selectFrom('SellerEscrow').select(['gross_cents', 'seller_cents', 'card_fee_cents']).where('id', '=', escrow.id).executeTakeFirst();
+        const fee = Number(after?.card_fee_cents ?? escrow.card_fee_cents) || 0;
+        const text = whole
+          ? `${line.name}: refunded in full, so there is nothing to ship or pay out.${fee > 0 ? ` Stripe keeps its card fee on refunds, so you owe ${money(fee, order?.currency || 'USD')}. Pay it off in Home → My Store → SellerAccount to sell again.` : ''}`
+          : `${line.name}: partly refunded. Your share is now ${money(Number(after?.seller_cents) || 0, order?.currency || 'USD')} unionDollars once approved.`;
+        await sendSystemNotice([escrow.seller_user_id], `Refund on order #${wcOrderId}`, text, null, true, false,
+          { kind: whole ? 'refund' : 'refund-part', wcOrderId, escrowId: escrow.id, amounts: { refunded_cents: line.refunded_cents, card_fee_cents: fee, owed_cents: whole ? fee : 0, gross_cents: after?.gross_cents, seller_cents: whole ? 0 : after?.seller_cents } });
       });
     }
     if (line.kind === 'pixeltickets' && whole && order?.buyer_user_id) {
@@ -325,16 +400,16 @@ export async function remindLateShipping(now = new Date()) {
     if (days >= REMIND_AFTER_DAYS && days < SHIP_WITHIN_DAYS) {
       const done = await onceAction(`escrow:${sale.id}:ship-reminder`, 'ship-reminder', String(sale.id), 'purchase', async () => {
         await sendSystemNotice([sale.seller_user_id], `Reminder: ship ${what} by ${day(shipBy)}`,
-          `Please ship ${what} and press "I shipped it" with a photo in uHub → Home → My Store → Sales Section by ${day(shipBy)}. If it isn't marked shipped by then, the money may be returned to the buyer.`, null, true, true);
+          `Please ship ${what} and press "I shipped it" with a photo in uHub → Home → My Store → Sales Section by ${day(shipBy)}. If it isn't marked shipped by then, the money may be returned to the buyer.`, null, true, true, { kind: 'ship-reminder', wcOrderId: sale.wc_order_id, escrowId: sale.id });
       });
       if (done.ran) sent += 1;
     }
     if (days >= SHIP_WITHIN_DAYS) {
       const done = await onceAction(`escrow:${sale.id}:ship-overdue`, 'ship-overdue', String(sale.id), 'purchase', async () => {
         await sendSystemNotice([sale.seller_user_id], `Late: ${what} is not marked shipped`,
-          `The ${SHIP_WITHIN_DAYS} days to ship ${what} are over. If you shipped it, press "I shipped it" with a photo in uHub → Home → My Store → Sales Section now. ${UNION_HOUSE} may return the money to the buyer.`, null, true, true);
+          `The ${SHIP_WITHIN_DAYS} days to ship ${what} are over. If you shipped it, press "I shipped it" with a photo in uHub → Home → My Store → Sales Section now. ${UNION_HOUSE} may return the money to the buyer.`, null, true, true, { kind: 'ship-late', wcOrderId: sale.wc_order_id, escrowId: sale.id });
         await sendSystemNotice([ADMIN_ID], `Not shipped in ${SHIP_WITHIN_DAYS} days: sale #${sale.id} from ${sale.username || 'a seller'}`,
-          `${sale.username || 'The seller'} has not marked ${what} as shipped within ${SHIP_WITHIN_DAYS} days. You can wait, or deny the sale and refund the buyer ${money(sale.gross_cents)} in Admin Hub → Store → Seller payouts.`, null, true, true);
+          `${sale.username || 'The seller'} has not marked ${what} as shipped within ${SHIP_WITHIN_DAYS} days. You can wait, or deny the sale and refund the buyer ${money(sale.gross_cents)} in Admin Hub → Store → Seller payouts.`, null, true, true, { kind: 'ship-late', wcOrderId: sale.wc_order_id, escrowId: sale.id, amounts: { gross_cents: sale.gross_cents } });
       });
       if (done.ran) sent += 1;
     }

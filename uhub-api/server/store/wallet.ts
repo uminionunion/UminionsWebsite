@@ -8,7 +8,15 @@
 //     paid_to_seller     money sent out to the seller (user_id) when user id 1 records the payout
 //     refunded_to_buyer  money given back to the buyer (user_id) when a sale is denied and refunded, or refunded in WooCommerce
 //   The union_held row names the buyer (user_id), so the trail reads buyer -> UnionWallet -> seller (or back to the buyer).
-//   For every sale: union_held + seller + union + paid_to_seller + refunded_to_buyer = the sale's whole amount (moneyCheck below).
+//   22.047 (Salem: "Union doesnt pay. Its just a middle man. Seller covers all costs"), three more, all paid from the seller's side:
+//     sales_tax    the sale's sales tax, kept for the state (taken off before the 97/3 split)
+//     card_fee     Stripe's card fee for the sale (taken off before the split; on a refunded sale Stripe keeps it, so the seller owes it)
+//     seller_debt  what a seller owes (a negative balance): a refunded sale's card fee, or costs bigger than the sale. Paid off in
+//                  union-dollars.ts (unionDollars or PixelTickets, by the seller's own press, never automatically).
+//   The `seller` account IS the seller's unionDollars (1 unionDollar = $1). Every row written to it also writes one row in UnionDollarLog
+//   (the paper copy: where each unionDollar came from and where it went, with the balance after), in the same transaction.
+//   For every sale: union_held + seller + union + paid_to_seller + refunded_to_buyer + sales_tax + card_fee + seller_debt = the sale's whole
+//   amount (moneyCheck below).
 //   And the guards (checkCanRelease / checkCanRefund / checkCanPayout) stop a release, a refund or a payout when UnionWallet does not
 //   hold that money, so the code can never pay out what the Union doesn't have.
 //
@@ -18,7 +26,7 @@ import { sql } from 'kysely';
 import { db } from '../db.js';
 import { PURCHASE_RETAIN } from './store-log.js';
 
-export type WalletAccount = 'union_held' | 'union' | 'seller' | 'paid_to_seller' | 'refunded_to_buyer';
+export type WalletAccount = 'union_held' | 'union' | 'seller' | 'paid_to_seller' | 'refunded_to_buyer' | 'sales_tax' | 'card_fee' | 'seller_debt'; // 22.047: + the last three
 
 /** Adds one row so that the sum of this prefix's rows becomes `target`. Inside the caller's transaction (or its own). */
 async function moveTo(trx: typeof db, prefix: string, account: WalletAccount, userId: number | null, target: number,
@@ -32,7 +40,36 @@ async function moveTo(trx: typeof db, prefix: string, account: WalletAccount, us
     account, user_id: userId, delta_cents: delta, currency: extra.currency || 'USD', reason: reason.slice(0, 300),
     ref: `${prefix}:${rows.length + 1}`, wc_order_id: extra.wc_order_id ?? null, escrow_id: extra.escrow_id ?? null, retain_until: PURCHASE_RETAIN(),
   }).execute();
+  // 22.047: the seller account is the seller's unionDollars; its paper copy is written in the same transaction.
+  if (account === 'seller' && userId) {
+    await logUnionDollars(trx, { userId, delta, kind: delta > 0 ? 'approved' : 'withdrawn', purpose: reason, ref: `${prefix}:${rows.length + 1}`,
+      escrowId: extra.escrow_id ?? null, wcOrderId: extra.wc_order_id ?? null });
+  }
   return delta;
+}
+
+export type UnionDollarEntry = { userId: number; delta: number; kind: string; purpose: string; ref: string; escrowId?: number | null;
+  wcOrderId?: number | null; withdrawalId?: number | null; detail?: Record<string, unknown> };
+/** 22.047: one row in UnionDollarLog (append-only), with the balance right after it. Inside the caller's transaction. */
+export async function logUnionDollars(trx: typeof db, entry: UnionDollarEntry) {
+  const before = await trx.selectFrom('UnionDollarLog').select(sql<number>`coalesce(sum(delta_cents), 0)`.as('cents')).where('user_id', '=', entry.userId).executeTakeFirst();
+  await trx.insertInto('UnionDollarLog').values({
+    user_id: entry.userId, delta_cents: entry.delta, balance_after_cents: Number(before?.cents || 0) + entry.delta, kind: entry.kind,
+    purpose: entry.purpose.slice(0, 300), ref: `ud:${entry.ref}`.slice(0, 200), escrow_id: entry.escrowId ?? null, wc_order_id: entry.wcOrderId ?? null,
+    withdrawal_id: entry.withdrawalId ?? null, detail_json: entry.detail ? JSON.stringify(entry.detail).slice(0, 2000) : null,
+  } as any).execute();
+}
+
+/** 22.047: one plain ledger row that is not part of a sale's settle (spending unionDollars, paying off a debt). Refs are unique. */
+export async function ledgerRow(trx: typeof db, account: WalletAccount, userId: number | null, delta: number, reason: string, ref: string,
+  unionDollars?: { kind: string; withdrawalId?: number | null; detail?: Record<string, unknown> }) {
+  if (!delta) return;
+  await trx.insertInto('WalletLedger').values({
+    account, user_id: userId, delta_cents: delta, currency: 'USD', reason: reason.slice(0, 300), ref, wc_order_id: null, escrow_id: null, retain_until: PURCHASE_RETAIN(),
+  }).execute();
+  if (account === 'seller' && userId) {
+    await logUnionDollars(trx, { userId, delta, kind: unionDollars?.kind || (delta > 0 ? 'credit' : 'spent'), purpose: reason, ref, withdrawalId: unionDollars?.withdrawalId, detail: unionDollars?.detail });
+  }
 }
 
 const HOLDING = new Set(['awaiting_shipment', 'shipped_proof_submitted']);
@@ -59,12 +96,27 @@ export async function settleEscrowLedger(escrowId: number) {
     // 21.030: held is never more than what the order still shows as paid, so the ledger can't hold money that was refunded elsewhere.
     const held = HOLDING.has(e.state) || deniedStillHeld ? Math.min(e.gross_cents, await stillPaidCents(trx as any, e.wc_order_id, e.wc_item_id)) : 0;
     const released = RELEASED.has(e.state);
-    const owed = e.state === 'admin_approved' || e.state === 'payout_failed' ? e.seller_cents : 0;
-    const paidOut = e.state === 'payout_sent' ? e.seller_cents : 0;
+    // ~~const owed = e.state === 'admin_approved' || e.state === 'payout_failed' ? e.seller_cents : 0;~~
+    // ~~const paidOut = e.state === 'payout_sent' ? e.seller_cents : 0;~~ (22.047: a released sale can be paid out in parts by withdrawals)
+    // 22.047: paid_out_cents = what withdrawals already sent from this sale (oldest sale first); the rest is still owed to the seller.
+    // A sale whose state is payout_sent is all paid out. Either way owed + paid out = the seller's 97%, so moneyCheck() still adds up.
+    const partPaid = Math.min(e.seller_cents, Math.max(0, Number((e as any).paid_out_cents) || 0));
+    const owedState = e.state === 'admin_approved' || e.state === 'payout_failed';
+    const owed = owedState ? e.seller_cents - partPaid : 0;
+    const paidOut = e.state === 'payout_sent' ? e.seller_cents : owedState ? partPaid : 0;
     const refunded = e.state === 'refunded' || (e.state === 'denied' && e.refund_state === 'done') ? e.gross_cents : 0;
+    // 22.047 (Salem): the seller's costs. Released: the tax and the card fee leave first (the 97/3 split was made from what was left);
+    // costs bigger than the sale leave the seller owing the difference. Refunded: the buyer gets everything back, Stripe keeps its card
+    // fee, and the seller owes it ("Seller. If theyre in the negative they gotta pay it off").
+    const tax = Math.max(0, Number((e as any).tax_cents) || 0);
+    const fee = Math.max(0, Number((e as any).card_fee_cents) || 0);
+    const taxTarget = released ? tax : 0;
+    const feeTarget = released || refunded ? fee : 0;
+    const debtTarget = released ? -Math.max(0, tax + fee - e.gross_cents) : refunded ? -fee : 0;
     const who = buyer ? `buyer u${buyer}` : 'the buyer';
     const why = e.state === 'denied' ? (e.refund_state === 'done' ? 'sale denied, buyer refunded' : 'sale denied, refund not done yet')
       : e.state === 'refunded' ? 'refunded to the buyer' : e.state === 'payout_sent' ? `payout sent${e.payout_reference ? ` (${e.payout_reference})` : ''}`
+      : owedState && partPaid ? `released by user id 1, ${(partPaid / 100).toFixed(2)} of it withdrawn so far`
       : released ? 'released by user id 1' : `paid by ${who} into UnionWallet, held until shipping is approved`;
     const sale = `Sale #${e.id}, order #${e.wc_order_id}`;
     await moveTo(trx as any, `escrow:${e.id}:held`, 'union_held', buyer, held, `${sale}: ${why}`, extra);
@@ -72,6 +124,9 @@ export async function settleEscrowLedger(escrowId: number) {
     await moveTo(trx as any, `escrow:${e.id}:union`, 'union', null, released ? e.union_cents : 0, `${sale}: the Union's 3%`, extra);
     await moveTo(trx as any, `escrow:${e.id}:paid`, 'paid_to_seller', e.seller_user_id, paidOut, `${sale}: sent from UnionWallet to seller u${e.seller_user_id}${e.payout_reference ? ` (${e.payout_reference})` : ''}`, extra);
     await moveTo(trx as any, `escrow:${e.id}:refunded`, 'refunded_to_buyer', buyer, refunded, `${sale}: given back from UnionWallet to ${who}`, extra);
+    await moveTo(trx as any, `escrow:${e.id}:tax`, 'sales_tax', null, taxTarget, `${sale}: sales tax, kept for the state (paid from the sale before the split)`, extra);
+    await moveTo(trx as any, `escrow:${e.id}:fee`, 'card_fee', null, feeTarget, `${sale}: Stripe's card fee${(e as any).card_fee_source === 'estimate' ? ' (estimate)' : ''}, paid from the seller's side`, extra);
+    await moveTo(trx as any, `escrow:${e.id}:debt`, 'seller_debt', e.seller_user_id, debtTarget, `${sale}: ${refunded ? 'refunded, so the seller owes Stripe\'s card fee' : 'costs bigger than the sale: the seller owes the difference'}`, extra);
   });
 }
 
@@ -134,7 +189,14 @@ export async function moneyCheck() {
   const sellers = await db.selectFrom('WalletLedger').select(['user_id', sql<number>`sum(delta_cents)`.as('cents')])
     .where('account', '=', 'seller').groupBy('user_id').having(sql<boolean>`sum(delta_cents) < 0`).execute();
   for (const b of sellers) negative.push({ account: 'seller', user_id: b.user_id, cents: Number(b.cents) });
-  return { ok: off.length === 0 && negative.length === 0, sales_checked: rows.length, sales_off: off.slice(0, 50), negative_balances: negative };
+  // 22.047: the unionDollars paper copy (UnionDollarLog) must add up to the ledger's seller account, for every member.
+  const unionDollarsOff = await sql<{ user_id: number; ledger: number; logged: number }>`
+    SELECT coalesce(w.user_id, l.user_id) AS user_id, coalesce(w.cents, 0) AS ledger, coalesce(l.cents, 0) AS logged FROM
+      (SELECT user_id, sum(delta_cents) AS cents FROM WalletLedger WHERE account = 'seller' AND user_id IS NOT NULL GROUP BY user_id) w
+      FULL OUTER JOIN (SELECT user_id, sum(delta_cents) AS cents FROM UnionDollarLog GROUP BY user_id) l ON l.user_id = w.user_id
+    WHERE coalesce(w.cents, 0) <> coalesce(l.cents, 0) LIMIT 50`.execute(db).then(r => r.rows).catch(() => []);
+  return { ok: off.length === 0 && negative.length === 0 && unionDollarsOff.length === 0, sales_checked: rows.length, sales_off: off.slice(0, 50),
+    negative_balances: negative, union_dollars_off: unionDollarsOff };
 }
 
 /** A Union store or PixelTickets line: all of it is UnionWallet's once paid, minus what was refunded. */
@@ -181,7 +243,11 @@ export async function sellerSummary(userId: number) {
   return {
     waiting_cents: total(['awaiting_shipment', 'shipped_proof_submitted']),
     released_cents: await sumOf('seller', userId),
-    paid_out_cents: total(['payout_sent']),
+    // ~~paid_out_cents: total(['payout_sent']),~~ (22.047: withdrawals pay out in parts; the ledger knows what was really sent)
+    paid_out_cents: await sumOf('paid_to_seller', userId),
     earned_cents: total(['admin_approved', 'payout_failed', 'payout_sent']),
   };
 }
+
+/** 22.047: the ledger's sum of one account for one seller (for the SellerAccount and the withdrawal guard). */
+export const sellerLedgerCents = (account: 'seller' | 'paid_to_seller', userId: number) => sumOf(account, userId);

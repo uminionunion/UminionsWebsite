@@ -132,10 +132,14 @@ test('22.046: close-up row lined up with the picture, whole-cart Checkout, comme
   const detail = noComments(await src('features/profile/MainUhubFeatureV001ForProductDetailModal.tsx'));
   // A: the picture and the buy row share one column, so the row starts and ends where the picture does
   const column = detail.slice(detail.indexOf('data-product-detail-column'));
+  // ~~const marks = ['data-product-detail-picture', 'data-product-detail-buy-row', 'data-product-detail-cart', 'data-product-detail-checkout',~~
+  // ~~'data-product-detail-price', 'data-product-detail-description-row'].map(mark => column.indexOf(mark));~~
+  // ~~assert.ok(marks.every(i => i > 0), 'all inside the picture\'s column');~~
+  // ~~assert.deepEqual([...marks].sort((a, b) => a - b), marks, 'picture, then cart · checkout · price, then the description');~~ (22.047, Salem A: the description moved beside the picture)
   const marks = ['data-product-detail-picture', 'data-product-detail-buy-row', 'data-product-detail-cart', 'data-product-detail-checkout',
-    'data-product-detail-price', 'data-product-detail-description-row'].map(mark => column.indexOf(mark));
-  assert.ok(marks.every(i => i > 0), 'all inside the picture\'s column');
-  assert.deepEqual([...marks].sort((a, b) => a - b), marks, 'picture, then cart · checkout · price, then the description');
+    'data-product-detail-price', 'data-product-detail-description-side'].map(mark => column.indexOf(mark));
+  assert.ok(marks.every(i => i > 0), 'every part is there');
+  assert.deepEqual([...marks].sort((a, b) => a - b), marks, 'picture, then cart · checkout · price, then the description beside them (22.047)');
   assert.match(detail, /className="flex w-full flex-col sm:w-2\/3" data-product-detail-column/);
   assert.match(detail, /className="mt-3 flex w-full flex-nowrap items-center gap-2" data-product-detail-buy-row/, 'one line, never wrapping');
   assert.match(detail, /className="ml-auto shrink-0 text-right[^"]*" data-product-detail-price/, 'the price ends at the picture\'s right edge');
