@@ -32,6 +32,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- README 22.058 (v3.7): phone notifications (Android 13 and newer ask the member first). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- README 21.017: asked only when a member records (UnionRadio, Go-Live) or looks for pantries near them. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />

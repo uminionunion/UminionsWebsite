@@ -1,5 +1,8 @@
+import { notifyPhonesLater } from './push.js'; // 22.058: phone notifications
 import { sql } from 'kysely';
 import { db } from './db.js';
+/** 22.058: a umiMail notice to more people than this (followers of a busy show) makes no phone buzz. */
+export const PUSH_NOTICE_MAX = 20;
 export const IMMEDIATES_PER_WEEK = 3;
 const QUIET_REQUESTS = Number(process.env.UMIMAIL_QUIET_REQUESTS) || 40;
 const MAX_DELAY_MS = (Number(process.env.UMIMAIL_MAX_DELAY_MINUTES) || 15) * 60000;
@@ -105,6 +108,11 @@ export async function deliverQueued(options = {}) {
                 }
                 await db.updateTable('UmiMailQueue').set({ status: 'delivered', delivered_at: created, attempts: sql `attempts + 1` }).where('id', '=', row.id).execute();
                 delivered += 1;
+                // 22.058 (v3.7): phones buzz for a umiMail from a member, or a notice to a few people (never for site-wide announcements).
+                if (ids.length && (row.kind === 'mail' || (row.kind === 'notice' && ids.length <= PUSH_NOTICE_MAX))) {
+                    const from = row.kind === 'mail' && row.from_user_id ? await db.selectFrom('users').select('username').where('id', '=', row.from_user_id).executeTakeFirst() : undefined;
+                    notifyPhonesLater(ids, 'umimail', { title: from?.username ? `umiMail from ${from.username}` : 'New umiMail', body: row.subject || 'You have a new umiMail.', data: { open: 'umimail' } });
+                }
             }
             catch (error) {
                 const attempts = (row.attempts || 0) + 1;

@@ -5734,6 +5734,39 @@ app and apple app from all this?" The full review (what is ready, what is Salem'
 - **Undo:** remove `'meme'` from `REPORT_CONTEXTS` and its branch, `hideBlockedAuthors` and its two calls, the flag button + `reportTarget` in
   the MemeBox, put back the old privacy lines and the old `termsText` from git, and delete `resources/store/`.
 
+### 22.058 v3.7 UpgradingMiniFeature: a real app (phone notifications, the phone's share menu, the camera), switched on by Salem's keys (2026-12-20)
+
+Salem: "Lets also go ahead and upgrade our code to accomodate this ("Just a website" …) so its an app app". Apple refuses apps that only
+show a website (guideline 4.2); these are the things only an installed app does.
+
+- **Phone notifications** (`uhub-api/server/push.ts`, no new server dependency): a member's phone buzzes for a umiMail from a member or a
+  notice to 20 people or fewer (`umimail-queue.ts`, never site-wide announcements), a message from a friend (`friends.ts`, never the words),
+  and a reply to their message in a chat room (`chat.ts` `notifyChatReply`, not across a block). Android goes through Firebase Cloud
+  Messaging (HTTP v1, service account), iPhone straight to Apple (APNs, .p8 key, HTTP/2). Tables `PushDevices` (one row per phone that said
+  yes; a dead address or signing out removes it; account delete removes all) and `PushPreferences` (three switches, all on by default).
+  Routes `/api/push/devices` (POST/DELETE), `/api/push/preferences` (GET/PUT), `/api/push/admin/status` (user id 1). Keys: files in
+  `DATA_DIRECTORY/push-keys/` (picked up within a minute) or environment variables; steps in **README 24.7**. Without keys nothing is sent.
+- **In the app** (`lib/native-push.ts`): after signing in it asks once; tapping a notification opens umiMail (Settings), the friend's
+  messages, or the chat room (`?uhubchat=`); signing out removes this phone first (`useAuth` logout). **Settings → Phone notifications**
+  (`PhoneNotificationsPanel.tsx`, app only): three switches + "Turn on for this phone".
+- **The phone's share menu** (`nativeShare` in `lib/native-app.ts`, plugin @capacitor/share): every Share button (products, posts, chat rooms,
+  Million-Pixel, UnionRadio) uses it inside the app (Android's app view has no web share).
+- **Camera** (`components/CameraButtons.tsx`, app only): "Take photo" / "Record video" in the MemeBox upload, TheGardenBux upload, and
+  "Take photo" in the Sales Section's shipping photos.
+- **App shell** (`apps/uminion-app`): plugins @capacitor/push-notifications + @capacitor/share (synced with `npx cap sync`, Node 24),
+  Android `POST_NOTIFICATIONS`, iPhone `App.entitlements` (aps-environment) + `CODE_SIGN_ENTITLEMENTS` + the token hand-off in
+  `AppDelegate.swift`, notifications shown while the app is open (`capacitor.config.json` plugins), the Android build writes
+  `google-services.json` from the GitHub secret `UMINION_ANDROID_GOOGLE_SERVICES_JSON` (git-ignored). A new app build is needed for these.
+- **Privacy page, store forms, review notes** updated (notification address, Firebase/Apple, camera buttons; 24.6 B7, C7).
+- **PixelTickets stay out of the apps** for now (Salem: "until its up and then do payment system").
+- **Tests:** `tests/push-22058.test.mjs` (a real API with a fake Google and a fake Apple: signatures checked with the public keys, the right
+  phone, the right "open" data, no DM words, switches, dead phones forgotten, only the owner removes a phone; keys dropped into
+  `push-keys/` switch it on without a restart; the folder is never served; app shell and browser pieces).
+- **Not checked on a real phone or in a real browser** (none here); a real notification needs Salem's keys and a new app build.
+- **Undo:** remove `app.use(pushRouter)` and the three `notifyPhonesLater` calls (the tables can stay); remove `syncPhonePush` /
+  `forgetThisPhone` calls and `<PhoneNotificationsPanel />`, `<CameraButtons />`, the `nativeShare` lines; `npm uninstall
+  @capacitor/push-notifications @capacitor/share` in apps/uminion-app and `npx cap sync`; remove the entitlement lines.
+
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
 Written for whoever works on the store next, person or AI agent. Salem asked for "very highly detailed explanations … so future coders and ai
@@ -6285,7 +6318,9 @@ age rating questionnaires, and a normal (not admin) reviewer account.
    same site in Safari. Our app shows the live site, so the reviewer may say "this is a website, not an app". What helps: telling them in the
    review notes what the app does that Safari can't do as well (recording with the camera and microphone for UnionRadio and Go-Live!, maps,
    the member community), and, the strongest fix, phone notifications (Quest 65: a new umiMail or a live show makes the phone buzz). If Apple
-   refuses under 4.2, we add notifications and send it again; Google rarely refuses for this.
+   refuses under 4.2, we add notifications and send it again; Google rarely refuses for this. **Built in v3.7 (22.058):** phone notifications
+   (umiMail, friends' messages, chat replies; members choose in Settings → Phone notifications), the phone's own share menu, and Take photo /
+   Record video straight from the camera. Notifications start once Salem adds the keys (24.7).
 4. **Digital items (Apple 3.1.1, Google Payments policy).** PixelTickets are digital, so the apps don't sell them (packs hidden, checkout
    refuses them with "PixelTickets aren't sold inside the app yet.", and since 22.057 no "buy it on the website" line). Physical store items with Stripe are allowed. Tickets bought on the website
    can be used in the app; Apple's rule 3.1.3(b) says such items should also be buyable in the app, so a strict reviewer may ask for it. Options:
@@ -6320,7 +6355,7 @@ take days, Google's closed test takes 14 days for a new personal account, and ea
    and up to 80 for Google's short description (for example "Your Union's radio, stores, MemeBox and chat"), and a longer description of what
    members can do (UnionRadio#15, unionTV, Go-Live!, the stores, MemeBox, TheGardenBux, chat rooms, UmiMatch for adults, the Pantry Finder).
 
-**B. Android: Google Play**
+**B. Android: Google Play** (do 24.7 part A first, so the first Android build already has phone notifications)
 1. **Make the Google Play developer account:** play.google.com/console → sign up with a Google account you will keep → choose organisation or
    personal (A1) → pay the one-time US $25 fee → verify your identity (photo ID) and phone number when asked. Wait for the approval email.
 2. **Make the upload key (once, from your phone, through the VPS):** Hostinger → your VPS → Browser terminal, then type:
@@ -6350,8 +6385,9 @@ take days, Google's closed test takes 14 days for a new personal account, and ea
    - **News app:** No. **Government app:** No. **Health:** none. **Financial features:** none (sellers' withdrawals are switched off; answer
      again if they are switched on later).
    - **Data safety:** use the answers in README 21.021 together with the privacy page: you collect account details (username, email, phone if
-     given), what members post (messages, photos, videos, audio), purchase history, approximate location for UmiMatch, app activity counts and
-     crash/error records; data is sent over HTTPS (encrypted in transit); people can ask for deletion; payment details go to Stripe.
+     given), what members post (messages, photos, videos, audio), purchase history, approximate location for UmiMatch, app activity counts,
+     crash/error records, and **Device or other IDs** (the phone's notification address, for app functionality, since v3.7); data is sent
+     over HTTPS (encrypted in transit); people can ask for deletion; payment details go to Stripe.
    - **Data deletion:** https://www.uminion.com/delete-account.html; account deletion also works inside the app (Settings → Delete My Account).
    - **Advertising ID:** No.
 8. **Store listing** (Play Console → Grow users → Store presence → Main store listing): name, short and full description (A7), the 512 icon,
@@ -6369,7 +6405,7 @@ take days, Google's closed test takes 14 days for a new personal account, and ea
     then Production → **Create new release** → add the `.aab` (or a newer one) → release notes ("First release") → **Send for review**.
     Review usually takes 1–7 days. When approved, it goes live (you can choose "managed publishing" to press the button yourself).
 
-**C. iPhone: Apple App Store**
+**C. iPhone: Apple App Store** (do 24.7 part B after step C3, before the first build)
 1. **Join the Apple Developer Program:** developer.apple.com/programs → **Enroll** → sign in with an Apple ID that has two-factor sign-in on →
    organisation (with D-U-N-S) or individual (A1) → pay US $99 a year. Wait for the approval email (a day to two weeks; organisations get a
    phone call to check).
@@ -6406,12 +6442,15 @@ take days, Google's closed test takes 14 days for a new personal account, and ea
      areas). Expect **18+**.
    - **App Privacy:** privacy policy URL https://www.uminion.com/privacy-policy.html; then "Get Started" and tick the same kinds of data as
      Google's Data safety (B7): contact info (email, phone), user content (messages, photos, videos, audio), purchases, coarse location
-     (UmiMatch), usage data and diagnostics; all **linked to the user**, **not used for tracking**.
+     (UmiMatch), usage data, diagnostics and **Identifiers → Device ID** (the phone's notification address, since v3.7); all **linked to
+     the user**, **not used for tracking**.
    - **Pricing and Availability:** Free; the countries you want.
    - **App Review Information:** the reviewer account (A2), your name, phone and email for Apple to reach you, and these **review notes**:
-     "Uminion is a members' community app for a union. Members record and listen to UnionRadio#15 shows (microphone), go live with video
-     (camera), share posts in MemeBox and TheGardenBux, chat in rooms, find food pantries on a map, and buy physical union merchandise (paid
-     with Stripe; no digital items are sold in the app). Every post, message and member can be reported (flag button) and blocked; reports
+     "Uminion is a members' community app for a union. Members get phone notifications for umiMail, messages from friends and replies in
+     chat rooms (each switchable in Settings → Phone notifications), record and listen to UnionRadio#15 shows (microphone), go live with
+     video (camera), take photos and videos straight from the camera for MemeBox and TheGardenBux posts, share posts through the phone's own
+     share menu, chat in rooms, find food pantries on a map, and buy physical union merchandise (paid with Stripe; no digital items are sold
+     in the app). Every post, message and member can be reported (flag button) and blocked; reports
      reach the admin, who acts within 24 hours. The dating area (UmiMatch) and the whole app are for adults 18+. Accounts can be deleted in
      Settings → Delete My Account."
    - **Build:** in the "Build" box press + and pick the TestFlight build.
@@ -6437,6 +6476,51 @@ take days, Google's closed test takes 14 days for a new personal account, and ea
 3. **Yearly:** renew the Apple Developer Program (US $99), and answer Google's yearly target-version notice (raise `targetSdkVersion` in
    `apps/uminion-app/android/variables.gradle` when Google asks; it is 37 today).
 4. **When the site starts collecting something new,** update the privacy page, Google's Data safety and Apple's App Privacy the same day.
+
+### 24.7 Phone notifications: the keys only Salem can make (2026-12-20, 22.058, v3.7)
+The code is ready (README 22.058). Notifications start the moment these keys are in place: no code change, no restart (the server looks for
+them every minute). Keys are passwords for sending notifications: **never put them in GitHub** (the repository is public), except the one
+file in A3, which is meant to sit inside the app.
+
+**A. Android (Google's Firebase), about 10 minutes**
+1. Go to **console.firebase.google.com** and sign in with the same Google account as the Play Console → **Create a project** → name
+   "Uminion" → turn Google Analytics **off** → Create project.
+2. On the project's page press **Add app** → the Android robot → Android package name **com.uminion.app**, nickname "Uminion" →
+   **Register app** → **Download google-services.json** → press Next / Continue to the end (the code steps are already done).
+3. Open the downloaded file on your phone (Files app; if it won't open, rename it to end in `.txt`), **Select All → Copy**. Then
+   github.com → the repository → Settings → Secrets and variables → Actions → **New repository secret** → Name
+   `UMINION_ANDROID_GOOGLE_SERVICES_JSON` → paste → **Add secret**. Every Android build from now on includes it.
+4. Back in Firebase: the gear next to "Project Overview" → **Project settings** → **Service accounts** → **Generate new private key** →
+   Generate key. A second file downloads (a long name ending in `.json`). **This one is secret.**
+5. Put it on the server: Hostinger → your VPS → **Browser terminal**, type this line and press Enter:
+   `docker exec -i $(docker ps --format '{{.Names}}' | grep -m1 uhub-api) sh -c 'mkdir -p /app/data/push-keys && cat > /app/data/push-keys/firebase-service-account.json' <<'EOF'`
+   then paste the whole text of that second file, press Enter, type `EOF` and press Enter.
+6. Delete the downloaded secret file from your phone (or keep it only in your password manager).
+
+**B. iPhone (Apple's push service), about 10 minutes**
+1. developer.apple.com → Account → Certificates, Identifiers & Profiles → **Identifiers** → `com.uminion.app` → tick **Push Notifications**
+   → Save.
+2. **Keys** → **+** → name "Uminion push" → tick **Apple Push Notifications service (APNs)** → Configure: environment **Sandbox &
+   Production**, key restriction **Team Scoped (All Topics)** → Save → Continue → **Register** → **Download** (Apple lets you download it
+   only once). The file is called `AuthKey_` + the **Key ID** + `.p8`. Write down the Key ID (also shown on the page) and your **Team ID**
+   (Account → Membership details).
+3. Open the key file's text on your phone: in the Files app, long-press it → Rename → add `.txt` to the end → open → Select All → Copy.
+4. Put it on the server (Browser terminal). In the first line, replace `XXXXXXXXXX` with your Key ID, keeping Apple's file name:
+   `docker exec -i $(docker ps --format '{{.Names}}' | grep -m1 uhub-api) sh -c 'mkdir -p /app/data/push-keys && cat > /app/data/push-keys/AuthKey_XXXXXXXXXX.p8' <<'EOF'`
+   paste the key text, press Enter, type `EOF`, Enter. Then the Team ID (replace `YOURTEAMID`):
+   `docker exec -i $(docker ps --format '{{.Names}}' | grep -m1 uhub-api) sh -c 'cat > /app/data/push-keys/apple-team-id.txt' <<'EOF'`
+   then type your Team ID, Enter, `EOF`, Enter.
+5. Delete the key file from your phone (or keep it only in your password manager).
+
+**C. Check it works**
+1. Signed in on www.uminion.com as user id 1, open **https://www.uminion.com/api/push/admin/status**. It shows `"ready": {"android": true,
+   "ios": true}` once both sets of keys are in, how many phones signed up, and how many notifications went out.
+2. Install the app (B5 or C6 in 24.6), sign in, answer **Allow** when it asks about notifications, then from another account send yourself a
+   umiMail: the phone buzzes. Settings → Phone notifications has the three switches.
+3. To check the files are there: `docker exec $(docker ps --format '{{.Names}}' | grep -m1 uhub-api) ls -l /app/data/push-keys`.
+
+**If a key is ever exposed:** Firebase → Service accounts → delete that key and generate a new one; Apple → Keys → revoke it and make a new
+one; then repeat A5 or B4 with the new file. The keys live on the data volume, so deploys keep them.
 
 ## 25. Share buttons and their links: what each one shares, the link it makes, and what opens (2026-12-20)
 

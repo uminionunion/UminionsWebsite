@@ -332,15 +332,23 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
       setBroadcastView('Million-Pixel#23');
     });
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 22.058 (v3.7): a tapped umiMail notification opens Settings, where umiMail lives.
+  const openUmiMail = useCallback(() => { setMobileSection('front'); setCenterView('settings'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!isOpen) return;
-    if (takeSharedPlace() === 'millionpixel') openMillionPixelBoard();
-  }, [isOpen, openMillionPixelBoard]);
+    const place = takeSharedPlace();
+    if (place === 'millionpixel') openMillionPixelBoard();
+    else if (place === 'umimail' && user) openUmiMail();
+  }, [isOpen, openMillionPixelBoard, openUmiMail, user]);
   useEffect(() => {
-    const onOpenPlace = (event: Event) => { if ((event as CustomEvent).detail?.place === 'millionpixel') openMillionPixelBoard(); };
+    const onOpenPlace = (event: Event) => {
+      const place = (event as CustomEvent).detail?.place;
+      if (place === 'millionpixel') openMillionPixelBoard();
+      else if (place === 'umimail' && isOpen) { takeSharedPlace(); openUmiMail(); }
+    };
     window.addEventListener(OPEN_PLACE_EVENT, onOpenPlace);
     return () => window.removeEventListener(OPEN_PLACE_EVENT, onOpenPlace);
-  }, [openMillionPixelBoard]);
+  }, [openMillionPixelBoard, openUmiMail, isOpen]);
   // 13.058 (Salem F): unmuting also turns the far-right column to UnionRadio#15 (its LIVE NOW bar + now playing live there).
   const showRadioStore = useCallback(() => {
     const store = ALL_STORES.find(s => s.number === 15);

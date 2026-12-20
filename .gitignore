@@ -12,3 +12,7 @@ uhub-api/data/*.sqlite-wal
 
 # Quest 39: local preview lag logs (may contain local URLs; never commit)
 local-preview/lag-trace-logs/
+
+# README 22.058 (v3.7): Firebase file for the Android app; the GitHub build writes it from the secret UMINION_ANDROID_GOOGLE_SERVICES_JSON.
+apps/uminion-app/android/app/google-services.json
+apps/uminion-app/ios/App/App/GoogleService-Info.plist

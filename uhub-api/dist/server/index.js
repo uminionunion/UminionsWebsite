@@ -30,6 +30,7 @@ import { installMonitor, monitorErrorHandler, monitorRouter, setMonitorMounts, s
 import { backfillPictureAssets } from './picture-assets.js';
 import umiMailRouter, { startUmiMailCleanup } from './umimail.js'; // 13.058
 import { giveWelcomeGiftsToEarlyMembers } from './welcome-gift.js'; // 22.050
+import pushRouter from './push.js'; // 22.058 (v3.7): phone notifications for the apps
 dotenv.config();
 // 13.059 (Quest 40): the code itself refuses to mix preview and production. Each Compose file says which one it is
 // (UMINION_ENVIRONMENT = production | preview). On the first start the data volume is marked with that word (.uminion-environment);
@@ -246,6 +247,7 @@ app.use(umiMatchRouter);
 app.use(millionPixelRouter);
 app.use((await import('./gardenbux.js')).default); // 22.041 (Salem): TheGardenBux (button 14 for user id 1)
 app.use(inventoryRouter); // 22.038
+app.use(pushRouter); // 22.058 (v3.7): /api/push/* (phone notifications)
 // 13.044: site-health pages (top admin only) + the browser's anonymous beacon. Prefixes of the mounted routers, so the
 // Endpoints page can list every endpoint by its full address.
 setMonitorMounts([['/api/auth', authRouter], ['/api/friends', friendsRouter], ['/api/products', productsRouter]]);

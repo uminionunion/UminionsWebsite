@@ -29,6 +29,19 @@ jobs:
           java-version: 21
       - run: npm ci
       - run: npx cap sync android
+      - name: Put the Firebase file in place (only if the secret exists; README 22.058, phone notifications)
+        env:
+          GOOGLE_SERVICES: ${{ secrets.UMINION_ANDROID_GOOGLE_SERVICES_JSON }}
+        run: |
+          # The secret holds the text of google-services.json as it is (or the same text in base64).
+          if [ -n "$GOOGLE_SERVICES" ]; then
+            case "$GOOGLE_SERVICES" in
+              \{*) printf '%s' "$GOOGLE_SERVICES" > android/app/google-services.json ;;
+              *) printf '%s' "$GOOGLE_SERVICES" | base64 -d > android/app/google-services.json ;;
+            esac
+          else
+            echo "No Firebase file: the app builds, but phone notifications stay off on Android."
+          fi
       - name: Put the upload key in place (only if the secrets exist)
         env:
           KEYSTORE_BASE64: ${{ secrets.UMINION_ANDROID_KEYSTORE_BASE64 }}

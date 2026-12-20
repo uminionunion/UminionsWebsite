@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- README 22.058 (v3.7): phone notifications (Push Notifications capability). Xcode switches this to "production" when the
+	     app is exported for TestFlight / the App Store. -->
+	<key>aps-environment</key>
+	<string>development</string>
+</dict>
+</plist>

@@ -114,6 +114,18 @@ module.exports = function initSweepBatches(db, dataDir) {
   // which already held who/where/layer/colour/when) are copied in once, marked from_history = 1.
   createMillionPixelPaintLog(db, tableExists);
 
+  // 22.058 (v3.7, Salem: make it "an app app"): phone notifications (server/push.ts). PushDevices = one row per phone that said yes (its
+  // notification address from Google/Apple, which phone kind, whose account); signing out or a dead address removes the row.
+  // PushPreferences = each member's three switches (umiMail, direct messages, replies in chat rooms), all on until they turn one off.
+  db.exec(`CREATE TABLE IF NOT EXISTS PushDevices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, token TEXT NOT NULL UNIQUE,
+    platform TEXT NOT NULL CHECK (platform IN ('android', 'ios')),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), last_seen_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')))`);
+  db.exec('CREATE INDEX IF NOT EXISTS PushDevices_user ON PushDevices(user_id)');
+  db.exec(`CREATE TABLE IF NOT EXISTS PushPreferences (
+    user_id INTEGER PRIMARY KEY, umimail INTEGER NOT NULL DEFAULT 1, direct_messages INTEGER NOT NULL DEFAULT 1,
+    chat_replies INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')))`);
+
   // 22.041 (Salem): at most 50,000 new accounts a day, site-wide (server/auth.ts signupCapReached counts users.signed_up_at).
   if (tableExists('users') && columnsOf('users').includes('signed_up_at')) db.exec('CREATE INDEX IF NOT EXISTS users_signed_up_at ON users(signed_up_at)');
 };

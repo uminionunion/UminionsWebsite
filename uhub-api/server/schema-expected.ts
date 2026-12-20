@@ -879,6 +879,21 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "tickets",
       "user_id"
     ],
+    "PushDevices": [
+      "created_at",
+      "id",
+      "last_seen_at",
+      "platform",
+      "token",
+      "user_id"
+    ],
+    "PushPreferences": [
+      "chat_replies",
+      "direct_messages",
+      "umimail",
+      "updated_at",
+      "user_id"
+    ],
     "SellerDebtPayoffs": [
       "created_at",
       "id",

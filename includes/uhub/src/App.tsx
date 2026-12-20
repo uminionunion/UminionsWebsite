@@ -1,3 +1,4 @@
+import { PUSH_OPEN_EVENT, syncPhonePush } from './lib/native-push'; // 22.058
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { MemoryRouter as Router, Routes, Route, Link } from 'react-router-dom';
@@ -88,6 +89,14 @@ const MainUhubFeatureV001Layout = () => {
     console.log('[BADGE ZOOM] Opening badge zoom modal:', badge);
     setZoomedBadge(badge);
   };
+
+// 22.058 (v3.7): inside the app, phone notifications follow the signed-in member, and a tapped one opens the uHub on what it is about.
+useEffect(() => { if (!isAuthLoading) syncPhonePush(user?.id ?? null); }, [user?.id, isAuthLoading]);
+useEffect(() => {
+  const onPushOpen = () => { openHub(); };
+  window.addEventListener(PUSH_OPEN_EVENT, onPushOpen);
+  return () => window.removeEventListener(PUSH_OPEN_EVENT, onPushOpen);
+}, []); // eslint-disable-line react-hooks/exhaustive-deps
 
 // 13.056 (Salem E): a shared UnionRadio link (?unionradio=e123 / b45) opens the uHub on UnionRadio#15 at that item.
 useEffect(() => {

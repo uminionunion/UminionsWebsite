@@ -1,3 +1,4 @@
+import CameraButtons from "../../components/CameraButtons"; // 22.058
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import MainUhubFeatureV001ForUserProfileModal from "./MainUhubFeatureV001ForUserProfileModal";
 import { useAuth } from "../../hooks/useAuth";
@@ -2087,6 +2088,8 @@ const renderNavbar = () => {
                 disabled={isUploading}
                 onChange={handleFileSelect}
               />
+              {/* 22.058 (v3.7): in the app, straight from the phone's camera (joins the files already chosen). */}
+              <CameraButtons photo video disabled={isUploading} onFiles={(files) => handleFileSelect({ target: { files, value: "" } })} />
               <span style={styles.helpText}>
   {uploadedImages.length}{MAX_UPLOAD_IMAGES === Infinity ? '' : ` / ${MAX_UPLOAD_IMAGES}`} files selected ({sharedUser?.id === 3 ? 'pictures up to 15 MB, videos any size' : 'up to 2 GB per file, pictures 15 MB'}) {/* 22.051: was (Max 50GB per file) */}
   {MAX_UPLOAD_IMAGES === Infinity && uploadedImages.length > 20 ? ` · more than 20: posted as ${Math.ceil(uploadedImages.length / 20)} "." posts of up to 20, 5 minutes apart (title and description are not used)` : ''}

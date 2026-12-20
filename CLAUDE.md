@@ -58,6 +58,8 @@ we make, update the "Change log" and any section below that the change affects.*
   (`watchVideoMuted()` = airing video starts muted in the takeover spots). Recordings are stored as AAC `.m4a`. **Logs: own volume `/app/logs`
   (`LOGS_DIRECTORY`)**, media diagnostics table `media_debug` (Traffic page 16). My stuff + account delete `server/my-stuff.ts`.
   **Quest 40 guard: `UMINION_ENVIRONMENT` (production / preview) must match the data volume's `.uminion-environment` mark or the API won't start.**
+- Phone notifications (22.058): `uhub-api/server/push.ts` (`notifyPhonesLater(userIds, kind, message)` for any new kind; add a switch to
+  `PushPreferences` + `PUSH_KINDS`); app side `lib/native-push.ts`; app plugins reached through `window.Capacitor.Plugins` (`nativePlugin`).
 - Pantry Finder: `includes/pantry-finder` (also imported directly into uHub) + `pantry-api` (port 4000, own SQLite).
 - Apache proxies `/api`, `/socket.io`, `/data` → uhub-api and `/pantry-api` → pantry-api.
 
@@ -173,6 +175,10 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
+- 22.058 2026-12-20 — **v3.7 UpgradingMiniFeature** ("an app app"): phone notifications `server/push.ts` (FCM v1 + APNs, no new dependency;
+  `PushDevices`, `PushPreferences`; umiMail / friend messages / chat replies; keys = files in `DATA_DIRECTORY/push-keys/` or env, README 24.7),
+  browser `lib/native-push.ts` + Settings `PhoneNotificationsPanel.tsx`, native share (`nativeShare`), camera buttons (`CameraButtons.tsx`),
+  app shell plugins + entitlements. Test `push-22058.test.mjs`. v3.6.19 = b7cf9f44 (22.057).
 - 22.057 2026-12-20 — App-store readiness (uncommitted): privacy page matches the code (TheGardenBux, 2 GB uploads, UmiMatch rounded spot
   + 7-day voice notes, paint record, share links, usage counts, reports, blocking); MemeBox close-up Report flag (`context: 'meme'` in
   `/api/friends/report`), blocked posters' MemeBox posts hidden for the blocker (`hideBlockedAuthors`); app checkout no longer points to the website;

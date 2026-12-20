@@ -22,7 +22,7 @@ export function noteGardenBux(kind: string, value = 0) {
 
 // The window's buttons, sent by the browser beacon (lib/site-monitor.ts trackGardenBux) as kind 'garden'. Only these names count.
 export const GARDENBUX_ACTIONS = new Set([
-  'open', 'close', 'pick files', 'share', 'upvote', 'downvote', 'show hidden', 'report', 'load more', 'open admin', 'boost', 'remove',
+  'open', 'close', 'pick files', 'camera', 'share', 'upvote', 'downvote', 'show hidden', 'report', 'load more', 'open admin', 'boost', 'remove',
   'ban', 'permaban', 'undo', 'open picture', 'play video',
   'share link', // 22.052 (Salem): a post's Share button ('share' already means sharing a new post)
 ]);

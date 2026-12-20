@@ -18,6 +18,7 @@ import { softDelete } from './soft-delete.js';
 import { deleteEpisodeById } from './unionradio-stats.js';
 import { forgetSiteBans } from './site-bans.js';
 import { bumpTokenVersion, clearLoginCookie } from './session-cookie.js';
+import { forgetPushDevices } from './push.js'; // 22.058
 const router = Router();
 const LIMIT = 300;
 const short = (text, size = 90) => {
@@ -199,6 +200,7 @@ router.post('/api/account/delete', requireAuth, async (req, res) => {
         // 3. The account itself: profile emptied, password blanked, username KEPT (never signed up again), marked deleted.
         await db.deleteFrom('friends').where(eb => eb.or([eb('user_id1', '=', userId), eb('user_id2', '=', userId)])).execute();
         await db.deleteFrom('UmiMatchProfiles').where('user_id', '=', userId).execute().catch(() => undefined);
+        await forgetPushDevices(userId); // 22.058: the account's phones stop getting notifications
         await db.updateTable('users').set({
             email: null, phone_number: null, profile_image_url: null, cover_photo_url: null, password: '',
             account_deleted_at: new Date().toISOString(),

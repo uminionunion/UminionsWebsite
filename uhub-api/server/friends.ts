@@ -12,6 +12,7 @@ import type { Server as SocketIOServer } from 'socket.io';
 import { sql } from 'kysely';
 import { db } from './db.js';
 import { memeDb } from './meme-db.js'; // 22.057: MemeBox reports
+import { notifyPhonesLater } from './push.js'; // 22.058: phone notifications
 import { authenticate } from './auth-middleware.js';
 import { asUserId, eitherBlocked, forgetBan, isTalkingBanned, isTopAdmin, TALKING_BANNED_TEXT } from './community.js';
 import { setAccountSwitch } from './site-bans.js';
@@ -338,6 +339,8 @@ router.post('/messages/:userId', authenticate, async (req, res) => {
     const row = await db.insertInto('FriendMessages').values({ sender_id: me, receiver_id: other, content })
       .returning(['id', 'sender_id', 'content', 'created_at', 'read_at']).executeTakeFirstOrThrow();
     push(other, 'friendMessage', { with: me, message: row });
+    // 22.058 (v3.7): the friend's phone buzzes (the words stay off the lock screen).
+    notifyPhonesLater([other], 'direct_messages', { title: `${req.user!.username || 'A friend'} sent you a message`, body: 'Open Uminion to read it.', data: { open: 'dm', userId: me } });
     res.status(201).json({ message: row });
   } catch (error) {
     console.error('[FRIENDS] Send failed:', error);
