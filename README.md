@@ -5533,6 +5533,123 @@ a card and Union Store items: "nope. Not yet."; the payment method and its funct
 - **Tests:** `union-dollars-22047` checks the click question, the fallback to the side panel and that no switch is left.
 - **Undo:** put back the struck-out switch and `payWith` lines in `MillionPixelView.tsx`.
 
+### 22.050 Share buttons (product close-up, Million-Pixel) and the first 1,000 members' welcome PixelTickets (miniSharePatch)
+
+Salem, 2026-12-20: "Add each close up product, UNDERNEATH the x at the top right that closes the close up product modal, there should be a share
+button. That way i can share individual products to ppl. And when they click that share link; it brings em up to the close up product."; "Lets
+make sure undenewth the layer "10" button, inside millionpixels, that theres also a share button that brings folks to millionPixel."; "Lets also
+give first 1,000ppl who signup to our website uminion, to also be given 3 blacktickets each. With a umiMail that goes out to them "Welcome To The
+Uminion Union! You have been given 3BlackTickets to use on the MillionPixelBoard as a "WelcomeWelcome!""; "At the end of that umiMail message,
+after the last sentence, there should be a button that when clicked, clicks the millionpixelButton so they are brought to the millionpixelboard".
+
+- **Product close-up Share** (`MainUhubFeatureV001ForProductDetailModal.tsx`, `data-product-detail-share`): a small Share button right under the X
+  at the top right. On a phone it opens the phone's own share sheet; elsewhere it copies the link ("Link copied…"). The link is the site's address +
+  `?uhubproduct=<product id>` (or `?uhubproduct=c<id>` for a header/footer carousel item), for example `https://www.uminion.com/?uhubproduct=123`.
+  **Never `?product=`**: WordPress/WooCommerce owns that one and would open its own product page instead. Opening the link: `App.tsx` reads it,
+  opens the uHub and cleans the address bar; the hub asks the new public route `GET /api/products/shared/<key>` (`products.ts`: the close-up's
+  fields + seller name; never a trashed product; carousel page pictures are not products) and opens that close-up. A product that is gone shows
+  "That product is no longer for sale." Helper: `includes/uhub/src/lib/product-share.ts`.
+- **Million-Pixel Share** (`MillionPixelView.tsx`, `data-pixel-share`): right under the layer "10" button. Its link is `/?uhubopen=millionpixel`:
+  the uHub opens on Million-Pixel#23 exactly like the palm-tree button, and only when Million-Pixel is open to that visitor (otherwise "Million-Pixel
+  opens to everyone soon.").
+- **Welcome gift** (`uhub-api/server/welcome-gift.ts`, table `WelcomeGifts`): the **first 1,000 accounts ever made, in sign-up order (user id
+  order), including the accounts that existed before this patch**, get 3 Black PixelTickets once. An account's place = how many accounts have an
+  id at or below its own; a deleted account keeps its place but gets nothing. New accounts get it right after sign-up (`auth.ts`); accounts that
+  existed before get it when the API starts (`index.ts`), once. Ledger ref `welcome:first1000:<id>`, source `welcome`; `inventory.ts` refuses that
+  ref unless the same transaction holds the member's WelcomeGifts row (exactly 3). Traffic page 20 lists the source and its Ticket check checks
+  every welcome row. Numbers: `WELCOME_GIFT_PLACES` / `WELCOME_GIFT_TICKETS`. The old first-300 gift stays taken back (Quest 153 is marked done
+  this way). The Million-Pixel board itself still opens only by user id 1's switch; the tickets wait in their inventory until then.
+- **Welcome umiMail:** subject "Welcome To The Uminion Union!", body exactly Salem's sentence, saved, link `/?uhubopen=millionpixel`. The umiMail
+  screen (`UmiMailPanel.tsx`) shows that link as a yellow "Go to the MillionPixelBoard" button after the last sentence; it opens Million-Pixel#23
+  in the open uHub like the palm-tree button (`OPEN_PLACE_EVENT`), without reloading.
+- **Tests:** `tests/product-share-22050.test.mjs` (real server: shared product route for member / Union / carousel / trashed / bad keys; 1,002
+  accounts: the first 1,000 minus a deleted one get 3 tickets + the exact umiMail, #1,001 nothing, never twice, a made-up welcome ref refused;
+  source checks for both Share buttons, the umiMail button and the sign-up hook).
+- **Not checked in a real browser** (none here).
+- **Undo:** remove the Share buttons (`data-product-detail-share`, `data-pixel-share`), the two `useEffect`s in `App.tsx` and the hub's
+  shared-product / open-place steps; remove the `void giveWelcomeGift(...)` line in `auth.ts` and the start-up line in `index.ts` (already-given
+  tickets stay, as they are in the ledger); the `/shared/:key` route can stay.
+
+### 22.051 Upload sizes: 2 GB per file for members on MemeBox and TheGardenBux, no size cap for uSalem (user id 3) on MemeBox (2026-12-20)
+
+Salem: "Lets also make it so users when they upload to memebox or gardenbux that limit is 2gb. But when user id 3 Salem does it (was it user id 3,
+the uSalem individual) should get unlimited gb for memebox uploads".
+
+- **uSalem is user id 3** (`UNLIMITED_MEME_USER_ID = 3` in `meme-upload.ts`; the 22.040 ticket step also checks id 3 = uSalem / Salem).
+- **What was already true:** members' videos could be 2 GB each on both (13.059, `MAX_MEMBER_VIDEO_SIZE`), pictures 15 MB each.
+- **What changed:**
+  - `meme-upload.ts`: user 3's MemeBox limit `MAX_MEME_FILE_SIZE` was 50 GB, now `Infinity` (no cap; still no file-count limit). The "too big"
+    answer now says "Each file can be up to 2 GB." (`sizeWords`) instead of a byte count. `memes.ts` no longer says "50GB".
+  - `apache-uminion-security.conf`: **TheGardenBux posts were held to 64 MB by Apache**, so its 2 GB videos could never arrive. `/api/gardenbux/posts`
+    joins the MemeBox and UnionRadio upload addresses that have no Apache limit (uhub-api checks the size itself). Needs the WordPress image rebuilt
+    (the normal deploy does it).
+  - Browser: MemeBox and TheGardenBux now refuse a too-big file the moment it is picked ("Each file can be up to 2 GB." / "Pictures can be up to
+    15 MB."), instead of sending it and failing at the end. User 3 has no size check on MemeBox.
+- **Kept as is:** pictures (JPG, PNG, GIF) stay at 15 MB for everyone, user 3 included, because every picture is re-saved and a huge one would
+  stall the server. TheGardenBux stays 2 GB for user 3 too (unlimited was asked for MemeBox only).
+- **What still limits a very big upload (outside this code):**
+  - **nginx on the VPS** (`/etc/nginx/sites-available/uminion`, not in this repository): `client_max_body_size` must be at least 2G (or `0` for
+    no limit, needed for uSalem's unlimited uploads), and `proxy_read_timeout` / `proxy_send_timeout` long enough for a big file (for example
+    3600s). `proxy_request_buffering off` stops nginx from saving the whole file to its own disk first. Only Salem can check these on the server.
+  - **Disk space:** an upload is written to the container's temporary folder first, then moved into the data volume (briefly using the space
+    twice when they are on different disks). With no cap, the VPS disk is the only limit for uSalem.
+  - **Time:** an upload that stops sending for 60 seconds is cut off (`req.setTimeout(60000)`); Express itself has no time limit
+    (`requestTimeout = 0`), Apache's `ProxyTimeout` is 24 hours. MOV files are rewrapped as MP4 after arriving, which takes longer for big files.
+- **Tests:** `tests/upload-limits-22051.test.mjs` (id 3, the limits, Apache line, browser checks, a real upload past a small limit refused with the
+  new words and temp folder cleaned, an uncapped reader takes a big file); `meme-media.test.mjs` picker test now checks 2 GB / 15 MB / user 3;
+  `v306-infrastructure.test.mjs` Apache line updated.
+- **Not checked in a real browser** (none here), and no real 2 GB file was sent.
+- **Undo:** set `MAX_MEME_FILE_SIZE` back to `50 * 1024 * 1024 * 1024` (and the "50GB" check in `memes.ts`); remove `gardenbux/posts|` from the
+  `LocationMatch` line in `apache-uminion-security.conf` and the test line; remove the size checks in `TheMemeBoxImplementation001.jsx`
+  (`MAX_FILE_SIZE` / `MAX_PICTURE_SIZE`) and `GardenBuxModal.tsx` (`gardenBuxTooBig`); rebuild `dist/`.
+
+### 22.052 Share button on every MemeBox and TheGardenBux post; the link opens that exact post (2026-12-20)
+
+Salem: "Lets make sure all the individual memebox posts and gardenbux posts also have their own share buttons in the very bottom right of
+their posts. So this way if someone wants to share with someone a share link from one of them, if someone clicks that share link; it takes
+em directly to that memebox post or gardenbux post not some random one".
+
+- **The button:** "Share" at the very bottom right of every post, in all six MemeBoxes and in TheGardenBux (next to "Edited" when a post was
+  edited). Like the product close-up's Share (22.050): the phone's share sheet, otherwise the link is copied ("Link copied…").
+  `includes/uhub/src/lib/post-share.ts`. The sample posts shown when there are no posts have no Share.
+- **The links:** `https://www.uminion.com/?uhubmeme=<post id>` and `?uhubgarden=<post id>` (`App.tsx` reads them, opens the uHub, cleans the address).
+  - **MemeBox:** the hub shows UnionNews#14; the first MemeBox asks `GET /api/memes/posts/shared/<id>` (public, like the feeds) and starts on that
+    post. It stays on it (no moving on by itself) until the viewer presses Next/Previous or swipes; then the MemeBox works as before.
+  - **TheGardenBux:** the hub opens TheGardenBux; it asks `GET /api/gardenbux/posts?first=<id>` and starts on that post, which also stays until the
+    viewer moves on.
+- **What someone sees:**
+  - A **removed or deleted** post: "That MemeBox post was removed." / "That TheGardenBux post was removed.", then the normal posts.
+  - A post **hidden by votes** (5 more 👎 than 👍): the usual "Hidden by viewers" box with "Show anyway" / tap to show.
+  - **Logged out:** MemeBox posts open for everyone. TheGardenBux needs a login: "Log in to see this TheGardenBux post." and the log-in window;
+    right after logging in, TheGardenBux opens on that post.
+  - **TheGardenBux not open to them yet** (it opens with the Million-Pixel switch): "TheGardenBux opens to everyone soon."
+- **Traffic:** MemeBox clicks count "share"; TheGardenBux counts "share link" ("share" already means posting).
+- **Tests:** `tests/post-share-22052.test.mjs` (real server: the shared MemeBox post for visitors and members, 400/404, gone after delete; TheGardenBux
+  `?first=` for user id 1, logged out 401, missing/deleted answers null, closed 403; source checks for both buttons, the links and the pinning).
+- **Not checked in a real browser** (none here).
+- **Undo:** remove the Share rows (`data-meme-share`, `data-gardenbux-share-row`), the `?uhubmeme`/`?uhubgarden` effect in `App.tsx`, the shared-post
+  effect in the hub, the shared-post parts of the MemeBox's first load and of GardenBuxModal's `load()`, and `lib/post-share.ts`; the
+  `/api/memes/posts/shared/:id` route and the `?first=` answer can stay.
+
+### 22.053 Share on every uHome-Hub chatroom, an X on a shared MemeBox post, and README section 25 (v3.6.16 yesYesYesOneMorePatch, 2026-12-20)
+
+Salem: "lets also make sure the bottom right of each individual chatroom of uHome-Hub (even user created ones from uHub chat 10) has a share
+button that leads back to that specific chatroom." Also asked whether a shared post has an X at the top right in matching colours.
+
+- **Chatrooms:** "Share" at the very bottom right of every chat window (`MainUhubFeatureV001ForChatModal.tsx`, under the message box), for the
+  room on screen: `?uhubchat=<page>-<room>` (page 1–30, room 1–7; page 10 rooms 1–3) or `?uhubchat=u<id>` for a member-made room (page 10's
+  "+ User Created Chatrooms"). The hub opens that page's chat window; the window goes to the room (`openTab`, split out of `handleTabClick`) and,
+  for a member room, asks the new `GET /api/chatrooms/:id` (the list shows only the 200 most active rooms). Edge cases in README 25.3.
+- **X on a shared MemeBox post:** a green-on-black X at its top right ("Shared with you"); it moves the MemeBox on, like Next. TheGardenBux already
+  had its big X top right (22.044). The MemeBox keeps the shared post 10 s after first showing it, in case it is drawn twice.
+- **README section 25:** every Share button, its link, what opens, the edge cases and how to add a new one.
+- **Tests:** `tests/chat-share-22053.test.mjs` (link patterns, only real rooms; real server for one member room: visitor, maker, banned, 400/404,
+  removed; source checks; README 25). `ittybitty-22044.test.mjs` "Edited" check follows its new place beside Share (22.052).
+- **Not checked in a real browser** (none here).
+- **Undo:** remove `data-chat-share-row`, the shared-chat effect in the chat window and the hub, `?uhubchat` in `App.tsx`, the chat part of
+  `lib/post-share.ts`, `data-meme-shared-bar`; the `/api/chatrooms/:id` route can stay.
+
+
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
 Written for whoever works on the store next, person or AI agent. Salem asked for "very highly detailed explanations … so future coders and ai
@@ -6057,3 +6174,63 @@ GitHub and to App Store Connect); a rented Mac or a friend's Mac also works.
 ### 24.4 What would make the apps stronger next (ideas, not quests)
 Push notifications for umiMail and UnionRadio live shows (Quest 65), saving episodes to listen offline (Quest 130), and the volume buttons voting
 on what is playing (Quest 152). Each one also helps Apple see the app as more than a website.
+
+## 25. Share buttons and their links: what each one shares, the link it makes, and what opens (2026-12-20)
+
+(Salem: "Make sure the readmes explain the sharebuttons and their paths and how theyre used so future coding ai aigents and coders can read it
+and know it.") Every Share button on the site works the same way, so a new one should copy it.
+
+### 25.1 How every Share button works
+
+1. **The button** builds a link to the site's own front page plus one query word, for example `https://www.uminion.com/?uhubmeme=123`
+   (`window.location.origin`, so the preview makes `http://localhost:4002/...` links).
+2. **Pressing it** opens the phone's own share sheet (`navigator.share`). Where there is none (most computers) the link is copied, and a short
+   notice says "Link copied…". Both live in `shareProduct()` / `shareLink()` in `includes/uhub/src/lib/product-share.ts`; every other share helper
+   calls `shareLink()`.
+3. **Opening the link:** `includes/uhub/src/App.tsx` reads the query word once when the page loads (one `useEffect` per kind), remembers what it
+   points at in a small module-level "pending" value, opens the uHub (`openHub()`, which a PermaBanned visitor never gets) and removes the word from
+   the address bar (`history.replaceState`), so a reload doesn't open it again.
+4. **The uHub** (`features/profile/MainUhubFeatureV001ForMyProfileModal.tsx`) switches to the right screen when it opens; the feature itself then
+   takes the pending value and shows the exact item. Nothing about the item is trusted from the link: the item is always fetched from the server,
+   which answers 404 when it was removed and refuses what the visitor may not see.
+5. **Never use `?product=`** (WooCommerce owns it and would open its own product page) or any other word WordPress or WooCommerce already uses.
+
+### 25.2 Every Share button today
+
+| Share button (where it sits) | Link | What opens | Code |
+|---|---|---|---|
+| Product close-up, under the X top right | `?uhubproduct=<product id>` or `?uhubproduct=c<carousel item id>` | that product's close-up | `lib/product-share.ts`, `GET /api/products/shared/:key` (products.ts) |
+| Million-Pixel#23, under the layer 10 button (also the welcome umiMail's button) | `?uhubopen=millionpixel` | Million-Pixel#23, like the palm-tree button | `lib/product-share.ts` (`placeShareLink`, `OPEN_PLACE_EVENT`) |
+| Every MemeBox post, very bottom right (all six MemeBoxes) | `?uhubmeme=<post id>` | UnionNews#14; the first MemeBox starts on that post | `lib/post-share.ts`, `GET /api/memes/posts/shared/:id` (memes.ts) |
+| Every TheGardenBux post, very bottom right (beside "Edited") | `?uhubgarden=<post id>` | TheGardenBux, on that post | `lib/post-share.ts`, `GET /api/gardenbux/posts?first=<id>` (gardenbux.ts) |
+| Every uHome-Hub chatroom, very bottom right (under the message box) | `?uhubchat=<page>-<room>` (page 1–30, room 1–7; page 10 has rooms 1–3) or `?uhubchat=u<member room id>` | that Sister Union page's chat window, on that room | `lib/post-share.ts`, `GET /api/chatrooms/:id` (user-chatrooms.ts) |
+| UnionRadio#15 episodes and broadcasts | `?unionradio=e<episode id>` or `?unionradio=b<broadcast id>` | UnionRadio#15 with that item on top | `features/unionradio/radio-share.ts` (13.056) |
+| A member's profile (ShareProfileButton) | `?openProfile=<username>` | that member's profile | `features/profile/ShareProfileButton.tsx` |
+
+### 25.3 What someone sees in the edge cases
+
+- **MemeBox post:** anyone can open it, logged in or not. It stays on screen (it doesn't move on by itself) until they press Next / Previous,
+  swipe, or press the green **X** at its top right ("Shared with you" bar), which moves the MemeBox on to its other posts. A removed post: "That
+  MemeBox post was removed." A post hidden by votes (5 more 👎 than 👍) shows the usual "Hidden by viewers" box with "Show anyway". The MemeBox can
+  be drawn twice while the uHub settles, so it keeps the shared post for 10 seconds after first showing it (`clearSharedPost('meme', 10000)`).
+- **TheGardenBux post:** needs a login. A visitor sees "Log in to see this TheGardenBux post." and the log-in window; right after logging in,
+  TheGardenBux opens on that post. Before the Million-Pixel switch opens it to members: "TheGardenBux opens to everyone soon." A removed or
+  deleted post: "That TheGardenBux post was removed." Hidden posts show "tap to show". The window's own big X (top right) closes it.
+- **Chatroom:** Chatroom 1 opens for everyone. Chatrooms 2, 4, 5, 6 and member-made rooms need a login: the window opens on that room with
+  "You must be logged in to access this chatroom." plus "Log in to join this chatroom." and the log-in window; after logging in the room works at
+  once. Chatroom 3 still asks for its password. A removed member room: "That chat room was removed."; a member banned from it: "You were banned
+  from that chat room." The member-made room list itself has no Share (only a room you are in).
+- **Product:** a product no longer for sale: "That product is no longer for sale."
+- **Million-Pixel#23:** while it is closed to the visitor: "Million-Pixel opens to everyone soon."
+
+### 25.4 Adding a new Share button
+
+1. Pick a new query word starting with `uhub` (check WordPress/WooCommerce don't use it) and a strict pattern for its value (only digits, or a
+   letter plus digits), so nothing else can be passed in.
+2. Add `xShareLink()`, `readSharedXFromUrl()`, and a peek/take pair to `lib/post-share.ts` (or a file of its own) and build the button with
+   `shareLink(link, title)`. Show the result with `shareResultText()`.
+3. In `App.tsx` read it in the same `useEffect` as `?uhubmeme` (or a new one), call `openHub()` and delete the word from the address.
+4. In the hub or the feature: when open, take the pending value, fetch the item from the server, show it, and say plainly when it is gone or
+   needs a login. Never show anything from the link without the server's answer.
+5. Add the link to the table above, a test (see `tests/post-share-22052.test.mjs`, `tests/chat-share-22053.test.mjs`), and the README section 22
+   entry for the change.

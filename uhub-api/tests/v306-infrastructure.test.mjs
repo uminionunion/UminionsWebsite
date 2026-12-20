@@ -48,7 +48,8 @@ test('the WordPress image carries Astra, WooCommerce and Stripe and puts them ba
 test('Apache limits request size, sends safety headers and closes secret files and the old /includes/*.php', async () => {
   const conf = await read('apache-uminion-security.conf');
   assert.match(conf, /^LimitRequestBody 67108864$/m);
-  assert.match(conf, /<LocationMatch "\^\/api\/\(memes\/posts\|unionradio\/upload\)\/\?\$">\s*LimitRequestBody 0/);
+  // ~~(memes\/posts|unionradio\/upload)~~ (22.051: TheGardenBux posts are big streamed uploads too)
+  assert.match(conf, /<LocationMatch "\^\/api\/\(memes\/posts\|gardenbux\/posts\|unionradio\/upload\)\/\?\$">\s*LimitRequestBody 0/);
   assert.ok(conf.includes('Header setifempty X-Frame-Options "SAMEORIGIN"'), 'SAMEORIGIN, so the checkout can open inside the uHub');
   assert.ok(!conf.includes('X-Frame-Options "DENY"'));
   assert.ok(conf.includes('https://js.stripe.com'));

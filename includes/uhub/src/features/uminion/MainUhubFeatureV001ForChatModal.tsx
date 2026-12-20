@@ -25,7 +25,8 @@ import MainUhubFeatureV001ForUserProfileModal from '../profile/MainUhubFeatureV0
 import PersonActions, { menuGhost } from '../friends/PersonActions';
 import { BLOCKS_CHANGED_EVENT } from '../friends/friends-api';
 import GreenThumbs, { HiddenByVotes, isHiddenByVotes } from '../../components/GreenThumbs';
-import { Reply, X as CloseIcon, Ban, DoorOpen, Plus as PlusIcon } from 'lucide-react';
+import { Reply, X as CloseIcon, Ban, DoorOpen, Plus as PlusIcon, Share2 } from 'lucide-react';
+import { peekSharedChat, clearSharedChat, shareChat, shareResultText, type SharedChat } from '../../lib/post-share'; // 22.053 (Salem): chatroom Share
 
 // Define the interface for component props passed from parent
 interface MainUhubFeatureV001ForChatModalProps {
@@ -371,6 +372,10 @@ socket.on('chatroomUnreadNotification', (notification: { room: string; hasUnread
      alert('You must be logged in to access this chatroom.');
      return;
    }
+   openTab(index);
+ };
+ // 22.053: the tab switch itself (a shared link uses it too, also for a room that needs a login: the room then shows its log-in note).
+ const openTab = (index: number) => {
    // Quest 59: leaving/joining and the loading state are handled by the room effect (remembered messages show at once).
    const nextRoom = `${pageName}-chatroom-${index + 1}`;
    setActiveTab(index);
@@ -383,6 +388,35 @@ socket.on('chatroomUnreadNotification', (notification: { room: string; hasUnread
    }
    setActiveUserRoom(null); // 13.055
    setRoomBans(null);
+ };
+
+ // 22.053 (Salem): a shared chatroom link (?uhubchat=<page>-<room> or u<member room id>) opens this window on that exact room.
+ // Chatroom 3 still asks its password; a room that needs a login shows "You must be logged in…"; a removed member room says so.
+ useEffect(() => {
+   const chat = peekSharedChat();
+   if (!isOpen || !chat || chat.page !== modalNumber) return;
+   clearSharedChat();
+   if (!('userRoomId' in chat)) { if (chat.room - 1 !== activeTab) openTab(chat.room - 1); return; }
+   openTab(3); // page 10's "+ User Created Chatrooms" tab
+   const wanted = chat.userRoomId;
+   fetch(`/api/chatrooms/${wanted}`, { credentials: 'include' })
+     .then(async response => ({ ok: response.ok, body: await response.json().catch(() => ({})) }))
+     .then(({ ok, body }) => {
+       if (!ok || !body.room) { setRoomNotice(body.error || 'That chat room could not be opened.'); return; }
+       if (body.room.bannedMe) { setRoomNotice('You were banned from that chat room.'); return; }
+       setRoomNotice('');
+       setActiveUserRoom(body.room);
+     })
+     .catch(() => setRoomNotice('That chat room could not be opened just now.'));
+ }, [isOpen, modalNumber]); // eslint-disable-line react-hooks/exhaustive-deps
+ // 22.053: the room on screen, for its Share button (none while the member-made room list is showing).
+ const sharedChatOfRoom: SharedChat | null = isUserRoomsTab
+   ? (activeUserRoom ? { page: 10, userRoomId: activeUserRoom.id } : null)
+   : { page: modalNumber, room: activeTab + 1 };
+ const shareThisRoom = async () => {
+   const title = isUserRoomsTab && activeUserRoom ? `${activeUserRoom.title} (Uminion chat room)` : `${pageName} Chatroom ${activeTab + 1}`;
+   const text = shareResultText(await shareChat(sharedChatOfRoom, title));
+   if (text) setChatNotice(text);
  };
 
  const handlePasswordSubmit = () => {
@@ -834,6 +868,12 @@ const formatMessageTime = (isoString: string): string => {
                 ))}
                 <Button size="icon" variant="ghost" onClick={() => setModalOptionPage(p => Math.min(Math.ceil(25 / 7) - 1, p + 1))} disabled={modalOptionPage >= Math.floor(24 / 7)}><ChevronRight /></Button>
               </div>
+              {/* 22.053 (Salem): Share, at the very bottom right of every chatroom; its link opens this exact room. */}
+              {sharedChatOfRoom && <div className="flex justify-end" data-chat-share-row>
+                <Button size="sm" variant="outline" className="bg-transparent text-white hover:bg-white/10" onClick={() => void shareThisRoom()}
+                  aria-label="Share this chatroom" title="Share this chatroom" data-chat-share={'userRoomId' in sharedChatOfRoom ? `u${sharedChatOfRoom.userRoomId}` : `${sharedChatOfRoom.page}-${sharedChatOfRoom.room}`}>
+                  <Share2 className="mr-1 h-4 w-4" />Share</Button>
+              </div>}
             </div>
           </div>
         </DialogContent>

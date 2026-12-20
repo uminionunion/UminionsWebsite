@@ -49,6 +49,25 @@ router.get('/api/chatrooms', authenticateOptional, async (req: Request, res: Res
   }
 });
 
+// 22.053 (Salem): one member-made room, for a shared link (?uhubchat=u<id>); the same shape as a row of the list above (which shows
+// only the 200 most active rooms). 404 = the room was removed.
+router.get('/api/chatrooms/:id', authenticateOptional, async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid room' });
+    const me = req.user?.userId ?? null;
+    const r = await db.selectFrom('user_chatrooms as r').leftJoin('users as u', 'u.id', 'r.creator_id')
+      .select(['r.id', 'r.title', 'r.creator_id', 'r.created_at', 'u.username as creator']).where('r.id', '=', id).executeTakeFirst();
+    if (!r) return res.status(404).json({ error: 'That chat room was removed.' });
+    const bannedMe = me ? Boolean(await db.selectFrom('user_chatroom_bans').select('room_id').where('room_id', '=', id).where('user_id', '=', me).executeTakeFirst()) : false;
+    res.json({ room: { id: r.id, title: r.title, creator: r.creator || 'a member', createdAt: r.created_at, isMine: !!me && r.creator_id === me,
+      bannedMe, online: chatPresence()[`userroom-${r.id}`] || 0 } });
+  } catch (error) {
+    console.error('[CHATROOMS] one room failed:', error);
+    res.status(500).json({ error: 'Could not load the chat room' });
+  }
+});
+
 router.post('/api/chatrooms', requireAuth, async (req: Request, res: Response) => {
   try {
     const me = req.user!.userId;

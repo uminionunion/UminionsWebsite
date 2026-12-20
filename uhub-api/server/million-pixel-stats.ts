@@ -194,6 +194,15 @@ async function ticketColoursAndChecks() {
     SELECT r.user_id, u.username, r.ref FROM GardenBuxRewards r LEFT JOIN users u ON u.id = r.user_id LEFT JOIN PixelTicketLedger p ON p.ref = r.ref
     WHERE p.id IS NULL`.execute(db).catch(() => ({ rows: [] }))).rows;
   for (const row of unpaid) problems.push({ user_id: row.user_id, username: row.username, what: `TheGardenBux reward ${row.ref} has no ledger row` });
+  // 22.050 (Salem): every 'welcome' row must be exactly its WelcomeGifts row's tickets, for that member, place 1–1,000.
+  const welcome = (await sql<{ id: number; user_id: number; username: string | null; ref: string; delta: number; owner: number | null; tickets: number | null; place: number | null }>`
+    SELECT p.id, p.user_id, u.username, p.ref, p.delta, w.user_id AS owner, w.tickets, w.place FROM PixelTicketLedger p LEFT JOIN users u ON u.id = p.user_id
+    LEFT JOIN WelcomeGifts w ON w.user_id = p.user_id WHERE p.ref LIKE 'welcome:%'`.execute(db).catch(() => ({ rows: [] }))).rows;
+  for (const row of welcome) {
+    const why = row.owner == null ? 'it has no welcome gift behind it' : num(row.delta) !== num(row.tickets) ? `it is ${num(row.delta)} tickets, not ${num(row.tickets)}`
+      : num(row.place) < 1 || num(row.place) > 1000 ? `place ${num(row.place)} is not among the first 1,000` : '';
+    if (why) problems.push({ user_id: row.user_id, username: row.username, what: `ledger row ${row.id} (${row.ref}): ${why}` });
+  }
   const other = sources.other;
   if (other?.rows) problems.push({ user_id: null, username: null, what: `${other.rows} ledger row(s) with no known source (${other.tickets.toLocaleString('en-US')} tickets)` });
   return {

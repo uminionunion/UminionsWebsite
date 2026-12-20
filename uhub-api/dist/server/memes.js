@@ -192,6 +192,24 @@ router.get('/api/memes/posts/by-user/:userId', async (req, res) => {
         res.status(500).json({ error: 'Failed to fetch posts' });
     }
 });
+// 22.052 (Salem): one post in the feed's own shape, for a shared link (?uhubmeme=<id>): the MemeBox starts on it. Public, like the feeds.
+// A removed post (moved into DeletedContent) is simply not here any more: 404.
+router.get('/api/memes/posts/shared/:id', async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id <= 0)
+            return res.status(400).json({ error: 'Invalid post' });
+        const post = await db.selectFrom('MemeImplementation001Posts').selectAll().where('id', '=', id).executeTakeFirst();
+        if (!post)
+            return res.status(404).json({ error: 'That MemeBox post was removed.' });
+        const [shown] = await withPostDetails([post], readUserId(req));
+        res.set('Cache-Control', 'no-store, private').json({ post: shown });
+    }
+    catch (error) {
+        console.error('[MEME API] Error fetching a shared post:', error);
+        res.status(500).json({ error: 'Failed to fetch post' });
+    }
+});
 // Get post with all images
 router.get('/api/memes/posts/:id', async (req, res) => {
     try {
@@ -327,8 +345,9 @@ router.post('/api/memes/posts', requireAuth, parseMemeUpload, async (req, res) =
             return res.status(400).json({ error: fileLimit === Infinity ? 'Select at least one media entry using the media field' : `Select between 1 and ${fileLimit} media entries using the media field` });
         }
         for (const file of files) {
+            // 22.051: members stop at 2 GB inside the upload reader already; user 3 has no cap (MAX_MEME_FILE_SIZE = Infinity).
             if (file.size > MAX_MEME_FILE_SIZE) {
-                return res.status(413).json({ error: 'Each media entry must be 50GB or smaller' });
+                return res.status(413).json({ error: 'This file is too big.' }); // ~~'Each media entry must be 50GB or smaller'~~ (22.051)
             }
             if (!MEME_EXTENSIONS.has(path.extname(file.name).toLowerCase())) {
                 return res.status(400).json({ error: 'Supported media: MP4, MOV, GIF, JPG, JPEG and PNG' });

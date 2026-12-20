@@ -29,6 +29,7 @@ import { installLagTrace } from './lag-trace.js';
 import { installMonitor, monitorErrorHandler, monitorRouter, setMonitorMounts, startMonitor } from './monitor.js';
 import { backfillPictureAssets } from './picture-assets.js';
 import umiMailRouter, { startUmiMailCleanup } from './umimail.js'; // 13.058
+import { giveWelcomeGiftsToEarlyMembers } from './welcome-gift.js'; // 22.050
 
 dotenv.config();
 
@@ -742,6 +743,8 @@ export async function startServer(port: number | string) {
       console.log(`API Server running on port ${port}`);
       // Quests 8 + 45: make missing WebP copies of older uploaded pictures, one at a time, in the background.
       setTimeout(backfillPictureAssets, 5000);
+      // 22.050 (Salem): accounts among the first 1,000 that existed before the welcome gift get it once (server/welcome-gift.ts).
+      setTimeout(() => { void giveWelcomeGiftsToEarlyMembers(); }, 1500);
     });
   } catch (err) {
     console.error('Failed to start server:', err);

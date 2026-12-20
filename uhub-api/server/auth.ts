@@ -13,6 +13,7 @@ import { readTokenUser } from './auth-middleware.js'; // Quest 24: one place rea
 import { issueLoginCookie, clearLoginCookie, tokenVersionOk } from './session-cookie.js'; // 21.002
 import { cleanEmail, cleanPhone } from './account-settings.js'; // 21.004
 import { clientAddress, hashAddress } from './client-address.js';
+import { giveWelcomeGift } from './welcome-gift.js'; // 22.050
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // 13.059 (Salem FF, Quest 29): "locked out after 5 attempts for 3 hours" and "the same IP can only create a new account
@@ -217,6 +218,7 @@ router.post('/signup', async (req, res) => {
     // database without the column (init-data.cjs adds it) can never stop a sign-up.
     await db.updateTable('users').set({ signed_up_at: new Date().toISOString() }).where('id', '=', newUser.id).execute()
       .catch(() => undefined);
+    void giveWelcomeGift(newUser.id); // 22.050 (Salem): the first 1,000 members get 3 Black PixelTickets + the welcome umiMail (never stops a sign-up)
     const signupAddress = hashAddress(clientAddress(req)); // 13.059: counted for the 10-a-month / 20-ever limit
     if (signupAddress) await db.insertInto('SignupsByAddress').values({ address_hash: signupAddress, user_id: newUser.id }).execute().catch(() => undefined);
       console.log(`[SIGNUP] Roles - HighHighHigh: ${isHighHighHighAdmin}, HighHigh: ${isHighHighAdmin}`);

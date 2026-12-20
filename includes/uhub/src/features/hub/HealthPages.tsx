@@ -822,7 +822,7 @@ type MemeStats = { periods: MemePeriod[]; totals: Record<'posts' | 'images' | 'u
   history: { clicks: { day: string; key: string; n: number }[]; views: { day: string; n: number }[] } };
 const MEME_BUTTONS: [string, string][] = [['next', 'Next post (button)'], ['previous', 'Previous post (button)'], ['swipe next', 'Swiped to the next post'], ['swipe previous', 'Swiped to the previous post'],
   ['upvote', 'Upvote'], ['downvote', 'Downvote'], ['comments', 'Opened comments'], ['comment sent', 'Sent a comment'], ['favorite', 'Favorite'], ['favorites list', 'Opened favorites list'],
-  ['user posts', 'User posts / page switch'], ['upload', 'Opened upload'], ['open picture', 'Opened a picture (full size)'], ['sound', 'Sound on/off'], ['delete post', 'Delete post']];
+  ['user posts', 'User posts / page switch'], ['upload', 'Opened upload'], ['open picture', 'Opened a picture (full size)'], ['sound', 'Sound on/off'], ['delete post', 'Delete post'], ['share', 'Share (a post\'s link)'], ['close shared', 'Closed a shared post (X)']]; // 22.052: share; 22.053: close shared
 const MemeBoxPage = () => {
   const { data, error, reload } = useMonitor<MemeStats>('memebox');
   const [topPeriod, setTopPeriod] = useState(1);

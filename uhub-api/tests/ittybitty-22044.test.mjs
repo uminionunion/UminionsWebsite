@@ -196,7 +196,8 @@ test('22.044: front-end pieces for A–G (source checks)', async () => {
   assert.match(live, /h-10 w-10[^"]*border-yellow-300 bg-gradient-to-b from-green-500 to-green-700[^"]*"><X /, 'a big green X');
   for (const gone of ['/boost', '/remove', '/permaban', '/admin-log/', 'data-gardenbux-admin']) assert.ok(!live.includes(gone), `no admin tool in the bee window: ${gone}`);
   assert.ok(live.indexOf('item.media.map') < live.indexOf('data-gardenbux-description'), 'the description is below the pictures');
-  assert.match(live, /\{item\.edited && <p className="mt-1 text-right text-xs text-gray-400" data-gardenbux-edited>Edited<\/p>\}/, '"Edited" light grey bottom right, only when edited');
+  // ~~{item.edited && <p className="mt-1 text-right …">Edited</p>}~~ (out of date, 22.052: Edited sits in the bottom-right row beside Share)
+  assert.match(live, /justify-end gap-2" data-gardenbux-share-row>\s*\{item\.edited && <span className="text-xs text-gray-400" data-gardenbux-edited>Edited<\/span>\}/, '"Edited" light grey bottom right, only when edited');
   assert.match(live, /item\.mine && editing\?\.postId !== item\.id && <button[\s\S]{0,200}data-gardenbux-edit-button/);
   assert.match(live, /maxLength=\{500\}[\s\S]{0,300}data-gardenbux-edit-description/);
   assert.match(live, /className="sr-only"/, 'the browser\'s grey file box is hidden');

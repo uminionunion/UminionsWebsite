@@ -978,6 +978,7 @@ export interface DB {
   SellerWithdrawals: SellerWithdrawals; // 22.047
   UnionDollarLog: UnionDollarLog; // 22.047
   StoreMailRecords: StoreMailRecords; // 22.048
+  WelcomeGifts: WelcomeGifts; // 22.050
   SellerDebtPayoffs: SellerDebtPayoffs; // 22.047
   SellerWithdrawalAllocations: SellerWithdrawalAllocations; // 22.047
   StoreActionLog: StoreActionLog;
@@ -1061,6 +1062,9 @@ export interface StoreMailRecords {
   created_at: Generated<string>;
   retain_until: string;
 }
+
+/** 22.050: the first 1,000 members' welcome gift (3 Black PixelTickets), once per member. */
+export interface WelcomeGifts { user_id: number; place: number; tickets: number; created_at: Generated<string>; }
 
 export interface UnionDollarLog {
   id: Generated<number>; user_id: number; delta_cents: number; balance_after_cents: number; kind: string; purpose: string | null; ref: string;

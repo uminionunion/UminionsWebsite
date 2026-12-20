@@ -52,7 +52,7 @@ async function loadMemeRouter(memeDb, fileSystem) {
     };
     else if (specifier === './meme-upload.js') values = {
       parseMemeUpload: (_req, _res, next) => next(), storeMemeUpload() {},
-      MAX_MEME_FILES: 10, UNLIMITED_MEME_USER_ID: 3, memeFileLimit: (userId) => (userId === 3 ? Infinity : 10), MAX_MEME_FILE_SIZE: 50 * 1024 ** 3, MEME_EXTENSIONS: new Set(['.png']),
+      MAX_MEME_FILES: 10, UNLIMITED_MEME_USER_ID: 3, memeFileLimit: (userId) => (userId === 3 ? Infinity : 10), MAX_MEME_FILE_SIZE: Infinity, /* 22.051, was 50 * 1024 ** 3 */ MEME_EXTENSIONS: new Set(['.png']),
     };
     else if (specifier === './media-sanitizer.js') {
       const sanitizerSource = await readFile(path.join(api, 'server', 'media-sanitizer.ts'), 'utf8');

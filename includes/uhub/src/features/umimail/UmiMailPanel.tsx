@@ -5,6 +5,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Mail, Star, Send, Trash2, Ban, Reply, PenSquare, Inbox } from 'lucide-react';
 import { setUmiMailUnread } from '../../lib/umimail';
+import { MILLION_PIXEL_LINK, requestOpenPlace } from '../../lib/product-share'; // 22.050 (Salem): the welcome umiMail's button
 
 type Folder = 'inbox' | 'saved' | 'sent';
 interface UmiMail {
@@ -130,7 +131,10 @@ export default function UmiMailPanel() {
               <p className="text-xs text-gray-400">{open.kind === 'notice' ? 'From Uminion (a notice)' : `From ${open.from_address}`} · to {open.to_address} · {when(open.created_at)}</p>
               <p className="mb-2 text-[10px] text-gray-500">{keptUntil(open)}</p>
               <div className="whitespace-pre-wrap break-words rounded border border-gray-800 bg-black/60 p-2 text-sm text-gray-100">{open.body || '(no words)'}</div>
-              {open.link && <a href={open.link} className="mt-2 inline-block text-sm text-orange-300 underline" data-umimail-link>Open it</a>}
+              {/* 22.050 (Salem): "after the last sentence, there should be a button that when clicked, clicks the millionpixelButton" */}
+              {open.link === MILLION_PIXEL_LINK
+                ? <button type="button" onClick={() => requestOpenPlace('millionpixel')} className="uhub-millionpixel-button mt-2 inline-block rounded px-3 py-1 text-sm font-bold text-black" data-umimail-millionpixel>Go to the MillionPixelBoard</button>
+                : open.link && <a href={open.link} className="mt-2 inline-block text-sm text-orange-300 underline" data-umimail-link>Open it</a>}
               <div className="mt-3 flex flex-wrap gap-1">
                 <button type="button" className="inline-flex items-center gap-1 rounded border border-gray-700 bg-transparent px-2 py-1 text-xs text-gray-100" onClick={() => void toggleSave(open)} data-umimail-save>
                   <Star className="h-3.5 w-3.5" fill={open.saved_at ? 'currentColor' : 'none'} /> {open.saved_at ? 'Unsave' : 'Save (3 years)'}

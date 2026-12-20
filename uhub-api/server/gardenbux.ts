@@ -235,8 +235,11 @@ router.get('/api/gardenbux/posts', requireAuth, async (req: Request, res: Respon
     const before = asId(req.query.before);
     const posts = await listPosts(userId, before, PAGE_SIZE);
     if (!before) noteGardenBux('open');
+    // 22.052 (Salem): a shared link (?uhubgarden=<id>) asks with ?first=<id>; the window starts on that post. null = removed (−30, deleted).
+    const first = before ? null : asId(req.query.first);
+    const shared = first ? ((await listPosts(userId, null, 1, first))[0] ?? null) : undefined;
     res.set('Cache-Control', 'no-store, private').json({
-      title: GARDENBUX_TITLE, caption: GARDENBUX_CAPTION, posts, more: posts.length === PAGE_SIZE,
+      title: GARDENBUX_TITLE, caption: GARDENBUX_CAPTION, posts, more: posts.length === PAGE_SIZE, ...(first ? { shared } : {}),
       me: { ticketsWon: await ticketsWonBy(userId), maxTickets: MAX_TICKETS_PER_MEMBER, banned: await bannedFromGardenBux(userId), admin: userId === GARDENBUX_ADMIN_ID },
       givingTickets: await ticketsGiven(), maxFiles: MAX_GARDENBUX_FILES,
     });

@@ -62,7 +62,11 @@ test('multipart media persists URLs, enforces limits, rolls back, serves ranges 
       './input-validation.js': { validateInput: () => true },
       './streamed-uploads.js': { uploadAlreadyRead: () => false, ALREADY_READ_MESSAGE: 'already read' }, // 13.054
     });
-    assert.equal(upload.MAX_MEME_FILE_SIZE, 50 * 1024 ** 3);
+    // ~~assert.equal(upload.MAX_MEME_FILE_SIZE, 50 * 1024 ** 3);~~ (out of date, 22.051: user 3 has no size cap)
+    assert.equal(upload.MAX_MEME_FILE_SIZE, Infinity);
+    assert.equal(upload.MAX_MEMBER_VIDEO_SIZE, 2 * 1024 ** 3); // 22.051: members, MemeBox + TheGardenBux
+    assert.equal(upload.sizeWords(upload.MAX_MEMBER_VIDEO_SIZE), '2 GB');
+    assert.equal(upload.sizeWords(upload.PICTURE_UPLOAD_MAX), '15 MB');
     assert.equal(upload.MAX_MEME_FILES, 10);
     const auth = await moduleFrom(await readFile(path.join(serverSource, 'auth-middleware.ts'), 'utf8'), {
       jsonwebtoken: await import('jsonwebtoken'), crypto: await import('node:crypto'), // 21.002: random secret when none is set
@@ -127,8 +131,8 @@ test('multipart media persists URLs, enforces limits, rolls back, serves ranges 
       await rm(tempFilePath, { force: true });
       return status;
     };
-    assert.equal(await boundary(upload.MAX_MEME_FILE_SIZE), 201);
-    assert.equal(await boundary(upload.MAX_MEME_FILE_SIZE + 1), 413);
+    // ~~boundary(MAX_MEME_FILE_SIZE) = 201, + 1 = 413~~ (out of date, 22.051: no cap left for user 3; members stop at 2 GB in the reader)
+    assert.equal(await boundary(60 * 1024 ** 3), 201);
     const uploadCaption = async (userId, caption, names = ['untitled.png']) => {
       const form = new FormData();
       for (const [field, value] of Object.entries(caption)) form.append(field, value);
@@ -188,7 +192,8 @@ test('multipart media persists URLs, enforces limits, rolls back, serves ranges 
   }
 });
 
-test('picker accepts only requested formats, 10 entries and inclusive 50 GiB without FileReader', async () => {
+// ~~picker accepts ... inclusive 50 GiB~~ (out of date, 22.051 Salem: members 2 GB per file, user 3 any size, pictures 15 MB)
+test('picker accepts only requested formats, 10 entries, 2 GB for members, any size for user 3, 15 MB pictures, without FileReader', async () => {
   const source = await readFile(memeSource, 'utf8');
   const ast = ts.createSourceFile('memes.jsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
   let initializer;
@@ -198,24 +203,36 @@ test('picker accepts only requested formats, 10 entries and inclusive 50 GiB wit
   };
   visit(ast);
   assert.ok(initializer);
-  let selected = [];
-  const errors = [];
-  const ref = { current: [] };
-  const handle = vm.runInNewContext(`(${initializer})`, {
-    uploadPreviewsRef: ref, MAX_UPLOAD_IMAGES: 10,
-    showToast: message => errors.push(message),
-    setUploadedImages: value => { selected = value; },
-    URL: { createObjectURL: file => `blob:${file.name}` },
-  });
-
-  const select = files => handle({ target: { files, value: 'selection' } });
-  select(['mp4', 'gif', 'jpg', 'jpeg', 'png'].map(extension => ({ name: `test.${extension}`, size: 50 * 1024 ** 3 })));
-  assert.equal(selected.length, 5);
-  select([{ name: 'too-big.mp4', size: 50 * 1024 ** 3 + 1 }]);
-  select([{ name: 'test.webm', size: 10 }]);
-  select(Array(6).fill({ name: 'test.png', size: 10 }));
-  assert.equal(errors.length, 3);
-  assert.equal(selected.length, 5);
+  const picker = userId => {
+    const state = { selected: [], errors: [] };
+    const ref = { current: [] };
+    const handle = vm.runInNewContext(`(${initializer})`, {
+      uploadPreviewsRef: ref, MAX_UPLOAD_IMAGES: 10, sharedUser: { id: userId },
+      showToast: message => state.errors.push(message),
+      setUploadedImages: value => { state.selected = value; },
+      URL: { createObjectURL: file => `blob:${file.name}` },
+    });
+    state.select = files => handle({ target: { files, value: 'selection' } });
+    return state;
+  };
+  const member = picker(1);
+  member.select([{ name: 'test.mp4', size: 2 * 1024 ** 3 }, { name: 'test.mov', size: 10 },
+    ...['gif', 'jpg', 'jpeg', 'png'].map(extension => ({ name: `test.${extension}`, size: 15 * 1024 ** 2 }))]);
+  assert.equal(member.selected.length, 6);
+  member.select([{ name: 'too-big.mp4', size: 2 * 1024 ** 3 + 1 }]);
+  member.select([{ name: 'too-big.png', size: 15 * 1024 ** 2 + 1 }]);
+  member.select([{ name: 'test.webm', size: 10 }]);
+  member.select(Array(5).fill({ name: 'test.png', size: 10 }));
+  assert.equal(member.errors.length, 4);
+  assert.match(member.errors[0], /up to 2 GB/);
+  assert.match(member.errors[1], /up to 15 MB/);
+  assert.equal(member.selected.length, 6);
+  const salem = picker(3);
+  salem.select([{ name: 'huge.mp4', size: 500 * 1024 ** 3 }]);
+  assert.deepEqual(salem.errors, []);
+  assert.equal(salem.selected.length, 1);
+  salem.select([{ name: 'big.png', size: 15 * 1024 ** 2 + 1 }]);
+  assert.equal(salem.errors.length, 1, 'pictures stay 15 MB for user 3 too');
 });
 
 test('upload form exempts only numeric user ID 3 and retains the media requirement', async () => {

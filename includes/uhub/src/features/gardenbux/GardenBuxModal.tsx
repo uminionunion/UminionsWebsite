@@ -13,7 +13,8 @@
 // The server (uhub-api/server/gardenbux.ts) decides everything; this window only shows it.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Upload, Flag, Pencil, Trash2, MessageCircle, ArrowUp, ArrowDown, ImagePlus } from 'lucide-react';
+import { X, Upload, Flag, Pencil, Trash2, MessageCircle, ArrowUp, ArrowDown, ImagePlus, Share2 } from 'lucide-react';
+import { takeSharedPost, sharePost, shareResultText } from '../../lib/post-share'; // 22.052 (Salem): Share on every post
 import { uhubPortalRoot } from '../../lib/uhub-portal';
 import GreenThumbs, { HiddenByVotes } from '../../components/GreenThumbs';
 import { trackGardenBux } from '../../lib/site-monitor';
@@ -26,6 +27,7 @@ type Post = {
 };
 type Feed = {
   title: string; caption: string; posts: Post[]; more: boolean; givingTickets: boolean; maxFiles: number;
+  shared?: Post | null; // 22.052: the post a shared link asked for (null = it was removed)
   me: { ticketsWon: number; maxTickets: number; banned: boolean; admin: boolean };
 };
 // 22.044 (Salem C): comments, like the MemeBox's.
@@ -47,6 +49,17 @@ async function call(url: string, init?: RequestInit) {
 // 22.046: the picture kinds a comment takes (iPhones save HEIC, Android phones JPG or sometimes HEIF), and the 15 MB limit.
 const COMMENT_PICTURE_ACCEPT = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif';
 const COMMENT_PICTURE_MAX_BYTES = 15 * 1024 * 1024;
+// 22.051 (Salem): "users when they upload to memebox or gardenbux that limit is 2gb". Pictures stay at 15 MB (the server checks both).
+const GARDENBUX_FILE_MAX_BYTES = 2 * 1024 * 1024 * 1024;
+const GARDENBUX_PICTURE_MAX_BYTES = 15 * 1024 * 1024;
+/** 22.051: the first reason a chosen file can't be shared, or '' when all fit. */
+function gardenBuxTooBig(picked: File[]) {
+  for (const file of picked) {
+    if (/\.(gif|jpe?g|png)$/i.test(file.name) && file.size > GARDENBUX_PICTURE_MAX_BYTES) return `"${file.name}" is too big. Pictures can be up to 15 MB.`;
+    if (file.size > GARDENBUX_FILE_MAX_BYTES) return `"${file.name}" is too big. Each file can be up to 2 GB.`;
+  }
+  return '';
+}
 const post = (url: string, data?: unknown) => call(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) });
 
 export default function GardenBuxModal({ onClose }: { userId?: number; onClose: () => void }) {
@@ -69,10 +82,23 @@ export default function GardenBuxModal({ onClose }: { userId?: number; onClose: 
   const [index, setIndex] = useState(0); // the one post on screen (Salem 2026-12-18: one at a time, like the MemeBox)
   const [hovered, setHovered] = useState(false);
   const [playing, setPlaying] = useState(false);
+  // 22.052 (Salem): a post opened from a shared link stays on screen until the viewer moves on themselves.
+  const [pinnedId, setPinnedId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setFeed(await call('/api/gardenbux/posts'));
+      // 22.052 (Salem): a shared link (?uhubgarden=<id>) starts the window on that exact post, first in the list.
+      const sharedId = takeSharedPost('garden');
+      const fresh: Feed = await call(`/api/gardenbux/posts${sharedId ? `?first=${sharedId}` : ''}`);
+      if (sharedId) {
+        if (fresh.shared) {
+          const first = fresh.shared;
+          fresh.posts = [first, ...fresh.posts.filter(p => p.id !== first.id)];
+          setIndex(0);
+          setPinnedId(first.id);
+        } else setNotice('That TheGardenBux post was removed.');
+      }
+      setFeed(fresh);
       setError('');
     } catch (problem) {
       setError((problem as Error).message);
@@ -141,6 +167,7 @@ export default function GardenBuxModal({ onClose }: { userId?: number; onClose: 
   const goNext = async (byHand: boolean) => {
     if (!feed?.posts.length) return;
     if (byHand) trackGardenBux('next post');
+    setPinnedId(null); // 22.052
     setPlaying(false); setEditing(null); setCommentsFor(null);
     if (index + 1 < feed.posts.length) { setIndex(index + 1); return; }
     if (feed.more && (await more()) > 0) { setIndex(index + 1); return; }
@@ -149,6 +176,7 @@ export default function GardenBuxModal({ onClose }: { userId?: number; onClose: 
   const goBack = () => {
     if (!feed?.posts.length) return;
     trackGardenBux('previous post');
+    setPinnedId(null); // 22.052
     setPlaying(false); setEditing(null); setCommentsFor(null);
     setIndex(index > 0 ? index - 1 : feed.posts.length - 1);
   };
@@ -156,7 +184,7 @@ export default function GardenBuxModal({ onClose }: { userId?: number; onClose: 
   const current = feed?.posts[safeIndex];
   // Moves on by itself like MemeBox posts; waits while the pointer is over it, a video plays, a post is being shared, edited or its comments are open.
   useEffect(() => {
-    if (!feed || feed.posts.length < 2 || hovered || playing || busy || editing || commentsFor !== null || files.length) return;
+    if (!feed || (pinnedId !== null && current?.id === pinnedId) || feed.posts.length < 2 || hovered || playing || busy || editing || commentsFor !== null || files.length) return;
     const hasMotion = !!current?.media.some(m => m.kind === 'video' || /\.gif($|\?)/i.test(m.url)); // videos and GIFs, like the MemeBox's isMotionMedia
     const timer = window.setTimeout(() => void goNext(false), hasMotion ? ROTATE_VIDEO_MS : ROTATE_PICTURE_MS);
     return () => window.clearTimeout(timer);
@@ -262,7 +290,7 @@ export default function GardenBuxModal({ onClose }: { userId?: number; onClose: 
               : <div className="mb-3 rounded border border-green-900 p-2" data-gardenbux-upload>
                 {/* 22.044 (Salem F): ~~the browser's grey "Choose Files" box~~ is hidden; this green button opens it. */}
                 <input ref={fileInput} type="file" multiple accept="image/jpeg,image/png,image/gif,video/mp4,video/quicktime,.jpg,.jpeg,.png,.gif,.mp4,.mov" className="sr-only" tabIndex={-1} aria-hidden="true"
-                  onChange={event => { trackGardenBux('pick files'); const picked = Array.from(event.target.files || []); setFiles(picked.slice(0, feed.maxFiles)); if (picked.length > feed.maxFiles) setNotice(`Only the first ${feed.maxFiles} files will be shared.`); }} />
+                  onChange={event => { trackGardenBux('pick files'); const picked = Array.from(event.target.files || []); const tooBig = gardenBuxTooBig(picked); if (tooBig) { setNotice(tooBig); setFiles([]); event.target.value = ''; return; } setFiles(picked.slice(0, feed.maxFiles)); if (picked.length > feed.maxFiles) setNotice(`Only the first ${feed.maxFiles} files will be shared.`); }} />
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" className="uhub-gardenbux-choose inline-flex items-center gap-2 rounded-lg border border-green-500 bg-gradient-to-b from-green-700 to-green-900 px-3 py-2 font-semibold text-yellow-100 shadow hover:from-green-600 hover:to-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow-300"
                     onClick={() => fileInput.current?.click()} data-gardenbux-choose><ImagePlus className="h-4 w-4" />Choose files</button>
@@ -359,7 +387,13 @@ export default function GardenBuxModal({ onClose }: { userId?: number; onClose: 
                     </div>}
                   </div>}
                 </div>}
-                {item.edited && <p className="mt-1 text-right text-xs text-gray-400" data-gardenbux-edited>Edited</p>}
+                {/* ~~{item.edited && <p className="mt-1 text-right …">Edited</p>}~~ (22.052: Edited now sits beside Share in the same row) */}
+                {/* 22.052 (Salem): Share, at the very bottom right of every post; its link opens this exact post (?uhubgarden=<id>). */}
+                <div className="mt-1 flex items-center justify-end gap-2" data-gardenbux-share-row>
+                  {item.edited && <span className="text-xs text-gray-400" data-gardenbux-edited>Edited</span>}
+                  <button type="button" className={`${button} border-green-600 text-green-100`} aria-label="Share this TheGardenBux post" title="Share this post" data-gardenbux-share={item.id}
+                    onClick={async () => { trackGardenBux('share link'); const text = shareResultText(await sharePost('garden', item.id, item.caption)); if (text) setNotice(text); }}><Share2 className="h-3 w-3" />Share</button>
+                </div>
               </div>; })()}
             {!!feed.posts.length && <div className="mt-2 flex items-center gap-2" data-gardenbux-nav>
               <button type="button" className={button} onClick={goBack} disabled={feed.posts.length < 2}>‹ Previous</button>

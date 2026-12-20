@@ -4,7 +4,9 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '../../components/ui/button';
 import { useAuth } from '../../hooks/useAuth';
 import { isNativeApp } from '../../lib/native-app'; // 21.010 (V3.06)
-import { showUhubToast } from '../../lib/uhub-toast'; // 22.044 (Salem A): the "you claimed a pixel" toast
+import { showUhubToast } from '../../lib/uhub-toast';
+import { placeShareLink, shareLink } from '../../lib/product-share'; // 22.050 (Salem, miniSharePatch): Share under layer 10
+import { Share2 } from 'lucide-react'; // 22.044 (Salem A): the "you claimed a pixel" toast
 import { colourLabel } from '../../lib/colour-names';
 import { refreshInventory, quantityOf, useInventory } from '../../lib/inventory'; // 22.038: the same inventory as Home → My Inventory
 import { trackMillionPixel } from '../../lib/site-monitor'; // 22.038: Traffic page 20 (counts only)
@@ -224,6 +226,15 @@ const MillionPixelView = () => {
           <span className="text-center text-[11px] uppercase tracking-wide text-muted-foreground">Layer</span>
           {layerButton(null)}
           {Array.from({ length: 10 }, (_, index) => layerButton(index + 1))}
+          {/* 22.050 (Salem, miniSharePatch): a Share button right under the layer "10" button; the link opens Million-Pixel#23. */}
+          <Button type="button" size="sm" variant="outline" aria-label="Share Million-Pixel" title="Share a link that opens Million-Pixel"
+            className="mt-1 h-8 w-full min-w-[3.25rem] justify-center gap-1 px-1 text-[11px]" data-pixel-share
+            onClick={() => { void shareLink(placeShareLink('millionpixel'), 'Million-Pixel#23').then(result => {
+              if (result === 'copied') showUhubToast('Link copied. Anyone who opens it lands on Million-Pixel.', { tone: 'black' });
+              else if (result === 'failed') showUhubToast('The link could not be shared just now.', { tone: 'orange' });
+            }); }}>
+            <Share2 className="h-3.5 w-3.5" />Share
+          </Button>
         </nav>
         <div className="min-w-0 flex-1">
           <div className="relative mx-auto aspect-square w-full max-w-[620px]" data-pixel-board>

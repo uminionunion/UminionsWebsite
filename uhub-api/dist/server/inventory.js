@@ -46,6 +46,8 @@ export function ticketSourceOf(ref) {
         return 'gardenbux'; // 22.041: a Black ticket won in TheGardenBux (a post reached +10, +20 …)
     if (ref.startsWith('uniondollars:'))
         return 'uniondollars'; // 22.047: bought with the member's unionDollars
+    if (ref.startsWith('welcome:'))
+        return 'welcome'; // 22.050: the first 1,000 members' 3 Black tickets (server/welcome-gift.ts)
     return 'other';
 }
 /** Throws unless `delta` PixelTickets may be ADDED for this ref: a paid WooCommerce order line, its exact amount, its buyer. */
@@ -94,6 +96,20 @@ async function checkUnionDollarTickets(trx, userId, delta, ref) {
     }
     return true;
 }
+/**
+ * 22.050 (Salem): the first 1,000 members' welcome gift is added only when THIS transaction already holds that member's WelcomeGifts row
+ * (server/welcome-gift.ts: place 1–1,000, written once), for exactly its number of tickets. Anything else is refused.
+ */
+async function checkWelcomeTickets(trx, userId, delta, ref) {
+    const match = /^welcome:first1000:(\d+)$/.exec(ref);
+    if (!match)
+        return false;
+    const gift = await trx.selectFrom('WelcomeGifts').select(['user_id', 'tickets', 'place']).where('user_id', '=', userId).executeTakeFirst();
+    if (!gift || Number(match[1]) !== userId || Number(gift.tickets) !== delta || Number(gift.place) < 1 || Number(gift.place) > 1000) {
+        throw new Error(`PixelTickets refused: ${ref} is not a welcome gift for this member.`);
+    }
+    return true;
+}
 async function checkGardenBuxTickets(trx, userId, delta, ref) {
     const match = /^gardenbux:(\d+):(\d+)$/.exec(ref);
     if (!match)
@@ -111,7 +127,7 @@ export async function creditPixelTicketsIn(trx, userId, delta, ref, reason) {
     const already = await trx.selectFrom('PixelTicketLedger').select('id').where('ref', '=', ref).executeTakeFirst();
     if (already)
         return null; // this ref was already counted
-    if (delta > 0 && !(await checkGardenBuxTickets(trx, userId, delta, ref)) && !(await checkUnionDollarTickets(trx, userId, delta, ref)))
+    if (delta > 0 && !(await checkGardenBuxTickets(trx, userId, delta, ref)) && !(await checkUnionDollarTickets(trx, userId, delta, ref)) && !(await checkWelcomeTickets(trx, userId, delta, ref)))
         await checkBoughtTickets(trx, userId, delta, ref);
     const current = await trx.selectFrom('MillionPixelUserTickets').select('total_pixeltickets').where('user_id', '=', userId).executeTakeFirst();
     const before = Number(current?.total_pixeltickets || 0);

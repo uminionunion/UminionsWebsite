@@ -358,6 +358,52 @@ router.get('/:productId/seller', async (req, res) => {
   }
 });
 
+// 22.050 (Salem, miniSharePatch): a shared product link (https://www.uminion.com/?uhubproduct=123, or ?uhubproduct=c45 for a header/footer
+// carousel item) opens the site straight into that product's close-up. This answers the close-up's fields for one product. Public, like
+// the store lists; never a trashed product, never anything private (no cart, buyer or seller account details beyond the username).
+router.get('/shared/:key', async (req, res) => {
+  const key = String((req.params as Record<string, string>).key || '').trim();
+  const match = /^(c?)([1-9]\d{0,9})$/.exec(key);
+  if (!match) {
+    res.status(400).json({ message: 'Unknown product' });
+    return;
+  }
+  const id = Number(match[2]);
+  try {
+    if (match[1] === 'c') {
+      const item = await db.selectFrom('UhubManagedCarouselItems').select(['id', 'title', 'description', 'price', 'image_url', 'slot'])
+        .where('id', '=', id).executeTakeFirst();
+      if (!item || !['left', 'left-top', 'right', 'cover', 'bottom', 'center'].includes(String(item.slot))) {
+        res.status(404).json({ message: 'Product not found' });
+        return;
+      }
+      res.set('Cache-Control', 'private, max-age=60');
+      res.json({ product: { id: null, carousel_item_id: item.id, name: item.title || 'Uminion Union item', description: item.description, price: null,
+        price_label: item.price, image_url: item.image_url, user_id: null, payment_method: 'through_union', seller_name: 'UnionStore' } });
+      return;
+    }
+    const product = await db
+      .selectFrom('MainHubUpgradeV001ForProducts as p')
+      .leftJoin('users as u', 'p.user_id', 'u.id')
+      .select(['p.id', 'p.name', 'p.price', 'p.image_url', 'p.store_type', 'p.user_id', 'p.store_id', 'p.user_store_id', 'p.payment_method',
+        'p.payment_url', 'p.sku_id', 'p.subtitle', 'p.description', 'u.username as seller_username'])
+      .where('p.id', '=', id)
+      .where('p.is_in_trash', '=', 0)
+      .executeTakeFirst();
+    if (!product) {
+      res.status(404).json({ message: 'Product not found' });
+      return;
+    }
+    const isUnion = product.store_type === 'main' || product.store_type === 'store';
+    const { seller_username, ...rest } = product as typeof product & { seller_username: string | null };
+    res.set('Cache-Control', 'private, max-age=60');
+    res.json({ product: { ...rest, seller_name: isUnion ? 'UnionStore' : (seller_username || null) } });
+  } catch (error) {
+    console.error('[PRODUCTS] Error reading a shared product:', error);
+    res.status(500).json({ message: 'Failed to read the product' });
+  }
+});
+
 // GET - Get all products for "Everything" (all sources, no duplicates)
 router.get('/everything/all', async (req, res) => {
   try {

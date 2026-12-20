@@ -101,6 +101,12 @@ module.exports = function initSweepBatches(db, dataDir) {
   // text they got, the order / sale / withdrawal / payoff it belongs to and the numbers it was built from. Append-only; kept 27 years.
   createStoreMailRecords(db);
 
+  // 22.050 (Salem): the first 1,000 members get 3 Black PixelTickets + a welcome umiMail, once (server/welcome-gift.ts). One row per member
+  // (user_id is the key); place = their place in sign-up order (1–1,000, UNIQUE). The ledger row is ref welcome:first1000:<user id>.
+  db.exec(`CREATE TABLE IF NOT EXISTS WelcomeGifts (
+    user_id INTEGER PRIMARY KEY, place INTEGER NOT NULL UNIQUE CHECK (place BETWEEN 1 AND 1000), tickets INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')))`);
+
   // 22.044 (Salem A): "be sure we are logging what each user colored which pixel ... we have the logs of the history for which pixel was
   // painted by who when." MillionPixelPaintLog = one row per coat of paint, written in the same transaction as the paint: who (id + the
   // username at that moment), which pixel, which layer, the colour, the colour it covered, the tickets it cost and when (UTC). It is

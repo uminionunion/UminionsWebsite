@@ -873,6 +873,12 @@ export const EXPECTED_SCHEMA = {
             "wc_order_id",
             "withdrawal_id"
         ],
+        "WelcomeGifts": [
+            "created_at",
+            "place",
+            "tickets",
+            "user_id"
+        ],
         "SellerDebtPayoffs": [
             "created_at",
             "id",
