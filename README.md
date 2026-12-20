@@ -5649,6 +5649,42 @@ button that leads back to that specific chatroom." Also asked whether a shared p
 - **Undo:** remove `data-chat-share-row`, the shared-chat effect in the chat window and the hub, `?uhubchat` in `App.tsx`, the chat part of
   `lib/post-share.ts`, `data-meme-shared-bar`; the `/api/chatrooms/:id` route can stay.
 
+### 22.054 MemeBox close-up: X at the top right, Random between Prev Post and Next Post, Share emoji at the far right (2026-12-20)
+
+Salem (with a photo of a MemeBox post opened by clicking it): "There shouldnt be the word close just an x and the x button should be in top
+right. And between next post and prev post should be a random button. While all the way to far right would be a share button just emoji no word".
+
+- **Why Share was missing there:** 22.052 put Share on the small MemeBox card (bottom right, under the vote buttons). Clicking a post opens its
+  close-up (`renderZoomModal` in `TheMemeBoxImplementation001.jsx`), a different view, which had no Share. v3.6.16 is live (merged to `main` in PR #315).
+- **The close-up now:** a round ✕ at the top right (no word); bottom row Prev Post · 🎲 Random · Next Post, and the Share emoji (no word) at the far
+  right. Random jumps to any other post at random (loads more first when the MemeBox holds only one; never the post on screen).
+- **Every way a post opens has Share as an emoji only:** the small card (was "Share" with the word), the close-up, and the favourites close-up
+  (far right of its footer). The sample posts shown when there are none have no Share.
+- **A shared link** (`?uhubmeme=<id>`) now opens that post's close-up; ~~the "Shared with you" bar with its own X (22.053)~~ is gone. Closing the
+  close-up leaves the MemeBox on that post until the viewer moves on.
+- **Traffic:** MemeBox clicks count "random".
+- **Tests:** `tests/memebox-closeup-22054.test.mjs` (source checks: no "✕ Close", X top right, order Prev · Random · Next · Share, Share without a
+  word everywhere, shared link opens the close-up); `chat-share-22053.test.mjs` follows the change.
+- **Not checked in a real browser** (none here).
+- **Undo:** put the "✕ Close" button back in the close-up's bottom row and remove `data-meme-closeup-x`, `data-meme-random`, `data-meme-closeup-share`,
+  `data-meme-favorite-share`, `zoomRandomPost`, `sharePostById`; give the card's Share its word again.
+
+### 22.055 Million-Pixel Option 2 in one tidy line, and the Share under layer 10 fits its column (2026-12-20)
+
+Salem (with a photo of Million-Pixel#23): "I asked you to make this option 2 get free pixel tickets pretty. … this is ugly. Lets remove bold of
+Sharing in TheGardenBux here: and after the button, instead of a new line, have the words continue unbolded after the button".
+
+- **Option 2** (`GardenBuxOption` in `features/profile/MillionPixelView.tsx`) is now one paragraph: only "Option 2: Get FREE PixelTickets to paint the
+  MillionPixelBoard;" is bold white; "by Sharing in TheGardenBux Here:" is plain, the bee button sits in the line, and "something Green for the Earth, …
+  You get free PixelTickets for every +10 upvotes you get." carries straight on after it. The stray quote marks are gone.
+- **The bee** always shows TheGardenBux's bright green (`uhub-gardenbux-button`), a little smaller (24 px tall) to sit in the text line. Before, it was
+  see-through and dim while TheGardenBux is closed to the viewer, so only the emoji's own orange-brown showed. Pressing it while closed still says so.
+- **Share under layer 10** showed only "hare" at the left edge: the icon plus the word "Share" was wider than the layer column and spilled out. It is
+  now the icon alone (like the other emoji-only Share buttons), still right under the layer 10 button.
+- **Tests:** `tests/million-pixel-option2-22055.test.mjs`; `seller-withdraw-22047.test.mjs` follows the new wording.
+- **Not checked in a real browser** (none here).
+- **Undo:** put back the two paragraphs (bold heading + bee, then the text) and the dim closed look; give the Share button its word back.
+
 
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
@@ -6200,8 +6236,8 @@ and know it.") Every Share button on the site works the same way, so a new one s
 | Share button (where it sits) | Link | What opens | Code |
 |---|---|---|---|
 | Product close-up, under the X top right | `?uhubproduct=<product id>` or `?uhubproduct=c<carousel item id>` | that product's close-up | `lib/product-share.ts`, `GET /api/products/shared/:key` (products.ts) |
-| Million-Pixel#23, under the layer 10 button (also the welcome umiMail's button) | `?uhubopen=millionpixel` | Million-Pixel#23, like the palm-tree button | `lib/product-share.ts` (`placeShareLink`, `OPEN_PLACE_EVENT`) |
-| Every MemeBox post, very bottom right (all six MemeBoxes) | `?uhubmeme=<post id>` | UnionNews#14; the first MemeBox starts on that post | `lib/post-share.ts`, `GET /api/memes/posts/shared/:id` (memes.ts) |
+| Million-Pixel#23, under the layer 10 button, icon only (22.055) (also the welcome umiMail's button) | `?uhubopen=millionpixel` | Million-Pixel#23, like the palm-tree button | `lib/product-share.ts` (`placeShareLink`, `OPEN_PLACE_EVENT`) |
+| Every MemeBox post: the small card (bottom right), the close-up opened by clicking a post (far right of Prev · Random · Next) and the favourites close-up; emoji only (22.054) | `?uhubmeme=<post id>` | UnionNews#14; the first MemeBox opens that post's close-up | `lib/post-share.ts`, `GET /api/memes/posts/shared/:id` (memes.ts) |
 | Every TheGardenBux post, very bottom right (beside "Edited") | `?uhubgarden=<post id>` | TheGardenBux, on that post | `lib/post-share.ts`, `GET /api/gardenbux/posts?first=<id>` (gardenbux.ts) |
 | Every uHome-Hub chatroom, very bottom right (under the message box) | `?uhubchat=<page>-<room>` (page 1–30, room 1–7; page 10 has rooms 1–3) or `?uhubchat=u<member room id>` | that Sister Union page's chat window, on that room | `lib/post-share.ts`, `GET /api/chatrooms/:id` (user-chatrooms.ts) |
 | UnionRadio#15 episodes and broadcasts | `?unionradio=e<episode id>` or `?unionradio=b<broadcast id>` | UnionRadio#15 with that item on top | `features/unionradio/radio-share.ts` (13.056) |
@@ -6209,8 +6245,9 @@ and know it.") Every Share button on the site works the same way, so a new one s
 
 ### 25.3 What someone sees in the edge cases
 
-- **MemeBox post:** anyone can open it, logged in or not. It stays on screen (it doesn't move on by itself) until they press Next / Previous,
-  swipe, or press the green **X** at its top right ("Shared with you" bar), which moves the MemeBox on to its other posts. A removed post: "That
+- **MemeBox post:** anyone can open it, logged in or not. It opens in the post's close-up (22.054): the ✕ at its top right closes it, and Prev
+  Post · Random · Next Post move on. After closing, the small card stays on that post (it doesn't move on by itself) until they press Next /
+  Previous or swipe. A removed post: "That
   MemeBox post was removed." A post hidden by votes (5 more 👎 than 👍) shows the usual "Hidden by viewers" box with "Show anyway". The MemeBox can
   be drawn twice while the uHub settles, so it keeps the shared post for 10 seconds after first showing it (`clearSharedPost('meme', 10000)`).
 - **TheGardenBux post:** needs a login. A visitor sees "Log in to see this TheGardenBux post." and the log-in window; right after logging in,

@@ -255,9 +255,12 @@ test('22.047: Million-Pixel Option 1 / Option 2 bee, close-up description beside
   const live = noComments(view);
   assert.ok(live.includes('Option 1: Get PixelTickets to paint the MillionPixelBoard:'));
   assert.ok(!live.includes('pay right here'), '"(pay right here)" is gone');
-  assert.ok(live.includes('Option 2: Get FREE PixelTickets to paint the MillionPixelBoard; by'));
+  // ~~'…MillionPixelBoard; by'~~ (22.055: the bold heading ends at the semicolon; "by Sharing in TheGardenBux Here:" is plain text)
+  assert.ok(live.includes('Option 2: Get FREE PixelTickets to paint the MillionPixelBoard;</b>') && live.includes('by Sharing in TheGardenBux Here:'));
+  assert.ok(!live.includes('&ldquo;Sharing'), 'no stray quote marks');
   assert.ok(live.includes('You get free PixelTickets for every +10 upvotes you get.'));
-  assert.match(live, /data-pixel-option-2>[\s\S]*data-pixel-gardenbux-bee[\s\S]*<\/p>\s*<p [^>]*data-pixel-option-2-text>/, 'the paragraph after the bee starts on its own line');
+  // ~~the paragraph after the bee starts on its own line~~ (out of date, 22.055: Salem wants the words to continue right after the bee)
+  assert.match(live, /data-pixel-option-2-text>[\s\S]*data-pixel-option-2-heading>Option 2:[\s\S]*data-pixel-gardenbux-bee[\s\S]*<\/button>\{' '\}\s*something Green for the Earth/, 'one flowing line: heading, bee, then the rest');
   assert.match(live, /if \(!user\) \{ showUhubToast\('Please log in/, 'logged out = the log-in message');
   assert.match(live, /new CustomEvent\(PRESS_BUTTON_EVENT, \{ detail: \{ page: 1, number: 14 \} \}\)/, 'presses the real bee button 14');
   assert.ok(live.indexOf('<GardenBuxOption />') > live.indexOf('data-pixel-packs'), 'Option 2 sits under Option 1');

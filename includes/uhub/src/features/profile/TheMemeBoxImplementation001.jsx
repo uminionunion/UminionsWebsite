@@ -331,6 +331,8 @@ const EMOJIS = {
           currentPostIndexRef.current = 0;
           setCurrentPostIndex(0);
           setPinnedPostId(first.id);
+          setZoomImageIndex(0);
+          setIsZoomModalOpen(true); // 22.054 (Salem): a shared post opens in its close-up (X top right, Prev · Random · Next, Share)
         } else showToast(shared?.missing ? "That MemeBox post was removed." : "That MemeBox post could not be opened just now.");
       }
       if (posts.length > 0) setAllPosts(posts);
@@ -829,6 +831,29 @@ const handleDeletePost = useCallback(async () => {
   const zoomPreviousPost = () => {
     showPreviousPost();
     setZoomImageIndex(0);
+  };
+
+  // 22.054 (Salem): "between next post and prev post should be a random button": jumps to any other post at random (loads more first
+  // when the MemeBox holds only one).
+  const zoomRandomPost = async () => {
+    trackMemeBox("random");
+    setPinnedPostId(null);
+    setZoomImageIndex(0);
+    if (filteredPostsRef.current.length < 2) await loadMorePosts();
+    const posts = filteredPostsRef.current.length >= 2 ? filteredPostsRef.current : allPostsRef.current;
+    if (posts.length < 2) return;
+    let next = currentPostIndexRef.current;
+    while (next === currentPostIndexRef.current) next = Math.floor(Math.random() * posts.length);
+    autoplayFreshPosts.current.add(posts[next].id);
+    currentPostIndexRef.current = next;
+    setCurrentPostIndex(next);
+  };
+  // 22.054 (Salem): the Share emoji (no word) used in the close-up and the favourites close-up.
+  const sharePostById = async (post) => {
+    if (!post?.real || !Number.isInteger(post.id)) return;
+    trackMemeBox("share");
+    const text = shareResultText(await sharePost("meme", post.id, post.title));
+    if (text) showToast(text);
   };
 
   const zoomNextImage = () => {
@@ -1783,16 +1808,7 @@ const renderNavbar = () => {
 
     return (
       <div className="meme-post-viewer" style={{ ...styles.postViewerContainer, position: "relative" }} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
-        {/* 22.053 (Salem): a post opened from a shared link has an X at its top right (MemeBox green on black). It closes the shared
-            post: the MemeBox moves on to its other posts like always, and the rest of the site was open around it the whole time. */}
-        {pinnedPostId != null && displayPost.id === pinnedPostId && (
-          <div data-meme-shared-bar style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px", color: "#00ff00", fontSize: "13px", fontWeight: "bold" }}>
-            <span style={{ flex: 1 }}>Shared with you</span>
-            <button type="button" data-meme-shared-close aria-label="Close the shared post" title="Close"
-              onClick={(event) => { event.stopPropagation(); showNextPost("close shared"); }}
-              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "32px", height: "32px", borderRadius: "50%", background: "#111", color: "#00ff00", border: "2px solid #00ff00", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>✕</button>
-          </div>
-        )}
+        {/* ~~22.053 "Shared with you" bar with its own X~~ (out of date, 22.054: a shared link now opens the post's close-up, whose X is at its top right) */}
         {/* ✅ NEW: Stacked images */}
         <div className="meme-images-stack" style={styles.imagesStack}>
           {memeHidden(displayPost) ? (
@@ -1936,8 +1952,8 @@ const renderNavbar = () => {
         const text = shareResultText(await sharePost("meme", displayPost.id, displayPost.title));
         if (text) showToast(text);
       }}
-      style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#111", color: "#00ff00", border: "1px solid #00ff00", borderRadius: "6px", padding: "6px 10px", fontSize: "13px", fontWeight: "bold", cursor: "pointer" }}>
-      <Share2 size={16} />Share
+      style={{ display: "inline-flex", alignItems: "center", background: "#111", color: "#00ff00", border: "1px solid #00ff00", borderRadius: "6px", padding: "6px 8px", cursor: "pointer" }}>
+      <Share2 size={18} />{/* 22.054 (Salem): just the emoji, no word (was "Share") */}
     </button>
   </div>
 )}
@@ -1952,7 +1968,10 @@ const renderNavbar = () => {
 
   return (
     <div style={styles.overlay} onClick={closeZoomModal}>
-      <div style={styles.zoomModalContent} onClick={(e) => e.stopPropagation()}>
+      <div style={styles.zoomModalContent} onClick={(e) => e.stopPropagation()} data-meme-closeup>
+        {/* 22.054 (Salem): "There shouldnt be the word close just an x and the x button should be in top right." */}
+        <button type="button" data-meme-closeup-x aria-label="Close" title="Close" onClick={closeZoomModal}
+          style={{ ...styles.closeButton, position: "absolute", top: "8px", right: "8px", zIndex: 2, display: "inline-flex", alignItems: "center", justifyContent: "center", width: "36px", height: "36px", borderRadius: "50%", backgroundColor: "#555555", fontSize: "20px", lineHeight: 1 }}>✕</button>
         {/* ✅ FIXED: Stack all images vertically, CENTER-ALIGNED */}
         <div style={{
           flex: 1,
@@ -1987,16 +2006,24 @@ const renderNavbar = () => {
         </div>
 
         {/* ✅ FIXED: Navigation buttons for posts only, not images */}
-        <div style={styles.zoomControls}>
+        {/* 22.054 (Salem): Prev Post · Random · Next Post in the middle, the Share emoji (no word) at the far right;
+            ~~✕ Close~~ (the X is at the top right now). */}
+        <div style={{ ...styles.zoomControls, position: "relative", alignItems: "center", paddingRight: "52px", paddingLeft: "52px" }} data-meme-closeup-controls>
           <button style={styles.zoomButton_control} onClick={zoomPreviousPost}>
             <img src="/EmojisForUminionWebsite/GreenEmoji013ArrowPreviousPagePost.webp" width="24" /> Prev Post
+          </button>
+          <button style={styles.zoomButton_control} onClick={() => void zoomRandomPost()} data-meme-random aria-label="Random post" title="Random post">
+            🎲 Random
           </button>
           <button style={styles.zoomButton_control} onClick={zoomNextPost}>
             <img src="/EmojisForUminionWebsite/GreenEmoji012ArrowNextPagePost.webp" width="24" /> Next Post
           </button>
-          <button style={styles.zoomButton_control} onClick={closeZoomModal}>
-            ✕ Close
-          </button>
+          {displayPost.real && Number.isInteger(displayPost.id) && (
+            <button type="button" data-meme-closeup-share={displayPost.id} aria-label="Share this MemeBox post" title="Share this post" onClick={() => void sharePostById(displayPost)}
+              style={{ ...styles.zoomButton_control, position: "absolute", right: 0, padding: "8px 12px", display: "inline-flex", alignItems: "center" }}>
+              <Share2 size={20} color="#00ff00" />
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -2529,6 +2556,14 @@ const renderUserProfileModal = () => {
               >
                 Back
               </button>
+              {/* 22.054 (Salem): Share at the far right of every way a post opens (favourites close-up too), emoji only */}
+              {selectedFavoritePost.real && Number.isInteger(selectedFavoritePost.id) && (
+                <button type="button" data-meme-favorite-share={selectedFavoritePost.id} aria-label="Share this MemeBox post" title="Share this post"
+                  onClick={() => void sharePostById(selectedFavoritePost)}
+                  style={{ ...styles.submitButton, display: "inline-flex", alignItems: "center", backgroundColor: "#111", color: "#00ff00", border: "1px solid #00ff00" }}>
+                  <Share2 size={18} />
+                </button>
+              )}
             </div>
           </div>
         </div>

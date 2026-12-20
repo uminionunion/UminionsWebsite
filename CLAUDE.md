@@ -173,6 +173,11 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
+- 22.055 2026-12-20 — Million-Pixel Option 2 = one paragraph (bold heading up to the semicolon only, bright green bee in the line, the sentence
+  flows on after it, no stray quotes); Share under layer 10 is icon only (the word made it spill off the left). Test `million-pixel-option2-22055.test.mjs`.
+- 22.054 2026-12-20 — MemeBox close-up (`renderZoomModal`): ✕ alone at the top right (no "Close"), Prev Post · 🎲 Random · Next Post, Share emoji
+  (no word) at the far right; Share is emoji-only on the card and favourites close-up too; a shared link opens the close-up (shared bar gone).
+  Test `memebox-closeup-22054.test.mjs`.
 - 22.053 2026-12-20 — **v3.6.16 yesYesYesOneMorePatch** (with 22.051–22.052): Share at the bottom right of every uHome-Hub chatroom
   (`?uhubchat=<page>-<room>` / `u<member room id>`, `GET /api/chatrooms/:id`); green X on a shared MemeBox post; **README section 25 = every Share
   button, its link and edge cases** (add new ones there). Test `chat-share-22053.test.mjs`.
