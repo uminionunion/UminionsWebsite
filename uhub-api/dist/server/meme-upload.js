@@ -6,7 +6,11 @@ import path from 'path';
 import { validateInput } from './input-validation.js';
 import { ALREADY_READ_MESSAGE, uploadAlreadyRead } from './streamed-uploads.js';
 // ~~export const MAX_MEME_FILE_SIZE = 50 * 1024 * 1024 * 1024;~~ (out of date, 13.059: kept only for user 3, below)
-export const MAX_MEME_FILE_SIZE = 50 * 1024 * 1024 * 1024; // user 3 (no limits, Salem 13.045)
+// ~~export const MAX_MEME_FILE_SIZE = 50 * 1024 * 1024 * 1024; // user 3 (no limits, Salem 13.045)~~ (out of date, 22.051: no size cap at all)
+// 22.051 (Salem): "when user id 3 Salem does it ... should get unlimited gb for memebox uploads". uSalem = user id 3. Pictures still
+// stop at 15 MB (PICTURE_UPLOAD_MAX), because every picture is re-saved and a huge one would stall the server.
+export const MAX_MEME_FILE_SIZE = Infinity;
+// 22.051 (Salem): "users when they upload to memebox or gardenbux that limit is 2gb" (MemeBox and TheGardenBux both use this).
 // 13.059 (Quest 74, Salem EE): members' videos up to 2 GB each, pictures up to 15 MB each (any upload made with createMediaUpload).
 export const MAX_MEMBER_VIDEO_SIZE = 2 * 1024 * 1024 * 1024;
 export const PICTURE_UPLOAD_MAX = 15 * 1024 * 1024;
@@ -16,6 +20,15 @@ export const MAX_MEME_FILES = 10;
 export const MEME_EXTENSIONS = new Set(['.mp4', '.mov', '.gif', '.jpg', '.jpeg', '.png']);
 // README 13.045 (Salem): user id 3 may put any number of pictures/videos in one meme (everyone else: MAX_MEME_FILES).
 export const UNLIMITED_MEME_USER_ID = 3;
+/** 22.051: 2147483648 → "2 GB", 15728640 → "15 MB". */
+export function sizeWords(bytes) {
+    if (!Number.isFinite(bytes))
+        return 'any size';
+    const gb = bytes / 1024 ** 3;
+    if (gb >= 1)
+        return `${Number(gb.toFixed(2))} GB`;
+    return `${Number((bytes / 1024 ** 2).toFixed(2))} MB`;
+}
 export const memeFileLimit = (userId) => (userId === UNLIMITED_MEME_USER_ID ? Infinity : MAX_MEME_FILES);
 export async function storeMemeUpload(file, destination) {
     try {
@@ -132,7 +145,8 @@ export function createMediaUpload(options) {
                     if (file.size > pictureLimit && !stopped)
                         fail(413, 'Pictures can be up to 15 MB each.'); // 13.059 (Salem EE)
                 });
-                stream.once('limit', () => fail(413, `Each media entry must be ${options.maxSize} bytes or smaller`));
+                // ~~fail(413, `Each media entry must be ${options.maxSize} bytes or smaller`)~~ (22.051: said in GB, which people read)
+                stream.once('limit', () => fail(413, `Each file can be up to ${sizeWords(options.maxSize)}.`));
                 writes.push(pipeline(stream, output).catch(error => {
                     if (stopped)
                         return;

@@ -173,6 +173,15 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
+- 22.053 2026-12-20 — **v3.6.16 yesYesYesOneMorePatch** (with 22.051–22.052): Share at the bottom right of every uHome-Hub chatroom
+  (`?uhubchat=<page>-<room>` / `u<member room id>`, `GET /api/chatrooms/:id`); green X on a shared MemeBox post; **README section 25 = every Share
+  button, its link and edge cases** (add new ones there). Test `chat-share-22053.test.mjs`.
+- 22.052 2026-12-20 — Share at the very bottom right of every MemeBox + TheGardenBux post (`lib/post-share.ts`); links `?uhubmeme=<id>` /
+  `?uhubgarden=<id>` open that exact post (MemeBox: `GET /api/memes/posts/shared/:id`, first MemeBox on UnionNews#14; TheGardenBux:
+  `GET /api/gardenbux/posts?first=<id>`, login first), which stays until the viewer moves on; removed posts say so. Test `post-share-22052.test.mjs`.
+- 22.051 2026-12-20 — Upload sizes (Salem): members 2 GB per file on MemeBox + TheGardenBux, uSalem (user id 3) no size cap on MemeBox
+  (`MAX_MEME_FILE_SIZE = Infinity`; was 50 GB); pictures stay 15 MB for all; Apache now lets `/api/gardenbux/posts` through (was 64 MB, so 2 GB
+  could never arrive); browser refuses too-big files at once. VPS nginx `client_max_body_size` / timeouts not in the repo (README 22.051).
 - 22.050 2026-12-20 — **miniSharePatch** (Salem): Share under the product close-up's X (`?uhubproduct=<id>` / `c<id>`, never `?product=`
   = WooCommerce's; `GET /api/products/shared/:key`, `lib/product-share.ts`) and under Million-Pixel's layer 10 (`?uhubopen=millionpixel`); first
   1,000 accounts (sign-up order, existing ones included) get 3 Black PixelTickets once (`server/welcome-gift.ts`, `WelcomeGifts`, ref

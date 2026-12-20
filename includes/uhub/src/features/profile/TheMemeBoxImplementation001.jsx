@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import MainUhubFeatureV001ForUserProfileModal from "./MainUhubFeatureV001ForUserProfileModal";
 import { useAuth } from "../../hooks/useAuth";
 import { useMemeMute } from "../../lib/media-sound";
-import { Volume2, VolumeX } from "lucide-react";
+import { Volume2, VolumeX, Share2 } from "lucide-react";
+import { peekSharedPost, clearSharedPost, sharePost, shareResultText } from "../../lib/post-share"; // 22.052 (Salem): Share on every post
 import { trackMemeBox, trackMemeView } from "../../lib/site-monitor"; // 13.046: MemeBox page in the Traffic window
 
 // Posts the main MemeBox has shown this page visit, so a restored MemeBox can skip them.
@@ -26,6 +27,8 @@ function TheMemeBoxImplementation001Inner({ postSource = "all", embedded = false
   // Final lag batch (2026-12-12): until the first batch arrives, a loading skeleton shows instead of "No posts available".
   const [feedLoaded, setFeedLoaded] = useState(false);
   const [currentPostIndex, setCurrentPostIndex] = useState(0);
+  // 22.052 (Salem): a post opened from a shared link stays on screen (no automatic moving on) until the viewer moves on themselves.
+  const [pinnedPostId, setPinnedPostId] = useState(null);
   // 13.059 (Salem B.2.5): a post with 5+ more 👎 than 👍 is hidden until the viewer clicks "Show anyway" (10 = automatic report, 30 = removed).
   const [shownAnyway, setShownAnyway] = useState([]);
   const memeHidden = post => !!post && ((post.downvotes || 0) - (post.upvotes || 0)) >= 5 && !shownAnyway.includes(post.id);
@@ -273,6 +276,7 @@ const EMOJIS = {
     commentCount: post.comment_count || 0,
     commentsLoaded: false,
     isFavorited: post.isFavorited || false,
+    real: true, // 22.052: a post from the server (the sample posts shown when there are none can't be shared)
   });
 
   const fetchFeedBatch = useCallback(async (excludeIds = []) => {
@@ -308,8 +312,27 @@ const EMOJIS = {
 
   useEffect(() => {
     let active = true;
-    fetchFeedBatch().then((posts) => {
+    // 22.052 (Salem): only the first MemeBox (the one with the Upload button) opens a shared post (?uhubmeme=<id>), first in its list.
+    const sharedId = showExternalUploadButton ? peekSharedPost("meme") : null;
+    const sharedPost = sharedId
+      ? fetch(`/api/memes/posts/shared/${sharedId}`, { credentials: "include" })
+        .then((response) => (response.ok ? response.json() : { missing: true }))
+        .catch(() => ({ failed: true }))
+      : Promise.resolve(null);
+    Promise.all([fetchFeedBatch(), sharedPost]).then(([posts, shared]) => {
       if (!active) return;
+      if (sharedId) {
+        clearSharedPost("meme", 10000); // 22.053: a second copy of this MemeBox built in the next 10 s still opens it
+        if (shared?.post) {
+          const first = formatFeedPost(shared.post);
+          posts = [first, ...posts.filter((post) => post.id !== first.id)];
+          randomStartPending.current = false;
+          autoplayFreshPosts.current.add(first.id);
+          currentPostIndexRef.current = 0;
+          setCurrentPostIndex(0);
+          setPinnedPostId(first.id);
+        } else showToast(shared?.missing ? "That MemeBox post was removed." : "That MemeBox post could not be opened just now.");
+      }
       if (posts.length > 0) setAllPosts(posts);
       else setAllPosts(postSource === "all" ? samplePosts : userSubmittedSamplePosts);
       setFeedLoaded(true);
@@ -329,6 +352,7 @@ const EMOJIS = {
   // 13.046: "via" names how the member moved (button or swipe) for the Traffic window; the automatic rotation is not counted.
   const showNextPost = useCallback((via) => {
     trackMemeBox(typeof via === "string" ? via : "next");
+    setPinnedPostId(null); // 22.052: moving on by hand ends a shared post's stay
     if (currentPostIndexRef.current >= allPosts.length - 1) {
       // Quest 2: at the last post, fetch a batch of different posts; wrap to the start if there are none.
       loadMorePosts().then((added) => {
@@ -341,6 +365,7 @@ const EMOJIS = {
 
   const showPreviousPost = useCallback((via) => {
     trackMemeBox(typeof via === "string" ? via : "previous");
+    setPinnedPostId(null); // 22.052
     setCurrentPostIndex((prev) => (prev === 0 ? allPosts.length - 1 : prev - 1));
   }, [allPosts.length]);
 
@@ -869,7 +894,10 @@ const closeCommentImageZoom = () => {
 
   const handleFileSelect = (e) => {
   const files = Array.from(e.target.files || []);
-  const MAX_FILE_SIZE = 50 * 1024 * 1024 * 1024; // 50GB
+  // ~~const MAX_FILE_SIZE = 50 * 1024 * 1024 * 1024; // 50GB~~ (out of date, 22.051)
+  // 22.051 (Salem): members up to 2 GB per file; user id 3 (uSalem) any size. Pictures 15 MB for everyone (the server checks too).
+  const MAX_FILE_SIZE = sharedUser?.id === 3 ? Infinity : 2 * 1024 * 1024 * 1024;
+  const MAX_PICTURE_SIZE = 15 * 1024 * 1024;
   const selected = [...uploadPreviewsRef.current];
   if (files.length + selected.length > MAX_UPLOAD_IMAGES) {
     showToast(`A meme can have up to ${MAX_UPLOAD_IMAGES} media entries.`);
@@ -882,8 +910,13 @@ const closeCommentImageZoom = () => {
       e.target.value = "";
       return;
     }
+    if (/\.(gif|jpe?g|png)$/i.test(file.name) && file.size > MAX_PICTURE_SIZE) {
+      showToast(`Picture "${file.name}" is too big. Pictures can be up to 15 MB.`);
+      e.target.value = "";
+      return;
+    }
     if (file.size > MAX_FILE_SIZE) {
-      showToast(`File "${file.name}" is too large. Max size: 50GB`);
+      showToast(`File "${file.name}" is too big. Each file can be up to 2 GB.`); // ~~Max size: 50GB~~ (22.051)
       e.target.value = "";
       return;
     }
@@ -969,6 +1002,7 @@ const closeCommentImageZoom = () => {
         timestamp: new Date(),
         comments: [],
         isFavorited: false,
+        real: true, // 22.052: shareable at once
       };
 
       if (newPost) setAllPosts((prev) => [newPost, ...prev]);
@@ -1169,7 +1203,7 @@ const submitComment = async () => {
   }, [showExternalUploadButton, displayPost?.id]);
 
   useEffect(() => {
-    if (isMemeBoxHovered || filteredPosts.length < 2 || isUploadDialogOpen || isCommentDialogOpen || isViewCommentsDialogOpen || isFavoritesGridOpen || isZoomModalOpen) {
+    if ((pinnedPostId != null && displayPost?.id === pinnedPostId) || isMemeBoxHovered || filteredPosts.length < 2 || isUploadDialogOpen || isCommentDialogOpen || isViewCommentsDialogOpen || isFavoritesGridOpen || isZoomModalOpen) {
       return;
     }
 
@@ -1215,7 +1249,7 @@ const submitComment = async () => {
     scheduleNextRotation();
 
     return () => window.clearTimeout(rotationTimeout);
-  }, [filteredPosts.length, currentPostIndex, isMemeBoxHovered, isUploadDialogOpen, isCommentDialogOpen, isViewCommentsDialogOpen, isFavoritesGridOpen, isZoomModalOpen]);
+  }, [pinnedPostId, displayPost?.id, filteredPosts.length, currentPostIndex, isMemeBoxHovered, isUploadDialogOpen, isCommentDialogOpen, isViewCommentsDialogOpen, isFavoritesGridOpen, isZoomModalOpen]);
 
   // =====================================================
   // STYLES
@@ -1748,7 +1782,17 @@ const renderNavbar = () => {
     }
 
     return (
-      <div className="meme-post-viewer" style={styles.postViewerContainer} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+      <div className="meme-post-viewer" style={{ ...styles.postViewerContainer, position: "relative" }} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+        {/* 22.053 (Salem): a post opened from a shared link has an X at its top right (MemeBox green on black). It closes the shared
+            post: the MemeBox moves on to its other posts like always, and the rest of the site was open around it the whole time. */}
+        {pinnedPostId != null && displayPost.id === pinnedPostId && (
+          <div data-meme-shared-bar style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px", color: "#00ff00", fontSize: "13px", fontWeight: "bold" }}>
+            <span style={{ flex: 1 }}>Shared with you</span>
+            <button type="button" data-meme-shared-close aria-label="Close the shared post" title="Close"
+              onClick={(event) => { event.stopPropagation(); showNextPost("close shared"); }}
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "32px", height: "32px", borderRadius: "50%", background: "#111", color: "#00ff00", border: "2px solid #00ff00", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>✕</button>
+          </div>
+        )}
         {/* ✅ NEW: Stacked images */}
         <div className="meme-images-stack" style={styles.imagesStack}>
           {memeHidden(displayPost) ? (
@@ -1882,6 +1926,22 @@ const renderNavbar = () => {
   )}
 </div>
 
+{/* 22.052 (Salem): Share, at the very bottom right of every post; its link opens this exact post (?uhubmeme=<id>). */}
+{displayPost.real && Number.isInteger(displayPost.id) && (
+  <div className="meme-share-row" style={{ display: "flex", justifyContent: "flex-end", marginTop: "auto" }}>
+    <button type="button" data-meme-share={displayPost.id} aria-label="Share this MemeBox post" title="Share this post"
+      onClick={async (event) => {
+        event.stopPropagation();
+        trackMemeBox("share");
+        const text = shareResultText(await sharePost("meme", displayPost.id, displayPost.title));
+        if (text) showToast(text);
+      }}
+      style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#111", color: "#00ff00", border: "1px solid #00ff00", borderRadius: "6px", padding: "6px 10px", fontSize: "13px", fontWeight: "bold", cursor: "pointer" }}>
+      <Share2 size={16} />Share
+    </button>
+  </div>
+)}
+
       </div>
     );
   };
@@ -1990,7 +2050,7 @@ const renderNavbar = () => {
                 onChange={handleFileSelect}
               />
               <span style={styles.helpText}>
-  {uploadedImages.length}{MAX_UPLOAD_IMAGES === Infinity ? '' : ` / ${MAX_UPLOAD_IMAGES}`} files selected (Max 50GB per file)
+  {uploadedImages.length}{MAX_UPLOAD_IMAGES === Infinity ? '' : ` / ${MAX_UPLOAD_IMAGES}`} files selected ({sharedUser?.id === 3 ? 'pictures up to 15 MB, videos any size' : 'up to 2 GB per file, pictures 15 MB'}) {/* 22.051: was (Max 50GB per file) */}
   {MAX_UPLOAD_IMAGES === Infinity && uploadedImages.length > 20 ? ` · more than 20: posted as ${Math.ceil(uploadedImages.length / 20)} "." posts of up to 20, 5 minutes apart (title and description are not used)` : ''}
 </span>
             </div>

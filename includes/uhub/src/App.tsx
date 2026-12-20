@@ -20,6 +20,7 @@ import CheckoutPanel from './features/store/CheckoutPanel'; // 21.011 (V3.06): r
 import { setRadioHubOpen, setRadioSignedIn, startRadioPresence } from './lib/radio-engine';
 import { readSharedRadioFromUrl } from './features/unionradio/radio-share';
 import { readSharedProductFromUrl, readSharedPlaceFromUrl } from './lib/product-share'; // 22.050 (Salem, miniSharePatch)
+import { readSharedPostsFromUrl, readSharedChatFromUrl } from './lib/post-share'; // 22.052 (Salem): Share on every MemeBox / TheGardenBux post; 22.053: chatrooms
 import { loadSiteSettings } from './lib/site-settings';
 import { getBanState, PERMABAN_TEXT, refreshBanStatus, showBanNotice, useBanState } from './lib/ban-status';
 
@@ -114,6 +115,20 @@ useEffect(() => {
   openHub();
   const params = new URLSearchParams(window.location.search);
   params.delete('uhubopen');
+  const rest = params.toString();
+  window.history.replaceState({}, document.title, window.location.pathname + (rest ? `?${rest}` : ''));
+}, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+// 22.052 (Salem): a shared MemeBox post (?uhubmeme=123) or TheGardenBux post (?uhubgarden=45) opens the uHub on that exact post.
+useEffect(() => {
+  const posts = readSharedPostsFromUrl().length > 0;
+  const chat = readSharedChatFromUrl() !== null; // 22.053: ?uhubchat=<page>-<room> or u<member room id>
+  if (!posts && !chat) return;
+  openHub();
+  const params = new URLSearchParams(window.location.search);
+  params.delete('uhubmeme');
+  params.delete('uhubgarden');
+  params.delete('uhubchat');
   const rest = params.toString();
   window.history.replaceState({}, document.title, window.location.pathname + (rest ? `?${rest}` : ''));
 }, []); // eslint-disable-line react-hooks/exhaustive-deps

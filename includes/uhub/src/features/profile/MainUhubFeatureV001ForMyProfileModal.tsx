@@ -129,7 +129,8 @@ import { hasNoUmiMatch } from '@/lib/umimatch-access'; // 22.039
 
 const SnakeGame = React.lazy(() => import('./SnakeGame'));
 const GardenBuxModal = React.lazy(() => import('../gardenbux/GardenBuxModal')); // 22.041 (button 14; 22.042: everyone once the Million-Pixel switch is on)
-import { featuresOpenNow, refreshFeaturesOpen, mayUseMillionPixel } from '../../lib/features-open'; // 22.042; 22.050: mayUseMillionPixel
+import { featuresOpenNow, refreshFeaturesOpen, mayUseMillionPixel, mayUseGardenBux } from '../../lib/features-open'; // 22.042; 22.050: mayUseMillionPixel; 22.052: mayUseGardenBux
+import { peekSharedPost, clearSharedPost, peekSharedChat } from '../../lib/post-share'; // 22.052 (Salem): shared MemeBox / TheGardenBux posts; 22.053: chatrooms
 // Quest 25 (README 13.038): the Admin Hub and its carousel editor load only when a high-high-high admin opens them.
 const AdminHubModal = React.lazy(() => import('./AdminHub'));
 const TrafficModal = React.lazy(() => import('../hub/TrafficModal')); // 13.042 round 2: TrafficButton's window
@@ -880,6 +881,44 @@ useEffect(() => {
 // Choosing another center feature while the desktop cart is open replaces the cart.
 useEffect(() => setIsMainCartOpen(false), [centerView, broadcastView]);
 const isDesktopCartOpen = isMainCartOpen && !isMobile;
+
+// 22.052 (Salem): a shared MemeBox post link shows UnionNews#14, whose first MemeBox starts on that post (TheMemeBoxImplementation001 reads
+// it); a shared TheGardenBux post opens TheGardenBux on that post (GardenBuxModal reads it). TheGardenBux needs a login: a visitor is asked
+// to log in first and the post opens right after.
+useEffect(() => {
+  if (!isOpen) return;
+  if (peekSharedPost('meme')) {
+    setIsMainCartOpen(false);
+    setMobileSection('front');
+    setCenterView('broadcasts');
+    setBroadcastView('UnionNews#14');
+  }
+  if (!peekSharedPost('garden')) return;
+  if (!user) {
+    showUhubToast('Log in to see this TheGardenBux post.', { tone: 'orange' });
+    onOpenAuthModal('login');
+    return;
+  }
+  void refreshFeaturesOpen().then(open => {
+    if (!peekSharedPost('garden')) return;
+    if (!mayUseGardenBux(user.id, open)) { clearSharedPost('garden'); showUhubToast('TheGardenBux opens to everyone soon.', { tone: 'orange' }); return; }
+    setIsGardenBuxOpen(true);
+  });
+}, [isOpen, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+// 22.053 (Salem): a shared chatroom link opens that Sister Union page's chat window; the window itself goes to the room
+// (MainUhubFeatureV001ForChatModal reads it). A room that needs a login opens on its "You must be logged in" note and asks to log in.
+useEffect(() => {
+  if (!isOpen) return;
+  const chat = peekSharedChat();
+  if (!chat) return;
+  setActiveChatModal(chat.page);
+  const needsLogin = 'userRoomId' in chat || [2, 4, 5, 6].includes(chat.room);
+  if (needsLogin && !user) {
+    showUhubToast('Log in to join this chatroom.', { tone: 'orange' });
+    onOpenAuthModal('login');
+  }
+}, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
 const memeBoxReplacedByFeatureRef = useRef(false);
 useEffect(() => {

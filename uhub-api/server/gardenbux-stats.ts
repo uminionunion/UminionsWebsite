@@ -24,6 +24,7 @@ export function noteGardenBux(kind: string, value = 0) {
 export const GARDENBUX_ACTIONS = new Set([
   'open', 'close', 'pick files', 'share', 'upvote', 'downvote', 'show hidden', 'report', 'load more', 'open admin', 'boost', 'remove',
   'ban', 'permaban', 'undo', 'open picture', 'play video',
+  'share link', // 22.052 (Salem): a post's Share button ('share' already means sharing a new post)
 ]);
 export function noteGardenBuxClick(name: unknown) {
   const value = typeof name === 'string' ? name.trim().toLowerCase().slice(0, 40) : '';
