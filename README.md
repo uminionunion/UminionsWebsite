@@ -5685,6 +5685,25 @@ Sharing in TheGardenBux here: and after the button, instead of a new line, have 
 - **Not checked in a real browser** (none here).
 - **Undo:** put back the two paragraphs (bold heading + bee, then the text) and the dim closed look; give the Share button its word back.
 
+### 22.056 Traffic shows the room left on the server; README section 26 = growing past one server (v3.6.18 minisculeeeePatch, 2026-12-20)
+
+Salem: "Make sure the traffic logs also shares with me how much database room there still is. And that the readme lays out instructions in a
+section for how my code can be upgraded for handling different servers, load balancers, database expansions with redundancy and sharding".
+(Salem also dropped the separate place for user id 3's MemeBox posts: "it already grows fine".)
+
+- **Room left** (Traffic → page 6 Databases, top card, **user id 1 only**; uA and other Traffic viewers don't see it, the route answers 403):
+  free and used space on each disk the site writes to (the data volume with the databases + uploads, and the logs volume when it is a disk of its
+  own), how many days the free space lasts at the last 30 days' speed, each SQLite database's size (with its WAL), and each uploads folder's size
+  and file count (memes, gardenbux, uniontv, …; counted every 6 hours with the total, never on a page load). MySQL's size stays on the same page.
+  `GET /api/monitor/room-left` in `monitor.ts` (`userOneOnly`, `diskGrowth()`, `disksInUse()`, `uploadFolders`); card `RoomLeftCard` in `HealthPages.tsx`.
+- **README section 26:** today's layout, then step by step: bigger VPS + real backups, files to object storage, load balancer + more API copies
+  (what must leave memory first: Socket.IO, rate limits, caches, timers), the uHub data to PostgreSQL/MySQL, redundancy (replicas, failover,
+  Litestream), sharding, and a checklist.
+- **Tests:** `tests/room-left-22056.test.mjs` (real server: user id 1 gets disks, databases and uploads folders with real sizes; a top admin who is
+  not user id 1 and a visitor are refused; README 26 headings).
+- **Not checked in a real browser** (none here).
+- **Undo:** remove the route, `RoomLeftCard` and its line in `DatabasesPage`; README 26 can stay.
+
 
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
@@ -6271,3 +6290,110 @@ and know it.") Every Share button on the site works the same way, so a new one s
    needs a login. Never show anything from the link without the server's answer.
 5. Add the link to the table above, a test (see `tests/post-share-22052.test.mjs`, `tests/chat-share-22053.test.mjs`), and the README section 22
    entry for the change.
+
+## 26. Growing past one server: more servers, load balancers, bigger databases, redundancy and sharding (2026-12-20)
+
+(Salem: "the readme lays out instructions in a section for how my code can be upgraded for handling different servers, load balancers, database
+expansions with redundancy and sharding, so that way we can handle such upgrades in the future.") Written for future coders and AI agents.
+Read 26.1 first: it says how the site is built today, because every step after it starts from there. Do the steps in order; each one is useful
+on its own, and none needs the next. Watch Traffic → page 6 "Room left" and page 9 "Growth + capacity" to know WHEN a step is needed.
+
+### 26.1 How it works today (one VPS)
+
+- **One Hostinger VPS** (README 14–15) runs Docker Compose stack `uminionclassicv001`. Host **nginx** takes HTTPS for uminion.com and sends it to
+  **Apache + WordPress** (container `wordpress`, published on 127.0.0.1:4002). Apache proxies `/api`, `/socket.io`, `/data` to **uhub-api**
+  (Node, port 4001) and `/pantry-api` to **pantry-api** (port 4000) (`apache-uhub-proxy.conf`).
+- **Databases:**
+  - **MySQL** `uminiondb` in the shared container `container_uminionmysql`: WordPress + WooCommerce (products, orders, Stripe). Already a real
+    database server, so it is the easiest part to grow.
+  - **SQLite files** in the `uhub_data` volume, opened directly by uhub-api: `database.sqlite` (accounts and most data), `memebox.sqlite`
+    (MemeBox, attaches `database.sqlite` as `accounts`), `usersAddedProfileAndCoverImages.sqlite`; `logs.sqlite` in its own `uhub_logs` volume;
+    pantry-api has its own `database.sqlite`. SQLite = one file, one writer at a time, on the local disk. Fast and simple, but only ONE server
+    can write to each file.
+- **Files:** pictures, videos and recordings in `DATA_DIRECTORY/uploads/…` (memes, gardenbux, uniontv, …) on the same volume, served by
+  uhub-api (`static-serve.ts`, cached a year). WordPress media is in the `uminion_wordpress_site` volume.
+- **Kept in uhub-api's memory** (lost on restart, NOT shared between two copies): Socket.IO rooms (chat, UnionRadio live, UmiMatch), rate
+  limits (`makeRateLimiter` in `request-guards.ts`), short caches (bans 30 s, public lists 60 s), presence counts, the Chatroom 3 unlocks.
+- **Timers inside uhub-api** (`setInterval`): store sync (hourly), MemeBox big-upload queue, umiMail queue, account purge, soft-delete clean-up,
+  UnionRadio scheduler, site checks + alerts (every 5 min), log clean-up. Two copies of uhub-api would run every one of them twice.
+- **Logins** are a JWT cookie checked in `auth-middleware.ts` (plus `token_version` in `users`), so any server with the same `JWT_SECRET` can
+  check a login. That part already works with many servers.
+
+### 26.2 Step 1: a bigger VPS and real backups (no code change)
+
+1. Upgrade the VPS plan (more CPU, memory, disk) in Hostinger. Nothing in the code changes; `up -d` brings everything back.
+2. Automatic backups (Quest 20): every night copy each SQLite file with `sqlite3 <file> ".backup <copy>"` (never a plain copy while it runs),
+   `mysqldump` uminiondb, and the uploads folders, to a different place (another server or object storage). Keep 7 daily + 4 weekly.
+   Traffic page 6 "Backups" shows how old the last one is.
+3. Test a restore on the preview once a month (README 16). A backup that was never restored is a guess.
+This is the step for "Room left" warnings: more disk first.
+
+### 26.3 Step 2: pictures and videos off the server's own disk (object storage)
+
+Files are the part that grows fastest (Room left → Uploads). Move them to S3-compatible object storage (for example Hostinger Object
+Storage, Backblaze B2, Cloudflare R2 or AWS S3):
+1. Write one small module (say `server/file-store.ts`) with `save(folder, name, path)`, `remove(folder, name)` and `urlFor(folder, name)`,
+   first backed by the local disk exactly as today. Change every place that writes into `uploads/` to use it: `memes.ts`, `gardenbux.ts`,
+   `meme-upload.ts` (`storeMemeUpload`), `unionradio.ts`, `safe-picture.ts`, `picture-assets.ts`, `user-photos-db.ts`, the shipping photos in
+   `server/store/`. Tests first, behaviour unchanged.
+2. Add an S3 backend to the same module (keys only in the VPS environment, never in the repo). New files go there; `urlFor` gives a public
+   CDN address. Old addresses (`/api/uploads/...`) keep working through `static-serve.ts` until a one-time script has copied every old file and
+   rewritten the stored addresses (backup first, count before and after, like 13.016).
+3. Once nothing reads the local folder, the API servers hold no files, which Step 4 needs.
+
+### 26.4 Step 3: a load balancer in front, and the API as more than one copy
+
+A load balancer spreads visitors over several copies of a server. nginx can already do it (`upstream` block), or Hostinger/Cloudflare's.
+Before uhub-api can run as two copies, these must move out of memory (26.1):
+1. **Socket.IO:** add the Redis adapter (`@socket.io/redis-adapter`) and a Redis server, so a chat message sent to copy A reaches people on copy
+   B. Turn on sticky sessions in the load balancer (`ip_hash` in nginx), because Socket.IO's polling start needs the same copy each time.
+2. **Rate limits, ban cache, presence, Chatroom 3 unlocks:** store them in Redis (with expiry) instead of a `Map`.
+3. **Timers:** run them in ONE place only. Simplest: an environment switch `UHUB_RUN_JOBS=1` on exactly one copy (each `setInterval` checks it),
+   or a separate `uhub-worker` container from the same image that runs only the jobs.
+4. **SQLite:** still one writer. Until Step 4, all copies must reach the same files on ONE machine, so this step means several copies on one
+   bigger server (more CPU cores), not several servers. Never put SQLite files on a network share (NFS/SMB): it corrupts them.
+5. nginx: `upstream uhub { ip_hash; server 127.0.0.1:4001; server 127.0.0.1:4011; }`, and give Apache's proxy the upstream instead of one address.
+
+### 26.5 Step 4: the uHub data in a real database server (PostgreSQL or MySQL)
+
+This is what allows several servers and real redundancy for the uHub's own data.
+1. Kysely (all queries in `server/`) supports PostgreSQL and MySQL, so most queries stay. What needs work: raw `sql\`…\`` pieces written for
+   SQLite (`random()`, `datetime('now')`, `INSERT OR IGNORE`, `PRAGMA`, `ATTACH … AS accounts`, triggers in `meme-db.ts`, `init-data.cjs` and
+   `init-sweep-batches.cjs`), and the cross-file joins (`withSchema('accounts')`) that become plain joins in one database.
+2. Order: make `db-types.ts` the schema for the new server; write migrations from `init-data.cjs` + `init-sweep-batches.cjs`; run the whole test
+   suite against the new server (the tests build throwaway databases, so they need a throwaway PostgreSQL/MySQL); copy the data with a script
+   that counts every table before and after; switch with a short maintenance window; keep the SQLite files as the backup.
+3. Money tables (`WalletLedger`, `UnionDollarLog`, `StoreActionLog`, `StoreMailRecords`, `PixelTicketLedger`) move first-class: same append-only
+   rules, `moneyCheck()` must pass on the copy before the switch.
+4. `logs.sqlite` can stay SQLite on each server (each server keeps its own logs) or move too.
+
+### 26.6 Redundancy: replicas, backups and failover
+
+- **MySQL / PostgreSQL replicas:** one primary takes writes, one or more replicas copy it live and answer reads. If the primary dies, a replica is
+  promoted (failover). Managed databases (Hostinger, DigitalOcean, AWS RDS) do this for you; that is the easiest road.
+- **Reads to replicas:** give Kysely two connections (writer + reader) and send only reads that can be a second old to the reader (feeds,
+  MemeBox, store lists). Anything about money, logins or right-after-write reads stays on the writer.
+- **Until Step 4 (SQLite):** redundancy = frequent backups, or Litestream (streams each SQLite file's changes to object storage every second;
+  a lost server is rebuilt from it). Litestream needs no code change, only a sidecar container per SQLite file.
+- **WordPress:** two WordPress containers behind the load balancer need a shared `wp-content/uploads` (object storage plugin) and the same
+  MySQL. Logins there are cookies, so they work across copies.
+- **Two servers in two places** (two data centres) is the last step: replicas in both, the load balancer or DNS sends visitors to the healthy one.
+
+### 26.7 Sharding (only when one database server is too small)
+
+Sharding = splitting ONE kind of data over several database servers by a key, so each holds part of it. It is the last resort; a bigger database
+server and replicas carry a site far beyond today's size. If it is ever needed:
+1. Pick the key per table: `user_id` for members' own things (profiles, inventory, umiMail, UmiMatch), `post_id` for MemeBox/TheGardenBux,
+   `room` for chat messages. Money tables are NOT sharded (they must stay in one place for `moneyCheck()`).
+2. Add a small router (`server/shards.ts`): `dbFor(userId)` → the Kysely connection for that shard (for example `userId % N`, or a lookup table
+   so a member can be moved). Every query that touches a sharded table asks `dbFor(...)` instead of using `db`.
+3. Queries across members (feeds, Traffic totals, leaderboards) ask every shard and merge, or read from a summary table filled by a job.
+4. Start with the table that is biggest on Traffic page 6 (the database table sizes), not with everything.
+
+### 26.8 Checklist before any of these steps
+
+- Take a backup and restore it on the preview first (README 16). Test on the preview, never first on production.
+- Keep the deploy-survival rule (CLAUDE.md: `docker-compose.yml` lines 13–15 and 63 stay as they are) and put new secrets only in the VPS
+  environment.
+- Add each new server, port and database to Traffic page 14 (`db-health.ts` `portsList()`) and README 14–15, and a README 22 entry with undo steps.
+- Measure before and after (Traffic pages 3, 6, 9; the lag goal is 0.33–0.50 s per click).

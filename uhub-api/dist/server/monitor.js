@@ -181,6 +181,9 @@ const QUIET_ROUTES = new Set(['/api/unionradio/presence', '/api/monitor/beacon',
 let presence = () => ({});
 let uploadsBytes = null;
 let uploadsCountedAt = null;
+// 22.056 (Salem): "Make sure the traffic logs also shares with me how much database room there still is." Each uploads folder's size,
+// counted with the total every 6 hours (never on a page load: a big folder takes a while to walk).
+let uploadFolders = [];
 const startedAt = Date.now();
 const readNumber = (file) => {
     try {
@@ -312,6 +315,17 @@ async function measureSizes() {
         const counted = await folderBytes(path.join(dataDir, 'uploads'));
         uploadsBytes = counted.bytes;
         level('disk', 'uploads', counted.bytes);
+        // 22.056: the same walk per top-level folder (memes, gardenbux, uniontv, …) for the "Room left" card.
+        try {
+            const folders = [];
+            for (const entry of await fs.promises.readdir(path.join(dataDir, 'uploads'), { withFileTypes: true })) {
+                if (!entry.isDirectory())
+                    continue;
+                folders.push({ name: entry.name, ...(await folderBytes(path.join(dataDir, 'uploads', entry.name))) });
+            }
+            uploadFolders = folders.sort((a, b) => b.bytes - a.bytes);
+        }
+        catch { /* no uploads folder yet */ }
     }
 }
 const wpInternal = () => (process.env.UMINION_WP_INTERNAL || 'http://wordpress').replace(/\/$/, '');
@@ -406,7 +420,7 @@ export function startMonitor(io, chatPresence) {
     // 13.045: the other containers' memory/CPU (Pantry API, WordPress + MySQL), every 5 minutes.
     setTimeout(() => { void sampleContainers().catch(() => null); }, 20000).unref();
     // ~~setInterval(sampleContainers, 5 min)~~ (13.046: the 5-minute checks read the containers now, db-health.ts)
-    setTimeout(() => { void measureSizes().catch(() => null); }, 45000).unref();
+    setTimeout(() => { void measureSizes().catch(() => null); }, Number(process.env.UMINION_SIZES_FIRST_MS) || 45000).unref(); // 22.056: tests count sooner
     setInterval(() => { void measureSizes().catch(() => null); }, HOUR).unref();
 }
 // ---------- browser beacon (anonymous) ----------
@@ -548,6 +562,48 @@ async function topAdminOnly(req, res, next) {
     }
 }
 const admin = [authenticate, topAdminOnly];
+/** 22.056: how fast the databases + uploads grow (last 30 days) and how many days the free disk lasts at that speed. */
+function diskGrowth() {
+    const sizeRows = logsDb.prepare("SELECT day, SUM(max) AS bytes FROM daily WHERE metric = 'db_size' AND day >= ? GROUP BY day ORDER BY day").all(dayOf(Date.now() - 30 * DAY));
+    const uploadRows = logsDb.prepare("SELECT day, max FROM daily WHERE metric = 'disk' AND key = 'uploads' AND day >= ? ORDER BY day").all(dayOf(Date.now() - 30 * DAY));
+    const growth = (list, field) => (list.length >= 2 ? (list[list.length - 1][field] - list[0][field]) / Math.max(1, list.length - 1) : null);
+    const growthPerDay = (growth(sizeRows, 'bytes') ?? 0) + (growth(uploadRows, 'max') ?? 0);
+    const d = disk();
+    const daysOfDisk = d && growthPerDay > 0 ? Math.floor(d.free / growthPerDay) : null;
+    return { growthPerDay, daysOfDisk, disk: d };
+}
+/** 22.056 (Salem): the "Room left" card is user id 1's only (other Traffic viewers, like uA, don't see it). */
+async function userOneOnly(req, res, next) {
+    try {
+        if (!(await adminPowers(req.user?.userId)).userOne)
+            return res.status(403).json({ error: 'Only user id 1 sees how much room is left.' });
+        res.setHeader('Cache-Control', 'no-store, private');
+        next();
+    }
+    catch (error) {
+        next(error);
+    }
+}
+/** 22.056: every disk the site writes to (the data volume = databases + uploads; the logs volume when it is a disk of its own). */
+function disksInUse() {
+    const places = [{ label: 'Databases + uploads', path: dataDir }, { label: 'Logs (logs.sqlite)', path: path.dirname(logsPath) }];
+    const out = [];
+    for (const place of places) {
+        try {
+            const s = fs.statfsSync(place.path);
+            const total = s.blocks * s.bsize;
+            const free = s.bavail * s.bsize;
+            const same = out.find(d => d.total === total && Math.abs(d.free - free) < 64 * 1024 * 1024);
+            if (same) {
+                same.label = `${same.label} + ${place.label}`;
+                continue;
+            } // the same disk (a volume on the same drive)
+            out.push({ label: place.label, path: place.path, total, used: total - free, free, freePercent: total ? Math.round((free / total) * 1000) / 10 : 0 });
+        }
+        catch { /* not there in this copy */ }
+    }
+    return out;
+}
 const percentile = (sorted, p) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(p / 100 * sorted.length))] : null);
 const round = (n, digits = 1) => (n === null || n === undefined || !Number.isFinite(n) ? null : Math.round(n * 10 ** digits) / 10 ** digits);
 /** Graph numbers by day (last `days`) and by month (last 24), for one metric. */
@@ -693,6 +749,26 @@ export function monitorRouter(app) {
             history: { clicks: history('click', 30), sessions: history('sessions', 30), views: history('view_ms', 30) },
         });
     });
+    // 22.056 (Salem): "how much database room there still is": free/used disk, each database's size, the uploads folders, days left.
+    router.get('/api/monitor/room-left', authenticate, userOneOnly, (_req, res) => {
+        const { growthPerDay, daysOfDisk } = diskGrowth();
+        const sqlite = databaseFiles().map(f => ({ name: f.name, bytes: f.bytes + f.walBytes }));
+        let logsBytes = null;
+        try {
+            logsBytes = fs.statSync(logsPath).size + (fs.existsSync(`${logsPath}-wal`) ? fs.statSync(`${logsPath}-wal`).size : 0);
+        }
+        catch { /* none */ }
+        if (logsBytes !== null && !sqlite.some(f => f.name === 'logs.sqlite'))
+            sqlite.push({ name: 'logs.sqlite', bytes: logsBytes });
+        res.json({
+            disks: disksInUse(),
+            databases: sqlite.sort((a, b) => b.bytes - a.bytes),
+            databasesBytes: sqlite.reduce((a, f) => a + f.bytes, 0),
+            uploads: { bytes: uploadsBytes, countedAt: uploadsCountedAt, folders: uploadFolders },
+            growthPerDay: Math.round(growthPerDay), daysOfDisk,
+            mysqlNote: 'MySQL (WordPress + WooCommerce) lives in its own container and disk; its size is on the Databases page below.',
+        });
+    });
     // Page 6: databases
     const tableCache = new Map();
     router.get('/api/monitor/databases', ...admin, (_req, res) => {
@@ -832,12 +908,7 @@ function capacityGuess() {
     const memUsed = last?.containerMemLimit ? last.containerMemUsed : last?.rss || process.memoryUsage().rss;
     const perSocket = 0.15 * 1024 * 1024; // assumed 150 KB per connected visitor (Socket.IO + buffers); replaced once measured
     const socketsFit = Math.floor(Math.max(0, memLimit * 0.8 - memUsed) / perSocket);
-    const sizeRows = logsDb.prepare("SELECT day, SUM(max) AS bytes FROM daily WHERE metric = 'db_size' AND day >= ? GROUP BY day ORDER BY day").all(dayOf(Date.now() - 30 * DAY));
-    const uploadRows = logsDb.prepare("SELECT day, max FROM daily WHERE metric = 'disk' AND key = 'uploads' AND day >= ? ORDER BY day").all(dayOf(Date.now() - 30 * DAY));
-    const growth = (list, field) => (list.length >= 2 ? (list[list.length - 1][field] - list[0][field]) / Math.max(1, list.length - 1) : null);
-    const growthPerDay = (growth(sizeRows, 'bytes') ?? 0) + (growth(uploadRows, 'max') ?? 0);
-    const d = disk();
-    const daysOfDisk = d && growthPerDay > 0 ? Math.floor(d.free / growthPerDay) : null;
+    const { growthPerDay, daysOfDisk, disk: d } = diskGrowth(); // 22.056: shared with the "Room left" card
     const writes = [...recentQueries].filter(([key]) => /\.(insert|update|delete|replace)$/.test(key)).reduce((sum, [, list]) => sum + list.reduce((a, b) => a + b.n, 0), 0);
     const writesPerSecond = writes / 3600;
     const cpuNow = last?.processCpu ?? null;

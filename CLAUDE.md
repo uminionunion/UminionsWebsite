@@ -173,6 +173,9 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
+- 22.056 2026-12-20 — **v3.6.18 minisculeeeePatch** (with 22.054–22.055): Traffic page 6 "Room left" (user id 1 only, `GET /api/monitor/room-left`:
+  free disk, days left, each database, each uploads folder); **README section 26 = growing past one server** (load balancer, object storage,
+  PostgreSQL, replicas, sharding; read before scaling). Separate DB for user id 3: dropped by Salem. Test `room-left-22056.test.mjs`.
 - 22.055 2026-12-20 — Million-Pixel Option 2 = one paragraph (bold heading up to the semicolon only, bright green bee in the line, the sentence
   flows on after it, no stray quotes); Share under layer 10 is icon only (the word made it spill off the left). Test `million-pixel-option2-22055.test.mjs`.
 - 22.054 2026-12-20 — MemeBox close-up (`renderZoomModal`): ✕ alone at the top right (no "Close"), Prev Post · 🎲 Random · Next Post, Share emoji
