@@ -3904,8 +3904,9 @@ and works.
   web page https://www.uminion.com/delete-account.html for the store forms. **Google Play also asks whether the data is erased:** what is
   left of a deleted account is erased automatically 30 days later (21.027); purchase records are kept for tax law, which Google allows
   ("kept for legal reasons"). Answer the Data deletion form that way.
-- **Children.** The privacy page says the site is not for children under 13 (Salem K). In Google Play's Target audience form, pick
-  13 and over only (or 18+ if you prefer, given the +18 areas); in App Store Connect, don't choose the Kids category.
+- **Children.** ~~The privacy page says the site is not for children under 13 (Salem K). In Google Play's Target audience form, pick
+  13 and over only (or 18+ if you prefer, given the +18 areas)~~ (out of date, 22.057: the whole site is 18+, Salem); Target audience = 18 and
+  over only; in App Store Connect, don't choose the Kids category.
 - **Contact email for the listings and privacy page:** storytellingsalem@outlook.com (Salem G). The privacy page tells members to use
   UmiMail first.
 - **Privacy.** Use https://www.uminion.com/privacy-policy.html. Data safety (Google) and privacy labels (Apple), from what the code
@@ -5705,6 +5706,34 @@ section for how my code can be upgraded for handling different servers, load bal
 - **Undo:** remove the route, `RoomLeftCard` and its line in `DatabasesPage`; README 26 can stay.
 
 
+### 22.057 Ready for the app stores: privacy page matches the code, MemeBox Report button, blocked posters hidden (uncommitted, 2026-12-20)
+
+Salem: "Id like to move towards app creation next. Is everything for privacy policy and app updated? Are we able to start making an android
+app and apple app from all this?" The full review (what is ready, what is Salem's, what the stores may refuse) is README **24.5**.
+
+- **Privacy page** (`app-web/privacy-policy.html`) brought up to the code: TheGardenBux posts and picture comments, 2 GB uploads and that pictures
+  and videos are re-saved without hidden details (sharp / ffmpeg `-map_metadata -1`), UmiMatch (18+: city + a spot rounded to ~1.7 miles, voice
+  notes erased after 7 days; **the old line "Your location is not stored." was wrong for UmiMatch**), PixelTickets records and the Million-Pixel
+  paint record (members see colours, not painters), share links, usage counts, reports, error records never hold what you typed, and what a block
+  does.
+- **MemeBox Report button** (red flag, bottom left of the close-up, logged-in members): opens the same Report window as chat (`ReportDialog`,
+  "Also block" ticked). Server: `context: 'meme'` in `/api/friends/report` (`REPORT_CONTEXTS`, friends.ts) finds the poster itself from the post
+  and keeps a copy (post number, title, time); Admin Hub → Reports → MemeBox already had a place for it (auto-reports at 10 net 👎).
+- **Blocked posters' MemeBox posts are hidden** for the member who blocked them (`hideBlockedAuthors` in memes.ts, viral + user-submitted
+  feeds; others and visitors still see them). Apple 1.2 asks for both a report button and blocking.
+- **Inside the apps**, the checkout's refusal for PixelTickets now says "PixelTickets aren't sold inside the app yet." (Salem added "yet"; was
+  "can be bought on www.uminion.com", which Apple 3.1.1 doesn't allow outside the US).
+- **Salem's answers (same day):** the whole site is **18+** (privacy page "Children" rewritten; README 21.021 and 24.2 store notes say 18 and
+  over); the **Community rules** (zero tolerance, report + block, reports handled within 24 hours) are in the sign-up box members tick
+  (`AuthModal.tsx` `termsText`, "COMMUNITY RULES:>", last updated 12/20/26) and go on the Terms page by hand (24.6 A3); **README 24.6 =
+  every step from zero to live in both stores**; store pictures made from the app icon: `apps/uminion-app/resources/store/play-icon-512.png`
+  and `play-feature-graphic-1024x500.png`.
+- **Tests:** `tests/app-review-22057.test.mjs` (real server: report a meme with block → report row names the poster, poster hidden in the
+  blocker's feed only, own post can't be reported, admin sees it under MemeBox; Report button, app wording and privacy page lines).
+- **Not checked in a real browser** (none here).
+- **Undo:** remove `'meme'` from `REPORT_CONTEXTS` and its branch, `hideBlockedAuthors` and its two calls, the flag button + `reportTarget` in
+  the MemeBox, put back the old privacy lines and the old `termsText` from git, and delete `resources/store/`.
+
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
 Written for whoever works on the store next, person or AI agent. Salem asked for "very highly detailed explanations … so future coders and ai
@@ -6194,7 +6223,7 @@ a new app build is only needed when the shell itself changes** (icon, name, perm
 4. **Try it on a phone:** send the `.apk` to an Android phone, open it, allow "install unknown apps" for that once. Log in, play UnionRadio, open
    the stores and Million-Pixel (Option 1's packs are hidden inside the app on purpose: digital goods must be bought on the website, 21.021).
 5. **Create the app in Play Console:** Create app → name "Uminion", app, free. Fill in: App access (the reviewer account), Ads (no), Content
-   rating questionnaire (answer honestly; the +18 areas mean Mature/18+), Target audience (13 and over, or 18+), Data safety (21.021 lists the
+   rating questionnaire (answer honestly; the +18 areas mean Mature/18+), Target audience (~~13 and over, or 18+~~ 18 and over only, 22.057), Data safety (21.021 lists the
    answers), Data deletion (the delete-account page; leftovers are erased 30 days later, purchase records kept for tax law).
 6. **Store listing:** short and full description, the icon (`apps/uminion-app/resources/icon.png`), at least two phone screenshots, and a
    feature graphic (1024 × 500).
@@ -6229,6 +6258,185 @@ GitHub and to App Store Connect); a rented Mac or a friend's Mac also works.
 ### 24.4 What would make the apps stronger next (ideas, not quests)
 Push notifications for umiMail and UnionRadio live shows (Quest 65), saving episodes to listen offline (Quest 130), and the volume buttons voting
 on what is playing (Quest 152). Each one also helps Apple see the app as more than a website.
+
+### 24.5 Store review: what is ready, what is Salem's, and what the stores may refuse (2026-12-20, 22.057)
+**Ready in the code:** the app shell (`apps/uminion-app`, Android + iOS folders, app id `com.uminion.app`), the Android build on GitHub
+(Actions → "Build the Android app (manual)"), the privacy page and the delete-account page (both at www.uminion.com), Delete My Account inside the
+app (Settings), Report + Block on chat, direct messages, profiles, World Feed, comments, MemeBox (22.057), TheGardenBux, UnionRadio#15 and UmiMatch,
+an 18+ gate on UmiMatch, and no PixelTicket buying inside the apps.
+
+**Salem's own steps (only the account owner can do them):** the Google Play Console account and the Apple Developer Program (with a D-U-N-S
+number for the Union), the Android upload key (24.2 step 1) and the four GitHub secrets, a Mac or a cloud Mac service (Codemagic) for iPhone,
+store listings (descriptions, screenshots, the icon), the Data safety (Google) and App Privacy (Apple) forms from the privacy page and 21.021, the
+age rating questionnaires, and a normal (not admin) reviewer account.
+
+**What the stores may refuse, and what to do:**
+1. **Ages: settled 18+** (Salem, 2026-12-20: "Whole website should say in privacy page 18+"). The privacy page ("Children") and the sign-up box
+   (`features/auth/AuthModal.tsx` `termsText`, "you agree (that you are 18+ …)") both say 18. Store forms: Apple age rating 18+, Google Target
+   audience 18 and over only, content rating answered honestly (dating, mature content).
+2. **Terms with a zero-tolerance line (Apple 1.2).** Apple wants the Terms members agree to at sign-up to say objectionable content and abusive
+   members aren't tolerated. Text to paste into the Terms page (user id 1 edits it in the uHub):
+   > **Community rules.** There is no tolerance for objectionable content or abusive members on Uminion: no hate, harassment, threats, sexual
+   > content involving minors, spam or scams. You can report any post, message or member and block anyone. The admin reviews reports within 24
+   > hours, removes content that breaks these rules and can ban the member who posted it.
+   Apple also expects reports to be acted on within 24 hours. **Done in the code (22.057):** the same rules are in the sign-up box members tick
+   (`termsText`, "COMMUNITY RULES:>"). The Terms page itself (uHub button 9999, page 715) lives in the uHub database: paste it there (24.6 step A3).
+3. **"Just a website" (Apple 4.2, the biggest Apple risk).** Apple can refuse an app that only shows a website, because people could open the
+   same site in Safari. Our app shows the live site, so the reviewer may say "this is a website, not an app". What helps: telling them in the
+   review notes what the app does that Safari can't do as well (recording with the camera and microphone for UnionRadio and Go-Live!, maps,
+   the member community), and, the strongest fix, phone notifications (Quest 65: a new umiMail or a live show makes the phone buzz). If Apple
+   refuses under 4.2, we add notifications and send it again; Google rarely refuses for this.
+4. **Digital items (Apple 3.1.1, Google Payments policy).** PixelTickets are digital, so the apps don't sell them (packs hidden, checkout
+   refuses them with "PixelTickets aren't sold inside the app yet.", and since 22.057 no "buy it on the website" line). Physical store items with Stripe are allowed. Tickets bought on the website
+   can be used in the app; Apple's rule 3.1.3(b) says such items should also be buyable in the app, so a strict reviewer may ask for it. Options:
+   (a) keep as is and explain in the review notes that the app sells no digital items (simplest, no fees); (b) add Apple and Google in-app
+   purchases for PixelTicket packs (they keep 15–30%; needs a plugin such as RevenueCat and server checks before tickets are added); (c) in the
+   US only, a link out to the website's checkout (Apple's US rules allow it since 2025; Google has its own US programme). unionDollars spending
+   stays on PixelTickets only (Salem), so it is hidden in the apps too.
+5. **UmiMatch (dating):** 18+ gate, report and block exist. The age rating questions about dating and mature content must be answered yes.
+
+### 24.6 Everything, from zero to live in both stores, step by step (2026-12-20, 22.057)
+(Salem: "What are the step by step instructions for entirety of getting these up on app stores. Step by step without missing anything.")
+This replaces nothing above; it puts every step in order. Only the account owner can do these steps. Allow 2–4 weeks in total: account checks
+take days, Google's closed test takes 14 days for a new personal account, and each review takes 1–7 days.
+
+**A. Get ready (once)**
+1. **Decide whose name the apps go under.** As an **organisation** (the Union) the stores show the Union's name, but you need a legal
+   organisation and a free **D-U-N-S number** (request it from Dun & Bradstreet; Apple has a lookup page that links to it; it can take up to
+   2 weeks). As an **individual** the stores show your own legal name, and no D-U-N-S is needed. Use the same choice for both stores.
+2. **Make a store reviewer account** on www.uminion.com: a normal member account (not an admin), with a profile picture, one MemeBox post and
+   one chat message, so reviewers can see reporting and blocking. Save its username and password in your password manager.
+3. **Put the Community rules on the Terms page** (Apple checks for them). Log in to www.uminion.com as your top admin (user id 1) → open the uHub
+   → under the 10,000 buttons, type **715** in the "Page __ of 715" box → press **Button 9999** (Terms of Use & Service) → **Update?** → paste
+   the Community rules paragraph from 24.5 item 2 → **Save?** → make sure the button next to it says **Enabled** (green), so everyone can open
+   the page. (The same rules are already in the sign-up box.)
+4. **Check the two store pages open on a phone:** https://www.uminion.com/privacy-policy.html and https://www.uminion.com/delete-account.html.
+   They go live when this update is pushed and deployed.
+5. **Pick a public contact email** for the store pages (both stores show it to everyone) and the support web address
+   (https://www.uminion.com).
+6. **Ready-made pictures** (in the repository, `apps/uminion-app/resources/`): `icon.png` (1024 × 1024, Apple), `store/play-icon-512.png`
+   (512 × 512, Google), `store/play-feature-graphic-1024x500.png` (Google's banner). **Screenshots** you take yourself, below.
+7. **Write the descriptions once** (both stores use them): an app name ("Uminion"), a short line of up to 30 characters for Apple's subtitle
+   and up to 80 for Google's short description (for example "Your Union's radio, stores, MemeBox and chat"), and a longer description of what
+   members can do (UnionRadio#15, unionTV, Go-Live!, the stores, MemeBox, TheGardenBux, chat rooms, UmiMatch for adults, the Pantry Finder).
+
+**B. Android: Google Play**
+1. **Make the Google Play developer account:** play.google.com/console → sign up with a Google account you will keep → choose organisation or
+   personal (A1) → pay the one-time US $25 fee → verify your identity (photo ID) and phone number when asked. Wait for the approval email.
+2. **Make the upload key (once, from your phone, through the VPS):** Hostinger → your VPS → Browser terminal, then type:
+   `docker run --rm -it -v /root/appkey:/k eclipse-temurin:21 keytool -genkeypair -v -keystore /k/uminion-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias uminion`
+   It asks for a password (type it twice; use a long one from your password manager), then name and organisation questions (any honest
+   answers), then "yes". Then type `base64 -w0 /root/appkey/uminion-upload.jks` and copy the long line it prints into a secure note in your
+   password manager, together with the password and the word `uminion` (the alias). **That note is the key and its only backup:** losing it
+   means asking Google for a new upload key. Then delete the file from the VPS: `rm -r /root/appkey`.
+3. **Give GitHub the key:** github.com → the repository → Settings → Secrets and variables → Actions → **New repository secret**, four times:
+   `UMINION_ANDROID_KEYSTORE_BASE64` = the long line; `UMINION_ANDROID_KEYSTORE_PASSWORD` = the password; `UMINION_ANDROID_KEY_ALIAS` =
+   `uminion`; `UMINION_ANDROID_KEY_PASSWORD` = the same password (keytool uses one password for both unless you gave two).
+4. **Build the app:** github.com → the repository → **Actions** → "Build the Android app (manual)" → **Run workflow** → pick `main` → wait
+   about 10 minutes for the green tick → open the run → **Artifacts** → download `uminion-android`. Inside: a `.aab` (for Google Play) and a
+   `.apk` (to try on a phone).
+5. **Try it on an Android phone:** open the `.apk`, allow "install unknown apps" once, then check: log in, sign up shows the Community rules,
+   UnionRadio plays, a recording works (microphone permission), Go-Live! (camera permission), the stores and a checkout with Stripe, MemeBox
+   Report, Settings → Delete My Account opens. Take **at least 2 phone screenshots** (4–8 is better) while you are in it.
+6. **Create the app:** Play Console → **Create app** → name "Uminion", default language, App (not game), Free, tick the declarations → Create.
+7. **Fill in "App content"** (Play Console → Policy → App content; each item has a Start button):
+   - **Privacy policy:** https://www.uminion.com/privacy-policy.html
+   - **App access:** "All or some functionality is restricted" → add the reviewer account's username and password (A2) and say "Log in from
+     the top of the page".
+   - **Ads:** No ads.
+   - **Content rating:** start the questionnaire, category Social/Communication; answer honestly: members talk and share pictures and videos,
+     there is a dating area for adults, some areas are marked 18+, members can buy physical items. It gives the rating automatically.
+   - **Target audience and content:** **18 and over only**.
+   - **News app:** No. **Government app:** No. **Health:** none. **Financial features:** none (sellers' withdrawals are switched off; answer
+     again if they are switched on later).
+   - **Data safety:** use the answers in README 21.021 together with the privacy page: you collect account details (username, email, phone if
+     given), what members post (messages, photos, videos, audio), purchase history, approximate location for UmiMatch, app activity counts and
+     crash/error records; data is sent over HTTPS (encrypted in transit); people can ask for deletion; payment details go to Stripe.
+   - **Data deletion:** https://www.uminion.com/delete-account.html; account deletion also works inside the app (Settings → Delete My Account).
+   - **Advertising ID:** No.
+8. **Store listing** (Play Console → Grow users → Store presence → Main store listing): name, short and full description (A7), the 512 icon,
+   the feature graphic, the phone screenshots, category **Social**, the contact email (A5) and website. Save.
+9. **Countries:** Production → Countries/regions → add the countries you want (for example United States only at first).
+10. **Internal test first (quick, no review):** Test and release → Testing → **Internal testing** → Testers → create a list with your own
+    Google account → Create new release → upload the `.aab` → accept **Play App Signing** when asked (Google keeps the final signing key) →
+    release name "1.0" → Save → Review → Start rollout. Open the tester link on your Android phone and install it from the Play Store.
+11. **Closed test (needed for a NEW personal account):** Google requires personal accounts made after November 2023 to run a closed test with
+    **at least 12 testers who stay opted in for 14 days in a row** before you can go to Production. (An organisation account skips this.)
+    Testing → **Closed testing** → create a track → add testers by email (12 or more people with Android phones and Google accounts; members
+    of the Union are fine) → upload the same `.aab` → send it for review → share the opt-in link with the testers and ask them to install it
+    and keep it for 14 days. Play Console shows a counter.
+12. **Apply for Production:** when Play Console says you can (Dashboard → "Apply for production"), answer its short questions about the test,
+    then Production → **Create new release** → add the `.aab` (or a newer one) → release notes ("First release") → **Send for review**.
+    Review usually takes 1–7 days. When approved, it goes live (you can choose "managed publishing" to press the button yourself).
+
+**C. iPhone: Apple App Store**
+1. **Join the Apple Developer Program:** developer.apple.com/programs → **Enroll** → sign in with an Apple ID that has two-factor sign-in on →
+   organisation (with D-U-N-S) or individual (A1) → pay US $99 a year. Wait for the approval email (a day to two weeks; organisations get a
+   phone call to check).
+2. **Agreements:** appstoreconnect.apple.com → **Business** (Agreements, Tax and Banking) → make sure the Free Apps agreement is active. (Banking
+   and tax forms are only needed if the app itself ever sells something through Apple.)
+3. **Register the app's ID:** developer.apple.com → Account → Certificates, Identifiers & Profiles → **Identifiers** → + → App IDs → App →
+   description "Uminion", Bundle ID **Explicit** `com.uminion.app` → Continue → Register.
+4. **Create the app record:** App Store Connect → **Apps** → + → New App → iOS, name "Uminion" (if taken, "Uminion Union"), primary language,
+   bundle ID `com.uminion.app`, SKU `uminion-app`, Full access → Create.
+5. **Build it without a Mac, with Codemagic** (codemagic.io; free minutes each month are usually enough):
+   1. App Store Connect → Users and Access → **Integrations** → App Store Connect API → **+** → name "Codemagic", access **App Manager** →
+      Generate → **Download API Key** (it downloads once only) and note the **Issuer ID** and **Key ID** shown on that page.
+   2. codemagic.io → sign up with GitHub → **Add application** → the repository → type **Ionic Capacitor** (or "Other").
+   3. Codemagic → Teams/Personal settings → **Integrations** → Developer Portal → **Connect** → paste the Issuer ID and Key ID and upload the
+      key file. (Never put that key in the repository: it is public.)
+   4. In the app's workflow settings: project path `apps/uminion-app`; build for **iOS**; a "pre-build" script of `npm ci` and
+      `npx cap sync ios`; Xcode project `ios/App/App.xcodeproj`, scheme `App`; **Code signing → Automatic**, bundle ID `com.uminion.app`,
+      distribution **App Store**; Xcode version **latest** (Apple refuses uploads made with old versions); **Distribution → App Store
+      Connect → Publish**, with "Submit to TestFlight" ticked; build number set automatically.
+   5. **Start new build.** About 15–25 minutes later the build shows in App Store Connect → the app → **TestFlight** (Apple checks it first,
+      usually within an hour).
+   (With a Mac instead: install Xcode and Node.js; in `apps/uminion-app` run `npm ci` and `npx cap sync ios`; open `ios/App/App.xcodeproj`;
+   Signing & Capabilities → your team; Product → Archive → Distribute App → App Store Connect → Upload.)
+6. **Try it with TestFlight:** App Store Connect → TestFlight → Internal Testing → + → add yourself → install the **TestFlight** app on your
+   iPhone → open the invite → install Uminion. Check the same list as B5 and take screenshots: Apple needs screenshots from a **6.9-inch
+   iPhone** (iPhone 16/17 Pro Max or Plus size; 1320 × 2868 or 1290 × 2796) and, because the app also runs on iPads, from a **13-inch iPad**
+   (2064 × 2752 or 2048 × 2732). Without those phones, Codemagic or a friend's device can take them; or ask me to make the app iPhone-only, so
+   iPad screenshots aren't needed.
+7. **Fill in the App Store page** (App Store Connect → the app → the "1.0 Prepare for Submission" page and the left menu):
+   - **Screenshots**, **subtitle**, **description**, **keywords** (for example: union, radio, community, memes, chat, store), **support URL**
+     https://www.uminion.com, **marketing URL** (optional), **copyright** (for example "2026 Uminion Union").
+   - **App Information:** category **Social Networking**, content rights "Yes, I have the rights" (the app shows your own site).
+   - **Age Rating:** answer the questions honestly (user-generated content: yes; dating: yes; mature or suggestive themes: yes, in 18+
+     areas). Expect **18+**.
+   - **App Privacy:** privacy policy URL https://www.uminion.com/privacy-policy.html; then "Get Started" and tick the same kinds of data as
+     Google's Data safety (B7): contact info (email, phone), user content (messages, photos, videos, audio), purchases, coarse location
+     (UmiMatch), usage data and diagnostics; all **linked to the user**, **not used for tracking**.
+   - **Pricing and Availability:** Free; the countries you want.
+   - **App Review Information:** the reviewer account (A2), your name, phone and email for Apple to reach you, and these **review notes**:
+     "Uminion is a members' community app for a union. Members record and listen to UnionRadio#15 shows (microphone), go live with video
+     (camera), share posts in MemeBox and TheGardenBux, chat in rooms, find food pantries on a map, and buy physical union merchandise (paid
+     with Stripe; no digital items are sold in the app). Every post, message and member can be reported (flag button) and blocked; reports
+     reach the admin, who acts within 24 hours. The dating area (UmiMatch) and the whole app are for adults 18+. Accounts can be deleted in
+     Settings → Delete My Account."
+   - **Build:** in the "Build" box press + and pick the TestFlight build.
+   - **Version release:** manual or automatic after approval.
+8. **Submit:** **Add for Review** → **Submit to App Review**. The answer usually comes within 1–3 days by email.
+
+**D. If a store refuses the app**
+1. Read the message in Play Console (Policy status / Inbox) or App Store Connect (**App Review** / Resolution Center). It names the rule.
+2. Send it to me word for word; most fixes are in the website (no new app build), some need a new build (then B4/C5 again with a higher
+   version number).
+3. Reply in the same place saying what changed, and send it again. If you think they misunderstood, you can reply with an explanation
+   instead; Apple also has an appeal form (developer.apple.com/contact/app-store, "Appeal an App Review decision").
+4. Likely ones and their fixes: Apple 4.2 "just a website" (24.5 item 3: phone notifications); a missing or broken reviewer login (check A2
+   still works); screenshots that don't match the app; Data safety / App Privacy answers that don't match the privacy page.
+
+**E. Updates later**
+1. **Website changes reach both apps at once.** Push and deploy as usual; no new app build and no review.
+2. **A new app build** is only needed when the app shell changes (name, icon, permissions, a new phone feature like notifications):
+   - Android: raise `versionCode` by 1 (and `versionName`, for example "1.1") in `apps/uminion-app/android/app/build.gradle`, push, then B4 →
+     Play Console → Production (or a test track) → Create new release → upload → Send for review.
+   - iPhone: raise `MARKETING_VERSION` (for example 1.1) in Xcode or Codemagic's settings (the build number rises by itself), C5 → in App
+     Store Connect press + next to "iOS App" to make version 1.1 → pick the build → Submit for Review.
+3. **Yearly:** renew the Apple Developer Program (US $99), and answer Google's yearly target-version notice (raise `targetSdkVersion` in
+   `apps/uminion-app/android/variables.gradle` when Google asks; it is 37 today).
+4. **When the site starts collecting something new,** update the privacy page, Google's Data safety and Apple's App Privacy the same day.
 
 ## 25. Share buttons and their links: what each one shares, the link it makes, and what opens (2026-12-20)
 

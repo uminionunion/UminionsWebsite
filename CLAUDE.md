@@ -173,6 +173,11 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
+- 22.057 2026-12-20 — App-store readiness (uncommitted): privacy page matches the code (TheGardenBux, 2 GB uploads, UmiMatch rounded spot
+  + 7-day voice notes, paint record, share links, usage counts, reports, blocking); MemeBox close-up Report flag (`context: 'meme'` in
+  `/api/friends/report`), blocked posters' MemeBox posts hidden for the blocker (`hideBlockedAuthors`); app checkout no longer points to the website;
+  **README 24.5 = store review**, **24.6 = every step from zero to live in both stores**; whole site 18+ (Salem); Community rules in the
+  sign-up `termsText`; app says PixelTickets "aren't sold inside the app yet"; store pictures `apps/uminion-app/resources/store/`. Test `app-review-22057.test.mjs`.
 - 22.056 2026-12-20 — **v3.6.18 minisculeeeePatch** (with 22.054–22.055): Traffic page 6 "Room left" (user id 1 only, `GET /api/monitor/room-left`:
   free disk, days left, each database, each uploads folder); **README section 26 = growing past one server** (load balancer, object storage,
   PostgreSQL, replicas, sharding; read before scaling). Separate DB for user id 3: dropped by Salem. Test `room-left-22056.test.mjs`.

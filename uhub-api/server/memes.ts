@@ -130,11 +130,18 @@ async function withPostDetails<T extends { id: number; user_id: number }>(posts:
   });
 }
 
+// 22.057 (app review: Apple 1.2 / Google Play user content): a member who blocked someone no longer sees that person's MemeBox posts.
+// blocked_users lives in the accounts database, which the MemeBox connection has attached as `accounts`.
+function hideBlockedAuthors<Q extends { where: (expression: any) => Q }>(query: Q, viewerId: number | null): Q {
+  if (!viewerId) return query;
+  return query.where(sql<boolean>`user_id NOT IN (SELECT blocked_id FROM accounts.blocked_users WHERE blocker_id = ${viewerId})`);
+}
+
 router.get('/api/memes/posts/viral', async (req: Request, res: Response) => {
   try {
     const userId = readUserId(req);
     const { limit, exclude } = readFeedQuery(req);
-    let query = db.selectFrom('MemeImplementation001Posts').selectAll().where('upvotes', '>=', 5);
+    let query = hideBlockedAuthors(db.selectFrom('MemeImplementation001Posts').selectAll().where('upvotes', '>=', 5), userId);
     if (exclude.length) query = query.where('id', 'not in', exclude);
     const posts = await query.orderBy(sql`random()`).limit(limit).execute();
     res.json(await withPostDetails(posts, userId));
@@ -151,6 +158,7 @@ router.get('/api/memes/posts/user-submitted', async (req: Request, res: Response
     let query = db.selectFrom('MemeImplementation001Posts').selectAll()
       .where('upvotes', '<', 5)
       .where('downvotes', '<', 10);
+    query = hideBlockedAuthors(query, userId);
     if (exclude.length) query = query.where('id', 'not in', exclude);
     // First batch: the newest user posts (so a fresh upload shows up). Later batches rotate through the rest at random.
     const posts = await (exclude.length ? query.orderBy(sql`random()`) : query.orderBy('created_at', 'desc')).limit(limit).execute();

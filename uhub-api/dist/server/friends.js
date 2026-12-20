@@ -10,6 +10,7 @@ import { softDelete } from './soft-delete.js';
 import { Router } from 'express';
 import { sql } from 'kysely';
 import { db } from './db.js';
+import { memeDb } from './meme-db.js'; // 22.057: MemeBox reports
 import { authenticate } from './auth-middleware.js';
 import { asUserId, eitherBlocked, forgetBan, isTalkingBanned, isTopAdmin, TALKING_BANNED_TEXT } from './community.js';
 import { setAccountSwitch } from './site-bans.js';
@@ -22,7 +23,7 @@ export const DM_MAX_CHARS = 2000;
 export const DM_PER_MINUTE = 30;
 export const REPORTS_PER_DAY = 20;
 export const REPORT_REASON_MAX = 1000;
-export const REPORT_CONTEXTS = ['profile', 'chat', 'dm', 'worldfeed', 'comment'];
+export const REPORT_CONTEXTS = ['profile', 'chat', 'dm', 'worldfeed', 'comment', 'meme']; // 22.057: + meme (MemeBox Report button)
 // ---------- live pushes ----------
 let io = null;
 const friendRoom = (userId) => `friends:${userId}`;
@@ -387,7 +388,7 @@ router.post('/messages/:userId/read', authenticate, async (req, res) => {
     }
 });
 // ---------- reports ----------
-// Body: { reportedId?, reason, context: profile|chat|dm|worldfeed|comment, messageId?, postId?, commentId?, alsoBlock? }
+// Body: { reportedId?, reason, context: profile|chat|dm|worldfeed|comment|meme, messageId?, postId?, commentId?, alsoBlock? }
 // A copy of what was reported is kept in `evidence`, so the admin sees it even if it is deleted later.
 // For a chat message the server finds the writer itself (also for "Post Anonymously?" posts by signed-in members);
 // the reporter is never told who wrote an anonymous message.
@@ -430,6 +431,15 @@ router.post('/report', authenticate, async (req, res) => {
                 return fail(res, 404, 'That comment was not found.');
             reportedId = comment.user_id ?? null;
             evidence = { commentId: comment.id, postId: comment.post_id, content: comment.content, at: comment.created_at };
+        }
+        else if (context === 'meme') {
+            // 22.057 (app review): the MemeBox Report button. The server finds the poster itself; the reporter never sees who it was.
+            const postId = asUserId(req.body?.postId);
+            const post = postId ? await memeDb.selectFrom('MemeImplementation001Posts').select(['id', 'user_id', 'title', 'created_at']).where('id', '=', postId).executeTakeFirst() : undefined;
+            if (!post)
+                return fail(res, 404, 'That MemeBox post was not found.');
+            reportedId = post.user_id ?? null;
+            evidence = { postId: post.id, content: post.title, at: post.created_at };
         }
         else if (context === 'dm') {
             if (!reportedId)

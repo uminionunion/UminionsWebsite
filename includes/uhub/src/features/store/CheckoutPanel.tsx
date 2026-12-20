@@ -91,7 +91,7 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
     // 22.043: a product moved to WooCommerce's Trash (or a draft) can't be bought; say so plainly, the rest still checks out.
     if (found.status === 'trash') return { entry, info: found, wcId: null, problem: 'Removed from the store, so it can\'t be bought. Remove it to check out the rest.' };
     if (found.status && found.status !== 'publish') return { entry, info: found, wcId: null, problem: 'Not for sale in the store right now. Remove it to check out the rest.' };
-    if (native && found.pixeltickets > 0) return { entry, info: found, wcId: null, problem: 'PixelTickets can be bought on www.uminion.com.' };
+    if (native && found.pixeltickets > 0) return { entry, info: found, wcId: null, problem: "PixelTickets aren't sold inside the app yet." }; // 22.057 (Salem: + "yet"): ~~'PixelTickets can be bought on www.uminion.com.'~~ (Apple 3.1.1: no pointing to buy digital items elsewhere, outside the US)
     if (found.type === 'variable') {
       const chosen = choices[entry.id];
       const variation = found.variations.find(v => v.wc_id === chosen);

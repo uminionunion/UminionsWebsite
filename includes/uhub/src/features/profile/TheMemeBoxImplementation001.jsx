@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import MainUhubFeatureV001ForUserProfileModal from "./MainUhubFeatureV001ForUserProfileModal";
 import { useAuth } from "../../hooks/useAuth";
 import { useMemeMute } from "../../lib/media-sound";
-import { Volume2, VolumeX, Share2 } from "lucide-react";
+import { Volume2, VolumeX, Share2, Flag } from "lucide-react";
+import ReportDialog from "../friends/ReportDialog"; // 22.057: MemeBox Report button (app review)
 import { peekSharedPost, clearSharedPost, sharePost, shareResultText } from "../../lib/post-share"; // 22.052 (Salem): Share on every post
 import { trackMemeBox, trackMemeView } from "../../lib/site-monitor"; // 13.046: MemeBox page in the Traffic window
 
@@ -18,6 +19,8 @@ function TheMemeBoxImplementation001Inner({ postSource = "all", embedded = false
   const { user: sharedUser } = useAuth();
   const isUploadTitleOptional = sharedUser?.id === 3;
   const { muted: memeMuted, setMuted: setMemeMuted, owner: memeSoundOwner } = useMemeMute(sharedUser?.id);
+  // 22.057 (app review, Apple 1.2 / Google Play user content): logged-in members can report a MemeBox post (and block its poster).
+  const [reportTarget, setReportTarget] = useState(null);
   const toggleMemeSound = () => { trackMemeBox("sound"); setMemeMuted(!memeMuted); }; // 13.046: counted
   // =====================================================
   // STATE VARIABLES
@@ -2018,6 +2021,13 @@ const renderNavbar = () => {
           <button style={styles.zoomButton_control} onClick={zoomNextPost}>
             <img src="/EmojisForUminionWebsite/GreenEmoji012ArrowNextPagePost.webp" width="24" /> Next Post
           </button>
+          {displayPost.real && Number.isInteger(displayPost.id) && sharedUser && (
+            <button type="button" data-meme-closeup-report={displayPost.id} aria-label="Report this MemeBox post" title="Report this post"
+              onClick={() => setReportTarget({ context: "meme", postId: displayPost.id, what: displayPost.title || "MemeBox post" })}
+              style={{ ...styles.zoomButton_control, position: "absolute", left: 0, padding: "8px 12px", display: "inline-flex", alignItems: "center" }}>
+              <Flag size={20} color="#f87171" />
+            </button>
+          )}
           {displayPost.real && Number.isInteger(displayPost.id) && (
             <button type="button" data-meme-closeup-share={displayPost.id} aria-label="Share this MemeBox post" title="Share this post" onClick={() => void sharePostById(displayPost)}
               style={{ ...styles.zoomButton_control, position: "absolute", right: 0, padding: "8px 12px", display: "inline-flex", alignItems: "center" }}>
@@ -2025,6 +2035,7 @@ const renderNavbar = () => {
             </button>
           )}
         </div>
+        {reportTarget && <ReportDialog target={reportTarget} onClose={() => setReportTarget(null)} />}
       </div>
     </div>
   );
