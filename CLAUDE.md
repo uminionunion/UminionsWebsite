@@ -173,6 +173,10 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
+- 22.050 2026-12-20 — **miniSharePatch** (Salem): Share under the product close-up's X (`?uhubproduct=<id>` / `c<id>`, never `?product=`
+  = WooCommerce's; `GET /api/products/shared/:key`, `lib/product-share.ts`) and under Million-Pixel's layer 10 (`?uhubopen=millionpixel`); first
+  1,000 accounts (sign-up order, existing ones included) get 3 Black PixelTickets once (`server/welcome-gift.ts`, `WelcomeGifts`, ref
+  `welcome:first1000:<id>`, source `welcome`) + Salem's welcome umiMail with a "Go to the MillionPixelBoard" button. Quest 153 marked done this way.
 - 22.049 2026-12-19 — unionDollars buy **PixelTickets only** (Salem; v3.6.15 ONEMOREEEE): clicking a Million-Pixel pack asks "use unionDollars?"
   only when they cover it, else the side-panel checkout (switch removed); README 23.6 "Connecting unionDollars to anything else later" (payment
   method steps + the protected `functions.php` line as a comment only, not added).

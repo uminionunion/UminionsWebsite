@@ -43,6 +43,11 @@ test('V3.06 store: orders, escrow 97/3, PixelTickets once, payouts by user 1, re
     seed.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL").all().forEach(row => fixture.exec(row.sql));
     seed.close();
     for (const [id, name] of [[1, 'uadmin'], [4, 'useller'], [5, 'ubuyer']]) fixture.prepare('INSERT INTO users(id,username,password) VALUES (?,?,?)').run(id, name, 'not-a-real-password');
+    // 22.050: these tests count bought tickets only; the first-1,000 welcome gift (3 Black tickets) is tested in product-share-22050, so every
+    // place is marked as already given here.
+    fixture.exec(`CREATE TABLE IF NOT EXISTS WelcomeGifts (user_id INTEGER PRIMARY KEY, place INTEGER NOT NULL UNIQUE CHECK (place BETWEEN 1 AND 1000), tickets INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000) INSERT OR IGNORE INTO WelcomeGifts(user_id, place, tickets) SELECT i, i, 0 FROM n;`);
     fixture.close();
 
     const apiPort = await freePort();

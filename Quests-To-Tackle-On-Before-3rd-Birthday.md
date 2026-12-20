@@ -466,7 +466,11 @@ safety quests they depend on (20, 41, 27) in one order, with the decisions Salem
 - **Done when:** buying a ticket pack in test payment mode credits the right account once, painting spends it, refunds behave as decided, no account
   gets free tickets, and the user-1 gate is removed.
 
-### [ ] Quest 153: Bring back the first-300 PixelTicket gift, on Salem's word (Salem, 2026-12-17, README 22.037)
+### [x] Quest 153: Bring back the first-300 PixelTicket gift, on Salem's word (Salem, 2026-12-17, README 22.037)
+- **Done another way (22.050, Salem 2026-12-20):** "Lets also give first 1,000ppl who signup to our website uminion, to also be given 3 blacktickets each"
+  with a welcome umiMail. `uhub-api/server/welcome-gift.ts` gives 3 Black PixelTickets once to each of the first 1,000 accounts (sign-up order, the
+  accounts that existed before included), ledger ref `welcome:first1000:<id>`, source `welcome`. The old first-300 gift stays taken back. The rest of
+  this quest is kept below as it was written.
 - **What brought it up:** Salem: "its 0 tickets even for first 300 accounts till i test it. Then reimplement later." 22.037 took the gift (1 PixelTicket
   for each of the first 300 accounts, given once in 21.010) back, with one ledger row each (`gift-removed:first300:<id>`).
 - **What:** once Salem has tested buying tickets and says so, give the first 300 accounts (lowest ids) 1 PixelTicket each again, once: a new start-up step

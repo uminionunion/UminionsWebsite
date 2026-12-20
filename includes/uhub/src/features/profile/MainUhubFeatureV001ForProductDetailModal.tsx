@@ -9,7 +9,9 @@ import {
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Textarea } from '../../components/ui/textarea';
-import { ShoppingCart, Mail, CreditCard } from 'lucide-react';
+import { ShoppingCart, Mail, CreditCard, Share2 } from 'lucide-react';
+import { productShareKey, shareProduct } from '../../lib/product-share'; // 22.050 (Salem, miniSharePatch)
+import { showUhubToast } from '../../lib/uhub-toast';
 import { useAuth } from '../../hooks/useAuth';
 import { addToMainCart, checkoutNow } from '../../lib/internal-cart';
 
@@ -136,6 +138,14 @@ const MainUhubFeatureV001ForProductDetailModal: React.FC<MainUhubFeatureV001ForP
   // right-side checkout panel. Every product pays there, never in a new tab (Salem E). 22.046 (Salem): the panel checks out everything
   // in the Main Cart, this item and anything already there; a buyer who wants less removes items from the cart first.
   const handleCheckout = () => { void checkoutNow(product, Boolean(user)); };
+  // 22.050 (Salem, miniSharePatch): Share, right under the X. A phone opens its own share sheet; elsewhere the link is copied. The link opens
+  // the site straight into this close-up (lib/product-share.ts, App.tsx, the hub's shared-product step).
+  const canShare = Boolean(productShareKey(product));
+  const handleShare = async () => {
+    const result = await shareProduct(product);
+    if (result === 'copied') showUhubToast('Link copied. Anyone who opens it lands on this product.', { tone: 'black' });
+    else if (result === 'failed') showUhubToast('The link could not be shared just now.', { tone: 'orange' });
+  };
 
   // 22.043: ~~two panels: picture on the left, title / description / price / payment method on the right~~ (out of date).
   // 22.044 (Salem B): ~~the description to the right of the picture, then Add to cart | payment method | price~~ (out of date).
@@ -149,6 +159,15 @@ const MainUhubFeatureV001ForProductDetailModal: React.FC<MainUhubFeatureV001ForP
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="flex max-h-[90vh] max-w-4xl flex-col gap-0 overflow-y-auto p-0" data-product-detail-layout="title-top picture-middle under-picture-row">
+        {/* 22.050 (Salem, miniSharePatch): the Share button sits right UNDER the X at the top right (the X is at right-4 top-4). */}
+        {canShare && (
+          <button type="button" onClick={() => void handleShare()} aria-label="Share this product" title="Share this product (copies a link that opens this close-up)"
+            className="absolute right-2 top-10 z-10 flex flex-col items-center gap-0.5 rounded px-1 py-0.5 text-white opacity-80 hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+            style={{ background: 'transparent', border: 'none', cursor: 'pointer' }} data-product-detail-share>
+            <Share2 className="h-4 w-4" />
+            <span className="text-[10px] leading-none">Share</span>
+          </button>
+        )}
         {/* Top - Title */}
         <DialogHeader className="border-b border-gray-800 px-12 py-4 text-center sm:text-center" data-product-detail-title>
           <DialogTitle className="text-2xl font-bold sm:text-3xl">{product.name}</DialogTitle>

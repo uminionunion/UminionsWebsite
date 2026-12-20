@@ -42,7 +42,7 @@ const KEY_PATTERN = /^[A-Za-z0-9_.:-]{1,80}$/;
 //   * Taking tickets back (refund, paint) records what was really taken, so the balance never goes below 0 and the ledger stays true.
 //   The one other way tickets were added: user id 1 gave user id 3 one of each colour (scripts/init-sweep-batches.cjs, source
 //   'admin-grant'). Those are REAL tickets (Salem: "these are real"), counted like any other; the ledger only says where they came from.
-export type TicketSource = 'purchase' | 'refund' | 'spend' | 'gift' | 'gift-removed' | 'admin-grant' | 'gardenbux' | 'uniondollars' | 'other'; // 22.041: + gardenbux; 22.047: + uniondollars
+export type TicketSource = 'purchase' | 'refund' | 'spend' | 'gift' | 'gift-removed' | 'admin-grant' | 'gardenbux' | 'uniondollars' | 'welcome' | 'other'; // 22.041: + gardenbux; 22.047: + uniondollars; 22.050: + welcome
 /** Where a ledger row's tickets came from or went, from its ref. */
 export function ticketSourceOf(ref: string): TicketSource {
   if (ref.startsWith('wc:')) return 'purchase';
@@ -53,6 +53,7 @@ export function ticketSourceOf(ref: string): TicketSource {
   if (ref.startsWith('admin-grant:')) return 'admin-grant';
   if (ref.startsWith('gardenbux:')) return 'gardenbux'; // 22.041: a Black ticket won in TheGardenBux (a post reached +10, +20 …)
   if (ref.startsWith('uniondollars:')) return 'uniondollars'; // 22.047: bought with the member's unionDollars
+  if (ref.startsWith('welcome:')) return 'welcome'; // 22.050: the first 1,000 members' 3 Black tickets (server/welcome-gift.ts)
   return 'other';
 }
 
@@ -93,6 +94,20 @@ async function checkUnionDollarTickets(trx: any, userId: number, delta: number, 
   return true;
 }
 
+/**
+ * 22.050 (Salem): the first 1,000 members' welcome gift is added only when THIS transaction already holds that member's WelcomeGifts row
+ * (server/welcome-gift.ts: place 1–1,000, written once), for exactly its number of tickets. Anything else is refused.
+ */
+async function checkWelcomeTickets(trx: any, userId: number, delta: number, ref: string) {
+  const match = /^welcome:first1000:(\d+)$/.exec(ref);
+  if (!match) return false;
+  const gift = await trx.selectFrom('WelcomeGifts').select(['user_id', 'tickets', 'place']).where('user_id', '=', userId).executeTakeFirst();
+  if (!gift || Number(match[1]) !== userId || Number(gift.tickets) !== delta || Number(gift.place) < 1 || Number(gift.place) > 1000) {
+    throw new Error(`PixelTickets refused: ${ref} is not a welcome gift for this member.`);
+  }
+  return true;
+}
+
 async function checkGardenBuxTickets(trx: any, userId: number, delta: number, ref: string) {
   const match = /^gardenbux:(\d+):(\d+)$/.exec(ref);
   if (!match) return false;
@@ -107,7 +122,7 @@ async function checkGardenBuxTickets(trx: any, userId: number, delta: number, re
 export async function creditPixelTicketsIn(trx: any, userId: number, delta: number, ref: string, reason: string): Promise<number | null> {
   const already = await trx.selectFrom('PixelTicketLedger').select('id').where('ref', '=', ref).executeTakeFirst();
   if (already) return null; // this ref was already counted
-  if (delta > 0 && !(await checkGardenBuxTickets(trx, userId, delta, ref)) && !(await checkUnionDollarTickets(trx, userId, delta, ref))) await checkBoughtTickets(trx, userId, delta, ref);
+  if (delta > 0 && !(await checkGardenBuxTickets(trx, userId, delta, ref)) && !(await checkUnionDollarTickets(trx, userId, delta, ref)) && !(await checkWelcomeTickets(trx, userId, delta, ref))) await checkBoughtTickets(trx, userId, delta, ref);
   const current = await trx.selectFrom('MillionPixelUserTickets').select('total_pixeltickets').where('user_id', '=', userId).executeTakeFirst();
   const before = Number(current?.total_pixeltickets || 0);
   const recorded = delta >= 0 ? delta : -Math.min(before, -delta); // what is really added or taken

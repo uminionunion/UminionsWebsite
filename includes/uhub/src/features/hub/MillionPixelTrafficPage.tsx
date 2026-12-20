@@ -26,7 +26,7 @@ const n = (value: number | undefined) => Number(value || 0).toLocaleString();
 const money = (cents: number) => `$${(Number(cents || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const when = (at: string | null) => (at ? new Date(at.includes('T') ? at : `${at.replace(' ', 'T')}Z`).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '–');
 const who = (username: string | null, id: number) => username || `user ${id}`;
-const SOURCES: Array<[string, string]> = [['purchase', 'Bought (paid orders)'], ['refund', 'Refunded'], ['spend', 'Spent on pixels'], ['admin-grant', 'Given by user id 1'], ['gardenbux', 'From TheGardenBux (22.041)'], ['gift', 'Gifts'], ['gift-removed', 'Gifts taken back'], ['other', 'Unknown source']];
+const SOURCES: Array<[string, string]> = [['purchase', 'Bought (paid orders)'], ['refund', 'Refunded'], ['spend', 'Spent on pixels'], ['admin-grant', 'Given by user id 1'], ['gardenbux', 'From TheGardenBux (22.041)'], ['uniondollars', 'Bought with unionDollars (22.047)'], ['welcome', 'Welcome gift, first 1,000 members (22.050)'], ['gift', 'Gifts'], ['gift-removed', 'Gifts taken back'], ['other', 'Unknown source']];
 const swatch = (key: string) => TICKET_COLOURS.find(c => c.key === key);
 const Chip = ({ colour, label }: { colour: string; label: string }) => {
   const look = swatch(colour);

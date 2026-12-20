@@ -50,6 +50,8 @@ import { setRadioHubSeeThrough } from '../../lib/radio-engine'; // 13.055
 // 13.056 (Salem A/E/F/GG/BB): unmute + takeover + live notes, share links, site settings (README 13.056)
 import { OnAirChip, RadioLiveBar, RadioUnmuteButton, snoozeTakeover, type RadioTab } from '../unionradio/radio-takeover';
 import { hasSharedRadio } from '../unionradio/radio-share';
+import { takeSharedProduct, takeSharedPlace, OPEN_PLACE_EVENT } from '../../lib/product-share'; // 22.050 (Salem, miniSharePatch)
+import { showUhubToast } from '../../lib/uhub-toast';
 import { storeTitle, useSiteSettings, useSiteSettingsLoaded } from '../../lib/site-settings';
 import { NowPlayingBar, RadioControlGroup } from '../unionradio/NowPlayingBar';
 import { FrontPageThoughtButton } from '../unionradio/FrontPageThoughtButton'; // 22.029 (Salem): phone top record button
@@ -127,7 +129,7 @@ import { hasNoUmiMatch } from '@/lib/umimatch-access'; // 22.039
 
 const SnakeGame = React.lazy(() => import('./SnakeGame'));
 const GardenBuxModal = React.lazy(() => import('../gardenbux/GardenBuxModal')); // 22.041 (button 14; 22.042: everyone once the Million-Pixel switch is on)
-import { featuresOpenNow, refreshFeaturesOpen } from '../../lib/features-open'; // 22.042
+import { featuresOpenNow, refreshFeaturesOpen, mayUseMillionPixel } from '../../lib/features-open'; // 22.042; 22.050: mayUseMillionPixel
 // Quest 25 (README 13.038): the Admin Hub and its carousel editor load only when a high-high-high admin opens them.
 const AdminHubModal = React.lazy(() => import('./AdminHub'));
 const TrafficModal = React.lazy(() => import('../hub/TrafficModal')); // 13.042 round 2: TrafficButton's window
@@ -301,6 +303,43 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
     setRadioTab('air');
     setBroadcastView('UnionRadio#15');
   }, [isOpen]);
+  // 22.050 (Salem, miniSharePatch): a shared product link (?uhubproduct=123 / c45) opens that product's close-up once the uHub is open.
+  useEffect(() => {
+    if (!isOpen) return;
+    const key = takeSharedProduct();
+    if (!key) return;
+    let cancelled = false;
+    fetch(`/api/products/shared/${encodeURIComponent(key)}`, { credentials: 'include' })
+      .then(response => (response.ok ? response.json() : null))
+      .then(body => {
+        if (cancelled) return;
+        if (!body?.product) { showUhubToast('That product is no longer for sale.', { tone: 'orange' }); return; }
+        setSelectedProduct(body.product);
+        setProductDetailModalOpen(true);
+      })
+      .catch(() => { if (!cancelled) showUhubToast('That product could not be opened just now.', { tone: 'orange' }); });
+    return () => { cancelled = true; };
+  }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 22.050 (Salem, miniSharePatch): open Million-Pixel#23 like the palm-tree button does (only when Million-Pixel is open to this visitor),
+  // for the shared link ?uhubopen=millionpixel and for the welcome umiMail's button.
+  const openMillionPixelBoard = useCallback(() => {
+    void refreshFeaturesOpen().then(open => {
+      if (!mayUseMillionPixel(user?.id, open)) { showUhubToast('Million-Pixel opens to everyone soon.', { tone: 'orange' }); return; }
+      setMobileSection('front');
+      setAreFeatureIconsActive(prev => ({ ...prev, heart: false, palm: true, lion: false, microphone: false }));
+      setCenterView('broadcasts');
+      setBroadcastView('Million-Pixel#23');
+    });
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!isOpen) return;
+    if (takeSharedPlace() === 'millionpixel') openMillionPixelBoard();
+  }, [isOpen, openMillionPixelBoard]);
+  useEffect(() => {
+    const onOpenPlace = (event: Event) => { if ((event as CustomEvent).detail?.place === 'millionpixel') openMillionPixelBoard(); };
+    window.addEventListener(OPEN_PLACE_EVENT, onOpenPlace);
+    return () => window.removeEventListener(OPEN_PLACE_EVENT, onOpenPlace);
+  }, [openMillionPixelBoard]);
   // 13.058 (Salem F): unmuting also turns the far-right column to UnionRadio#15 (its LIVE NOW bar + now playing live there).
   const showRadioStore = useCallback(() => {
     const store = ALL_STORES.find(s => s.number === 15);

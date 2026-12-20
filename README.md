@@ -5533,6 +5533,43 @@ a card and Union Store items: "nope. Not yet."; the payment method and its funct
 - **Tests:** `union-dollars-22047` checks the click question, the fallback to the side panel and that no switch is left.
 - **Undo:** put back the struck-out switch and `payWith` lines in `MillionPixelView.tsx`.
 
+### 22.050 Share buttons (product close-up, Million-Pixel) and the first 1,000 members' welcome PixelTickets (miniSharePatch)
+
+Salem, 2026-12-20: "Add each close up product, UNDERNEATH the x at the top right that closes the close up product modal, there should be a share
+button. That way i can share individual products to ppl. And when they click that share link; it brings em up to the close up product."; "Lets
+make sure undenewth the layer "10" button, inside millionpixels, that theres also a share button that brings folks to millionPixel."; "Lets also
+give first 1,000ppl who signup to our website uminion, to also be given 3 blacktickets each. With a umiMail that goes out to them "Welcome To The
+Uminion Union! You have been given 3BlackTickets to use on the MillionPixelBoard as a "WelcomeWelcome!""; "At the end of that umiMail message,
+after the last sentence, there should be a button that when clicked, clicks the millionpixelButton so they are brought to the millionpixelboard".
+
+- **Product close-up Share** (`MainUhubFeatureV001ForProductDetailModal.tsx`, `data-product-detail-share`): a small Share button right under the X
+  at the top right. On a phone it opens the phone's own share sheet; elsewhere it copies the link ("Link copied…"). The link is the site's address +
+  `?uhubproduct=<product id>` (or `?uhubproduct=c<id>` for a header/footer carousel item), for example `https://www.uminion.com/?uhubproduct=123`.
+  **Never `?product=`**: WordPress/WooCommerce owns that one and would open its own product page instead. Opening the link: `App.tsx` reads it,
+  opens the uHub and cleans the address bar; the hub asks the new public route `GET /api/products/shared/<key>` (`products.ts`: the close-up's
+  fields + seller name; never a trashed product; carousel page pictures are not products) and opens that close-up. A product that is gone shows
+  "That product is no longer for sale." Helper: `includes/uhub/src/lib/product-share.ts`.
+- **Million-Pixel Share** (`MillionPixelView.tsx`, `data-pixel-share`): right under the layer "10" button. Its link is `/?uhubopen=millionpixel`:
+  the uHub opens on Million-Pixel#23 exactly like the palm-tree button, and only when Million-Pixel is open to that visitor (otherwise "Million-Pixel
+  opens to everyone soon.").
+- **Welcome gift** (`uhub-api/server/welcome-gift.ts`, table `WelcomeGifts`): the **first 1,000 accounts ever made, in sign-up order (user id
+  order), including the accounts that existed before this patch**, get 3 Black PixelTickets once. An account's place = how many accounts have an
+  id at or below its own; a deleted account keeps its place but gets nothing. New accounts get it right after sign-up (`auth.ts`); accounts that
+  existed before get it when the API starts (`index.ts`), once. Ledger ref `welcome:first1000:<id>`, source `welcome`; `inventory.ts` refuses that
+  ref unless the same transaction holds the member's WelcomeGifts row (exactly 3). Traffic page 20 lists the source and its Ticket check checks
+  every welcome row. Numbers: `WELCOME_GIFT_PLACES` / `WELCOME_GIFT_TICKETS`. The old first-300 gift stays taken back (Quest 153 is marked done
+  this way). The Million-Pixel board itself still opens only by user id 1's switch; the tickets wait in their inventory until then.
+- **Welcome umiMail:** subject "Welcome To The Uminion Union!", body exactly Salem's sentence, saved, link `/?uhubopen=millionpixel`. The umiMail
+  screen (`UmiMailPanel.tsx`) shows that link as a yellow "Go to the MillionPixelBoard" button after the last sentence; it opens Million-Pixel#23
+  in the open uHub like the palm-tree button (`OPEN_PLACE_EVENT`), without reloading.
+- **Tests:** `tests/product-share-22050.test.mjs` (real server: shared product route for member / Union / carousel / trashed / bad keys; 1,002
+  accounts: the first 1,000 minus a deleted one get 3 tickets + the exact umiMail, #1,001 nothing, never twice, a made-up welcome ref refused;
+  source checks for both Share buttons, the umiMail button and the sign-up hook).
+- **Not checked in a real browser** (none here).
+- **Undo:** remove the Share buttons (`data-product-detail-share`, `data-pixel-share`), the two `useEffect`s in `App.tsx` and the hub's
+  shared-product / open-place steps; remove the `void giveWelcomeGift(...)` line in `auth.ts` and the start-up line in `index.ts` (already-given
+  tickets stay, as they are in the ledger); the `/shared/:key` route can stay.
+
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
 Written for whoever works on the store next, person or AI agent. Salem asked for "very highly detailed explanations … so future coders and ai

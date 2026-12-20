@@ -19,6 +19,7 @@ import BanNotice from './components/BanNotice';
 import CheckoutPanel from './features/store/CheckoutPanel'; // 21.011 (V3.06): right-side WooCommerce checkout
 import { setRadioHubOpen, setRadioSignedIn, startRadioPresence } from './lib/radio-engine';
 import { readSharedRadioFromUrl } from './features/unionradio/radio-share';
+import { readSharedProductFromUrl, readSharedPlaceFromUrl } from './lib/product-share'; // 22.050 (Salem, miniSharePatch)
 import { loadSiteSettings } from './lib/site-settings';
 import { getBanState, PERMABAN_TEXT, refreshBanStatus, showBanNotice, useBanState } from './lib/ban-status';
 
@@ -93,6 +94,26 @@ useEffect(() => {
   openHub();
   const params = new URLSearchParams(window.location.search);
   params.delete('unionradio');
+  const rest = params.toString();
+  window.history.replaceState({}, document.title, window.location.pathname + (rest ? `?${rest}` : ''));
+}, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+// 22.050 (Salem, miniSharePatch): a shared product link (?uhubproduct=123, or c45 for a carousel item) opens the uHub, then that close-up.
+useEffect(() => {
+  if (!readSharedProductFromUrl()) return;
+  openHub();
+  const params = new URLSearchParams(window.location.search);
+  params.delete('uhubproduct');
+  const rest = params.toString();
+  window.history.replaceState({}, document.title, window.location.pathname + (rest ? `?${rest}` : ''));
+}, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+// 22.050 (Salem, miniSharePatch): ?uhubopen=millionpixel (Million-Pixel's Share button, the welcome umiMail) opens the uHub on Million-Pixel#23.
+useEffect(() => {
+  if (!readSharedPlaceFromUrl()) return;
+  openHub();
+  const params = new URLSearchParams(window.location.search);
+  params.delete('uhubopen');
   const rest = params.toString();
   window.history.replaceState({}, document.title, window.location.pathname + (rest ? `?${rest}` : ''));
 }, []); // eslint-disable-line react-hooks/exhaustive-deps
