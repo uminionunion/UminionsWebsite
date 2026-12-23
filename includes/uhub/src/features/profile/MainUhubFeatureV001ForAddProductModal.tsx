@@ -82,7 +82,7 @@ const MainUhubFeatureV001ForAddProductModal: React.FC<MainUhubFeatureV001ForAddP
       setExistingQrImageUrl('');
       setWebsiteUrl(editingProduct.payment_url || '');
       setWooSku(editingProduct.sku_id || '');
-      setStoreId((editingProduct.store_id || '').toString());
+      setStoreId(editingProduct.store_id === null || editingProduct.store_id === undefined ? '' : String(editingProduct.store_id)); // 22.063: ~~(store_id || '')~~ lost store 00
     } else {
       setTitle('');
       setSubtitle('');
@@ -109,6 +109,8 @@ const MainUhubFeatureV001ForAddProductModal: React.FC<MainUhubFeatureV001ForAddP
   const isHighHighHighAdmin = user.is_high_high_high_admin === 1;
   const isHighHighAdmin = user.is_high_high_admin === 1;
   const isRegularUser = !isHighHighHighAdmin && !isHighHighAdmin;
+  // 22.063 (Salem): user id 1 picks any Union store, 00 (main) to 30, and the item goes exactly there.
+  const picksAnyUnionStore = Number(user.id) === 1 && isHighHighHighAdmin;
 
   // Fetch user stores from backend
   const fetchUserStores = async () => {
@@ -610,7 +612,8 @@ const MainUhubFeatureV001ForAddProductModal: React.FC<MainUhubFeatureV001ForAddP
                 className="w-full border rounded px-3 py-2 bg-background"
                 required
               >
-                <option value="">Select store #01-#30</option>
+                <option value="">{picksAnyUnionStore ? 'Select store #00-#30' : 'Select store #01-#30'}</option>
+                {picksAnyUnionStore && <option value="0">Store #00 (main store)</option>}
                 {Array.from({ length: 30 }, (_, i) => (
                   <option key={i + 1} value={String(i + 1)}>
                     Store #{String(i + 1).padStart(2, '0')}

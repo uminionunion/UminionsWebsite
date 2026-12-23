@@ -5,6 +5,7 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { PROFILE_PHOTOS_CHANGED_EVENT, type ProfilePhotosChangedDetail } from '../lib/profile-photo-events';
 import { forgetThisPhone } from '../lib/native-push'; // 22.058
+import { forgetCheckoutDetails } from '../lib/forget-checkout'; // 22.063
 
 interface User {
   id: number;
@@ -82,6 +83,7 @@ const logout = async () => {
   try {
     await forgetThisPhone().catch(() => undefined); // 22.058: this phone stops getting the member's notifications (needs the cookie, so first)
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    await forgetCheckoutDetails(); // 22.063 (Salem): the next person on this device never sees this person's checkout name or address
   } catch (error) {
     console.error('Logout failed', error);
   } finally {

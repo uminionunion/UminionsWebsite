@@ -106,7 +106,19 @@ router.post('/', authenticate, async (req, res) => {
     let storeType: 'main' | 'user' | 'store' = 'user';
     let finalStoreId: number | null = null;
 
-    if (user.is_high_high_high_admin === 1) {
+    // 22.063 (Salem, 2026-12-23): "Lets make sure when user id 1 puts in store 00 it goes to 00 or if they put in 16 it goes to 16 or if they
+    // put in store 18 it goes to store 18." User id 1 (exactly id 1) picks any Union store, 00 (main) to 30; it was always forced to 00.
+    // The other top admins still always add to the main store 00 (unchanged).
+    const pickedStore = store_id === undefined || store_id === null || String(store_id).trim() === '' ? null : Number(String(store_id).trim());
+    if (Number(req.user.userId) === 1 && user.is_high_high_high_admin === 1 && pickedStore !== null) {
+      if (!Number.isInteger(pickedStore) || pickedStore < 0 || pickedStore > 30) {
+        res.status(400).json({ message: 'store_id must be between 0 and 30' });
+        return;
+      }
+      storeType = pickedStore === 0 ? 'main' : 'store';
+      finalStoreId = pickedStore;
+      console.log(`[PRODUCTS] User id 1 adding to Union store #${String(pickedStore).padStart(2, '0')}`);
+    } else if (user.is_high_high_high_admin === 1) {
       // HIGH-HIGH-HIGH admin: can add to main store
       storeType = 'main';
       finalStoreId = 0;
@@ -267,7 +279,8 @@ router.patch('/:productId', authenticate, async (req, res) => {
     // their own product into a Union store).
     if (req.body.store_id !== undefined && isAdmin && product.store_type !== 'user') {
       const sid = parseInt(req.body.store_id);
-      if (!isNaN(sid) && sid >= 0 && sid <= 30) updateData.store_id = sid;
+      // 22.063: the store's kind follows the number (00 = main store, 01–30 = regional), as when user id 1 adds one.
+      if (!isNaN(sid) && sid >= 0 && sid <= 30) { updateData.store_id = sid; updateData.store_type = sid === 0 ? 'main' : 'store'; }
     }
 
     // Handle image upload if provided

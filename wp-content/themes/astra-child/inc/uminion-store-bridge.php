@@ -1027,6 +1027,39 @@ add_filter('woocommerce_add_to_cart_validation', function ($passed, $product_id,
     return $passed;
 }, 10, 4);
 
+/* 22.063 (Salem, 2026-12-23: "yes"): on a shared device WooCommerce remembers the last name, email and address typed at checkout (in this
+ * browser's WooCommerce session, about two days), so the next person could see them filled in. When someone logs out of the uHub, the
+ * uHub calls this route and WooCommerce forgets this browser's session: the remembered checkout details and the WooCommerce cart (the
+ * uHub's own Main Cart is untouched). It acts only on the caller's own session cookie and returns nothing about it, so it needs no login.
+ * Refused from other websites, so another page can't empty a visitor's checkout. */
+add_action('rest_api_init', function () {
+    register_rest_route('uminion/v1', '/forget-checkout', [
+        'methods' => 'POST',
+        'permission_callback' => '__return_true',
+        'callback' => 'uminion_store_forget_checkout',
+    ]);
+});
+
+function uminion_store_forget_checkout(WP_REST_Request $request) {
+    $origin = (string) $request->get_header('origin');
+    if ($origin !== '') {
+        $home = wp_parse_url(home_url(), PHP_URL_HOST);
+        $from = wp_parse_url($origin, PHP_URL_HOST);
+        $bare = function ($host) { return preg_replace('/^www\./i', '', strtolower((string) $host)); };
+        if (!$from || $bare($from) !== $bare($home)) {
+            return new WP_REST_Response(['ok' => false], 403);
+        }
+    }
+    if (!uminion_store_wc_ready()) { return new WP_REST_Response(['ok' => true, 'forgot' => false]); }
+    if (!WC()->session && method_exists(WC(), 'initialize_session')) { WC()->initialize_session(); }
+    if (WC()->session && method_exists(WC()->session, 'destroy_session')) {
+        WC()->session->destroy_session(); // deletes the stored session (checkout details + cart) and clears its cookie
+    }
+    $response = new WP_REST_Response(['ok' => true, 'forgot' => true]);
+    $response->header('Cache-Control', 'no-store');
+    return $response;
+}
+
 /* ------------------------------------------------------------------ checkout inside the uHub's side panel ------------------------------------------------------------------ */
 
 /** On the cart/checkout pages: when shown inside the uHub's right-side panel (an iframe), hide the site header and footer,

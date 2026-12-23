@@ -4413,7 +4413,8 @@ picture fix (22.031), and optional Quest 152 (22.032).*
 [22.041 TheGardenBux (button 14), Black tickets for +10 marks](#22041-thegardenbux-button-14-black-tickets-for-every-10-mark) ·
 [22.059 v3.07.01 LIVE: desktop mute button back on the avatar corner](#22059-v30701-live-desktop-mute-button-back-on-the-avatars-top-left-corner) ·
 [22.061 miniPatch: only Through the Union goes to WooCommerce](#22061-minipatch-only-through-the-union-goes-to-woocommerce-v30702) ·
-[22.062 minarureeePatch: buy without logging in (guest checkout)](#22062-minarureeepatch-anyone-can-buy-without-logging-in-guest-checkout-v30703)
+[22.062 minarureeePatch: buy without logging in (guest checkout)](#22062-minarureeepatch-anyone-can-buy-without-logging-in-guest-checkout-v30703) ·
+[22.063 User id 1 picks any store; checkout details forgotten on logout](#22063-user-id-1-adds-to-the-store-they-pick-and-checkout-details-are-forgotten-on-logout-v30704-titleupdate)
 
 ### 22.001 How to read section 22, and the map
 
@@ -5907,6 +5908,30 @@ button since itd be its own react page".
   `CheckoutPanel.tsx` (back to "Please log in to check out."), put back `if (!user) onOpenAuthModal('login')` in the hub's `showMainCart` and
   the "Log in to …" labels; remove the `/cart/preview` route, `markPausedSellers` and `cartEntryFromRow` (inline it back) in `products.ts`;
   remove the two filters in the bridge; rebuild `dist/`.
+
+### 22.063 User id 1 adds to the store they pick, and checkout details are forgotten on logout (v3.07.04 TitleUpdate)
+
+- **What (Salem, 2026-12-23):** "As a logged in user id 1 admin; when i added a new product, and chose store 16, it went to store 00. I had to
+  manually change the entry from store 00 to store 16. Lets make sure when user id 1 puts in store 00 it goes to 00 or if they put in 16 it goes
+  to 16 or if they put in store 18 it goes to store 18." And, asked whether to clear WooCommerce's remembered checkout name and address when
+  someone logs out (the next person on a shared device could see them): "yes".
+- **Store pick (`uhub-api/server/products.ts` POST):** user id 1 (exactly id 1, a top admin) gets the store they pick: 00 = main store
+  (`store_type 'main'`), 01–30 = that regional store (`'store'`); anything else is refused (400). Nothing picked = main store 00, as before.
+  The other top admins still always add to 00, and high-high admins still pick 01–30 (unchanged). PATCH: moving a Union item between
+  stores now also sets its kind to match the number (00 = main, 01–30 = regional), so the Admin products list labels it right.
+- **Add Product window (`MainUhubFeatureV001ForAddProductModal.tsx`):** for user id 1 the store list starts with "Store #00 (main store)".
+  Editing an item in store 00 no longer loses the 00 (`store_id || ''` treated 0 as empty).
+- **Checkout details forgotten on logout:** the uHub's logout (`hooks/useAuth.tsx`) now calls `lib/forget-checkout.ts`, which drops the
+  checkout panel's remembered country / ZIP (`uhub-checkout-address`) and POSTs to the bridge's new `/?rest_route=/uminion/v1/forget-checkout`
+  (`inc/uminion-store-bridge.php`). That route deletes only the caller's own WooCommerce session (`WC()->session->destroy_session()`: the
+  remembered name, email, address and the WooCommerce cart) and clears its cookie. No login needed, it returns nothing about the session,
+  and it refuses other websites (Origin must be this site). The uHub's guest cart (22.062) is left alone. The browser's own saved
+  addresses (autofill) are the browser's, not the site's, and can't be cleared from here.
+- **Test:** `tests/store-pick-and-forget-22063.test.mjs` (real server: stores 16, 00, 18, 30, 07 for user id 1; other admins unchanged; source checks).
+- **Not checked in a real browser** (none here), and not against the live WooCommerce.
+- **Undo:** remove the `pickedStore` branch in the POST and the `store_type` line in the PATCH (`products.ts`), the store 00 option and the
+  `store_id` edit line in the Add Product window, the `forgetCheckoutDetails()` call in `useAuth.tsx`, `lib/forget-checkout.ts` and the
+  forget-checkout route in the bridge; rebuild `dist/`.
 
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 

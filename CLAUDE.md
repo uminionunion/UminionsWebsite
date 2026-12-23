@@ -176,6 +176,10 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
+- 22.063 2026-12-23 — **v3.07.04 TitleUpdate**: User id 1's new product goes to the store picked (00–30; others unchanged: top admins 00, high-high
+  01–30; PATCH sets store_type from the number); Add Product list has Store #00 for user id 1. Logout forgets this browser's WooCommerce
+  checkout details (`lib/forget-checkout.ts` → bridge `/uminion/v1/forget-checkout`, same-site only). Test `store-pick-and-forget-22063.test.mjs`.
+
 - 22.062 2026-12-23 — **v3.07.03 minarureeePatch**: guest checkout (Salem: anyone buys anything but PixelTickets without logging in).
   Logged-out cart only in the browser (`lib/guest-cart.ts`, negative line ids); `POST /api/products/cart/preview` reads, stores nothing;
   member carts unchanged; bridge keeps WooCommerce guest checkout on + refuses guest PixelTickets at add; log-in/out closes cart + panel;

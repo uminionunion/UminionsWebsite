@@ -18,10 +18,11 @@ import {
   selectShippingRate, setMainCartQuantity, stripTags, updateStoreItem, type QuickBuy, type StoreCart, type WooInfo,
 } from '../../lib/woo-cart';
 import { isNativeApp } from '../../lib/native-app';
+import { CHECKOUT_ADDRESS_KEY } from '../../lib/forget-checkout';
 
 type Line = { entry: MainCartEntry; info: WooInfo | null; wcId: number | null; problem: string | null; storeKey?: string };
 
-const ADDRESS_KEY = 'uhub-checkout-address';
+const ADDRESS_KEY = CHECKOUT_ADDRESS_KEY; // 22.063: ~~'uhub-checkout-address'~~ (same key, forgotten on logout)
 
 // 22.044 (G): what the thank-you screen says was bought. A PixelTicket pack = "Your PixelTickets are added";
 // anything else is named ("Your Poster- UnionLegal#23 (2026) is added", "Your 3 items are added").
