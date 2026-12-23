@@ -90,6 +90,7 @@ test('ads invoke the actual shared button dispatcher independently of the visibl
     hasNoUmiMatch: user => Number(user?.is_limited_admin) === 1, // 22.039: lib/umimatch-access.ts stand-in
     featuresOpenNow: () => open, mayUseMillionPixel: (id, o) => id === 1 || o.millionPixel, mayUseGardenBux: (id, o) => id === 1 || (Boolean(id) && o.gardenBux),
     refreshFeaturesOpen: async () => open, setIsGardenBuxOpen: value => events.push(['gardenbux', value]),
+    ownButtonPress: () => undefined, // 22.060: no button file (10,000buttons/) has its own job yet
   };
   const banState = { umimatchBanned: false };
   // 13.041: the button actions live in custom-buttons/custom-button-actions.ts (runCustomButton) and custom-button-pages.ts.
@@ -157,6 +158,13 @@ test('ads invoke the actual shared button dispatcher independently of the visibl
   assert.deepEqual(events, [['notice', 'banned from UmiMatch']], 'UmiMatch does not open for a removed member');
   actions.banner(5);
   assert.equal(events.at(-1)[1], 'Find-a-Pantry#13', 'the rest of the uHub still works');
+  banState.umimatchBanned = false;
+  // 22.060: a button file's own job (export const press) goes first, after the switched-off rules.
+  events.length = 0;
+  globals.ownButtonPress = n => (n === 13 ? () => { events.push(['own', 13]); return true; } : undefined);
+  actions.banner(13);
+  assert.deepEqual(events, [['own', 13]], 'the button file handled it; the shared link did not open');
+  globals.ownButtonPress = () => undefined;
 });
 
 test('cover starts with the personal cover, then the pantry image opens button 5', () => {

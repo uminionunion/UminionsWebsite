@@ -130,7 +130,13 @@ test("a member's new item goes to WooCommerce by itself; a failed send is sent a
     assert.equal(db.prepare('SELECT is_enrolled FROM UmiMatchProfiles WHERE user_id = 5').get().is_enrolled, 1, 'members stay in');
 
     // ---- 1. WordPress is up: the member's new item is in WooCommerce right away, no Sync now ----
-    const blue = await call('/api/products', { user: 5, method: 'POST', body: { name: 'Blue mug', price: '12.50', description: 'A mug' } });
+    // 22.061 (Salem, miniPatch): only "Through the Union" items go to WooCommerce, and they need a SKU. A cash item is the seller's own sale.
+    const noSku = await call('/api/products', { user: 5, method: 'POST', body: { name: 'No SKU mug', price: '3', payment_method: 'through_union' } });
+    assert.equal(noSku.status, 400, 'Through the Union without a SKU is refused');
+    const cash = await call('/api/products', { user: 5, method: 'POST', body: { name: 'Cash mug', price: '4', payment_method: 'cash' } });
+    assert.equal(cash.status, 201, await cash.clone().text());
+    const cashId = (await cash.json()).productId;
+    const blue = await call('/api/products', { user: 5, method: 'POST', body: { name: 'Blue mug', price: '12.50', description: 'A mug', payment_method: 'through_union', sku_id: 'BLUE-MUG-1' } });
     assert.equal(blue.status, 201, await blue.clone().text());
     const blueId = (await blue.json()).productId;
     await sleep(1500);
@@ -140,10 +146,17 @@ test("a member's new item goes to WooCommerce by itself; a failed send is sent a
     assert.equal(upserts[0].category, 'member-stores');
     assert.equal(product(blueId).woo_status, 'linked');
     assert.ok(product(blueId).wc_product_id);
+    assert.ok(!upserts.some(u => u.name === 'Cash mug'), 'a cash item is never sent to WooCommerce');
+    assert.equal(product(cashId).woo_status, 'not-union');
+    assert.equal(product(cashId).sku_id, null, 'no SKU made up for a cash item');
+    const cashCart = await call('/api/products/cart/add', { user: 1, method: 'POST', body: { product_id: cashId } });
+    assert.equal(cashCart.status, 409, 'a cash item is not bought in the Union cart');
+    const blueCart = await call('/api/products/cart/add', { user: 1, method: 'POST', body: { product_id: blueId } });
+    assert.equal(blueCart.status, 200, await blueCart.clone().text());
 
     // ---- 2. WordPress is restarting: the send fails and is kept on the item ----
     wpDown = true;
-    const red = await call('/api/products', { user: 5, method: 'POST', body: { name: 'Red mug', price: '9' } });
+    const red = await call('/api/products', { user: 5, method: 'POST', body: { name: 'Red mug', price: '9', payment_method: 'through_union', sku_id: 'RED-MUG-1' } });
     assert.equal(red.status, 201);
     const redId = (await red.json()).productId;
     await sleep(1500);

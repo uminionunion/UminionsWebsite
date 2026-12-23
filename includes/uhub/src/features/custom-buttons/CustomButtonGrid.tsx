@@ -14,6 +14,7 @@ import { Users, Code, Settings, Heart, TreePalm, Skull, ShipWheel, Ship, Star, B
 import { Button } from '../../components/ui/button';
 import { CUSTOM_BUTTON_PAGE_COUNT, customButtonSlots, isNextPageButton, isPreviousPageButton, type CustomButtonSlot } from './custom-button-pages';
 import type { FeatureIcons } from './custom-button-actions';
+import { OwnButton, useOwnButtonsFor } from './own-button'; // 22.060: every button through its own file (10,000buttons/)
 
 // ---------- the page store (Quest 46) ----------
 type CustomButtonPageStore = { get: () => number; set: (page: number) => void; subscribe: (listener: () => void) => () => void };
@@ -228,29 +229,51 @@ export const CustomButtonGrid = (p: CustomButtonGridProps) => {
   const palmOn = mayUseMillionPixel(user?.id, open);
   const beeOn = mayUseGardenBux(user?.id, open);
   const slots: CustomButtonSlot[] = customButtonSlots(page);
+  // 22.060 (Salem): each button is drawn through its own file (10,000buttons/…/ButtonNNNNN.tsx), which gets the drawing below as
+  // `defaultButton`. Its folder loads when the page is idle; until then the drawing below shows as it always did.
+  const numbers = useMemo(() => [...(page === 1 ? [1, 2] : []), ...slots.filter((slot): slot is number => typeof slot === 'number')], [page]); // eslint-disable-line react-hooks/exhaustive-deps
+  useOwnButtonsFor(numbers);
   return (
     <div className="uhub-custom-button-grid grid grid-cols-4 gap-1 w-fit" style={{ position: 'sticky', top: 0, scrollSnapAlign: 'start' }}>
       {page === 1 && <>
+        <OwnButton number={1} page={1}>
         <Button variant="outline" size="sm" className={buttonClass} style={plainStyle} onClick={() => p.onTopLeft('friends')} title="Friends" disabled={!user}>
           {p.hasFriendRequests && <div className="absolute top-0 right-0 w-2 h-2 bg-orange-500 rounded-full" />}
           <Users className="h-5 w-5" />
           <span>Friends</span>
         </Button>
+        </OwnButton>
+        <OwnButton number={2} page={1}>
         <a href="https://github.com/uminionunion/UminionsWebsite/discussions/13" target="_blank" rel="noopener noreferrer" className="w-12 h-8">
           <Button variant="outline" size="sm" className={buttonClass} style={plainStyle} title="Code">
             <Code className="h-5 w-5" />
             <span>Code</span>
           </Button>
         </a>
+        </OwnButton>
       </>}
       {slots.map(slot => (
         slot === null ? (
           <span key={`empty-custom-button-${page}`} className="h-8 w-12" />
         ) : page === 1 && slot === 7 ? (
-          <Button key="settings" variant="outline" size="sm" className={`${buttonClass} relative`} style={plainStyle} onClick={() => p.onTopLeft('settings')} title={unreadMail ? `Settings · ${unreadMail} new umiMail` : 'Settings'} aria-label={unreadMail ? `Settings, ${unreadMail} new umiMail` : 'Settings'} disabled={!user} data-settings-gear={unreadMail ? 'mail' : 'gear'}>
+          <OwnButton key="settings" number={7} page={1}>
+          <Button variant="outline" size="sm" className={`${buttonClass} relative`} style={plainStyle} onClick={() => p.onTopLeft('settings')} title={unreadMail ? `Settings · ${unreadMail} new umiMail` : 'Settings'} aria-label={unreadMail ? `Settings, ${unreadMail} new umiMail` : 'Settings'} disabled={!user} data-settings-gear={unreadMail ? 'mail' : 'gear'}>
             {unreadMail ? <><Mail className="h-5 w-5" color="#ffffff" fill="none" strokeWidth={2.2} /><span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full border border-black bg-red-600" aria-hidden data-umimail-dot /></> : <Settings className="h-5 w-5" />}
           </Button>
+          </OwnButton>
+        ) : typeof slot === 'number' ? (
+          <OwnButton key={slot} number={slot} page={page}>
+          {renderSharedButton(slot)}
+          </OwnButton>
         ) : (
+          renderSharedButton(slot)
+        )
+      ))}
+    </div>
+  );
+  // The shared drawing of one button (unchanged since before 22.060); its own file decides whether to show it.
+  function renderSharedButton(slot: number | string) {
+    return (
           <Button
             key={slot}
             variant="outline"
@@ -277,8 +300,6 @@ export const CustomButtonGrid = (p: CustomButtonGridProps) => {
               {buttonFace(page, slot, p)}
             </span>
           </Button>
-        )
-      ))}
-    </div>
-  );
+    );
+  }
 };

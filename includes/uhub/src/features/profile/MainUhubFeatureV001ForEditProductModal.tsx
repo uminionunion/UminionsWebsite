@@ -4,7 +4,7 @@ import { Input } from '../../components/ui/input';
 import { Textarea } from '../../components/ui/textarea';
 import { X, Upload } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
-import { SkuField } from '../store/SkuField'; // 21.007 (V3.06)
+import { SkuField, SKU_PATTERN } from '../store/SkuField'; // 21.007 (V3.06)
 
 interface MainUhubFeatureV001ForEditProductModalProps {
   isOpen: boolean;
@@ -84,6 +84,9 @@ const MainUhubFeatureV001ForEditProductModal: React.FC<MainUhubFeatureV001ForEdi
     }
   };
 
+  // 22.061 (Salem, miniPatch): only Through-the-Union items (and the Union's own stores) go to WooCommerce, so only they need a SKU.
+  const skuNeeded = (Boolean(product.store_type) && product.store_type !== 'user') || paymentMethod === 'through_union';
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -95,6 +98,12 @@ const MainUhubFeatureV001ForEditProductModal: React.FC<MainUhubFeatureV001ForEdi
 
     if (!paymentMethod) {
       setError('Payment method is required');
+      return;
+    }
+
+    // 22.061 (Salem: "SKU required only for Through the Union")
+    if (skuNeeded && !SKU_PATTERN.test(wooSku.trim())) {
+      setError('A SKU is required for Through the Union: 2 to 64 letters, numbers, dots, commas, dashes or underscores (or press Make one).');
       return;
     }
 
@@ -341,7 +350,7 @@ const handleEditStoreImage = (type: 'badge' | 'banner') => {
             />
           </div>
 
-          <SkuField value={wooSku} onChange={setWooSku} userId={user?.id} />
+          {/* 22.061 (Salem, miniPatch): the SKU field shows under the payment methods, only for Through the Union (and Union stores). */}
 
           <div>
             <label className="block font-semibold mb-2">
@@ -406,15 +415,22 @@ const handleEditStoreImage = (type: 'badge' | 'banner') => {
                 </span>
               </label>
 
-              <label className="flex items-center gap-2 cursor-pointer opacity-50">
+              {/* ~~Through the Union (Coming Soon), disabled~~ (22.061, Salem miniPatch: open now; the only way that goes through WooCommerce) */}
+              <label className="flex items-center gap-2 cursor-pointer" data-payment-through-union>
                 <input
                   type="radio"
                   name="paymentMethod"
                   value="through_union"
-                  disabled
+                  checked={paymentMethod === 'through_union'}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
                   className="w-4 h-4"
                 />
-                <span>Through the Union (Coming Soon)</span>
+                <span>
+                  Through the Union{' '}
+                  <span style={{ color: '#00e5ff', fontSize: '0.85em', marginLeft: '4px', verticalAlign: 'baseline' }}>
+                    (Buyers pay in the uHub checkout; you ship, upload a photo, and get 97% after costs as unionDollars. Needs a SKU.)
+                  </span>
+                </span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer">
@@ -442,6 +458,8 @@ const handleEditStoreImage = (type: 'badge' | 'banner') => {
               </label>
             </div>
           </div>
+
+          {skuNeeded && <SkuField value={wooSku} onChange={setWooSku} userId={user?.id} />}
 
           {paymentMethod === 'venmo_cashapp' && (
             <div>

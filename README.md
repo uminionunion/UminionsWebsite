@@ -90,7 +90,9 @@ Important: similarly named `MainHubUpgradeV001...` and `MainUhubFeatureV001...` 
 
 ## 3. The 10,000 buttons: where and how to modify them
 
-The numbered button area is a hard-coded page/slot map, not 10,000 separate React files and not a SQL-generated menu.
+The numbered button area is a hard-coded page/slot map, ~~not 10,000 separate React files~~ and not a SQL-generated menu. **Since 22.060
+every button also has its own React file** (Salem): `custom-buttons/10,000buttons/1-1000/Button00001.tsx` … `10001-11000/Button10012.tsx`,
+11 folders of up to 1,000; to change ONE button's look or job, edit its file (how: `10,000buttons/README.md`; glue: `own-button.tsx`).
 **Since 13.041 the buttons have their own folder,** [includes/uhub/src/features/custom-buttons/](includes/uhub/src/features/custom-buttons/) (Salem: so they can
 be looked after on their own). Before that they lived inside the hub file; that version is in git (commit e7e7415b).
 
@@ -4409,7 +4411,8 @@ picture fix (22.031), and optional Quest 152 (22.032).*
 [22.039 Members' items reach WooCommerce by themselves; uA gets Traffic, not UmiMatch](#22039-members-items-reach-woocommerce-by-themselves-ua-gets-traffic-not-umimatch) ·
 [22.040 Coloured PixelTickets, user id 3's tickets, the money trail](#22040-coloured-pixeltickets-user-id-3s-tickets-and-the-money-trail) ·
 [22.041 TheGardenBux (button 14), Black tickets for +10 marks](#22041-thegardenbux-button-14-black-tickets-for-every-10-mark) ·
-[22.059 v3.07.01 LIVE: desktop mute button back on the avatar corner](#22059-v30701-live-desktop-mute-button-back-on-the-avatars-top-left-corner)
+[22.059 v3.07.01 LIVE: desktop mute button back on the avatar corner](#22059-v30701-live-desktop-mute-button-back-on-the-avatars-top-left-corner) ·
+[22.061 miniPatch: only Through the Union goes to WooCommerce](#22061-minipatch-only-through-the-union-goes-to-woocommerce-v30702)
 
 ### 22.001 How to read section 22, and the map
 
@@ -5784,6 +5787,72 @@ show a website (guideline 4.2); these are the things only an installed app does.
   390×844 phone: no corner button, the phone sound button still in the account row, longest freeze 0.19 s. No page errors.
 - **Commit:** "v3.07.01 LIVE" (Salem's title).
 - **Undo:** `git revert` this commit (the button goes back to `absolute left-2 top-0` of the section), then `npm run build` in `includes/uhub`.
+
+### 22.060 The 10,000 buttons, one React file each, in 11 folders (2026-12-22; committed in v3.07.02 miniPatch)
+
+Salem: "i want there to be seperate react file for all 10,000 buttons. Each button should have its own react file. They should be in a folder
+called 10,000buttons, and in that folder there should be 11 folders, broken up into button 1-1,000 and then 1,001 to 2,000 then 2,001 to
+3,000 and so on ... They should all still work as is; but by doing it this way; we'll have more control over what goes into each individual
+button since itd be its own react page".
+
+- **Files:** `includes/uhub/src/features/custom-buttons/10,000buttons/` holds 11 folders: `1-1000`, `1001-2000`, … `9001-10000`, and
+  `10001-11000`, which holds buttons 10,001–10,012 (page 715's extra buttons; 10,011 is the Beta Button). One file per button,
+  `Button00001.tsx` … `Button10012.tsx` (10,012 files). Its first lines say which page it is on and what it does today. Each folder has a list
+  file (`Buttons1to1000.ts` …) and `10,000buttons/README.md` explains how to change one button.
+- **Still works as is:** every file returns `defaultButton`, the drawing the shared grid has always made, and presses still run the shared
+  rules. The grid (`CustomButtonGrid.tsx`) hands each drawing to its button's file through `OwnButton` (`own-button.tsx`), Friends (1),
+  Code (2) and Settings (7) included; a button file may also export `press(ctx, page)` for its own job, which `runCustomButton` asks first,
+  after the switched-off rules (none has one yet).
+- **Speed:** the files load as 11 small bundles (about 11 KB each over the network), one per folder, only when a page of that folder is on
+  screen and the browser is idle; until then the shared drawing shows, so nothing changes or waits. The main bundle grew by about 2 KB.
+- **Maker:** `node scripts/make-10000-buttons.cjs` (from `includes/uhub`) writes missing button files and the 11 lists; it never overwrites a
+  button file that exists.
+- **Tests:** `tests/ten-thousand-buttons-22060.test.mjs` (11 folders, 10,012 files, each in its thousand, every page button has a file,
+  sample files return the shared drawing, lists and loaders match, grid and actions go through the files, the script keeps files, one bundle
+  per folder in `dist/chunks`).
+- **Not checked in a real browser** (none here).
+- **Undo:** in `CustomButtonGrid.tsx` remove the `OwnButton` wrappers and `useOwnButtonsFor` (keep `renderSharedButton`'s button), in
+  `custom-button-actions.ts` remove the `ownButtonPress` lines, then delete `own-button.tsx`, `10,000buttons/` and the script.
+
+### 22.061 miniPatch: only Through the Union goes to WooCommerce (v3.07.02)
+
+- **What (Salem, 2026-12-23):** "Only when someone clicks through the union payment option; does it get added to woocommerce and goes through
+  our whole thing. Thats why we get 3%. The other options of cash website and venmo is not done through us; and therefore does not get the 3%
+  nor is it sold through woocommerce." Asked back: SKU required only for Through the Union: "yes". Old member items already in WooCommerce:
+  "no; keep as is" (not drafted). Also: "i cant read what i write cause the font is the same color as background" (Add Product description).
+- **The rule in code:** `goesThroughUnion()` in `uhub-api/server/store/catalog.ts` = the Union's own stores (main 0, stores 01–30) always, a
+  member's item only with `payment_method = 'through_union'`. Browser twin: `sellsThroughUnion()` in `includes/uhub/src/lib/internal-cart.ts`.
+  This updates 22.039 ("members' items reach WooCommerce by themselves"): now only their Through-the-Union items do.
+- **Server:**
+  - `pushProduct` sends nothing for an own-sale item (woo_status `not-union`; one already in WooCommerce stays there untouched).
+    `resendFailedPushes` and "Send the rest" (`woo-editor.ts` `makePlan`) skip own-sale items. `pushProductStatus` never RE-publishes one
+    (restore), and does nothing for one that never went to WooCommerce. `linkBySku` still links any SKU match (keep as is) and calls an
+    unmatched own-sale item `not-union` instead of `missing`; the SKU report leaves them out of "uHub products with no WooCommerce match".
+  - `products.ts` POST: a member's Through-the-Union item needs a SKU (400 otherwise, none made up); cash / website / Venmo items need none
+    (kept only if given). Union stores still get one made up when blank and are saved as `through_union`. Only the four known payment
+    words are saved (`PAYMENT_METHODS`). The push happens only for Through-the-Union items.
+  - PATCH: switching a member's item TO Through the Union needs a SKU (given now or already on it). Switching AWAY from Through the Union
+    sets its WooCommerce copy to draft (hidden, kept), so it can't be bought through the Union while the seller takes cash. Editing an old
+    own-sale item that is already in WooCommerce changes nothing there.
+  - `/api/products/cart/add` refuses a member's own-sale item (409, plain words); `/api/products/cart` marks one already in a cart as
+    `own_sale`, and the checkout panel and Main Cart say it is paid to the seller directly (the rest still checks out).
+- **Browser:**
+  - Add Product and Edit Product: "Through the Union" is clickable (was "Coming Soon", disabled) with a one-line note (97% after costs as
+    unionDollars, needs a SKU). The SKU box shows under the payment methods only when Through the Union is picked (always for top and
+    high-high admins, whose stores are the Union's). A blank SKU is never sent over an existing one.
+  - Every `Textarea` (`components/ui/textarea.tsx`) now types in white with a white caret, like `Input` (no Tailwind Preflight = no colour).
+  - Product close-up: an own-sale item shows how to pay the seller (cash, their website with a "Seller's website" button that opens their
+    link in a new tab, or Venmo / Cash App) and the price, in place of Add to cart and Checkout. Contact Seller stays as before.
+  - No cart buttons on own-sale items: the +cart left of the eye, the Users' Stores tiles, the store tiles in the stores window and the
+    Everything list.
+- **Regional stores 1–30 and the main store:** unchanged (always through the Union).
+- **Test:** `tests/minipatch-22061.test.mjs`.
+- **Not checked in a real browser** (none here).
+- **Undo:** remove the `goesThroughUnion` checks in `catalog.ts`, `woo-editor.ts` and `products.ts` (POST back to the `makeSku` line and an
+  unconditional `pushLater(() => pushProduct(...))`, PATCH back to one unconditional push, cart/add without the 409), put the disabled radio
+  and the always-shown `SkuField` back in both product windows, remove the `style` line in `textarea.tsx`, the `sellsThroughUnion` checks in
+  the close-up, `QuickAddToCartButton.tsx`, `QuadrantsModal.tsx`, `EverythingProductsList.tsx`, the hub file and `CheckoutPanel.tsx`, then
+  rebuild `dist/`.
 
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 

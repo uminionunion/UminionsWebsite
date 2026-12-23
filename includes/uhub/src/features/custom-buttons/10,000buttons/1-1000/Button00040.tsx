@@ -1,0 +1,7 @@
+// Button 40 · button page 3 · its own file (README 22.060; how to change it: ../README.md).
+// Today: not given a job yet.
+import type { OwnButtonProps } from '../../own-button';
+
+export default function Button00040({ defaultButton }: OwnButtonProps) {
+  return defaultButton;
+}

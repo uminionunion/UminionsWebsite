@@ -218,6 +218,10 @@ const MainUhubFeatureV001ForAddProductModal: React.FC<MainUhubFeatureV001ForAddP
     }
   };
 
+  // 22.061 (Salem, miniPatch): the SKU is asked for only when the item goes through the Union (its WooCommerce SKU). The Union's own stores
+  // (top and high-high admins) always sell through the Union.
+  const skuNeeded = !isRegularUser || paymentMethod === 'through_union';
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -226,13 +230,13 @@ const MainUhubFeatureV001ForAddProductModal: React.FC<MainUhubFeatureV001ForAddP
       setError('Title and price are required');
       return;
     }
-    if (!SKU_PATTERN.test(wooSku.trim())) { // 21.007
-      setError('A SKU is required: 2 to 64 letters, numbers, dots, commas, dashes or underscores (or press Make one).');
-      return;
-    }
-
     if (!paymentMethod) {
       setError('Payment method is required');
+      return;
+    }
+    // 21.007; 22.061 (Salem: "SKU required only for Through the Union"): cash / website / Venmo items need no SKU.
+    if (skuNeeded && !SKU_PATTERN.test(wooSku.trim())) {
+      setError('A SKU is required for Through the Union: 2 to 64 letters, numbers, dots, commas, dashes or underscores (or press Make one).');
       return;
     }
 
@@ -267,7 +271,7 @@ const MainUhubFeatureV001ForAddProductModal: React.FC<MainUhubFeatureV001ForAddP
       formData.append('price', price);
       formData.append('payment_method', paymentMethod);
       formData.append('payment_url', websiteUrl);
-      formData.append('sku_id', wooSku.trim());
+      formData.append('sku_id', skuNeeded || isEditMode ? wooSku.trim() : ''); // 22.061: a blank SKU is never saved over an existing one
 
       // For admins: add store_id
       if ((isHighHighHighAdmin || isHighHighAdmin) && storeId) {
@@ -408,8 +412,8 @@ const MainUhubFeatureV001ForAddProductModal: React.FC<MainUhubFeatureV001ForAddP
             />
           </div>
 
-          {/* 21.007 (V3.06): ~~SKU only for HIGH-HIGH-HIGH admins, optional~~ → everyone, required */}
-          <SkuField value={wooSku} onChange={setWooSku} userId={user?.id} />
+          {/* 21.007 (V3.06): ~~SKU only for HIGH-HIGH-HIGH admins, optional~~ → ~~everyone, required~~ → 22.061 (Salem, miniPatch): only for
+              "Through the Union" items (and the Union's own stores), shown under the payment methods once that way is picked. */}
 
           <div>
             <label className="block font-semibold mb-2">
@@ -474,15 +478,23 @@ const MainUhubFeatureV001ForAddProductModal: React.FC<MainUhubFeatureV001ForAddP
                 </span>
               </label>
 
-              <label className="flex items-center gap-2 cursor-pointer opacity-50">
+              {/* ~~Through the Union (Coming Soon), disabled~~ (22.061, Salem miniPatch: open now). Only this way sends the item to WooCommerce
+                  and through the Union (checkout panel, escrow, seller 97% / Union 3%). Cash, own website and Venmo are the seller's own sales. */}
+              <label className="flex items-center gap-2 cursor-pointer" data-payment-through-union>
                 <input
                   type="radio"
                   name="paymentMethod"
                   value="through_union"
-                  disabled
+                  checked={paymentMethod === 'through_union'}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
                   className="w-4 h-4"
                 />
-                <span>Through the Union (Coming Soon)</span>
+                <span>
+                  Through the Union{' '}
+                  <span style={{ color: '#00e5ff', fontSize: '0.85em', marginLeft: '4px', verticalAlign: 'baseline' }}>
+                    (Buyers pay in the uHub checkout; you ship, upload a photo, and get 97% after costs as unionDollars. Needs a SKU.)
+                  </span>
+                </span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer">
@@ -510,6 +522,8 @@ const MainUhubFeatureV001ForAddProductModal: React.FC<MainUhubFeatureV001ForAddP
               </label>
             </div>
           </div>
+
+          {skuNeeded && <SkuField value={wooSku} onChange={setWooSku} userId={user?.id} />}
 
           {paymentMethod === 'venmo_cashapp' && (
             <div>
