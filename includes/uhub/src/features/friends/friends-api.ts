@@ -6,7 +6,7 @@
 export type FriendStatus = 'none' | 'sent' | 'received' | 'friends' | 'blocked' | 'self';
 export type Friend = { id: number; username: string; profile_image_url: string | null; unread?: number };
 export type FriendMessage = { id: number; sender_id: number; content: string; created_at: string; read_at: string | null };
-export type ReportContext = 'profile' | 'chat' | 'dm' | 'worldfeed' | 'comment';
+export type ReportContext = 'profile' | 'chat' | 'dm' | 'worldfeed' | 'comment' | 'meme'; // 22.057: + meme
 
 export async function friendsApi<T = any>(path: string, json?: unknown): Promise<T> {
   const response = await fetch(`/api/friends${path}`, {

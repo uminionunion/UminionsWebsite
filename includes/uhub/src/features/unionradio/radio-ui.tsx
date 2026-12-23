@@ -2,6 +2,7 @@
 // 13.054: original UnionRadio emojis (RadioIcon, files in public/EmojisForUminionWebsite, GreenEmoji014–037 + Salem's
 // 002/003/004/010/011), Report (sends the episode + broadcast ID numbers to the admins; never shown to the public),
 // the profile showcase (Top 3 + favorites, newest first, only when the member switches it on) with its preview window.
+import { nativeShare } from '../../lib/native-app'; // 22.058
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { uhubPortalRoot } from '../../lib/uhub-portal';
 import { createPortal } from 'react-dom';
@@ -621,6 +622,7 @@ export function ShareRadioButton({ kind, id, name, onDone, small = false }: { ki
   const share = async () => {
     const url = radioShareLink(kind, id);
     try {
+      if (await nativeShare(name, `${name} on UnionRadio`, url)) return; // 22.058 (v3.7): the app's own share menu
       if (navigator.share && window.matchMedia?.('(hover: none)').matches) {
         await navigator.share({ title: name, text: `${name} on UnionRadio`, url });
         return;

@@ -332,15 +332,23 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
       setBroadcastView('Million-Pixel#23');
     });
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 22.058 (v3.7): a tapped umiMail notification opens Settings, where umiMail lives.
+  const openUmiMail = useCallback(() => { setMobileSection('front'); setCenterView('settings'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!isOpen) return;
-    if (takeSharedPlace() === 'millionpixel') openMillionPixelBoard();
-  }, [isOpen, openMillionPixelBoard]);
+    const place = takeSharedPlace();
+    if (place === 'millionpixel') openMillionPixelBoard();
+    else if (place === 'umimail' && user) openUmiMail();
+  }, [isOpen, openMillionPixelBoard, openUmiMail, user]);
   useEffect(() => {
-    const onOpenPlace = (event: Event) => { if ((event as CustomEvent).detail?.place === 'millionpixel') openMillionPixelBoard(); };
+    const onOpenPlace = (event: Event) => {
+      const place = (event as CustomEvent).detail?.place;
+      if (place === 'millionpixel') openMillionPixelBoard();
+      else if (place === 'umimail' && isOpen) { takeSharedPlace(); openUmiMail(); }
+    };
     window.addEventListener(OPEN_PLACE_EVENT, onOpenPlace);
     return () => window.removeEventListener(OPEN_PLACE_EVENT, onOpenPlace);
-  }, [openMillionPixelBoard]);
+  }, [openMillionPixelBoard, openUmiMail, isOpen]);
   // 13.058 (Salem F): unmuting also turns the far-right column to UnionRadio#15 (its LIVE NOW bar + now playing live there).
   const showRadioStore = useCallback(() => {
     const store = ALL_STORES.find(s => s.number === 15);
@@ -1956,7 +1964,11 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
           {/* Avatar (this is apparently how to modify avatar for users default image(? and then some? or thats it?) EXTRA EXTRA QUEST Do i want to remove avatar fallback)*/}
 <div id="MainUhubFeatureV001ForMyProfileSettingsTopRightSection" className="md:w-1/5 flex justify-center md:justify-end items-start md:pl-4 relative" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
   {/* 13.056 (Salem A): the site-wide unmute, top-left of the avatar area (opposite the X). It plays what is live. */}
-  {!isMobile && <div className="absolute left-2 top-0 z-10" data-unmute-corner><RadioUnmuteButton onFirstUnmute={() => openRadio('air')} onPlay={showRadioStore} /></div>}
+  {/* ~~{!isMobile && <div className="absolute left-2 top-0 z-10" data-unmute-corner>…</div>}~~ (out of date, 22.059: on wide screens
+      left-2 of this section drifted far left of the avatar; the button now sits on the avatar's own top-left corner, below) */}
+  <div className="relative" data-avatar-corner-anchor>
+  {/* 22.059 (Salem, desktop only): the unmute on the avatar's top-left corner, opposite the X. Outside the avatar's click area. */}
+  {!isMobile && <div className="absolute left-0 top-0 z-10 -translate-x-1/2" data-unmute-corner><RadioUnmuteButton onFirstUnmute={() => openRadio('air')} onPlay={showRadioStore} /></div>}
   <div onClick={handleProfileImageClick} className="cursor-pointer relative group">
     <Avatar className="h-24 w-24 md:h-32 md:w-32 border-2 border-orange-400 group-hover:border-orange-600 transition">
       <AvatarImage
@@ -1978,6 +1990,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
       </button>
     )}
   </div>
+  </div>{/* 22.059: end of data-avatar-corner-anchor */}
     <div className="absolute bottom-0 right-0 flex items-center gap-2">
       {user ? <AccountStatusButton showLogout={showLogout} onClick={() => { if (showLogout) void logout(); else setShowLogout(true); }} /> : <div className="flex gap-1"><Button size="sm" className="h-7 text-xs" onClick={() => onOpenAuthModal('login')}>Log In</Button><Button size="sm" className="h-7 text-xs bg-orange-400 hover:bg-orange-500 text-black" onClick={() => onOpenAuthModal('signup')}>Sign Up</Button></div>}
   </div>

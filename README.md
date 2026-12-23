@@ -3904,8 +3904,9 @@ and works.
   web page https://www.uminion.com/delete-account.html for the store forms. **Google Play also asks whether the data is erased:** what is
   left of a deleted account is erased automatically 30 days later (21.027); purchase records are kept for tax law, which Google allows
   ("kept for legal reasons"). Answer the Data deletion form that way.
-- **Children.** The privacy page says the site is not for children under 13 (Salem K). In Google Play's Target audience form, pick
-  13 and over only (or 18+ if you prefer, given the +18 areas); in App Store Connect, don't choose the Kids category.
+- **Children.** ~~The privacy page says the site is not for children under 13 (Salem K). In Google Play's Target audience form, pick
+  13 and over only (or 18+ if you prefer, given the +18 areas)~~ (out of date, 22.057: the whole site is 18+, Salem); Target audience = 18 and
+  over only; in App Store Connect, don't choose the Kids category.
 - **Contact email for the listings and privacy page:** storytellingsalem@outlook.com (Salem G). The privacy page tells members to use
   UmiMail first.
 - **Privacy.** Use https://www.uminion.com/privacy-policy.html. Data safety (Google) and privacy labels (Apple), from what the code
@@ -4407,7 +4408,8 @@ picture fix (22.031), and optional Quest 152 (22.032).*
 [22.038 My Inventory, the pixel popup, Traffic page 20](#22038-my-inventory-the-million-pixel-popup-and-traffic-page-20)
 [22.039 Members' items reach WooCommerce by themselves; uA gets Traffic, not UmiMatch](#22039-members-items-reach-woocommerce-by-themselves-ua-gets-traffic-not-umimatch) ·
 [22.040 Coloured PixelTickets, user id 3's tickets, the money trail](#22040-coloured-pixeltickets-user-id-3s-tickets-and-the-money-trail) ·
-[22.041 TheGardenBux (button 14), Black tickets for +10 marks](#22041-thegardenbux-button-14-black-tickets-for-every-10-mark)
+[22.041 TheGardenBux (button 14), Black tickets for +10 marks](#22041-thegardenbux-button-14-black-tickets-for-every-10-mark) ·
+[22.059 v3.07.01 LIVE: desktop mute button back on the avatar corner](#22059-v30701-live-desktop-mute-button-back-on-the-avatars-top-left-corner)
 
 ### 22.001 How to read section 22, and the map
 
@@ -5649,6 +5651,139 @@ button that leads back to that specific chatroom." Also asked whether a shared p
 - **Undo:** remove `data-chat-share-row`, the shared-chat effect in the chat window and the hub, `?uhubchat` in `App.tsx`, the chat part of
   `lib/post-share.ts`, `data-meme-shared-bar`; the `/api/chatrooms/:id` route can stay.
 
+### 22.054 MemeBox close-up: X at the top right, Random between Prev Post and Next Post, Share emoji at the far right (2026-12-20)
+
+Salem (with a photo of a MemeBox post opened by clicking it): "There shouldnt be the word close just an x and the x button should be in top
+right. And between next post and prev post should be a random button. While all the way to far right would be a share button just emoji no word".
+
+- **Why Share was missing there:** 22.052 put Share on the small MemeBox card (bottom right, under the vote buttons). Clicking a post opens its
+  close-up (`renderZoomModal` in `TheMemeBoxImplementation001.jsx`), a different view, which had no Share. v3.6.16 is live (merged to `main` in PR #315).
+- **The close-up now:** a round ✕ at the top right (no word); bottom row Prev Post · 🎲 Random · Next Post, and the Share emoji (no word) at the far
+  right. Random jumps to any other post at random (loads more first when the MemeBox holds only one; never the post on screen).
+- **Every way a post opens has Share as an emoji only:** the small card (was "Share" with the word), the close-up, and the favourites close-up
+  (far right of its footer). The sample posts shown when there are none have no Share.
+- **A shared link** (`?uhubmeme=<id>`) now opens that post's close-up; ~~the "Shared with you" bar with its own X (22.053)~~ is gone. Closing the
+  close-up leaves the MemeBox on that post until the viewer moves on.
+- **Traffic:** MemeBox clicks count "random".
+- **Tests:** `tests/memebox-closeup-22054.test.mjs` (source checks: no "✕ Close", X top right, order Prev · Random · Next · Share, Share without a
+  word everywhere, shared link opens the close-up); `chat-share-22053.test.mjs` follows the change.
+- **Not checked in a real browser** (none here).
+- **Undo:** put the "✕ Close" button back in the close-up's bottom row and remove `data-meme-closeup-x`, `data-meme-random`, `data-meme-closeup-share`,
+  `data-meme-favorite-share`, `zoomRandomPost`, `sharePostById`; give the card's Share its word again.
+
+### 22.055 Million-Pixel Option 2 in one tidy line, and the Share under layer 10 fits its column (2026-12-20)
+
+Salem (with a photo of Million-Pixel#23): "I asked you to make this option 2 get free pixel tickets pretty. … this is ugly. Lets remove bold of
+Sharing in TheGardenBux here: and after the button, instead of a new line, have the words continue unbolded after the button".
+
+- **Option 2** (`GardenBuxOption` in `features/profile/MillionPixelView.tsx`) is now one paragraph: only "Option 2: Get FREE PixelTickets to paint the
+  MillionPixelBoard;" is bold white; "by Sharing in TheGardenBux Here:" is plain, the bee button sits in the line, and "something Green for the Earth, …
+  You get free PixelTickets for every +10 upvotes you get." carries straight on after it. The stray quote marks are gone.
+- **The bee** always shows TheGardenBux's bright green (`uhub-gardenbux-button`), a little smaller (24 px tall) to sit in the text line. Before, it was
+  see-through and dim while TheGardenBux is closed to the viewer, so only the emoji's own orange-brown showed. Pressing it while closed still says so.
+- **Share under layer 10** showed only "hare" at the left edge: the icon plus the word "Share" was wider than the layer column and spilled out. It is
+  now the icon alone (like the other emoji-only Share buttons), still right under the layer 10 button.
+- **Tests:** `tests/million-pixel-option2-22055.test.mjs`; `seller-withdraw-22047.test.mjs` follows the new wording.
+- **Not checked in a real browser** (none here).
+- **Undo:** put back the two paragraphs (bold heading + bee, then the text) and the dim closed look; give the Share button its word back.
+
+### 22.056 Traffic shows the room left on the server; README section 26 = growing past one server (v3.6.18 minisculeeeePatch, 2026-12-20)
+
+Salem: "Make sure the traffic logs also shares with me how much database room there still is. And that the readme lays out instructions in a
+section for how my code can be upgraded for handling different servers, load balancers, database expansions with redundancy and sharding".
+(Salem also dropped the separate place for user id 3's MemeBox posts: "it already grows fine".)
+
+- **Room left** (Traffic → page 6 Databases, top card, **user id 1 only**; uA and other Traffic viewers don't see it, the route answers 403):
+  free and used space on each disk the site writes to (the data volume with the databases + uploads, and the logs volume when it is a disk of its
+  own), how many days the free space lasts at the last 30 days' speed, each SQLite database's size (with its WAL), and each uploads folder's size
+  and file count (memes, gardenbux, uniontv, …; counted every 6 hours with the total, never on a page load). MySQL's size stays on the same page.
+  `GET /api/monitor/room-left` in `monitor.ts` (`userOneOnly`, `diskGrowth()`, `disksInUse()`, `uploadFolders`); card `RoomLeftCard` in `HealthPages.tsx`.
+- **README section 26:** today's layout, then step by step: bigger VPS + real backups, files to object storage, load balancer + more API copies
+  (what must leave memory first: Socket.IO, rate limits, caches, timers), the uHub data to PostgreSQL/MySQL, redundancy (replicas, failover,
+  Litestream), sharding, and a checklist.
+- **Tests:** `tests/room-left-22056.test.mjs` (real server: user id 1 gets disks, databases and uploads folders with real sizes; a top admin who is
+  not user id 1 and a visitor are refused; README 26 headings).
+- **Not checked in a real browser** (none here).
+- **Undo:** remove the route, `RoomLeftCard` and its line in `DatabasesPage`; README 26 can stay.
+
+
+### 22.057 Ready for the app stores: privacy page matches the code, MemeBox Report button, blocked posters hidden (uncommitted, 2026-12-20)
+
+Salem: "Id like to move towards app creation next. Is everything for privacy policy and app updated? Are we able to start making an android
+app and apple app from all this?" The full review (what is ready, what is Salem's, what the stores may refuse) is README **24.5**.
+
+- **Privacy page** (`app-web/privacy-policy.html`) brought up to the code: TheGardenBux posts and picture comments, 2 GB uploads and that pictures
+  and videos are re-saved without hidden details (sharp / ffmpeg `-map_metadata -1`), UmiMatch (18+: city + a spot rounded to ~1.7 miles, voice
+  notes erased after 7 days; **the old line "Your location is not stored." was wrong for UmiMatch**), PixelTickets records and the Million-Pixel
+  paint record (members see colours, not painters), share links, usage counts, reports, error records never hold what you typed, and what a block
+  does.
+- **MemeBox Report button** (red flag, bottom left of the close-up, logged-in members): opens the same Report window as chat (`ReportDialog`,
+  "Also block" ticked). Server: `context: 'meme'` in `/api/friends/report` (`REPORT_CONTEXTS`, friends.ts) finds the poster itself from the post
+  and keeps a copy (post number, title, time); Admin Hub → Reports → MemeBox already had a place for it (auto-reports at 10 net 👎).
+- **Blocked posters' MemeBox posts are hidden** for the member who blocked them (`hideBlockedAuthors` in memes.ts, viral + user-submitted
+  feeds; others and visitors still see them). Apple 1.2 asks for both a report button and blocking.
+- **Inside the apps**, the checkout's refusal for PixelTickets now says "PixelTickets aren't sold inside the app yet." (Salem added "yet"; was
+  "can be bought on www.uminion.com", which Apple 3.1.1 doesn't allow outside the US).
+- **Salem's answers (same day):** the whole site is **18+** (privacy page "Children" rewritten; README 21.021 and 24.2 store notes say 18 and
+  over); the **Community rules** (zero tolerance, report + block, reports handled within 24 hours) are in the sign-up box members tick
+  (`AuthModal.tsx` `termsText`, "COMMUNITY RULES:>", last updated 12/20/26) and go on the Terms page by hand (24.6 A3); **README 24.6 =
+  every step from zero to live in both stores**; store pictures made from the app icon: `apps/uminion-app/resources/store/play-icon-512.png`
+  and `play-feature-graphic-1024x500.png`.
+- **Tests:** `tests/app-review-22057.test.mjs` (real server: report a meme with block → report row names the poster, poster hidden in the
+  blocker's feed only, own post can't be reported, admin sees it under MemeBox; Report button, app wording and privacy page lines).
+- **Not checked in a real browser** (none here).
+- **Undo:** remove `'meme'` from `REPORT_CONTEXTS` and its branch, `hideBlockedAuthors` and its two calls, the flag button + `reportTarget` in
+  the MemeBox, put back the old privacy lines and the old `termsText` from git, and delete `resources/store/`.
+
+### 22.058 v3.7 UpgradingMiniFeature: a real app (phone notifications, the phone's share menu, the camera), switched on by Salem's keys (2026-12-20)
+
+Salem: "Lets also go ahead and upgrade our code to accomodate this ("Just a website" …) so its an app app". Apple refuses apps that only
+show a website (guideline 4.2); these are the things only an installed app does.
+
+- **Phone notifications** (`uhub-api/server/push.ts`, no new server dependency): a member's phone buzzes for a umiMail from a member or a
+  notice to 20 people or fewer (`umimail-queue.ts`, never site-wide announcements), a message from a friend (`friends.ts`, never the words),
+  and a reply to their message in a chat room (`chat.ts` `notifyChatReply`, not across a block). Android goes through Firebase Cloud
+  Messaging (HTTP v1, service account), iPhone straight to Apple (APNs, .p8 key, HTTP/2). Tables `PushDevices` (one row per phone that said
+  yes; a dead address or signing out removes it; account delete removes all) and `PushPreferences` (three switches, all on by default).
+  Routes `/api/push/devices` (POST/DELETE), `/api/push/preferences` (GET/PUT), `/api/push/admin/status` (user id 1). Keys: files in
+  `DATA_DIRECTORY/push-keys/` (picked up within a minute) or environment variables; steps in **README 24.7**. Without keys nothing is sent.
+- **In the app** (`lib/native-push.ts`): after signing in it asks once; tapping a notification opens umiMail (Settings), the friend's
+  messages, or the chat room (`?uhubchat=`); signing out removes this phone first (`useAuth` logout). **Settings → Phone notifications**
+  (`PhoneNotificationsPanel.tsx`, app only): three switches + "Turn on for this phone".
+- **The phone's share menu** (`nativeShare` in `lib/native-app.ts`, plugin @capacitor/share): every Share button (products, posts, chat rooms,
+  Million-Pixel, UnionRadio) uses it inside the app (Android's app view has no web share).
+- **Camera** (`components/CameraButtons.tsx`, app only): "Take photo" / "Record video" in the MemeBox upload, TheGardenBux upload, and
+  "Take photo" in the Sales Section's shipping photos.
+- **App shell** (`apps/uminion-app`): plugins @capacitor/push-notifications + @capacitor/share (synced with `npx cap sync`, Node 24),
+  Android `POST_NOTIFICATIONS`, iPhone `App.entitlements` (aps-environment) + `CODE_SIGN_ENTITLEMENTS` + the token hand-off in
+  `AppDelegate.swift`, notifications shown while the app is open (`capacitor.config.json` plugins), the Android build writes
+  `google-services.json` from the GitHub secret `UMINION_ANDROID_GOOGLE_SERVICES_JSON` (git-ignored). A new app build is needed for these.
+- **Privacy page, store forms, review notes** updated (notification address, Firebase/Apple, camera buttons; 24.6 B7, C7).
+- **PixelTickets stay out of the apps** for now (Salem: "until its up and then do payment system").
+- **Tests:** `tests/push-22058.test.mjs` (a real API with a fake Google and a fake Apple: signatures checked with the public keys, the right
+  phone, the right "open" data, no DM words, switches, dead phones forgotten, only the owner removes a phone; keys dropped into
+  `push-keys/` switch it on without a restart; the folder is never served; app shell and browser pieces).
+- **Not checked on a real phone or in a real browser** (none here); a real notification needs Salem's keys and a new app build.
+- **Undo:** remove `app.use(pushRouter)` and the three `notifyPhonesLater` calls (the tables can stay); remove `syncPhonePush` /
+  `forgetThisPhone` calls and `<PhoneNotificationsPanel />`, `<CameraButtons />`, the `nativeShare` lines; `npm uninstall
+  @capacitor/push-notifications @capacitor/share` in apps/uminion-app and `npx cap sync`; remove the entitlement lines.
+
+### 22.059 v3.07.01 LIVE: desktop mute button back on the avatar's top-left corner
+
+- **What (Salem, with a screenshot; first made 2026-12-17 as "22.037", kept aside while the newer code was pulled, re-applied here as 22.059
+  because 22.037 is the Million-Pixel entry):** on a wide desktop screen the mute/unmute button had drifted left, away from the big U avatar,
+  into the empty space beside it. It belongs on the avatar's top-left corner, opposite the X. Desktop only; phones unchanged.
+- **Why it drifted:** since 13.056 it was placed at `left-2` of the whole top-right section (`MainUhubFeatureV001ForMyProfileSettingsTopRightSection`,
+  one fifth of the screen wide). The avatar sits at that section's right end, so the wider the screen, the further apart they were.
+- **Fix:** `includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx`: a small `relative` wrapper (`data-avatar-corner-anchor`)
+  around the avatar; the button (`data-unmute-corner`, still `!isMobile` only) sits on that wrapper's top-left corner, half outside it
+  (`left-0 top-0 -translate-x-1/2`). It stays outside the avatar's own click area, so pressing it never opens Log In / the profile.
+  The old line is kept struck out. Rebuilt `includes/uhub/dist/`.
+- **Checked (preview on the v3.7 code, headless browser, 2026-12-22):** 2160×1160 and 1366×768: the button's centre is on the avatar's top-left
+  corner, left of the X, no phone sound row, pressing it does not open Log In; click answers in 56 / 158 ms, longest freeze 0.27 / 0.38 s.
+  390×844 phone: no corner button, the phone sound button still in the account row, longest freeze 0.19 s. No page errors.
+- **Commit:** "v3.07.01 LIVE" (Salem's title).
+- **Undo:** `git revert` this commit (the button goes back to `absolute left-2 top-0` of the section), then `npm run build` in `includes/uhub`.
 
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
@@ -6139,7 +6274,7 @@ a new app build is only needed when the shell itself changes** (icon, name, perm
 4. **Try it on a phone:** send the `.apk` to an Android phone, open it, allow "install unknown apps" for that once. Log in, play UnionRadio, open
    the stores and Million-Pixel (Option 1's packs are hidden inside the app on purpose: digital goods must be bought on the website, 21.021).
 5. **Create the app in Play Console:** Create app → name "Uminion", app, free. Fill in: App access (the reviewer account), Ads (no), Content
-   rating questionnaire (answer honestly; the +18 areas mean Mature/18+), Target audience (13 and over, or 18+), Data safety (21.021 lists the
+   rating questionnaire (answer honestly; the +18 areas mean Mature/18+), Target audience (~~13 and over, or 18+~~ 18 and over only, 22.057), Data safety (21.021 lists the
    answers), Data deletion (the delete-account page; leftovers are erased 30 days later, purchase records kept for tax law).
 6. **Store listing:** short and full description, the icon (`apps/uminion-app/resources/icon.png`), at least two phone screenshots, and a
    feature graphic (1024 × 500).
@@ -6175,6 +6310,236 @@ GitHub and to App Store Connect); a rented Mac or a friend's Mac also works.
 Push notifications for umiMail and UnionRadio live shows (Quest 65), saving episodes to listen offline (Quest 130), and the volume buttons voting
 on what is playing (Quest 152). Each one also helps Apple see the app as more than a website.
 
+### 24.5 Store review: what is ready, what is Salem's, and what the stores may refuse (2026-12-20, 22.057)
+**Ready in the code:** the app shell (`apps/uminion-app`, Android + iOS folders, app id `com.uminion.app`), the Android build on GitHub
+(Actions → "Build the Android app (manual)"), the privacy page and the delete-account page (both at www.uminion.com), Delete My Account inside the
+app (Settings), Report + Block on chat, direct messages, profiles, World Feed, comments, MemeBox (22.057), TheGardenBux, UnionRadio#15 and UmiMatch,
+an 18+ gate on UmiMatch, and no PixelTicket buying inside the apps.
+
+**Salem's own steps (only the account owner can do them):** the Google Play Console account and the Apple Developer Program (with a D-U-N-S
+number for the Union), the Android upload key (24.2 step 1) and the four GitHub secrets, a Mac or a cloud Mac service (Codemagic) for iPhone,
+store listings (descriptions, screenshots, the icon), the Data safety (Google) and App Privacy (Apple) forms from the privacy page and 21.021, the
+age rating questionnaires, and a normal (not admin) reviewer account.
+
+**What the stores may refuse, and what to do:**
+1. **Ages: settled 18+** (Salem, 2026-12-20: "Whole website should say in privacy page 18+"). The privacy page ("Children") and the sign-up box
+   (`features/auth/AuthModal.tsx` `termsText`, "you agree (that you are 18+ …)") both say 18. Store forms: Apple age rating 18+, Google Target
+   audience 18 and over only, content rating answered honestly (dating, mature content).
+2. **Terms with a zero-tolerance line (Apple 1.2).** Apple wants the Terms members agree to at sign-up to say objectionable content and abusive
+   members aren't tolerated. Text to paste into the Terms page (user id 1 edits it in the uHub):
+   > **Community rules.** There is no tolerance for objectionable content or abusive members on Uminion: no hate, harassment, threats, sexual
+   > content involving minors, spam or scams. You can report any post, message or member and block anyone. The admin reviews reports within 24
+   > hours, removes content that breaks these rules and can ban the member who posted it.
+   Apple also expects reports to be acted on within 24 hours. **Done in the code (22.057):** the same rules are in the sign-up box members tick
+   (`termsText`, "COMMUNITY RULES:>"). The Terms page itself (uHub button 9999, page 715) lives in the uHub database: paste it there (24.6 step A3).
+3. **"Just a website" (Apple 4.2, the biggest Apple risk).** Apple can refuse an app that only shows a website, because people could open the
+   same site in Safari. Our app shows the live site, so the reviewer may say "this is a website, not an app". What helps: telling them in the
+   review notes what the app does that Safari can't do as well (recording with the camera and microphone for UnionRadio and Go-Live!, maps,
+   the member community), and, the strongest fix, phone notifications (Quest 65: a new umiMail or a live show makes the phone buzz). If Apple
+   refuses under 4.2, we add notifications and send it again; Google rarely refuses for this. **Built in v3.7 (22.058):** phone notifications
+   (umiMail, friends' messages, chat replies; members choose in Settings → Phone notifications), the phone's own share menu, and Take photo /
+   Record video straight from the camera. Notifications start once Salem adds the keys (24.7).
+4. **Digital items (Apple 3.1.1, Google Payments policy).** PixelTickets are digital, so the apps don't sell them (packs hidden, checkout
+   refuses them with "PixelTickets aren't sold inside the app yet.", and since 22.057 no "buy it on the website" line). Physical store items with Stripe are allowed. Tickets bought on the website
+   can be used in the app; Apple's rule 3.1.3(b) says such items should also be buyable in the app, so a strict reviewer may ask for it. Options:
+   (a) keep as is and explain in the review notes that the app sells no digital items (simplest, no fees); (b) add Apple and Google in-app
+   purchases for PixelTicket packs (they keep 15–30%; needs a plugin such as RevenueCat and server checks before tickets are added); (c) in the
+   US only, a link out to the website's checkout (Apple's US rules allow it since 2025; Google has its own US programme). unionDollars spending
+   stays on PixelTickets only (Salem), so it is hidden in the apps too.
+5. **UmiMatch (dating):** 18+ gate, report and block exist. The age rating questions about dating and mature content must be answered yes.
+
+### 24.6 Everything, from zero to live in both stores, step by step (2026-12-20, 22.057)
+(Salem: "What are the step by step instructions for entirety of getting these up on app stores. Step by step without missing anything.")
+This replaces nothing above; it puts every step in order. Only the account owner can do these steps. Allow 2–4 weeks in total: account checks
+take days, Google's closed test takes 14 days for a new personal account, and each review takes 1–7 days.
+
+**A. Get ready (once)**
+1. **Decide whose name the apps go under.** As an **organisation** (the Union) the stores show the Union's name, but you need a legal
+   organisation and a free **D-U-N-S number** (request it from Dun & Bradstreet; Apple has a lookup page that links to it; it can take up to
+   2 weeks). As an **individual** the stores show your own legal name, and no D-U-N-S is needed. Use the same choice for both stores.
+2. **Make a store reviewer account** on www.uminion.com: a normal member account (not an admin), with a profile picture, one MemeBox post and
+   one chat message, so reviewers can see reporting and blocking. Save its username and password in your password manager.
+3. **Put the Community rules on the Terms page** (Apple checks for them). Log in to www.uminion.com as your top admin (user id 1) → open the uHub
+   → under the 10,000 buttons, type **715** in the "Page __ of 715" box → press **Button 9999** (Terms of Use & Service) → **Update?** → paste
+   the Community rules paragraph from 24.5 item 2 → **Save?** → make sure the button next to it says **Enabled** (green), so everyone can open
+   the page. (The same rules are already in the sign-up box.)
+4. **Check the two store pages open on a phone:** https://www.uminion.com/privacy-policy.html and https://www.uminion.com/delete-account.html.
+   They go live when this update is pushed and deployed.
+5. **Pick a public contact email** for the store pages (both stores show it to everyone) and the support web address
+   (https://www.uminion.com).
+6. **Ready-made pictures** (in the repository, `apps/uminion-app/resources/`): `icon.png` (1024 × 1024, Apple), `store/play-icon-512.png`
+   (512 × 512, Google), `store/play-feature-graphic-1024x500.png` (Google's banner). **Screenshots** you take yourself, below.
+7. **Write the descriptions once** (both stores use them): an app name ("Uminion"), a short line of up to 30 characters for Apple's subtitle
+   and up to 80 for Google's short description (for example "Your Union's radio, stores, MemeBox and chat"), and a longer description of what
+   members can do (UnionRadio#15, unionTV, Go-Live!, the stores, MemeBox, TheGardenBux, chat rooms, UmiMatch for adults, the Pantry Finder).
+
+**B. Android: Google Play** (do 24.7 part A first, so the first Android build already has phone notifications)
+1. **Make the Google Play developer account:** play.google.com/console → sign up with a Google account you will keep → choose organisation or
+   personal (A1) → pay the one-time US $25 fee → verify your identity (photo ID) and phone number when asked. Wait for the approval email.
+2. **Make the upload key (once, from your phone, through the VPS):** Hostinger → your VPS → Browser terminal, then type:
+   `docker run --rm -it -v /root/appkey:/k eclipse-temurin:21 keytool -genkeypair -v -keystore /k/uminion-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias uminion`
+   It asks for a password (type it twice; use a long one from your password manager), then name and organisation questions (any honest
+   answers), then "yes". Then type `base64 -w0 /root/appkey/uminion-upload.jks` and copy the long line it prints into a secure note in your
+   password manager, together with the password and the word `uminion` (the alias). **That note is the key and its only backup:** losing it
+   means asking Google for a new upload key. Then delete the file from the VPS: `rm -r /root/appkey`.
+3. **Give GitHub the key:** github.com → the repository → Settings → Secrets and variables → Actions → **New repository secret**, four times:
+   `UMINION_ANDROID_KEYSTORE_BASE64` = the long line; `UMINION_ANDROID_KEYSTORE_PASSWORD` = the password; `UMINION_ANDROID_KEY_ALIAS` =
+   `uminion`; `UMINION_ANDROID_KEY_PASSWORD` = the same password (keytool uses one password for both unless you gave two).
+4. **Build the app:** github.com → the repository → **Actions** → "Build the Android app (manual)" → **Run workflow** → pick `main` → wait
+   about 10 minutes for the green tick → open the run → **Artifacts** → download `uminion-android`. Inside: a `.aab` (for Google Play) and a
+   `.apk` (to try on a phone).
+5. **Try it on an Android phone:** open the `.apk`, allow "install unknown apps" once, then check: log in, sign up shows the Community rules,
+   UnionRadio plays, a recording works (microphone permission), Go-Live! (camera permission), the stores and a checkout with Stripe, MemeBox
+   Report, Settings → Delete My Account opens. Take **at least 2 phone screenshots** (4–8 is better) while you are in it.
+6. **Create the app:** Play Console → **Create app** → name "Uminion", default language, App (not game), Free, tick the declarations → Create.
+7. **Fill in "App content"** (Play Console → Policy → App content; each item has a Start button):
+   - **Privacy policy:** https://www.uminion.com/privacy-policy.html
+   - **App access:** "All or some functionality is restricted" → add the reviewer account's username and password (A2) and say "Log in from
+     the top of the page".
+   - **Ads:** No ads.
+   - **Content rating:** start the questionnaire, category Social/Communication; answer honestly: members talk and share pictures and videos,
+     there is a dating area for adults, some areas are marked 18+, members can buy physical items. It gives the rating automatically.
+   - **Target audience and content:** **18 and over only**.
+   - **News app:** No. **Government app:** No. **Health:** none. **Financial features:** none (sellers' withdrawals are switched off; answer
+     again if they are switched on later).
+   - **Data safety:** use the answers in README 21.021 together with the privacy page: you collect account details (username, email, phone if
+     given), what members post (messages, photos, videos, audio), purchase history, approximate location for UmiMatch, app activity counts,
+     crash/error records, and **Device or other IDs** (the phone's notification address, for app functionality, since v3.7); data is sent
+     over HTTPS (encrypted in transit); people can ask for deletion; payment details go to Stripe.
+   - **Data deletion:** https://www.uminion.com/delete-account.html; account deletion also works inside the app (Settings → Delete My Account).
+   - **Advertising ID:** No.
+8. **Store listing** (Play Console → Grow users → Store presence → Main store listing): name, short and full description (A7), the 512 icon,
+   the feature graphic, the phone screenshots, category **Social**, the contact email (A5) and website. Save.
+9. **Countries:** Production → Countries/regions → add the countries you want (for example United States only at first).
+10. **Internal test first (quick, no review):** Test and release → Testing → **Internal testing** → Testers → create a list with your own
+    Google account → Create new release → upload the `.aab` → accept **Play App Signing** when asked (Google keeps the final signing key) →
+    release name "1.0" → Save → Review → Start rollout. Open the tester link on your Android phone and install it from the Play Store.
+11. **Closed test (needed for a NEW personal account):** Google requires personal accounts made after November 2023 to run a closed test with
+    **at least 12 testers who stay opted in for 14 days in a row** before you can go to Production. (An organisation account skips this.)
+    Testing → **Closed testing** → create a track → add testers by email (12 or more people with Android phones and Google accounts; members
+    of the Union are fine) → upload the same `.aab` → send it for review → share the opt-in link with the testers and ask them to install it
+    and keep it for 14 days. Play Console shows a counter.
+12. **Apply for Production:** when Play Console says you can (Dashboard → "Apply for production"), answer its short questions about the test,
+    then Production → **Create new release** → add the `.aab` (or a newer one) → release notes ("First release") → **Send for review**.
+    Review usually takes 1–7 days. When approved, it goes live (you can choose "managed publishing" to press the button yourself).
+
+**C. iPhone: Apple App Store** (do 24.7 part B after step C3, before the first build)
+1. **Join the Apple Developer Program:** developer.apple.com/programs → **Enroll** → sign in with an Apple ID that has two-factor sign-in on →
+   organisation (with D-U-N-S) or individual (A1) → pay US $99 a year. Wait for the approval email (a day to two weeks; organisations get a
+   phone call to check).
+2. **Agreements:** appstoreconnect.apple.com → **Business** (Agreements, Tax and Banking) → make sure the Free Apps agreement is active. (Banking
+   and tax forms are only needed if the app itself ever sells something through Apple.)
+3. **Register the app's ID:** developer.apple.com → Account → Certificates, Identifiers & Profiles → **Identifiers** → + → App IDs → App →
+   description "Uminion", Bundle ID **Explicit** `com.uminion.app` → Continue → Register.
+4. **Create the app record:** App Store Connect → **Apps** → + → New App → iOS, name "Uminion" (if taken, "Uminion Union"), primary language,
+   bundle ID `com.uminion.app`, SKU `uminion-app`, Full access → Create.
+5. **Build it without a Mac, with Codemagic** (codemagic.io; free minutes each month are usually enough):
+   1. App Store Connect → Users and Access → **Integrations** → App Store Connect API → **+** → name "Codemagic", access **App Manager** →
+      Generate → **Download API Key** (it downloads once only) and note the **Issuer ID** and **Key ID** shown on that page.
+   2. codemagic.io → sign up with GitHub → **Add application** → the repository → type **Ionic Capacitor** (or "Other").
+   3. Codemagic → Teams/Personal settings → **Integrations** → Developer Portal → **Connect** → paste the Issuer ID and Key ID and upload the
+      key file. (Never put that key in the repository: it is public.)
+   4. In the app's workflow settings: project path `apps/uminion-app`; build for **iOS**; a "pre-build" script of `npm ci` and
+      `npx cap sync ios`; Xcode project `ios/App/App.xcodeproj`, scheme `App`; **Code signing → Automatic**, bundle ID `com.uminion.app`,
+      distribution **App Store**; Xcode version **latest** (Apple refuses uploads made with old versions); **Distribution → App Store
+      Connect → Publish**, with "Submit to TestFlight" ticked; build number set automatically.
+   5. **Start new build.** About 15–25 minutes later the build shows in App Store Connect → the app → **TestFlight** (Apple checks it first,
+      usually within an hour).
+   (With a Mac instead: install Xcode and Node.js; in `apps/uminion-app` run `npm ci` and `npx cap sync ios`; open `ios/App/App.xcodeproj`;
+   Signing & Capabilities → your team; Product → Archive → Distribute App → App Store Connect → Upload.)
+6. **Try it with TestFlight:** App Store Connect → TestFlight → Internal Testing → + → add yourself → install the **TestFlight** app on your
+   iPhone → open the invite → install Uminion. Check the same list as B5 and take screenshots: Apple needs screenshots from a **6.9-inch
+   iPhone** (iPhone 16/17 Pro Max or Plus size; 1320 × 2868 or 1290 × 2796) and, because the app also runs on iPads, from a **13-inch iPad**
+   (2064 × 2752 or 2048 × 2732). Without those phones, Codemagic or a friend's device can take them; or ask me to make the app iPhone-only, so
+   iPad screenshots aren't needed.
+7. **Fill in the App Store page** (App Store Connect → the app → the "1.0 Prepare for Submission" page and the left menu):
+   - **Screenshots**, **subtitle**, **description**, **keywords** (for example: union, radio, community, memes, chat, store), **support URL**
+     https://www.uminion.com, **marketing URL** (optional), **copyright** (for example "2026 Uminion Union").
+   - **App Information:** category **Social Networking**, content rights "Yes, I have the rights" (the app shows your own site).
+   - **Age Rating:** answer the questions honestly (user-generated content: yes; dating: yes; mature or suggestive themes: yes, in 18+
+     areas). Expect **18+**.
+   - **App Privacy:** privacy policy URL https://www.uminion.com/privacy-policy.html; then "Get Started" and tick the same kinds of data as
+     Google's Data safety (B7): contact info (email, phone), user content (messages, photos, videos, audio), purchases, coarse location
+     (UmiMatch), usage data, diagnostics and **Identifiers → Device ID** (the phone's notification address, since v3.7); all **linked to
+     the user**, **not used for tracking**.
+   - **Pricing and Availability:** Free; the countries you want.
+   - **App Review Information:** the reviewer account (A2), your name, phone and email for Apple to reach you, and these **review notes**:
+     "Uminion is a members' community app for a union. Members get phone notifications for umiMail, messages from friends and replies in
+     chat rooms (each switchable in Settings → Phone notifications), record and listen to UnionRadio#15 shows (microphone), go live with
+     video (camera), take photos and videos straight from the camera for MemeBox and TheGardenBux posts, share posts through the phone's own
+     share menu, chat in rooms, find food pantries on a map, and buy physical union merchandise (paid with Stripe; no digital items are sold
+     in the app). Every post, message and member can be reported (flag button) and blocked; reports
+     reach the admin, who acts within 24 hours. The dating area (UmiMatch) and the whole app are for adults 18+. Accounts can be deleted in
+     Settings → Delete My Account."
+   - **Build:** in the "Build" box press + and pick the TestFlight build.
+   - **Version release:** manual or automatic after approval.
+8. **Submit:** **Add for Review** → **Submit to App Review**. The answer usually comes within 1–3 days by email.
+
+**D. If a store refuses the app**
+1. Read the message in Play Console (Policy status / Inbox) or App Store Connect (**App Review** / Resolution Center). It names the rule.
+2. Send it to me word for word; most fixes are in the website (no new app build), some need a new build (then B4/C5 again with a higher
+   version number).
+3. Reply in the same place saying what changed, and send it again. If you think they misunderstood, you can reply with an explanation
+   instead; Apple also has an appeal form (developer.apple.com/contact/app-store, "Appeal an App Review decision").
+4. Likely ones and their fixes: Apple 4.2 "just a website" (24.5 item 3: phone notifications); a missing or broken reviewer login (check A2
+   still works); screenshots that don't match the app; Data safety / App Privacy answers that don't match the privacy page.
+
+**E. Updates later**
+1. **Website changes reach both apps at once.** Push and deploy as usual; no new app build and no review.
+2. **A new app build** is only needed when the app shell changes (name, icon, permissions, a new phone feature like notifications):
+   - Android: raise `versionCode` by 1 (and `versionName`, for example "1.1") in `apps/uminion-app/android/app/build.gradle`, push, then B4 →
+     Play Console → Production (or a test track) → Create new release → upload → Send for review.
+   - iPhone: raise `MARKETING_VERSION` (for example 1.1) in Xcode or Codemagic's settings (the build number rises by itself), C5 → in App
+     Store Connect press + next to "iOS App" to make version 1.1 → pick the build → Submit for Review.
+3. **Yearly:** renew the Apple Developer Program (US $99), and answer Google's yearly target-version notice (raise `targetSdkVersion` in
+   `apps/uminion-app/android/variables.gradle` when Google asks; it is 37 today).
+4. **When the site starts collecting something new,** update the privacy page, Google's Data safety and Apple's App Privacy the same day.
+
+### 24.7 Phone notifications: the keys only Salem can make (2026-12-20, 22.058, v3.7)
+The code is ready (README 22.058). Notifications start the moment these keys are in place: no code change, no restart (the server looks for
+them every minute). Keys are passwords for sending notifications: **never put them in GitHub** (the repository is public), except the one
+file in A3, which is meant to sit inside the app.
+
+**A. Android (Google's Firebase), about 10 minutes**
+1. Go to **console.firebase.google.com** and sign in with the same Google account as the Play Console → **Create a project** → name
+   "Uminion" → turn Google Analytics **off** → Create project.
+2. On the project's page press **Add app** → the Android robot → Android package name **com.uminion.app**, nickname "Uminion" →
+   **Register app** → **Download google-services.json** → press Next / Continue to the end (the code steps are already done).
+3. Open the downloaded file on your phone (Files app; if it won't open, rename it to end in `.txt`), **Select All → Copy**. Then
+   github.com → the repository → Settings → Secrets and variables → Actions → **New repository secret** → Name
+   `UMINION_ANDROID_GOOGLE_SERVICES_JSON` → paste → **Add secret**. Every Android build from now on includes it.
+4. Back in Firebase: the gear next to "Project Overview" → **Project settings** → **Service accounts** → **Generate new private key** →
+   Generate key. A second file downloads (a long name ending in `.json`). **This one is secret.**
+5. Put it on the server: Hostinger → your VPS → **Browser terminal**, type this line and press Enter:
+   `docker exec -i $(docker ps --format '{{.Names}}' | grep -m1 uhub-api) sh -c 'mkdir -p /app/data/push-keys && cat > /app/data/push-keys/firebase-service-account.json' <<'EOF'`
+   then paste the whole text of that second file, press Enter, type `EOF` and press Enter.
+6. Delete the downloaded secret file from your phone (or keep it only in your password manager).
+
+**B. iPhone (Apple's push service), about 10 minutes**
+1. developer.apple.com → Account → Certificates, Identifiers & Profiles → **Identifiers** → `com.uminion.app` → tick **Push Notifications**
+   → Save.
+2. **Keys** → **+** → name "Uminion push" → tick **Apple Push Notifications service (APNs)** → Configure: environment **Sandbox &
+   Production**, key restriction **Team Scoped (All Topics)** → Save → Continue → **Register** → **Download** (Apple lets you download it
+   only once). The file is called `AuthKey_` + the **Key ID** + `.p8`. Write down the Key ID (also shown on the page) and your **Team ID**
+   (Account → Membership details).
+3. Open the key file's text on your phone: in the Files app, long-press it → Rename → add `.txt` to the end → open → Select All → Copy.
+4. Put it on the server (Browser terminal). In the first line, replace `XXXXXXXXXX` with your Key ID, keeping Apple's file name:
+   `docker exec -i $(docker ps --format '{{.Names}}' | grep -m1 uhub-api) sh -c 'mkdir -p /app/data/push-keys && cat > /app/data/push-keys/AuthKey_XXXXXXXXXX.p8' <<'EOF'`
+   paste the key text, press Enter, type `EOF`, Enter. Then the Team ID (replace `YOURTEAMID`):
+   `docker exec -i $(docker ps --format '{{.Names}}' | grep -m1 uhub-api) sh -c 'cat > /app/data/push-keys/apple-team-id.txt' <<'EOF'`
+   then type your Team ID, Enter, `EOF`, Enter.
+5. Delete the key file from your phone (or keep it only in your password manager).
+
+**C. Check it works**
+1. Signed in on www.uminion.com as user id 1, open **https://www.uminion.com/api/push/admin/status**. It shows `"ready": {"android": true,
+   "ios": true}` once both sets of keys are in, how many phones signed up, and how many notifications went out.
+2. Install the app (B5 or C6 in 24.6), sign in, answer **Allow** when it asks about notifications, then from another account send yourself a
+   umiMail: the phone buzzes. Settings → Phone notifications has the three switches.
+3. To check the files are there: `docker exec $(docker ps --format '{{.Names}}' | grep -m1 uhub-api) ls -l /app/data/push-keys`.
+
+**If a key is ever exposed:** Firebase → Service accounts → delete that key and generate a new one; Apple → Keys → revoke it and make a new
+one; then repeat A5 or B4 with the new file. The keys live on the data volume, so deploys keep them.
+
 ## 25. Share buttons and their links: what each one shares, the link it makes, and what opens (2026-12-20)
 
 (Salem: "Make sure the readmes explain the sharebuttons and their paths and how theyre used so future coding ai aigents and coders can read it
@@ -6200,8 +6565,8 @@ and know it.") Every Share button on the site works the same way, so a new one s
 | Share button (where it sits) | Link | What opens | Code |
 |---|---|---|---|
 | Product close-up, under the X top right | `?uhubproduct=<product id>` or `?uhubproduct=c<carousel item id>` | that product's close-up | `lib/product-share.ts`, `GET /api/products/shared/:key` (products.ts) |
-| Million-Pixel#23, under the layer 10 button (also the welcome umiMail's button) | `?uhubopen=millionpixel` | Million-Pixel#23, like the palm-tree button | `lib/product-share.ts` (`placeShareLink`, `OPEN_PLACE_EVENT`) |
-| Every MemeBox post, very bottom right (all six MemeBoxes) | `?uhubmeme=<post id>` | UnionNews#14; the first MemeBox starts on that post | `lib/post-share.ts`, `GET /api/memes/posts/shared/:id` (memes.ts) |
+| Million-Pixel#23, under the layer 10 button, icon only (22.055) (also the welcome umiMail's button) | `?uhubopen=millionpixel` | Million-Pixel#23, like the palm-tree button | `lib/product-share.ts` (`placeShareLink`, `OPEN_PLACE_EVENT`) |
+| Every MemeBox post: the small card (bottom right), the close-up opened by clicking a post (far right of Prev · Random · Next) and the favourites close-up; emoji only (22.054) | `?uhubmeme=<post id>` | UnionNews#14; the first MemeBox opens that post's close-up | `lib/post-share.ts`, `GET /api/memes/posts/shared/:id` (memes.ts) |
 | Every TheGardenBux post, very bottom right (beside "Edited") | `?uhubgarden=<post id>` | TheGardenBux, on that post | `lib/post-share.ts`, `GET /api/gardenbux/posts?first=<id>` (gardenbux.ts) |
 | Every uHome-Hub chatroom, very bottom right (under the message box) | `?uhubchat=<page>-<room>` (page 1–30, room 1–7; page 10 has rooms 1–3) or `?uhubchat=u<member room id>` | that Sister Union page's chat window, on that room | `lib/post-share.ts`, `GET /api/chatrooms/:id` (user-chatrooms.ts) |
 | UnionRadio#15 episodes and broadcasts | `?unionradio=e<episode id>` or `?unionradio=b<broadcast id>` | UnionRadio#15 with that item on top | `features/unionradio/radio-share.ts` (13.056) |
@@ -6209,8 +6574,9 @@ and know it.") Every Share button on the site works the same way, so a new one s
 
 ### 25.3 What someone sees in the edge cases
 
-- **MemeBox post:** anyone can open it, logged in or not. It stays on screen (it doesn't move on by itself) until they press Next / Previous,
-  swipe, or press the green **X** at its top right ("Shared with you" bar), which moves the MemeBox on to its other posts. A removed post: "That
+- **MemeBox post:** anyone can open it, logged in or not. It opens in the post's close-up (22.054): the ✕ at its top right closes it, and Prev
+  Post · Random · Next Post move on. After closing, the small card stays on that post (it doesn't move on by itself) until they press Next /
+  Previous or swipe. A removed post: "That
   MemeBox post was removed." A post hidden by votes (5 more 👎 than 👍) shows the usual "Hidden by viewers" box with "Show anyway". The MemeBox can
   be drawn twice while the uHub settles, so it keeps the shared post for 10 seconds after first showing it (`clearSharedPost('meme', 10000)`).
 - **TheGardenBux post:** needs a login. A visitor sees "Log in to see this TheGardenBux post." and the log-in window; right after logging in,
@@ -6234,3 +6600,110 @@ and know it.") Every Share button on the site works the same way, so a new one s
    needs a login. Never show anything from the link without the server's answer.
 5. Add the link to the table above, a test (see `tests/post-share-22052.test.mjs`, `tests/chat-share-22053.test.mjs`), and the README section 22
    entry for the change.
+
+## 26. Growing past one server: more servers, load balancers, bigger databases, redundancy and sharding (2026-12-20)
+
+(Salem: "the readme lays out instructions in a section for how my code can be upgraded for handling different servers, load balancers, database
+expansions with redundancy and sharding, so that way we can handle such upgrades in the future.") Written for future coders and AI agents.
+Read 26.1 first: it says how the site is built today, because every step after it starts from there. Do the steps in order; each one is useful
+on its own, and none needs the next. Watch Traffic → page 6 "Room left" and page 9 "Growth + capacity" to know WHEN a step is needed.
+
+### 26.1 How it works today (one VPS)
+
+- **One Hostinger VPS** (README 14–15) runs Docker Compose stack `uminionclassicv001`. Host **nginx** takes HTTPS for uminion.com and sends it to
+  **Apache + WordPress** (container `wordpress`, published on 127.0.0.1:4002). Apache proxies `/api`, `/socket.io`, `/data` to **uhub-api**
+  (Node, port 4001) and `/pantry-api` to **pantry-api** (port 4000) (`apache-uhub-proxy.conf`).
+- **Databases:**
+  - **MySQL** `uminiondb` in the shared container `container_uminionmysql`: WordPress + WooCommerce (products, orders, Stripe). Already a real
+    database server, so it is the easiest part to grow.
+  - **SQLite files** in the `uhub_data` volume, opened directly by uhub-api: `database.sqlite` (accounts and most data), `memebox.sqlite`
+    (MemeBox, attaches `database.sqlite` as `accounts`), `usersAddedProfileAndCoverImages.sqlite`; `logs.sqlite` in its own `uhub_logs` volume;
+    pantry-api has its own `database.sqlite`. SQLite = one file, one writer at a time, on the local disk. Fast and simple, but only ONE server
+    can write to each file.
+- **Files:** pictures, videos and recordings in `DATA_DIRECTORY/uploads/…` (memes, gardenbux, uniontv, …) on the same volume, served by
+  uhub-api (`static-serve.ts`, cached a year). WordPress media is in the `uminion_wordpress_site` volume.
+- **Kept in uhub-api's memory** (lost on restart, NOT shared between two copies): Socket.IO rooms (chat, UnionRadio live, UmiMatch), rate
+  limits (`makeRateLimiter` in `request-guards.ts`), short caches (bans 30 s, public lists 60 s), presence counts, the Chatroom 3 unlocks.
+- **Timers inside uhub-api** (`setInterval`): store sync (hourly), MemeBox big-upload queue, umiMail queue, account purge, soft-delete clean-up,
+  UnionRadio scheduler, site checks + alerts (every 5 min), log clean-up. Two copies of uhub-api would run every one of them twice.
+- **Logins** are a JWT cookie checked in `auth-middleware.ts` (plus `token_version` in `users`), so any server with the same `JWT_SECRET` can
+  check a login. That part already works with many servers.
+
+### 26.2 Step 1: a bigger VPS and real backups (no code change)
+
+1. Upgrade the VPS plan (more CPU, memory, disk) in Hostinger. Nothing in the code changes; `up -d` brings everything back.
+2. Automatic backups (Quest 20): every night copy each SQLite file with `sqlite3 <file> ".backup <copy>"` (never a plain copy while it runs),
+   `mysqldump` uminiondb, and the uploads folders, to a different place (another server or object storage). Keep 7 daily + 4 weekly.
+   Traffic page 6 "Backups" shows how old the last one is.
+3. Test a restore on the preview once a month (README 16). A backup that was never restored is a guess.
+This is the step for "Room left" warnings: more disk first.
+
+### 26.3 Step 2: pictures and videos off the server's own disk (object storage)
+
+Files are the part that grows fastest (Room left → Uploads). Move them to S3-compatible object storage (for example Hostinger Object
+Storage, Backblaze B2, Cloudflare R2 or AWS S3):
+1. Write one small module (say `server/file-store.ts`) with `save(folder, name, path)`, `remove(folder, name)` and `urlFor(folder, name)`,
+   first backed by the local disk exactly as today. Change every place that writes into `uploads/` to use it: `memes.ts`, `gardenbux.ts`,
+   `meme-upload.ts` (`storeMemeUpload`), `unionradio.ts`, `safe-picture.ts`, `picture-assets.ts`, `user-photos-db.ts`, the shipping photos in
+   `server/store/`. Tests first, behaviour unchanged.
+2. Add an S3 backend to the same module (keys only in the VPS environment, never in the repo). New files go there; `urlFor` gives a public
+   CDN address. Old addresses (`/api/uploads/...`) keep working through `static-serve.ts` until a one-time script has copied every old file and
+   rewritten the stored addresses (backup first, count before and after, like 13.016).
+3. Once nothing reads the local folder, the API servers hold no files, which Step 4 needs.
+
+### 26.4 Step 3: a load balancer in front, and the API as more than one copy
+
+A load balancer spreads visitors over several copies of a server. nginx can already do it (`upstream` block), or Hostinger/Cloudflare's.
+Before uhub-api can run as two copies, these must move out of memory (26.1):
+1. **Socket.IO:** add the Redis adapter (`@socket.io/redis-adapter`) and a Redis server, so a chat message sent to copy A reaches people on copy
+   B. Turn on sticky sessions in the load balancer (`ip_hash` in nginx), because Socket.IO's polling start needs the same copy each time.
+2. **Rate limits, ban cache, presence, Chatroom 3 unlocks:** store them in Redis (with expiry) instead of a `Map`.
+3. **Timers:** run them in ONE place only. Simplest: an environment switch `UHUB_RUN_JOBS=1` on exactly one copy (each `setInterval` checks it),
+   or a separate `uhub-worker` container from the same image that runs only the jobs.
+4. **SQLite:** still one writer. Until Step 4, all copies must reach the same files on ONE machine, so this step means several copies on one
+   bigger server (more CPU cores), not several servers. Never put SQLite files on a network share (NFS/SMB): it corrupts them.
+5. nginx: `upstream uhub { ip_hash; server 127.0.0.1:4001; server 127.0.0.1:4011; }`, and give Apache's proxy the upstream instead of one address.
+
+### 26.5 Step 4: the uHub data in a real database server (PostgreSQL or MySQL)
+
+This is what allows several servers and real redundancy for the uHub's own data.
+1. Kysely (all queries in `server/`) supports PostgreSQL and MySQL, so most queries stay. What needs work: raw `sql\`…\`` pieces written for
+   SQLite (`random()`, `datetime('now')`, `INSERT OR IGNORE`, `PRAGMA`, `ATTACH … AS accounts`, triggers in `meme-db.ts`, `init-data.cjs` and
+   `init-sweep-batches.cjs`), and the cross-file joins (`withSchema('accounts')`) that become plain joins in one database.
+2. Order: make `db-types.ts` the schema for the new server; write migrations from `init-data.cjs` + `init-sweep-batches.cjs`; run the whole test
+   suite against the new server (the tests build throwaway databases, so they need a throwaway PostgreSQL/MySQL); copy the data with a script
+   that counts every table before and after; switch with a short maintenance window; keep the SQLite files as the backup.
+3. Money tables (`WalletLedger`, `UnionDollarLog`, `StoreActionLog`, `StoreMailRecords`, `PixelTicketLedger`) move first-class: same append-only
+   rules, `moneyCheck()` must pass on the copy before the switch.
+4. `logs.sqlite` can stay SQLite on each server (each server keeps its own logs) or move too.
+
+### 26.6 Redundancy: replicas, backups and failover
+
+- **MySQL / PostgreSQL replicas:** one primary takes writes, one or more replicas copy it live and answer reads. If the primary dies, a replica is
+  promoted (failover). Managed databases (Hostinger, DigitalOcean, AWS RDS) do this for you; that is the easiest road.
+- **Reads to replicas:** give Kysely two connections (writer + reader) and send only reads that can be a second old to the reader (feeds,
+  MemeBox, store lists). Anything about money, logins or right-after-write reads stays on the writer.
+- **Until Step 4 (SQLite):** redundancy = frequent backups, or Litestream (streams each SQLite file's changes to object storage every second;
+  a lost server is rebuilt from it). Litestream needs no code change, only a sidecar container per SQLite file.
+- **WordPress:** two WordPress containers behind the load balancer need a shared `wp-content/uploads` (object storage plugin) and the same
+  MySQL. Logins there are cookies, so they work across copies.
+- **Two servers in two places** (two data centres) is the last step: replicas in both, the load balancer or DNS sends visitors to the healthy one.
+
+### 26.7 Sharding (only when one database server is too small)
+
+Sharding = splitting ONE kind of data over several database servers by a key, so each holds part of it. It is the last resort; a bigger database
+server and replicas carry a site far beyond today's size. If it is ever needed:
+1. Pick the key per table: `user_id` for members' own things (profiles, inventory, umiMail, UmiMatch), `post_id` for MemeBox/TheGardenBux,
+   `room` for chat messages. Money tables are NOT sharded (they must stay in one place for `moneyCheck()`).
+2. Add a small router (`server/shards.ts`): `dbFor(userId)` → the Kysely connection for that shard (for example `userId % N`, or a lookup table
+   so a member can be moved). Every query that touches a sharded table asks `dbFor(...)` instead of using `db`.
+3. Queries across members (feeds, Traffic totals, leaderboards) ask every shard and merge, or read from a summary table filled by a job.
+4. Start with the table that is biggest on Traffic page 6 (the database table sizes), not with everything.
+
+### 26.8 Checklist before any of these steps
+
+- Take a backup and restore it on the preview first (README 16). Test on the preview, never first on production.
+- Keep the deploy-survival rule (CLAUDE.md: `docker-compose.yml` lines 13–15 and 63 stay as they are) and put new secrets only in the VPS
+  environment.
+- Add each new server, port and database to Traffic page 14 (`db-health.ts` `portsList()`) and README 14–15, and a README 22 entry with undo steps.
+- Measure before and after (Traffic pages 3, 6, 9; the lag goal is 0.33–0.50 s per click).

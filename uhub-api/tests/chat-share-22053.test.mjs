@@ -138,8 +138,8 @@ test('Share sits at the bottom right of every chatroom; links open that room; th
   const app = await readFile(path.join(src, 'App.tsx'), 'utf8');
   assert.ok(app.includes("params.delete('uhubchat');"));
   const meme = await readFile(path.join(src, 'features', 'profile', 'TheMemeBoxImplementation001.jsx'), 'utf8');
-  assert.ok(meme.includes('data-meme-shared-close') && meme.includes('showNextPost("close shared")'));
-  assert.ok(meme.includes('border: "2px solid #00ff00"'), 'MemeBox green on black');
+  // ~~data-meme-shared-close / "Shared with you" bar~~ (out of date, 22.054: a shared post opens its close-up, X at the top right)
+  assert.ok(meme.includes('data-meme-closeup-x') && meme.includes('setIsZoomModalOpen(true); // 22.054'));
   const garden = await readFile(path.join(src, 'features', 'gardenbux', 'GardenBuxModal.tsx'), 'utf8');
   assert.ok(garden.includes('aria-label="Close TheGardenBux"'), 'TheGardenBux already has its X at the top right');
   const readme = await readFile(path.join(repo, 'README.md'), 'utf8');

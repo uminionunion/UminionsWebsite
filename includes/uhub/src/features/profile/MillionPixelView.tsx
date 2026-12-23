@@ -38,17 +38,21 @@ const GardenBuxOption = () => {
   };
   return (
     <div className="mt-4" data-pixel-option-2>
-      <p className="mb-1 text-xs font-semibold text-white">
-        Option 2: Get FREE PixelTickets to paint the MillionPixelBoard; by &ldquo;Sharing in TheGardenBux Here:{' '}
-        <button type="button" onClick={pressBee} title={user ? 'Open TheGardenBux' : 'Please log in to use TheGardenBux'} aria-label="Open TheGardenBux"
-          className={`inline-flex h-8 w-12 items-center justify-center rounded-md border align-middle text-white ${beeOn ? 'uhub-gardenbux-button' : 'border-gray-700 opacity-60'}`}
-          style={{ backgroundColor: beeOn ? '#15803d' : 'transparent' }} data-pixel-gardenbux-bee>
-          <span aria-hidden className="text-base leading-none">🐝</span>
-        </button>
-      </p>
+      {/* 22.055 (Salem): "Lets remove bold of Sharing in TheGardenBux here: and after the button, instead of a new line, have the words continue
+          unbolded after the button". Only the heading part is bold; the bee sits in the line and the sentence flows on after it.
+          ~~<p font-semibold>Option 2 … by "Sharing in TheGardenBux Here: [bee]</p><p>something Green … get."</p>~~ (stray quotes dropped). */}
       <p className="text-xs leading-relaxed text-gray-200" data-pixel-option-2-text>
+        <b className="font-semibold text-white" data-pixel-option-2-heading>Option 2: Get FREE PixelTickets to paint the MillionPixelBoard;</b>{' '}
+        by Sharing in TheGardenBux Here:{' '}
+        {/* The real bright green TheGardenBux bee (same green as button 14), sized to sit in the text line. While TheGardenBux is closed to this
+            visitor it keeps its colours and pressing it says so. */}
+        <button type="button" onClick={pressBee} title={user ? (beeOn ? 'Open TheGardenBux' : 'TheGardenBux opens soon') : 'Please log in to use TheGardenBux'} aria-label="Open TheGardenBux"
+          className="uhub-gardenbux-button mx-0.5 inline-flex h-6 w-9 items-center justify-center rounded-md border align-middle text-white shadow"
+          style={{ backgroundColor: '#15803d' }} data-pixel-gardenbux-bee data-bee-open={beeOn ? 'yes' : 'no'}>
+          <span aria-hidden className="text-sm leading-none">🐝</span>
+        </button>{' '}
         something Green for the Earth, (Like if you post pics/vids of you gardening or cleaning up trash-outside (anything that&rsquo;d make the lorax) proud.
-        You get free PixelTickets for every +10 upvotes you get.&rdquo;
+        You get free PixelTickets for every +10 upvotes you get.
       </p>
     </div>
   );
@@ -228,12 +232,14 @@ const MillionPixelView = () => {
           {Array.from({ length: 10 }, (_, index) => layerButton(index + 1))}
           {/* 22.050 (Salem, miniSharePatch): a Share button right under the layer "10" button; the link opens Million-Pixel#23. */}
           <Button type="button" size="sm" variant="outline" aria-label="Share Million-Pixel" title="Share a link that opens Million-Pixel"
-            className="mt-1 h-8 w-full min-w-[3.25rem] justify-center gap-1 px-1 text-[11px]" data-pixel-share
+            className="mt-1 h-8 w-full min-w-[3.25rem] justify-center px-0" data-pixel-share
             onClick={() => { void shareLink(placeShareLink('millionpixel'), 'Million-Pixel#23').then(result => {
               if (result === 'copied') showUhubToast('Link copied. Anyone who opens it lands on Million-Pixel.', { tone: 'black' });
               else if (result === 'failed') showUhubToast('The link could not be shared just now.', { tone: 'orange' });
             }); }}>
-            <Share2 className="h-3.5 w-3.5" />Share
+            {/* 22.055: ~~icon + "Share"~~ was wider than the layer column and spilled past the left edge (Salem's photo); the icon alone fits,
+                like the other emoji-only Share buttons. */}
+            <Share2 className="h-4 w-4" />
           </Button>
         </nav>
         <div className="min-w-0 flex-1">
@@ -285,7 +291,7 @@ const MillionPixelView = () => {
           </div>}
           {/* 22.047 (Salem B): a second way to get tickets, as its own category under Option 1, same heading look. The bee is the real bright green
               TheGardenBux button (button 14, page 1): pressing it runs that button through the hub, exactly like the grid. Logged out = the
-              log-in message. The paragraph after the button starts on its own line, lined up under the heading. */}
+              log-in message. ~~The paragraph after the button starts on its own line~~ (22.055: one flowing line, heading part bold only). */}
           <GardenBuxOption />
         </div>
       </div>

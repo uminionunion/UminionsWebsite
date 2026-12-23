@@ -979,6 +979,8 @@ export interface DB {
   UnionDollarLog: UnionDollarLog; // 22.047
   StoreMailRecords: StoreMailRecords; // 22.048
   WelcomeGifts: WelcomeGifts; // 22.050
+  PushDevices: PushDevices; // 22.058
+  PushPreferences: PushPreferences; // 22.058
   SellerDebtPayoffs: SellerDebtPayoffs; // 22.047
   SellerWithdrawalAllocations: SellerWithdrawalAllocations; // 22.047
   StoreActionLog: StoreActionLog;
@@ -1124,3 +1126,7 @@ export interface GardenBuxAdminLog {
   id: Generated<number>; admin_id: number | null; action: string; post_id: number | null; target_user_id: number | null; detail: string | null;
   undo_of: number | null; undone_at: string | null; undone_by: number | null; created_at: Generated<string>;
 }
+
+// 22.058 (v3.7): phone notifications (server/push.ts).
+export interface PushDevices { id: Generated<number>; user_id: number; token: string; platform: 'android' | 'ios'; created_at: Generated<string>; last_seen_at: Generated<string>; }
+export interface PushPreferences { user_id: number; umimail: Generated<number>; direct_messages: Generated<number>; chat_replies: Generated<number>; updated_at: Generated<string>; }

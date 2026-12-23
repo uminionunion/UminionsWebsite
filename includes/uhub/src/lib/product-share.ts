@@ -1,3 +1,4 @@
+import { nativeShare } from './native-app'; // 22.058
 // README 22.050 (Salem, miniSharePatch): "Add each close up product, UNDERNEATH the x at the top right that closes the close up product
 // modal, there should be a share button. That way i can share individual products to ppl. And when they click that share link; it brings
 // em up to the close up product."
@@ -45,6 +46,9 @@ export async function shareProduct(product: any): Promise<'shared' | 'copied' | 
   const url = typeof product?.__url === 'string' ? product.__url : productShareLink(product); // __url: shareLink() below
   if (!url) return 'failed';
   const title = typeof product?.name === 'string' && product.name ? product.name : 'Uminion product';
+  // 22.058 (v3.7): inside the app, the phone's own share menu (Android's app WebView has no navigator.share).
+  const native = await nativeShare(title, `${title} on Uminion`, url);
+  if (native) return native;
   const nav: any = typeof navigator !== 'undefined' ? navigator : null;
   if (nav?.share) {
     try {
@@ -77,7 +81,7 @@ export async function shareProduct(product: any): Promise<'shared' | 'copied' | 
 // 22.050 (Salem, miniSharePatch): "Lets make sure undenewth the layer "10" button, inside millionpixels, that theres also a share button
 // that brings folks to millionPixel." Same idea, its own link: https://www.uminion.com/?uhubopen=millionpixel opens the uHub on
 // Million-Pixel#23 (only when Million-Pixel is open to that visitor, like the palm-tree button; otherwise a short notice).
-export type SharedPlace = 'millionpixel';
+export type SharedPlace = 'millionpixel' | 'umimail'; // 22.058: 'umimail' = a tapped phone notification (never from an address)
 let pendingPlace: SharedPlace | null = null;
 
 export function placeShareLink(place: SharedPlace): string | null {
@@ -92,6 +96,12 @@ export function readSharedPlaceFromUrl(): SharedPlace | null {
   if (value !== 'millionpixel') return null;
   pendingPlace = value;
   return pendingPlace;
+}
+
+/** 22.058 (v3.7): a tapped phone notification asks the hub to open a place (it may still be opening, so it is also remembered). */
+export function queueOpenPlace(place: SharedPlace) {
+  pendingPlace = place;
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(OPEN_PLACE_EVENT, { detail: { place } }));
 }
 
 export function takeSharedPlace(): SharedPlace | null {

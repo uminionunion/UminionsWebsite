@@ -4,6 +4,7 @@
 // a cross-root context without needing a <Provider> wrapper).
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { PROFILE_PHOTOS_CHANGED_EVENT, type ProfilePhotosChangedDetail } from '../lib/profile-photo-events';
+import { forgetThisPhone } from '../lib/native-push'; // 22.058
 
 interface User {
   id: number;
@@ -79,6 +80,7 @@ if (typeof window !== 'undefined') {
 
 const logout = async () => {
   try {
+    await forgetThisPhone().catch(() => undefined); // 22.058: this phone stops getting the member's notifications (needs the cookie, so first)
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
   } catch (error) {
     console.error('Logout failed', error);

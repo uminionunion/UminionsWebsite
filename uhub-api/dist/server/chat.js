@@ -1,4 +1,5 @@
 import { keptByAdmin, softDelete } from './soft-delete.js';
+import { notifyPhonesLater } from './push.js'; // 22.058: phone notifications
 import { db } from './db.js';
 import jwt from 'jsonwebtoken';
 import { validateInput } from './input-validation.js';
@@ -9,7 +10,7 @@ import { makeRateLimiter } from './request-guards.js'; // 21.002: chat message r
 const chatBurst = makeRateLimiter(5, 10000);
 const chatPerMinute = makeRateLimiter(30, 60000);
 import { accountBans, CHATS_BAN_TEXT } from './site-bans.js';
-import { autoReport, isTalkingBanned, TALKING_BANNED_TEXT } from './community.js';
+import { autoReport, eitherBlocked, isTalkingBanned, TALKING_BANNED_TEXT } from './community.js';
 import { anonymousCode, chatRoomAccess, CHAT_MESSAGE_MAX, userRoomId } from './chat-rooms.js';
 import { applyVote, voteLevel } from './community-votes.js';
 // ===============================================
@@ -592,6 +593,9 @@ export function setupChat(io) {
                     console.log(`[CHAT] Message from: "${displayUsername}" | Anonymous: ${isAnon === 1 ? 'YES' : 'NO'} | UserID: ${userId}`);
                     // ✅ BROADCAST MESSAGE TO ALL USERS IN THE ROOM
                     io.to(room).emit('receiveMessage', messageForClient);
+                    // 22.058 (v3.7): a reply makes the phone of the person replied to buzz (not their own reply, not across a block).
+                    if (replyToId)
+                        void notifyChatReply(replyToId, userId, isAnon === 1 ? null : displayUsername, room);
                     // ✅ UPDATE UNREAD STATUS FOR LOGGED-IN USERS
                     if (socket.user?.userId) {
                         const socketsInRoom = await io.in(room).fetchSockets();
@@ -741,5 +745,30 @@ export async function roomHasMessages(room) {
         console.error(`[CHAT] Error checking messages for room ${room}:`, error);
         return false;
     }
+}
+// 22.058 (v3.7): who wrote the message being replied to gets a phone notification; tapping it opens that chat room (?uhubchat=).
+const SISTER_ROOM = /^SisterUnion(\d{3})[A-Za-z0-9]*-chatroom-([1-7])$/;
+const MEMBER_ROOM = /^userroom-([1-9]\d{0,8})$/;
+export function chatKeyForRoom(room) {
+    const sister = room.match(SISTER_ROOM);
+    if (sister)
+        return `${Number(sister[1])}-${sister[2]}`;
+    const member = room.match(MEMBER_ROOM);
+    return member ? `u${member[1]}` : null;
+}
+async function notifyChatReply(replyToId, senderId, shownName, room) {
+    try {
+        const target = await db.selectFrom('messages').select(['user_id']).where('id', '=', replyToId).executeTakeFirst();
+        const ownerId = target?.user_id ?? null;
+        if (!ownerId || ownerId === senderId)
+            return;
+        if (senderId && await eitherBlocked(senderId, ownerId))
+            return;
+        const chat = chatKeyForRoom(room);
+        if (!chat)
+            return;
+        notifyPhonesLater([ownerId], 'chat_replies', { title: shownName ? `${shownName} replied to you` : 'Someone replied to you', body: 'Tap to open the chat room.', data: { open: 'chat', chat } });
+    }
+    catch { /* a notification never stops a chat message */ }
 }
 //# sourceMappingURL=chat.js.map

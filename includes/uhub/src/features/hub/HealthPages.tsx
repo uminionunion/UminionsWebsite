@@ -423,8 +423,31 @@ const BackupsCard = ({ initial }: { initial: Backups }) => {
     <p className="mt-1 text-[11px] text-gray-500">Backups on the VPS are made by hand today (README section 15), so press the button after each one. Folders mounted into uhub-api and listed in UMINION_BACKUP_DIRS are checked by themselves.</p>
   </Card>;
 };
+/** 22.056 (Salem): "Make sure the traffic logs also shares with me how much database room there still is." User id 1 only. */
+type RoomLeft = { disks: { label: string; path: string; total: number; used: number; free: number; freePercent: number }[]; databases: { name: string; bytes: number }[];
+  databasesBytes: number; uploads: { bytes: number | null; countedAt: number | null; folders: { name: string; bytes: number; files: number }[] }; growthPerDay: number; daysOfDisk: number | null; mysqlNote: string };
+const RoomLeftCard = () => {
+  const { data, error } = useMonitor<RoomLeft>('room-left');
+  if (!data) return <Card title="Room left">{error ? <Problem error={error} /> : <Loading />}</Card>;
+  return <Card title="Room left">
+    <div className="space-y-2" data-room-left>
+      {data.disks.map(d => <div key={d.path}>
+        <Meter label={d.label} used={d.used} total={d.total} />
+        <p className="text-sm" data-room-left-free><b className="text-lg tabular-nums">{bytes(d.free)}</b> free of {bytes(d.total)} ({num(d.freePercent, 1)} % left).</p>
+      </div>)}
+      <p className="text-sm">{data.daysOfDisk !== null ? <>At today's speed ({bytes(data.growthPerDay)} a day) the room lasts about <b>{num(data.daysOfDisk)} days</b>{data.daysOfDisk < 90 ? ' — plan more room now.' : '.'}</> : 'How fast it fills is shown after 2 days of measuring.'}</p>
+      <details className="text-xs"><summary className="cursor-pointer">Databases: {bytes(data.databasesBytes)}</summary>
+        <table className="mt-1 w-full tabular-nums"><tbody>{data.databases.map(f => <tr key={f.name} className="border-t border-gray-800"><td className="py-0.5">{f.name}</td><td className="text-right">{bytes(f.bytes)}</td></tr>)}</tbody></table>
+        <p className="mt-1 text-gray-400">{data.mysqlNote}</p></details>
+      <details className="text-xs"><summary className="cursor-pointer">Uploads (pictures, videos, recordings): {bytes(data.uploads.bytes)}</summary>
+        {data.uploads.folders.length ? <table className="mt-1 w-full tabular-nums"><tbody>{data.uploads.folders.map(f => <tr key={f.name} className="border-t border-gray-800"><td className="py-0.5">{f.name}</td><td className="text-right">{num(f.files)} files</td><td className="text-right">{bytes(f.bytes)}</td></tr>)}</tbody></table>
+          : <p className="mt-1 text-gray-400">Counted every 6 hours; the first count comes a few minutes after the server starts.</p>}</details>
+    </div>
+  </Card>;
+};
 const DatabasesPage = () => {
   const topAdmin = useTopAdmin();
+  const userOne = useAuth().user?.id === 1; // 22.056: the Room left card is user id 1's only
   const { data, error } = useMonitor<{ files: DbFile[]; queries: { key: string; n: number; avg: number; max: number }[]; perDatabase: Record<string, number>; disk: { total: number; free: number } | null;
     uploadsBytes: number | null; notTimed: string[]; slowQueries: { ts: number; db: string; tbl: string; op: string; ms: number }[]; history: Hist; queryHistory: Hist; backups: Backups }>('databases');
   const { wp, wpError } = useWpHealth();
@@ -437,6 +460,7 @@ const DatabasesPage = () => {
   if (!data) return <><Problem error={error} />{!error && <Loading />}</>;
   const maxSize: Pick = rows => rows.reduce((a, r) => a + r.max, 0);
   return <>
+    {userOne && <RoomLeftCard />}
     <Card title="Disk where the databases and uploads live">
       <Meter label="Disk used" used={data.disk ? data.disk.total - data.disk.free : null} total={data.disk?.total ?? null} />
       <p className="mt-1 text-xs text-gray-400">Uploads folder: {bytes(data.uploadsBytes)} (counted every 6 hours). Databases: {bytes(data.files.reduce((a, f) => a + f.bytes + f.walBytes, 0))}.</p>
@@ -822,7 +846,7 @@ type MemeStats = { periods: MemePeriod[]; totals: Record<'posts' | 'images' | 'u
   history: { clicks: { day: string; key: string; n: number }[]; views: { day: string; n: number }[] } };
 const MEME_BUTTONS: [string, string][] = [['next', 'Next post (button)'], ['previous', 'Previous post (button)'], ['swipe next', 'Swiped to the next post'], ['swipe previous', 'Swiped to the previous post'],
   ['upvote', 'Upvote'], ['downvote', 'Downvote'], ['comments', 'Opened comments'], ['comment sent', 'Sent a comment'], ['favorite', 'Favorite'], ['favorites list', 'Opened favorites list'],
-  ['user posts', 'User posts / page switch'], ['upload', 'Opened upload'], ['open picture', 'Opened a picture (full size)'], ['sound', 'Sound on/off'], ['delete post', 'Delete post'], ['share', 'Share (a post\'s link)'], ['close shared', 'Closed a shared post (X)']]; // 22.052: share; 22.053: close shared
+  ['user posts', 'User posts / page switch'], ['upload', 'Opened upload'], ['open picture', 'Opened a picture (full size)'], ['sound', 'Sound on/off'], ['delete post', 'Delete post'], ['share', 'Share (a post\'s link)'], ['close shared', 'Closed a shared post (X)'], ['random', 'Random post (close-up)']]; // 22.052: share; 22.053: close shared; 22.054: random
 const MemeBoxPage = () => {
   const { data, error, reload } = useMonitor<MemeStats>('memebox');
   const [topPeriod, setTopPeriod] = useState(1);

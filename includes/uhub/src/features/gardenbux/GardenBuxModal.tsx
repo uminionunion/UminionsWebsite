@@ -11,6 +11,7 @@
 // deletes the post; "Edited" (light grey, bottom right) shows only on a post that was edited; everyone can comment like the MemeBox.
 // 22.044 (Salem F): ~~the browser's grey "Choose files"~~ → a green button in the window's colours.
 // The server (uhub-api/server/gardenbux.ts) decides everything; this window only shows it.
+import CameraButtons from '../../components/CameraButtons'; // 22.058
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Upload, Flag, Pencil, Trash2, MessageCircle, ArrowUp, ArrowDown, ImagePlus, Share2 } from 'lucide-react';
@@ -294,6 +295,8 @@ export default function GardenBuxModal({ onClose }: { userId?: number; onClose: 
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" className="uhub-gardenbux-choose inline-flex items-center gap-2 rounded-lg border border-green-500 bg-gradient-to-b from-green-700 to-green-900 px-3 py-2 font-semibold text-yellow-100 shadow hover:from-green-600 hover:to-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow-300"
                     onClick={() => fileInput.current?.click()} data-gardenbux-choose><ImagePlus className="h-4 w-4" />Choose files</button>
+                  {/* 22.058 (v3.7): in the app, straight from the phone's camera (added to the files already chosen). */}
+                  <CameraButtons photo video tone="green" onFiles={picked => { trackGardenBux('camera'); const tooBig = gardenBuxTooBig(picked); if (tooBig) { setNotice(tooBig); return; } setFiles(current => { const all = [...current, ...picked]; if (all.length > feed.maxFiles) setNotice(`Only the first ${feed.maxFiles} files will be shared.`); return all.slice(0, feed.maxFiles); }); }} />
                   <span className="min-w-0 flex-1 truncate text-xs text-green-200" data-gardenbux-chosen>{files.length ? files.map(f => f.name).join(', ') : 'No files chosen yet'}</span>
                 </div>
                 <textarea value={caption} onChange={event => setCaption(event.target.value)} maxLength={500} rows={2} placeholder="Say something about your garden (optional)"

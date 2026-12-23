@@ -3,6 +3,7 @@
 // stored by the uHub), what they get (97%), and where it stands. "I shipped it" needs 1 to 5 photos (JPG or PNG) of the shipped item;
 // they go to The unionHouse (user id 1, holder of UnionWallet), who releases the 97% for that sale (3% stays in UnionWallet) or denies
 // the sale and refunds the buyer. 21.029 (Salem B): ship and say so within 7 days ("Ship by"), up to 5 photos, "The unionHouse" wording.
+import CameraButtons from '../../components/CameraButtons'; // 22.058
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '../../components/ui/button';
 import SellerAccountPanel from './SellerAccountPanel'; // 22.047 (Salem): SellerAccount + Withdraw
@@ -133,7 +134,7 @@ function ShippedForm({ sale, onChanged, onDone }: { sale: any; onChanged: () => 
   const room = MAX_PHOTOS - photos.length;
 
   // Photos go up one at a time (each is cleaned on the server), so big phone pictures never hit the website's size limit together.
-  const addPhotos = async (files: FileList | null) => {
+  const addPhotos = async (files: FileList | File[] | null) => { // 22.058: File[] from the camera buttons
     const list = Array.from(files || []);
     if (!list.length) return;
     if (list.length > room) { setError(`You can add ${room} more photo${room === 1 ? '' : 's'} (up to ${MAX_PHOTOS}).`); return; }
@@ -181,6 +182,10 @@ function ShippedForm({ sale, onChanged, onDone }: { sale: any; onChanged: () => 
         <label className="text-[11px] text-gray-300">Add photo{room === 1 ? '' : 's'}
           <input type="file" multiple accept="image/jpeg,image/png" className="block" disabled={!!busy} onChange={e => { void addPhotos(e.target.files); e.target.value = ''; }} />
         </label>
+      )}
+      {/* 22.058 (v3.7): in the app, photograph the shipped item straight from the camera. */}
+      {room > 0 && (
+        <CameraButtons photo disabled={!!busy} onFiles={files => void addPhotos(files)} />
       )}
       <div className="flex flex-wrap gap-1">
         <input className="w-28 rounded bg-gray-900 p-1" placeholder="Carrier (optional)" value={carrier} onChange={e => setCarrier(e.target.value)} maxLength={60} />

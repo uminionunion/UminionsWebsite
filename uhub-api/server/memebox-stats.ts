@@ -19,7 +19,8 @@ export const MEMEBOX_ACTIONS = new Set([
   'next', 'previous', 'swipe next', 'swipe previous', 'upvote', 'downvote', 'comments', 'favorite', 'favorites list', 'user posts',
   'upload', 'open picture', 'sound', 'comment sent', 'delete post',
   'share', // 22.052 (Salem): a post's Share button
-  'close shared', // 22.053: the X on a post opened from a shared link
+  'close shared', // 22.053: the X on a post opened from a shared link (~~shared bar~~ 22.054: kept for old counts)
+  'random', // 22.054 (Salem): the close-up's Random button
 ]);
 const PERIODS = [{ label: '24 hours', days: 1 }, { label: '7 days', days: 7 }, { label: '30 days', days: 30 }, { label: '90 days', days: 90 },
   { label: '180 days', days: 180 }, { label: '1 year', days: 365 }];
