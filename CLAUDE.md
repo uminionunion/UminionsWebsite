@@ -175,6 +175,9 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
+- 22.059 2026-12-22 — **v3.07.01 LIVE**: desktop mute button back on the big U avatar's top-left corner (opposite the X); it had drifted left on
+  wide screens (was `left-2` of the whole top-right section). Wrapper `data-avatar-corner-anchor` in the hub file; phones unchanged.
+
 - 22.058 2026-12-20 — **v3.7 UpgradingMiniFeature** ("an app app"): phone notifications `server/push.ts` (FCM v1 + APNs, no new dependency;
   `PushDevices`, `PushPreferences`; umiMail / friend messages / chat replies; keys = files in `DATA_DIRECTORY/push-keys/` or env, README 24.7),
   browser `lib/native-push.ts` + Settings `PhoneNotificationsPanel.tsx`, native share (`nativeShare`), camera buttons (`CameraButtons.tsx`),

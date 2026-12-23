@@ -4408,7 +4408,8 @@ picture fix (22.031), and optional Quest 152 (22.032).*
 [22.038 My Inventory, the pixel popup, Traffic page 20](#22038-my-inventory-the-million-pixel-popup-and-traffic-page-20)
 [22.039 Members' items reach WooCommerce by themselves; uA gets Traffic, not UmiMatch](#22039-members-items-reach-woocommerce-by-themselves-ua-gets-traffic-not-umimatch) ·
 [22.040 Coloured PixelTickets, user id 3's tickets, the money trail](#22040-coloured-pixeltickets-user-id-3s-tickets-and-the-money-trail) ·
-[22.041 TheGardenBux (button 14), Black tickets for +10 marks](#22041-thegardenbux-button-14-black-tickets-for-every-10-mark)
+[22.041 TheGardenBux (button 14), Black tickets for +10 marks](#22041-thegardenbux-button-14-black-tickets-for-every-10-mark) ·
+[22.059 v3.07.01 LIVE: desktop mute button back on the avatar corner](#22059-v30701-live-desktop-mute-button-back-on-the-avatars-top-left-corner)
 
 ### 22.001 How to read section 22, and the map
 
@@ -5766,6 +5767,23 @@ show a website (guideline 4.2); these are the things only an installed app does.
 - **Undo:** remove `app.use(pushRouter)` and the three `notifyPhonesLater` calls (the tables can stay); remove `syncPhonePush` /
   `forgetThisPhone` calls and `<PhoneNotificationsPanel />`, `<CameraButtons />`, the `nativeShare` lines; `npm uninstall
   @capacitor/push-notifications @capacitor/share` in apps/uminion-app and `npx cap sync`; remove the entitlement lines.
+
+### 22.059 v3.07.01 LIVE: desktop mute button back on the avatar's top-left corner
+
+- **What (Salem, with a screenshot; first made 2026-12-17 as "22.037", kept aside while the newer code was pulled, re-applied here as 22.059
+  because 22.037 is the Million-Pixel entry):** on a wide desktop screen the mute/unmute button had drifted left, away from the big U avatar,
+  into the empty space beside it. It belongs on the avatar's top-left corner, opposite the X. Desktop only; phones unchanged.
+- **Why it drifted:** since 13.056 it was placed at `left-2` of the whole top-right section (`MainUhubFeatureV001ForMyProfileSettingsTopRightSection`,
+  one fifth of the screen wide). The avatar sits at that section's right end, so the wider the screen, the further apart they were.
+- **Fix:** `includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx`: a small `relative` wrapper (`data-avatar-corner-anchor`)
+  around the avatar; the button (`data-unmute-corner`, still `!isMobile` only) sits on that wrapper's top-left corner, half outside it
+  (`left-0 top-0 -translate-x-1/2`). It stays outside the avatar's own click area, so pressing it never opens Log In / the profile.
+  The old line is kept struck out. Rebuilt `includes/uhub/dist/`.
+- **Checked (preview on the v3.7 code, headless browser, 2026-12-22):** 2160×1160 and 1366×768: the button's centre is on the avatar's top-left
+  corner, left of the X, no phone sound row, pressing it does not open Log In; click answers in 56 / 158 ms, longest freeze 0.27 / 0.38 s.
+  390×844 phone: no corner button, the phone sound button still in the account row, longest freeze 0.19 s. No page errors.
+- **Commit:** "v3.07.01 LIVE" (Salem's title).
+- **Undo:** `git revert` this commit (the button goes back to `absolute left-2 top-0` of the section), then `npm run build` in `includes/uhub`.
 
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
