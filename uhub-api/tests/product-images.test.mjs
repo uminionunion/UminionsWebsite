@@ -133,6 +133,7 @@ test('Everything renders a thumbnail per product and white cart/search controls 
       if (name === 'lucide-react') return { Search: 'Search', ShoppingCart: 'ShoppingCart', Loader2: 'Loader2' };
       if (name === '../../components/ProductQueuedImage') return { __esModule: true, default: 'ProductQueuedImage' };
       if (name === '../../components/ProductSkeletons') return { __esModule: true, default: 'ProductSkeletons' };
+      if (name === '../../lib/internal-cart') return { sellsThroughUnion: p => !p || p.store_type !== 'user' || p.payment_method === 'through_union' }; // 22.061
       throw new Error(`Unexpected import ${name}`);
     },
   });

@@ -60,6 +60,7 @@ const MainCartView = ({ isLoggedIn, onClose, onViewProduct, closeLabel }: MainCa
           <p className="truncate text-gray-400">Sold by {entry.seller_name}</p>
           {entry.quantity > 1 && <p className="text-gray-400">Qty {entry.quantity}</p>}
           {entry.unavailable && <p className="text-red-400">No longer available</p>}
+          {entry.own_sale && <p className="text-red-400">Paid to the seller directly, not in this checkout</p>}
         </div>
         {saved ? (
           <Button

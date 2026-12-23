@@ -9,6 +9,7 @@ import { getBanState, showBanNotice, UMIMATCH_BAN_TEXT } from '@/lib/ban-status'
 import { CUSTOM_BUTTON_PAGE_COUNT, isNextPageButton, isPreviousPageButton } from './custom-button-pages';
 import { nextProjectorKind, requestUploadKind } from '../unionradio/radio-upload-pick';
 import { featuresOpenNow, mayUseMillionPixel, mayUseGardenBux } from '@/lib/features-open'; // 22.042
+import { ownButtonPress } from './own-button'; // 22.060: each button's own file
 
 type Setter<T> = (value: T | ((current: T) => T)) => void;
 export type FeatureIcons = { heart: boolean; palm: boolean; lion: boolean; microphone: boolean; steeringWheel?: boolean; movie?: boolean; [key: string]: boolean | undefined };
@@ -46,6 +47,10 @@ export const runCustomButton = (buttonNumber: number | string, page: number, ctx
   const open = featuresOpenNow();
   if ((page === 1 && (buttonNumber === 6 || (buttonNumber === 4 && !mayUseMillionPixel(user?.id, open)) || (buttonNumber === 14 && !mayUseGardenBux(user?.id, open)))) ||
     (page === 715 && ((buttonNumber === 9998 && !ctx.aboutEnabled) || (buttonNumber === 9999 && !ctx.termsEnabled)) && user?.is_high_high_high_admin !== 1)) return;
+  // 22.060 (Salem): a button's own file (10,000buttons/…/ButtonNNNNN.tsx) may have its own job (`press`); it goes first, after the
+  // switched-off rules above. No file has one yet, so every button still does what follows.
+  const own = ownButtonPress(buttonNumber);
+  if (own && own(ctx, page) === true) return;
   // 1 Friends, 7 Settings (members only)
   if (page === 1 && (buttonNumber === 1 || buttonNumber === 7)) {
     if (user) ctx.handleTopLeftButtonClick(buttonNumber === 1 ? 'friends' : 'settings');

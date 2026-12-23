@@ -1,0 +1,7 @@
+// Button 7,126 · button page 509 · its own file (README 22.060; how to change it: ../README.md).
+// Today: not given a job yet.
+import type { OwnButtonProps } from '../../own-button';
+
+export default function Button07126({ defaultButton }: OwnButtonProps) {
+  return defaultButton;
+}

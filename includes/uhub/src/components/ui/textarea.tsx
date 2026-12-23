@@ -16,6 +16,9 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
         )}
         ref={ref}
         {...props}
+        // 22.061 (Salem, miniPatch: "i cant read what i write cause the font is the same color as background"): form controls don't inherit a
+        // colour without Tailwind Preflight, so typed text came out dark on the dark box. White text and caret, like the Input box (input.tsx).
+        style={{ color: '#ffffff', caretColor: '#ffffff', ...props.style }}
       />
     )
   }

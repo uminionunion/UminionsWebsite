@@ -37,6 +37,17 @@ export function pixelticketsFromName(name: unknown): number {
 }
 export const normalizeSku = (value: unknown) => String(value ?? '').trim();
 
+/**
+ * 22.061 (Salem, miniPatch): "Only when someone clicks through the union payment option; does it get added to woocommerce and goes
+ * through our whole thing. Thats why we get 3%. The other options of cash website and venmo is not done through us; and therefore does
+ * not get the 3% nor is it sold through woocommerce." A member's product goes to WooCommerce (and the Union checkout, escrow, 97/3) only
+ * when its payment method is 'through_union'. The Union's own products (main store 0, stores 01–30) are always sold through the Union.
+ * Products already in WooCommerce before this stay as they are there (Salem: "keep as is").
+ */
+export const THROUGH_UNION = 'through_union';
+export const goesThroughUnion = (p: { store_type?: string | null; payment_method?: string | null }) =>
+  p.store_type !== 'user' || p.payment_method === THROUGH_UNION;
+
 /** The id of another (not this) uHub product already using this SKU (any letter case), or null. */
 export async function skuTakenBy(sku: string, exceptProductId: number | null = null): Promise<number | null> {
   if (!sku) return null;
@@ -123,7 +134,7 @@ export function syncCatalog(): Promise<{ products: number; linked: number }> {
 
 /** Links every uHub product to the WooCommerce product (or variation) with the same SKU. Returns how many are linked. */
 export async function linkBySku(): Promise<number> {
-  const products = await db.selectFrom('MainHubUpgradeV001ForProducts').select(['id', 'sku_id', 'is_in_trash', 'wc_product_id', 'woo_status']).execute();
+  const products = await db.selectFrom('MainHubUpgradeV001ForProducts').select(['id', 'sku_id', 'is_in_trash', 'wc_product_id', 'woo_status', 'store_type', 'payment_method']).execute();
   const woo = await db.selectFrom('WooProducts').select(['wc_id', 'sku_lower', 'status']).where('missing_since', 'is', null).where('sku_lower', 'is not', null).execute();
   const bySku = new Map(woo.map(w => [w.sku_lower as string, w]));
   const now = new Date().toISOString();
@@ -131,7 +142,8 @@ export async function linkBySku(): Promise<number> {
   for (const p of products) {
     const sku = normalizeSku(p.sku_id).toLowerCase();
     const match = sku ? bySku.get(sku) : undefined;
-    const status = !sku ? 'no-sku' : match ? (match.status === 'publish' ? 'linked' : match.status === 'trash' ? 'deleted' : 'draft') : 'missing';
+    // 22.061: a member's own-sale item (cash / website / Venmo) that isn't in WooCommerce is "not-union", not "missing" (it isn't meant to be there).
+    const status = match ? (match.status === 'publish' ? 'linked' : match.status === 'trash' ? 'deleted' : 'draft') : !goesThroughUnion(p) ? 'not-union' : !sku ? 'no-sku' : 'missing';
     if (match) linked += 1;
     if (p.wc_product_id !== (match?.wc_id ?? null) || p.woo_status !== status) {
       await db.updateTable('MainHubUpgradeV001ForProducts').set({ wc_product_id: match?.wc_id ?? null, woo_status: status, woo_synced_at: now })
@@ -144,6 +156,7 @@ export async function linkBySku(): Promise<number> {
 type UhubProduct = {
   id: number; name: string; subtitle: string | null; description: string | null; price: number | null; image_url: string | null;
   store_type: string; store_id: number | null; user_id: number | null; user_store_id: number | null; sku_id: string | null; is_in_trash: any;
+  payment_method?: string | null;
 };
 const categoryFor = (p: UhubProduct) => (p.store_type === 'user' ? 'member-stores' : `union-store-${String(p.store_id ?? 0).padStart(2, '0')}`);
 
@@ -155,6 +168,12 @@ const categoryFor = (p: UhubProduct) => (p.store_type === 'user' ? 'member-store
 export async function pushProduct(productId: number, reason: 'create' | 'update' = 'update') {
   const p = await db.selectFrom('MainHubUpgradeV001ForProducts').selectAll().where('id', '=', productId).executeTakeFirst() as UhubProduct | undefined;
   if (!p) return;
+  // 22.061 (Salem, miniPatch): cash / own website / Venmo items are the member's own sales, never sent to WooCommerce.
+  // One that was already in WooCommerce before stays there as it is (Salem: "keep as is"); it just isn't updated from here.
+  if (!goesThroughUnion(p)) {
+    if (!(p as any).wc_product_id) await db.updateTable('MainHubUpgradeV001ForProducts').set({ woo_status: 'not-union', woo_error: null }).where('id', '=', productId).execute();
+    return;
+  }
   const sku = normalizeSku(p.sku_id);
   if (!sku) {
     await db.updateTable('MainHubUpgradeV001ForProducts').set({ woo_status: 'no-sku', woo_error: null }).where('id', '=', productId).execute();
@@ -182,10 +201,12 @@ export async function pushProduct(productId: number, reason: 'create' | 'update'
 
 /** Trash → WooCommerce draft; restore → published; delete → WooCommerce trash. Only for products the uHub linked/made. */
 export async function pushProductStatus(productId: number, action: 'trash' | 'restore' | 'delete', knownWcId?: number | null, knownSku?: string | null) {
-  const row = await db.selectFrom('MainHubUpgradeV001ForProducts').select(['wc_product_id', 'sku_id']).where('id', '=', productId).executeTakeFirst();
+  const row = await db.selectFrom('MainHubUpgradeV001ForProducts').select(['wc_product_id', 'sku_id', 'store_type', 'payment_method']).where('id', '=', productId).executeTakeFirst();
   const wcId = knownWcId ?? row?.wc_product_id ?? null;
   const sku = normalizeSku(knownSku ?? row?.sku_id);
   if (!wcId && !sku) return;
+  if (!wcId && row && !goesThroughUnion(row)) return; // 22.061: a member's own-sale item that never went to WooCommerce has nothing there to change
+  if (action === 'restore' && row && !goesThroughUnion(row)) return; // 22.061: never put an own-sale item back on sale in WooCommerce
   const key = `product-status:${productId}:${action}:${Date.now()}`;
   await logAction(key, 'product-status', String(productId), 'log', { wcId, sku, action });
   try {
@@ -213,6 +234,7 @@ export async function resendFailedPushes(limit = 25): Promise<number> {
   const rows = await db.selectFrom('MainHubUpgradeV001ForProducts').select(['id', 'sku_id'])
     .where('woo_error', 'is not', null).where('wc_product_id', 'is', null).where('sku_id', 'is not', null)
     .where(eb => eb.or([eb('is_in_trash', 'is', null), eb('is_in_trash', '=', 0)]))
+    .where(eb => eb.or([eb('store_type', '!=', 'user'), eb('payment_method', '=', THROUGH_UNION)])) // 22.061: Through the Union only
     .orderBy('id').limit(limit).execute().catch(() => [] as { id: number; sku_id: string | null }[]);
   let sent = 0;
   for (const row of rows) {
@@ -241,13 +263,13 @@ function similarity(a: string, b: string) {
 /** Admin Hub → Store → SKU match report. */
 export async function skuReport() {
   const products = await db.selectFrom('MainHubUpgradeV001ForProducts').leftJoin('users', 'users.id', 'MainHubUpgradeV001ForProducts.user_id')
-    .select(['MainHubUpgradeV001ForProducts.id', 'name', 'sku_id', 'store_type', 'store_id', 'user_id', 'is_in_trash', 'wc_product_id', 'woo_status', 'woo_error', 'price', 'users.username'])
+    .select(['MainHubUpgradeV001ForProducts.id', 'name', 'sku_id', 'store_type', 'store_id', 'user_id', 'is_in_trash', 'wc_product_id', 'woo_status', 'woo_error', 'price', 'users.username', 'payment_method'])
     .execute();
   const woo = await db.selectFrom('WooProducts').selectAll().where('missing_since', 'is', null).execute();
   const linkedWc = new Set(products.map(p => p.wc_product_id).filter(Boolean));
   const counts = new Map<string, number>();
   for (const p of products) { const s = normalizeSku(p.sku_id).toLowerCase(); if (s) counts.set(s, (counts.get(s) || 0) + 1); }
-  const unmatchedUhub = products.filter(p => !Number(p.is_in_trash) && !p.wc_product_id).map(p => {
+  const unmatchedUhub = products.filter(p => !Number(p.is_in_trash) && !p.wc_product_id && goesThroughUnion(p)).map(p => { // 22.061: own-sale items aren't meant to be in WooCommerce
     const guesses = woo.filter(w => !linkedWc.has(w.wc_id) && w.type !== 'variable')
       .map(w => ({ wc_id: w.wc_id, sku: w.sku, name: w.name, score: similarity(p.name, w.name) }))
       .filter(g => g.score >= 0.34).sort((a, b) => b.score - a.score).slice(0, 3);

@@ -87,6 +87,7 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
     const found = !info ? null : entry.product_id ? info.byProduct[String(entry.product_id)] ?? null : entry.sku ? info.bySku[String(entry.sku).trim().toLowerCase()] ?? null : null;
     if (!info) return { entry, info: null, wcId: null, problem: null };
     if (entry.unavailable) return { entry, info: found, wcId: null, problem: 'No longer available.' };
+    if (entry.own_sale) return { entry, info: found, wcId: null, problem: 'This seller takes payment directly (cash, their website or Venmo), not here. Remove it to check out the rest.' }; // 22.061 (Salem, miniPatch)
     if (!found) return { entry, info: null, wcId: null, problem: 'Not in the checkout store yet (no matching SKU in WooCommerce).' };
     // 22.043: a product moved to WooCommerce's Trash (or a draft) can't be bought; say so plainly, the rest still checks out.
     if (found.status === 'trash') return { entry, info: found, wcId: null, problem: 'Removed from the store, so it can\'t be bought. Remove it to check out the rest.' };

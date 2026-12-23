@@ -3,6 +3,7 @@ import { Button } from '../../components/ui/button';
 import { Search, ShoppingCart } from 'lucide-react';
 import ProductQueuedImage from '../../components/ProductQueuedImage';
 import ProductSkeletons from '../../components/ProductSkeletons';
+import { sellsThroughUnion } from '../../lib/internal-cart'; // 22.061 (Salem, miniPatch)
 
 interface Product {
   id: number;
@@ -14,6 +15,7 @@ interface Product {
   store_id?: number;
   sku_id?: string;
   payment_url?: string | null;
+  payment_method?: string | null;
 }
 
 interface EverythingProductsListProps {
@@ -104,7 +106,7 @@ const EverythingProductsList: React.FC<EverythingProductsListProps> = ({
               >
                 <Search className="h-4 w-4" />
               </Button>
-              {onAddToCart && (
+              {onAddToCart && sellsThroughUnion(product) && ( /* 22.061: no cart for cash / website / Venmo items */
                 <Button 
                   size="icon" 
                   variant="ghost" 

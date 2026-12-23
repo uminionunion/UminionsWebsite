@@ -9,7 +9,7 @@ import QueuedImage from '../../components/QueuedImage';
 import ProductQueuedImage from '../../components/ProductQueuedImage';
 import ProductSkeletons from '../../components/ProductSkeletons';
 import { preloadQueuedImage } from '../../lib/image-load-queue';
-import { addToMainCart } from '../../lib/internal-cart';
+import { addToMainCart, sellsThroughUnion } from '../../lib/internal-cart'; // 22.061: + sellsThroughUnion
 import ProductSearchDropdown from './ProductSearchDropdown';
 import { pictureAsset } from '../../lib/picture-assets';
 import { ALL_STORES, type Product } from './stores-data';
@@ -834,8 +834,8 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
                     <Eye className="h-3 w-3 text-white" />
                   </button>
 
-                  {/* Add to cart, left of the Eye */}
-                  <button
+                  {/* Add to cart, left of the Eye (22.061: Through-the-Union items only) */}
+                  {sellsThroughUnion(product) && <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -846,7 +846,7 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
                     title={user ? 'Add to cart' : 'Log in to add to cart'}
                   >
                     <ShoppingCart className="h-3 w-3 text-white" />
-                  </button>
+                  </button>}
 
                   {/* Price */}
                   {product.price && (
@@ -1037,8 +1037,8 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
       <Eye className="h-3 w-3 text-white" />
     </button>
 
-    {/* Add to cart, left of the Eye */}
-    <button
+    {/* Add to cart, left of the Eye (22.061: Through-the-Union items only) */}
+    {sellsThroughUnion(product) && <button
       type="button"
       onClick={(e) => {
         e.stopPropagation();
@@ -1049,7 +1049,7 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
       title={user ? 'Add to cart' : 'Log in to add to cart'}
     >
       <ShoppingCart className="h-3 w-3 text-white" />
-    </button>
+    </button>}
   </div>
 ))}
                 </div>

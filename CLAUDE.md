@@ -70,7 +70,7 @@ we make, update the "Change log" and any section below that the change affects.*
   lines or the lines directly next to them, or `stash pop` conflicts. `tests/v306-infrastructure.test.mjs` checks them.
 - **Astra rule (Salem F, V3.06):** `functions.php` and `front-page.php` hook the child theme onto Astra. Put new WordPress code in its own
   `inc/*.php` file that `functions.php` only `require_once`s; never touch the enqueue code or the template header.
-- **Store (V3.06, README 21.007–21.011; editor 22.021–22.023; pictures 22.031; side panel 22.043):** WooCommerce is the source of truth (products, prices, cart, Stripe). Checkout panel = `CheckoutPanel.tsx` (inside `uhubPortalRoot()`, never `document.body`); one-product buys = `openQuickBuy` (22.043). Admin Hub's
+- **Store (V3.06, README 21.007–21.011; editor 22.021–22.023; pictures 22.031; side panel 22.043):** WooCommerce is the source of truth (products, prices, cart, Stripe). Checkout panel = `CheckoutPanel.tsx` (inside `uhubPortalRoot()`, never `document.body`); one-product buys = `openQuickBuy` (22.043). **Only Through-the-Union items go to WooCommerce (Salem, 22.061): `goesThroughUnion()`; cash / website / Venmo = seller's own sale, no SKU needed, no 3%.** Admin Hub's
   WooCommerce items editor (user id 1) writes to WooCommerce first, then copies onto the linked uHub product. A SKU starting `2026_` = made by
   "Send the rest", for Salem to recheck. SKUs may hold commas (22.031). Twins made by Send the rest: the ORIGINAL WooCommerce product is kept, the 2026_ copy goes to the Trash, never deleted for good (22.035). WordPress never fetches from the uHub with `download_url` (it refuses
   `http://uhub-api:4001`): use `uminion_store_fetch_uhub_picture` (wp_remote_get). "Fix WooCommerce pictures" = `server/store/picture-sync.ts`. uhub-api `server/store/` mirrors it by
@@ -121,7 +121,8 @@ we make, update the "Change log" and any section below that the change affects.*
 - **The "u" in front of every username is core to the site (Salem, 2026-12-14): never remove it.** Sign-up stores `'u' + username`
   (`uhub-api/server/auth.ts`, `prefixedUsername`); keep it in every refactor, migration and test.
 - One login check: `uhub-api/server/auth-middleware.ts` (`authenticate`, `readTokenUser`, `JWT_SECRET`) (13.029).
-- 10,000 buttons: `features/custom-buttons/` (pages = `custom-button-pages.ts` + `additional-hard-coded-custom-button-pages.ts`, actions =
+- 10,000 buttons: each has its own file `features/custom-buttons/10,000buttons/…/ButtonNNNNN.tsx` (22.060; change ONE button there, see its
+  folder README); 10,000 buttons: `features/custom-buttons/` (pages = `custom-button-pages.ts` + `additional-hard-coded-custom-button-pages.ts`, actions =
   `runCustomButton`, look = `CustomButtonGrid.tsx`); all clicks go through the hub's `activateCustomButton()` (README section 3). Center view = `centerView` + `broadcastView`.
 - Roles: `is_high_high_high_admin` (top: main store, Admin Hub, UnionNews#14 images) > `is_high_high_admin`
   (regional stores 1–30) > `is_high_admin`. 22.034: `is_limited_admin` = no high-high powers; `is_traffic_viewer` / `is_radio_moderator`
@@ -175,6 +176,13 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
+- 22.061 2026-12-23 — **v3.07.02 miniPatch** (with 22.060): only "Through the Union" sends an item to WooCommerce and the Union path (3%)
+  (`goesThroughUnion` in `store/catalog.ts`, browser `sellsThroughUnion` in `lib/internal-cart.ts`); cash / website / Venmo items stay in the
+  uHub, no cart buttons, close-up says how to pay the seller; SKU required only for Through the Union (server too); old items in WooCommerce
+  kept as is; Through the Union radio enabled; Textarea text white. Test `minipatch-22061.test.mjs`.
+- 22.060 2026-12-22 — The 10,000 buttons, one React file each (Salem): `custom-buttons/10,000buttons/<1-1000 … 10001-11000>/ButtonNNNNN.tsx`
+  (10,012 files, 11 folders; the 11th = 10,001–10,012), each returns `defaultButton` (unchanged look/job) and may export `press`; glue
+  `own-button.tsx` (11 lazy folder bundles), maker `includes/uhub/scripts/make-10000-buttons.cjs` (never overwrites). Test `ten-thousand-buttons-22060.test.mjs`.
 - 22.059 2026-12-22 — **v3.07.01 LIVE**: desktop mute button back on the big U avatar's top-left corner (opposite the X); it had drifted left on
   wide screens (was `left-2` of the whole top-right section). Wrapper `data-avatar-corner-anchor` in the hub file; phones unchanged.
 

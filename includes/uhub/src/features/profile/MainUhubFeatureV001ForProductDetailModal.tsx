@@ -9,11 +9,11 @@ import {
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Textarea } from '../../components/ui/textarea';
-import { ShoppingCart, Mail, CreditCard, Share2 } from 'lucide-react';
+import { ShoppingCart, Mail, CreditCard, Share2, ExternalLink } from 'lucide-react';
 import { productShareKey, shareProduct } from '../../lib/product-share'; // 22.050 (Salem, miniSharePatch)
 import { showUhubToast } from '../../lib/uhub-toast';
 import { useAuth } from '../../hooks/useAuth';
-import { addToMainCart, checkoutNow } from '../../lib/internal-cart';
+import { addToMainCart, checkoutNow, sellsThroughUnion } from '../../lib/internal-cart';
 
 // 22.044 (Salem B): the description under the picture, up to the halfway mark of the row. A few lines are shown; "Read more" appears
 // only when the text is longer than that, and opens the rest in place ("Show less" closes it).
@@ -92,6 +92,15 @@ const MainUhubFeatureV001ForProductDetailModal: React.FC<MainUhubFeatureV001ForP
 
   // ~~getPaymentMethodDisplay(): "Cash" / "Venmo …" / "Through the Union: add to cart, then pay here by card (Stripe)"~~ (22.044, Salem B: the
   // payment-method bar became the Checkout button; every product is paid in the checkout panel).
+
+  // 22.061 (Salem, miniPatch): cash / own website / Venmo items are the seller's own sales, never through WooCommerce or the Union's cart.
+  // Their close-up shows how to pay the seller in place of Add to cart and Checkout.
+  const throughUnion = isUnionProduct || sellsThroughUnion(product);
+  const sellerSite = typeof product.payment_url === 'string' && /^https?:\/\//i.test(product.payment_url.trim()) ? product.payment_url.trim() : '';
+  const ownSaleText = paymentMethod === 'cash' ? 'Paid to the seller in cash (local pickup). Message the seller below.'
+    : paymentMethod === 'through_site' ? 'Bought on the seller\'s own website.'
+    : paymentMethod === 'venmo_cashapp' ? 'Paid to the seller by Venmo, Cash App or another app. Message the seller below.'
+    : 'Paid to the seller directly. Message the seller below.';
 
   const description = typeof product.description === 'string' ? product.description.trim() : '';
   const priceText = product.price_label ?? `$${product.price ? Number(product.price).toFixed(2) : '0.00'}`;
@@ -193,6 +202,7 @@ const MainUhubFeatureV001ForProductDetailModal: React.FC<MainUhubFeatureV001ForP
             {/* 22.046 (Salem A): one line under the picture. Add to cart starts at the picture's bottom-left edge, Checkout sits right next to
                 it, and the price ends at the picture's bottom-right edge. The row is exactly as wide as the picture's box (same column), never
                 wraps, and keeps the same shape on a phone (smaller text there). */}
+            {throughUnion ? (
             <div className="mt-3 flex w-full flex-nowrap items-center gap-2" data-product-detail-buy-row>
               <Button
                 variant="ghost"
@@ -218,6 +228,19 @@ const MainUhubFeatureV001ForProductDetailModal: React.FC<MainUhubFeatureV001ForP
               </Button>
               <p className="ml-auto shrink-0 text-right text-xl font-bold leading-none text-orange-400 sm:text-3xl" data-product-detail-price>{priceText}</p>
             </div>
+            ) : (
+            <div className="mt-3 flex w-full flex-wrap items-center gap-2" data-product-detail-own-sale-row>
+              <p className="min-w-0 flex-1 text-sm text-gray-200">{ownSaleText}</p>
+              {paymentMethod === 'through_site' && sellerSite && (
+                <a href={sellerSite} target="_blank" rel="noopener noreferrer nofollow"
+                  className="uhub-detail-checkout-button inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-semibold sm:h-11 sm:px-4" data-product-detail-seller-site>
+                  <ExternalLink className="h-5 w-5" />
+                  <span>Seller's website</span>
+                </a>
+              )}
+              <p className="ml-auto shrink-0 text-right text-xl font-bold leading-none text-orange-400 sm:text-3xl" data-product-detail-price>{priceText}</p>
+            </div>
+            )}
 
             {/* ~~{product.description || "No description available."}~~ (22.043: no description = nothing shown) */}
             {/* ~~{description && <div className="mt-3 w-full border-t border-gray-800 pt-3" data-product-detail-description-row>…</div>}~~

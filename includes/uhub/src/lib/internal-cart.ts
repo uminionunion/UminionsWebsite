@@ -19,6 +19,7 @@ export interface MainCartEntry {
   seller_id: number | null;
   seller_name: string;
   unavailable: boolean;
+  own_sale?: boolean; // 22.061: a member's cash / website / Venmo item (paid to the seller, not in the Union checkout)
   product: Record<string, any> | null;
 }
 
@@ -52,6 +53,15 @@ const cartFetch = async (path: string, init: RequestInit = {}) => {
   }
   return response.json();
 };
+
+/**
+ * 22.061 (Salem, miniPatch): "Only when someone clicks through the union payment option; does it get added to woocommerce and goes through
+ * our whole thing." The Union's own products (main store, stores 01–30, carousel items) always sell through the Union; a member's product
+ * only when its payment method is "Through the Union". Cash, own website and Venmo/Cash App items are paid to the seller directly, so
+ * they get no cart or Checkout buttons (the close-up shows how to pay instead). The server refuses them too (products.ts /cart/add).
+ */
+export const sellsThroughUnion = (product?: { store_type?: string | null; payment_method?: string | null; carousel_item_id?: number | null } | null) =>
+  !product || Boolean(product.carousel_item_id) || product.store_type !== 'user' || product.payment_method === 'through_union';
 
 /** Adds a product (or carousel entry) to the logged-in user's Main Cart; logged-out visitors get the login screen. */
 export const addToMainCart = async (source: MainCartSource, isLoggedIn: boolean): Promise<boolean> => {

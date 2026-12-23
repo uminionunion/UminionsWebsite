@@ -15,7 +15,7 @@ import ProductSkeletons from '../../components/ProductSkeletons';
 import { IMAGE_LOAD_PRIORITY } from '../../lib/image-load-queue';
 import { MoreHorizontal, Radio, Heart, Shield, Activity } from 'lucide-react';
 // Quest 3: enqueueProductImageBatch (bulk preload of every product picture) is no longer used here.
-import { addToMainCart, LOGIN_REQUEST_EVENT, MAIN_CART_OPEN_EVENT } from '../../lib/internal-cart';
+import { addToMainCart, sellsThroughUnion, LOGIN_REQUEST_EVENT, MAIN_CART_OPEN_EVENT } from '../../lib/internal-cart'; // 22.061: + sellsThroughUnion
 import { QuickAddToCartButton } from '../store/QuickAddToCartButton'; // 22.045 (Salem B): +cart left of each eye
 import MainCartView from './MainCartView';
 import QuadrantsModal from './QuadrantsModal';
@@ -1476,7 +1476,7 @@ const resetRightSection = () => {
             >
               <Search className="h-4 w-4" />
             </Button>
-            <Button
+            {sellsThroughUnion(p) && <Button /* 22.061: Through-the-Union items only */
               variant="ghost"
               size="icon"
               className="uhub-store-action h-7 w-7 flex-shrink-0"
@@ -1488,7 +1488,7 @@ const resetRightSection = () => {
               title={user ? 'Add to cart' : 'Log in to add to cart'}
             >
               <ShoppingCart className="h-4 w-4" />
-            </Button>
+            </Button>}
           </div>
         ))
       ) : (

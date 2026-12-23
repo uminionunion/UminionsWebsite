@@ -15,7 +15,7 @@ import { sql } from 'kysely';
 import { db } from '../db.js';
 import { wpStore, WordPressError } from './wp-bridge.js';
 import { logAction, setActionState } from './store-log.js';
-import { SKU_PATTERN, SKU_RULE, normalizeSku, skuTakenBy, syncCatalog, linkBySku, pushProduct, saveWooItem } from './catalog.js';
+import { SKU_PATTERN, SKU_RULE, normalizeSku, skuTakenBy, syncCatalog, linkBySku, pushProduct, saveWooItem, goesThroughUnion } from './catalog.js';
 import { pictureSyncRunning, pictureReason } from './picture-sync.js';
 export const NEW_SKU_PREFIX = '2026_';
 /** "SisterUnion#06 Tee - Black" → "SisterUnion06TeeBlack" (letters and numbers only, each word starts with a capital). */
@@ -41,7 +41,7 @@ const stripTags = (text) => String(text || '').replace(/<[^>]*>/g, '').replace(/
 /** Works out what "Send the rest" would do, from what is saved now (no WordPress call). */
 async function makePlan() {
     const products = await db.selectFrom('MainHubUpgradeV001ForProducts')
-        .select(['id', 'name', 'sku_id', 'is_in_trash', 'wc_product_id']).execute();
+        .select(['id', 'name', 'sku_id', 'is_in_trash', 'wc_product_id', 'store_type', 'payment_method']).execute();
     const woo = await db.selectFrom('WooProducts').select(['wc_id', 'sku', 'sku_lower', 'name', 'type', 'status', 'missing_since']).execute();
     const taken = new Set();
     for (const p of products) {
@@ -53,7 +53,8 @@ async function makePlan() {
         if (w.sku_lower)
             taken.add(String(w.sku_lower));
     const linkedWc = new Set(products.map(p => p.wc_product_id).filter(Boolean));
-    const live = products.filter(p => !Number(p.is_in_trash));
+    // 22.061 (Salem, miniPatch): only Through-the-Union items (and the Union's own stores) are sent; cash / website / Venmo items stay in the uHub.
+    const live = products.filter(p => !Number(p.is_in_trash) && goesThroughUnion(p));
     const noSku = live.filter(p => !normalizeSku(p.sku_id));
     const sendWithSku = live.filter(p => normalizeSku(p.sku_id) && !p.wc_product_id)
         .map(p => ({ productId: p.id, name: p.name, sku: normalizeSku(p.sku_id) }));

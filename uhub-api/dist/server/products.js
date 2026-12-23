@@ -6,10 +6,14 @@ import { promises as fs } from 'fs';
 import { randomUUID } from 'crypto';
 import { storeUploadedPicture } from './safe-picture.js'; // 13.059 (Quest 34)
 import { notifyFollowers } from './umimail.js'; // 13.058 (Salem N): umiMail notices to followers
-import { normalizeSku, skuProblem, pushLater, pushProduct, pushProductStatus } from './store/catalog.js'; // 21.007 (V3.06)
+import { normalizeSku, skuProblem, pushLater, pushProduct, pushProductStatus, goesThroughUnion, THROUGH_UNION } from './store/catalog.js'; // 21.007 (V3.06)
 import { debtOf, SELLING_PAUSED_TEXT } from './store/union-dollars.js'; // 22.047 (Salem): a seller who owes can't sell until it is paid off
 /** 21.007 (V3.06, Salem L): every product has its own SKU, which is also its WooCommerce SKU. A blank one is made for you. */
 const makeSku = (storeType, userId, storeId) => `${storeType === 'user' ? `U${userId}` : `UNION${String(storeId ?? 0).padStart(2, '0')}`}-${randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+// 22.061 (Salem, miniPatch): the four ways a member can be paid. Only 'through_union' goes through WooCommerce and the Union (3%).
+const PAYMENT_METHODS = ['cash', 'through_site', THROUGH_UNION, 'venmo_cashapp'];
+const OWN_SALE_TEXT = 'This seller takes payment directly (cash, their website or Venmo/Cash App), not through the Union checkout. Open the item to see how to pay.';
+const SKU_NEEDED_TEXT = 'A SKU is required for "Through the Union" items (it becomes the item\'s WooCommerce SKU).';
 const router = Router();
 const dataDirectory = process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data');
 // Ensure upload directory exists
@@ -138,9 +142,21 @@ router.post('/', authenticate, async (req, res) => {
             checkedUserStoreId = parsedUserStore;
         }
         const cleanPaymentUrl = safeHttpUrl(payment_url);
-        // 21.007: the SKU (unique, any letter case) — made up when left blank.
-        sku_id = normalizeSku(sku_id) || makeSku(storeType, Number(req.user.userId), finalStoreId);
-        const skuTrouble = await skuProblem(sku_id);
+        // ~~21.007: the SKU (unique, any letter case) — made up when left blank.~~
+        // 22.061 (Salem, miniPatch: "SKU required only for Through the Union"): a member's Through-the-Union item needs its own SKU (it becomes
+        // the WooCommerce SKU). Cash / own website / Venmo items never go to WooCommerce, so their SKU is optional (kept only if given).
+        // The Union's own stores (0–30) are always sold through the Union and still get one made up when left blank.
+        if (!PAYMENT_METHODS.includes(String(payment_method || '')))
+            payment_method = null; // unknown words are not saved
+        if (storeType !== 'user')
+            payment_method = THROUGH_UNION;
+        const throughUnion = goesThroughUnion({ store_type: storeType, payment_method });
+        if (storeType === 'user' && throughUnion && !normalizeSku(sku_id)) {
+            res.status(400).json({ message: SKU_NEEDED_TEXT, error: SKU_NEEDED_TEXT });
+            return;
+        }
+        sku_id = normalizeSku(sku_id) || (storeType === 'user' ? '' : makeSku(storeType, Number(req.user.userId), finalStoreId));
+        const skuTrouble = sku_id ? await skuProblem(sku_id) : null;
         if (skuTrouble) {
             res.status(400).json({ message: skuTrouble, error: skuTrouble });
             return;
@@ -162,12 +178,14 @@ router.post('/', authenticate, async (req, res) => {
             sku_id: sku_id || null,
             user_store_id: checkedUserStoreId,
             is_in_trash: 0,
+            ...(throughUnion ? {} : { woo_status: 'not-union' }), // 22.061: the seller's own sale, never in WooCommerce
         })
             .returning('id')
             .executeTakeFirstOrThrow();
         console.log(`[PRODUCTS] Product created: ID=${product.id}, type=${storeType}, store_id=${finalStoreId}, user_store_id=${user_store_id || 'none'}, sku=${sku_id || 'none'}`);
         void notifyFollowers(Number(req.user.userId), 'store item', String(name).slice(0, 80), null); // 13.058
-        pushLater(() => pushProduct(Number(product.id), 'create')); // 21.007: into WooCommerce (or linked to its product with that SKU)
+        if (throughUnion)
+            pushLater(() => pushProduct(Number(product.id), 'create')); // 21.007: into WooCommerce (or linked to its product with that SKU); 22.061: Through the Union only
         res.status(201).json({
             message: 'Product created successfully',
             productId: product.id,
@@ -218,8 +236,8 @@ router.patch('/:productId', authenticate, async (req, res) => {
             updateData.description = req.body.description || null;
         if (req.body.price !== undefined)
             updateData.price = req.body.price ? parseFloat(req.body.price) : null;
-        if (req.body.payment_method)
-            updateData.payment_method = req.body.payment_method;
+        if (req.body.payment_method && PAYMENT_METHODS.includes(String(req.body.payment_method)))
+            updateData.payment_method = req.body.payment_method; // 22.061: only the four known ways
         if (req.body.payment_url !== undefined)
             updateData.payment_url = safeHttpUrl(req.body.payment_url);
         // 21.007: a SKU can be changed but never emptied, and never to one another product uses.
@@ -231,6 +249,13 @@ router.patch('/:productId', authenticate, async (req, res) => {
                 return;
             }
             updateData.sku_id = newSku;
+        }
+        // 22.061 (Salem, miniPatch): a member's item switched to "Through the Union" needs a SKU (one given now, or the one it already has).
+        const wasThroughUnion = goesThroughUnion(product);
+        const willBeThroughUnion = goesThroughUnion({ store_type: product.store_type, payment_method: updateData.payment_method ?? product.payment_method });
+        if (product.store_type === 'user' && willBeThroughUnion && !normalizeSku(updateData.sku_id ?? product.sku_id)) {
+            res.status(400).json({ message: SKU_NEEDED_TEXT, error: SKU_NEEDED_TEXT });
+            return;
         }
         // 21.002: only the top admin may move a product between Union stores (0-30).
         // An owner can no longer set store_id at all (it used to let a member put
@@ -259,7 +284,12 @@ router.patch('/:productId', authenticate, async (req, res) => {
             .where('id', '=', parseInt(productId))
             .execute();
         console.log(`[PRODUCTS] Product ${productId} updated by user ${req.user.userId}`);
-        pushLater(() => pushProduct(parseInt(productId), 'update')); // 21.007
+        // 21.007; 22.061: Through-the-Union items are sent to WooCommerce. A member who switches an item AWAY from Through the Union (to cash,
+        // their website or Venmo) gets its WooCommerce copy set to draft (hidden, kept), so it can no longer be bought through the Union.
+        if (willBeThroughUnion)
+            pushLater(() => pushProduct(parseInt(productId), 'update'));
+        else if (wasThroughUnion && product.wc_product_id)
+            pushLater(() => pushProductStatus(parseInt(productId), 'trash'));
         res.json({ message: 'Product updated successfully', productId: parseInt(productId) });
     }
     catch (error) {
@@ -625,11 +655,16 @@ router.post('/cart/add', authenticate, async (req, res) => {
         if (Number.isInteger(productId) && productId > 0) {
             const product = await db
                 .selectFrom('MainHubUpgradeV001ForProducts')
-                .select(['id', 'is_in_trash', 'store_type', 'user_id'])
+                .select(['id', 'is_in_trash', 'store_type', 'user_id', 'payment_method'])
                 .where('id', '=', productId)
                 .executeTakeFirst();
             if (!product || Boolean(product.is_in_trash)) {
                 res.status(404).json({ message: 'Product not found' });
+                return;
+            }
+            // 22.061 (Salem, miniPatch): only Through-the-Union items are bought in the Union's cart; cash / website / Venmo items are paid to the seller.
+            if (!goesThroughUnion(product)) {
+                res.status(409).json({ message: OWN_SALE_TEXT });
                 return;
             }
             // 22.047 (Salem): a member's items can't be bought while that seller owes anything from a refunded sale.
@@ -757,6 +792,7 @@ router.get('/cart', authenticate, async (req, res) => {
                 seller_id: isCarouselEntry ? null : row.p_user_id,
                 seller_name: isCarouselEntry ? 'Uminion Union' : (row.seller_username || 'Unknown seller'),
                 unavailable: !isCarouselEntry && (!product || Boolean(row.p_is_in_trash)),
+                own_sale: !isCarouselEntry && Boolean(product) && !goesThroughUnion({ store_type: row.p_store_type, payment_method: row.p_payment_method }), // 22.061
                 product,
             };
         });
