@@ -208,8 +208,8 @@ const MainUhubFeatureV001ForProductDetailModal: React.FC<MainUhubFeatureV001ForP
                 variant="ghost"
                 onClick={handleAddToCart}
                 className="uhub-store-action uhub-detail-cart-button h-10 shrink-0 gap-1.5 px-2 sm:h-11 sm:px-3"
-                aria-label={user ? 'Add to cart' : 'Log in to add to cart'}
-                title={user ? 'Add to cart' : 'Log in to add to cart'}
+                aria-label="Add to cart"
+                title="Add to cart"
                 data-product-detail-cart
               >
                 <ShoppingCart className="h-5 w-5" />
@@ -219,8 +219,8 @@ const MainUhubFeatureV001ForProductDetailModal: React.FC<MainUhubFeatureV001ForP
                 type="button"
                 onClick={handleCheckout}
                 className="uhub-detail-checkout-button h-10 shrink-0 gap-1.5 px-3 sm:h-11 sm:px-4"
-                aria-label={user ? 'Checkout' : 'Log in to check out'}
-                title={user ? 'Check out everything in your cart, here in the checkout panel' : 'Log in to check out'}
+                aria-label="Checkout"
+                title="Check out everything in your cart, here in the checkout panel" /* 22.062: ~~'Log in to check out'~~ (guests can buy) */
                 data-product-detail-checkout
               >
                 <CreditCard className="h-5 w-5" />

@@ -278,6 +278,7 @@ test('global auth photo listener applies matching null resets and preserves role
     react: { useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot() },
     '../lib/profile-photo-events': { PROFILE_PHOTOS_CHANGED_EVENT: 'uhub:profile-photos-changed' },
     '../lib/native-push': { forgetThisPhone: async () => undefined }, // 22.058: logout forgets the phone first
+    '../lib/forget-checkout': { forgetCheckoutDetails: async () => undefined }, // 22.063: logout forgets this browser's checkout details
   }, {
     window: { addEventListener(name, callback) { registrations++; callbacks.set(name, callback); } },
     fetch: () => new Promise(() => {}),

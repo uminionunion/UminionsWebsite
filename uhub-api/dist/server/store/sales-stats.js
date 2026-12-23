@@ -81,7 +81,7 @@ export async function salesPage(now = Date.now()) {
         .sort((a, b) => b.items - a.items).slice(0, 50);
     const allShipHours = sellerRows.length ? lines.filter(l => l.kind === 'seller' && l.proof_at).map(l => hoursBetween(soldAt(l), l.proof_at)).filter((h) => h !== null) : [];
     const recent = lines.slice(0, 150).map(l => ({
-        wc_order_id: l.wc_order_id, sold_at: soldAt(l), buyer: l.buyer || (l.buyer_user_id ? `user ${l.buyer_user_id}` : 'logged out'),
+        wc_order_id: l.wc_order_id, sold_at: soldAt(l), buyer: l.buyer || (l.buyer_user_id ? `user ${l.buyer_user_id}` : 'guest') /* 22.062: ~~'logged out'~~ */,
         product: l.name, sku: l.sku, quantity: l.quantity, cents: gross(l), currency: l.currency, seller: l.kind === 'seller' ? (l.seller || `user ${l.seller_user_id}`) : 'Union',
         kind: l.kind, state: l.kind === 'seller' ? l.escrow_state : (l.status === 'refunded' ? 'refunded' : 'paid'),
         shipped_at: l.proof_at, ship_hours: hoursBetween(soldAt(l), l.proof_at), released_at: l.approved_at, paid_out_at: l.payout_at,

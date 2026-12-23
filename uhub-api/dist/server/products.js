@@ -8,6 +8,8 @@ import { storeUploadedPicture } from './safe-picture.js'; // 13.059 (Quest 34)
 import { notifyFollowers } from './umimail.js'; // 13.058 (Salem N): umiMail notices to followers
 import { normalizeSku, skuProblem, pushLater, pushProduct, pushProductStatus, goesThroughUnion, THROUGH_UNION } from './store/catalog.js'; // 21.007 (V3.06)
 import { debtOf, SELLING_PAUSED_TEXT } from './store/union-dollars.js'; // 22.047 (Salem): a seller who owes can't sell until it is paid off
+import { makeRateLimiter } from './request-guards.js'; // 22.062: guest cart reads
+import { clientAddress } from './client-address.js';
 /** 21.007 (V3.06, Salem L): every product has its own SKU, which is also its WooCommerce SKU. A blank one is made for you. */
 const makeSku = (storeType, userId, storeId) => `${storeType === 'user' ? `U${userId}` : `UNION${String(storeId ?? 0).padStart(2, '0')}`}-${randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 // 22.061 (Salem, miniPatch): the four ways a member can be paid. Only 'through_union' goes through WooCommerce and the Union (3%).
@@ -97,7 +99,20 @@ router.post('/', authenticate, async (req, res) => {
         // Determine store type based on user role
         let storeType = 'user';
         let finalStoreId = null;
-        if (user.is_high_high_high_admin === 1) {
+        // 22.063 (Salem, 2026-12-23): "Lets make sure when user id 1 puts in store 00 it goes to 00 or if they put in 16 it goes to 16 or if they
+        // put in store 18 it goes to store 18." User id 1 (exactly id 1) picks any Union store, 00 (main) to 30; it was always forced to 00.
+        // The other top admins still always add to the main store 00 (unchanged).
+        const pickedStore = store_id === undefined || store_id === null || String(store_id).trim() === '' ? null : Number(String(store_id).trim());
+        if (Number(req.user.userId) === 1 && user.is_high_high_high_admin === 1 && pickedStore !== null) {
+            if (!Number.isInteger(pickedStore) || pickedStore < 0 || pickedStore > 30) {
+                res.status(400).json({ message: 'store_id must be between 0 and 30' });
+                return;
+            }
+            storeType = pickedStore === 0 ? 'main' : 'store';
+            finalStoreId = pickedStore;
+            console.log(`[PRODUCTS] User id 1 adding to Union store #${String(pickedStore).padStart(2, '0')}`);
+        }
+        else if (user.is_high_high_high_admin === 1) {
             // HIGH-HIGH-HIGH admin: can add to main store
             storeType = 'main';
             finalStoreId = 0;
@@ -262,8 +277,11 @@ router.patch('/:productId', authenticate, async (req, res) => {
         // their own product into a Union store).
         if (req.body.store_id !== undefined && isAdmin && product.store_type !== 'user') {
             const sid = parseInt(req.body.store_id);
-            if (!isNaN(sid) && sid >= 0 && sid <= 30)
+            // 22.063: the store's kind follows the number (00 = main store, 01–30 = regional), as when user id 1 adds one.
+            if (!isNaN(sid) && sid >= 0 && sid <= 30) {
                 updateData.store_id = sid;
+                updateData.store_type = sid === 0 ? 'main' : 'store';
+            }
         }
         // Handle image upload if provided
         if (req.files && req.files.image) {
@@ -724,6 +742,43 @@ router.post('/cart/add', authenticate, async (req, res) => {
         res.status(500).json({ message: 'Failed to add to cart' });
     }
 });
+function cartEntryFromRow(row) {
+    const isCarouselEntry = !row.product_id;
+    const product = !isCarouselEntry && row.p_id ? {
+        id: row.p_id,
+        name: row.p_name,
+        subtitle: row.p_subtitle,
+        description: row.p_description,
+        price: row.p_price,
+        image_url: row.p_image_url,
+        sku_id: row.p_sku_id,
+        store_type: row.p_store_type,
+        store_id: row.p_store_id,
+        user_store_id: row.p_user_store_id,
+        user_id: row.p_user_id,
+        payment_method: row.p_payment_method,
+        payment_url: row.p_payment_url,
+        url: row.p_url,
+        created_at: row.p_created_at,
+    } : null;
+    return {
+        id: row.id,
+        product_id: isCarouselEntry ? null : row.product_id,
+        carousel_item_id: row.carousel_item_id,
+        quantity: row.quantity,
+        saved_for_later: Boolean(row.saved_for_later),
+        added_at: row.added_at,
+        name: isCarouselEntry ? row.item_name : (row.p_name || 'Product no longer available'),
+        price: isCarouselEntry ? row.item_price : formatProductPrice(row.p_price),
+        image_url: isCarouselEntry ? row.item_image_url : row.p_image_url,
+        sku: isCarouselEntry ? row.item_sku : row.p_sku_id,
+        seller_id: isCarouselEntry ? null : row.p_user_id,
+        seller_name: isCarouselEntry ? 'Uminion Union' : (row.seller_username || 'Unknown seller'),
+        unavailable: !isCarouselEntry && (!product || Boolean(row.p_is_in_trash)),
+        own_sale: !isCarouselEntry && Boolean(product) && !goesThroughUnion({ store_type: row.p_store_type, payment_method: row.p_payment_method }), // 22.061
+        product,
+    };
+}
 // GET - The logged-in user's Main Cart: { items, saved } (saved = "Saved for later")
 router.get('/cart', authenticate, async (req, res) => {
     if (!req.user) {
@@ -759,43 +814,7 @@ router.get('/cart', authenticate, async (req, res) => {
             row.item_sku = sku;
             await db.updateTable('MainHubUpgradeV001ForInternalCart').set({ item_sku: sku }).where('id', '=', row.id).execute();
         }
-        const entries = rows.map(row => {
-            const isCarouselEntry = !row.product_id;
-            const product = !isCarouselEntry && row.p_id ? {
-                id: row.p_id,
-                name: row.p_name,
-                subtitle: row.p_subtitle,
-                description: row.p_description,
-                price: row.p_price,
-                image_url: row.p_image_url,
-                sku_id: row.p_sku_id,
-                store_type: row.p_store_type,
-                store_id: row.p_store_id,
-                user_store_id: row.p_user_store_id,
-                user_id: row.p_user_id,
-                payment_method: row.p_payment_method,
-                payment_url: row.p_payment_url,
-                url: row.p_url,
-                created_at: row.p_created_at,
-            } : null;
-            return {
-                id: row.id,
-                product_id: isCarouselEntry ? null : row.product_id,
-                carousel_item_id: row.carousel_item_id,
-                quantity: row.quantity,
-                saved_for_later: Boolean(row.saved_for_later),
-                added_at: row.added_at,
-                name: isCarouselEntry ? row.item_name : (row.p_name || 'Product no longer available'),
-                price: isCarouselEntry ? row.item_price : formatProductPrice(row.p_price),
-                image_url: isCarouselEntry ? row.item_image_url : row.p_image_url,
-                sku: isCarouselEntry ? row.item_sku : row.p_sku_id,
-                seller_id: isCarouselEntry ? null : row.p_user_id,
-                seller_name: isCarouselEntry ? 'Uminion Union' : (row.seller_username || 'Unknown seller'),
-                unavailable: !isCarouselEntry && (!product || Boolean(row.p_is_in_trash)),
-                own_sale: !isCarouselEntry && Boolean(product) && !goesThroughUnion({ store_type: row.p_store_type, payment_method: row.p_payment_method }), // 22.061
-                product,
-            };
-        });
+        const entries = await markPausedSellers(rows.map(cartEntryFromRow)); // 22.062: + paused (the seller owes, so it can't be bought now)
         res.set('Cache-Control', 'no-store');
         res.json({
             items: entries.filter(entry => !entry.saved_for_later),
@@ -805,6 +824,74 @@ router.get('/cart', authenticate, async (req, res) => {
     catch (error) {
         console.error('[PRODUCTS] Error fetching cart:', error);
         res.status(500).json({ message: 'Failed to fetch cart' });
+    }
+});
+// 22.062 (Salem): "Every every every potential customer that wants to buy anything (except pixel tickets) must be able to purchase
+// and checkout without logging in." A guest's Main Cart lives only in their own browser (localStorage, lib/internal-cart.ts), so no
+// one else can ever read it, change it or check it out. This route only turns that list into cart lines (names, prices, pictures,
+// sellers, whether each can be bought). It stores nothing, needs no login, sends nothing private (the same fields the public store
+// lists show), and answers a guest's list only: it never reads anyone's saved cart. Line ids are the guest's own (negative) keys.
+const GUEST_CART_MAX = 50;
+const guestCartLimit = makeRateLimiter(120, 60 * 1000);
+const markPausedSellers = async (entries) => {
+    const sellers = [...new Set(entries.filter(e => e.product?.store_type === 'user' && e.seller_id).map(e => Number(e.seller_id)))];
+    const paused = new Set();
+    for (const seller of sellers) {
+        if ((await debtOf(seller)) > 0)
+            paused.add(seller);
+    }
+    return entries.map(e => ({ ...e, paused: Boolean(e.seller_id && paused.has(Number(e.seller_id))) }));
+};
+router.post('/cart/preview', async (req, res) => {
+    if (!guestCartLimit(`guest-cart:${clientAddress(req) || req.ip}`)) {
+        res.status(429).json({ message: 'Too many requests. Please wait a moment.' });
+        return;
+    }
+    const asked = Array.isArray(req.body?.items) ? req.body.items.slice(0, GUEST_CART_MAX) : [];
+    try {
+        const wanted = asked.map((item) => ({
+            key: Number(item?.key),
+            product_id: Number(item?.product_id),
+            carousel_item_id: Number(item?.carousel_item_id),
+            quantity: Math.max(1, Math.min(99, Math.trunc(Number(item?.quantity)) || 1)),
+            saved_for_later: item?.saved_for_later === true,
+        })).filter((item) => Number.isInteger(item.key) && item.key < 0 && item.key >= -2147483647
+            && ((Number.isInteger(item.product_id) && item.product_id > 0) || (Number.isInteger(item.carousel_item_id) && item.carousel_item_id > 0)));
+        const productIds = [...new Set(wanted.filter((w) => w.product_id > 0).map((w) => w.product_id))];
+        const carouselIds = [...new Set(wanted.filter((w) => !(w.product_id > 0)).map((w) => w.carousel_item_id))];
+        const products = productIds.length ? await db.selectFrom('MainHubUpgradeV001ForProducts as p').leftJoin('users as u', 'u.id', 'p.user_id')
+            .select([
+            'p.id as p_id', 'p.name as p_name', 'p.subtitle as p_subtitle', 'p.description as p_description',
+            'p.price as p_price', 'p.image_url as p_image_url', 'p.sku_id as p_sku_id', 'p.store_type as p_store_type',
+            'p.store_id as p_store_id', 'p.user_store_id as p_user_store_id', 'p.user_id as p_user_id',
+            'p.payment_method as p_payment_method', 'p.payment_url as p_payment_url', 'p.url as p_url',
+            'p.is_in_trash as p_is_in_trash', 'p.created_at as p_created_at', 'u.username as seller_username',
+        ]).where('p.id', 'in', productIds).execute() : [];
+        const carousel = carouselIds.length ? await db.selectFrom('UhubManagedCarouselItems').selectAll().where('id', 'in', carouselIds).execute() : [];
+        const rows = [];
+        for (const w of wanted) {
+            if (w.product_id > 0) {
+                const p = products.find(row => row.p_id === w.product_id);
+                rows.push({ id: w.key, product_id: w.product_id, carousel_item_id: null, quantity: w.quantity, saved_for_later: w.saved_for_later, added_at: null, ...(p || {}) });
+                continue;
+            }
+            const entry = carousel.find(row => row.id === w.carousel_item_id);
+            // A carousel entry that is gone, or isn't sold (its button is a website link, not a price), can't be bought: shown as unavailable.
+            const sellable = entry && CART_CAROUSEL_SLOTS.includes(entry.slot) && /^\s*[$€£]?\s*\d/.test(entry.price || '');
+            rows.push({
+                id: w.key, product_id: 0, carousel_item_id: w.carousel_item_id, quantity: w.quantity, saved_for_later: w.saved_for_later, added_at: null,
+                item_name: sellable ? entry.title || 'Uminion Union item' : 'No longer available', item_price: sellable ? entry.price || null : null,
+                item_image_url: sellable ? entry.image_url : null, item_sku: sellable ? await skuForCarouselWebsite(entry.website) : null,
+                carousel_gone: !sellable,
+            });
+        }
+        const entries = await markPausedSellers(rows.map(row => ({ ...cartEntryFromRow(row), ...(row.carousel_gone ? { unavailable: true } : {}) })));
+        res.set('Cache-Control', 'no-store');
+        res.json({ items: entries.filter(e => !e.saved_for_later), saved: entries.filter(e => e.saved_for_later) });
+    }
+    catch (error) {
+        console.error('[PRODUCTS] Error reading a guest cart:', error);
+        res.status(500).json({ message: 'Failed to read the cart' });
     }
 });
 // PATCH - Move a cart entry to / from "Saved for later"

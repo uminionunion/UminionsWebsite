@@ -857,13 +857,10 @@ useEffect(() => {
 // Main Cart: replaces the center/MemeBox area on desktop and opens as a modal on phones.
 const [isMainCartOpen, setIsMainCartOpen] = useState(false);
 const memeBoxRandomAfterCartRef = useRef(false);
+// ~~if (!user) { onOpenAuthModal('login'); return; }~~ (22.062, Salem: logged-out visitors have their own guest cart and can check out)
 const showMainCart = useCallback(() => {
-  if (!user) {
-    onOpenAuthModal('login');
-    return;
-  }
   setIsMainCartOpen(true);
-}, [user, onOpenAuthModal]);
+}, []);
 const closeMainCart = () => {
   setIsMainCartOpen(false);
   if (isMobile) return;
@@ -883,9 +880,13 @@ useEffect(() => {
     window.removeEventListener(MAIN_CART_OPEN_EVENT, showMainCart);
   };
 }, [isOpen, onOpenAuthModal, showMainCart]);
+// ~~if (!user) setIsMainCartOpen(false);~~ (22.062): logging in or out closes the cart, so one person's cart never stays on screen for the next
+const cartUserRef = useRef(user?.id ?? null);
 useEffect(() => {
-  if (!user) setIsMainCartOpen(false);
-}, [user]);
+  const now = user?.id ?? null;
+  if (cartUserRef.current !== now) setIsMainCartOpen(false);
+  cartUserRef.current = now;
+}, [user?.id]);
 // Choosing another center feature while the desktop cart is open replaces the cart.
 useEffect(() => setIsMainCartOpen(false), [centerView, broadcastView]);
 const isDesktopCartOpen = isMainCartOpen && !isMobile;
@@ -1273,7 +1274,7 @@ const resetRightSection = () => {
     <div id="MainUhubFeatureV001ForUnionStore" className="border rounded-md p-2">
       <div className="flex justify-between items-center mb-2">
         <h4 className="font-semibold text-center flex-1">Union Store</h4>
-        <Button variant="ghost" size="icon" className="uhub-store-action h-7 w-7" onClick={showMainCart} aria-label={user ? 'View cart' : 'Log in to view your cart'} title={user ? 'View cart' : 'Log in to view your cart'}>
+        <Button variant="ghost" size="icon" className="uhub-store-action h-7 w-7" onClick={showMainCart} aria-label="View cart" title="View cart">
           <ShoppingCart className="h-4 w-4" />
         </Button>
       </div>
@@ -1338,7 +1339,7 @@ const resetRightSection = () => {
       </Button>
       <h4 className="font-semibold text-center flex-1">Users' Stores</h4>
     </div>
-    <Button variant="ghost" size="icon" className="uhub-store-action h-7 w-7" onClick={showMainCart} aria-label={user ? 'View cart' : 'Log in to view your cart'} title={user ? 'View cart' : 'Log in to view your cart'}>
+    <Button variant="ghost" size="icon" className="uhub-store-action h-7 w-7" onClick={showMainCart} aria-label="View cart" title="View cart">
       <ShoppingCart className="h-4 w-4" />
     </Button>
   </div>
@@ -1434,7 +1435,7 @@ const resetRightSection = () => {
   <div id="MainUhubFeatureV001ForStoreColumn" className="border rounded-md p-2 flex flex-col h-full" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
     <div className="flex justify-between items-center mb-2">
       <h4 className="font-semibold text-center flex-1" data-store-section-title>{storeTitle(siteSettings, centerRightView.number)}</h4> {/* 13.058 (Salem H): renamed in Admin Hub → Site settings → Page 2 */}
-      <Button variant="ghost" size="icon" className="uhub-store-action h-7 w-7" onClick={showMainCart} aria-label={user ? 'View cart' : 'Log in to view your cart'} title={user ? 'View cart' : 'Log in to view your cart'}>
+      <Button variant="ghost" size="icon" className="uhub-store-action h-7 w-7" onClick={showMainCart} aria-label="View cart" title="View cart">
         <ShoppingCart className="h-4 w-4" />
       </Button>
     </div>
@@ -1484,8 +1485,8 @@ const resetRightSection = () => {
                 e.stopPropagation();
                 void addToMainCart(p, Boolean(user));
               }}
-              aria-label={user ? `Add ${p.name} to cart` : 'Log in to add to cart'}
-              title={user ? 'Add to cart' : 'Log in to add to cart'}
+              aria-label={`Add ${p.name} to cart`}
+              title="Add to cart"
             >
               <ShoppingCart className="h-4 w-4" />
             </Button>}

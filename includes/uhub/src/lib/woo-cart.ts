@@ -4,6 +4,7 @@
 // WooCommerce cart through WooCommerce's own Store API (/wp-json/wc/store/v1, same website, same cookies), so WooCommerce works
 // out prices, tax, shipping and the total, and its checkout page takes the payment (Stripe). Nothing about money is computed here.
 // Which WooCommerce product a uHub product is comes from /api/store/woo-info (matched by SKU).
+import { changeGuestLine, isGuestLineId } from './guest-cart'; // 22.062
 export const OPEN_CHECKOUT_EVENT = 'uhub-open-checkout';
 /** One WooCommerce product bought straight away (22.043: a Million-Pixel cash stack), without touching the Main Cart. */
 export interface QuickBuy { wcId: number; name: string; quantity: number; permalink: string | null; }
@@ -90,6 +91,7 @@ export const formatMinor = (value: string | null | undefined, unit = 2, symbol =
 };
 
 export const setMainCartQuantity = async (entryId: number, quantity: number) => {
+  if (isGuestLineId(entryId)) { changeGuestLine(entryId, { quantity }); return; } // 22.062: a guest line lives only in this browser
   const response = await fetch(`/api/products/cart/${entryId}`, {
     method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ quantity }),
   });

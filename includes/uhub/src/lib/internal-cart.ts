@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { openCheckout } from './woo-cart'; // 22.044: checkoutNow opens the right-side panel
+import { // 22.062: logged-out visitors' cart lives only in their browser
+  addGuestLine, changeGuestLine, clearGuestCart, isGuestLineId, readGuestCart, removeGuestLine, GUEST_CART_KEY, type GuestCartLine,
+} from './guest-cart';
 
 // uHub's internal Main Cart (MainHubUpgradeV001ForInternalCart, /api/products/cart).
 export const MAIN_CART_UPDATED_EVENT = 'uhub-cart-updated';
@@ -20,6 +23,7 @@ export interface MainCartEntry {
   seller_name: string;
   unavailable: boolean;
   own_sale?: boolean; // 22.061: a member's cash / website / Venmo item (paid to the seller, not in the Union checkout)
+  paused?: boolean; // 22.062: the seller owes from a refunded sale, so it can't be bought right now
   product: Record<string, any> | null;
 }
 
@@ -63,15 +67,54 @@ const cartFetch = async (path: string, init: RequestInit = {}) => {
 export const sellsThroughUnion = (product?: { store_type?: string | null; payment_method?: string | null; carousel_item_id?: number | null } | null) =>
   !product || Boolean(product.carousel_item_id) || product.store_type !== 'user' || product.payment_method === 'through_union';
 
-/** Adds a product (or carousel entry) to the logged-in user's Main Cart; logged-out visitors get the login screen. */
-export const addToMainCart = async (source: MainCartSource, isLoggedIn: boolean): Promise<boolean> => {
-  if (!isLoggedIn) {
-    requestLogin();
-    return false;
+const OWN_SALE_WORDS = 'This seller takes payment directly (cash, their website or Venmo/Cash App), not through the Union checkout. Open the item to see how to pay.';
+const PAUSED_WORDS = 'This seller\'s items are paused for now. Please try again later.';
+
+/** 22.062: turns a guest's own list (kept in their browser) into cart lines. The server reads the products and keeps nothing. */
+export const previewGuestCart = async (lines: GuestCartLine[]): Promise<MainCartContents> => {
+  if (!lines.length) return { items: [], saved: [] };
+  const response = await fetch('/api/products/cart/preview', {
+    method: 'POST',
+    credentials: 'omit', // nothing about any account goes with it: it is only this browser's own list
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items: lines }),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message || 'The cart could not be loaded.');
   }
-  const body = source.carousel_item_id ? { carousel_item_id: source.carousel_item_id } : { product_id: source.id };
+  return response.json();
+};
+
+/** 22.062: checks one item the way the server checks a member's add (still for sale, through the Union, seller not paused). */
+const checkGuestItem = async (source: MainCartSource) => {
+  const probe: GuestCartLine = { key: -1, ...(source.carousel_item_id ? { carousel_item_id: source.carousel_item_id } : { product_id: Number(source.id) }), quantity: 1, saved_for_later: false };
+  const answer = await previewGuestCart([probe]);
+  const entry = answer.items[0];
+  if (!entry || entry.unavailable) throw new Error('This item can\'t be bought right now.');
+  if (entry.own_sale) throw new Error(OWN_SALE_WORDS);
+  if (entry.paused) throw new Error(PAUSED_WORDS);
+};
+
+const addForGuest = async (source: MainCartSource, ensure: boolean) => {
+  if (!source.carousel_item_id && !(Number(source.id) > 0)) throw new Error('This item can\'t be added to the cart.');
+  await checkGuestItem(source);
+  addGuestLine(source, ensure);
+};
+
+/**
+ * Adds a product (or carousel entry) to the Main Cart. Logged in: the member's saved cart on the server.
+ * ~~logged-out visitors get the login screen~~ (22.062, Salem: everyone can buy without logging in): logged out, it goes into this
+ * browser's own guest cart.
+ */
+export const addToMainCart = async (source: MainCartSource, isLoggedIn: boolean): Promise<boolean> => {
   try {
-    await cartFetch('/add', { method: 'POST', body: JSON.stringify(body) });
+    if (isLoggedIn) {
+      const body = source.carousel_item_id ? { carousel_item_id: source.carousel_item_id } : { product_id: source.id };
+      await cartFetch('/add', { method: 'POST', body: JSON.stringify(body) });
+    } else {
+      await addForGuest(source, false);
+    }
     announceCartChange();
     showCartToast('Added to your cart');
     return true;
@@ -84,15 +127,16 @@ export const addToMainCart = async (source: MainCartSource, isLoggedIn: boolean)
 /**
  * 22.044 (Salem B/E): the Checkout buttons (product close-up, carousel items). Makes sure this item is in the Main Cart (adds it once;
  * one already there keeps its quantity, and a saved-for-later one comes back), then opens the right-side checkout panel. Never a new tab.
+ * 22.062: logged out, the same happens in the guest cart.
  */
 export const checkoutNow = async (source: MainCartSource, isLoggedIn: boolean): Promise<boolean> => {
-  if (!isLoggedIn) {
-    requestLogin();
-    return false;
-  }
-  const body = source.carousel_item_id ? { carousel_item_id: source.carousel_item_id, ensure: true } : { product_id: source.id, ensure: true };
   try {
-    await cartFetch('/add', { method: 'POST', body: JSON.stringify(body) });
+    if (isLoggedIn) {
+      const body = source.carousel_item_id ? { carousel_item_id: source.carousel_item_id, ensure: true } : { product_id: source.id, ensure: true };
+      await cartFetch('/add', { method: 'POST', body: JSON.stringify(body) });
+    } else {
+      await addForGuest(source, true);
+    }
     announceCartChange();
     openCheckout();
     return true;
@@ -102,17 +146,57 @@ export const checkoutNow = async (source: MainCartSource, isLoggedIn: boolean): 
   }
 };
 
+// 22.062: a negative id is a guest line (this browser only); a positive one is a member's saved line (the server checks the owner).
 export const setSavedForLater = async (entryId: number, saved: boolean) => {
-  await cartFetch(`/${entryId}`, { method: 'PATCH', body: JSON.stringify({ saved_for_later: saved }) });
+  if (isGuestLineId(entryId)) changeGuestLine(entryId, { saved_for_later: saved });
+  else await cartFetch(`/${entryId}`, { method: 'PATCH', body: JSON.stringify({ saved_for_later: saved }) });
   announceCartChange();
 };
 
 export const removeFromMainCart = async (entryId: number) => {
-  await cartFetch(`/${entryId}`, { method: 'DELETE' });
+  if (isGuestLineId(entryId)) removeGuestLine(entryId);
+  else await cartFetch(`/${entryId}`, { method: 'DELETE' });
   announceCartChange();
 };
 
-export const useMainCart = (enabled: boolean) => {
+/** 22.062: the quantity (1–99) of one line, a guest's or a member's. */
+export const setCartLineQuantity = async (entryId: number, quantity: number) => {
+  if (isGuestLineId(entryId)) { changeGuestLine(entryId, { quantity }); return; }
+  await cartFetch(`/${entryId}`, { method: 'PATCH', body: JSON.stringify({ quantity }) });
+};
+
+/** 22.062: how many items a guest cart in this browser holds (shown to a member after logging in, who may move them in). */
+export const guestCartCount = () => readGuestCart().length;
+
+/**
+ * 22.062: a member who just logged in can move the items they added before logging in into their own cart, by pressing a button.
+ * Never automatic: on a shared computer the list may be someone else's. Saved-for-later lines stay saved. Lines that can't be
+ * added (no longer for sale) are dropped. The guest list is emptied afterwards, so nothing is added twice.
+ */
+export const moveGuestCartIntoAccount = async (): Promise<{ moved: number; skipped: number }> => {
+  const lines = readGuestCart();
+  let moved = 0;
+  let skipped = 0;
+  for (const line of lines.slice().reverse()) {
+    try {
+      const added = await cartFetch('/add', { method: 'POST', body: JSON.stringify({
+        ...(line.carousel_item_id ? { carousel_item_id: line.carousel_item_id } : { product_id: line.product_id }), quantity: line.quantity,
+      }) });
+      if (line.saved_for_later && added?.item_id) await cartFetch(`/${added.item_id}`, { method: 'PATCH', body: JSON.stringify({ saved_for_later: true }) });
+      moved += 1;
+    } catch {
+      skipped += 1;
+    }
+  }
+  clearGuestCart();
+  announceCartChange();
+  return { moved, skipped };
+};
+
+export const forgetGuestCart = () => { clearGuestCart(); announceCartChange(); };
+
+/** The Main Cart: the member's saved cart, or (22.062) for a logged-out visitor (`guest` true) this browser's own guest cart. */
+export const useMainCart = (enabled: boolean, guest = false) => {
   const [cart, setCart] = useState<MainCartContents>({ items: [], saved: [] });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -121,21 +205,32 @@ export const useMainCart = (enabled: boolean) => {
     if (!enabled) return;
     setIsLoading(true);
     try {
-      setCart(await cartFetch(''));
+      setCart(guest ? await previewGuestCart(readGuestCart()) : await cartFetch(''));
       setError(null);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'The cart could not be loaded.');
     } finally {
       setIsLoading(false);
     }
-  }, [enabled]);
+  }, [enabled, guest]);
+
+  useEffect(() => {
+    // 22.062: switching between logged in and logged out never shows the other cart for a moment
+    setCart({ items: [], saved: [] });
+  }, [guest]);
 
   useEffect(() => {
     if (!enabled) return;
     reload();
+    // 22.062: another tab of this browser changed the guest cart
+    const onStorage = (event: StorageEvent) => { if (guest && event.key === GUEST_CART_KEY) reload(); };
     window.addEventListener(MAIN_CART_UPDATED_EVENT, reload);
-    return () => window.removeEventListener(MAIN_CART_UPDATED_EVENT, reload);
-  }, [enabled, reload]);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(MAIN_CART_UPDATED_EVENT, reload);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [enabled, guest, reload]);
 
   return { cart, isLoading, error, reload };
 };

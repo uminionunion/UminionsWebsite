@@ -842,8 +842,8 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
                       void addToMainCart(product, Boolean(user));
                     }}
                     className="uhub-store-action uhub-tile-cart absolute bottom-1 right-9 z-20 h-7 w-7 inline-flex items-center justify-center rounded transition"
-                    aria-label={user ? `Add ${product.name} to cart` : 'Log in to add to cart'}
-                    title={user ? 'Add to cart' : 'Log in to add to cart'}
+                    aria-label={`Add ${product.name} to cart`}
+                    title="Add to cart"
                   >
                     <ShoppingCart className="h-3 w-3 text-white" />
                   </button>}
@@ -1045,8 +1045,8 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
         void addToMainCart(product, Boolean(user));
       }}
       className="uhub-store-action uhub-tile-cart absolute bottom-1 right-9 z-20 h-7 w-7 inline-flex items-center justify-center rounded transition"
-      aria-label={user ? `Add ${product.name} to cart` : 'Log in to add to cart'}
-      title={user ? 'Add to cart' : 'Log in to add to cart'}
+      aria-label={`Add ${product.name} to cart`}
+      title="Add to cart"
     >
       <ShoppingCart className="h-3 w-3 text-white" />
     </button>}

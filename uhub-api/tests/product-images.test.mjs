@@ -170,31 +170,50 @@ test('Everything renders a thumbnail per product and white cart/search controls 
   assert.ok(loading.some(node => node.type === 'ProductSkeletons'));
 });
 
-test('Main Cart helper sends products and carousel entries to the internal cart and routes logged-out visitors to login', async () => {
+// ~~test('Main Cart helper sends products and carousel entries to the internal cart and routes logged-out visitors to login', …)~~
+// (out of date, 22.062 Salem: "Every every every potential customer … must be able to purchase and checkout without logging in."
+// Logged-out visitors now get their own guest cart in their browser; the same checks, updated, are below.)
+test('Main Cart helper sends products and carousel entries to the internal cart; logged-out visitors get their own browser cart (22.062)', async () => {
   const source = await readFile(new URL('lib/internal-cart.ts', root), 'utf8');
-  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const guestSource = await readFile(new URL('lib/guest-cart.ts', root), 'utf8');
+  const compile = text => ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const events = [];
   const requests = [];
+  const stored = new Map();
+  const window = {
+    dispatchEvent: event => events.push(event.type), setTimeout: () => 0, clearTimeout: () => {},
+    localStorage: { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, String(value)), removeItem: key => stored.delete(key) },
+  };
+  const guestModule = { exports: {} };
+  vm.runInNewContext(compile(guestSource), { module: guestModule, exports: guestModule.exports, window });
   const module = { exports: {} };
   const context = {
     module, exports: module.exports,
-    require: () => ({ useCallback: f => f, useEffect: () => {}, useState: value => [value, () => {}] }),
+    require: name => (name === './guest-cart' ? guestModule.exports : name === './woo-cart' ? { openCheckout: () => {} } : { useCallback: f => f, useEffect: () => {}, useState: value => [value, () => {}] }),
     CustomEvent: class { constructor(type) { this.type = type; } },
-    window: { dispatchEvent: event => events.push(event.type), setTimeout: () => 0, clearTimeout: () => {} },
-    fetch: async (url, init) => { requests.push([url, init.method, init.body]); return { ok: true, status: 200, json: async () => ({}) }; },
+    window,
+    fetch: async (url, init) => {
+      requests.push([url, init.method, init.body, init.credentials]);
+      const json = url.endsWith('/preview') ? { items: [{ id: -1, unavailable: false, own_sale: false, paused: false }], saved: [] } : {};
+      return { ok: true, status: 200, json: async () => json };
+    },
   };
-  vm.runInNewContext(compiled, context);
+  vm.runInNewContext(compile(source), context);
   const cart = module.exports;
-  assert.equal(await cart.addToMainCart({ id: 7 }, false), false);
-  assert.deepEqual([...events], ['uhub-request-login']);
-  assert.equal(requests.length, 0, 'Logged-out visitors never call the cart API');
+  // ~~assert.equal(await cart.addToMainCart({ id: 7 }, false), false); assert.deepEqual([...events], ['uhub-request-login']);~~ (22.062)
+  assert.equal(await cart.addToMainCart({ id: 7 }, false), true, 'a logged-out visitor can add to the cart');
+  assert.deepEqual([...events], ['uhub-cart-updated']);
+  assert.deepEqual(requests.map(r => [r[0], r[1], r[3]]), [['/api/products/cart/preview', 'POST', 'omit']], 'only a check of the item, with no account cookie; nothing saved on the server');
+  assert.deepEqual(JSON.parse(stored.get('uhub-guest-cart-v1')), [{ key: -1, product_id: 7, quantity: 1, saved_for_later: false }], 'kept in this browser only');
+  requests.length = 0;
   assert.equal(await cart.addToMainCart({ id: 7 }, true), true);
   assert.equal(await cart.addToMainCart({ carousel_item_id: 12 }, true), true);
-  assert.deepEqual(requests.map(request => [...request]), [
+  assert.deepEqual(requests.map(request => [request[0], request[1], request[2]]), [
     ['/api/products/cart/add', 'POST', '{"product_id":7}'],
     ['/api/products/cart/add', 'POST', '{"carousel_item_id":12}'],
   ]);
   assert.deepEqual([...events].slice(1), ['uhub-cart-updated', 'uhub-cart-updated']);
+  assert.equal(JSON.parse(stored.get('uhub-guest-cart-v1')).length, 1, 'a member\'s adds never touch the guest list');
   const carouselProduct = cart.cartEntryToProduct({ product: null, carousel_item_id: 12, name: 'Poster', price: '$12', image_url: '/p.png', sku: 'P12' });
   assert.deepEqual([carouselProduct.carousel_item_id, carouselProduct.price_label, carouselProduct.sku_id], [12, '$12', 'P12']);
   assert.deepEqual(['$69.95', '$1,499.95 BYO Tapestry', '25', 'u24.gov.ua', '', null].map(cart.isCartPriceLabel), [true, true, true, false, false, false]);

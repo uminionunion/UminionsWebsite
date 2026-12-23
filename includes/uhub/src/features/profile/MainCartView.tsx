@@ -1,9 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Bookmark, Loader2, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import ProductQueuedImage from '../../components/ProductQueuedImage';
 import {
   cartEntryToProduct,
+  forgetGuestCart,
+  guestCartCount,
+  moveGuestCartIntoAccount,
+  MAIN_CART_UPDATED_EVENT,
   removeFromMainCart,
   setSavedForLater,
   useMainCart,
@@ -22,9 +26,29 @@ interface MainCartViewProps {
 const CHECKOUT_NOTE = 'Tax, shipping and payment (Stripe) are on the next screen.';
 
 const MainCartView = ({ isLoggedIn, onClose, onViewProduct, closeLabel }: MainCartViewProps) => {
-  const { cart, isLoading, error, reload } = useMainCart(isLoggedIn);
+  // ~~useMainCart(isLoggedIn)~~ (22.062, Salem: logged-out visitors get their own guest cart, kept only in their browser)
+  const { cart, isLoading, error, reload } = useMainCart(true, !isLoggedIn);
   const [busyEntryId, setBusyEntryId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // 22.062: items added in this browser before logging in. Never moved in by itself (on a shared computer they may be someone else's).
+  const [guestWaiting, setGuestWaiting] = useState(0);
+  const [moveNote, setMoveNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isLoggedIn) { setGuestWaiting(0); return; }
+    const count = () => setGuestWaiting(guestCartCount());
+    count();
+    window.addEventListener(MAIN_CART_UPDATED_EVENT, count);
+    return () => window.removeEventListener(MAIN_CART_UPDATED_EVENT, count);
+  }, [isLoggedIn]);
+  const moveGuestItems = async () => {
+    setBusyEntryId(-1);
+    try {
+      const { moved, skipped } = await moveGuestCartIntoAccount();
+      setMoveNote(`${moved} item${moved === 1 ? '' : 's'} moved into your cart${skipped ? `, ${skipped} could not be (no longer for sale)` : ''}.`);
+    } finally {
+      setBusyEntryId(null);
+    }
+  };
 
   const runAction = async (entryId: number, action: () => Promise<void>) => {
     setBusyEntryId(entryId);
@@ -61,6 +85,7 @@ const MainCartView = ({ isLoggedIn, onClose, onViewProduct, closeLabel }: MainCa
           {entry.quantity > 1 && <p className="text-gray-400">Qty {entry.quantity}</p>}
           {entry.unavailable && <p className="text-red-400">No longer available</p>}
           {entry.own_sale && <p className="text-red-400">Paid to the seller directly, not in this checkout</p>}
+          {entry.paused && <p className="text-red-400">This seller's items are paused for now</p>}
         </div>
         {saved ? (
           <Button
@@ -122,6 +147,21 @@ const MainCartView = ({ isLoggedIn, onClose, onViewProduct, closeLabel }: MainCa
           {error && <Button type="button" size="sm" variant="outline" onClick={reload}>Retry</Button>}
         </div>
       )}
+
+      {/* 22.062: a logged-out visitor checks out as a guest; WooCommerce emails the receipt */}
+      {!isLoggedIn && (
+        <p className="rounded border border-gray-700 p-2 text-xs text-gray-300" data-guest-cart-note>
+          No account needed to buy. Your receipt and order updates go to the email you type at checkout. PixelTickets need you to be logged in.
+        </p>
+      )}
+      {isLoggedIn && guestWaiting > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded border border-gray-700 p-2 text-xs text-gray-300" data-guest-cart-waiting>
+          <span className="flex-1">{guestWaiting} item{guestWaiting === 1 ? ' was' : 's were'} added on this browser before logging in.</span>
+          <Button type="button" size="sm" variant="outline" disabled={busyEntryId !== null} onClick={moveGuestItems}>Add to my cart</Button>
+          <Button type="button" size="sm" variant="ghost" disabled={busyEntryId !== null} onClick={() => forgetGuestCart()}>Clear them</Button>
+        </div>
+      )}
+      {moveNote && <p className="text-xs text-green-400" role="status">{moveNote}</p>}
 
       {isFirstLoad ? (
         <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground" role="status"><Loader2 className="h-4 w-4 animate-spin" />Loading your cart</div>
