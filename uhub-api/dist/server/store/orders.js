@@ -219,7 +219,8 @@ export async function deliverPaidOrder(wcOrderId) {
         const buyer = order.buyer_user_id ? await db.selectFrom('users').select('username').where('id', '=', order.buyer_user_id).executeTakeFirst() : undefined;
         const currency = order.currency || 'USD';
         const parts = [
-            `Order #${wcOrderId} was paid: ${money(order.total_cents, currency)}${buyer ? `, bought by ${buyer.username}` : ' (bought while logged out)'}. UnionWallet now holds this money.`,
+            // ~~' (bought while logged out)'~~ (22.062: guests can buy anything but PixelTickets; WooCommerce emails them, the uHub keeps no email)
+            `Order #${wcOrderId} was paid: ${money(order.total_cents, currency)}${buyer ? `, bought by ${buyer.username}` : ', bought as a guest (no uHub account; WooCommerce has their email and sent their receipt)'}. UnionWallet now holds this money.`,
             // ~~Once you approve the shipping, ${money(e.seller_cents)} (97%) goes to … and ${money(e.union_cents)} (3%) stays in UnionWallet.~~ (22.048: the costs are shown)
             ...escrows.map(e => `• Sale #${e.id}: ${e.quantity ?? 1} × ${e.name || 'item'} from ${e.username || 'a seller'}, ${money(e.gross_cents, currency)}. `
                 + `Sales tax ${money(Number(e.tax_cents) || 0, currency)} and card fee ${money(Number(e.card_fee_cents) || 0, currency)}${e.card_fee_source === 'estimate' ? ' (estimate)' : ''} come off first. `

@@ -129,7 +129,7 @@ const ManagedProductCarousel = ({ slot }: { slot: ManagedCarouselSlot }) => {
           price both put it in the cart and open the panel. ~~title = link to its website in a new tab~~ (out of date for items for sale).
           Items that are only a link (no price) still open their website. */}
       {item.title && (forSale
-        ? <button type="button" className="uhub-carousel-title-buy" title={user ? 'Checkout' : 'Log in to check out'} onClick={buyNow} data-carousel-checkout-title>{item.title}</button>
+        ? <button type="button" className="uhub-carousel-title-buy" title="Checkout" onClick={buyNow} data-carousel-checkout-title>{item.title}</button>
         : item.website
           ? <a href={item.website} target="_blank" rel="noopener noreferrer" title="Open website">{item.title}</a>
           : <span>{item.title}</span>)}
@@ -137,7 +137,7 @@ const ManagedProductCarousel = ({ slot }: { slot: ManagedCarouselSlot }) => {
       <div className="flex gap-1">
         {item.price && <button
           type="button"
-          title={forSale ? (user ? 'Checkout' : 'Log in to check out') : 'Open website'}
+          title={forSale ? 'Checkout' : 'Open website'}
           onClick={() => {
             // ~~if (item.id && isCartPriceLabel(item.price)) addToMainCart({ carousel_item_id: item.id }, Boolean(user));~~ (22.044: + opens the panel)
             if (forSale) buyNow();

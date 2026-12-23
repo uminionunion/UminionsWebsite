@@ -4412,7 +4412,8 @@ picture fix (22.031), and optional Quest 152 (22.032).*
 [22.040 Coloured PixelTickets, user id 3's tickets, the money trail](#22040-coloured-pixeltickets-user-id-3s-tickets-and-the-money-trail) ·
 [22.041 TheGardenBux (button 14), Black tickets for +10 marks](#22041-thegardenbux-button-14-black-tickets-for-every-10-mark) ·
 [22.059 v3.07.01 LIVE: desktop mute button back on the avatar corner](#22059-v30701-live-desktop-mute-button-back-on-the-avatars-top-left-corner) ·
-[22.061 miniPatch: only Through the Union goes to WooCommerce](#22061-minipatch-only-through-the-union-goes-to-woocommerce-v30702)
+[22.061 miniPatch: only Through the Union goes to WooCommerce](#22061-minipatch-only-through-the-union-goes-to-woocommerce-v30702) ·
+[22.062 minarureeePatch: buy without logging in (guest checkout)](#22062-minarureeepatch-anyone-can-buy-without-logging-in-guest-checkout-v30703)
 
 ### 22.001 How to read section 22, and the map
 
@@ -5854,6 +5855,59 @@ button since itd be its own react page".
   the close-up, `QuickAddToCartButton.tsx`, `QuadrantsModal.tsx`, `EverythingProductsList.tsx`, the hub file and `CheckoutPanel.tsx`, then
   rebuild `dist/`.
 
+### 22.062 minarureeePatch: anyone can buy without logging in (guest checkout) (v3.07.03)
+
+- **What (Salem, 2026-12-23):** "Every every every potential customer that wants to buy anything (except pixel tickets) must be able to
+  purchase and checkout without logging in." Tracking a guest order by email and not in the uHub: "thats fine". Refunds to a guest's card:
+  "this is fine if it gets to it". An age box at checkout: "nope. Thats unnecessary." And: "Build this so random ppl can buy stuff from our
+  website without logging in or seeing each others purchases or make purchases under others accounts. And if they add stuff to cart; it
+  still works; and when they checkout with cart items; its only the stuff in their cart their checking out and only theyre stuff that they
+  can see."
+- **How a guest's cart stays theirs:** a logged-out visitor's Main Cart (the "guest cart") is kept only in their own browser
+  (`includes/uhub/src/lib/guest-cart.ts`, localStorage key `uhub-guest-cart-v1`, at most 50 different items). The server never stores it, so
+  nobody else can read, change or check it out, and it never lands in an account by itself. Its lines have negative ids (-1, -2, …); every
+  cart action (`removeFromMainCart`, `setSavedForLater`, `setCartLineQuantity`, `setMainCartQuantity`) sees a negative id and works on the
+  browser list; positive ids are a member's saved lines on the server, still behind the login and the owner check (403 for anyone else).
+- **Server (`uhub-api/server/products.ts`):** new `POST /api/products/cart/preview` (no login, 120 a minute per visitor address) turns a
+  guest's list into cart lines with the same shape as `GET /api/products/cart` (shared `cartEntryFromRow`). It stores nothing, takes only
+  negative keys, reads only the products it was sent (never a saved cart, even with a login cookie), and sends only what the public store
+  lists show. Both carts now mark `paused` lines (the seller owes from a refunded sale), since a guest add skips the server's add-time check.
+  `/cart/add`, `GET /cart`, PATCH and DELETE are unchanged (login only).
+- **Browser:**
+  - Add to cart, the +cart buttons, the close-up Checkout and carousel Checkout work logged out (each item is checked by the preview first:
+    still for sale, Through the Union, seller not paused). "Log in to add to cart / check out / view your cart" labels are gone.
+  - The Main Cart opens for everyone; logged out it says "No account needed to buy. Your receipt and order updates go to the email you type
+    at checkout. PixelTickets need you to be logged in."
+  - The checkout panel works logged out: it copies only that visitor's ready lines into this browser's own WooCommerce cart (emptied first,
+    as before) and opens WooCommerce's checkout. The thank-you words for a guest say the receipt goes to the email typed at checkout.
+  - Logging in or out closes the Main Cart and the checkout panel, so one person's cart never stays on screen for the next.
+  - **Guest logs in later:** nothing is merged by itself (on a shared computer the list may be someone else's). Their Main Cart shows
+    "N items were added on this browser before logging in" with **Add to my cart** (moves them in, saved-for-later stays saved, then empties
+    the browser list) and **Clear them**. Logging out shows the guest list again if it wasn't moved or cleared.
+- **PixelTickets stay members only:** the panel refuses a PixelTicket line for a guest ("PixelTickets go into your uHub account, so please log
+  in to buy them"), a Million-Pixel quick buy asks to log in, and the bridge (`wp-content/themes/astra-child/inc/uminion-store-bridge.php`)
+  now also refuses adding a PixelTicket product to the WooCommerce cart without a uHub login (`woocommerce_add_to_cart_validation`), on top
+  of the checkout check that was already there.
+- **WooCommerce:** the bridge keeps "Allow customers to place orders without an account" on (`pre_option_woocommerce_enable_guest_checkout`
+  → yes), whatever the settings page says. uHub accounts are not WordPress accounts, so members already reached WooCommerce as guests; an
+  order is tied to a uHub account only through that account's own login cookie, checked by uhub-api (`uminion_store_tag_order`), so nobody
+  can buy under someone else's account. A guest order has no `_uhub_user_id`; WooCommerce emails the receipt and order updates to the email
+  they type. The uHub keeps no guest email or address.
+- **Guest orders through the rest of the store (no change needed):** `deliverPaidOrder` already handled an order with no account: seller
+  escrow, the seller's 97% after tax and card fee as unionDollars, the Union's 3% last, the seller's sale umiMail, user id 1's "Paid" umiMail
+  and every `StoreActionLog` row run the same. Only the buyer's receipt umiMail is skipped (WooCommerce emails it). A denied sale still
+  refunds the guest's card through WooCommerce. Wording: user id 1's umiMail now says "bought as a guest (no uHub account; WooCommerce has
+  their email and sent their receipt)", and Traffic → Store sales says "guest" (was "logged out"). The Union pays nothing new.
+- **Tests:** `tests/guest-checkout-22062.test.mjs` (real server: the preview, nothing stored, member carts private; source checks).
+  `product-images.test.mjs`'s Main Cart helper test is updated (old one struck out as out of date); the PHP harness got an `add_filter` stand-in.
+- **Not checked in a real browser** (none here), and not against the live WooCommerce: a real guest order (Stripe in the panel), the
+  WooCommerce emails to a guest, and a refund to a guest's card.
+- **Undo:** delete `lib/guest-cart.ts`; in `lib/internal-cart.ts` put back `requestLogin(); return false;` for logged-out visitors in
+  `addToMainCart` / `checkoutNow` and the old `useMainCart(enabled)`; remove the guest branches in `woo-cart.ts`, `MainCartView.tsx` and
+  `CheckoutPanel.tsx` (back to "Please log in to check out."), put back `if (!user) onOpenAuthModal('login')` in the hub's `showMainCart` and
+  the "Log in to …" labels; remove the `/cart/preview` route, `markPausedSellers` and `cartEntryFromRow` (inline it back) in `products.ts`;
+  remove the two filters in the bridge; rebuild `dist/`.
+
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
 Written for whoever works on the store next, person or AI agent. Salem asked for "very highly detailed explanations … so future coders and ai
@@ -5865,6 +5919,9 @@ The one rule under all three guides: **WooCommerce is the source of truth for pr
 webhook about money: it always re-reads the order from WordPress first.
 
 ### 23.1 Checkout inside the right-side panel (WooCommerce in an iframe)
+
+> 22.062: anyone can check out, logged in or not (PixelTickets need a login). A logged-out visitor's cart lives only in their browser; see
+> [22.062](#22062-minarureeepatch-anyone-can-buy-without-logging-in-guest-checkout-v30703).
 
 What the buyer sees: they press Checkout (in the Main Cart, on a product close-up, on a carousel item for sale, or a Million-Pixel cash stack).
 A blue panel slides in from the right with everything in their cart, then WooCommerce's own checkout page opens inside that panel, they pay

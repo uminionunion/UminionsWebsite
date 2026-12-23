@@ -70,7 +70,7 @@ we make, update the "Change log" and any section below that the change affects.*
   lines or the lines directly next to them, or `stash pop` conflicts. `tests/v306-infrastructure.test.mjs` checks them.
 - **Astra rule (Salem F, V3.06):** `functions.php` and `front-page.php` hook the child theme onto Astra. Put new WordPress code in its own
   `inc/*.php` file that `functions.php` only `require_once`s; never touch the enqueue code or the template header.
-- **Store (V3.06, README 21.007–21.011; editor 22.021–22.023; pictures 22.031; side panel 22.043):** WooCommerce is the source of truth (products, prices, cart, Stripe). Checkout panel = `CheckoutPanel.tsx` (inside `uhubPortalRoot()`, never `document.body`); one-product buys = `openQuickBuy` (22.043). **Only Through-the-Union items go to WooCommerce (Salem, 22.061): `goesThroughUnion()`; cash / website / Venmo = seller's own sale, no SKU needed, no 3%.** Admin Hub's
+- **Store (V3.06, README 21.007–21.011; editor 22.021–22.023; pictures 22.031; side panel 22.043; guests 22.062):** WooCommerce is the source of truth (products, prices, cart, Stripe). Anyone can check out without logging in except for PixelTickets; a guest cart lives only in the browser (negative ids), never on the server. Checkout panel = `CheckoutPanel.tsx` (inside `uhubPortalRoot()`, never `document.body`); one-product buys = `openQuickBuy` (22.043). **Only Through-the-Union items go to WooCommerce (Salem, 22.061): `goesThroughUnion()`; cash / website / Venmo = seller's own sale, no SKU needed, no 3%.** Admin Hub's
   WooCommerce items editor (user id 1) writes to WooCommerce first, then copies onto the linked uHub product. A SKU starting `2026_` = made by
   "Send the rest", for Salem to recheck. SKUs may hold commas (22.031). Twins made by Send the rest: the ORIGINAL WooCommerce product is kept, the 2026_ copy goes to the Trash, never deleted for good (22.035). WordPress never fetches from the uHub with `download_url` (it refuses
   `http://uhub-api:4001`): use `uminion_store_fetch_uhub_picture` (wp_remote_get). "Fix WooCommerce pictures" = `server/store/picture-sync.ts`. uhub-api `server/store/` mirrors it by
@@ -175,6 +175,12 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 22.062 2026-12-23 — **v3.07.03 minarureeePatch**: guest checkout (Salem: anyone buys anything but PixelTickets without logging in).
+  Logged-out cart only in the browser (`lib/guest-cart.ts`, negative line ids); `POST /api/products/cart/preview` reads, stores nothing;
+  member carts unchanged; bridge keeps WooCommerce guest checkout on + refuses guest PixelTickets at add; log-in/out closes cart + panel;
+  after login a button moves the guest cart in (never automatic). Guest orders: escrow/97-3/umiMails as before, receipt by WooCommerce email.
+  Test `guest-checkout-22062.test.mjs`. v3.07.02 miniPatch = 12a98704 (22.060 + 22.061).
 
 - 22.061 2026-12-23 — **v3.07.02 miniPatch** (with 22.060): only "Through the Union" sends an item to WooCommerce and the Union path (3%)
   (`goesThroughUnion` in `store/catalog.ts`, browser `sellsThroughUnion` in `lib/internal-cart.ts`); cash / website / Venmo items stay in the

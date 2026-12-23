@@ -38,7 +38,7 @@ class FakeShopProduct extends FakeProduct {
 }
 $GLOBALS['meta'] = []; $GLOBALS['thumbs'] = []; $GLOBALS['attachments'] = []; $GLOBALS['products'] = []; $GLOBALS['requests'] = [];
 $GLOBALS['uhub_files'] = []; $GLOBALS['options'] = []; $GLOBALS['next_attachment'] = 7000;
-function add_action() {} function register_rest_route() {}
+function add_action() {} function add_filter() {} function register_rest_route() {} // 22.062: + add_filter (guest checkout filters)
 function home_url($p = '') { return 'https://www.uminion.com' . $p; }
 function wp_parse_url($u, $c = -1) { return parse_url($u, $c); }
 function is_wp_error($x) { return $x instanceof WP_Error; }

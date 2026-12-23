@@ -1011,6 +1011,22 @@ add_action('woocommerce_store_api_checkout_update_order_from_request', function 
     }
 }, 10, 2);
 
+/* 22.062 (Salem): "Every every every potential customer that wants to buy anything (except pixel tickets) must be able to purchase and
+ * checkout without logging in." uHub accounts are not WordPress accounts, so every buyer reaches WooCommerce's checkout as a guest:
+ * WooCommerce's own setting "Allow customers to place orders without an account" is kept on here, whatever the settings page says.
+ * A guest's order is tied to the buyer's email only (WooCommerce emails the receipt and order updates); it has no _uhub_user_id.
+ * PixelTickets stay for logged-in members: refused when added to the cart and again at checkout (above). */
+add_filter('pre_option_woocommerce_enable_guest_checkout', function () { return 'yes'; });
+add_filter('woocommerce_add_to_cart_validation', function ($passed, $product_id, $quantity, $variation_id = 0) {
+    if (!$passed || !function_exists('wc_get_product')) { return $passed; }
+    $product = wc_get_product($variation_id ? $variation_id : $product_id);
+    if ($product && uminion_store_pixeltickets_of($product) > 0 && uminion_store_uhub_user_id() <= 0) {
+        if (function_exists('wc_add_notice')) { wc_add_notice(UMINION_STORE_LOGIN_FOR_TICKETS, 'error'); }
+        return false;
+    }
+    return $passed;
+}, 10, 4);
+
 /* ------------------------------------------------------------------ checkout inside the uHub's side panel ------------------------------------------------------------------ */
 
 /** On the cart/checkout pages: when shown inside the uHub's right-side panel (an iframe), hide the site header and footer,

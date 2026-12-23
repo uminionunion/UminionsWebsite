@@ -12,7 +12,7 @@ import { createPortal } from 'react-dom';
 import { uhubPortalRoot } from '../../lib/uhub-portal';
 import { ExternalLink, Loader2, Minus, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
-import { removeFromMainCart, useMainCart, MAIN_CART_UPDATED_EVENT, type MainCartEntry } from '../../lib/internal-cart';
+import { removeFromMainCart, requestLogin, useMainCart, MAIN_CART_UPDATED_EVENT, type MainCartEntry } from '../../lib/internal-cart';
 import {
   OPEN_CHECKOUT_EVENT, ORDER_PLACED_EVENT, addStoreItem, clearStoreCart, estimateShipping, fetchWooInfo, formatMinor, getStoreCart, removeStoreItem,
   selectShippingRate, setMainCartQuantity, stripTags, updateStoreItem, type QuickBuy, type StoreCart, type WooInfo,
@@ -40,7 +40,8 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
   const [mode, setMode] = useState<'cart' | 'quick' | 'pay' | 'done'>('cart');
   const [quick, setQuick] = useState<QuickBuy | null>(null);
   const [quickTry, setQuickTry] = useState(0);
-  const { cart, isLoading, reload } = useMainCart(isLoggedIn && open);
+  // ~~useMainCart(isLoggedIn && open)~~ (22.062, Salem: anyone can check out; a logged-out visitor's cart is their own browser's guest cart)
+  const { cart, isLoading, reload } = useMainCart(open, !isLoggedIn);
   const [info, setInfo] = useState<{ bySku: Record<string, WooInfo>; byProduct: Record<string, WooInfo | null> } | null>(null);
   const [choices, setChoices] = useState<Record<number, number>>({});
   const [storeCart, setStoreCart] = useState<StoreCart | null>(null);
@@ -74,24 +75,34 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
     return () => window.removeEventListener(OPEN_CHECKOUT_EVENT, show);
   }, []);
 
+  // 22.062: logging in or out closes the panel, so one person's cart never stays on screen for the next.
+  const wasLoggedIn = useRef(isLoggedIn);
+  useEffect(() => {
+    if (wasLoggedIn.current !== isLoggedIn) { setOpen(false); setInfo(null); setStoreCart(null); syncedSig.current = ''; }
+    wasLoggedIn.current = isLoggedIn;
+  }, [isLoggedIn]);
+
   // Which WooCommerce product each cart entry is.
   useEffect(() => {
-    if (!open || !isLoggedIn) return;
+    if (!open) return; // ~~|| !isLoggedIn~~ (22.062)
     const ids = cart.items.map(e => e.product_id).filter((id): id is number => !!id);
     const skus = cart.items.filter(e => !e.product_id && e.sku).map(e => String(e.sku));
     if (!ids.length && !skus.length) { setInfo({ bySku: {}, byProduct: {} }); return; }
     fetchWooInfo(ids, skus).then(setInfo).catch(failure => setError(failure.message));
-  }, [open, isLoggedIn, cart.items]);
+  }, [open, cart.items]);
 
   const lines: Line[] = useMemo(() => cart.items.map(entry => {
     const found = !info ? null : entry.product_id ? info.byProduct[String(entry.product_id)] ?? null : entry.sku ? info.bySku[String(entry.sku).trim().toLowerCase()] ?? null : null;
     if (!info) return { entry, info: null, wcId: null, problem: null };
     if (entry.unavailable) return { entry, info: found, wcId: null, problem: 'No longer available.' };
+    if (entry.paused) return { entry, info: found, wcId: null, problem: 'This seller\'s items are paused for now. Remove it to check out the rest.' }; // 22.062
     if (entry.own_sale) return { entry, info: found, wcId: null, problem: 'This seller takes payment directly (cash, their website or Venmo), not here. Remove it to check out the rest.' }; // 22.061 (Salem, miniPatch)
     if (!found) return { entry, info: null, wcId: null, problem: 'Not in the checkout store yet (no matching SKU in WooCommerce).' };
     // 22.043: a product moved to WooCommerce's Trash (or a draft) can't be bought; say so plainly, the rest still checks out.
     if (found.status === 'trash') return { entry, info: found, wcId: null, problem: 'Removed from the store, so it can\'t be bought. Remove it to check out the rest.' };
     if (found.status && found.status !== 'publish') return { entry, info: found, wcId: null, problem: 'Not for sale in the store right now. Remove it to check out the rest.' };
+    // 22.062 (Salem: everyone can buy "anything (except pixel tickets)" without logging in): PixelTickets go into an account.
+    if (!isLoggedIn && found.pixeltickets > 0) return { entry, info: found, wcId: null, problem: 'PixelTickets go into your uHub account, so please log in to buy them. Remove it to check out the rest.' };
     if (native && found.pixeltickets > 0) return { entry, info: found, wcId: null, problem: "PixelTickets aren't sold inside the app yet." }; // 22.057 (Salem: + "yet"): ~~'PixelTickets can be bought on www.uminion.com.'~~ (Apple 3.1.1: no pointing to buy digital items elsewhere, outside the US)
     if (found.type === 'variable') {
       const chosen = choices[entry.id];
@@ -102,7 +113,7 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
     }
     if (!found.purchasable) return { entry, info: found, wcId: null, problem: 'Sold out or not for sale right now.' };
     return { entry, info: found, wcId: found.wc_id, problem: null };
-  }), [cart.items, info, choices, native]);
+  }), [cart.items, info, choices, native, isLoggedIn]);
 
   const ready = lines.filter(l => l.wcId);
   const signature = JSON.stringify(ready.map(l => [l.wcId, l.entry.quantity]));
@@ -234,7 +245,10 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
   const isQuick = Boolean(quick);
   // 22.044 (G): "Your PixelTickets are added as soon as the payment is confirmed! A receipt is on its way to your UmiMail."
   // (or whatever they bought, when it isn't PixelTickets)
-  const doneWords = `${boughtPhrase(isQuick ? quick?.name || '' : '', boughtNames.current)} as soon as the payment is confirmed! A receipt is on its way to your UmiMail.`;
+  const doneWords = isLoggedIn
+    ? `${boughtPhrase(isQuick ? quick?.name || '' : '', boughtNames.current)} as soon as the payment is confirmed! A receipt is on its way to your UmiMail.`
+    // 22.062: a guest has no UmiMail: WooCommerce emails the receipt and order updates to the email typed at checkout.
+    : 'Your order is placed. Your receipt and order updates are on their way to the email you typed at checkout.';
   const t = storeCart?.totals;
   const unit = t?.currency_minor_unit ?? 2;
   const symbol = t?.currency_symbol || '$';
@@ -258,8 +272,12 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
           </div>
         </header>
 
-        {!isLoggedIn ? (
-          <p className="p-4 text-sm text-[#d8ebf6]">Please log in to check out.</p>
+        {/* ~~!isLoggedIn → "Please log in to check out."~~ (22.062: only a quick buy, which is always PixelTickets, needs a login) */}
+        {!isLoggedIn && isQuick ? (
+          <div className="p-4 text-sm text-[#d8ebf6]" data-checkout-login-for-tickets>
+            <p className="mb-3">PixelTickets go into your uHub account, so please log in to buy them.</p>
+            <Button type="button" size="sm" className="uhub-checkout-go" onClick={() => { setOpen(false); requestLogin(); }}>Log in</Button>
+          </div>
         ) : mode === 'quick' ? (
           <div className="p-4 text-sm" data-checkout-quick>
             <p className="mb-2 font-semibold">{quick?.name}</p>
