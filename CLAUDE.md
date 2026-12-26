@@ -142,7 +142,7 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Work plan and Salem's decisions
 
-- **All planned work lives in [Quests-To-Tackle-On-Before-3rd-Birthday.md](Quests-To-Tackle-On-Before-3rd-Birthday.md),
+- **All planned work lives in [README section 27, the quests](README.md#27-quests-to-tackle-on-before-3rd-birthday-the-work-plan-in-priority-order),
   in priority order (lag → stores/WooCommerce → reliability → security last).** Do one quest at a time, and only
   after Salem gives the go-ahead. Quest numbers are permanent IDs; file order = priority. Done in preview: 39, 44, 1, 50 (code),
   2, 8, 45, 46, 6, 7, 9; partly 3, 10, 13, 14, 42 (13.011–13.024; final lag batch = 13.024). Pictures: no queues, skeletons while loading
@@ -183,6 +183,10 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 22.066 2026-12-26 — **V4.0.2 umiRO-Implemented** (branch `V.3.09.Y-umiROversion001`): the readmes from before umiRO (quests,
+  umimatch-goal, umimatch-ui-upgrade, MIGRATION, README-ARCHIVE) are now README sections 27–31 (text unchanged, headings one level down, links
+  repointed; old files removed). `umiro/README.md`, CLAUDE.md and the in-folder READMEs stay separate. New quests go in README section 27.
 
 - 22.065 2026-12-26 — **takeOut v4.0.01**: README 22.065, instructions only: how to take umiRO out completely (back up, stop the game,
   the exact code edits, rebuild and test, VPS clean-up, checks, putting it back). Nothing taken out; tried on a scratch copy (264 site tests pass).

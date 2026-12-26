@@ -398,7 +398,7 @@ router.put('/api/umimatch/profile', requireAuth, async (req: Request, res: Respo
       updates.area_lng = area.lng;
     }
 
-    // Photos: slots stay filled from 1 upwards (Salem's spec in umimatch-ui-upgrade.md), so removing one moves the later ones down.
+    // Photos: slots stay filled from 1 upwards (Salem's spec in README section 29, was umimatch-ui-upgrade.md), so removing one moves the later ones down.
     const slots: Record<PhotoSlot, string | null> = Object.fromEntries(PHOTO_SLOTS.map(slot => [slot, current[slot] || null])) as any;
     const toDelete: string[] = [];
     const remove = pickOne(asString(body.remove_image), PHOTO_SLOTS);

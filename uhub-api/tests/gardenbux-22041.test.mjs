@@ -344,7 +344,7 @@ test('TheGardenBux: the sign-up cap, ledger guard and source wiring', async () =
     const readme = await readFile(path.join(repo, 'README.md'), 'utf8');
     assert.match(readme, /22\.041/);
     assert.match(readme, /button 24/);
-    assert.match(await readFile(path.join(repo, 'Quests-To-Tackle-On-Before-3rd-Birthday.md'), 'utf8'), /Quest 154/);
+    assert.match(await readFile(path.join(repo, 'README.md'), 'utf8'), /Quest 154/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
