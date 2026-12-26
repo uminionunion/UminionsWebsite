@@ -126,6 +126,7 @@ we make, update the "Change log" and any section below that the change affects.*
   only on the VPS, never in git); one guide, [umiro/README.md](umiro/README.md). Three worlds: Odin, Loki and the custom **Salem**
   (`umiro/rathena/worlds/salem/`, `npc/salem/`). The game logs in with the Uminion username and password (the portal checks them with
   `/api/auth/login`); Union Tokens come only from the NPC Salem in Payon, which also swaps unionDollars (`/api/uniondollars/umiro-tokens`).
+  To take umiRO out completely (site and uHub keep working): README 22.065 "takeOut" (instructions only).
   A custom map needs a line in both `worlds/salem/custom-maps.txt` and `umiro/client/map-aliases.txt`; every custom item/quest/map needs
   its text in `umiro/client/umiro-text.mjs` (tests check); scripts give items by number and pay tokens with `callfunc "F_UmiOwe"`.
 - 10,000 buttons: each has its own file `features/custom-buttons/10,000buttons/…/ButtonNNNNN.tsx` (22.060; change ONE button there, see its
@@ -182,6 +183,9 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 22.065 2026-12-26 — **takeOut v4.0.01**: README 22.065, instructions only: how to take umiRO out completely (back up, stop the game,
+  the exact code edits, rebuild and test, VPS clean-up, checks, putting it back). Nothing taken out; tried on a scratch copy (264 site tests pass).
 
 - 22.064 2026-12-26 — **v4.0.0 umiRO**: Ragnarok Online behind the front page's "Play umiRO?" button (first on button 24, moved off the
   uHub on Dec 25). Own Compose project `umiro/`: rAthena Odin (pre-renewal, episodes, 1/1/1), Loki (renewal 100/100/10) and Salem (renewal

@@ -22,6 +22,9 @@ One Uminion member = one game account, used on every world. **You log in to the 
 first time you log in to the game). How that works, and what it costs, is in Part 1, "One login: the game uses your Uminion login".
 Uminion user id 1 is a Game Master (group 99) in the game.
 
+**Taking umiRO out:** how to take the whole game out, so the rest of the site and the uHub work as normal, is in the main
+[README.md](../README.md), section 22.065 "takeOut" (it stays there after this folder is gone; Salem, 2026-12-26).
+
 ---
 
 ## Start here: how to play, and how to set it up (the simple version)

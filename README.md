@@ -5935,6 +5935,8 @@ button since itd be its own react page".
 
 ### 22.064 umiRO: a playable Ragnarok Online (Odin, Loki and Salem), first on uHub Button024, now the front page's "Play umiRO?" button (2026-12-23 to 26; committed as "v4.0.0 umiRO")
 
+- **Taking it out:** step-by-step instructions to take umiRO out completely, so the rest of the site and the uHub work as normal, are in
+  22.065 below (Salem, 2026-12-26; nothing taken out yet).
 - **What (Salem):** "turn button 24 into a modal that can play Ragnarok Online, using Docker and our VPS and databases", like Snake on
   button 18; two worlds, **Odin** (Chapter 1 Episode 1, rates 1/1/1) and **Loki** (latest episode and classes, 100/100/10); War of
   Emperium every Tuesday and Saturday, 5:30 to 7:30 PM. Then (Salem, 2026-12-23): "Create a new one outside of odin and loki called
@@ -6059,6 +6061,146 @@ button since itd be its own react page".
   in 46 ms, roBrowser loads with the right world settings (Salem too); `umi_town.rsw` is served as Alberta's map file. **Not checked:** the game's own screens, which need Salem's kRO data.
 - **Undo:** revert the commit; on the VPS `cd umiro && docker compose -f docker-compose.umiro.yml --env-file .env down` (keeps the
   `umiro_db` volume; never `-v`).
+
+### 22.065 takeOut: how to take umiRO out completely, so the rest of the site and the uHub work as normal (instructions only, 2026-12-26)
+
+Salem (2026-12-26): "Add into the readme instructions for how to take out the entire game" and "Removal in the sense that everything
+else of uhub and site will work as normal without any of this RO stuff; instructions that is in readme". Committed as "takeOut v4.0.01".
+
+**Nothing has been taken out yet.** This section only says how. It lives here, in the main README, because `umiro/README.md` goes away
+with the game. Follow it only when Salem asks for umiRO to be taken out.
+
+**What umiRO touches, and nothing else** (from commit d87fc20 "v4.0.0 umiRO"):
+
+| Place | umiRO's part |
+| --- | --- |
+| `umiro/` | The whole game: three rAthena worlds, the portal, the browser client, its tests and `umiro/README.md`. |
+| `wp-content/themes/astra-child/front-page.php` | The "Play umiRO?" button block, between the two `<!-- umiRO GAME` comments. |
+| `includes/uhub/src/App.tsx` | Three pieces: the `UmiroGame` lazy import and `UMIRO_OPEN_EVENT`; the `isUmiroOpen` state, its listener and the `uhub-is-open` body-class line (only the button used it); and the `{isUmiroOpen && ...}` line near the end. |
+| `includes/uhub/src/features/umiro/` | The game window (`UmiroGame.tsx`). |
+| `includes/uhub/src/index.css` | One comment word ("umiRO ...") in the layer list. |
+| `apache-uhub-proxy.conf` | The `# umiRO ...` comment block and its six `/umiro/` ProxyPass lines. |
+| `uhub-api/server/store/routes.ts` | `spendOnUnionTokens` in the `union-dollars.js` import, and the `/api/uniondollars/umiro-tokens` route. |
+| `uhub-api/server/store/union-dollars.ts` | The `tokens?: number;` field in `UseResult`, and the whole "5. umiRO" block (`UMIRO_TOKENS_PER_DOLLAR`, `spendOnUnionTokens`). |
+| `uhub-api/tests/` | `umiro-button024.test.mjs` and `umiro-house-art.test.mjs` (whole files); the round 153 parts of `union-dollars-22047.test.mjs`. |
+| The VPS | Six containers, five images, the `umiro_db` volume, the `umiro_internal` network, `umiro/.env`, `/root/umiro-client-data`, two nginx `location` blocks, and maybe a Docker open-files setting. |
+
+Button 24 on uHub page 2 is already a plain button, so the button files (`CustomButtonGrid.tsx`, `custom-button-actions.ts`) need no
+change. Their struck-out umiRO comments, and those in four older tests, can stay: they are history and the tests still pass.
+
+#### Part A: back up first (on the VPS, while umiRO still runs)
+
+Run these in the website's folder on the VPS. They keep every account, character and setting, so umiRO can come back later.
+```sh
+cd umiro && C="docker compose -f docker-compose.umiro.yml --env-file .env"
+$C exec umiro-db sh -c 'mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" --databases umiro_login umiro_odin umiro_loki umiro_salem' > /root/umiro-backup-$(date +%F).sql
+cp .env /root/umiro-env-backup && chmod 600 /root/umiro-env-backup
+ls -lh /root/umiro-backup-*.sql && grep -c "CREATE TABLE" /root/umiro-backup-$(date +%F).sql
+```
+The dump should be more than a few kilobytes, and the count should be well over 100. If either looks wrong, stop and don't go on to
+Part D.
+
+#### Part B: stop the game (on the VPS)
+
+Still in `umiro/` (the code removal in Part C deletes this folder, so do this first):
+```sh
+$C down          # stops and removes the six containers and the umiro_internal network; never add -v here
+docker ps -a | grep umiro        # prints nothing
+```
+The website keeps running. Only `/umiro/...` addresses stop answering.
+
+#### Part C: take umiRO out of the code (in the repository)
+
+1. **Front page:** in `wp-content/themes/astra-child/front-page.php`, delete from the line
+   `<!-- umiRO GAME (Salem, 2026-12-25): the "Play umiRO?" button BELOW ...` down to and including the line
+   `<!-- umiRO GAME: the "Play umiRO?" button ABOVE is only for the umiRO game. -->`, plus the one empty line just above the first.
+   That's the `<style>` block and the `<button id="umiroPlayButton">`. Nothing else on the page uses them. This file is protected, so
+   take out only this block.
+2. **uHub `App.tsx`:** in `includes/uhub/src/App.tsx`, delete:
+   - the three lines from `// umiRO (Salem, 2026-12-25): the game window opens from the front page's ...` through
+     `export const UMIRO_OPEN_EVENT = 'umiro:open';`
+   - the eight lines from `// umiRO: the front page's "Play umiRO?" button sends this event ...` through
+     `useEffect(() => { document.body.classList.toggle('uhub-is-open', isProfileModalOpen); }, [isProfileModalOpen]);`
+   - the line `{isUmiroOpen && <React.Suspense fallback={null}><UmiroGame ... /></React.Suspense>}`
+3. **uHub CSS comment:** in `includes/uhub/src/index.css`, change `Snake, umiRO (the front page's "Play umiRO?" button), About` back
+   to `Snake, About`.
+4. **Apache:** in `apache-uhub-proxy.conf`, delete the block that starts `# umiRO (the front page's "Play umiRO?" button, ...` and
+   ends `ProxyPassReverse /umiro/play/ http://umiro-client:3338/`, with the empty line above it.
+5. **The unionDollar swap on the site server:**
+   - in `uhub-api/server/store/routes.ts`, change the import's end
+     `debtSummary, spendOnUnionTokens } from './union-dollars.js'; // 22.047; round 153 (umiRO)` to
+     `debtSummary } from './union-dollars.js'; // 22.047`, and delete the route from `/** umiRO round 153: unionDollars to Union
+     Tokens ...` through its closing `});`
+   - in `uhub-api/server/store/union-dollars.ts`, delete `tokens?: number;` from `UseResult`, and delete the comment that opens
+     `* 5. umiRO (README umiro Part 1, ...` (from its `/**`) through the end of `spendOnUnionTokens` (`return { ok: true, cents, tokens };`
+     and its `}`).
+6. **Site tests:**
+   - delete `uhub-api/tests/umiro-button024.test.mjs` and `uhub-api/tests/umiro-house-art.test.mjs`
+   - in `uhub-api/tests/union-dollars-22047.test.mjs`: delete the "5b. Round 153" block (from `// 5b. Round 153` through the
+     `r.tokLog = ...` line) and the "Round 153: 2 unionDollars -> 20 Union Tokens" checks (through `'one log row: $2.00 spent');`);
+     change `- 1000 - 200 - 15000); // round 153: ...` to `- 1000 - 15000);`; delete the comment line
+     `// Round 153: and the $2.00 of umiRO Union Tokens it sold for unionDollars.` and change `+ 400 - 214 + 200);` to
+     `+ 400 - 214);`; in the route list, change `['/api/uniondollars/pixeltickets', '/api/uniondollars/umiro-tokens']` to
+     `['/api/uniondollars/pixeltickets']` and its message to `'unionDollars buy PixelTickets only'`.
+7. **Delete the game folders:** `git rm -r umiro includes/uhub/src/features/umiro`.
+8. **Rebuild:** `cd includes/uhub && npx vite build` (the uHub `dist/`), then `cd uhub-api && npm run build` (the server `dist/`).
+   Both have to finish with no errors.
+9. **Run the site tests:** `cd uhub-api && node --experimental-vm-modules --test tests/*.test.mjs`. All must pass. On 2026-12-26 it
+   was 282 tests with umiRO and 264 without (the two deleted files held 18).
+10. **Look for leftovers:** `git grep -nil umiro -- . ':!README.md' ':!CLAUDE.md' ':!README-ARCHIVE.md'` should list only
+    `CustomButtonGrid.tsx`, `custom-button-actions.ts` and four tests (`banner-actions`, `gardenbux-22041`, `million-pixel-22042`,
+    `mobile-dashboard`), all for struck-out comments or for checks that umiRO is gone. Nothing in `includes/uhub/dist/` or
+    `uhub-api/dist/` should mention umiro: `grep -rl umiro includes/uhub/dist uhub-api/dist` prints nothing.
+11. **READMEs:** in this README, strike through 22.064's title and add "(taken out in takeOut, see 22.065)". In `CLAUDE.md`, strike
+    the umiRO line under the key places and add a change log entry for the take-out. Leave the history.
+12. **Commit and push** with the title Salem gives, then deploy as usual. The deploy rebuilds the WordPress container, which drops
+    Apache's `/umiro/` lines.
+
+This was tried on a scratch copy of the code on 2026-12-26 (steps 1 to 10). The uHub built, the site server built, all 264 site tests
+passed, and the front page, `App.tsx`, `routes.ts`, `union-dollars.ts` and `apache-uhub-proxy.conf` came out exactly as they were
+before umiRO (v3.07.01).
+
+#### Part D: clean the VPS (after the deploy)
+
+1. **nginx:** in `/etc/nginx/sites-available/uminion`, delete the comment line
+   `# umiRO (umiro/README.md): the game's WebSockets ...` and the two blocks `location /umiro/ws/ { ... }` and
+   `location /umiro/api/ { ... }`. Then `nginx -t && systemctl reload nginx`. Leave `worker_connections` as it is: a higher number
+   does no harm.
+2. **Images and the database volume** (only once Part A's backup checked out):
+   ```sh
+   docker image rm umiro-world:odin umiro-world:loki umiro-world:salem umiro-portal:latest umiro-client:latest
+   docker volume rm umiro_db          # deletes every game account and character on the VPS; the Part A dump is the only copy after this
+   docker network ls | grep umiro     # prints nothing (Part B removed it)
+   ```
+   `mariadb:11.4`, `ubuntu:24.04` and `node:22-bookworm-slim` were only pulled for umiRO's builds. Remove one only if
+   `docker ps -a --filter ancestor=<image>` prints nothing but its header line. `docker builder prune` frees the build cache, but
+   the site's next build will run slower.
+3. **Files:** in the website's folder on the VPS, `ls umiro/`. If anything is left (most likely the untracked `.env`), delete it
+   with `rm -r umiro` (Part A already copied `.env` to `/root/umiro-env-backup`). Gravity's game data in `/root/umiro-client-data`
+   takes several gigabytes. Delete it with `rm -r /root/umiro-client-data` only if umiRO won't come back, because getting those
+   files again is up to Salem.
+4. **Docker's open-files setting:** if `/etc/systemd/system/docker.service.d/limits.conf` was added for umiRO, leave it. It does no
+   harm, and removing it means restarting Docker, which restarts the website's containers too.
+
+#### Part E: check the site works as normal
+
+- The front page loads with no "Play umiRO?" button at the top left.
+- The uHub opens and closes as before. On button page 2, button 24 shows its number and opens nothing, as before.
+- The unionDollars page still buys PixelTickets and pays debts. Past umiRO swaps stay in members' unionDollar history, and their
+  umiMail receipts stay too.
+- `https://www.uminion.com/umiro/api/status` answers "not found" (or the site's own not-found page), not a game status.
+- On the VPS: `docker ps` shows only the website's containers, all "Up"; `free -h` shows about 2 GB more free memory.
+
+**Money:** taking umiRO out pays nothing to anyone. unionDollars that members swapped for Union Tokens are not given back by these
+steps. A refund would be the union paying, so it happens only if Salem says so ("Never have the union pay anything without my
+permission").
+
+#### Putting umiRO back later
+
+`git revert` the take-out commit, deploy, and follow "Setting it up on the VPS" in `umiro/README.md` again, using
+`/root/umiro-env-backup` as `umiro/.env`. Then load the dump:
+`cat /root/umiro-backup-<date>.sql | docker compose -f docker-compose.umiro.yml --env-file .env exec -T umiro-db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD"'`
+(the database container must be up first). The game data in `/root/umiro-client-data` has to be in place again too.
 
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
