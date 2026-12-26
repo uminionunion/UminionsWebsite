@@ -26,7 +26,7 @@ import { syncOrder, reconcileOrders, creditPixelTickets, shipByOf, UNION_HOUSE }
 import { logAction, setActionState, reached, onceAction, PURCHASE_RETAIN } from './store-log.js';
 import { wpStore } from './wp-bridge.js';
 import { settleEscrowLedger, walletSummary, sellerSummary, checkCanRelease, checkCanRefund, checkCanPayout, type MoneyCheck } from './wallet.js';
-import { spendOnPixelTickets, payDebt, unionDollarsOf, unionDollarLog, debtSummary } from './union-dollars.js'; // 22.047
+import { spendOnPixelTickets, payDebt, unionDollarsOf, unionDollarLog, debtSummary, spendOnUnionTokens } from './union-dollars.js'; // 22.047; round 153 (umiRO)
 import { sellerAccount, requestWithdrawal, cancelWithdrawal, listWithdrawals, hasOpenWithdrawal } from './withdrawals.js'; // 22.047 (completeWithdrawal / returnWithdrawal: for Stripe Connect's webhook)
 import { makeRateLimiter } from '../request-guards.js';
 
@@ -565,6 +565,14 @@ storeRouter.post('/api/uniondollars/pixeltickets', requireAuth, async (req: Requ
   const result = await spendOnPixelTickets(me(req), req.body || {});
   if (!result.ok) return res.status(result.status || 409).json({ error: result.error });
   res.status(result.again ? 200 : 201).json({ ok: true, tickets: result.tickets, cents: result.cents, union_dollars: await unionDollarsOf(me(req)) });
+});
+/** umiRO round 153: unionDollars to Union Tokens (1 unionDollar = 10 tokens), asked by the umiRO portal with the member's own cookie after the member confirmed
+ *  the amount with Salem in the game. The tokens themselves are handed over in the game by the portal's answer. */
+storeRouter.post('/api/uniondollars/umiro-tokens', requireAuth, async (req: Request, res: Response) => {
+  if (!unionDollarUses(`ud-umiro:${me(req)}`)) return res.status(429).json({ error: 'Too many tries. Please wait a little.' });
+  const result = await spendOnUnionTokens(me(req), req.body || {});
+  if (!result.ok) return res.status(result.status || 409).json({ error: result.error });
+  res.status(result.again ? 200 : 201).json({ ok: true, again: !!result.again, tokens: result.tokens, cents: result.cents, union_dollars: await unionDollarsOf(me(req)) });
 });
 /** Pay off what is owed: with unionDollars (done at once) or with PixelTickets (answers the 1-ticket pack and how many to check out). */
 storeRouter.post('/api/store/seller-account/pay-debt', requireAuth, async (req: Request, res: Response) => {

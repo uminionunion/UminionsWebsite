@@ -1,0 +1,39 @@
+//===== umiRO Salem: map rules for Salem's own maps =============
+//= The maps themselves come from worlds/salem/custom-maps.txt (cells borrowed from official maps).
+//= umi_town   Uminion Union Town (from Alberta)      - the Salem home town, save point, shops, Kafra
+//= umi_hall   Uminion Union Hall (from Prontera Castle) - quest board, Quartermaster, WoE Herald, Founder's statue
+//= umi_fild   Union Fields (from Prontera field 08)  - Union Porings, the hourly Treasure Poring hunt, the Golden Union Poring
+//= umi_arena  Union Arena (from the guild arena)     - free-for-all PvP, no item or EXP loss
+//= umi_event  Union Event Hall (from the quiz room)  - Union Trivia (daily) and GM events
+//= umi_dun01  Union Caverns (from the Payon cave)    - Union Sentries, Cavern Warden quests (mapflags and monsters in salem_dungeon.txt)
+//= umi_dun02  Deep Union Caverns (from the Orc Dungeon) - the Sentry Captain boss (mapflags and monsters in salem_deep.txt)
+//= umi_fild2  Union Orchard (from Prontera field 05) - Apple Thieves, the Orchard Keeper (mapflags and monsters in salem_orchard.txt)
+//= umi_shore  Union Shore (from the Comodo field)    - Tide Spirits, the Shore Warden (mapflags and monsters in salem_shore.txt)
+//==================================================================
+umi_town	mapflag	town
+umi_town	mapflag	nobranch
+umi_town	mapflag	nomemo
+umi_town	mapflag	noteleport
+umi_hall	mapflag	nobranch
+umi_hall	mapflag	noteleport
+umi_hall	mapflag	nomemo
+umi_hall	mapflag	nosave	SavePoint
+umi_hall	mapflag	monster_noteleport
+umi_fild	mapflag	nobranch
+umi_fild	mapflag	nomemo
+umi_arena	mapflag	pvp
+umi_arena	mapflag	pvp_noparty
+umi_arena	mapflag	pvp_noguild
+umi_arena	mapflag	nopenalty
+umi_arena	mapflag	noteleport
+umi_arena	mapflag	nowarp
+umi_arena	mapflag	nomemo
+umi_arena	mapflag	nobranch
+umi_arena	mapflag	nosave	SavePoint
+umi_event	mapflag	noteleport
+umi_event	mapflag	nowarp
+umi_event	mapflag	nomemo
+umi_event	mapflag	nobranch
+umi_event	mapflag	nosave	SavePoint
+umi_event	mapflag	nopenalty
+umi_event	mapflag	noskill

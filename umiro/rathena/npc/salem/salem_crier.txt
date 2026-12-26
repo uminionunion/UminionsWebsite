@@ -1,0 +1,66 @@
+//===== umiRO Salem: the Union Town Crier ====================
+//= Near the arrival point in Union Town, says what's on today across Salem (all times Eastern), what's happening right now,
+//= and the lottery pot. At 10:00 AM it calls the day's schedule out to everyone.
+//==================================================================
+
+umi_town,136,148,4	script	Union Town Crier#umi	4_M_HUMAN_02,{
+	.@h = gettime(DT_HOUR); .@m = gettime(DT_MINUTE); .@t = .@h * 60 + .@m;
+	mes "[Union Town Crier]";
+	mes "Hear ye! Today on Salem (Eastern time):";
+	mes "- War of Emperium, 5:30 to 7:30 PM";
+	mes "- Union Lucky Hour (double EXP), 1 to 2 PM";
+	mes "- Union Town Defense at noon, 3 PM and 9 PM";
+	mes "- Peak Boss Hour at 9 PM on the Union Peak";
+	mes "- Grove Elder every two hours, on the half hour";
+	mes "- Tide Captain on the Union Isle every three hours, at a quarter past";
+	mes "- Crypt Archivist in the Union Crypt every four hours, at a quarter to the hour";
+	mes "- Frost Titan on the Union Frostfield every two hours, at twenty to the odd hours";
+	mes "- Sun King in the Union Sands every three hours, at ten to the hour";
+	mes "- Forge Wyrm in the Union Forge every four hours, at five past";
+	mes "- Marsh King in the Union Marsh every three hours, at twenty-five past";
+	mes "- Canyon Firebrand in the Union Canyon every four hours, at thirty-five past";
+	mes "- Tomb Pharaoh in the Union Tomb every three hours, at five to the hour";
+	mes "- Highland Giant in the Union Highlands every three hours, at twenty past";
+	mes "- Clockmaster in the Union Clockworks every four hours, at ten past";
+	mes "- Abyss Dragon in the Union Abyss every four hours, on the hour";
+	mes "- Ruin Colossus in the Union Ruins every four hours, at half past";
+	mes "- Glacier Beast in the Union Glacier every three hours, at a quarter to the hour";
+	mes "- Garden Queen in the Union Gardens every two hours, at ten to the even hours";
+	mes "- Keep Lord in the Union Keep every two hours, at twenty to the even hours";
+	mes "- Lost Union Kitten every two hours, at a quarter past";
+	mes "- Sunday Fishing Derby, 2 to 3 PM on the Union Shore";
+	mes "- Union Raid, every day 10 to 10:30 AM and 10 to 10:30 PM (see the Raid Captain in the Union Hall)";
+	mes "- Lucky Weekend (double drops) all Saturday and Sunday";
+	next;
+	mes "[Union Town Crier]";
+	.@now$ = "";
+	if (agitcheck() || agitcheck2()) .@now$ += " the War of Emperium,";
+	if ($@umi_lucky) .@now$ += " the Union Lucky Hour,";
+	if ($@umi_derby) .@now$ += " the Fishing Derby,";
+	if ($@umi_weekend) .@now$ += " a Lucky Weekend,";
+	if (mobcount("umi_grove", "Grove Ranger#umi::OnElderDead")) .@now$ += " a Grove Elder in the Union Grove,";
+	if (mobcount("umi_isle", "Isle Keeper#umi::OnCaptainDead")) .@now$ += " the Tide Captain on the Union Isle,";
+	if (mobcount("umi_crypt", "Crypt Warden#umi::OnArchivistDead")) .@now$ += " the Crypt Archivist in the Union Crypt,";
+	if (mobcount("umi_frost", "Frost Ranger#umi::OnTitanDead")) .@now$ += " the Frost Titan on the Union Frostfield,";
+	if (mobcount("umi_sands", "Sands Warden#umi::OnKingDead")) .@now$ += " the Sun King in the Union Sands,";
+	if (mobcount("umi_forge", "Forge Master#umi::OnWyrmDead")) .@now$ += " the Forge Wyrm in the Union Forge,";
+	if (mobcount("umi_marsh", "Marsh Keeper#umi::OnMarshKingDead")) .@now$ += " the Marsh King in the Union Marsh,";
+	if (mobcount("umi_canyon", "Canyon Ranger#umi::OnFirebrandDead")) .@now$ += " the Canyon Firebrand in the Union Canyon,";
+	if (mobcount("umi_tomb", "Tomb Keeper#umi::OnPharaohDead")) .@now$ += " the Tomb Pharaoh in the Union Tomb,";
+	if (mobcount("umi_high", "Highland Shepherd#umi::OnGiantDead")) .@now$ += " the Highland Giant in the Union Highlands,";
+	if (mobcount("umi_clock", "Clock Keeper#umi::OnClockmasterDead")) .@now$ += " the Clockmaster in the Union Clockworks,";
+	if (mobcount("umi_abyss", "Abyss Warden#umi::OnDragonDead")) .@now$ += " the Abyss Dragon in the Union Abyss,";
+	if (mobcount("umi_ruins", "Ruin Scholar#umi::OnColossusDead")) .@now$ += " the Ruin Colossus in the Union Ruins,";
+	if (mobcount("umi_glacier", "Glacier Guide#umi::OnBeastDead")) .@now$ += " the Glacier Beast in the Union Glacier,";
+	if (mobcount("umi_garden", "Union Gardener#umi::OnQueenDead")) .@now$ += " the Garden Queen in the Union Gardens,";
+	if (mobcount("umi_keep", "Keep Steward#umi::OnLordDead")) .@now$ += " the Keep Lord in the Union Keep,";
+	if (.@now$ == "") mes "Nothing special is on right now.";
+	else mes "On right now:" + delchar(.@now$, getstrlen(.@now$) - 1) + ".";
+	mes "3,000 quest givers wait out on the fields; the Quest Ranking board in Payon, by the weapon shop, shows who has done the most.";
+	mes "The Union Lottery pot in Prontera holds " + F_InsertComma($umiro_lotto_pot) + "z, and today's challenges are on the board here in town.";
+	close;
+
+OnClock1000:
+	announce "[Salem] Today: Lucky Hour 1 PM, Town Defense noon, 3 and 9 PM, WoE 5:30 to 7:30 PM, Peak Boss Hour 9 PM (Eastern)" + (gettime(DT_DAYOFWEEK) == SUNDAY ? ", Fishing Derby 2 PM" : "") + ". Ask the Union Town Crier!", bc_all;
+	end;
+}

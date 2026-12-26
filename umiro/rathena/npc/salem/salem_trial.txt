@@ -1,0 +1,81 @@
+//===== umiRO Salem: Union Trial (Union Hall -> umi_trial) =========
+//= A five-minute solo challenge: the Union Trial Master sends one member at a time into the Union Trial Hall (ground copied
+//= from a guild arena) with 20 Trial Golems (custom, Golem look, no EXP). Beat them all in time for 15 Union Tokens, once a day.
+//= Leaving, logging out or running out of time ends the trial and frees the hall.
+//= Items by number (rAthena scripts need the number, not the name): 1500001 Union Token.
+//==================================================================
+
+umi_trial	mapflag	nowarp
+umi_trial	mapflag	nowarpto
+umi_trial	mapflag	noteleport
+umi_trial	mapflag	nomemo
+umi_trial	mapflag	nobranch
+umi_trial	mapflag	nosave	SavePoint
+umi_trial	mapflag	nopenalty
+
+umi_hall,92,66,4	script	Union Trial Master#umi	4_M_JOB_KNIGHT2,{
+	mes "[Union Trial Master]";
+	mes "The Union Trial: 20 Trial Golems, five minutes, on your own. Win and the Union pays 15 Union Tokens, once a day.";
+	if ($@umiro_trial_cid && $@umiro_trial_cid != getcharid(0) && getmapusers("umi_trial") > 0) {
+		mes "Someone is in the Trial Hall right now. Try again in a few minutes.";
+		close;
+	}
+	if (BaseLevel < 25) { mes "Come back at level 25."; close; }
+	next;
+	if (select("Start the trial:Not now") == 2) close;
+	if (#UMIRO_TRIAL_DAY == gettime(DT_YYYYMMDD)) {
+		mes "[Union Trial Master]";
+		mes "You can try again for practice, but today's prize is already yours.";
+		next;
+	}
+	callfunc "F_SalemTrialStop"; // clear anything left from an earlier attempt
+	$@umiro_trial_cid = getcharid(0);
+	monster "umi_trial", 0, 0, "Trial Golem", 31008, 20, "salem_trial::OnGolemDead";
+	addtimer 300000, "salem_trial::OnTimeUp";
+	announce "[Salem] " + strcharinfo(0) + " has entered the Union Trial!", bc_map;
+	warp "umi_trial", 50, 50;
+	end;
+}
+
+function	script	F_SalemTrialStop	{
+	killmonster "umi_trial", "salem_trial::OnGolemDead";
+	$@umiro_trial_cid = 0;
+	return;
+}
+
+-	script	salem_trial	-1,{
+	end;
+
+OnGolemDead:
+	if (mobcount("umi_trial", "salem_trial::OnGolemDead") > 0) end;
+	if (!playerattached()) { $@umiro_trial_cid = 0; end; } // cleared by a GM or the server: no winner
+	deltimer "salem_trial::OnTimeUp";
+	$@umiro_trial_cid = 0;
+	if (#UMIRO_TRIAL_DAY != gettime(DT_YYYYMMDD)) {
+		#UMIRO_TRIAL_DAY = gettime(DT_YYYYMMDD);
+		callfunc "F_UmiOwe", 15;
+		announce "[Salem] " + strcharinfo(0) + " beat the Union Trial! 15 Union Tokens.", bc_all;
+	} else dispbottom "[Salem] Trial beaten again: no prize, but well fought.";
+	warp "umi_hall", 92, 62;
+	end;
+
+OnTimeUp:
+	if (strcharinfo(3) != "umi_trial") end;
+	callfunc "F_SalemTrialStop";
+	dispbottom "[Salem] Time's up! The Trial Golems held out. Try again tomorrow, or now for practice.";
+	warp "umi_hall", 92, 62;
+	end;
+
+OnPCLogoutEvent:
+	if ($@umiro_trial_cid == getcharid(0)) callfunc "F_SalemTrialStop";
+	end;
+}
+
+// Leaving the Trial Hall on foot (the exit at the edge) also ends the trial.
+umi_trial,50,90,0	script	umi_trial_exit	WARPNPC,1,1,{
+	end;
+OnTouch:
+	if ($@umiro_trial_cid == getcharid(0)) { deltimer "salem_trial::OnTimeUp"; callfunc "F_SalemTrialStop"; }
+	warp "umi_hall", 92, 62;
+	end;
+}

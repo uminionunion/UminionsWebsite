@@ -1,0 +1,107 @@
+//===== umiRO Salem: the Union Frostfield ====================
+//= A snow field (umi_frost, Lutie's field under a new name), reached from the Union Gatekeeper.
+//= Frost Siromas (31020) and Snow Wisps (31021) roam it and drop Union Snowflakes (1500032). Every two hours, at twenty to
+//= the odd hours (12:40 AM, 2:40 AM ... 10:40 PM Eastern, just before each even hour), the Frost Titan (31022, a mini boss) wakes.
+//= The Frost Ranger gives:
+//=   Frost Patrol (quest 70039, daily): 30 Frost Siromas and 15 Snow Wisps for 5 Union Tokens (1500001).
+//=   Snow for the Union (quest 70040, once per character): bring 15 Union Snowflakes for a Union Frost Scarf (1500033).
+//=   The Frost Titan (quest 70041, once a week per character): be on the field when the Frost Titan falls, for 20 Union Tokens
+//=   and a Union Gift Box (1500005).
+//=   Snowflake trade: 5 Union Snowflakes for 1 Union Token, any time.
+//= The Union Artisan (salem_workshop.txt) also makes Union Cocoa (1500034) from 3 snowflakes.
+//= Zeny and tokens only.
+//==================================================================
+
+umi_frost	mapflag	nomemo
+umi_frost	mapflag	nobranch
+umi_frost	mapflag	nosave	SavePoint
+umi_frost	mapflag	snow
+
+umi_frost,0,0	monster	Frost Siroma	31020,45,5000
+umi_frost,0,0	monster	Snow Wisp	31021,25,5000
+
+umi_frost,154,154,4	script	Frost Ranger#umi	4_M_JOB_HUNTER,{
+	.@today = gettime(DT_YYYYMMDD);
+	.@week = atoi(gettimestr("%Y%W", 7));
+	mes "[Frost Ranger]";
+	mes "Cold out here, isn't it? Keep moving, and keep an eye out: the Frost Titan wakes every two hours.";
+	next;
+	switch (select("Frost Patrol (daily)", "Snow for the Union", "The Frost Titan (weekly)", "Trade 5 Snowflakes for a token", "Back to Union Town", "Goodbye")) {
+	case 1:
+		mes "[Frost Ranger]";
+		if (umi_frost_day == .@today) { mes "You've patrolled the field today. Come back tomorrow."; close; }
+		if (checkquest(70039) == -1) { mes "Clear 30 Frost Siromas and 15 Snow Wisps, then come back. It's in your quest log."; close2; setquest 70039; end; }
+		if (checkquest(70039, HUNTING) != 2) { mes "Not yet: 30 Frost Siromas and 15 Snow Wisps. Look in your quest log."; close; }
+		umi_frost_day = .@today;
+		callfunc "F_UmiOwe", 5;
+		mes "The field is safe for travelers again. 5 Union Tokens for you.";
+		close2;
+		erasequest 70039;
+		end;
+	case 2:
+		mes "[Frost Ranger]";
+		if (umi_frost_scarf) { mes "Keep that scarf on. The Union needs you warm."; close; }
+		if (checkquest(70040) == -1) { mes "The siromas and wisps carry Union Snowflakes that never melt. Bring me 15 and I'll knit you a scarf."; close2; setquest 70040; end; }
+		if (countitem(1500032) < 15) { mes "15 Union Snowflakes, please. You have " + countitem(1500032) + "."; close; }
+		if (!checkweight(1500033, 1)) { mes "Your bag is too heavy."; close; }
+		delitem 1500032, 15;
+		umi_frost_scarf = 1;
+		getitem 1500033, 1;
+		mes "Here's your Union Frost Scarf: VIT +2, max HP +3%, and the cold bites less.";
+		close2;
+		erasequest 70040;
+		end;
+	case 3:
+		mes "[Frost Ranger]";
+		if (umi_frost_titan_week == .@week) { mes "You've seen the Titan off this week. Come back next week."; close; }
+		if (checkquest(70041) == 2) {
+			if (!checkweight(1500001, 20, 1500005, 1)) { mes "Your bag is too heavy."; close; }
+			umi_frost_titan_week = .@week;
+			callfunc "F_UmiOwe", 20;
+			getitem 1500005, 1;
+			mes "You were here when the Frost Titan fell. 20 Union Tokens and a Union Gift Box, with the Union's thanks.";
+			close2;
+			erasequest 70041;
+			end;
+		}
+		if (checkquest(70041) == 1) { mes "Be on the field when the Frost Titan falls. It wakes every two hours, at twenty to the odd hours."; close; }
+		mes "Be on the field when the Frost Titan falls, then come back to me. It's in your quest log.";
+		close2;
+		setquest 70041;
+		end;
+	case 4:
+		mes "[Frost Ranger]";
+		if (countitem(1500032) < 5) { mes "5 Union Snowflakes for a token. You have " + countitem(1500032) + "."; close; }
+		delitem 1500032, 5;
+		callfunc "F_UmiOwe", 1;
+		mes "A fair trade: 1 Union Token.";
+		close;
+	case 5:
+		warp "umi_town", 140, 145;
+		end;
+	}
+	close;
+
+OnMinute40:
+	if (gettime(DT_HOUR) % 2 == 0) end;
+OnTitan:
+	if (mobcount("umi_frost", strnpcinfo(3) + "::OnTitanDead")) end;
+	monster "umi_frost", 0, 0, "Frost Titan", 31022, 1, strnpcinfo(3) + "::OnTitanDead";
+	mapannounce "umi_frost", "[Frost Ranger] The Frost Titan has woken up on the Union Frostfield!", bc_map;
+	end;
+
+OnTitanDead:
+	if (!playerattached()) end; // cleared by a Game Master, not beaten
+	mapannounce "umi_frost", "[Frost Ranger] " + strcharinfo(0) + " put the Frost Titan back to sleep!", bc_map;
+	addrid 5, 1, "umi_frost"; // 1: skip anyone mid-dialog, so nobody is interrupted
+	if (checkquest(70041) == 1) { completequest 70041; dispbottom "[Salem] The Frost Titan sleeps: see the Frost Ranger."; }
+	end;
+}
+
+umi_frost,144,154,4	script	Frost Gate#umi	4_M_EDEN_GUARDER,{
+	mes "[Frost Gate]";
+	mes "Back to Union Town?";
+	next;
+	if (select("Yes:No") == 1) warp "umi_town", 140, 145;
+	close;
+}

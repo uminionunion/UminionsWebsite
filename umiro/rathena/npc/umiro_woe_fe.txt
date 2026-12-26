@@ -1,0 +1,54 @@
+//===== umiRO: War of Emperium (WoE 1, "First Edition") schedule ====
+//= Tuesdays and Saturdays, 5:30 PM to 7:30 PM, in the server's time zone (TZ, America/New_York = Eastern Time).
+//= Replaces rAthena's sample npc/guild/agit_controller.txt (switched off with delnpc in the world's map_conf.txt).
+//= Checked every minute that matters and whenever the castles load, so a restart during WoE picks it back up.
+//===================================================================
+-	script	umiro_woe_fe	-1,{
+	end;
+
+OnClock1720:
+	if (callsub(S_WoeDay) && callsub(S_EpisodeOpen))
+		announce "[umiRO] War of Emperium starts in 10 minutes (5:30 to 7:30 PM Eastern). Gather your guild!", bc_all|bc_woe;
+	end;
+
+OnAgitInit:
+OnClock1730:
+OnClock1930:
+	.@on = callsub(S_WoeDay) && callsub(S_InWindow) && callsub(S_EpisodeOpen);
+	if (.@on && !agitcheck()) {
+		AgitStart;
+		announce "[umiRO] The War of Emperium has begun! It ends at 7:30 PM Eastern.", bc_all|bc_woe;
+		callsub S_DisplayOwners;
+	} else if (!.@on && agitcheck()) {
+		AgitEnd;
+		announce "[umiRO] The War of Emperium has ended. Next: Tuesday or Saturday at 5:30 PM Eastern.", bc_all|bc_woe;
+		callsub S_DisplayOwners;
+	}
+	end;
+
+// Odin is true to the episodes: the War of Emperium came in Episode 4, so it waits for that step (umiro_episode_gate.txt).
+// A world with no episode switch (Loki) always has it.
+S_EpisodeOpen:
+	if (!getnpcid(0, "umiro_episode_gate")) return 1;
+	return callfunc("F_UmiEpisodeWoeOpen");
+S_WoeDay:
+	.@day = gettime(DT_DAYOFWEEK);
+	return (.@day == TUESDAY || .@day == SATURDAY);
+
+S_InWindow:
+	.@now = gettime(DT_HOUR) * 100 + gettime(DT_MINUTE);
+	return (.@now >= 1730 && .@now < 1930);
+
+S_DisplayOwners:
+	setarray .@maps$[0],"aldeg_cas01","aldeg_cas02","aldeg_cas03","aldeg_cas04","aldeg_cas05";
+	setarray .@maps$[5],"gefg_cas01","gefg_cas02","gefg_cas03","gefg_cas04","gefg_cas05";
+	setarray .@maps$[10],"payg_cas01","payg_cas02","payg_cas03","payg_cas04","payg_cas05";
+	setarray .@maps$[15],"prtg_cas01","prtg_cas02","prtg_cas03","prtg_cas04","prtg_cas05";
+	for (.@i = 0; .@i < getarraysize(.@maps$); .@i++) {
+		if (getcastledata(.@maps$[.@i], CD_GUILD_ID))
+			announce "The [" + getcastlename(.@maps$[.@i]) + "] castle is held by the [" + getguildname(getcastledata(.@maps$[.@i], CD_GUILD_ID)) + "] guild.", bc_all|bc_woe;
+		else
+			announce "The [" + getcastlename(.@maps$[.@i]) + "] castle is unoccupied.", bc_all|bc_woe;
+	}
+	return;
+}

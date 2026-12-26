@@ -1,0 +1,54 @@
+//===== umiRO Salem: the Union Race ====================
+//= A timed foot race across the Union Fields: start at the Race Flag (206,200, by the arrival point), touch the Checkpoint
+//= (290,288), and finish at the Finish Flag (110,290). Best times are kept (table umiro_race) and the top 5 shown at the start.
+//= A finish under 20 seconds doesn't count (no flying across). The first finish each day pays 2 Union Tokens (1500001).
+//==================================================================
+
+umi_fild,206,200,4	script	Race Flag#umi	4_BULLETIN_BOARD2,{
+	query_sql("CREATE TABLE IF NOT EXISTS `umiro_race` (`char_id` INT UNSIGNED NOT NULL PRIMARY KEY, `name` VARCHAR(24) NOT NULL, `best_ms` INT UNSIGNED NOT NULL)");
+	mes "[Union Race]";
+	mes "Run to the Checkpoint in the southeast, then to the Finish Flag in the northwest. Fastest time wins!";
+	next;
+	switch (select("Start the race now:Best times:Not now")) {
+	case 1:
+		@umi_race_t = gettimetick(0); @umi_race_cp = 0;
+		mes "[Union Race]";
+		mes "Go go go! The clock is running.";
+		close;
+	case 2:
+		mes "[Union Race]";
+		.@n = query_sql("SELECT c.`name`, r.`best_ms` FROM `umiro_race` r JOIN `char` c ON c.`char_id` = r.`char_id` ORDER BY r.`best_ms` LIMIT 5", .@who$, .@ms); // deleted characters drop off
+		if (!.@n) { mes "Nobody has finished yet. Be the first!"; close; }
+		mes "Best times:";
+		for (.@i = 0; .@i < .@n; .@i++) mes (.@i + 1) + ". " + .@who$[.@i] + ", " + (.@ms[.@i] / 1000) + "." + (.@ms[.@i] % 1000 / 100) + "s";
+		close;
+	}
+	close;
+}
+
+umi_fild,290,288,4	script	Race Checkpoint#umi	4_BULLETIN_BOARD2,{
+	mes "[Race Checkpoint]";
+	if (!@umi_race_t) { mes "Start the race at the Race Flag by the arrival point first."; close; }
+	@umi_race_cp = 1;
+	mes "Checkpoint! Now to the Finish Flag in the northwest.";
+	close;
+}
+
+umi_fild,110,290,4	script	Finish Flag#umi	4_BULLETIN_BOARD2,{
+	mes "[Finish Flag]";
+	if (!@umi_race_t) { mes "Start the race at the Race Flag by the arrival point first."; close; }
+	if (!@umi_race_cp) { mes "You missed the Checkpoint in the southeast!"; close; }
+	.@ms = gettimetick(0) - @umi_race_t;
+	@umi_race_t = 0; @umi_race_cp = 0;
+	if (.@ms < 20000) { mes "That was too fast to be on foot. It doesn't count."; close; }
+	mes "Finished in " + (.@ms / 1000) + "." + (.@ms % 1000 / 100) + " seconds!";
+	callfunc "F_UmiDcBump", 5; // Union Daily Challenge: the race
+	.@best = 0;
+	query_sql("SELECT `best_ms` FROM `umiro_race` WHERE `char_id` = " + getcharid(0), .@best);
+	if (!.@best || .@ms < .@best) {
+		query_sql("REPLACE INTO `umiro_race` (`char_id`, `name`, `best_ms`) VALUES (" + getcharid(0) + ", '" + escape_sql(strcharinfo(0)) + "', " + .@ms + ")");
+		mes "That's your best time!";
+	}
+	if (umi_race_day != gettime(DT_YYYYMMDD)) { umi_race_day = gettime(DT_YYYYMMDD); callfunc "F_UmiOwe", 2; mes "Today's first finish: 2 Union Tokens."; }
+	close;
+}

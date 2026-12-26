@@ -1,0 +1,510 @@
+// umiRO portal (umiro/README.md): the one small Node service between the Uminion website and the two game worlds.
+//   GET  /umiro/api/health   -> "ok" (Docker health check)
+//   GET  /umiro/api/status   -> the three worlds (online or not, players on, each world's War of Emperium window) (public)
+//   GET  /umiro/api/account  -> the signed-in Uminion member's game account name, if they have one
+//   POST /umiro/api/account  -> make sure the member's game account exists  { sex }   (there is no game password any more)
+//   POST /umiro/api/login    -> check a Uminion username and password before the game logs in  { username, password }
+//   WS   /umiro/ws/<world>:<port>  -> WebSocket <-> TCP bridge for the browser game client (roBrowser), allow-listed
+// Who is signed in is asked of the uHub API (/api/auth/me) with the member's own Uminion login cookie, so this service needs
+// no copy of the website's secrets.
+// One login for the site and the game (Salem, Dec 25: "It should be same account as uhub. So same username and password"): the
+// game's login screen takes the Uminion username and password. The bridge reads them from the game's login message, checks them
+// with the uHub API's own login (/api/auth/login, which also counts wrong passwords and locks after 5), and only then passes the
+// login on to rAthena with the game account's own random key in place of the password. rAthena stores only the MD5 of that key
+// (its own format); the Uminion password is never stored or logged here. A member's game account is made the first time they
+// log in to the game, so signing up on the website is all it takes.
+import http from 'node:http';
+import net from 'node:net';
+import { createHash, randomBytes } from 'node:crypto';
+import { WebSocketServer } from 'ws';
+import mysql from 'mysql2/promise';
+import {
+  WORLDS, buildTargetMap, wsTargetFromPath, gameUsernameFor, checkGamePassword, readTokenCookie, woeStatus, woeScheduleFor, parseIdList, episodeFromMapreg, episodeStepName,
+  LOGIN_PORTS, LOGIN_CLIENT_PACKETS, readLoginPacket, rewriteLoginPacket, refuseLoginPacket, newGameKey,
+} from './lib.mjs';
+
+const env = process.env;
+export const config = {
+  port: Number(env.PORT || 4100),
+  uhubApi: String(env.UHUB_API_URL || 'http://uhub-api:4001').replace(/\/$/, ''),
+  db: { host: env.DB_HOST || 'umiro-db', port: Number(env.DB_PORT || 3306), user: env.DB_USER || 'umiro', password: env.DB_PASSWORD || '', loginDb: env.LOGIN_DB || 'umiro_login' },
+  worldDb: { odin: env.ODIN_DB || 'umiro_odin', loki: env.LOKI_DB || 'umiro_loki', salem: env.SALEM_DB || 'umiro_salem' },
+  hosts: { odin: env.ODIN_HOST || 'umiro-odin', loki: env.LOKI_HOST || 'umiro-loki', salem: env.SALEM_HOST || 'umiro-salem' },
+  // Browsers may open the game bridge only from these pages (blocks other websites from using it).
+  allowedOrigins: String(env.ALLOWED_ORIGINS || 'https://uminion.com,https://www.uminion.com').split(',').map(s => s.trim()).filter(Boolean),
+  requireMemberForGame: String(env.REQUIRE_UMINION_LOGIN_FOR_GAME || 'yes') !== 'no',
+  gmUminionIds: parseIdList(env.GM_UMINION_USER_IDS, [1]),
+  maxSocketsPerMember: Number(env.MAX_SOCKETS_PER_MEMBER || 8),
+  // After /umiro/api/login says yes, the game's own login message may follow within this time (for Uminion names and passwords
+  // too long for the game's 23-character boxes).
+  loginTicketMs: Number(env.LOGIN_TICKET_MS || 120_000),
+};
+
+let pool = null;
+export function db() {
+  if (!pool) pool = mysql.createPool({ host: config.db.host, port: config.db.port, user: config.db.user, password: config.db.password, connectionLimit: 5, waitForConnections: true });
+  return pool;
+}
+const loginTable = name => `\`${config.db.loginDb.replace(/`/g, '')}\`.\`${name}\``;
+
+/** The link between a Uminion member and their one game account (both worlds share it). Made on first use. */
+export async function ensureLinkTable() {
+  await db().query(`CREATE TABLE IF NOT EXISTS ${loginTable('umiro_links')} (
+    uminion_user_id INT UNSIGNED NOT NULL PRIMARY KEY,
+    account_id INT UNSIGNED NOT NULL UNIQUE,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    password_changed_at DATETIME NULL
+  ) ENGINE=InnoDB`);
+  // Round 152: the game account's own key (20 random letters and digits), sent to rAthena in place of a password once the
+  // Uminion login has been checked. rAthena keeps only its MD5. NULL = an account from before (its old game password stops
+  // working the first time its member logs in with the Uminion password).
+  await db().query(`ALTER TABLE ${loginTable('umiro_links')} ADD COLUMN IF NOT EXISTS game_key VARCHAR(24) NULL`);
+}
+
+// ---------------------------------------------------------------- who is signed in
+const memberCache = new Map(); // sha256(token) -> { at, member }
+export async function memberFromRequest(req) {
+  const token = readTokenCookie(req.headers.cookie);
+  if (!token) return { status: 401 };
+  const key = createHash('sha256').update(token).digest('hex');
+  const hit = memberCache.get(key);
+  if (hit && Date.now() - hit.at < 30_000) return hit.result;
+  let result;
+  try {
+    const headers = { cookie: `token=${token}`, accept: 'application/json' };
+    if (req.headers['x-forwarded-for']) headers['x-forwarded-for'] = String(req.headers['x-forwarded-for']);
+    const res = await fetch(`${config.uhubApi}/api/auth/me`, { headers, signal: AbortSignal.timeout(5000) });
+    if (res.status === 200) {
+      const me = await res.json();
+      result = Number.isInteger(Number(me?.id)) && me.id > 0 ? { status: 200, member: { id: Number(me.id), username: String(me.username || '') } } : { status: 401 };
+    } else result = { status: res.status === 403 ? 403 : 401 };
+  } catch {
+    result = { status: 503 };
+  }
+  if (result.status !== 503) memberCache.set(key, { at: Date.now(), result });
+  if (memberCache.size > 5000) memberCache.delete(memberCache.keys().next().value);
+  return result;
+}
+
+// ---------------------------------------------------------------- skin tone from the creation screen
+/** Only Salem has skin tones (12 of them, 0 to 11 = body palettes 100 to 111). The character must be this member's, offline (still
+ *  on the character screen, so the map server can't save over it) and still level 1 with no tone yet (only just made). */
+export async function setCreationSkin(memberId, body) {
+  const tone = Number(body?.tone);
+  const name = typeof body?.name === 'string' ? body.name : '';
+  if (body?.world !== 'salem') return { status: 400, body: { error: 'Skin tones are only on Salem.' } };
+  if (!Number.isInteger(tone) || tone < 0 || tone > 11) return { status: 400, body: { error: 'Pick one of the 12 skin tones.' } };
+  if (!name || name.length > 23) return { status: 400, body: { error: 'Which character?' } };
+  const account = await findAccount(memberId);
+  if (!account) return { status: 404, body: { error: 'Make your umiRO account first.' } };
+  const salem = `\`${config.worldDb.salem.replace(/`/g, '')}\`.\`char\``;
+  const [done] = await db().query(
+    `UPDATE ${salem} SET clothes_color = ? WHERE account_id = ? AND name = ? AND online = 0 AND base_level = 1 AND clothes_color = 0`,
+    [100 + tone, account.account_id, name]);
+  if (!done.affectedRows) return { status: 409, body: { error: 'That character already has its look. Change it at the Union Mirror in Union Town.' } };
+  return { status: 200, body: { ok: true, tone, clothesColor: 100 + tone } };
+}
+
+// ---------------------------------------------------------------- accounts
+export async function findAccount(memberId) {
+  const [rows] = await db().query(
+    `SELECT l.account_id, l.userid, l.state, k.game_key FROM ${loginTable('umiro_links')} k JOIN ${loginTable('login')} l ON l.account_id = k.account_id WHERE k.uminion_user_id = ?`,
+    [memberId]);
+  return rows[0] || null;
+}
+
+/** Makes sure the member's game account exists and has its own key, and returns { created, username, accountId, key }. Many
+ *  members signing up at the same moment made MariaDB give up some transactions as deadlocks (the "FOR UPDATE" on a link row
+ *  that doesn't exist yet locks a gap; found by umiro/tests/e2e-load.mjs, round 150). So this portal does it one member at a
+ *  time (a few milliseconds each), and a deadlock that still happens (say, a second portal) is tried again, up to 6 times. */
+let accountTurn = Promise.resolve();
+export function ensureAccount(member, sex = 'M') {
+  const mine = accountTurn.then(() => ensureAccountRetrying(member, sex));
+  accountTurn = mine.catch(() => {});
+  return mine;
+}
+async function ensureAccountRetrying(member, sex) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await ensureAccountOnce(member, sex);
+    } catch (error) {
+      const retry = error?.code === 'ER_LOCK_DEADLOCK' || error?.code === 'ER_LOCK_WAIT_TIMEOUT';
+      if (!retry || attempt >= 6) throw error;
+      await new Promise(r => setTimeout(r, 15 * attempt + Math.floor(Math.random() * 40)));
+    }
+  }
+}
+async function ensureAccountOnce(member, sex) {
+  const conn = await db().getConnection();
+  try {
+    await conn.beginTransaction();
+    const [links] = await conn.query(`SELECT account_id, game_key FROM ${loginTable('umiro_links')} WHERE uminion_user_id = ? FOR UPDATE`, [member.id]);
+    const groupId = config.gmUminionIds.includes(member.id) ? 99 : 0;
+    if (links[0]) {
+      let key = links[0].game_key;
+      if (!key) {
+        key = newGameKey(randomBytes);
+        await conn.query(`UPDATE ${loginTable('umiro_links')} SET game_key = ?, password_changed_at = NOW() WHERE uminion_user_id = ?`, [key, member.id]);
+      }
+      // The key's MD5 every time (cheap), so a password a Game Master set by hand can't let anyone past the Uminion check.
+      await conn.query(`UPDATE ${loginTable('login')} SET user_pass = MD5(?), group_id = GREATEST(group_id, ?) WHERE account_id = ?`, [key, groupId, links[0].account_id]);
+      const [rows] = await conn.query(`SELECT userid FROM ${loginTable('login')} WHERE account_id = ?`, [links[0].account_id]);
+      await conn.commit();
+      return { created: false, username: rows[0]?.userid, accountId: links[0].account_id, key };
+    }
+    // A free game name: the Uminion name, or the Uminion name with a number when it is taken (names ignore letter case).
+    let username = null;
+    for (let n = 0; n < 50 && !username; n++) {
+      const candidate = gameUsernameFor(member.username, n === 0 ? '' : String(n + 1));
+      const [taken] = await conn.query(`SELECT 1 FROM ${loginTable('login')} WHERE LOWER(userid) = LOWER(?) LIMIT 1`, [candidate]);
+      if (!taken[0]) username = candidate;
+    }
+    if (!username) throw new Error('no free game name');
+    const key = newGameKey(randomBytes);
+    // email a@a.com = rAthena's "no e-mail" value: the Uminion account's e-mail is never copied into the game database.
+    const [ins] = await conn.query(
+      `INSERT INTO ${loginTable('login')} (userid, user_pass, sex, email, group_id) VALUES (?, MD5(?), ?, 'a@a.com', ?)`,
+      [username, key, sex === 'F' ? 'F' : 'M', groupId]);
+    await conn.query(`INSERT INTO ${loginTable('umiro_links')} (uminion_user_id, account_id, game_key) VALUES (?, ?, ?)`, [member.id, ins.insertId, key]);
+    await conn.commit();
+    return { created: true, username, accountId: ins.insertId, key };
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    throw error;
+  } finally {
+    conn.release();
+  }
+}
+/** ~~createOrResetAccount(member, password, sex)~~ (rounds 1 to 151: a separate game password). Kept as a name for old callers. */
+export const createOrResetAccount = (member, _password, sex) => ensureAccount(member, sex);
+
+// ---------------------------------------------------------------- the Uminion login check
+/** Asks the uHub API whether this Uminion username and password are right: its own login route, so its lock after 5 wrong
+ *  passwords and its bans count here too. The player's own address goes along (X-Forwarded-For), so the lock counts them and not
+ *  this portal. Answers { status, member } (status 200 = right; 401 wrong; 429 locked; 403 banned; 503 no answer). The login
+ *  cookie the uHub API sends back is thrown away. */
+export async function checkUminionLogin(name, password, forwardedFor) {
+  if (!name || !password) return { status: 401 };
+  try {
+    const headers = { 'content-type': 'application/json', accept: 'application/json' };
+    if (forwardedFor) headers['x-forwarded-for'] = String(forwardedFor);
+    const res = await fetch(`${config.uhubApi}/api/auth/login`, { method: 'POST', headers, body: JSON.stringify({ username: name, password }), signal: AbortSignal.timeout(8000) });
+    const body = await res.json().catch(() => ({}));
+    if (res.status === 200 && Number(body?.id) > 0) return { status: 200, member: { id: Number(body.id), username: String(body.username || name) } };
+    return { status: [401, 403, 429].includes(res.status) ? res.status : (res.status >= 500 ? 503 : 401) };
+  } catch {
+    return { status: 503 };
+  }
+}
+const loginTickets = new Map(); // member id -> time /umiro/api/login said yes
+function takeTicket(memberId) {
+  const at = loginTickets.get(memberId);
+  if (!at) return false;
+  loginTickets.delete(memberId);
+  return Date.now() - at < config.loginTicketMs;
+}
+
+// ---------------------------------------------------------------- world status
+function tcpOpen(host, port, timeoutMs = 1500) {
+  return new Promise(resolve => {
+    const socket = net.connect({ host, port });
+    const done = ok => { socket.destroy(); resolve(ok); };
+    socket.setTimeout(timeoutMs, () => done(false));
+    socket.once('connect', () => done(true));
+    socket.once('error', () => done(false));
+  });
+}
+let statusCache = { at: 0, value: null };
+export async function worldStatus() {
+  if (statusCache.value && Date.now() - statusCache.at < 15_000) return statusCache.value;
+  const worlds = await Promise.all(WORLDS.map(async w => {
+    const host = config.hosts[w.id];
+    const [login, char, map] = await Promise.all([tcpOpen(host, w.loginPort), tcpOpen(host, w.charPort), tcpOpen(host, w.mapPort)]);
+    let players = null;
+    try {
+      const [rows] = await db().query(`SELECT COUNT(*) AS n FROM \`${config.worldDb[w.id].replace(/`/g, '')}\`.\`char\` WHERE online = 1`);
+      players = Number(rows[0]?.n ?? 0);
+    } catch { /* world database not ready yet */ }
+    let episode = w.episode;
+    let woe = woeStatus(new Date(), woeScheduleFor(w));
+    if (w.episodeSwitch) {
+      // Odin's live step and whether its War of Emperium has opened yet (umiro_episode_gate.txt keeps them in mapreg).
+      try {
+        const [rows] = await db().query(`SELECT varname, value FROM \`${config.worldDb[w.id].replace(/`/g, '')}\`.mapreg WHERE varname IN ('$umi_episode', '$umi_chapter', '$umi_episode_woe') AND \`index\` = 0`);
+        const ep = episodeFromMapreg(rows);
+        episode = ep.name;
+        if (!ep.woeOpen) woe = { ...woeStatus(new Date(), []), opensAt: episodeStepName(ep.woeStep) };
+      } catch { /* world database not ready yet: show the start */ }
+    }
+    return { id: w.id, name: w.name, episode, rates: w.rates, mode: w.mode, online: login && char && map, players, woe };
+  }));
+  const value = { worlds, woe: woeStatus(new Date()), checkedAt: new Date().toISOString() };
+  statusCache = { at: Date.now(), value };
+  return value;
+}
+
+// ---------------------------------------------------------------- HTTP
+const recentPosts = new Map(); // member id -> [timestamps]
+function rateLimited(memberId, limit = 5, windowMs = 60_000) {
+  const now = Date.now();
+  const list = (recentPosts.get(memberId) || []).filter(t => now - t < windowMs);
+  list.push(now);
+  recentPosts.set(memberId, list);
+  return list.length > limit;
+}
+function send(res, status, body) {
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  res.writeHead(status, { 'content-type': typeof body === 'string' ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+  res.end(text);
+}
+function readJson(req, limit = 4096) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > limit) { reject(new Error('too big')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch { reject(new Error('bad json')); } });
+    req.on('error', reject);
+  });
+}
+const sameOrigin = req => {
+  const origin = req.headers.origin;
+  return !origin || config.allowedOrigins.includes(origin);
+};
+
+export async function handle(req, res) {
+  const url = new URL(req.url, 'http://portal');
+  try {
+    if (url.pathname === '/umiro/api/health') return send(res, 200, 'ok');
+    if (url.pathname === '/umiro/api/status' && req.method === 'GET') return send(res, 200, await worldStatus());
+    if (url.pathname === '/umiro/api/account') {
+      if (req.method !== 'GET' && req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
+      if (req.method === 'POST' && !sameOrigin(req)) return send(res, 403, { error: 'Not allowed from this page.' });
+      const who = await memberFromRequest(req);
+      if (who.status === 403) return send(res, 403, { error: 'This Uminion account cannot use umiRO.' });
+      if (who.status === 503) return send(res, 503, { error: 'Uminion sign-in could not be checked. Try again in a minute.' });
+      if (who.status !== 200) return send(res, 401, { error: 'Log in to Uminion first.' });
+      if (req.method === 'GET') {
+        const account = await findAccount(who.member.id);
+        // login: 'uminion' = the game takes the Uminion username and password (round 152); the window says so.
+        return send(res, 200, { member: who.member.username, hasAccount: Boolean(account), gameUsername: account?.userid ?? gameUsernameFor(who.member.username), locked: account ? Number(account.state) !== 0 : false, login: 'uminion' });
+      }
+      if (rateLimited(who.member.id)) return send(res, 429, { error: 'Too many tries. Wait a minute and try again.' });
+      let body;
+      try { body = await readJson(req); } catch { return send(res, 400, { error: 'Bad request.' }); }
+      // ~~checkGamePassword(body.password)~~: no game password since round 152; a password sent here is ignored.
+      const result = await ensureAccount(who.member, body.sex === 'F' ? 'F' : 'M');
+      return send(res, result.created ? 201 : 200, { created: result.created, username: result.username, message: 'Your umiRO login is your Uminion username and password.' });
+    }
+    if (url.pathname === '/umiro/api/login') {
+      // The browser game asks here first (umiro/client/robrowser/patch-uminion-login.mjs), because the game's own login boxes hold
+      // only 23 characters and a Uminion name or password can be longer. A yes lets this member's next game login through.
+      if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
+      if (!sameOrigin(req)) return send(res, 403, { error: 'Not allowed from this page.' });
+      const who = await memberFromRequest(req);
+      if (who.status !== 200) return send(res, who.status === 503 ? 503 : 401, { error: 'Log in to Uminion first.' });
+      if (rateLimited(`login:${who.member.id}`, 10)) return send(res, 429, { error: 'Too many tries. Wait a minute and try again.' });
+      let body;
+      try { body = await readJson(req); } catch { return send(res, 400, { error: 'Bad request.' }); }
+      const name = typeof body?.username === 'string' ? body.username.trim() : '';
+      const password = typeof body?.password === 'string' ? body.password : '';
+      if (!name || !password || name.length > 80 || password.length > 256) return send(res, 400, { error: 'Type your Uminion username and password.' });
+      const check = await checkUminionLogin(name, password, req.headers['x-forwarded-for']);
+      if (check.status === 429) return send(res, 429, { error: 'Too many wrong passwords. This login is locked for 3 hours; try again later.' });
+      if (check.status === 403) return send(res, 403, { error: 'This Uminion account cannot log in.' });
+      if (check.status === 503) return send(res, 503, { error: 'Uminion login could not be checked. Try again in a minute.' });
+      if (check.status !== 200) return send(res, 401, { error: 'That Uminion username or password is not right.' });
+      if (check.member.id !== who.member.id) return send(res, 403, { error: `You're logged in to Uminion as ${who.member.username}. Log in to the game with that account.` });
+      const account = await ensureAccount(who.member);
+      loginTickets.set(who.member.id, Date.now());
+      return send(res, 200, { ok: true, gameUsername: account.username });
+    }
+    if (url.pathname === '/umiro/api/skin') {
+      // Salem's skin tone from the character creation screen (Salem, Dec 24: "at the game's creation screen"). The 2022 game's
+      // creation message has no place for it, so right after the server makes the character, the browser client sends the tone
+      // here and it is written to that new character's look (clothes_color 100 + tone, the body palettes skin-palettes.mjs makes).
+      if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
+      if (!sameOrigin(req)) return send(res, 403, { error: 'Not allowed from this page.' });
+      const who = await memberFromRequest(req);
+      if (who.status !== 200) return send(res, who.status === 503 ? 503 : 401, { error: 'Log in to Uminion first.' });
+      if (rateLimited(who.member.id)) return send(res, 429, { error: 'Too many tries. Wait a minute and try again.' });
+      let body;
+      try { body = await readJson(req); } catch { return send(res, 400, { error: 'Bad request.' }); }
+      const result = await setCreationSkin(who.member.id, body);
+      return send(res, result.status, result.body);
+    }
+    return send(res, 404, { error: 'Not found' });
+  } catch (error) {
+    console.error('[umiRO portal]', req.method, url.pathname, error?.code || error?.message || error);
+    return send(res, 500, { error: 'Something went wrong on the umiRO server.' });
+  }
+}
+
+/** The Uminion check behind the game's login screen. `packet` is the game's CA_LOGIN; `sessionMember` is who is signed in to
+ *  Uminion in this browser (null only when REQUIRE_UMINION_LOGIN_FOR_GAME=no). Answers { username, key } to log in with, or
+ *  { code } to refuse (1 = wrong name or password, 6 = locked for a while, 3 = can't check now). */
+export async function checkGameLogin(packet, sessionMember, forwardedFor) {
+  const { name, password } = readLoginPacket(packet);
+  let member = null;
+  if (sessionMember && takeTicket(sessionMember.id)) {
+    member = sessionMember; // /umiro/api/login checked the full name and password a moment ago
+  } else {
+    const check = await checkUminionLogin(name, password, forwardedFor);
+    if (check.status === 429) return { code: 6, until: 'in up to 3 hours' };
+    if (check.status === 503) return { code: 3 };
+    if (check.status !== 200) return { code: 1 };
+    // The game logs in as the member signed in to Uminion in this browser, not as someone else whose password was typed.
+    if (sessionMember && check.member.id !== sessionMember.id) return { code: 1 };
+    member = sessionMember || check.member;
+  }
+  const account = await ensureAccount(member);
+  return { username: account.username, key: account.key };
+}
+
+// ---------------------------------------------------------------- unionDollars -> Union Tokens (round 153)
+// Salem (2026-12-26): "allow this character, "Salem", be able to exchange 1 unionDollar for 10 unionTokens". The NPC "Salem" outside
+// the Payon weapon shop (salem_payon_salem.txt) shows the amount, asks the player to confirm, and writes one row in the Salem world's
+// table umiro_ud_exchange. This worker takes each new row, finds the member whose game account it is (umiro_links), and asks the uHub
+// API to take the dollars with that member's OWN login cookie from their open game connection (POST /api/uniondollars/umiro-tokens):
+// no shared secret, nothing the member didn't confirm, and nothing ever paid by the Union. The answer goes back into the row ('paid' or
+// 'refused'); Salem hands over the tokens. If the website doesn't answer, the row waits as 'unsure' and is asked again with the SAME
+// request key until it answers, so a dollar can't be taken twice or lost: the uHub answers "again" for a key it already used.
+const liveTokens = new Map(); // Uminion member id -> { token, forwardedFor, n } while they have a game connection open
+function keepToken(memberId, token, forwardedFor) {
+  if (!memberId || !token) return () => {};
+  const hit = liveTokens.get(memberId) || { token, forwardedFor, n: 0 };
+  hit.token = token; hit.forwardedFor = forwardedFor; hit.n++;
+  liveTokens.set(memberId, hit);
+  return () => { const now = liveTokens.get(memberId); if (now && --now.n <= 0) liveTokens.delete(memberId); };
+}
+const plain = (text, max = 200) => String(text || '').replace(/[^\x20-\x7e]/g, '').replace(/'/g, '').slice(0, max);
+let exchanging = false;
+export async function processExchanges(fetchImpl = fetch) {
+  if (exchanging) return 0;
+  exchanging = true;
+  let done = 0;
+  try {
+    const table = `\`${config.worldDb.salem.replace(/`/g, '')}\`.\`umiro_ud_exchange\``;
+    let rows;
+    try {
+      // A row left as 'sending' for 2 minutes (the portal restarted while asking) is asked again like an 'unsure' one: same key, so safe.
+      [rows] = await db().query(`SELECT id, account_id, char_name, dollars, state FROM ${table} WHERE state = 'asked' OR (state = 'unsure' AND updated_at < NOW() - INTERVAL 20 SECOND) OR (state = 'sending' AND updated_at < NOW() - INTERVAL 2 MINUTE) ORDER BY id LIMIT 20`);
+    } catch { return 0; } // the Salem world makes the table on its first start
+    for (const row of rows) {
+      const [claim] = await db().query(`UPDATE ${table} SET state = 'sending', updated_at = NOW() WHERE id = ? AND state = ? AND updated_at < NOW()`, [row.id, row.state]);
+      if (!claim.affectedRows) continue;
+      const wasUnsure = row.state !== 'asked'; // 'unsure' or a stuck 'sending': the website may already have taken the dollars
+      const finish = (state, message) => db().query(`UPDATE ${table} SET state = ?, message = ?, done_at = IF(? IN ('paid','refused'), NOW(), NULL) WHERE id = ?`, [state, plain(message), state, row.id]);
+      const [links] = await db().query(`SELECT uminion_user_id FROM ${loginTable('umiro_links')} WHERE account_id = ?`, [row.account_id]);
+      const memberId = Number(links[0]?.uminion_user_id || 0);
+      const live = memberId && liveTokens.get(memberId);
+      if (!live) {
+        await finish(wasUnsure ? 'unsure' : 'refused', wasUnsure ? 'Still waiting for the website; ask Salem again after you log in.' : 'Salem could not reach your Uminion account. Log in to umiRO from uminion.com and ask again. Nothing was taken.');
+        continue;
+      }
+      let res, body = {};
+      try {
+        const headers = { cookie: `token=${live.token}`, 'content-type': 'application/json', accept: 'application/json' };
+        if (live.forwardedFor) headers['x-forwarded-for'] = String(live.forwardedFor);
+        res = await fetchImpl(`${config.uhubApi}/api/uniondollars/umiro-tokens`, { method: 'POST', headers, body: JSON.stringify({ dollars: Number(row.dollars), request_key: `umiro-salem-${row.id}`, character: plain(row.char_name, 30) }), signal: AbortSignal.timeout(8000) });
+        body = await res.json().catch(() => ({}));
+      } catch { res = null; }
+      if (res && (res.status === 200 || res.status === 201) && body.ok) {
+        const left = Number(body.union_dollars?.available);
+        await finish('paid', Number.isFinite(left) ? `You have $${(left / 100).toFixed(2)} unionDollars left.` : '');
+      } else if (res && (res.status === 400 || res.status === 409)) {
+        await finish('refused', `${plain(body.error, 150) || 'The website said no.'} Nothing was taken.`);
+      } else if (res && (res.status === 401 || res.status === 403) && !wasUnsure) {
+        await finish('refused', res.status === 403 ? 'Your Uminion account can\'t do that right now. Nothing was taken.' : 'Your Uminion login has run out. Log in to uminion.com again and ask Salem. Nothing was taken.');
+      } else {
+        await finish('unsure', 'The website has not answered yet. Nothing is lost: if it goes through, Salem keeps your tokens for you.');
+      }
+      done++;
+    }
+  } finally { exchanging = false; }
+  return done;
+}
+
+// ---------------------------------------------------------------- WebSocket <-> TCP bridge
+const socketsPerMember = new Map();
+export function attachBridge(server, targets = buildTargetMap(config.hosts)) {
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 1 << 20, perMessageDeflate: false });
+  server.on('upgrade', async (req, socket, head) => {
+    const reject = (code, text) => { socket.write(`HTTP/1.1 ${code} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); socket.destroy(); };
+    const url = new URL(req.url, 'http://portal');
+    const key = wsTargetFromPath(url.pathname);
+    const target = key && targets.get(key);
+    if (!target) return reject(404, 'Not Found');
+    if (!sameOrigin(req)) return reject(403, 'Forbidden');
+    let memberId = 0;
+    let sessionMember = null;
+    if (config.requireMemberForGame) {
+      const who = await memberFromRequest(req);
+      if (who.status !== 200) return reject(who.status === 503 ? 503 : 401, who.status === 503 ? 'Service Unavailable' : 'Unauthorized');
+      memberId = who.member.id;
+      sessionMember = who.member;
+      if ((socketsPerMember.get(memberId) || 0) >= config.maxSocketsPerMember) return reject(429, 'Too Many Requests');
+    }
+    const forwardedFor = req.headers['x-forwarded-for'];
+    const liveToken = key.startsWith('salem:') ? readTokenCookie(req.headers.cookie) : null; // round 153: for Salem's unionDollar exchange
+    wss.handleUpgrade(req, socket, head, ws => {
+      if (memberId) socketsPerMember.set(memberId, (socketsPerMember.get(memberId) || 0) + 1);
+      const dropToken = keepToken(memberId, liveToken, forwardedFor);
+      const tcp = net.connect({ host: target.host, port: target.port });
+      tcp.setNoDelay(true);
+      let closed = false;
+      const close = () => {
+        if (closed) return; closed = true;
+        dropToken();
+        if (memberId) { const n = (socketsPerMember.get(memberId) || 1) - 1; if (n > 0) socketsPerMember.set(memberId, n); else socketsPerMember.delete(memberId); }
+        try { ws.close(); } catch { /* already closed */ }
+        tcp.destroy();
+      };
+      // A login server: nothing reaches rAthena until the Uminion login in the game's login message has been checked (round 152).
+      let held = LOGIN_PORTS.has(Number(key.split(':')[1])) ? Buffer.alloc(0) : null; // null = pass everything straight through
+      let checking = false;
+      const refuse = (code, until) => { if (ws.readyState === ws.OPEN) ws.send(refuseLoginPacket(code, until)); setTimeout(close, 300); };
+      const drain = async () => {
+        while (held && !checking && held.length >= 2) {
+          const op = held.readUInt16LE(0);
+          const size = LOGIN_CLIENT_PACKETS.get(op);
+          if (!size) { held = Buffer.alloc(0); return refuse(3); }
+          if (held.length < size) return;
+          const packet = held.subarray(0, size);
+          held = held.subarray(size);
+          if (op !== 0x0064) { if (tcp.writable) tcp.write(packet); continue; }
+          checking = true;
+          const verdict = await checkGameLogin(packet, sessionMember, forwardedFor).catch(() => ({ code: 3 }));
+          checking = false;
+          if (closed) return;
+          if (verdict.code !== undefined) { held = Buffer.alloc(0); return refuse(verdict.code, verdict.until); }
+          if (tcp.writable) tcp.write(rewriteLoginPacket(packet, verdict.username, verdict.key));
+          const rest = held; held = null; // checked: the rest of this connection goes straight through
+          if (rest.length && tcp.writable) tcp.write(rest);
+        }
+      };
+      ws.on('message', data => {
+        const chunk = Buffer.isBuffer(data) ? data : Buffer.from(data);
+        if (held === null) { if (tcp.writable) tcp.write(chunk); return; }
+        if (held.length + chunk.length > 4096) { held = Buffer.alloc(0); return refuse(3); }
+        held = Buffer.concat([held, chunk]);
+        void drain();
+      });
+      tcp.on('data', data => { if (ws.readyState === ws.OPEN) ws.send(data); });
+      ws.on('close', close); ws.on('error', close);
+      tcp.on('close', close); tcp.on('error', close);
+    });
+  });
+  return wss;
+}
+
+export function start() {
+  const server = http.createServer((req, res) => { void handle(req, res); });
+  attachBridge(server);
+  server.listen(config.port, () => console.log(`[umiRO portal] listening on ${config.port}; uHub API ${config.uhubApi}; worlds ${Object.values(config.hosts).join(', ')}`));
+  // The link table is made once the database answers (the game worlds create the rest of the tables).
+  const tryTable = (n = 0) => ensureLinkTable().then(() => console.log('[umiRO portal] account links ready')).catch(() => { if (n < 120) setTimeout(() => tryTable(n + 1), 5000); });
+  tryTable();
+  setInterval(() => { void processExchanges().catch(() => {}); }, Number(env.EXCHANGE_POLL_MS || 1500)).unref(); // round 153
+  return server;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) start();

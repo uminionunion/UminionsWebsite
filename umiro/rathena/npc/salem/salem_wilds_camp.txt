@@ -1,0 +1,54 @@
+//===== umiRO Salem: the Wilds Camp ====================
+//= A rest stop for the Union Wilds on its own map, umi_wcamp (a copy of the Midgard camp; custom-maps.txt). Reached from any
+//= Wilds Warden or Wilds Gate ("Wilds Camp"). Arrive at 212,236.
+//= Wilds Healer (216,236): full heal plus Blessing 10 and Increase AGI 10 for 4 minutes, free.
+//= Wilds Storekeeper (216,228): potions and wings for zeny at the usual prices.
+//= Wilds Keeper (212,228): opens your storage, or saves your return point here.
+//= Wilds Warden (208,228): the same land list as the one in Union Town (F_UmiWildsWarden in salem_wilds.txt).
+//= Camp Gate (220,232): back to Union Town.
+//==================================================================
+
+umi_wcamp	mapflag	nomemo
+
+umi_wcamp,216,236,4	script	Wilds Healer#umi	4_F_SISTER,{
+	mes "[Wilds Healer]";
+	mes "Rest a moment. The Wilds will still be there.";
+	percentheal 100, 100;
+	sc_start SC_BLESSING, 240000, 10;
+	sc_start SC_INCREASEAGI, 240000, 10;
+	mes "You're healed, blessed and quickened for 4 minutes.";
+	close;
+}
+
+umi_wcamp,216,228,4	shop	Wilds Storekeeper#umi	4_M_02,504:-1,505:-1,506:-1,645:-1,656:-1,657:-1,601:-1,602:-1
+
+umi_wcamp,212,228,4	script	Wilds Keeper#umi	4_M_JOB_KNIGHT1,{
+	mes "[Wilds Keeper]";
+	mes "I keep the Union's storage out here, and I can mark this camp as your return point.";
+	next;
+	switch (select("Open my storage:Save my return point here:Goodbye")) {
+	case 1:
+		close2;
+		openstorage;
+		end;
+	case 2:
+		savepoint "umi_wcamp", 212, 236;
+		mes "[Wilds Keeper]";
+		mes "Your return point is the Wilds Camp now.";
+		close;
+	}
+	close;
+}
+
+umi_wcamp,208,228,4	script	Wilds Warden#camp	4_M_JOB_HUNTER,{
+	callfunc "F_UmiWildsWarden";
+	end;
+}
+
+umi_wcamp,220,232,4	script	Camp Gate#umi	4_BOARD3,{
+	mes "[Camp Gate]";
+	mes "The road back to Union Town.";
+	next;
+	if (select("Back to Union Town:Stay here") == 1) warp "umi_town", 140, 145;
+	end;
+}

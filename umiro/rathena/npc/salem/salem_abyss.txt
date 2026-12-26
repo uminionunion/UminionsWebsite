@@ -1,0 +1,105 @@
+//===== umiRO Salem: the Union Abyss ====================
+//= A dragon lake cave (umi_abyss, the Abyss Lakes' first floor under a new name), reached from the Union Gatekeeper.
+//= Abyss Drakes (31044) and Abyss Wyrmlings (31045) nest in it and drop Union Abyss Scales (1500067). Every four hours, on the
+//= hour (1 AM, 5 AM ... 9 PM Eastern), the Abyss Dragon (31046, a mini boss) rises from the lake.
+//= The Abyss Warden gives:
+//=   Abyss Patrol (quest 70072, daily): 30 Abyss Drakes and 15 Abyss Wyrmlings for 5 Union Tokens (1500001).
+//=   Scales of the Abyss (quest 70073, once per character): bring 15 Union Abyss Scales for Union Dragonscale Mail (1500068).
+//=   The Abyss Dragon (quest 70074, once a week per character): be in the abyss when the Dragon falls, for 20 Union Tokens
+//=   and a Union Gift Box (1500005).
+//=   Scale trade: 5 Union Abyss Scales for 1 Union Token, any time.
+//= Zeny and tokens only.
+//==================================================================
+
+umi_abyss	mapflag	nomemo
+umi_abyss	mapflag	nobranch
+umi_abyss	mapflag	nosave	SavePoint
+
+umi_abyss,0,0	monster	Abyss Drake	31044,45,5000
+umi_abyss,0,0	monster	Abyss Wyrmling	31045,25,5000
+
+umi_abyss,164,160,4	script	Abyss Warden#umi	4_M_JOB_KNIGHT2,{
+	.@today = gettime(DT_YYYYMMDD);
+	.@week = atoi(gettimestr("%Y%W", 7));
+	mes "[Abyss Warden]";
+	mes "Keep away from the water's edge. And watch the lake for the Abyss Dragon: it rises every four hours.";
+	next;
+	switch (select("Abyss Patrol (daily)", "Scales of the Abyss", "The Abyss Dragon (weekly)", "Trade 5 Scales for a token", "Back to Union Town", "Goodbye")) {
+	case 1:
+		mes "[Abyss Warden]";
+		if (umi_abyss_day == .@today) { mes "You've patrolled the abyss today. Come back tomorrow."; close; }
+		if (checkquest(70072) == -1) { mes "Clear 30 Abyss Drakes and 15 Abyss Wyrmlings, then come back. It's in your quest log."; close2; setquest 70072; end; }
+		if (checkquest(70072, HUNTING) != 2) { mes "Not yet: 30 Abyss Drakes and 15 Abyss Wyrmlings. Look in your quest log."; close; }
+		umi_abyss_day = .@today;
+		callfunc "F_UmiOwe", 5;
+		mes "The lake shore is safe again. 5 Union Tokens for you.";
+		close2;
+		erasequest 70072;
+		end;
+	case 2:
+		mes "[Abyss Warden]";
+		if (umi_abyss_mail) { mes "That mail suits you. Even dragons think twice now."; close; }
+		if (checkquest(70073) == -1) { mes "The drakes and wyrmlings carry Union Abyss Scales. Bring me 15 and I'll make you a coat of mail."; close2; setquest 70073; end; }
+		if (countitem(1500067) < 15) { mes "15 Union Abyss Scales, please. You have " + countitem(1500067) + "."; close; }
+		if (!checkweight(1500068, 1)) { mes "Your bag is too heavy."; close; }
+		delitem 1500067, 15;
+		umi_abyss_mail = 1;
+		getitem 1500068, 1;
+		mes "Here's your Union Dragonscale Mail: VIT +1, INT +1, max HP +5%, and fire and water hit you less.";
+		close2;
+		erasequest 70073;
+		end;
+	case 3:
+		mes "[Abyss Warden]";
+		if (umi_abyss_boss_week == .@week) { mes "You've seen the Dragon off this week. Come back next week."; close; }
+		if (checkquest(70074) == 2) {
+			if (!checkweight(1500001, 20, 1500005, 1)) { mes "Your bag is too heavy."; close; }
+			umi_abyss_boss_week = .@week;
+			callfunc "F_UmiOwe", 20;
+			getitem 1500005, 1;
+			mes "You were here when the Abyss Dragon fell. 20 Union Tokens and a Union Gift Box, with the Union's thanks.";
+			close2;
+			erasequest 70074;
+			end;
+		}
+		if (checkquest(70074) == 1) { mes "Be in the abyss when the Abyss Dragon falls. It rises every four hours, on the hour."; close; }
+		mes "Be in the abyss when the Abyss Dragon falls, then come back to me. It's in your quest log.";
+		close2;
+		setquest 70074;
+		end;
+	case 4:
+		mes "[Abyss Warden]";
+		if (countitem(1500067) < 5) { mes "5 Union Abyss Scales for a token. You have " + countitem(1500067) + "."; close; }
+		delitem 1500067, 5;
+		callfunc "F_UmiOwe", 1;
+		mes "A fair trade: 1 Union Token.";
+		close;
+	case 5:
+		warp "umi_town", 140, 145;
+		end;
+	}
+	close;
+
+OnMinute00:
+	if (gettime(DT_HOUR) % 4 != 1) end;
+OnDragon:
+	if (mobcount("umi_abyss", strnpcinfo(3) + "::OnDragonDead")) end;
+	monster "umi_abyss", 0, 0, "Abyss Dragon", 31046, 1, strnpcinfo(3) + "::OnDragonDead";
+	mapannounce "umi_abyss", "[Abyss Warden] The Abyss Dragon has risen in the Union Abyss!", bc_map;
+	end;
+
+OnDragonDead:
+	if (!playerattached()) end; // cleared by a Game Master, not beaten
+	mapannounce "umi_abyss", "[Abyss Warden] " + strcharinfo(0) + " sent the Abyss Dragon back under the lake!", bc_map;
+	addrid 5, 1, "umi_abyss"; // 1: skip anyone mid-dialog, so nobody is interrupted
+	if (checkquest(70074) == 1) { completequest 70074; dispbottom "[Salem] The Abyss Dragon is gone: see the Abyss Warden."; }
+	end;
+}
+
+umi_abyss,156,160,4	script	Abyss Gate#umi	4_M_EDEN_GUARDER,{
+	mes "[Abyss Gate]";
+	mes "Back to Union Town?";
+	next;
+	if (select("Yes:No") == 1) warp "umi_town", 140, 145;
+	close;
+}

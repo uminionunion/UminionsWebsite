@@ -1,0 +1,105 @@
+//===== umiRO Salem: the Union Forge ====================
+//= A fire dungeon (umi_forge, Magma Dungeon 1's ground under a new name), reached from the Union Gatekeeper.
+//= Cinder Imps (31026) and Ember Golems (31027) roam it and drop Union Embers (1500041). Every four hours, at five past
+//= (2:05 AM, 6:05 AM ... 10:05 PM Eastern), the Forge Wyrm (31028, a mini boss) crawls out of the magma.
+//= The Forge Master gives:
+//=   Forge Patrol (quest 70049, daily): 30 Cinder Imps and 15 Ember Golems for 5 Union Tokens (1500001).
+//=   Embers for the Forge (quest 70050, once per character): bring 15 Union Embers for a Union Forge Mail (1500042).
+//=   The Forge Wyrm (quest 70051, once a week per character): be in the forge when the Forge Wyrm falls, for 20 Union Tokens
+//=   and a Union Gift Box (1500005).
+//=   Ember trade: 5 Union Embers for 1 Union Token, any time.
+//= Zeny and tokens only.
+//==================================================================
+
+umi_forge	mapflag	nomemo
+umi_forge	mapflag	nobranch
+umi_forge	mapflag	nosave	SavePoint
+
+umi_forge,0,0	monster	Cinder Imp	31026,45,5000
+umi_forge,0,0	monster	Ember Golem	31027,25,5000
+
+umi_forge,130,72,4	script	Forge Master#umi	4_M_DWARF,{
+	.@today = gettime(DT_YYYYMMDD);
+	.@week = atoi(gettimestr("%Y%W", 7));
+	mes "[Forge Master]";
+	mes "Hot enough for you? Mind the magma, and the Forge Wyrm: it crawls out every four hours.";
+	next;
+	switch (select("Forge Patrol (daily)", "Embers for the Forge", "The Forge Wyrm (weekly)", "Trade 5 Embers for a token", "Back to Union Town", "Goodbye")) {
+	case 1:
+		mes "[Forge Master]";
+		if (umi_forge_day == .@today) { mes "You've patrolled the forge today. Come back tomorrow."; close; }
+		if (checkquest(70049) == -1) { mes "Clear 30 Cinder Imps and 15 Ember Golems, then come back. It's in your quest log."; close2; setquest 70049; end; }
+		if (checkquest(70049, HUNTING) != 2) { mes "Not yet: 30 Cinder Imps and 15 Ember Golems. Look in your quest log."; close; }
+		umi_forge_day = .@today;
+		callfunc "F_UmiOwe", 5;
+		mes "The forge can work again. 5 Union Tokens for you.";
+		close2;
+		erasequest 70049;
+		end;
+	case 2:
+		mes "[Forge Master]";
+		if (umi_forge_mail) { mes "That mail was forged for you. Wear it well."; close; }
+		if (checkquest(70050) == -1) { mes "The imps and golems carry Union Embers. Bring me 15 and I'll forge you a coat of mail."; close2; setquest 70050; end; }
+		if (countitem(1500041) < 15) { mes "15 Union Embers, please. You have " + countitem(1500041) + "."; close; }
+		if (!checkweight(1500042, 1)) { mes "Your bag is too heavy."; close; }
+		delitem 1500041, 15;
+		umi_forge_mail = 1;
+		getitem 1500042, 1;
+		mes "Here's your Union Forge Mail: VIT +2, max HP +5%, and fire burns less.";
+		close2;
+		erasequest 70050;
+		end;
+	case 3:
+		mes "[Forge Master]";
+		if (umi_forge_wyrm_week == .@week) { mes "You've seen the Forge Wyrm off this week. Come back next week."; close; }
+		if (checkquest(70051) == 2) {
+			if (!checkweight(1500001, 20, 1500005, 1)) { mes "Your bag is too heavy."; close; }
+			umi_forge_wyrm_week = .@week;
+			callfunc "F_UmiOwe", 20;
+			getitem 1500005, 1;
+			mes "You were here when the Forge Wyrm fell. 20 Union Tokens and a Union Gift Box, with the Union's thanks.";
+			close2;
+			erasequest 70051;
+			end;
+		}
+		if (checkquest(70051) == 1) { mes "Be in the forge when the Forge Wyrm falls. It crawls out every four hours, at five past."; close; }
+		mes "Be in the forge when the Forge Wyrm falls, then come back to me. It's in your quest log.";
+		close2;
+		setquest 70051;
+		end;
+	case 4:
+		mes "[Forge Master]";
+		if (countitem(1500041) < 5) { mes "5 Union Embers for a token. You have " + countitem(1500041) + "."; close; }
+		delitem 1500041, 5;
+		callfunc "F_UmiOwe", 1;
+		mes "A fair trade: 1 Union Token.";
+		close;
+	case 5:
+		warp "umi_town", 140, 145;
+		end;
+	}
+	close;
+
+OnMinute05:
+	if (gettime(DT_HOUR) % 4 != 2) end;
+OnWyrm:
+	if (mobcount("umi_forge", strnpcinfo(3) + "::OnWyrmDead")) end;
+	monster "umi_forge", 0, 0, "Forge Wyrm", 31028, 1, strnpcinfo(3) + "::OnWyrmDead";
+	mapannounce "umi_forge", "[Forge Master] The Forge Wyrm has crawled out of the magma in the Union Forge!", bc_map;
+	end;
+
+OnWyrmDead:
+	if (!playerattached()) end; // cleared by a Game Master, not beaten
+	mapannounce "umi_forge", "[Forge Master] " + strcharinfo(0) + " drove the Forge Wyrm back into the magma!", bc_map;
+	addrid 5, 1, "umi_forge"; // 1: skip anyone mid-dialog, so nobody is interrupted
+	if (checkquest(70051) == 1) { completequest 70051; dispbottom "[Salem] The Forge Wyrm is gone: see the Forge Master."; }
+	end;
+}
+
+umi_forge,122,72,4	script	Forge Gate#umi	4_M_EDEN_GUARDER,{
+	mes "[Forge Gate]";
+	mes "Back to Union Town?";
+	next;
+	if (select("Yes:No") == 1) warp "umi_town", 140, 145;
+	close;
+}

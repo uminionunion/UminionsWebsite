@@ -1,0 +1,148 @@
+//===== umiRO Salem: the Wilds Outfitter and the Wilds Hunt board ====================
+//= Wilds Outfitter (Union Town 138,134, beside the Wilds Warden):
+//=   - 3 Wilds Hearts (any boss's) -> one piece of Wilds class gear for your own class line (Mail, Mantle, Sigil, Crown or Greaves).
+//=   - 5 Wilds Hearts -> a class weapon for your class line, in the tier you pick, if your level allows it.
+//=   - 30 of any one Wilds monster material -> 1 Union Token (1500001).
+//=   Class lines and ids come from tools/gen-salem-wilds.py: weapon id = 1502001 + line * 5 + tier, gear id = 1503001 +
+//=   line * 5 + piece, a land's boss Heart = 1501004 + (land - 1) * 4, normal materials are the other ids up to 1501400.
+//= Wilds Hunt board (Union Town 136,138): counts each character's Wilds boss kills (table umiro_wildhunt) and shows the top 10.
+//= Zeny and tokens only: nothing is sent between characters or accounts.
+//==================================================================
+
+// The player's Wilds class line (0 to 18, the order of CLASSES in the generator), or -1 if none fits yet.
+function	script	F_UmiWildsLine	{
+	if (Class == Job_Kagerou || Class == Job_Oboro || Class == Job_Baby_Kagerou || Class == Job_Baby_Oboro) return 13;
+	if (Class == Job_Rebellion || Class == Job_Baby_Rebellion) return 14;
+	.@e = eaclass() & EAJ_UPPERMASK;
+	if (.@e == EAJ_KNIGHT) return 0;
+	if (.@e == EAJ_CRUSADER) return 1;
+	if (.@e == EAJ_WIZARD) return 2;
+	if (.@e == EAJ_SAGE) return 3;
+	if (.@e == EAJ_HUNTER) return 4;
+	if (.@e == EAJ_BARDDANCER) return (Sex == SEX_MALE ? 5 : 6);
+	if (.@e == EAJ_PRIEST) return 7;
+	if (.@e == EAJ_MONK) return 8;
+	if (.@e == EAJ_BLACKSMITH) return 9;
+	if (.@e == EAJ_ALCHEMIST) return 10;
+	if (.@e == EAJ_ASSASSIN) return 11;
+	if (.@e == EAJ_ROGUE) return 12;
+	if (.@e == EAJ_NINJA) return 13;
+	if (.@e == EAJ_GUNSLINGER) return 14;
+	if (.@e == EAJ_SOUL_LINKER) return 15;
+	if (.@e == EAJ_STAR_GLADIATOR || .@e == EAJ_TAEKWON) return 16;
+	if (.@e == EAJ_SUPER_NOVICE) return 17;
+	if (.@e == EAJ_SUMMONER) return 18;
+	return -1;
+}
+
+umi_town,138,134,4	script	Wilds Outfitter#umi	4_M_JOB_BLACKSMITH,{
+	setarray .@line$[0], "Knight", "Crusader", "Wizard", "Sage", "Hunter", "Bard", "Dancer", "Priest", "Monk", "Blacksmith", "Alchemist", "Assassin", "Rogue", "Ninja", "Gunslinger", "Soul Linker", "Star Gladiator", "Super Novice", "Summoner";
+	setarray .@tier$[0], "Wildling (level 100)", "Warden's (level 130)", "Elder (level 160)", "Mythic (level 200)", "Eternal (level 240)";
+	setarray .@need[0], 100, 130, 160, 200, 240;
+	// Count the boss Hearts the player carries.
+	callfunc "F_UmiWildsCatalog";
+	.@hearts = 0;
+	for (.@i = 0; .@i < $@umi_w_n; .@i++) .@hearts += countitem(1501004 + .@i * 4);
+	.@l = callfunc("F_UmiWildsLine");
+	mes "[Wilds Outfitter]";
+	mes "Bring me the Hearts of the Wilds bosses and I'll make gear for your class. You carry " + .@hearts + " Heart" + (.@hearts == 1 ? "" : "s") + ".";
+	if (.@l < 0) mes "Come back once you're a Knight, Wizard, another second class, a Taekwon, a Super Novice or a Summoner; my gear is made for those lines.";
+	else mes "I'd make " + .@line$[.@l] + " gear for you.";
+	next;
+	switch (select("Class gear for 3 Hearts:A class weapon for 5 Hearts:A Union Token for 30 materials:How it works:Goodbye")) {
+	case 1:
+		if (.@l < 0) { mes "[Wilds Outfitter]"; mes "I have nothing for your class yet."; close; }
+		if (.@hearts < 3) { mes "[Wilds Outfitter]"; mes "That takes 3 Hearts. Wilds bosses come back an hour after they fall."; close; }
+		.@p = select(.@line$[.@l] + "'s Wilds Mail:" + .@line$[.@l] + "'s Wilds Mantle:" + .@line$[.@l] + "'s Wilds Sigil:" + .@line$[.@l] + "'s Wilds Crown:" + .@line$[.@l] + "'s Wilds Greaves:Never mind") - 1;
+		if (.@p > 4) close;
+		.@id = 1503001 + .@l * 5 + .@p;
+		if (!checkweight(.@id, 1)) { mes "[Wilds Outfitter]"; mes "Your bag is too heavy."; close; }
+		callsub S_TakeHearts, 3;
+		getitem .@id, 1;
+		mes "[Wilds Outfitter]";
+		mes "Here's your " + getitemname(.@id) + ". Wear it well.";
+		close;
+	case 2:
+		if (.@l < 0) { mes "[Wilds Outfitter]"; mes "I have nothing for your class yet."; close; }
+		if (.@hearts < 5) { mes "[Wilds Outfitter]"; mes "A weapon takes 5 Hearts."; close; }
+		.@t = select(implode(.@tier$, ":") + ":Never mind") - 1;
+		if (.@t > 4) close;
+		if (BaseLevel < .@need[.@t]) { mes "[Wilds Outfitter]"; mes "You need to be level " + .@need[.@t] + " for that one."; close; }
+		.@id = 1502001 + .@l * 5 + .@t;
+		if (!checkweight(.@id, 1)) { mes "[Wilds Outfitter]"; mes "Your bag is too heavy."; close; }
+		callsub S_TakeHearts, 5;
+		getitem .@id, 1;
+		mes "[Wilds Outfitter]";
+		mes "Here's your " + getitemname(.@id) + ".";
+		close;
+	case 3:
+		.@got = 0;
+		for (.@id = 1501001; .@id < 1501001 + $@umi_w_n * 4; .@id++) {
+			if ((.@id - 1501001) % 4 == 3) continue; // Hearts are for gear
+			if (countitem(.@id) >= 30) { .@got = .@id; break; }
+		}
+		mes "[Wilds Outfitter]";
+		if (!.@got) { mes "Bring me 30 of one Wilds monster's material, like 30 Emberfall Wolf Fangs."; close; }
+		mes "30 " + getitemname(.@got) + " for a Union Token?";
+		next;
+		if (select("Trade:Keep them") == 2) close;
+		if (countitem(.@got) < 30) close;
+		delitem .@got, 30;
+		callfunc "F_UmiOwe", 1;
+		mes "[Wilds Outfitter]";
+		mes "Done. Here's a Union Token.";
+		close;
+	case 4:
+		mes "[Wilds Outfitter]";
+		mes "Every Wilds land has a boss that comes back an hour after it falls, and every boss drops its Heart.";
+		mes "3 Hearts make a Mail, Mantle, Sigil, Crown or Greaves for your class; 5 make a class weapon in the tier you choose.";
+		mes "I also buy 30 of any one monster's material for a Union Token.";
+		close;
+	}
+	close;
+
+S_TakeHearts:
+	.@left = getarg(0);
+	for (.@i = 0; .@i < $@umi_w_n && .@left > 0; .@i++) {
+		.@h = 1501004 + .@i * 4;
+		.@n = min(countitem(.@h), .@left);
+		if (.@n) { delitem .@h, .@n; .@left -= .@n; }
+	}
+	return;
+}
+
+umi_town,136,138,4	script	Wilds Hunt#umi	4_BOARD3,{
+	mes "[Wilds Hunt]";
+	mes "Wilds bosses beaten, by character:";
+	.@n = query_sql("SELECT c.`name`, w.`kills` FROM `umiro_wildhunt` w JOIN `char` c ON c.`char_id` = w.`char_id` ORDER BY w.`kills` DESC, w.`char_id` LIMIT 10", .@who$, .@k); // deleted characters drop off
+	if (!.@n) mes "No Wilds boss has fallen yet.";
+	for (.@i = 0; .@i < .@n; .@i++) mes (.@i + 1) + ". " + .@who$[.@i] + ", " + .@k[.@i];
+	.@mine = 0;
+	query_sql("SELECT `kills` FROM `umiro_wildhunt` WHERE `char_id` = " + getcharid(0), .@mine);
+	mes "Yours: " + .@mine + ".";
+	if (getgmlevel() < 60) close;
+	next;
+	// A test hook for Game Masters: one huge EXP gain, to see the one-level-at-a-time rule (battle_conf.txt) at work.
+	switch (select("(GM) Give me a huge EXP gain:(GM) Give me 1 base and job EXP:Close")) {
+	case 1:
+		getexp 2000000000, 2000000000;
+		mes "[Wilds Hunt]";
+		mes "2,000,000,000 base and job EXP given. You're base level " + BaseLevel + " and job level " + JobLevel + " now.";
+		break;
+	case 2:
+		getexp 1, 1;
+		mes "[Wilds Hunt]";
+		mes "1 base and job EXP given. You're base level " + BaseLevel + " and job level " + JobLevel + " now.";
+		break;
+	}
+	close;
+
+OnInit:
+	query_sql("CREATE TABLE IF NOT EXISTS `umiro_wildhunt` (`char_id` INT UNSIGNED NOT NULL PRIMARY KEY, `kills` INT UNSIGNED NOT NULL DEFAULT 0, KEY `kills` (`kills`))");
+	end;
+
+OnNPCKillEvent:
+	if (killedrid < 31101 || killedrid > 31500 || (killedrid - 31100) % 4 != 0) end;
+	query_sql("INSERT INTO `umiro_wildhunt` (`char_id`, `kills`) VALUES (" + getcharid(0) + ", 1) ON DUPLICATE KEY UPDATE `kills` = `kills` + 1");
+	end;
+}

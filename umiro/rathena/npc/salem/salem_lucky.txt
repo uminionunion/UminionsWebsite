@@ -1,0 +1,34 @@
+//===== umiRO Salem: the Union Lucky Hour ====================
+//= Every day from 1 to 2 PM Eastern, Salem's base and job EXP double (50x -> 100x). Announced at 12:55, at the start and at the end.
+//= If the server starts during the hour, the Lucky Hour picks up where it was. Game Masters can start or end one from the
+//= Union Event Master (OnStart / OnStop).
+//==================================================================
+
+-	script	salem_lucky	-1,{
+OnInit:
+	if (!.base) { .base = getbattleflag("base_exp_rate"); .job = getbattleflag("job_exp_rate"); }
+	if (gettime(DT_HOUR) == 13) donpcevent strnpcinfo(3) + "::OnStart";
+	end;
+
+OnClock1255:
+	announce "[Salem] The Union Lucky Hour starts in 5 minutes: double EXP from 1 to 2 PM!", bc_all;
+	end;
+
+OnClock1300:
+OnStart:
+	if ($@umi_lucky) end;
+	$@umi_lucky = 1;
+	setbattleflag "base_exp_rate", .base * 2, true;
+	setbattleflag "job_exp_rate", .job * 2, true;
+	announce "[Salem] The Union Lucky Hour is on: double EXP for everyone!", bc_all;
+	end;
+
+OnClock1400:
+OnStop:
+	if (!$@umi_lucky) end;
+	$@umi_lucky = 0;
+	setbattleflag "base_exp_rate", .base, true;
+	setbattleflag "job_exp_rate", .job, true;
+	announce "[Salem] The Union Lucky Hour is over. Thanks for playing!", bc_all;
+	end;
+}

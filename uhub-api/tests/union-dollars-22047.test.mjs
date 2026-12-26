@@ -98,6 +98,14 @@ test('22.047: every money scenario, with the ledger and the unionDollar log chec
       r.forged = await inv.creditPixelTickets(9, 5, 'uniondollars:9:fakekey12345', 'forged').then(() => 'added', e => String(e.message));
       r.tickets5 = Number((await db.selectFrom('MillionPixelUserTickets').select('total_pixeltickets').where('user_id', '=', 5).executeTakeFirst())?.total_pixeltickets || 0);
       r.afterPx = await snap(5);
+      // 5b. Round 153 (umiRO, Salem 2026-12-26): unionDollars to Union Tokens, 1 to 10, whole dollars, one request key = one exchange.
+      r.tok2 = await u.spendOnUnionTokens(5, { dollars: 2, request_key: 'umiro-salem-1', character: 'Hero' });
+      r.tok2again = await u.spendOnUnionTokens(5, { dollars: 2, request_key: 'umiro-salem-1', character: 'Hero' });
+      r.tokHalf = await u.spendOnUnionTokens(5, { dollars: 1.5, request_key: 'umiro-salem-2' });
+      r.tokTooMany = await u.spendOnUnionTokens(5, { dollars: 101, request_key: 'umiro-salem-3' });
+      r.tokNone = await u.spendOnUnionTokens(9, { dollars: 1, request_key: 'umiro-salem-4' });
+      r.afterTok = await snap(5);
+      r.tokLog = await db.selectFrom('UnionDollarLog').select(['delta_cents', 'kind']).where('user_id', '=', 5).where('purpose', 'like', '%Union Tokens on umiRO%').execute().catch(() => null);
       // 6. A withdrawal of $150.00 once Stripe Connect is on; Stripe confirms it.
       r.wd = await m.requestWithdrawal(5, { amount_cents: 15000, method: 'bank', request_key: 'wd-0000002' });
       r.wdSent = await m.completeWithdrawal(r.wd.id, 'tr_test_150', 0);
@@ -157,6 +165,15 @@ test('22.047: every money scenario, with the ledger and the unionDollar log chec
     assert.equal(r.px1again.again, true);
     assert.equal(r.px5.tickets, 5);
     assert.equal(r.pxNone.status, 409, 'no unionDollars, no tickets');
+    // Round 153: 2 unionDollars -> 20 Union Tokens, taken once; half dollars, more than 100 and an empty balance are refused.
+    assert.equal(r.tok2.ok, true); assert.equal(r.tok2.tokens, 20); assert.equal(r.tok2.cents, 200);
+    assert.equal(r.tok2again.again, true, 'the same request key takes nothing more');
+    assert.equal(r.tokHalf.status, 400); assert.equal(r.tokTooMany.status, 400);
+    assert.equal(r.tokNone.status, 409, 'no unionDollars, no tokens');
+    assert.match(r.tokNone.error, /you have \$0\.00 unionDollars/);
+    assert.equal(r.afterPx.ud.balance - r.afterTok.ud.balance, 200, 'exactly $2.00 left the member\'s unionDollars');
+    assert.equal(r.afterTok.check.ok, true, JSON.stringify(r.afterTok.check));
+    assert.deepEqual(r.tokLog.map(x => [x.delta_cents, x.kind]), [[-200, 'spent']], 'one log row: $2.00 spent');
     assert.match(r.forged, /no matching unionDollars payment/, 'a made-up unionDollars ticket ref is refused');
     assert.equal(r.tickets5, 6);
     assert.equal(r.afterPx.ud.balance, 9389 + 11273 - 300 - 200 - 1000);
@@ -164,7 +181,7 @@ test('22.047: every money scenario, with the ledger and the unionDollar log chec
     // 6. Withdrawal through Stripe (switched on in this process)
     assert.equal(r.wd.ok, true, JSON.stringify(r.wd));
     assert.equal(r.wdSent.ok, true, JSON.stringify(r.wdSent));
-    assert.equal(r.afterWd.ud.balance, 9389 + 11273 - 300 - 200 - 1000 - 15000);
+    assert.equal(r.afterWd.ud.balance, 9389 + 11273 - 300 - 200 - 1000 - 200 - 15000); // round 153: the $2.00 exchanged for Union Tokens
     assert.equal(r.afterWd.check.ok, true, JSON.stringify(r.afterWd.check));
     // 7. PixelTickets payoff
     assert.equal(r.owesC.owed_cents, 214);
@@ -195,7 +212,8 @@ test('22.047: every money scenario, with the ledger and the unionDollar log chec
     assert.equal(r.accounts.seller_debt, 0, 'nobody owes anything at the end');
     // The Union: its 3% from the four approved sales, the $12.00 of tickets it sold for unionDollars, the 67¢ roundingUpPenaltyFee, and seller
     // C's $4.00 ticket order, of which $2.14 paid off the card fee. ~~minus the 33¢ + 14¢ rounded off~~ (22.048: the Union absorbs nothing)
-    assert.equal(r.accounts.union, 291 + 14 + 145 + (12000 - 378 - Math.floor((12000 - 378) * 0.97)) + 1200 + 67 + 400 - 214);
+    // Round 153: and the $2.00 of umiRO Union Tokens it sold for unionDollars.
+    assert.equal(r.accounts.union, 291 + 14 + 145 + (12000 - 378 - Math.floor((12000 - 378) * 0.97)) + 1200 + 67 + 400 - 214 + 200);
     assert.equal(r.accounts.card_fee, 320 + 45 + 187 + 378 + 233 + 214, 'every card fee is on record, paid from the sellers\' side');
     assert.equal(r.accounts.paid_to_seller, 15000);
     const checkDb = new Database(path.join(directory, 'database.sqlite'));
@@ -231,7 +249,7 @@ test('22.047: unionDollars wiring: seller pays costs, selling paused while owing
   assert.match(view, /void buyWithUnionDollars\(pack, label\);\s*return;\s*\}\s*openQuickBuy\(/, 'no, or not enough: the normal checkout');
   assert.doesNotMatch(view, /data-pixel-pay-with|setPayWith/, 'the old Card / unionDollars switch is gone');
   const routesCode = noComments(await readFile(path.join(root, 'server', 'store', 'routes.ts'), 'utf8'));
-  assert.deepEqual([...routesCode.matchAll(/storeRouter\.post\('(\/api\/uniondollars[^']*)'/g)].map(m => m[1]), ['/api/uniondollars/pixeltickets'], 'unionDollars buy PixelTickets only');
+  assert.deepEqual([...routesCode.matchAll(/storeRouter\.post\('(\/api\/uniondollars[^']*)'/g)].map(m => m[1]), ['/api/uniondollars/pixeltickets', '/api/uniondollars/umiro-tokens'], 'unionDollars buy PixelTickets and, since round 153 (Salem: "exchange 1 unionDollar for 10 unionTokens"), umiRO Union Tokens');
   const bridge = await readFile(path.join(repo, 'wp-content', 'themes', 'astra-child', 'inc', 'uminion-store-bridge.php'), 'utf8');
   assert.match(bridge, /'stripe_fee' => \(string\) \$order->get_meta\('_stripe_fee'\)/);
   const privacy = await readFile(path.join(repo, 'app-web', 'privacy-policy.html'), 'utf8');

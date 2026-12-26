@@ -1,0 +1,64 @@
+//===== umiRO Salem: the Union Treasure Map ====================
+//= The Union Cartographer in Union Town (132,150) gives each character one treasure map a week (Thursday to Thursday, the server's
+//= week number) and sells the Union Shovel (1500024, 2,000z, kept). The map marks a spot on one of Salem's fields, give or take
+//= 5 cells. Use the shovel within 3 cells of the real spot to dig up 20 Union Tokens (1500001) and a Union Gift Box (1500005);
+//= anywhere else the shovel says how far you are.
+//==================================================================
+
+function	script	F_UmiTreasureSpots	{
+	setarray $@umi_tm_map$[0], "umi_fild", "umi_fild", "umi_fild", "umi_fild", "umi_fild2", "umi_fild2", "umi_fild2", "umi_fild2",
+		"umi_grove", "umi_grove", "umi_grove", "umi_grove", "umi_shore", "umi_shore", "umi_shore", "umi_shore";
+	setarray $@umi_tm_x[0], 242, 77, 88, 338, 299, 59, 262, 329, 55, 189, 74, 147, 316, 326, 320, 150;
+	setarray $@umi_tm_y[0], 64, 314, 227, 69, 149, 84, 254, 103, 335, 243, 188, 113, 100, 132, 72, 250;
+	setarray $@umi_tm_name$[0], "Union Fields", "Union Orchard", "Union Grove", "Union Shore";
+	return;
+}
+
+umi_town,132,150,4	script	Union Cartographer#umi	4_M_SAGE_A,{
+	callfunc "F_UmiTreasureSpots";
+	.@week = gettimetick(2) / 604800;
+	mes "[Union Cartographer]";
+	mes "I chart buried treasure across Salem's fields. One map a week per adventurer, and you'll need a Union Shovel to dig.";
+	next;
+	switch (select("My treasure map:Buy a Union Shovel (2,000z):Goodbye")) {
+	case 1:
+		mes "[Union Cartographer]";
+		if (umi_tm_week == .@week && umi_tm_dug) { mes "You've found this week's treasure. A new map next week!"; close; }
+		if (umi_tm_week != .@week) { umi_tm_week = .@week; umi_tm_dug = 0; umi_tm_spot = rand(getarraysize($@umi_tm_x)); umi_tm_dx = rand(-5, 5); umi_tm_dy = rand(-5, 5); }
+		.@s = umi_tm_spot;
+		.@field$ = $@umi_tm_name$[.@s / 4];
+		mes "The X is on the " + .@field$ + ", around (" + ($@umi_tm_x[.@s] + umi_tm_dx) + ", " + ($@umi_tm_y[.@s] + umi_tm_dy) + "), give or take 5 steps.";
+		mes "Use your Union Shovel close to the real spot to dig it up. The Union Gatekeeper takes you to the " + .@field$ + ".";
+		close;
+	case 2:
+		mes "[Union Cartographer]";
+		if (countitem(1500024)) { mes "You already have a shovel. It lasts forever."; close; }
+		if (Zeny < 2000) { mes "It's 2,000z."; close; }
+		Zeny -= 2000;
+		getitem 1500024, 1;
+		mes "Here's your Union Shovel. Happy digging!";
+		close;
+	}
+	close;
+}
+
+// The Union Shovel's script.
+function	script	F_UmiDig	{
+	callfunc "F_UmiTreasureSpots";
+	.@week = gettimetick(2) / 604800;
+	if (umi_tm_week != .@week || umi_tm_dug) { dispbottom "[Salem] You dig a little hole. Nothing here. The Union Cartographer has treasure maps."; end; }
+	.@s = umi_tm_spot;
+	getmapxy(.@m$, .@x, .@y);
+	if (.@m$ != $@umi_tm_map$[.@s]) { dispbottom "[Salem] Nothing here. Your map points to the " + $@umi_tm_name$[.@s / 4] + "."; end; }
+	.@dx = .@x - $@umi_tm_x[.@s]; if (.@dx < 0) .@dx = -.@dx;
+	.@dy = .@y - $@umi_tm_y[.@s]; if (.@dy < 0) .@dy = -.@dy;
+	.@d = (.@dx > .@dy ? .@dx : .@dy);
+	if (.@d > 3) { dispbottom "[Salem] Nothing here. The treasure is about " + .@d + " steps away."; end; }
+	if (!checkweight(1500001, 20, 1500005, 1)) { dispbottom "[Salem] You found the treasure, but your bag is too heavy. Make room and dig again."; end; }
+	umi_tm_dug = 1;
+	callfunc "F_UmiOwe", 20;
+	getitem 1500005, 1;
+	specialeffect2 EF_COIN;
+	dispbottom "[Salem] You dug up the treasure: 20 Union Tokens and a Union Gift Box!";
+	end;
+}

@@ -1,0 +1,220 @@
+// umiRO portal tests (umiro/README.md "Testing"): run with `npm test` in umiro/portal. No database or game server needed:
+// a fake uHub API answers /api/auth/me and a local TCP echo server stands in for a game server.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import net from 'node:net';
+import { createRequire } from 'node:module';
+import {
+  WORLDS, woeScheduleFor, buildTargetMap, wsTargetFromPath, gameUsernameFor, checkGamePassword, readTokenCookie, woeStatus, zonedTimeToUtc, parseIdList,
+  LOGIN_PORTS, readLoginPacket, rewriteLoginPacket, refuseLoginPacket, newGameKey,
+} from '../lib.mjs';
+
+const require = createRequire(import.meta.url);
+const WebSocket = require('ws');
+const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
+
+test('WoE: Tuesdays and Saturdays, 5:30 to 7:30 PM Eastern, in winter and in summer time', () => {
+  // Saturday Dec 26, 2026: 5:30 PM EST = 22:30 UTC.
+  assert.equal(woeStatus(new Date('2026-12-26T22:29:59Z')).active, false);
+  assert.equal(woeStatus(new Date('2026-12-26T22:30:00Z')).active, true);
+  assert.equal(woeStatus(new Date('2026-12-27T00:29:59Z')).active, true);
+  assert.equal(woeStatus(new Date('2026-12-27T00:30:00Z')).active, false);
+  // Tuesday Jul 7, 2026: 5:30 PM EDT = 21:30 UTC.
+  assert.equal(woeStatus(new Date('2026-07-07T21:45:00Z')).active, true);
+  assert.equal(woeStatus(new Date('2026-07-07T22:31:00Z')).active, true);
+  assert.equal(woeStatus(new Date('2026-07-07T23:31:00Z')).active, false);
+  // Wednesday: never.
+  assert.equal(woeStatus(new Date('2026-12-23T23:00:00Z')).active, false);
+  // Tuesday night after WoE -> next is Saturday 5:30 PM.
+  const s = woeStatus(new Date('2026-12-23T02:00:00Z'));
+  assert.equal(s.nextStart, '2026-12-26T22:30:00.000Z');
+  assert.equal(s.nextEnd, '2026-12-27T00:30:00.000Z');
+  // During WoE the end time is given.
+  assert.equal(woeStatus(new Date('2026-12-26T23:00:00Z')).currentEnd, '2026-12-27T00:30:00.000Z');
+  // Daylight saving start day (Mar 8, 2026): 3:00 AM EDT = 07:00 UTC.
+  assert.equal(zonedTimeToUtc(2026, 3, 8, 3, 0, 'America/New_York').toISOString(), '2026-03-08T07:00:00.000Z');
+});
+
+test('bridge targets: only the nine world ports, by world name', () => {
+  const map = buildTargetMap();
+  assert.deepEqual([...map.keys()].sort(), ['loki:5122', 'loki:6122', 'loki:6901', 'odin:5121', 'odin:6121', 'odin:6900', 'salem:5123', 'salem:6123', 'salem:6902']);
+  assert.deepEqual(map.get('odin:6900'), { host: 'umiro-odin', port: 6900, world: 'odin' });
+  assert.equal(wsTargetFromPath('/umiro/ws/odin:6900'), 'odin:6900');
+  assert.equal(wsTargetFromPath('/umiro/ws/odin:6900/'), 'odin:6900');
+  for (const bad of ['/umiro/ws/127.0.0.1:6900', '/umiro/ws/odin:6900/../x', '/ws/odin:6900', '/umiro/ws/umiro-db:3306x', '/umiro/ws/']) assert.equal(wsTargetFromPath(bad), null, bad);
+  assert.equal(map.get('umiro-db:3306'), undefined);
+  assert.deepEqual(map.get('salem:6902'), { host: 'umiro-salem', port: 6902, world: 'salem' });
+  assert.equal(WORLDS.length, 3);
+});
+
+test('Salem holds WoE every day, Odin and Loki only Tuesdays and Saturdays', () => {
+  const salem = woeScheduleFor(WORLDS.find(w => w.id === 'salem'));
+  const odin = woeScheduleFor(WORLDS.find(w => w.id === 'odin'));
+  // Wednesday Dec 23, 2026, 6:00 PM EST = 23:00 UTC.
+  assert.equal(woeStatus(new Date('2026-12-23T23:00:00Z'), salem).active, true);
+  assert.equal(woeStatus(new Date('2026-12-23T23:00:00Z'), odin).active, false);
+  assert.equal(woeStatus(new Date('2026-12-23T22:29:59Z'), salem).active, false);
+  assert.equal(woeStatus(new Date('2026-12-24T00:30:00Z'), salem).active, false);
+  // After Wednesday's window, Salem's next WoE is Thursday 5:30 PM EST.
+  assert.equal(woeStatus(new Date('2026-12-24T01:00:00Z'), salem).nextStart, '2026-12-24T22:30:00.000Z');
+  assert.equal(woeStatus(new Date('2026-12-24T01:00:00Z'), odin).nextStart, '2026-12-26T22:30:00.000Z');
+});
+
+test('game names, passwords and cookies', () => {
+  assert.equal(gameUsernameFor('uSalem'), 'uSalem');
+  assert.equal(gameUsernameFor('uJosé María'), 'uJose_Maria');
+  assert.equal(gameUsernameFor('uA'), 'uA__');
+  assert.equal(gameUsernameFor('u' + 'x'.repeat(40)).length, 23);
+  assert.equal(gameUsernameFor('u' + 'x'.repeat(40), '2').endsWith('2'), true);
+  assert.equal(gameUsernameFor('u' + 'x'.repeat(40), '12').length, 23);
+  assert.equal(checkGamePassword('abc12'), 'The game password needs at least 6 characters.');
+  assert.equal(checkGamePassword('a'.repeat(24)), 'The game password can have at most 23 characters.');
+  assert.ok(checkGamePassword(' spaced '));
+  assert.ok(checkGamePassword('emoji😀pass'));
+  assert.equal(checkGamePassword('Good-Pass_123'), null);
+  assert.equal(readTokenCookie('a=1; token=abc.def.ghi-123; b=2'), 'abc.def.ghi-123');
+  assert.equal(readTokenCookie('notoken=1'), null);
+  assert.equal(readTokenCookie('token=bad value;'), null);
+  assert.deepEqual(parseIdList(undefined), [1]);
+  assert.deepEqual(parseIdList('1, 3,x'), [1, 3]);
+});
+
+// ---- HTTP and WebSocket behaviour, with a fake uHub API ----
+let fakeUhub, uhubPort, echo, echoPort, portalServer, portalPort, portal;
+const loginCalls = [];
+before(async () => {
+  fakeUhub = http.createServer((req, res) => {
+    if (req.url === '/api/auth/login' && req.method === 'POST') {
+      // The website's own login: uXavier (member 4) with "Right-Pass_1"; uLocked is locked; anyone else is wrong.
+      let raw = '';
+      req.on('data', c => { raw += c; });
+      req.on('end', () => {
+        const b = JSON.parse(raw || '{}');
+        loginCalls.push({ ...b, forwardedFor: req.headers['x-forwarded-for'] || '' });
+        const name = String(b.username || '').replace(/^u?/, 'u');
+        if (name === 'uLocked') { res.writeHead(429); return res.end('{}'); }
+        if (name === 'uXavier' && b.password === 'Right-Pass_1') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"id":4,"username":"uXavier"}'); }
+        if (name === 'uOther' && b.password === 'Right-Pass_1') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"id":77,"username":"uOther"}'); }
+        res.writeHead(401); res.end('{}');
+      });
+      return;
+    }
+    const token = /(?:^|;\s*)token=([^;]+)/.exec(req.headers.cookie || '')?.[1];
+    if (token === 'tok-banned-0000') { res.writeHead(403); return res.end('{}'); }
+    const m = /^tok-(\d+)-(\w+)$/.exec(token || '');
+    if (!m) { res.writeHead(401); return res.end('{}'); }
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ id: Number(m[1]), username: m[2] }));
+  });
+  uhubPort = await listen(fakeUhub);
+  echo = net.createServer(socket => socket.on('data', d => socket.write(Buffer.concat([Buffer.from('echo:'), d]))));
+  echoPort = await listen(echo);
+  process.env.UHUB_API_URL = `http://127.0.0.1:${uhubPort}`;
+  process.env.ALLOWED_ORIGINS = 'https://www.uminion.com';
+  process.env.MAX_SOCKETS_PER_MEMBER = '2';
+  portal = await import('../server.mjs');
+  portalServer = http.createServer((req, res) => { void portal.handle(req, res); });
+  portal.attachBridge(portalServer, new Map([['odin:6900', { host: '127.0.0.1', port: echoPort, world: 'odin' }], ['odin:5121', { host: '127.0.0.1', port: echoPort, world: 'odin' }]]));
+  portalPort = await listen(portalServer);
+});
+after(() => { portalServer?.close(); fakeUhub?.close(); echo?.close(); });
+
+const call = (path, { method = 'GET', cookie, origin, body } = {}) => fetch(`http://127.0.0.1:${portalPort}${path}`, {
+  method, headers: { ...(cookie ? { cookie } : {}), ...(origin ? { origin } : {}), 'content-type': 'application/json' }, body,
+});
+
+test('account API: sign-in, bans, other websites and bad passwords are refused before the database', async () => {
+  assert.equal((await call('/umiro/api/health')).status, 200);
+  assert.equal((await call('/umiro/api/account')).status, 401);
+  assert.equal((await call('/umiro/api/account', { cookie: 'token=tok-banned-0000' })).status, 403);
+  assert.equal((await call('/umiro/api/account', { method: 'POST', cookie: 'token=tok-4-uXavier', origin: 'https://evil.example', body: '{"password":"Good-Pass_1"}' })).status, 403);
+  // ~~a short game password answered 400~~: there is no game password since round 152 (the game takes the Uminion login).
+  assert.equal((await call('/umiro/api/login', { method: 'POST', cookie: 'token=tok-4-uXavier', origin: 'https://evil.example', body: '{}' })).status, 403);
+  assert.equal((await call('/umiro/api/login', { method: 'POST', origin: 'https://www.uminion.com', body: '{"username":"uXavier","password":"Right-Pass_1"}' })).status, 401);
+  assert.equal((await call('/umiro/api/login', { method: 'POST', cookie: 'token=tok-4-uXavier', origin: 'https://www.uminion.com', body: '{"username":"uXavier","password":"wrong"}' })).status, 401);
+  assert.equal((await call('/umiro/api/login', { method: 'POST', cookie: 'token=tok-4-uXavier', origin: 'https://www.uminion.com', body: '{"username":"uLocked","password":"x"}' })).status, 429);
+  const other = await call('/umiro/api/login', { method: 'POST', cookie: 'token=tok-4-uXavier', origin: 'https://www.uminion.com', body: '{"username":"uOther","password":"Right-Pass_1"}' });
+  assert.equal(other.status, 403); // someone else's right password: the game logs in only as the member signed in here
+  assert.match((await other.json()).error, /logged in to Uminion as uXavier/);
+  assert.equal((await call('/umiro/api/account', { method: 'PUT', cookie: 'token=tok-4-uXavier' })).status, 405);
+  assert.equal((await call('/nope')).status, 404);
+});
+
+test('account API: at most 5 changes a minute per member', async () => {
+  let last;
+  for (let i = 0; i < 6; i++) last = await call('/umiro/api/account', { method: 'POST', cookie: 'token=tok-9-uRatelimit', body: '{"password":"x"}' });
+  assert.equal(last.status, 429);
+});
+
+function wsOpen(target, { cookie = 'token=tok-4-uXavier', origin = 'https://www.uminion.com' } = {}) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${portalPort}/umiro/ws/${target}`, { headers: cookie ? { cookie } : {}, origin });
+    ws.once('open', () => resolve(ws));
+    ws.once('unexpected-response', (_q, res) => reject(Object.assign(new Error(String(res.statusCode)), { status: res.statusCode })));
+    ws.once('error', reject);
+  });
+}
+
+test('bridge: carries bytes both ways to an allowed world port', async () => {
+  const ws = await wsOpen('odin:5121'); // a map server: straight through (a login server checks the login first, below)
+  const reply = new Promise(resolve => ws.once('message', d => resolve(Buffer.from(d).toString())));
+  ws.send(Buffer.from([0x64, 0x00]));
+  assert.equal(await reply, 'echo:' + Buffer.from([0x64, 0x00]).toString());
+  ws.close();
+});
+
+test('bridge: refuses other targets, other websites, signed-out and banned visitors, and too many sockets', async () => {
+  const status = async (target, opts) => { try { (await wsOpen(target, opts)).close(); return 101; } catch (e) { return e.status; } };
+  assert.equal(await status('odin:6121'), 404); // not in this test's map
+  assert.equal(await status('127.0.0.1:22'), 404);
+  assert.equal(await status('odin:6900', { origin: 'https://evil.example' }), 403);
+  assert.equal(await status('odin:6900', { cookie: '' }), 401);
+  assert.equal(await status('odin:6900', { cookie: 'token=tok-banned-0000' }), 401);
+  const a = await wsOpen('odin:6900', { cookie: 'token=tok-12-uMany' });
+  const b = await wsOpen('odin:6900', { cookie: 'token=tok-12-uMany' });
+  assert.equal(await status('odin:6900', { cookie: 'token=tok-12-uMany' }), 429);
+  a.close(); b.close();
+});
+
+
+// ---- one login for the site and the game (round 152) ----
+const loginPacket = (name, password) => {
+  const b = Buffer.alloc(55);
+  b.writeUInt16LE(0x0064, 0); b.writeUInt32LE(20220406, 2); b.write(name, 6, 'latin1'); b.write(password, 30, 'latin1'); b.writeUInt8(22, 54);
+  return b;
+};
+test('login packets: read, rewritten with the game key, and the refusal the game understands', () => {
+  assert.deepEqual([...LOGIN_PORTS].sort(), [6900, 6901, 6902]);
+  const p = loginPacket('uXavier', 'Right-Pass_1');
+  assert.deepEqual(readLoginPacket(p), { name: 'uXavier', password: 'Right-Pass_1' });
+  const r = rewriteLoginPacket(p, 'uXavier', 'KeyKeyKeyKeyKeyKey12');
+  assert.equal(r.length, 55);
+  assert.equal(r.readUInt32LE(2), 20220406); // version and client type kept
+  assert.equal(r[54], 22);
+  assert.deepEqual(readLoginPacket(r), { name: 'uXavier', password: 'KeyKeyKeyKeyKeyKey12' });
+  const long = rewriteLoginPacket(p, 'x'.repeat(40), 'y'.repeat(40));
+  assert.equal(readLoginPacket(long).name.length, 23); // always a closing zero
+  const refuse = refuseLoginPacket(1);
+  assert.equal(refuse.length, 26); assert.equal(refuse.readUInt16LE(0), 0x083e); assert.equal(refuse.readUInt32LE(2), 1);
+  const key = newGameKey(n => Buffer.from(Array.from({ length: n }, (_, i) => i * 13)));
+  assert.match(key, /^[A-Za-z2-9]{20}$/);
+});
+test('bridge: a login server gets nothing until the Uminion login is right; wrong and locked logins are refused', async () => {
+  const answer = async (packet, opts) => {
+    const ws = await wsOpen('odin:6900', opts);
+    const got = new Promise(resolve => { ws.once('message', d => resolve(Buffer.from(d))); ws.once('close', () => resolve(null)); });
+    ws.send(packet);
+    const reply = await got; ws.close(); return reply;
+  };
+  loginCalls.length = 0;
+  let r = await answer(loginPacket('uXavier', 'wrong'), { cookie: 'token=tok-4-uXavier' });
+  assert.equal(r.readUInt16LE(0), 0x083e); assert.equal(r.readUInt32LE(2), 1); // "incorrect password", and the echo never saw it
+  r = await answer(loginPacket('uLocked', 'x'), { cookie: 'token=tok-4-uXavier' });
+  assert.equal(r.readUInt32LE(2), 6);
+  r = await answer(loginPacket('uOther', 'Right-Pass_1'), { cookie: 'token=tok-4-uXavier' });
+  assert.equal(r.readUInt32LE(2), 1); // another member's right password, in this member's browser
+  const hash = Buffer.alloc(2); hash.writeUInt16LE(0x01db, 0); // the MD5 "hash" login can't get around the check
+  r = await answer(hash, { cookie: 'token=tok-4-uXavier' });
+  assert.equal(r.readUInt32LE(2), 3);
+  assert.equal(loginCalls[0].username, 'uXavier'); // the website's own login was asked
+});

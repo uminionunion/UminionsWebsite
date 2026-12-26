@@ -1,0 +1,166 @@
+# umiRO: the Ragnarok Online game behind the front page's "Play umiRO?" button (umiro/README.md).
+# Separate from the website's docker-compose.yml on purpose: the site's deploy keeps local edits in that file, and the
+# game can be started, stopped and rebuilt without touching the website. Joins the website's "uminionnet" network so the
+# WordPress container's Apache can pass /umiro/ to it and the portal can ask the uHub API who is signed in.
+#   cd umiro && docker compose -f docker-compose.umiro.yml --env-file .env up -d --build
+name: umiro
+
+x-world: &world
+  restart: always
+  networks: [umiro]
+  # Round 150 (load test): each player is one open connection. rAthena is built for 16,384 (Dockerfile: --with-maxconn) and asks
+  # for that many at start; Docker's own default can be as low as 1,024, which stopped new players at about 1,000. If Docker
+  # answers "error setting rlimit" when the worlds start, Docker itself is held lower: README "Let each world take more players".
+  ulimits:
+    nofile: { soft: 16384, hard: 16384 }
+  depends_on:
+    umiro-db:
+      condition: service_healthy
+  environment: &world-env
+    TZ: America/New_York            # WoE times (5:30 to 7:30 PM) are Eastern Time
+    DB_HOST: umiro-db
+    DB_PORT: "3306"
+    DB_USER: umiro
+    DB_PASSWORD: ${UMIRO_DB_PASSWORD:?set UMIRO_DB_PASSWORD in umiro/.env}
+    LOGIN_DB: umiro_login
+
+services:
+  umiro-db:
+    image: mariadb:11.4
+    restart: always
+    command: ["--innodb-buffer-pool-size=128M", "--max-connections=100", "--character-set-server=utf8mb4"]
+    environment:
+      MARIADB_ROOT_PASSWORD: ${UMIRO_DB_ROOT_PASSWORD:?set UMIRO_DB_ROOT_PASSWORD in umiro/.env}
+      MARIADB_USER: umiro
+      MARIADB_PASSWORD: ${UMIRO_DB_PASSWORD:?set UMIRO_DB_PASSWORD in umiro/.env}
+      TZ: America/New_York
+    volumes:
+      - umiro_db:/var/lib/mysql
+      - ./db:/docker-entrypoint-initdb.d:ro
+    networks: [umiro]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 180s
+
+  umiro-odin:
+    <<: *world
+    build:
+      context: ./rathena
+      args:
+        MODE: prere
+        PACKETVER: "20220406"
+        BASE_IMAGE: ${UMIRO_RATHENA_BASE_IMAGE:-ubuntu:24.04}
+    image: umiro-world:odin
+    environment:
+      <<: *world-env
+      UMIRO_WORLD: odin
+      UMIRO_SERVER_NAME: Odin
+      UMIRO_SERVER_ACCOUNT_ID: "1"
+      UMIRO_SERVER_USER: odin_char
+      UMIRO_SERVER_PASSWORD: ${UMIRO_ODIN_SERVER_PASSWORD:?set UMIRO_ODIN_SERVER_PASSWORD in umiro/.env}
+      UMIRO_INIT_LOGIN_DB: "yes"
+      WORLD_DB: umiro_odin
+      LOGIN_PORT: "6900"
+      CHAR_PORT: "6121"
+      MAP_PORT: "5121"
+
+  umiro-loki:
+    <<: *world
+    build:
+      context: ./rathena
+      args:
+        MODE: renewal
+        PACKETVER: "20220406"
+        BASE_IMAGE: ${UMIRO_RATHENA_BASE_IMAGE:-ubuntu:24.04}
+    image: umiro-world:loki
+    environment:
+      <<: *world-env
+      UMIRO_WORLD: loki
+      UMIRO_SERVER_NAME: Loki
+      UMIRO_SERVER_ACCOUNT_ID: "2"
+      UMIRO_SERVER_USER: loki_char
+      UMIRO_SERVER_PASSWORD: ${UMIRO_LOKI_SERVER_PASSWORD:?set UMIRO_LOKI_SERVER_PASSWORD in umiro/.env}
+      WORLD_DB: umiro_loki
+      LOGIN_PORT: "6901"
+      CHAR_PORT: "6122"
+      MAP_PORT: "5122"
+
+  umiro-salem:
+    <<: *world
+    build:
+      context: ./rathena
+      args:
+        MODE: renewal
+        PACKETVER: "20220406"
+        BASE_IMAGE: ${UMIRO_RATHENA_BASE_IMAGE:-ubuntu:24.04}
+    image: umiro-world:salem
+    environment:
+      <<: *world-env
+      UMIRO_WORLD: salem
+      UMIRO_SERVER_NAME: Salem
+      UMIRO_SERVER_ACCOUNT_ID: "3"
+      UMIRO_SERVER_USER: salem_char
+      UMIRO_SERVER_PASSWORD: ${UMIRO_SALEM_SERVER_PASSWORD:?set UMIRO_SALEM_SERVER_PASSWORD in umiro/.env}
+      WORLD_DB: umiro_salem
+      LOGIN_PORT: "6902"
+      CHAR_PORT: "6123"
+      MAP_PORT: "5123"
+
+  umiro-portal:
+    build:
+      context: ./portal
+      args:
+        BASE_IMAGE: ${UMIRO_NODE_RUNTIME_IMAGE:-node:22-bookworm-slim}
+    image: umiro-portal:latest
+    restart: always
+    depends_on:
+      umiro-db:
+        condition: service_healthy
+    environment:
+      UHUB_API_URL: http://uhub-api:4001
+      DB_HOST: umiro-db
+      DB_USER: umiro
+      DB_PASSWORD: ${UMIRO_DB_PASSWORD:?set UMIRO_DB_PASSWORD in umiro/.env}
+      LOGIN_DB: umiro_login
+      ODIN_DB: umiro_odin
+      LOKI_DB: umiro_loki
+      SALEM_DB: umiro_salem
+      ODIN_HOST: umiro-odin
+      LOKI_HOST: umiro-loki
+      SALEM_HOST: umiro-salem
+      ALLOWED_ORIGINS: https://uminion.com,https://www.uminion.com
+      GM_UMINION_USER_IDS: ${UMIRO_GM_UMINION_USER_IDS:-1}
+    # Round 150 (load test): the game's WebSockets go straight from the VPS's host nginx to here (README "Let nginx carry the
+    # game's connections"), because each one held an Apache worker in the website's container, and past about 150 players
+    # Apache ran out ("server reached MaxRequestWorkers"). Only this computer can reach it (127.0.0.1).
+    ports: ["127.0.0.1:${UMIRO_PORTAL_HOST_PORT:-4100}:4100"]
+    ulimits:
+      nofile: { soft: 16384, hard: 16384 }   # two connections per player (the browser's and the world's)
+    networks: [umiro, uminionnet]
+
+  umiro-client:
+    build:
+      context: ./client
+      args:
+        NODE_IMAGE: ${UMIRO_NODE_BUILD_IMAGE:-node:22-bookworm}
+        NODE_RUNTIME_IMAGE: ${UMIRO_NODE_RUNTIME_IMAGE:-node:22-bookworm-slim}
+    image: umiro-client:latest
+    restart: always
+    volumes:
+      # data.grf, rdata.grf, DATA.INI and BGM/ (README "Game data files"). Read-only: the game never changes them.
+      - ${UMIRO_CLIENT_DATA:-/root/umiro-client-data}:/app/resources:ro
+    networks: [uminionnet]
+
+volumes:
+  umiro_db:
+    name: umiro_db # the game's accounts and characters. NEVER "docker compose down -v" or prune volumes.
+
+networks:
+  umiro:
+    name: umiro_internal
+    internal: true
+  uminionnet:
+    external: true

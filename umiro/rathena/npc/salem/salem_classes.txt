@@ -1,0 +1,177 @@
+//===== umiRO Salem: class upgrades ====================
+//= Every class line on Salem gets an upgrade of its own, always on, that grows with the class's tier:
+//=   tier 1 first class (Swordsman, Magician ... Taekwon, Gunslinger, Ninja, Summoner), tier 2 second class, tier 3
+//=   transcendent second class, tier 4 third class, tier 5 fourth class. A Novice gets +1 to every stat; a Super Novice line
+//=   counts as tier 2 (Expanded Super Novice 4, Hyper Novice 5).
+//= Each upgrade is: + tier to the line's main stat, its signature skills hit 4% harder per tier (20% for a fourth class), and one
+//= perk of its own (more HP, healing, critical, ranged damage and so on, also per tier). The Class Mentor in Union Town
+//= (130,136) shows a character's own upgrade and every line's.
+//= How it works: F_UmiClassLine finds the line and tier, F_UmiClassApply turns that line's template into a timed bonus
+//= (bonus_script) renewed every minute while the character is online, from log-in on.
+//==================================================================
+
+// The line (0 to 26, the order of .@jobs) and tier (0 to 5) of the attached character, as line * 10 + tier.
+function	script	F_UmiClassLine	{
+	.@e = eaclass();
+	.@job = BaseJob;
+	.@tier = 1;
+	if (.@e & EAJL_FOURTH) {
+		.@tier = 5;
+		switch (.@e) {
+		case EAJ_DRAGON_KNIGHT: .@job = Job_Knight; break;
+		case EAJ_IMPERIAL_GUARD: .@job = Job_Crusader; break;
+		case EAJ_ARCH_MAGE: .@job = Job_Wizard; break;
+		case EAJ_ELEMENTAL_MASTER: .@job = Job_Sage; break;
+		case EAJ_WINDHAWK: .@job = Job_Hunter; break;
+		case EAJ_TROUBADOURTROUVERE: .@job = (Sex == SEX_MALE ? Job_Bard : Job_Dancer); break;
+		case EAJ_CARDINAL: .@job = Job_Priest; break;
+		case EAJ_INQUISITOR: .@job = Job_Monk; break;
+		case EAJ_MEISTER: .@job = Job_Blacksmith; break;
+		case EAJ_BIOLO: .@job = Job_Alchemist; break;
+		case EAJ_SHADOW_CROSS: .@job = Job_Assassin; break;
+		case EAJ_ABYSS_CHASER: .@job = Job_Rogue; break;
+		case EAJ_SKY_EMPEROR: .@job = Job_Star_Gladiator; break;
+		case EAJ_SOUL_ASCETIC: .@job = Job_Soul_Linker; break;
+		case EAJ_NIGHT_WATCH: .@job = Job_Gunslinger; break;
+		case EAJ_SHINKIROSHIRANUI: .@job = Job_Ninja; break;
+		case EAJ_HYPER_NOVICE: .@job = Job_Super_Novice; break;
+		}
+	} else if (.@e & EAJL_THIRD) .@tier = 4;
+	else if ((.@e & EAJL_2) && (.@e & EAJL_UPPER)) .@tier = 3;
+	else if (.@e & EAJL_2) .@tier = 2;
+	// Lines by the second (or first) class they come from.
+	setarray .@jobs[0], Job_Novice, Job_Swordman, Job_Knight, Job_Crusader, Job_Mage, Job_Wizard, Job_Sage, Job_Archer, Job_Hunter,
+		Job_Bard, Job_Dancer, Job_Acolyte, Job_Priest, Job_Monk, Job_Merchant, Job_Blacksmith, Job_Alchemist, Job_Thief, Job_Assassin,
+		Job_Rogue, Job_Taekwon, Job_Star_Gladiator, Job_Soul_Linker, Job_Gunslinger, Job_Ninja, Job_Super_Novice, Job_Summoner;
+	.@line = inarray(.@jobs, .@job);
+	if (.@line <= 0) { .@line = 0; .@tier = 0; } // Novice (and anything unknown)
+	// Expanded classes count from their own start: Gunslinger, Ninja, Taekwon and Summoner are first classes (tier 1); their
+	// expanded forms are tier 4 (third) and the fourth classes tier 5. A Super Novice is tier 2.
+	if (.@line == inarray(.@jobs, Job_Super_Novice) && .@tier < 2) .@tier = 2;
+	return .@line * 10 + .@tier;
+}
+
+// One line's name, upgrade text (for the Class Mentor) and main stat.
+function	script	F_UmiClassInfo	{
+	setarray .@name$[0], "Novice", "Swordsman", "Knight", "Crusader", "Magician", "Wizard", "Sage", "Archer", "Hunter", "Bard", "Dancer",
+		"Acolyte", "Priest", "Monk", "Merchant", "Blacksmith", "Alchemist", "Thief", "Assassin", "Rogue", "Taekwon", "Star Gladiator",
+		"Soul Linker", "Gunslinger", "Ninja", "Super Novice", "Summoner";
+	setarray .@text$[0],
+		"+1 to every stat",
+		"STR; Bash and Magnum Break; more HP",
+		"STR; Bowling Bash, Pierce, Spiral Pierce, Sonic Wave, Ignition Break; more HP",
+		"VIT; Shield Charge, Grand Cross, Shield Chain, Banishing Point, Cannon Spear; much more HP",
+		"INT; Fire, Cold and Lightning Bolt; more magic attack",
+		"INT; Storm Gust, Meteor Storm, Jupitel Thunder, Napalm Vulcan, Crimson Rock, Chain Lightning; more magic attack",
+		"INT; Psychic Wave, Varetyr Spear, Diamond Dust, the bolts; more SP",
+		"DEX; Double Strafe and Arrow Shower; stronger ranged attacks",
+		"DEX; Blitz Beat, Sharp Shooting, Arrow Storm, Aimed Bolt; stronger ranged attacks",
+		"DEX; Musical Strike, Arrow Vulcan, Severe Rainstorm; faster attacks",
+		"DEX; Throw Arrow, Arrow Vulcan, Severe Rainstorm; more flee",
+		"INT; Holy Light; stronger healing",
+		"INT; Magnus Exorcismus, Adoramus, Judex; stronger healing",
+		"STR; Finger Offensive, Asura Strike, Tiger Fist, Tiger Cannon, Knuckle Arrow, Sky Net Blow; more HP",
+		"STR; Mammonite and Cart Revolution; stronger attacks",
+		"STR; Cart Termination, Arm Cannon, Axe Boomerang, Axe Tornado; stronger attacks",
+		"INT; Acid Terror, Bomb, Acid Demonstration, Cart Tornado, Spore Explosion; more HP",
+		"AGI; Throw Stone and Envenom; more critical",
+		"AGI; Sonic Blow, Grimtooth, Venom Splasher, Cross Impact, Rolling Cutter; more critical",
+		"DEX; Back Stab, Raid, Fatal Menace; more flee",
+		"AGI; Tornado, Heel Drop and Roundhouse kicks; more HP",
+		"STR; the kicks and Prominence Kick; more HP",
+		"INT; Estin, Esma, Soul Explosion; more SP",
+		"DEX; Triple Action, Desperado, Tracking, Full Buster, Fire Dance; stronger ranged attacks",
+		"AGI; Kunai, Shuriken, the ninja magic, Final Strike, Happo Kunai; more critical",
+		"every stat; more HP and SP",
+		"DEX; Bite, Lunatic Carrot Beat, Picky Peck; more HP";
+	return getarg(0) >= 0 ? (.@name$[getarg(0)] + ": " + .@text$[getarg(0)]) : "";
+}
+
+// Puts the attached character's class upgrade on (a timed bonus of 2 minutes, renewed every minute while they're online, so
+// it follows job changes within a minute; the Class Mentor renews it at once). rAthena has no "status worked out" event, so
+// the upgrade is a bonus_script, like an always-worn item. A changed class clears the old upgrade first (bonus_script_clear,
+// which also drops a weather bonus for up to 30 seconds, until the weather renews it).
+function	script	F_UmiClassApply	{
+	setarray .@tpl$[0],
+		"{ bonus bAllStats, 1; }",
+		"{ bonus bStr, %T%; bonus2 bSkillAtk, \"SM_BASH\", %S%; bonus2 bSkillAtk, \"SM_MAGNUM\", %S%; bonus bMaxHPrate, %2T%; }",
+		"{ bonus bStr, %T%; bonus2 bSkillAtk, \"KN_BOWLINGBASH\", %S%; bonus2 bSkillAtk, \"KN_PIERCE\", %S%; bonus2 bSkillAtk, \"LK_SPIRALPIERCE\", %S%; bonus2 bSkillAtk, \"RK_SONICWAVE\", %S%; bonus2 bSkillAtk, \"RK_IGNITIONBREAK\", %S%; bonus bMaxHPrate, %2T%; }",
+		"{ bonus bVit, %T%; bonus2 bSkillAtk, \"CR_SHIELDCHARGE\", %S%; bonus2 bSkillAtk, \"CR_GRANDCROSS\", %S%; bonus2 bSkillAtk, \"PA_SHIELDCHAIN\", %S%; bonus2 bSkillAtk, \"LG_BANISHINGPOINT\", %S%; bonus2 bSkillAtk, \"LG_CANNONSPEAR\", %S%; bonus bMaxHPrate, %3T%; }",
+		"{ bonus bInt, %T%; bonus2 bSkillAtk, \"MG_FIREBOLT\", %S%; bonus2 bSkillAtk, \"MG_COLDBOLT\", %S%; bonus2 bSkillAtk, \"MG_LIGHTNINGBOLT\", %S%; bonus bMatkRate, %T%; }",
+		"{ bonus bInt, %T%; bonus2 bSkillAtk, \"WZ_STORMGUST\", %S%; bonus2 bSkillAtk, \"WZ_METEOR\", %S%; bonus2 bSkillAtk, \"WZ_JUPITEL\", %S%; bonus2 bSkillAtk, \"HW_NAPALMVULCAN\", %S%; bonus2 bSkillAtk, \"WL_CRIMSONROCK\", %S%; bonus2 bSkillAtk, \"WL_CHAINLIGHTNING\", %S%; bonus bMatkRate, %T%; }",
+		"{ bonus bInt, %T%; bonus2 bSkillAtk, \"SO_PSYCHIC_WAVE\", %S%; bonus2 bSkillAtk, \"SO_VARETYR_SPEAR\", %S%; bonus2 bSkillAtk, \"SO_DIAMONDDUST\", %S%; bonus2 bSkillAtk, \"MG_FIREBOLT\", %S%; bonus2 bSkillAtk, \"MG_COLDBOLT\", %S%; bonus2 bSkillAtk, \"MG_LIGHTNINGBOLT\", %S%; bonus bMaxSPrate, %3T%; }",
+		"{ bonus bDex, %T%; bonus2 bSkillAtk, \"AC_DOUBLE\", %S%; bonus2 bSkillAtk, \"AC_SHOWER\", %S%; bonus bLongAtkRate, %T%; }",
+		"{ bonus bDex, %T%; bonus2 bSkillAtk, \"HT_BLITZBEAT\", %S%; bonus2 bSkillAtk, \"SN_SHARPSHOOTING\", %S%; bonus2 bSkillAtk, \"RA_ARROWSTORM\", %S%; bonus2 bSkillAtk, \"RA_AIMEDBOLT\", %S%; bonus bLongAtkRate, %T%; }",
+		"{ bonus bDex, %T%; bonus2 bSkillAtk, \"BA_MUSICALSTRIKE\", %S%; bonus2 bSkillAtk, \"CG_ARROWVULCAN\", %S%; bonus2 bSkillAtk, \"WM_SEVERE_RAINSTORM\", %S%; bonus bAspdRate, %T%; }",
+		"{ bonus bDex, %T%; bonus2 bSkillAtk, \"DC_THROWARROW\", %S%; bonus2 bSkillAtk, \"CG_ARROWVULCAN\", %S%; bonus2 bSkillAtk, \"WM_SEVERE_RAINSTORM\", %S%; bonus bFlee, %3T%; }",
+		"{ bonus bInt, %T%; bonus2 bSkillAtk, \"AL_HOLYLIGHT\", %S%; bonus bHealPower, %3T%; }",
+		"{ bonus bInt, %T%; bonus2 bSkillAtk, \"PR_MAGNUS\", %S%; bonus2 bSkillAtk, \"AB_ADORAMUS\", %S%; bonus2 bSkillAtk, \"AB_JUDEX\", %S%; bonus bHealPower, %3T%; }",
+		"{ bonus bStr, %T%; bonus2 bSkillAtk, \"MO_FINGEROFFENSIVE\", %S%; bonus2 bSkillAtk, \"MO_EXTREMITYFIST\", %S%; bonus2 bSkillAtk, \"CH_TIGERFIST\", %S%; bonus2 bSkillAtk, \"SR_TIGERCANNON\", %S%; bonus2 bSkillAtk, \"SR_KNUCKLEARROW\", %S%; bonus2 bSkillAtk, \"SR_SKYNETBLOW\", %S%; bonus bMaxHPrate, %T%; }",
+		"{ bonus bStr, %T%; bonus2 bSkillAtk, \"MC_MAMMONITE\", %S%; bonus2 bSkillAtk, \"MC_CARTREVOLUTION\", %S%; bonus bAtkRate, %T%; }",
+		"{ bonus bStr, %T%; bonus2 bSkillAtk, \"WS_CARTTERMINATION\", %S%; bonus2 bSkillAtk, \"NC_ARMSCANNON\", %S%; bonus2 bSkillAtk, \"NC_AXEBOOMERANG\", %S%; bonus2 bSkillAtk, \"NC_AXETORNADO\", %S%; bonus bAtkRate, %T%; }",
+		"{ bonus bInt, %T%; bonus2 bSkillAtk, \"AM_ACIDTERROR\", %S%; bonus2 bSkillAtk, \"AM_DEMONSTRATION\", %S%; bonus2 bSkillAtk, \"CR_ACIDDEMONSTRATION\", %S%; bonus2 bSkillAtk, \"GN_CART_TORNADO\", %S%; bonus2 bSkillAtk, \"GN_SPORE_EXPLOSION\", %S%; bonus bMaxHPrate, %2T%; }",
+		"{ bonus bAgi, %T%; bonus2 bSkillAtk, \"TF_THROWSTONE\", %S%; bonus2 bSkillAtk, \"TF_POISON\", %S%; bonus bCritical, %2T%; }",
+		"{ bonus bAgi, %T%; bonus2 bSkillAtk, \"AS_SONICBLOW\", %S%; bonus2 bSkillAtk, \"AS_GRIMTOOTH\", %S%; bonus2 bSkillAtk, \"AS_SPLASHER\", %S%; bonus2 bSkillAtk, \"GC_CROSSIMPACT\", %S%; bonus2 bSkillAtk, \"GC_ROLLINGCUTTER\", %S%; bonus bCritical, %2T%; }",
+		"{ bonus bDex, %T%; bonus2 bSkillAtk, \"RG_BACKSTAP\", %S%; bonus2 bSkillAtk, \"RG_RAID\", %S%; bonus2 bSkillAtk, \"SC_FATALMENACE\", %S%; bonus bFlee, %3T%; }",
+		"{ bonus bAgi, %T%; bonus2 bSkillAtk, \"TK_STORMKICK\", %S%; bonus2 bSkillAtk, \"TK_DOWNKICK\", %S%; bonus2 bSkillAtk, \"TK_TURNKICK\", %S%; bonus bMaxHPrate, %2T%; }",
+		"{ bonus bStr, %T%; bonus2 bSkillAtk, \"TK_STORMKICK\", %S%; bonus2 bSkillAtk, \"TK_DOWNKICK\", %S%; bonus2 bSkillAtk, \"TK_TURNKICK\", %S%; bonus2 bSkillAtk, \"SJ_PROMINENCEKICK\", %S%; bonus bMaxHPrate, %2T%; }",
+		"{ bonus bInt, %T%; bonus2 bSkillAtk, \"SL_STIN\", %S%; bonus2 bSkillAtk, \"SL_SMA\", %S%; bonus2 bSkillAtk, \"SP_SOULEXPLOSION\", %S%; bonus bMaxSPrate, %3T%; }",
+		"{ bonus bDex, %T%; bonus2 bSkillAtk, \"GS_TRIPLEACTION\", %S%; bonus2 bSkillAtk, \"GS_DESPERADO\", %S%; bonus2 bSkillAtk, \"GS_TRACKING\", %S%; bonus2 bSkillAtk, \"GS_FULLBUSTER\", %S%; bonus2 bSkillAtk, \"RL_FIREDANCE\", %S%; bonus bLongAtkRate, %T%; }",
+		"{ bonus bAgi, %T%; bonus2 bSkillAtk, \"NJ_KUNAI\", %S%; bonus2 bSkillAtk, \"NJ_SYURIKEN\", %S%; bonus2 bSkillAtk, \"NJ_KOUENKA\", %S%; bonus2 bSkillAtk, \"NJ_HUUJIN\", %S%; bonus2 bSkillAtk, \"NJ_HYOUSENSOU\", %S%; bonus2 bSkillAtk, \"NJ_ISSEN\", %S%; bonus2 bSkillAtk, \"KO_HAPPOKUNAI\", %S%; bonus bCritical, %2T%; }",
+		"{ bonus bAllStats, %H%; bonus bMaxHPrate, %2T%; bonus bMaxSPrate, %2T%; }",
+		"{ bonus bDex, %T%; bonus2 bSkillAtk, \"SU_BITE\", %S%; bonus2 bSkillAtk, \"SU_LUNATICCARROTBEAT\", %S%; bonus2 bSkillAtk, \"SU_PICKYPECK\", %S%; bonus bMaxHPrate, %2T%; }";
+	.@v = callfunc("F_UmiClassLine");
+	.@line = .@v / 10; .@t = .@v % 10;
+	.@b$ = .@tpl$[.@line];
+	.@b$ = replacestr(.@b$, "%2T%", "" + (2 * .@t));
+	.@b$ = replacestr(.@b$, "%3T%", "" + (3 * .@t));
+	.@b$ = replacestr(.@b$, "%H%", "" + (.@t / 2 + 1));
+	.@b$ = replacestr(.@b$, "%S%", "" + (4 * .@t));
+	.@b$ = replacestr(.@b$, "%T%", "" + .@t);
+	// The season's gift to everyone (round 130, salem_weather.txt): Winter hearth (+10% HP and SP recovery), Spring renewal
+	// (+5% healing), Summer long days (+5% EXP from monsters), Autumn harvest (+5% drops).
+	setarray .@season$[0], " bonus bHPrecovRate,10; bonus bSPrecovRate,10; }", " bonus bHealPower,5; }",
+		" bonus2 bExpAddRace,RC_All,5; }", " bonus2 bDropAddRace,RC_All,5; }";
+	.@b$ = delchar(.@b$, getstrlen(.@b$) - 1) + .@season$[callfunc("F_UmiSeason")];
+	if (@umi_cls$ != .@b$) {
+		if (@umi_cls$ != "") bonus_script_clear;
+		@umi_cls$ = .@b$;
+	}
+	bonus_script .@b$, 120, BSF_FORCE_REPLACE|BSF_REM_ON_LOGOUT;
+	return;
+}
+
+-	script	Salem Class Upgrades	-1,{
+	end;
+
+OnPCLoginEvent:
+	@umi_cls$ = "";
+OnPCBaseLvUpEvent:
+OnPCJobLvUpEvent:
+	callfunc "F_UmiClassApply";
+	deltimer strnpcinfo(3) + "::OnClassTick";
+	addtimer 60000, strnpcinfo(3) + "::OnClassTick";
+	end;
+
+OnClassTick:
+	callfunc "F_UmiClassApply";
+	addtimer 60000, strnpcinfo(3) + "::OnClassTick";
+	end;
+}
+
+umi_town,130,136,4	script	Class Mentor#umi	4_M_JOB_KNIGHT2,{
+	callfunc "F_UmiClassApply"; // put the upgrade for the class as it is now on at once
+	.@v = callfunc("F_UmiClassLine");
+	setarray .@lt[0], .@v / 10, .@v % 10;
+	setarray .@tiers$[0], "Novice", "first class", "second class", "transcendent class", "third class", "fourth class";
+	mes "[Class Mentor]";
+	mes "On Salem every class line has its own upgrade, always on, and it grows with your class: first, second, transcendent, third, fourth.";
+	mes "Yours, as a " + jobname(Class) + " (" + .@tiers$[.@lt[1]] + ", tier " + .@lt[1] + "):";
+	mes "^0000FF" + callfunc("F_UmiClassInfo", .@lt[0]) + "^000000.";
+	if (.@lt[1] > 0 && .@lt[0] > 0) mes "That's +" + .@lt[1] + " to the stat and " + (4 * .@lt[1]) + "% more damage for those skills.";
+	next;
+	if (select("Show every line's upgrade:Goodbye") == 2) close;
+	mes "[Class Mentor]";
+	for (.@i = 0; .@i <= 26; .@i++) mes callfunc("F_UmiClassInfo", .@i) + ".";
+	close;
+}

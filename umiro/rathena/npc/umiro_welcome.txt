@@ -1,0 +1,16 @@
+//===== umiRO: welcome message =======================================
+//= Shown once each time a character logs in. The world name comes from the char server's server_name.
+//====================================================================
+-	script	umiro_welcome	-1,{
+OnPCLoginEvent:
+	// Odin waits for Episode 4 before the War of Emperium (umiro_episode_gate.txt); other worlds always have it.
+	// Nested ifs: rAthena works out both sides of &&, and the function exists only on a world with the episode switch.
+	if (getnpcid(0, "umiro_episode_gate")) {
+		if (!callfunc("F_UmiEpisodeWoeOpen")) {
+			dispbottom "Welcome to umiRO, the Uminion Union's Ragnarok Online. The War of Emperium opens in Episode 4.";
+			end;
+		}
+	}
+	dispbottom "Welcome to umiRO, the Uminion Union's Ragnarok Online. War of Emperium: Tuesdays and Saturdays, 5:30 to 7:30 PM Eastern.";
+	end;
+}

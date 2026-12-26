@@ -1,0 +1,154 @@
+//===== umiRO Salem: Season Festivals (round 140) ==================
+//= Each season (salem_weather.txt's F_UmiSeason) has a festival, run by the Festival Keeper in Union Town (132,136):
+//=   Winter (Dec to Feb): the Frostlight Festival     Spring (Mar to May): the Bloomtide Festival
+//=   Summer (Jun to Aug): the Sunfire Festival        Autumn (Sep to Nov): the Harvest Moon Festival
+//= - The festival's daily task: defeat 40 monsters anywhere outside a town (once a day per character). It pays 3 Union Tokens
+//=   and the season's blessing for an hour (winter: more HP and less water damage; spring: more SP and stronger healing;
+//=   summer: harder hits and less fire damage; autumn: more EXP).
+//= - The festival boss: every day at 8 PM Eastern the season's boss appears by the Prontera fountain, announced to everyone:
+//=   Ktullanux in winter, Mistress in spring, Eddga in summer, Moonlight Flower in autumn. Whoever defeats it gets 10 Union
+//=   Tokens and the server hears their name. It stays until beaten; while it lives, no new one comes the next evening.
+//= - Union Town dresses for the season (round 142): snow in winter, blossoms in spring, falling leaves in autumn (summer is clear),
+//=   and fireworks light up Union Town while the festival boss is out.
+//= - Once a day, logging in tells a character about the festival and the next planned weather (round 143).
+//= Items by number: 1500001 Union Token.
+//==================================================================
+function	script	F_UmiFestival	{
+	.@s = callfunc("F_UmiSeason");
+	setarray .@name$[0], "Frostlight Festival", "Bloomtide Festival", "Sunfire Festival", "Harvest Moon Festival";
+	return .@name$[.@s];
+}
+
+umi_town,132,136,4	script	Festival Keeper#umi	4_F_KAFRA9,{
+	.@s = callfunc("F_UmiSeason");
+	.@fest$ = callfunc("F_UmiFestival");
+	setarray .@bless$[0], "more HP and less damage from water", "more SP and stronger healing", "harder hits and less damage from fire", "5% more EXP from every monster";
+	.@d = gettime(DT_YYYYMMDD);
+	mes "[Festival Keeper]";
+	mes "Welcome to the ^0000FF" + .@fest$ + "^000000!";
+	mes "Today's festival task: defeat 40 monsters anywhere outside a town. It pays 3 Union Tokens and an hour of the season's blessing (" + .@bless$[.@s] + ").";
+	mes "Every evening at 8 PM Eastern the festival boss, " + getmonsterinfo(callfunc("F_UmiFestBoss", .@s), MOB_NAME) + ", appears by the Prontera fountain: 10 Union Tokens to whoever beats it.";
+	if ($@umi_fest_boss_map$ != "") mes "^FF0000The boss is out now on " + $@umi_fest_boss_map$ + "!^000000";
+	setarray .@look$[0], "snow is falling on Union Town", "blossoms are drifting over Union Town", "the sun shines on Union Town", "leaves are falling on Union Town";
+	mes "For the festival, " + .@look$[.@s] + (getmapflag("umi_town", mf_fireworks) ? ", and fireworks fill the sky" : "") + ".";
+	next;
+	.@gm = (getgmlevel() >= 60);
+	switch (select("Today's task:" + (.@gm ? "(GM) Bring the festival boss now" : "") + ":" + (.@gm ? "(GM) Finish my task now" : "") + ":Goodbye")) {
+	case 1:
+		mes "[Festival Keeper]";
+		if (umi_fest_paid == .@d) { mes "You've finished today's task. Come back tomorrow!"; close; }
+		if (umi_fest_day != .@d) { umi_fest_day = .@d; umi_fest_n = 0; mes "Your task starts now: 40 monsters, anywhere outside a town."; close; }
+		if (umi_fest_n < 40) { mes "Monsters so far today: " + umi_fest_n + " of 40."; close; }
+		umi_fest_paid = .@d;
+		callfunc "F_UmiOwe", 3;
+		callfunc "F_UmiFestBless", .@s;
+		mes "Wonderful! Here are 3 Union Tokens and the season's blessing for an hour (" + .@bless$[.@s] + ").";
+		close;
+	case 2:
+		donpcevent "Festival Boss::OnBoss";
+		mes "[Festival Keeper]";
+		mes "The festival boss is out on " + $@umi_fest_boss_map$ + ".";
+		close;
+	case 3:
+		umi_fest_day = .@d; umi_fest_n = 40;
+		mes "[Festival Keeper]";
+		mes "Done: 40 of 40.";
+		close;
+	}
+	close;
+
+OnNPCKillEvent:
+	callfunc "F_UmiFestKill";
+	end;
+}
+
+// One monster toward today's festival task (from any kill outside a town; the daily wanderers and prowlers call it too).
+function	script	F_UmiFestKill	{
+	if (umi_fest_day == gettime(DT_YYYYMMDD) && umi_fest_paid != umi_fest_day && umi_fest_n < 40 && !getmapflag(strcharinfo(3), mf_town)) {
+		umi_fest_n++;
+		if (umi_fest_n == 40) dispbottom "[Salem] Festival task done: see the Festival Keeper in Union Town for your tokens and blessing.";
+		else if (umi_fest_n % 10 == 0) dispbottom "[Salem] Festival task: " + umi_fest_n + " of 40 monsters.";
+	}
+	return;
+}
+
+// Union Town's season look (round 142): one weather effect for the season, none of the others.
+function	script	F_UmiTownSeason	{
+	.@s = callfunc("F_UmiSeason");
+	setarray .@flag[0], mf_snow, mf_sakura, -1, mf_leaves;
+	for (.@i = 0; .@i < 4; .@i++) {
+		if (.@flag[.@i] < 0) continue;
+		if (.@i == .@s) { if (!getmapflag("umi_town", .@flag[.@i])) setmapflag "umi_town", .@flag[.@i]; }
+		else if (getmapflag("umi_town", .@flag[.@i])) removemapflag "umi_town", .@flag[.@i];
+	}
+	return;
+}
+
+// The season's boss (monster number).
+function	script	F_UmiFestBoss	{
+	setarray .@b[0], 1779, 1059, 1115, 1150; // Ktullanux, Mistress, Eddga, Moonlight Flower
+	return .@b[getarg(0)];
+}
+
+// An hour of the season's blessing.
+function	script	F_UmiFestBless	{
+	setarray .@b$[0],
+		"{ bonus bMaxHPrate,5; bonus2 bSubEle,Ele_Water,10; }",
+		"{ bonus bMaxSPrate,5; bonus bHealPower,5; }",
+		"{ bonus bAtkRate,3; bonus2 bSubEle,Ele_Fire,10; }",
+		"{ bonus2 bExpAddRace,RC_All,5; }";
+	bonus_script .@b$[getarg(0)], 3600, BSF_FORCE_REPLACE|BSF_REM_ON_LOGOUT;
+	return;
+}
+
+-	script	Festival Boss	-1,{
+	end;
+
+OnInit:
+	callfunc "F_UmiTownSeason";
+	end;
+
+// Round 143: once a day, a character logging in hears about the festival and, if one is planned, the next weather.
+OnPCLoginEvent:
+	if (umi_fest_told == gettime(DT_YYYYMMDD)) end;
+	umi_fest_told = gettime(DT_YYYYMMDD);
+	.@boss$ = ($@umi_fest_boss_map$ != "" ? "the festival boss is out now on " + $@umi_fest_boss_map$ : "the festival boss comes at 8 PM Eastern");
+	dispbottom "[Salem] The " + callfunc("F_UmiFestival") + " is on: today's task waits at the Festival Keeper in Union Town, and " + .@boss$ + ".", 0x88CCFF;
+	.@h = gettime(DT_HOUR);
+	.@next = -1;
+	if ($umi_wx_day == gettime(DT_YYYYMMDD))
+		for (.@i = 0; .@i < $umi_wx_n; .@i++)
+			if ($umi_wx_hour[.@i] >= .@h) { if (.@next < 0) .@next = .@i; else if ($umi_wx_hour[.@i] < $umi_wx_hour[.@next]) .@next = .@i; } // rAthena's || doesn't skip the right side
+	if (.@next >= 0) dispbottom "[Salem] Next weather today: " + callfunc("F_UmiWeatherLine", .@next) + ". The Weather Watcher in Union Town says which classes it helps.", 0x88CCFF;
+	end;
+
+OnClock2000:
+OnBoss:
+	// One festival boss a day, by the Prontera fountain (Salem's choice, Dec 24). If yesterday's is still alive, no new one comes.
+	if ($@umi_fest_boss_map$ != "" && mobcount("prontera", strnpcinfo(3) + "::OnBeaten") > 0) {
+		announce "[Salem] " + callfunc("F_UmiFestival") + ": yesterday's festival boss is still by the Prontera fountain, so no new one comes tonight.", bc_all;
+		end;
+	}
+	.@s = callfunc("F_UmiSeason");
+	$@umi_fest_boss_map$ = "prontera";
+	.@id = callfunc("F_UmiFestBoss", .@s);
+	getfreecell "prontera", .@x, .@y, 156, 182, 4, 4;
+	monster "prontera", .@x, .@y, "--ja--", .@id, 1, strnpcinfo(3) + "::OnBeaten";
+	if (!getmapflag("umi_town", mf_fireworks)) setmapflag "umi_town", mf_fireworks;
+	announce "[Salem] " + callfunc("F_UmiFestival") + ": the festival boss, " + getmonsterinfo(.@id, MOB_NAME) + ", has appeared by the Prontera fountain! 10 Union Tokens to whoever beats it.", bc_all;
+	end;
+
+OnBeaten:
+	.@m$ = $@umi_fest_boss_map$;
+	$@umi_fest_boss_map$ = "";
+	if (getmapflag("umi_town", mf_fireworks)) removemapflag "umi_town", mf_fireworks;
+	if (playerattached()) {
+		callfunc "F_UmiOwe", 10;
+		announce "[Salem] " + strcharinfo(0) + " beat the festival boss on " + .@m$ + "! 10 Union Tokens for the winner.", bc_all;
+	}
+	end;
+
+OnClock0000:
+	callfunc "F_UmiTownSeason"; // a new season starts on the 1st of March, June, September and December
+	end; // the festival boss stays until someone beats it (no new one comes while it lives)
+}

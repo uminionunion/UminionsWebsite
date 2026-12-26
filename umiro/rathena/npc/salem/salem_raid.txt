@@ -1,0 +1,79 @@
+//===== umiRO Salem: the Union Raid ====================
+//= Every day at 10 AM and 10 PM Eastern, the Union Raid opens for 30 minutes on its own map,
+//= umi_raid (a guild arena under a new name). Three of Salem's mini bosses, picked at random from the list below, wait there.
+//= The Union Raid Captain in the Union Hall (122,64) takes players in while the raid is open.
+//= Each mini boss beaten pays 10 Union Tokens (1500001) to every player on the raid map; beating all three adds 20 more tokens
+//= and a Union Gift Box (1500005) each. At 3:30 PM the raid closes: what is left goes away and everyone is sent back to town.
+//= The Union Event Master can start or end a raid at any time (for events and tests).
+//= Global vars: $umi_raid_open (1 while open), $umi_raid_left (bosses still alive), $umi_raid_boss[] (the three picked).
+//= To change the pool, edit .pool[] in OnInit; to change the day or time, edit the OnClock1000 / OnClock2200 / ...1030 / ...2230 labels.
+//= Zeny and tokens only.
+//==================================================================
+
+umi_raid	mapflag	nomemo
+umi_raid	mapflag	nobranch
+umi_raid	mapflag	nosave	SavePoint
+umi_raid	mapflag	nopenalty
+umi_raid	mapflag	noteleport
+
+umi_hall,122,64,4	script	Union Raid Captain#umi	4_M_JOB_KNIGHT1,{
+	mes "[Union Raid Captain]";
+	if ($umi_raid_open) {
+		mes "The Union Raid is open! " + $umi_raid_left + " of 3 mini bosses are still standing:";
+		for (.@i = 0; .@i < 3; .@i++) if (mobcount("umi_raid", strnpcinfo(3) + "::OnRaidDead" + .@i)) mes "- " + getmonsterinfo($umi_raid_boss[.@i], MOB_NAME);
+		next;
+		if (select("Take me in:Not now") == 2) close;
+		warp "umi_raid", 50, 50;
+		end;
+	}
+	mes "The Union Raid opens every day at 10 AM and 10 PM Eastern, for 30 minutes. Three of Salem's mini bosses wait inside.";
+	mes "Every boss beaten pays 10 Union Tokens to everyone in the raid, and all three add 20 more and a Union Gift Box.";
+	close;
+
+OnInit:
+	setarray .pool[0], 31005, 31011, 31013, 31016, 31019, 31022, 31025, 31028, 31031, 31034, 31037, 31040, 31043, 31046, 31049, 31052, 31055, 31058;
+	if ($umi_raid_open) donpcevent strnpcinfo(3) + "::OnRaidEnd"; // a raid cut short by a restart is closed cleanly
+	end;
+
+OnClock1000:
+OnClock2200:
+OnRaidStart:
+	if ($umi_raid_open) end;
+	killmonster "umi_raid", "All";
+	// Pick three different bosses.
+	.@n = getarraysize(.pool);
+	copyarray .@bag[0], .pool[0], .@n;
+	for (.@i = 0; .@i < 3; .@i++) {
+		.@r = rand(.@n - .@i);
+		$umi_raid_boss[.@i] = .@bag[.@r];
+		.@bag[.@r] = .@bag[.@n - .@i - 1];
+	}
+	for (.@i = 0; .@i < 3; .@i++) monster "umi_raid", 0, 0, getmonsterinfo($umi_raid_boss[.@i], MOB_NAME), $umi_raid_boss[.@i], 1, strnpcinfo(3) + "::OnRaidDead" + .@i;
+	$umi_raid_open = 1;
+	$umi_raid_left = 3;
+	announce "[Salem] The Union Raid is open for 30 minutes! See the Union Raid Captain in the Union Hall.", bc_all;
+	end;
+
+OnRaidDead0:
+OnRaidDead1:
+OnRaidDead2:
+	if (!$umi_raid_open) end;
+	$umi_raid_left--;
+	if (playerattached()) mapannounce "umi_raid", "[Union Raid] " + strcharinfo(0) + "'s side beat a mini boss! " + $umi_raid_left + " left.", bc_map;
+	.@gift = ($umi_raid_left <= 0);
+	addrid 5, 0, "umi_raid";
+	callfunc "F_UmiOwe", 10 + (.@gift ? 20 : 0);
+	if (.@gift) getitem 1500005, 1;
+	dispbottom "[Union Raid] +" + (10 + (.@gift ? 20 : 0)) + " Union Tokens" + (.@gift ? " and a Union Gift Box: the raid is won!" : ".");
+	end;
+
+OnClock1030:
+OnClock2230:
+OnRaidEnd:
+	if (!$umi_raid_open) end;
+	$umi_raid_open = 0;
+	killmonster "umi_raid", "All";
+	mapwarp "umi_raid", "umi_town", 140, 145;
+	announce "[Salem] The Union Raid is over. It opens again at 10 AM and 10 PM Eastern.", bc_all;
+	end;
+}
