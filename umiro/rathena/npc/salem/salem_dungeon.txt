@@ -1,0 +1,81 @@
+//===== umiRO Salem: Union Caverns (umi_dun01) =====================
+//= A dungeon under Union Town, its ground copied from the Payon cave (art from pay_dun00 until umiRO's own is drawn).
+//= Union Sentries (custom, Orc Warrior look) guard it with the cave's own undead.
+//= 70006 Cavern Patrol (Cavern Warden): hunt 30 Union Sentries, once a day.
+//= 70007 Sentry Badges (Cavern Warden): bring 10 Union Sentry Badges, once.
+//= Items by number (rAthena scripts need the number, not the name): 1500001 Union Token, 1500006 Union Sentry Badge, 1500008 Union Rally Horn.
+//==================================================================
+
+umi_dun01	mapflag	nomemo
+umi_dun01	mapflag	nobranch
+umi_dun01	mapflag	nosave	SavePoint
+
+umi_dun01,0,0,0,0	monster	Union Sentry	31004,45,5000,0,0
+umi_dun01,0,0,0,0	monster	Zombie	1015,40,5000,0,0
+umi_dun01,0,0,0,0	monster	Skeleton	1076,30,5000,0,0
+umi_dun01,0,0,0,0	monster	Familiar	1005,25,5000,0,0
+umi_dun01,0,0,0,0	monster	Spore	1014,20,5000,0,0
+umi_dun01,0,0,0,0	monster	Poporing	1031,15,5000,0,0
+
+// The way out, at the cave mouth.
+umi_dun01,20,186,0	warp	umi_dun01_exit	1,1,umi_town,140,145
+
+umi_dun01,22,182,4	script	Cavern Warden#umi	4_M_PAY_SOLDIER,{
+	callfunc "F_SalemPost", 70013;
+	if (checkquest(70008) == 0 || checkquest(70008) == 1) {
+		completequest 70008;
+		setquest 70009;
+		mes "[Cavern Warden]";
+		mes "The charter? The Sentry Captain took it into the Deep Union Caverns, at the far end of these tunnels.";
+		mes "He hits hard. Bring friends.";
+		close;
+	}
+	mes "[Cavern Warden]";
+	mes "Union Sentries went rogue down here. They guard the Union's old store rooms and won't let anyone pass.";
+	next;
+	switch (select("Cavern Patrol (30 Union Sentries):Sentry Badges (10 badges):Back to town:Nothing")) {
+	case 1:
+		.@q = 70006;
+		.@s = checkquest(.@q, HUNTING);
+		if (.@s == -1) {
+			if (#UMIRO_PATROL_DAY == gettime(DT_YYYYMMDD)) { mes "[Cavern Warden]"; mes "You patrolled today. Come back tomorrow."; close; }
+			setquest .@q;
+			mes "[Cavern Warden]";
+			mes "Bring 30 of them down. It's in your quest log.";
+			close;
+		}
+		if (.@s == 2) {
+			completequest .@q;
+			erasequest .@q;
+			#UMIRO_PATROL_DAY = gettime(DT_YYYYMMDD);
+			getexp 60000, 40000;
+			callfunc "F_UmiOwe", 8;
+			mes "[Cavern Warden]";
+			mes "Good work. 8 Union Tokens. Come back tomorrow: they always come back too.";
+			close;
+		}
+		mes "[Cavern Warden]";
+		mes "Not done yet. The deeper halls have more of them.";
+		close;
+	case 2:
+		if (checkquest(70007) == 2) { mes "[Cavern Warden]"; mes "You already brought me the badges. Thank you."; close; }
+		if (checkquest(70007) == -1) setquest 70007;
+		if (countitem(1500006) < 10) {
+			mes "[Cavern Warden]";
+			mes "Sentries carry Union badges. Bring me 10 so we know how many went rogue. You have " + countitem(1500006) + ".";
+			close;
+		}
+		delitem 1500006, 10;
+		completequest 70007;
+		getexp 40000, 30000;
+		callfunc "F_UmiOwe", 30;
+		getitem 1500008, 1;
+		mes "[Cavern Warden]";
+		mes "Ten badges. The Union owes you: 30 Union Tokens and a Union Rally Horn.";
+		close;
+	case 3:
+		warp "umi_town", 140, 145;
+		end;
+	}
+	close;
+}

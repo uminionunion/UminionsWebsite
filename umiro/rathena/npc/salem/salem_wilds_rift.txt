@@ -1,0 +1,59 @@
+//===== umiRO Salem: the Wilds Rift ====================
+//= Every two hours, on the odd hours at quarter past (1:15 AM, 3:15 AM ... 11:15 PM Eastern), a rift opens on one Wilds land
+//= picked at random: 5 extra elites and a second boss come through for 30 minutes, with announcements. The Wilds Rift board in
+//= Union Town (130,148) says where the rift is, takes you there, and lets a Game Master open one now.
+//= The rift's monsters are the land's own elite and boss (salem_wilds_list.txt), labelled so that closing the rift removes the
+//= ones still alive. A restart closes any open rift.
+//==================================================================
+
+umi_town,130,148,4	script	Wilds Rift#umi	4_BOARD3,{
+	callfunc "F_UmiWildsCatalog";
+	mes "[Wilds Rift]";
+	if (.open) {
+		mes "A rift is open on " + $@umi_w_name$[.land] + " (Lv " + $@umi_w_lv[.land] + ") until " + .until$ + ": extra elites and a second " + $@umi_w_boss$[.land] + ".";
+		mes "Monsters left from the rift: " + mobcount($@umi_w_map$[.land], "Wilds Rift#umi::OnRiftDead") + ".";
+	} else mes "No rift is open. One opens every two hours, at quarter past the odd hours.";
+	next;
+	switch (select((.open ? "Take me to the rift" : "") + ":" + (getgmlevel() >= 60 ? "(GM) Open a rift now" : "") + ":Goodbye")) {
+	case 1:
+		warp $@umi_w_map$[.land], $@umi_w_x[.land], $@umi_w_y[.land];
+		end;
+	case 2:
+		donpcevent "Wilds Rift#umi::OnRift";
+		mes "[Wilds Rift]";
+		mes "A rift is opening.";
+		close;
+	}
+	close;
+
+OnMinute15:
+	if (gettime(DT_HOUR) % 2 == 0) end;
+OnRift:
+	callfunc "F_UmiWildsCatalog";
+	if (.open) callsub S_Close;
+	.land = rand($@umi_w_n);
+	.open = 1;
+	.until$ = gettimestr("%I:%M %p", 21, gettimetick(2) + 1800);
+	.@m$ = $@umi_w_map$[.land];
+	.@elite = 31100 + $@umi_w_n * 4 + .land + 1;
+	.@boss = 31100 + .land * 4 + 4;
+	monster .@m$, 0, 0, "--ja--", .@elite, 5, "Wilds Rift#umi::OnRiftDead";
+	monster .@m$, 0, 0, "--ja--", .@boss, 1, "Wilds Rift#umi::OnRiftDead";
+	announce "A Wilds Rift has opened on " + $@umi_w_name$[.land] + " (Lv " + $@umi_w_lv[.land] + ")! Extra elites and a second " + $@umi_w_boss$[.land] + " for 30 minutes.", bc_all;
+	initnpctimer;
+	end;
+OnTimer1800000:
+	stopnpctimer;
+	if (.open) {
+		callsub S_Close;
+		announce "The Wilds Rift has closed.", bc_all;
+	}
+	end;
+OnRiftDead:
+	end;
+
+S_Close:
+	killmonster $@umi_w_map$[.land], "Wilds Rift#umi::OnRiftDead";
+	.open = 0;
+	return;
+}

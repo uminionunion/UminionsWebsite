@@ -1,0 +1,15 @@
+//===== umiRO Salem: the Union Training Yard ====================
+//= West of the arrival point in Union Town: three of the game's own training dummies (level 10, 50 and 100; they never move,
+//= hit back or give EXP, and have 99,999,999 HP) for trying out damage and skills. The Yard Sergeant explains.
+//==================================================================
+
+umi_town,120,150,0	monster	Dummy 10	2408,1,10000
+umi_town,124,150,0	monster	Dummy 50	2409,1,10000
+umi_town,120,154,0	monster	Dummy 100	2410,1,10000
+
+umi_town,122,150,4	script	Yard Sergeant#umi	4_M_JOB_KNIGHT2,{
+	mes "[Yard Sergeant]";
+	mes "These dummies are for practice. They never move, never hit back and give no EXP. Levels 10, 50 and 100, with armor to match.";
+	mes "Try your skills here before you try them on monsters!";
+	close;
+}

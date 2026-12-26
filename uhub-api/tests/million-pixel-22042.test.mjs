@@ -152,7 +152,10 @@ test('the new Million-Pixel layout, the buttons and TheGardenBux header (source 
   const picker = await src('features/profile/PixelColourPicker.tsx');
   for (const piece of ['PIXEL_PALETTE', 'type="color"', 'data-pixel-colour-hex', 'role="radiogroup"']) assert.ok(picker.includes(piece), piece);
   const grid = await src('features/custom-buttons/CustomButtonGrid.tsx');
-  assert.match(grid, /page === 2 && slot === 24\) return <Wrench \/>/, 'the wrench is button 24');
+  // ~~assert.match(grid, /page === 2 && slot === 24\) return <Wrench \/>/, 'the wrench is button 24');~~ (out of date, umiRO 2026-12-23)
+  // ~~assert.match(grid, /page === 2 && slot === 24\) return <Swords /, 'button 24 is umiRO (crossed swords)');~~
+  // (out of date, Salem 2026-12-25: umiRO is not part of the uHub; button 24 shows its number like other plain buttons)
+  assert.doesNotMatch(grid, /^\s*if \(page === 2 && slot === 24\) return/m, 'button 24 is a plain button');
   assert.match(grid, /slot === 4 && !mayUseMillionPixel\(user\?\.id, open\)/, 'the palm tree follows the switch');
   assert.match(grid, /slot === 14 && !mayUseGardenBux\(user\?\.id, open\)/, 'the bee follows the switch');
   assert.match(grid, /uhub-millionpixel-button/);

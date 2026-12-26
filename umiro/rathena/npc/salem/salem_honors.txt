@@ -1,0 +1,39 @@
+//===== umiRO Salem: Union Honors (Union Hall) =====================
+//= One-time rewards per character for milestones on Salem:
+//=   Charter Keeper  - finished the Founder's Story (quest 70010): 30 Union Tokens
+//=   Badge Collector - handed in the Sentry Badges (quest 70007): 20 Union Tokens
+//=   Arena Veteran   - 50 arena kills: 20 Union Tokens
+//=   Daily Devotee   - a 7-day daily-gift streak: 20 Union Tokens and a Union Gift Box
+//= Items by number (rAthena scripts need the number, not the name): 1500001 Union Token, 1500005 Union Gift Box.
+//==================================================================
+
+umi_hall,88,60,4	script	Union Honors Clerk#umi	1_F_MERCHANT_01,{
+	setarray .@name$[0], "Charter Keeper", "Badge Collector", "Arena Veteran", "Daily Devotee";
+	setarray .@tokens[0], 30, 20, 20, 20;
+	.@earned[0] = (checkquest(70010) == 2);
+	.@earned[1] = (checkquest(70007) == 2);
+	.@earned[2] = (umiro_arena_kills >= 50);
+	.@earned[3] = (#UMIRO_SALEM_STREAK >= 7);
+	mes "[Union Honors Clerk]";
+	mes "The Union honors its members. Your honors:";
+	for (.@i = 0; .@i < 4; .@i++) {
+		.@got = getd("umiro_honor_" + .@i);
+		mes (.@got ? "^008800[x]^000000 " : (.@earned[.@i] ? "^0000FF[!]^000000 " : "[ ] ")) + .@name$[.@i];
+		if (.@earned[.@i] && !.@got) .@new++;
+	}
+	if (!.@new) {
+		mes "Nothing new to collect. Keep at it!";
+		close;
+	}
+	next;
+	mes "[Union Honors Clerk]";
+	for (.@i = 0; .@i < 4; .@i++) {
+		if (!.@earned[.@i] || getd("umiro_honor_" + .@i)) continue;
+		setd "umiro_honor_" + .@i, 1;
+		callfunc "F_UmiOwe", .@tokens[.@i];
+		if (.@i == 3) getitem 1500005, 1;
+		mes "^0000FF" + .@name$[.@i] + "^000000: " + .@tokens[.@i] + " Union Tokens" + (.@i == 3 ? " and a Union Gift Box" : "") + ".";
+	}
+	mes "Congratulations!";
+	close;
+}

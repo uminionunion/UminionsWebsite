@@ -1,0 +1,4 @@
+// umiRO: all players arrive from the WebSocket bridge's single IP address, so the per-IP flood guard
+// (default: more than 5 connections in 3 s = blocked) would block everyone. It is raised to a level that never triggers.
+ddos_interval: 1000
+ddos_count: 100000

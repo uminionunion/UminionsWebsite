@@ -1,0 +1,35 @@
+//===== umiRO: the city Healer (round 149) =========================
+//= Salem's choice (Dec 24): no warper and no instant job changer on Loki or Salem, and a Healer only in the main cities. A heal
+//= is free and fills HP and SP; each character gets 10 heals a day on Salem and 3 a day on Loki (Eastern days). This script is
+//= loaded by Loki and Salem only (Odin has no Healer).
+//==================================================================
+-	script	UmiHealer	-1,{
+	.@max = (getmapusers("umi_town") >= 0 ? 10 : 3); // only Salem has Union Town
+	.@d = gettime(DT_YYYYMMDD);
+	if (umi_heal_day != .@d) { umi_heal_day = .@d; umi_heal_n = 0; }
+	mes "[Healer]";
+	if (umi_heal_n >= .@max) { mes "You've had your " + .@max + " heals today. Come back tomorrow!"; close; }
+	mes "Shall I heal you? Heals left today: " + (.@max - umi_heal_n) + " of " + .@max + ".";
+	next;
+	if (select("Heal me:Not now") == 2) close;
+	umi_heal_n++;
+	specialeffect2 EF_HEAL2;
+	percentheal 100, 100;
+	mes "[Healer]";
+	mes "There you go. Heals left today: " + (.@max - umi_heal_n) + " of " + .@max + ".";
+	close;
+}
+
+// The main cities.
+prontera,162,193,4	duplicate(UmiHealer)	Healer#uprt	4_F_NOVICE
+geffen,115,72,6	duplicate(UmiHealer)	Healer#ugef	4_F_NOVICE
+payon,179,106,4	duplicate(UmiHealer)	Healer#upay	4_F_NOVICE
+morocc,153,97,6	duplicate(UmiHealer)	Healer#umor	4_F_NOVICE
+alberta,25,240,6	duplicate(UmiHealer)	Healer#ualb	4_F_NOVICE
+aldebaran,135,118,6	duplicate(UmiHealer)	Healer#ualde	4_F_NOVICE
+izlude,121,150,6	duplicate(UmiHealer)	Healer#uizl	4_F_NOVICE
+yuno,164,45,4	duplicate(UmiHealer)	Healer#uyuno	4_F_NOVICE
+rachel,125,116,6	duplicate(UmiHealer)	Healer#urac	4_F_NOVICE
+lighthalzen,152,100,6	duplicate(UmiHealer)	Healer#ulhz	4_F_NOVICE
+einbroch,57,202,6	duplicate(UmiHealer)	Healer#ueinbr	4_F_NOVICE
+hugel,89,150,6	duplicate(UmiHealer)	Healer#uhug	4_F_NOVICE

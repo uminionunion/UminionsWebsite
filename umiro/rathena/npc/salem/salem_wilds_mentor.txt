@@ -1,0 +1,59 @@
+//===== umiRO Salem: the Wilds Mentor (class trials) ====================
+//= In the Wilds Camp (umi_wcamp 220,228). Five trials, one for each tier of Wilds lands (lands 1-20, 21-40, 41-60, 61-80 and
+//= 81-100). Each asks for 20 monster materials from that tier's lands (any mix) and 1 boss Heart from that tier, and pays, once
+//= per character, the class weapon of that tier for your own class line (F_UmiWildsLine in salem_wilds_trade.txt) plus Union
+//= Tokens (20, 40, 60, 80 and 100). You need the weapon's level: 100, 130, 160, 200 or 240.
+//= Ids come from tools/gen-salem-wilds.py: land k's materials are 1501001 + k*4 + 0..2 and its Heart 1501004 + k*4 (k from 0);
+//= weapon = 1502001 + line*5 + tier. Char var umi_wt_done holds the finished trials as bits 0-4.
+//==================================================================
+
+umi_wcamp,220,228,4	script	Wilds Mentor#umi	4_M_JOB_KNIGHT2,{
+	callfunc "F_UmiWildsCatalog";
+	setarray .@need[0], 100, 130, 160, 200, 240;
+	.@per = $@umi_w_n / 5; // lands in a tier
+	.@l = callfunc("F_UmiWildsLine");
+	mes "[Wilds Mentor]";
+	mes "I train fighters for the Wilds. Five trials, one for each stretch of the Wilds. Finish one and I'll arm you for your class.";
+	if (.@l < 0) { mes "Come back once you're a Knight, Wizard or another second class, a Taekwon, a Super Novice or a Summoner."; close; }
+	.@done = 0;
+	for (.@t = 0; .@t < 5; .@t++) if (umi_wt_done & (1 << .@t)) .@done++;
+	mes "You've finished " + .@done + " of 5 trials.";
+	next;
+	.@menu$ = "";
+	for (.@t = 0; .@t < 5; .@t++)
+		.@menu$ = .@menu$ + "Trial " + (.@t + 1) + " (lands " + (.@t * .@per + 1) + " to " + (.@t * .@per + .@per) + ")" + ((umi_wt_done & (1 << .@t)) ? ", done" : "") + ":";
+	.@t = select(.@menu$ + "Goodbye") - 1;
+	if (.@t > 4) close;
+	mes "[Wilds Mentor]";
+	if (umi_wt_done & (1 << .@t)) { mes "You've passed that trial already."; close; }
+	.@first = .@t * .@per;
+	.@mats = 0; .@hearts = 0;
+	for (.@k = .@first; .@k < .@first + .@per; .@k++) {
+		for (.@j = 0; .@j < 3; .@j++) .@mats += countitem(1501001 + .@k * 4 + .@j);
+		.@hearts += countitem(1501004 + .@k * 4);
+	}
+	.@w = 1502001 + .@l * 5 + .@t;
+	mes "Trial " + (.@t + 1) + ": bring 20 monster materials and 1 boss Heart from lands " + (.@first + 1) + " to " + (.@first + .@per) + ".";
+	mes "You carry " + .@mats + " material" + (.@mats == 1 ? "" : "s") + " and " + .@hearts + " Heart" + (.@hearts == 1 ? "" : "s") + " from there.";
+	mes "The prize: " + getitemname(.@w) + " and " + ((.@t + 1) * 20) + " Union Tokens.";
+	if (.@mats < 20 || .@hearts < 1) close;
+	if (BaseLevel < .@need[.@t]) { mes "You'll need level " + .@need[.@t] + " to wield it, though."; close; }
+	next;
+	if (select("Hand them over:Not yet") == 2) close;
+	if (!checkweight(.@w, 1, 1500001, (.@t + 1) * 20)) { mes "[Wilds Mentor]"; mes "Your bag is too heavy."; close; }
+	// Take 20 materials (any mix) and one Heart from the tier's lands.
+	.@left = 20;
+	for (.@k = .@first; .@k < .@first + .@per && .@left > 0; .@k++)
+		for (.@j = 0; .@j < 3 && .@left > 0; .@j++) {
+			.@id = 1501001 + .@k * 4 + .@j;
+			.@n = min(countitem(.@id), .@left);
+			if (.@n) { delitem .@id, .@n; .@left -= .@n; }
+		}
+	for (.@k = .@first; .@k < .@first + .@per; .@k++) if (countitem(1501004 + .@k * 4)) { delitem 1501004 + .@k * 4, 1; break; }
+	umi_wt_done |= (1 << .@t);
+	getitem .@w, 1;
+	callfunc "F_UmiOwe", (.@t + 1) * 20;
+	mes "[Wilds Mentor]";
+	mes "Trial passed! Here's your " + getitemname(.@w) + " and " + ((.@t + 1) * 20) + " Union Tokens.";
+	close;
+}

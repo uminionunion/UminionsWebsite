@@ -121,6 +121,14 @@ we make, update the "Change log" and any section below that the change affects.*
 - **The "u" in front of every username is core to the site (Salem, 2026-12-14): never remove it.** Sign-up stores `'u' + username`
   (`uhub-api/server/auth.ts`, `prefixedUsername`); keep it in every refactor, migration and test.
 - One login check: `uhub-api/server/auth-middleware.ts` (`authenticate`, `readTokenUser`, `JWT_SECRET`) (13.029).
+- umiRO (22.064, "v4.0.0 umiRO"): the front page's "Play umiRO?" button (front-page.php, umiRO block) sends `umiro:open`; the uHub draws
+  `features/umiro/UmiroGame.tsx`. The game lives in `umiro/` (own Compose project `umiro`, never in docker-compose.yml; Gravity's GRF data
+  only on the VPS, never in git); one guide, [umiro/README.md](umiro/README.md). Three worlds: Odin, Loki and the custom **Salem**
+  (`umiro/rathena/worlds/salem/`, `npc/salem/`). The game logs in with the Uminion username and password (the portal checks them with
+  `/api/auth/login`); Union Tokens come only from the NPC Salem in Payon, which also swaps unionDollars (`/api/uniondollars/umiro-tokens`).
+  To take umiRO out completely (site and uHub keep working): README 22.065 "takeOut" (instructions only).
+  A custom map needs a line in both `worlds/salem/custom-maps.txt` and `umiro/client/map-aliases.txt`; every custom item/quest/map needs
+  its text in `umiro/client/umiro-text.mjs` (tests check); scripts give items by number and pay tokens with `callfunc "F_UmiOwe"`.
 - 10,000 buttons: each has its own file `features/custom-buttons/10,000buttons/…/ButtonNNNNN.tsx` (22.060; change ONE button there, see its
   folder README); 10,000 buttons: `features/custom-buttons/` (pages = `custom-button-pages.ts` + `additional-hard-coded-custom-button-pages.ts`, actions =
   `runCustomButton`, look = `CustomButtonGrid.tsx`); all clicks go through the hub's `activateCustomButton()` (README section 3). Center view = `centerView` + `broadcastView`.
@@ -134,7 +142,7 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Work plan and Salem's decisions
 
-- **All planned work lives in [Quests-To-Tackle-On-Before-3rd-Birthday.md](Quests-To-Tackle-On-Before-3rd-Birthday.md),
+- **All planned work lives in [README section 27, the quests](README.md#27-quests-to-tackle-on-before-3rd-birthday-the-work-plan-in-priority-order),
   in priority order (lag → stores/WooCommerce → reliability → security last).** Do one quest at a time, and only
   after Salem gives the go-ahead. Quest numbers are permanent IDs; file order = priority. Done in preview: 39, 44, 1, 50 (code),
   2, 8, 45, 46, 6, 7, 9; partly 3, 10, 13, 14, 42 (13.011–13.024; final lag batch = 13.024). Pictures: no queues, skeletons while loading
@@ -175,6 +183,18 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 22.066 2026-12-26 — **V4.0.2 umiRO-Implemented** (branch `V.3.09.Y-umiROversion001`): the readmes from before umiRO (quests,
+  umimatch-goal, umimatch-ui-upgrade, MIGRATION, README-ARCHIVE) are now README sections 27–31 (text unchanged, headings one level down, links
+  repointed; old files removed). `umiro/README.md`, CLAUDE.md and the in-folder READMEs stay separate. New quests go in README section 27.
+
+- 22.065 2026-12-26 — **takeOut v4.0.01**: README 22.065, instructions only: how to take umiRO out completely (back up, stop the game,
+  the exact code edits, rebuild and test, VPS clean-up, checks, putting it back). Nothing taken out; tried on a scratch copy (264 site tests pass).
+
+- 22.064 2026-12-26 — **v4.0.0 umiRO**: Ragnarok Online behind the front page's "Play umiRO?" button (first on button 24, moved off the
+  uHub on Dec 25). Own Compose project `umiro/`: rAthena Odin (pre-renewal, episodes, 1/1/1), Loki (renewal 100/100/10) and Salem (renewal
+  50/50/10, the custom world), MariaDB, Node portal (Uminion login check, allow-listed WebSocket bridge, unionDollar swap), roBrowser client
+  with touch controls. Site: `/api/uniondollars/umiro-tokens`. Guide [umiro/README.md](umiro/README.md); test `umiro-button024.test.mjs`.
 
 - 22.063 2026-12-23 — **v3.07.04 TitleUpdate**: User id 1's new product goes to the store picked (00–30; others unchanged: top admins 00, high-high
   01–30; PATCH sets store_type from the number); Add Product list has Store #00 for user id 1. Logout forgets this browser's WooCommerce

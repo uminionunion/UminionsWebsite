@@ -80,11 +80,10 @@ export const runCustomButton = (buttonNumber: number | string, page: number, ctx
     13: 'https://github.com/uminionunion/UminionsWebsite/discussions/13',
     // ~~14: 'https://github.com/uminionunion/UminionsWebsite',~~ (out of date, 22.042: moved to button 24, page 2)
   };
-  // 22.042 (Salem): the wrench (GitHub link) is button 24 now, on button page 2, so 14 can be the bee for everyone.
-  if (page === 2 && buttonNumber === 24) {
-    window.open('https://github.com/uminionunion/UminionsWebsite', '_blank', 'noopener,noreferrer');
-    return;
-  }
+  // ~~22.042 (Salem): the wrench (GitHub link) is button 24 now, on button page 2, so 14 can be the bee for everyone.~~
+  // (out of date: button 24 was the wrench, then the umiRO window for a day. Salem, 2026-12-25: umiRO is not part of the uHub;
+  // it opens from the front page's "Play umiRO?" button. Button 24 is a plain custom button again. The GitHub link is the
+  // "Code" button at the top of button page 1.)
   if (page === 1 && externalLinks[buttonNumber]) {
     window.open(externalLinks[buttonNumber], '_blank', 'noopener,noreferrer');
     return;

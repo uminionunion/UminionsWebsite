@@ -1,0 +1,428 @@
+//===== umiRO Salem: seasons and weather events ====================
+//= Salem has four seasons, by the month (Eastern time): Winter (December to February), Spring (March to May), Summer (June to
+//= August) and Autumn (September to November). The season decides which kinds of weather can come.
+//= Every day at midnight Salem draws 3 to 7 weather events for the day (a random number), each on a random field from the list
+//= below, at a random hour, for one hour. They can fall during the War of Emperium (5:30 to 7:30 PM) too. The day's plan is kept
+//= in permanent variables, so a restart keeps it. Weather never lasts all day: most fields, most of the time, are calm.
+//= While a field has weather: the map shows it to everyone who arrives (snow, clouds, fog, cherry blossoms, falling leaves or
+//= fireworks), the whole of Salem hears when it starts and ends, and everyone on that field gets the weather's help, renewed
+//= every 30 seconds while they stay (a timed bonus that runs out within 40 seconds of leaving). Each kind helps certain classes:
+//=   Blizzard (Winter): water and ice skills of Mages, Wizards, Sages, Warlocks, Sorcerers and Ninjas hit 25% harder.
+//=   Thunderstorm (every season): wind and lightning skills of the same classes hit 25% harder.
+//=   Heat Wave (Summer): fire skills of the same classes hit 25% harder.
+//=   Fog (Autumn, Winter, Spring): Thieves, Assassins, Rogues and their later classes, and Ninjas, get +10 critical, and their
+//=     signature skills hit 20% harder.
+//=   Spring Blossom (Spring): Acolytes, Priests, Monks and their later classes heal 20% more, and their holy and fist skills hit
+//=     20% harder.
+//=   Falling Leaves (Autumn): Archers, Hunters, Bards, Dancers and their later classes: arrows and songs hit 20% harder, and
+//=     ranged attacks 10% harder.
+//=   Clear Skies (Spring, Summer): Swordsmen, Knights, Crusaders and their later classes get 5% more HP, and their sword and
+//=     spear skills hit 20% harder; Taekwon kicks hit 20% harder.
+//=   Sandstorm (Summer, Autumn): Merchants, Blacksmiths, Alchemists and their later classes: cart, hammer and acid skills hit
+//=     25% harder.
+//=   Starry Night (Winter, Summer): Gunslingers, Star Gladiators, Soul Linkers, Summoners and their later classes: their
+//=     signature skills hit 20% harder.
+//=   Meteor Shower (every season, round 150): fire and earth area magic (Meteor Storm, Heaven's Drive, Comet ...) hits 25% harder.
+//= Roaming storms (round 150, Salem's answer of Dec 24): a Blizzard brings Storm Gusts, a Thunderstorm brings Lords of Vermillion
+//= and a Meteor Shower brings Meteor Storms. Four of them, side by side in a line, drift the same way across the field (a new
+//= blast every 4 seconds, 5 cells further on) and come back in from the far side when they reach the edge. They are cast by
+//= unseen, untouchable casters (Hidden Mob, level 60), so they hurt players who stand in their path, not monsters. Keep moving!
+//= Weather beasts (round 131): six monsters that fit the weather roam the field while it lasts (Siromas in a Blizzard, Wraiths in
+//= Fog, Magmarings in a Heat Wave ...), with one Spirit of the weather that pays its slayer 5 Union Tokens; they leave with it.
+//= The Weather Watcher in Union Town (128,140) shows the season, today's plan and what is falling now. Game Masters can bring
+//= any weather to any field at once from there, to test, and clear it again.
+//==================================================================
+
+// The kinds of weather: name, map look (mapflag), the seasons it comes in (bits: 1 Winter, 2 Spring, 4 Summer, 8 Autumn) and
+// who it helps (shown to players).
+function	script	F_UmiWeatherKinds	{
+	if ($@umi_wk_n) return;
+	setarray $@umi_wk_name$[0], "Blizzard", "Thunderstorm", "Heat Wave", "Fog", "Spring Blossom", "Falling Leaves", "Clear Skies", "Sandstorm", "Starry Night", "Meteor Shower";
+	setarray $@umi_wk_flag[0], mf_snow, mf_clouds2, mf_clouds, mf_fog, mf_sakura, mf_leaves, -1, mf_clouds, mf_fireworks, mf_fireworks;
+	setarray $@umi_wk_season[0], 1, 15, 4, 11, 2, 8, 6, 12, 5, 15;
+	// The roaming storm each kind brings (round 150): "" for none.
+	setarray $@umi_wk_storm$[0], "WZ_STORMGUST", "WZ_VERMILION", "", "", "", "", "", "", "", "WZ_METEOR";
+	setarray $@umi_wk_help$[0],
+		"water and ice skills of Mages, Wizards, Sages, Warlocks, Sorcerers and Ninjas hit 25% harder",
+		"wind and lightning skills of Mages, Wizards, Sages, Warlocks, Sorcerers and Ninjas hit 25% harder",
+		"fire skills of Mages, Wizards, Sages, Warlocks, Sorcerers and Ninjas hit 25% harder",
+		"Thieves, Assassins, Rogues, their later classes and Ninjas get +10 critical and their signature skills hit 20% harder",
+		"Acolytes, Priests, Monks and their later classes heal 20% more, and their holy and fist skills hit 20% harder",
+		"Archers, Hunters, Bards, Dancers and their later classes: arrows and songs hit 20% harder, ranged attacks 10%",
+		"Swordsmen, Knights, Crusaders and their later classes get 5% more HP and sword and spear skills hit 20% harder; Taekwon kicks too",
+		"Merchants, Blacksmiths, Alchemists and their later classes: cart, hammer and acid skills hit 25% harder",
+		"Gunslingers, Star Gladiators, Soul Linkers, Summoners and their later classes: signature skills hit 20% harder",
+		"fire and earth area magic (Meteor Storm, Heaven's Drive, Comet, Earth Strain) hits 25% harder";
+	setarray $@umi_wk_bonus$[0],
+		"{ bonus2 bSkillAtk,\"MG_COLDBOLT\",25; bonus2 bSkillAtk,\"MG_FROSTDIVER\",25; bonus2 bSkillAtk,\"WZ_STORMGUST\",25; bonus2 bSkillAtk,\"WZ_FROSTNOVA\",25; bonus2 bSkillAtk,\"WL_FROSTMISTY\",25; bonus2 bSkillAtk,\"WL_JACKFROST\",25; bonus2 bSkillAtk,\"SO_DIAMONDDUST\",25; bonus2 bSkillAtk,\"NJ_HYOUSENSOU\",25; bonus2 bSkillAtk,\"NJ_HYOUSYOURAKU\",25; }",
+		"{ bonus2 bSkillAtk,\"MG_LIGHTNINGBOLT\",25; bonus2 bSkillAtk,\"MG_THUNDERSTORM\",25; bonus2 bSkillAtk,\"WZ_JUPITEL\",25; bonus2 bSkillAtk,\"WZ_VERMILION\",25; bonus2 bSkillAtk,\"WL_CHAINLIGHTNING\",25; bonus2 bSkillAtk,\"SO_VARETYR_SPEAR\",25; bonus2 bSkillAtk,\"NJ_HUUJIN\",25; bonus2 bSkillAtk,\"NJ_RAIGEKISAI\",25; }",
+		"{ bonus2 bSkillAtk,\"MG_FIREBOLT\",25; bonus2 bSkillAtk,\"MG_FIREBALL\",25; bonus2 bSkillAtk,\"WZ_METEOR\",25; bonus2 bSkillAtk,\"WZ_SIGHTRASHER\",25; bonus2 bSkillAtk,\"WL_CRIMSONROCK\",25; bonus2 bSkillAtk,\"WL_HELLINFERNO\",25; bonus2 bSkillAtk,\"NJ_KOUENKA\",25; bonus2 bSkillAtk,\"HW_NAPALMVULCAN\",25; }",
+		"{ if (BaseClass == Job_Thief || BaseClass == Job_Ninja) bonus bCritical,10; bonus2 bSkillAtk,\"AS_SONICBLOW\",20; bonus2 bSkillAtk,\"AS_GRIMTOOTH\",20; bonus2 bSkillAtk,\"RG_BACKSTAP\",20; bonus2 bSkillAtk,\"RG_RAID\",20; bonus2 bSkillAtk,\"GC_CROSSIMPACT\",20; bonus2 bSkillAtk,\"GC_ROLLINGCUTTER\",20; bonus2 bSkillAtk,\"SC_FATALMENACE\",20; bonus2 bSkillAtk,\"NJ_KUNAI\",20; }",
+		"{ if (BaseClass == Job_Acolyte) bonus bHealPower,20; bonus2 bSkillAtk,\"AL_HOLYLIGHT\",20; bonus2 bSkillAtk,\"PR_MAGNUS\",20; bonus2 bSkillAtk,\"AB_ADORAMUS\",20; bonus2 bSkillAtk,\"AB_JUDEX\",20; bonus2 bSkillAtk,\"MO_FINGEROFFENSIVE\",20; bonus2 bSkillAtk,\"MO_EXTREMITYFIST\",20; bonus2 bSkillAtk,\"SR_TIGERCANNON\",20; bonus2 bSkillAtk,\"SR_KNUCKLEARROW\",20; }",
+		"{ if (BaseClass == Job_Archer) bonus bLongAtkRate,10; bonus2 bSkillAtk,\"AC_DOUBLE\",20; bonus2 bSkillAtk,\"AC_SHOWER\",20; bonus2 bSkillAtk,\"HT_BLITZBEAT\",20; bonus2 bSkillAtk,\"SN_SHARPSHOOTING\",20; bonus2 bSkillAtk,\"RA_ARROWSTORM\",20; bonus2 bSkillAtk,\"RA_AIMEDBOLT\",20; bonus2 bSkillAtk,\"BA_MUSICALSTRIKE\",20; bonus2 bSkillAtk,\"DC_THROWARROW\",20; bonus2 bSkillAtk,\"WM_SEVERE_RAINSTORM\",20; }",
+		"{ if (BaseClass == Job_Swordman) bonus bMaxHPrate,5; bonus2 bSkillAtk,\"SM_BASH\",20; bonus2 bSkillAtk,\"SM_MAGNUM\",20; bonus2 bSkillAtk,\"KN_BOWLINGBASH\",20; bonus2 bSkillAtk,\"KN_PIERCE\",20; bonus2 bSkillAtk,\"CR_SHIELDCHARGE\",20; bonus2 bSkillAtk,\"RK_SONICWAVE\",20; bonus2 bSkillAtk,\"RK_HUNDREDSPEAR\",20; bonus2 bSkillAtk,\"LG_BANISHINGPOINT\",20; bonus2 bSkillAtk,\"LG_CANNONSPEAR\",20; bonus2 bSkillAtk,\"TK_STORMKICK\",20; bonus2 bSkillAtk,\"TK_DOWNKICK\",20; bonus2 bSkillAtk,\"TK_TURNKICK\",20; }",
+		"{ bonus2 bSkillAtk,\"MC_MAMMONITE\",25; bonus2 bSkillAtk,\"MC_CARTREVOLUTION\",25; bonus2 bSkillAtk,\"BS_HAMMERFALL\",25; bonus2 bSkillAtk,\"WS_CARTTERMINATION\",25; bonus2 bSkillAtk,\"AM_ACIDTERROR\",25; bonus2 bSkillAtk,\"CR_ACIDDEMONSTRATION\",25; bonus2 bSkillAtk,\"GN_CART_TORNADO\",25; bonus2 bSkillAtk,\"NC_ARMSCANNON\",25; bonus2 bSkillAtk,\"NC_AXEBOOMERANG\",25; }",
+		"{ bonus2 bSkillAtk,\"GS_TRIPLEACTION\",20; bonus2 bSkillAtk,\"GS_DESPERADO\",20; bonus2 bSkillAtk,\"GS_TRACKING\",20; bonus2 bSkillAtk,\"GS_FULLBUSTER\",20; bonus2 bSkillAtk,\"RL_FIREDANCE\",20; bonus2 bSkillAtk,\"SJ_PROMINENCEKICK\",20; bonus2 bSkillAtk,\"SL_STIN\",20; bonus2 bSkillAtk,\"SL_SMA\",20; bonus2 bSkillAtk,\"SP_SOULEXPLOSION\",20; bonus2 bSkillAtk,\"SU_LUNATICCARROTBEAT\",20; bonus2 bSkillAtk,\"SU_PICKYPECK\",20; }",
+		"{ bonus2 bSkillAtk,\"WZ_METEOR\",25; bonus2 bSkillAtk,\"WZ_HEAVENDRIVE\",25; bonus2 bSkillAtk,\"WZ_EARTHSPIKE\",25; bonus2 bSkillAtk,\"WL_COMET\",25; bonus2 bSkillAtk,\"WL_EARTHSTRAIN\",25; bonus2 bSkillAtk,\"SO_EARTHGRAVE\",25; bonus2 bSkillAtk,\"SO_CLOUD_KILL\",25; }";
+	// Weather beasts (round 131): six of a monster that fits the weather roam the field while it lasts, with one Spirit of the
+	// weather (a stronger monster under the weather's name) that pays its slayer 5 Union Tokens.
+	setarray $@umi_wk_mob[0], 1776, 1263, 1836, 1192, 1162, 1497, 1369, 1165, 1061, 1836;
+	setarray $@umi_wk_spirit[0], 1777, 1263, 1366, 1291, 1162, 1381, 1369, 1165, 1767, 1366;
+	// The fields weather can fall on (the 30 castle flag fields and 24 more).
+	setarray $@umi_wf$[0],
+		"prt_fild03", "prt_fild04", "prt_fild06", "prt_fild10", "prt_fild11", "pay_fild02", "pay_fild03", "pay_fild04", "pay_fild05", "pay_fild06",
+		"gef_fild00", "gef_fild01", "gef_fild04", "gef_fild05", "gef_fild07", "moc_fild02", "moc_fild03", "moc_fild06", "moc_fild10", "moc_fild13",
+		"yuno_fild01", "yuno_fild04", "yuno_fild06", "ein_fild01", "ein_fild03", "hu_fild01", "hu_fild05", "ra_fild01", "ra_fild02", "ve_fild04",
+		"prt_fild01", "prt_fild05", "prt_fild08", "pay_fild01", "pay_fild07", "gef_fild02", "gef_fild06", "moc_fild07", "moc_fild12", "yuno_fild02",
+		"ein_fild02", "ein_fild04", "hu_fild02", "ra_fild03", "ve_fild02", "lhz_fild01", "mjolnir_04", "mjolnir_06", "cmd_fild01", "um_fild01",
+		"prt_fild02", "pay_fild08", "gef_fild03", "moc_fild11";
+	$@umi_wk_n = getarraysize($@umi_wk_name$);
+	return;
+}
+
+// The season now: 0 Winter, 1 Spring, 2 Summer, 3 Autumn.
+function	script	F_UmiSeason	{
+	.@m = gettime(DT_MONTH);
+	if (.@m == 12 || .@m <= 2) return 0;
+	if (.@m <= 5) return 1;
+	if (.@m <= 8) return 2;
+	return 3;
+}
+
+// "Blizzard on prt_fild08": event getarg(0) of today's plan.
+function	script	F_UmiWeatherLine	{
+	.@i = getarg(0);
+	return $umi_wx_kind$[.@i] + " on " + $umi_wx_map$[.@i] + ", " + $umi_wx_hour[.@i] + ":00 to " + ($umi_wx_hour[.@i] + 1) + ":00";
+}
+
+// The kind (0 to 8) of the weather falling on map getarg(0) now, or -1.
+function	script	F_UmiWeatherHere	{
+	callfunc "F_UmiWeatherKinds";
+	for (.@i = 0; .@i < $@umi_wn_n; .@i++) if ($@umi_wn_map$[.@i] == getarg(0)) return $@umi_wn_kind[.@i];
+	return -1;
+}
+
+// Gives the attached player the help of the weather on their map, for 40 seconds (renewed every 30 while they stay).
+function	script	F_UmiWeatherHelp	{
+	.@k = callfunc("F_UmiWeatherHere", strcharinfo(3));
+	if (.@k < 0) return 0;
+	bonus_script $@umi_wk_bonus$[.@k], 40, BSF_FORCE_REPLACE|BSF_REM_ON_LOGOUT;
+	return 1;
+}
+
+// Starts weather kind getarg(1) on field getarg(0) for getarg(2) minutes (the active list: $@umi_wn_map$, kind, end time).
+function	script	F_UmiWeatherStart	{
+	callfunc "F_UmiWeatherKinds";
+	.@m$ = getarg(0); .@k = getarg(1);
+	if (callfunc("F_UmiWeatherHere", .@m$) >= 0) return 0;
+	.@n = $@umi_wn_n;
+	$@umi_wn_map$[.@n] = .@m$; $@umi_wn_kind[.@n] = .@k; $@umi_wn_end[.@n] = gettimetick(2) + getarg(2) * 60;
+	$@umi_wn_n = .@n + 1;
+	if ($@umi_wk_flag[.@k] >= 0) setmapflag .@m$, $@umi_wk_flag[.@k];
+	setmapflag .@m$, mf_loadevent;
+	monster .@m$, 0, 0, "--ja--", $@umi_wk_mob[.@k], 6, "Weather Watcher#umi::OnWeatherBeast";
+	monster .@m$, 0, 0, $@umi_wk_name$[.@k] + " Spirit", $@umi_wk_spirit[.@k], 1, "Weather Watcher#umi::OnWeatherSpirit";
+	if ($@umi_wk_storm$[.@k] != "") callfunc "F_UmiStormStart", .@m$, $@umi_wk_storm$[.@k];
+	announce "[Salem Weather] " + $@umi_wk_name$[.@k] + " over " + .@m$ + " for the next " + getarg(2) + " minutes: " + $@umi_wk_help$[.@k] + " there.", bc_all, "0x88CCFF";
+	donpcevent "Weather Watcher#umi::OnWeatherNow";
+	return 1;
+}
+
+// Ends the weather on field getarg(0).
+function	script	F_UmiWeatherEnd	{
+	callfunc "F_UmiWeatherKinds";
+	for (.@i = 0; .@i < $@umi_wn_n; .@i++) if ($@umi_wn_map$[.@i] == getarg(0)) break;
+	if (.@i == $@umi_wn_n) return 0;
+	.@k = $@umi_wn_kind[.@i];
+	if ($@umi_wk_flag[.@k] >= 0) removemapflag getarg(0), $@umi_wk_flag[.@k];
+	killmonster getarg(0), "Weather Watcher#umi::OnWeatherBeast";
+	killmonster getarg(0), "Weather Watcher#umi::OnWeatherSpirit";
+	callfunc "F_UmiStormEnd", getarg(0);
+	deletearray $@umi_wn_map$[.@i], 1; deletearray $@umi_wn_kind[.@i], 1; deletearray $@umi_wn_end[.@i], 1;
+	$@umi_wn_n--;
+	announce "[Salem Weather] The " + $@umi_wk_name$[.@k] + " over " + getarg(0) + " has passed.", bc_all, "0x88CCFF";
+	return 1;
+}
+
+umi_town,128,140,4	script	Weather Watcher#umi	4_M_SAGE_C,{
+	callfunc "F_UmiWeatherKinds";
+	callfunc "F_UmiWeatherPlan";
+	setarray .@season$[0], "Winter", "Spring", "Summer", "Autumn";
+	.@s = callfunc("F_UmiSeason");
+	mes "[Weather Watcher]";
+	setarray .@gift$[0], "the hearth: everyone recovers HP and SP 10% faster", "renewal: everyone heals 5% more",
+		"long days: everyone gets 5% more EXP from monsters", "the harvest: everyone finds 5% more drops";
+	mes "It's " + .@season$[.@s] + " on Salem. The season's gift is " + .@gift$[.@s] + ".";
+	mes "Today brings " + $umi_wx_n + " weather events, each for an hour on one field:";
+	for (.@i = 0; .@i < $umi_wx_n; .@i++) mes "- " + callfunc("F_UmiWeatherLine", .@i);
+	if ($@umi_wn_n) {
+		mes "Falling right now:";
+		for (.@i = 0; .@i < $@umi_wn_n; .@i++) {
+			mes "- " + $@umi_wk_name$[$@umi_wn_kind[.@i]] + " on " + $@umi_wn_map$[.@i] + ": " + $@umi_wk_help$[$@umi_wn_kind[.@i]] + ".";
+			.@line$ = callfunc("F_UmiStormLine", $@umi_wn_map$[.@i]);
+			if (.@line$ != "") mes "  " + .@line$;
+		}
+	} else mes "No field has weather right now.";
+	next;
+	.@gm = (getgmlevel() >= 60);
+	switch (select("What does each weather do?:" + (.@gm ? "(GM) Bring weather to a field now" : "") + ":" + (.@gm ? "(GM) Clear the weather on a field" : "") + ":" + (.@gm ? "(GM) Move today's next weather to this hour" : "") + ":Goodbye")) {
+	case 1:
+		mes "[Weather Watcher]";
+		for (.@k = 0; .@k < $@umi_wk_n; .@k++) mes "^0000FF" + $@umi_wk_name$[.@k] + "^000000: " + $@umi_wk_help$[.@k] + ".";
+		mes "Weather comes 3 to 7 times a day, an hour each, sometimes during the War of Emperium. The season decides which kinds.";
+		mes "Weather beasts roam a field while its weather lasts, and the weather's Spirit pays whoever defeats it 5 Union Tokens.";
+		mes "A Blizzard brings roaming Storm Gusts, a Thunderstorm roaming Lords of Vermillion, and a Meteor Shower roaming Meteor Storms: four abreast, drifting one way across the field. Keep moving!";
+		close;
+	case 2:
+		for (.@k = 0; .@k < $@umi_wk_n; .@k++) .@menu$ = .@menu$ + $@umi_wk_name$[.@k] + ":";
+		.@k = select(.@menu$) - 1;
+		mes "[Weather Watcher]";
+		mes "Which field? (for example prt_fild08)";
+		next;
+		input .@m$;
+		if (getmapusers(.@m$) < 0) { mes "[Weather Watcher]"; mes "There's no map called " + .@m$ + "."; close; }
+		mes "[Weather Watcher]";
+		if (callfunc("F_UmiWeatherStart", .@m$, .@k, 60)) mes $@umi_wk_name$[.@k] + " is falling on " + .@m$ + " now, for an hour.";
+		else mes .@m$ + " already has weather.";
+		close;
+	case 3:
+		mes "[Weather Watcher]";
+		mes "Which field?";
+		next;
+		input .@m$;
+		mes "[Weather Watcher]";
+		mes (callfunc("F_UmiWeatherEnd", .@m$) ? "The weather on " + .@m$ + " is cleared." : .@m$ + " has no weather.");
+		close;
+	case 4:
+		// Tests the schedule itself: the next planned event that hasn't fallen yet moves to this hour, and the minute timer
+		// starts it as it would at its own hour.
+		.@h = gettime(DT_HOUR);
+		for (.@i = 0; .@i < $umi_wx_n; .@i++) if ($umi_wx_hour[.@i] >= .@h && callfunc("F_UmiWeatherHere", $umi_wx_map$[.@i]) < 0) break;
+		mes "[Weather Watcher]";
+		if (.@i == $umi_wx_n) { mes "Nothing is left in today's plan."; close; }
+		$umi_wx_hour[.@i] = .@h;
+		$umi_wx_done[.@i] = 0;
+		donpcevent strnpcinfo(3) + "::OnTimer60000";
+		mes $umi_wx_kind$[.@i] + " on " + $umi_wx_map$[.@i] + " is moved to this hour; the schedule starts it now.";
+		close;
+	}
+	close;
+
+OnInit:
+	callfunc "F_UmiWeatherKinds";
+	callfunc "F_UmiWeatherPlan";
+	initnpctimer;
+	end;
+
+// Every minute: start the events whose hour has come, end those whose hour is up.
+OnTimer60000:
+	callfunc "F_UmiWeatherPlan";
+	.@h = gettime(DT_HOUR);
+	for (.@i = 0; .@i < $umi_wx_n; .@i++)
+		if ($umi_wx_hour[.@i] == .@h && callfunc("F_UmiWeatherHere", $umi_wx_map$[.@i]) < 0 && $umi_wx_done[.@i] != gettime(DT_YYYYMMDD) * 100 + .@h) {
+			$umi_wx_done[.@i] = gettime(DT_YYYYMMDD) * 100 + .@h;
+			for (.@k = 0; .@k < $@umi_wk_n; .@k++) if ($@umi_wk_name$[.@k] == $umi_wx_kind$[.@i]) break;
+			if (.@k < $@umi_wk_n) callfunc "F_UmiWeatherStart", $umi_wx_map$[.@i], .@k, 60 - gettime(DT_MINUTE);
+		}
+	for (.@i = $@umi_wn_n - 1; .@i >= 0; .@i--) if ($@umi_wn_end[.@i] <= gettimetick(2)) callfunc "F_UmiWeatherEnd", $@umi_wn_map$[.@i];
+	initnpctimer;
+	end;
+
+OnWeatherBeast:
+	end;
+
+OnWeatherSpirit:
+	if (!playerattached()) end;
+	callfunc "F_UmiOwe", 5;
+	.@k = callfunc("F_UmiWeatherHere", strcharinfo(3));
+	announce "[Salem Weather] " + strcharinfo(0) + " defeated the " + (.@k >= 0 ? $@umi_wk_name$[.@k] + " " : "") + "Spirit on " + strcharinfo(3) + " and earned 5 Union Tokens.", bc_all, "0x88CCFF";
+	end;
+
+// New weather: everyone already on that field gets its help at once.
+OnWeatherNow:
+	.@m$ = $@umi_wn_map$[$@umi_wn_n - 1];
+	.@n = getmapunits(BL_PC, .@m$, .@aid[0]);
+	for (.@i = 0; .@i < .@n; .@i++) if (attachrid(.@aid[.@i])) doevent strnpcinfo(3) + "::OnWeatherArrive";
+	end;
+
+// Arriving on a field with weather: say so, give the help, and keep renewing it while the player stays.
+// (and for players already on the field when the weather starts)
+OnWeatherArrive:
+OnPCLoadMapEvent:
+	.@k = callfunc("F_UmiWeatherHere", strcharinfo(3));
+	if (.@k < 0) end;
+	dispbottom "[Salem Weather] " + $@umi_wk_name$[.@k] + " here: " + $@umi_wk_help$[.@k] + ".", 0x88CCFF;
+	callfunc "F_UmiWeatherHelp";
+	deltimer strnpcinfo(3) + "::OnWeatherTick";
+	addtimer 30000, strnpcinfo(3) + "::OnWeatherTick";
+	end;
+
+OnWeatherTick:
+	if (callfunc("F_UmiWeatherHelp")) addtimer 30000, strnpcinfo(3) + "::OnWeatherTick";
+	end;
+}
+
+// Today's plan: 3 to 7 events (kind for the season, field, hour), drawn once a day and kept in $umi_wx_* across restarts.
+function	script	F_UmiWeatherPlan	{
+	callfunc "F_UmiWeatherKinds";
+	if ($umi_wx_day == gettime(DT_YYYYMMDD)) return;
+	.@s = callfunc("F_UmiSeason");
+	for (.@k = 0; .@k < $@umi_wk_n; .@k++) if ($@umi_wk_season[.@k] & (1 << .@s)) .@pool[getarraysize(.@pool)] = .@k;
+	deletearray $umi_wx_kind$; deletearray $umi_wx_map$; deletearray $umi_wx_hour; deletearray $umi_wx_done;
+	$umi_wx_n = rand(3, 7);
+	for (.@i = 0; .@i < $umi_wx_n; .@i++) {
+		$umi_wx_kind$[.@i] = $@umi_wk_name$[.@pool[rand(getarraysize(.@pool))]];
+		// A field not already used today.
+		do { .@m$ = $@umi_wf$[rand(getarraysize($@umi_wf$))]; } while (inarray($umi_wx_map$, .@m$) >= 0);
+		$umi_wx_map$[.@i] = .@m$;
+		$umi_wx_hour[.@i] = rand(24);
+	}
+	// In time order.
+	for (.@i = 0; .@i < $umi_wx_n; .@i++) for (.@j = .@i + 1; .@j < $umi_wx_n; .@j++) if ($umi_wx_hour[.@j] < $umi_wx_hour[.@i]) {
+		.@t = $umi_wx_hour[.@i]; $umi_wx_hour[.@i] = $umi_wx_hour[.@j]; $umi_wx_hour[.@j] = .@t;
+		.@t$ = $umi_wx_kind$[.@i]; $umi_wx_kind$[.@i] = $umi_wx_kind$[.@j]; $umi_wx_kind$[.@j] = .@t$;
+		.@t$ = $umi_wx_map$[.@i]; $umi_wx_map$[.@i] = $umi_wx_map$[.@j]; $umi_wx_map$[.@j] = .@t$;
+	}
+	$umi_wx_day = gettime(DT_YYYYMMDD);
+	return;
+}
+
+// ---- Roaming storms (round 150) ------------------------------------------------------------------------------------------
+// One storm front per field: four unseen casters in a line, side by side, all moving the same way. The list:
+// $@umi_rs_map$[i], $@umi_rs_skill$[i], direction $@umi_rs_dx[i] / $@umi_rs_dy[i], casters $@umi_rs_gid[i * 4 + 0..3].
+function	script	F_UmiStormStart	{
+	.@m$ = getarg(0);
+	callfunc "F_UmiStormEnd", .@m$;
+	// A direction: one of the eight (east, north-east, north ...).
+	setarray .@dx[0], 1, 1, 0, -1, -1, -1, 0, 1;
+	setarray .@dy[0], 0, 1, 1, 1, 0, -1, -1, -1;
+	.@d = rand(8);
+	.@cx = -1;
+	getfreecell .@m$, .@cx, .@cy;
+	if (.@cx >= 0 && !checkcell(.@m$, .@cx, .@cy, CELL_CHKPASS)) .@cx = -1; // getfreecell hands back the centre (or 0,0) when it finds nothing
+	if (.@cx < 0) return 0;
+	.@i = $@umi_rs_n;
+	$@umi_rs_map$[.@i] = .@m$; $@umi_rs_skill$[.@i] = getarg(1); $@umi_rs_dx[.@i] = .@dx[.@d]; $@umi_rs_dy[.@i] = .@dy[.@d];
+	// Side by side: 12 cells apart across the way they move.
+	for (.@j = 0; .@j < 4; .@j++) {
+		.@o = (.@j * 2 - 3) * 6;
+		.@x = .@cx - .@dy[.@d] * .@o; .@y = .@cy + .@dx[.@d] * .@o;
+		.@fx = -1;
+		getfreecell .@m$, .@fx, .@fy, .@x, .@y, 4, 4;
+		if (.@fx >= 0 && !checkcell(.@m$, .@fx, .@fy, CELL_CHKPASS)) .@fx = -1; // getfreecell hands back the centre (or 0,0) when it finds nothing
+		if (.@fx < 0) { .@fx = .@cx; .@fy = .@cy; }
+		$@umi_rs_gid[.@i * 4 + .@j] = callfunc("F_UmiStormCaster", .@m$, .@fx, .@fy);
+	}
+	$@umi_rs_n = .@i + 1;
+	if ($@umi_rs_n == 1) donpcevent "Storm Front#umi::OnStart";
+	return 1;
+}
+
+// An unseen, untouchable caster (Hidden Mob, 2337): stands still and attacks nothing on its own; level 60 magic.
+function	script	F_UmiStormCaster	{
+	monster getarg(0), getarg(1), getarg(2), "--ja--", 2337, 1, "Storm Front#umi::OnCaster";
+	.@g = $@mobid[0];
+	setunitdata .@g, UMOB_LEVEL, 60;
+	setunitdata .@g, UMOB_INT, 60;
+	setunitdata .@g, UMOB_MATKMIN, 400;
+	setunitdata .@g, UMOB_MATKMAX, 600;
+	setunitdata .@g, UMOB_MODE, 0;
+	return .@g;
+}
+
+// "Storm front: 4 Storm Gusts heading north-east, the first at 120,88." for field getarg(0), or "".
+function	script	F_UmiStormLine	{
+	for (.@i = 0; .@i < $@umi_rs_n; .@i++) if ($@umi_rs_map$[.@i] == getarg(0)) break;
+	if (.@i == $@umi_rs_n) return "";
+	setarray .@way$[0], "south-west", "south", "south-east", "west", "", "east", "north-west", "north", "north-east";
+	.@w$ = .@way$[($@umi_rs_dy[.@i] + 1) * 3 + $@umi_rs_dx[.@i] + 1];
+	.@sk$ = "Meteor Storms";
+	if ($@umi_rs_skill$[.@i] == "WZ_STORMGUST") .@sk$ = "Storm Gusts";
+	if ($@umi_rs_skill$[.@i] == "WZ_VERMILION") .@sk$ = "Lords of Vermillion";
+	.@n = 0;
+	for (.@j = 0; .@j < 4; .@j++) if (unitexists($@umi_rs_gid[.@i * 4 + .@j])) .@n++;
+	.@at$ = "";
+	if (unitexists($@umi_rs_gid[.@i * 4])) {
+		getunitdata $@umi_rs_gid[.@i * 4], .@u;
+		.@at$ = ", the first at " + .@u[UMOB_X] + "," + .@u[UMOB_Y];
+	}
+	return "Storm front: " + .@n + " " + .@sk$ + " heading " + .@w$ + .@at$ + ".";
+}
+
+// Ends the storm front on field getarg(0), if it has one.
+function	script	F_UmiStormEnd	{
+	for (.@i = 0; .@i < $@umi_rs_n; .@i++) if ($@umi_rs_map$[.@i] == getarg(0)) break;
+	if (.@i == $@umi_rs_n) return 0;
+	for (.@j = 0; .@j < 4; .@j++) if (unitexists($@umi_rs_gid[.@i * 4 + .@j])) unitkill $@umi_rs_gid[.@i * 4 + .@j];
+	killmonster getarg(0), "Storm Front#umi::OnCaster";
+	deletearray $@umi_rs_map$[.@i], 1; deletearray $@umi_rs_skill$[.@i], 1; deletearray $@umi_rs_dx[.@i], 1; deletearray $@umi_rs_dy[.@i], 1;
+	deletearray $@umi_rs_gid[.@i * 4], 4;
+	$@umi_rs_n--;
+	return 1;
+}
+
+-	script	Storm Front#umi	-1,{
+	end;
+OnStart:
+	initnpctimer;
+	end;
+// Every 4 seconds each caster steps 5 cells on and casts; at the field's edge it comes back in from the far side.
+OnTimer4000:
+	// Every loop below has a fixed end, but with several fronts out they add up past rAthena's "infinity loop" guard (2,048
+	// jumps per run), which would stop this timer for good (round 151).
+	freeloop(1);
+	for (.@i = 0; .@i < $@umi_rs_n; .@i++) {
+		.@m$ = $@umi_rs_map$[.@i];
+		.@dx = $@umi_rs_dx[.@i]; .@dy = $@umi_rs_dy[.@i];
+		for (.@j = 0; .@j < 4; .@j++) {
+			.@g = $@umi_rs_gid[.@i * 4 + .@j];
+			if (!unitexists(.@g)) {
+				.@fx = -1;
+				getfreecell .@m$, .@fx, .@fy;
+				if (.@fx >= 0 && !checkcell(.@m$, .@fx, .@fy, CELL_CHKPASS)) .@fx = -1; // getfreecell hands back the centre (or 0,0) when it finds nothing
+				if (.@fx < 0) continue;
+				.@g = callfunc("F_UmiStormCaster", .@m$, .@fx, .@fy);
+				$@umi_rs_gid[.@i * 4 + .@j] = .@g;
+			}
+			getunitdata .@g, .@u;
+			.@x = .@u[UMOB_X] + .@dx * 5; .@y = .@u[UMOB_Y] + .@dy * 5;
+			.@fx = -1;
+			if (checkcell(.@m$, .@x, .@y, CELL_CHKPASS)) { .@fx = .@x; .@fy = .@y; }
+			else {
+				getfreecell .@m$, .@fx, .@fy, .@x, .@y, 3, 3;
+				// rAthena's getfreecell hands back the centre when it finds nothing (round 151: casters kept trying to warp onto
+				// the same cliff cell, so a Blizzard front stood still), so check the cell it gave.
+				if (!checkcell(.@m$, .@fx, .@fy, CELL_CHKPASS)) .@fx = -1;
+			}
+			// A cliff, water or a wall in the way (round 151: a deep test found one front stuck in a corner of pay_fild01):
+			// look further along the way, up to 40 cells, and go over it.
+			for (.@s = 10; .@s <= 40 && .@fx < 0; .@s += 5) {
+				.@x = .@u[UMOB_X] + .@dx * .@s; .@y = .@u[UMOB_Y] + .@dy * .@s;
+				if (checkcell(.@m$, .@x, .@y, CELL_CHKPASS)) { .@fx = .@x; .@fy = .@y; }
+			}
+			if (.@fx < 0) {
+				// The edge: back in from the far side, on the same line (the farthest open cell behind it, 8 cells at a time;
+				// a cell off the map is never open).
+				for (.@k = 1; .@k <= 64; .@k++) {
+					.@x = .@u[UMOB_X] - .@dx * 8 * .@k; .@y = .@u[UMOB_Y] - .@dy * 8 * .@k;
+					if (.@x < 0 || .@y < 0 || .@x > 520 || .@y > 520) break;
+					if (checkcell(.@m$, .@x, .@y, CELL_CHKPASS)) { .@fx = .@x; .@fy = .@y; }
+				}
+			}
+			// Never stand still: anywhere open on the field, if nothing on the line is.
+			if (.@fx < 0 || (.@fx == .@u[UMOB_X] && .@fy == .@u[UMOB_Y])) {
+				getfreecell .@m$, .@fx, .@fy;
+				if (!checkcell(.@m$, .@fx, .@fy, CELL_CHKPASS)) .@fx = -1;
+			}
+			if (.@fx < 0) continue;
+			unitwarp .@g, .@m$, .@fx, .@fy;
+			// Cast time -30 seconds: no cast bar, the blast lands at once (renewal treats a cast time below zero as instant).
+			unitskillusepos .@g, $@umi_rs_skill$[.@i], 10, .@fx, .@fy, -30, 0, 0, 1;
+		}
+	}
+	freeloop(0);
+	if ($@umi_rs_n) initnpctimer; else stopnpctimer;
+	end;
+OnCaster:
+	end;
+}

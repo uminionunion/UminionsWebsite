@@ -1,0 +1,34 @@
+//===== umiRO Salem: Today in Salem (round 147) ====================
+//= One board in Union Town (128,132) that sums up the day: PvP or peaceful, the 30 new castles at war today, the next weather,
+//= the season's festival and its boss, the wanted wanderer, the treasure chest fields, and the Union Raid (10 AM and 10 PM).
+//= It only reads what the other scripts keep (salem_wanderers, salem_castles, salem_weather, salem_festival, salem_chests).
+//==================================================================
+umi_town,128,132,4	script	Today in Salem#umi	4_BOARD3,{
+	.@d = gettime(DT_YYYYMMDD);
+	.@wd = gettime(DT_DAYOFWEEK);
+	mes "[Today in Salem]";
+	mes (callfunc("F_UmiPvpDay") ? "^FF0000PvP day^000000 on the fields and in the dungeons." : "^008800Peaceful^000000 on the fields and in the dungeons.") + " Cities are always safe.";
+	// The 30 new castles at war today (5:30 to 7:30 PM Eastern), plus the official castles on Tuesdays and Saturdays.
+	callfunc "F_UmiCastleCatalog";
+	.@n = 0; .@list$ = "";
+	for (.@i = 0; .@i < $@umi_c_n; .@i++)
+		if ($@umi_c_d1[.@i] == .@wd || $@umi_c_d2[.@i] == .@wd) { .@list$ += (.@n ? ", " : "") + $@umi_c_name$[.@i]; .@n++; }
+	mes "War of Emperium, 5:30 to 7:30 PM Eastern: " + (.@n ? .@n + " new castles (" + .@list$ + ")" : "none of the new castles") + ", plus Salem's daily war at the official castles.";
+	// The next weather.
+	.@h = gettime(DT_HOUR); .@next = -1;
+	if ($umi_wx_day == .@d)
+		for (.@i = 0; .@i < $umi_wx_n; .@i++)
+			if ($umi_wx_hour[.@i] >= .@h) { if (.@next < 0) .@next = .@i; else if ($umi_wx_hour[.@i] < $umi_wx_hour[.@next]) .@next = .@i; } // rAthena's || doesn't skip the right side
+	.@wx$ = "nothing more planned today";
+	if (.@next >= 0) .@wx$ = callfunc("F_UmiWeatherLine", .@next); // rAthena works out both sides of ? :, so no lookup there
+	mes "Weather: " + .@wx$ + ".";
+	// The festival.
+	mes "Festival: the " + callfunc("F_UmiFestival") + "; " + ($@umi_fest_boss_map$ != "" ? "its boss is out now on " + $@umi_fest_boss_map$ : "its boss comes at 8 PM Eastern") + ".";
+	// Wanted wanderer and the chests.
+	mes "Wanted: the wandering " + getmonsterinfo($@umi_wd_bounty_id, MOB_NAME) + " on " + $@umi_wd_bounty_map$ + " (5 Union Tokens).";
+	.@c$ = "";
+	for (.@i = 0; .@i < 5; .@i++) .@c$ += (.@i ? ", " : "") + $@umi_chest_map$[.@i];
+	mes "Union Chests on: " + .@c$ + ".";
+	mes "Union Raid: every day at 10 AM and 10 PM Eastern, for 30 minutes.";
+	close;
+}

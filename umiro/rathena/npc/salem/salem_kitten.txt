@@ -1,0 +1,49 @@
+//===== umiRO Salem: the Lost Union Kitten ====================
+//= Every two hours (at a quarter past every even hour, Eastern) a Lost Union Kitten hides beside one of the ~850 wild houses
+//= on the field and dungeon maps. The announcement names the house and its map; the first player to find it and talk to it
+//= gets 10 Union Tokens. After 30 minutes it goes home. Game Masters can hide it now from the Union Event Master.
+//= Items by number (key: 1500001 Union Token).
+//==================================================================
+
+-	script	Lost Union Kitten#src	-1,{
+	if ($@umi_kitten$ == "" || $@umi_kitten_found) {
+		mes "[Lost Union Kitten]";
+		mes "Mrrp? (It's going home now.)";
+		close;
+	}
+	$@umi_kitten_found = 1;
+	mes "[Lost Union Kitten]";
+	mes "Mew! You found me! Here, the Union left these for whoever found me.";
+	close2;
+	cloakonnpc $@umi_kitten$;
+	callfunc "F_UmiOwe", 10;
+	announce "[Salem] " + strcharinfo(0) + " found the Lost Union Kitten by " + $@umi_kitten_house$ + "!", bc_all;
+	end;
+}
+
+-	script	salem_kitten	-1,{
+	end;
+OnMinute15:
+	if (gettime(DT_HOUR) % 2) end;
+OnHide:
+	stopnpctimer;
+	if ($@umi_kitten$ != "") unloadnpc $@umi_kitten$;
+	$@umi_kitten$ = ""; $@umi_kitten_found = 0;
+	if (!$@umi_prop_n) end;
+	// A wild house at random.
+	for (.@try = 0; .@try < 200; .@try++) { .@k = rand($@umi_prop_n); if (charat($@umi_prop_id$[.@k], 0) == "W") break; }
+	if (charat($@umi_prop_id$[.@k], 0) != "W") end;
+	$@umi_kitten_house$ = $@umi_prop_name$[.@k];
+	$@umi_kitten$ = duplicate("Lost Union Kitten#src", $@umi_prop_map$[.@k], $@umi_prop_x[.@k] - 2, $@umi_prop_y[.@k], "Lost Union Kitten#k" + .@k, 4_CAT, 4);
+	if ($@umi_kitten$ == "") end;
+	announce "[Salem] A Lost Union Kitten is hiding by " + $@umi_kitten_house$ + " (" + $@umi_prop_map$[.@k] + "). The first to find it gets 10 Union Tokens!", bc_all;
+	initnpctimer;
+	end;
+OnTimer1800000:
+	stopnpctimer;
+	if ($@umi_kitten$ == "") end;
+	unloadnpc $@umi_kitten$;
+	if (!$@umi_kitten_found) announce "[Salem] Nobody found the Lost Union Kitten this time. It went home.", bc_all;
+	$@umi_kitten$ = ""; $@umi_kitten_found = 0;
+	end;
+}

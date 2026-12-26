@@ -1,0 +1,27 @@
+//===== umiRO Salem: Union Tailor (Union Town) ======================
+//= Costume headgear for Union Tokens: looks only, no stats, worn in the costume slot over your real headgear.
+//= Each borrows an official headgear's look (Poring Hat, Bunny Band, Cat Hairband), so no new art is needed.
+//= Items by number (rAthena scripts need the number, not the name): 1500001 Union Token, 1500012 Costume Union Poring Hat,
+//= 1500013 Costume Union Bunny Band, 1500014 Costume Union Cat Band.
+//==================================================================
+
+umi_town,146,150,4	script	Union Tailor#umi	4_F_01,{
+	mes "[Union Tailor]";
+	// Round 153: Union Token goods come only from Salem outside the Payon weapon shop (salem_payon_salem.txt).
+	mes "My costumes are sold by ^0000FFSalem^000000 now, outside the Payon weapon shop: everything bought with Union Tokens comes from Salem. 60 Union Tokens each, as before.";
+	close;
+	next;
+	switch (select("Costume Union Poring Hat:Costume Union Bunny Band:Costume Union Cat Band:Nothing")) {
+	case 1: .@item = 1500012; break;
+	case 2: .@item = 1500013; break;
+	case 3: .@item = 1500014; break;
+	default: close;
+	}
+	mes "[Union Tailor]";
+	if (countitem(1500001) < 60) { mes "That's 60 Union Tokens. Union quests and the daily gift will get you there."; close; }
+	if (!checkweight(.@item, 1)) { mes "You can't carry it. Make some room."; close; }
+	delitem 1500001, 60;
+	getitem .@item, 1;
+	mes "Here you are. Wear it in your costume slot!";
+	close;
+}

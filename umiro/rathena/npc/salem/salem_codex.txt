@@ -1,0 +1,71 @@
+//===== umiRO Salem: the Hunter's Codex ====================
+//= A book in the Union Hall (92,62) that counts Salem's own monsters each character has beaten. Finish an entry (100 of a
+//= monster, or 1 of a boss) and claim it once: 5 Union Tokens (1500001) for a monster, 10 for a boss.
+//= 55 entries: the first 10 (Union Fields, Orchard and Caverns) and, since round 93, every later map's monsters and mini boss
+//= (Union Isle to Union Keep). Filling it all pays 370 tokens.
+//= Counts are character variables umi_cx_<monster id>. A claimed entry is umi_cx_c_<monster id> = 1; the first 10 entries
+//= also count as claimed if their bit is set in umi_cx_claimed (how they were kept before round 93).
+//= To add a monster: add its id, how many to beat and the tokens it pays at the same position in the three arrays below,
+//= and make sure its id is inside the range checked in OnNPCKillEvent.
+//==================================================================
+
+function	script	F_UmiCodexList	{
+	setarray $@umi_cx_id[0], 31001, 31004, 31007, 31009, 31010, 31012, 31003, 31005, 31011, 31013,
+		31014, 31015, 31017, 31018, 31020, 31021, 31023, 31024, 31026, 31027, 31029, 31030, 31032, 31033, 31035, 31036, 31038, 31039, 31041, 31042, 31044, 31045, 31047, 31048, 31050, 31051, 31053, 31054, 31056, 31057,
+		31016, 31019, 31022, 31025, 31028, 31031, 31034, 31037, 31040, 31043, 31046, 31049, 31052, 31055, 31058;
+	setarray $@umi_cx_need[0], 100, 100, 100, 100, 100, 100, 1, 1, 1, 1,
+		100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+		1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1;
+	setarray $@umi_cx_pay[0], 5, 5, 5, 5, 5, 5, 10, 10, 10, 10,
+		5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+		10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10;
+	return;
+}
+
+// F_UmiCodexClaimed(index): 1 if that entry was already claimed by the attached character.
+function	script	F_UmiCodexClaimed	{
+	.@i = getarg(0);
+	if (getd("umi_cx_c_" + $@umi_cx_id[.@i])) return 1;
+	if (.@i < 10 && (umi_cx_claimed & (1 << .@i))) return 1;
+	return 0;
+}
+
+umi_hall,92,62,4	script	Hunter's Codex#umi	4_BOARD3,{
+	callfunc "F_UmiCodexList";
+	.@total = getarraysize($@umi_cx_id);
+	mes "[Hunter's Codex]";
+	mes "Salem's own monsters you've beaten:";
+	.@ready = 0;
+	for (.@i = 0; .@i < .@total; .@i++) {
+		.@have = getd("umi_cx_" + $@umi_cx_id[.@i]);
+		if (.@have > $@umi_cx_need[.@i]) .@have = $@umi_cx_need[.@i];
+		.@done = callfunc("F_UmiCodexClaimed", .@i);
+		if (.@have >= $@umi_cx_need[.@i] && !.@done) .@ready++;
+		.@line$ = "- " + getmonsterinfo($@umi_cx_id[.@i], MOB_NAME) + ": " + .@have + "/" + $@umi_cx_need[.@i];
+		if (.@done) .@line$ = "^008800" + .@line$ + " (claimed)^000000";
+		mes .@line$;
+		if (.@i % 12 == 11 && .@i < .@total - 1) { next; mes "[Hunter's Codex]"; }
+	}
+	next;
+	switch (select((.@ready ? "Claim finished entries" : "") + ":" + (getgmlevel() >= 60 ? "(GM) Finish my codex" : "") + ":Close")) {
+	case 1:
+		.@pay = 0;
+		for (.@i = 0; .@i < .@total; .@i++)
+			if (getd("umi_cx_" + $@umi_cx_id[.@i]) >= $@umi_cx_need[.@i] && !callfunc("F_UmiCodexClaimed", .@i)) { setd "umi_cx_c_" + $@umi_cx_id[.@i], 1; .@pay += $@umi_cx_pay[.@i]; }
+		callfunc "F_UmiOwe", .@pay;
+		mes "[Hunter's Codex]";
+		mes "Well hunted! " + .@pay + " Union Tokens for your finished entries.";
+		close;
+	case 2:
+		for (.@i = 0; .@i < .@total; .@i++) setd "umi_cx_" + $@umi_cx_id[.@i], $@umi_cx_need[.@i];
+		mes "[Hunter's Codex]";
+		mes "Every entry is filled in for you.";
+		close;
+	}
+	close;
+
+OnNPCKillEvent:
+	if (killedrid < 31001 || killedrid > 31058) end;
+	setd "umi_cx_" + killedrid, getd("umi_cx_" + killedrid) + 1;
+	end;
+}

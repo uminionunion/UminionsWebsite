@@ -1,0 +1,8 @@
+// umiRO: account rules (both worlds share one account table, made by the Button024 window).
+// Accounts are made only through the Uminion website (no "_M/_F" sign-ups in the game).
+new_account: no
+// Passwords are stored as MD5 hashes, never as plain text.
+use_MD5_passwords: yes
+// Every player reaches the login server through umiRO's WebSocket bridge, so they all share one IP address here.
+// Banning an IP after wrong passwords would lock everybody out at once, so that is switched off.
+ipban_dynamic_pass_failure_ban: no

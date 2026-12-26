@@ -1,0 +1,4 @@
+// umiRO Odin (Episode 1, classic pre-renewal)
+// No 4-digit PIN screen: players already signed in to Uminion to get here.
+pincode_enabled: no
+// New characters start in the classic Novice Training Grounds.

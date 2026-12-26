@@ -2287,6 +2287,30 @@ button {
 
 			<!-- This Code ABOVE is part of: "GitHub Quest#34's Part 1 of Z: (part of 'test001' of:) 'inserting the ROOT-id-code that our react will use for creating the 'MainHub' of our ReactNavBar"-->
 
+			<!-- umiRO GAME (Salem, 2026-12-25): the "Play umiRO?" button BELOW is ONLY for the umiRO game (Ragnarok Online, umiro/README.md). -->
+			<!-- It sits at the top left of the front page while the uHub is closed, and opens the umiRO game window, which the uHub's -->
+			<!-- code draws (includes/uhub/src/App.tsx listens for the "umiro:open" event). Nothing else on this page uses it. -->
+			<style>
+				/* umiRO game: the "Play umiRO?" button (top left, hidden while the uHub is open). */
+				#umiroPlayButton {
+					position: fixed; top: 10px; left: 12px; z-index: 10001;
+					padding: 6px 12px; border: 1px solid #fbbf24; border-radius: 9999px;
+					background: rgba(17, 24, 39, 0.85); color: #fbbf24; font: 600 14px/1.2 system-ui, sans-serif; cursor: pointer;
+				}
+				#umiroPlayButton:hover { background: #fbbf24; color: #111827; }
+				body.uhub-is-open #umiroPlayButton { display: none; }
+				/* umiRO game on phones (Salem, 2026-12-25: "works for mobile aswell very well"): a finger-sized button, clear of a */
+				/* phone's notch and rounded corners. */
+				@media (pointer: coarse), (max-width: 640px) {
+					#umiroPlayButton {
+						top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left));
+						min-height: 44px; padding: 10px 16px; font-size: 15px; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+					}
+				}
+			</style>
+			<button type="button" id="umiroPlayButton" aria-label="Play umiRO, the Uminion Union's Ragnarok Online game" onclick="window.dispatchEvent(new CustomEvent('umiro:open'))">&#9876; Play umiRO?</button>
+			<!-- umiRO GAME: the "Play umiRO?" button ABOVE is only for the umiRO game. -->
+
 
 
 

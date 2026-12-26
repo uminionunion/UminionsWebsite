@@ -1,0 +1,103 @@
+//===== umiRO Salem: the Union Wilds ====================
+//= 100 lands (umi_w001 to umi_w100: 71 fields and 29 dungeons) made by tools/gen-salem-wilds.py, whose list is
+//= npc/salem/salem_wilds_list.txt.
+//= Monster levels climb from 100 on the first land to 1,000 on the last; each land has three monster kinds and a boss.
+//= Wilds Warden (Union Town 140,134): lists every land with its level, twelve to a page, and takes you there.
+//= Wilds Gate (one on each land, beside where you arrive): back to Union Town, to the Wilds Camp (salem_wilds_camp.txt), or on
+//= to the next or previous land.
+//= Wilds Sight: a monster's flee grows with its level, so a level 255 character would almost never hit a level 1,000
+//= monster. On a Wilds land everyone gets extra HIT of (land level - 250), so fighting there feels like fighting level
+//= 250 monsters for accuracy only (their HP, attack and defense stay at their full level). It ends within 10 seconds of
+//= leaving the Wilds. It uses status SC_INCHIT, so it also ends any other HIT bonus of that status.
+//= Free to use: no zeny, tokens or items.
+//==================================================================
+
+// The Wilds Warden's talk: every land by level, twelve to a page, the Wilds Camp, and what Wilds Sight is. Used by the
+// Warden in Union Town and the one in the Wilds Camp (salem_wilds_camp.txt).
+function	script	F_UmiWildsWarden	{
+	callfunc "F_UmiWildsCatalog";
+	mes "[Wilds Warden]";
+	mes "Beyond Salem lie the Union Wilds: " + $@umi_w_n + " lands, from level " + $@umi_w_lv[0] + " monsters to level " + $@umi_w_lv[$@umi_w_n - 1] + ".";
+	mes "Each has its own monsters, a boss every hour and quest givers who want what those monsters drop.";
+	next;
+	.@page = 0;
+	while (1) {
+		.@menu$ = "";
+		for (.@i = .@page * 12; .@i < .@page * 12 + 12 && .@i < $@umi_w_n; .@i++)
+			.@menu$ = .@menu$ + "Lv " + $@umi_w_lv[.@i] + " " + $@umi_w_name$[.@i] + ":";
+		.@more = (.@page * 12 + 12 < $@umi_w_n);
+		.@menu$ = .@menu$ + (.@more ? "Next page" : "") + ":" + (.@page ? "Previous page" : "") + ":Wilds Camp (rest, storage, supplies):What is Wilds Sight?:Stay here";
+		.@pick = select(.@menu$) - 1;
+		.@shown = min(12, $@umi_w_n - .@page * 12);
+		if (.@pick < .@shown) {
+			.@k = .@page * 12 + .@pick;
+			// Warp straight from the menu (no close first), so the move happens while the talk is open.
+			warp $@umi_w_map$[.@k], $@umi_w_x[.@k], $@umi_w_y[.@k];
+			end;
+		}
+		.@pick -= .@shown;
+		if (.@pick == 0) { .@page++; continue; }
+		if (.@pick == 1) { .@page--; continue; }
+		if (.@pick == 2) { warp "umi_wcamp", 212, 236; end; }
+		if (.@pick == 3) {
+			mes "[Wilds Warden]";
+			mes "The higher a monster's level, the harder it is to hit. In the Wilds you get Wilds Sight: extra HIT of the land's level minus 250.";
+			mes "So on a level 1,000 land you aim as if the monsters were level 250. They still hit as hard and last as long as their level says.";
+			next;
+			continue;
+		}
+		close;
+	}
+	end;
+}
+
+umi_town,140,134,4	script	Wilds Warden#umi	4_M_JOB_HUNTER,{
+	callfunc "F_UmiWildsWarden";
+	end;
+
+OnPCLoadMapEvent:
+	callfunc "F_UmiWildsSight";
+	end;
+OnSightCheck:
+	callfunc "F_UmiWildsSight";
+	end;
+}
+
+// Gives or ends Wilds Sight for the attached player, and checks again in 10 seconds while they stay in the Wilds.
+function	script	F_UmiWildsSight	{
+	callfunc "F_UmiWildsCatalog";
+	.@m$ = strcharinfo(3);
+	deltimer "Wilds Warden#umi::OnSightCheck";
+	if (getstrlen(.@m$) == 8 && substr(.@m$, 0, 4) == "umi_w") {
+		.@k = atoi(substr(.@m$, 5, 7)) - 1;
+		if (.@k >= 0 && .@k < $@umi_w_n) {
+			callfunc "F_UmiWildsVisit", .@k; // the Wilds Explorer counts it (salem_wilds_explore.txt)
+			.@bonus = $@umi_w_lv[.@k] - 250;
+			if (.@bonus > 0) sc_start SC_INCHIT, 15000, .@bonus;
+			addtimer 10000, "Wilds Warden#umi::OnSightCheck";
+			return;
+		}
+	}
+	if (getstatus(SC_INCHIT)) sc_end SC_INCHIT;
+	return;
+}
+
+// One on each land (salem_wilds_list.txt duplicates it): back to Union Town.
+-	script	UmiWildsGate	-1,{
+	callfunc "F_UmiWildsCatalog";
+	.@k = atoi(delchar(strnpcinfo(2), 0)) - 1;
+	mes "[Wilds Gate]";
+	mes "You're in " + $@umi_w_name$[.@k] + " (monsters level " + $@umi_w_lv[.@k] + "). Its boss is the " + $@umi_w_boss$[.@k] + ".";
+	next;
+	// (Not with ?: here: rAthena works out both sides, and the first or last land has no neighbour on one side.)
+	.@next$ = ""; .@prev$ = "";
+	if (.@k + 1 < $@umi_w_n) .@next$ = "Next land: Lv " + $@umi_w_lv[.@k + 1] + " " + $@umi_w_name$[.@k + 1];
+	if (.@k > 0) .@prev$ = "Previous land: Lv " + $@umi_w_lv[.@k - 1] + " " + $@umi_w_name$[.@k - 1];
+	switch (select("Back to Union Town:Wilds Camp:" + .@next$ + ":" + .@prev$ + ":Stay here")) {
+	case 1: warp "umi_town", 140, 145; end;
+	case 2: warp "umi_wcamp", 212, 236; end;
+	case 3: warp $@umi_w_map$[.@k + 1], $@umi_w_x[.@k + 1], $@umi_w_y[.@k + 1]; end;
+	case 4: warp $@umi_w_map$[.@k - 1], $@umi_w_x[.@k - 1], $@umi_w_y[.@k - 1]; end;
+	}
+	end;
+}

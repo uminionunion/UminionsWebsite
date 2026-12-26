@@ -1,0 +1,47 @@
+//===== umiRO Salem: the Union Fortune Teller ====================
+//= An NPC in Union Town (142,146). Once per character per day she draws a fortune card, says a short fortune and casts one
+//= of six blessings on the player for 30 minutes (Blessing, Increase AGI, Gloria, Magnificat, Assumptio or Angelus).
+//= To change the blessings: edit .sc[], .lv[], .name$[] and .say$[] in OnInit (all four lists keep the same order). Times
+//= are in milliseconds (.ms). Status names are rAthena's SC_ constants.
+//= Char var: umi_fortune_day (YYYYMMDD of the last fortune). A GM can reset it to test again.
+//= Free: no zeny, tokens or items.
+//==================================================================
+
+umi_town,142,146,4	script	Union Fortune Teller#umi	4_F_MADAME,{
+	.@today = gettime(DT_YYYYMMDD);
+	mes "[Union Fortune Teller]";
+	mes "One card a day, traveler. The cards bless whoever draws them, for half an hour.";
+	next;
+	.@menu$ = "Draw today's fortune:What can the cards do?:Goodbye";
+	if (getgmlevel() >= 60) .@menu$ = .@menu$ + ":(GM) Reset my fortune for today";
+	switch (select(.@menu$)) {
+	case 1:
+		mes "[Union Fortune Teller]";
+		if (umi_fortune_day == .@today) { mes "You've drawn today's card already. The deck rests until tomorrow."; close; }
+		umi_fortune_day = .@today;
+		.@k = rand(getarraysize(.sc));
+		sc_start .sc[.@k], .ms, .lv[.@k];
+		mes "Your fortune: " + .say$[.@k];
+		mes "The cards give you " + .name$[.@k] + " for 30 minutes.";
+		close;
+	case 2:
+		mes "[Union Fortune Teller]";
+		mes "Each day you may draw one card. It gives one of these for 30 minutes:";
+		for (.@i = 0; .@i < getarraysize(.sc); .@i++) mes "- " + .name$[.@i];
+		close;
+	case 4:
+		umi_fortune_day = 0;
+		mes "[Union Fortune Teller]";
+		mes "Your fortune for today is reset.";
+		close;
+	}
+	close;
+
+OnInit:
+	.ms = 1800000;
+	setarray .sc[0], SC_BLESSING, SC_INCREASEAGI, SC_GLORIA, SC_MAGNIFICAT, SC_ASSUMPTIO, SC_ANGELUS;
+	setarray .lv[0], 10, 10, 5, 5, 5, 10;
+	setarray .name$[0], "Blessing", "Increase AGI", "Gloria", "Magnificat", "Assumptio", "Angelus";
+	setarray .say$[0], "a clear head and steady hands today.", "swift feet carry you far.", "luck walks beside you.", "your strength of spirit returns quickly.", "harm finds you only half as often.", "a shield of light keeps you safe.";
+	end;
+}

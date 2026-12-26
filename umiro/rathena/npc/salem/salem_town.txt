@@ -1,0 +1,183 @@
+//===== umiRO Salem: Uminion Union Town (umi_town) =================
+//= Salem's home town: every new character starts here (worlds/salem/conf/char_conf.txt).
+//= NPCs use official looks, so no new client art is needed.
+//= Items by number (rAthena scripts need the number, not the name): 12622 Reins of Mount, 1500001 Union Token, 1500003 Union Mount Whistle, 1500004 Union Spirit Scroll, 1500005 Union Gift Box.
+//==================================================================
+
+// Union Founder (called Salem the Founder until round 153, when "Salem" became the NPC in Payon): welcome, a one-time starter kit per account, and the start of the Hall Errand quest.
+umi_town,140,150,4	script	Union Founder#umi	4_M_KNIGHT_GOLD,{
+	mes "[Union Founder]";
+	mes "Welcome to the Uminion Union, " + strcharinfo(0) + "!";
+	mes "This town belongs to every member. Help each other, and the Union helps you.";
+	next;
+	switch (select("Starter kit:Hall Errand:Tell me about Salem:" + (checkquest(70010) == 0 || checkquest(70010) == 1 ? "The Union charter" : "") + ":Goodbye")) {
+	case 1:
+		if (#UMIRO_SALEM_STARTER) {
+			mes "[Union Founder]";
+			mes "Your account already has its starter kit. Every character can ride with it: check your inventory or storage.";
+			close;
+		}
+		if (checkweight(1500003, 1, 1500004, 5, 1500001, 10, 12622, 1) == 0) {
+			mes "[Union Founder]";
+			mes "You're carrying too much. Put something in storage and come back.";
+			close;
+		}
+		#UMIRO_SALEM_STARTER = 1;
+		getitem 1500003, 1;
+		getitem 12622, 1;
+		getitem 1500004, 5;
+		callfunc "F_UmiOwe", 10;
+		mes "[Union Founder]";
+		mes "Here you go: a Union Mount Whistle and Reins of Mount (any class can ride, +25% speed),";
+		mes "5 Union Spirit Scrolls and 10 Union Tokens for the Quartermaster in the Union Hall.";
+		close;
+	case 2:
+		callfunc "F_SalemErrand", 0;
+		close;
+	case 3:
+		mes "[Union Founder]";
+		mes "Salem is the Union's own world: new maps, quests, mounts and events keep arriving here.";
+		mes "War of Emperium runs here every day, 5:30 to 7:30 PM Eastern. The WoE Herald in the Union Hall knows more.";
+		close;
+	case 4:
+		if (checkquest(70010) != 0 && checkquest(70010) != 1) close;
+		completequest 70010;
+		getexp 150000, 100000;
+		callfunc "F_UmiOwe", 50; // Union Token
+		getitem 1500005, 2;  // Union Gift Box
+		mes "[Union Founder]";
+		mes "Our charter! I signed this the day the Union began. Thank you, " + strcharinfo(0) + ".";
+		mes "Take 50 Union Tokens and two Union Gift Boxes. The Union remembers its friends.";
+		announce "[Salem] " + strcharinfo(0) + " returned the Union's lost charter to the Founder!", bc_map;
+		close;
+	}
+	close;
+
+OnInit:
+	questinfo QTYPE_QUEST, QMARK_YELLOW, "checkquest(70003) == -1 && checkquest(70004) == -1";
+	end;
+}
+
+// Hall Errand (quests 70003 -> 70004): the Founder sends you to the Quartermaster, then to the WoE Herald.
+function	script	F_SalemErrand	{
+	.@step = getarg(0); // 0 = Founder, 1 = Quartermaster, 2 = Herald
+	if (.@step == 0) {
+		if (checkquest(70003) == -1 && checkquest(70004) == -1) {
+			mes "[Union Founder]";
+			mes "Could you run an errand? Take my greetings to the Quartermaster in the Union Hall.";
+			setquest 70003;
+			return;
+		}
+		mes "[Union Founder]";
+		if (checkquest(70004) == 2) mes "You finished my errand. Thank you!";
+		else mes "The Quartermaster and the WoE Herald are in the Union Hall. The Union Gatekeeper takes you there.";
+		return;
+	}
+	if (.@step == 1 && (checkquest(70003) == 0 || checkquest(70003) == 1)) {
+		completequest 70003;
+		setquest 70004;
+		mes "[Quartermaster]";
+		mes "Greetings from Salem? Then the Herald must hear them too. He's by the banners.";
+		return 1;
+	}
+	if (.@step == 2 && (checkquest(70004) == 0 || checkquest(70004) == 1)) {
+		completequest 70004;
+		getexp 5000, 3000;
+		getitem 1500005, 1;
+		callfunc "F_UmiOwe", 20;
+		mes "[WoE Herald]";
+		mes "The Founder's greetings! The Union thanks you: a Union Gift Box and 20 Union Tokens.";
+		return 1;
+	}
+	return 0;
+}
+
+umi_town,144,146,4	script	Kafra Employee::kaf_umi_town	4_F_KAFRA1,{
+	cutin "kafra_01", 2;
+	callfunc "F_Kafra", 0, 10, 1, 40, 700;
+	savepoint "umi_town", 140, 140, 1, 1;
+	callfunc "F_KafEnd", 0, 1, "in Uminion Union Town";
+}
+
+// Travel from town: the Union's own maps and the main cities.
+umi_town,144,134,4	script	Union Gatekeeper#umi	4_M_EDEN_GUARDER,{
+	mes "[Union Gatekeeper]";
+	mes "Where to, member?";
+	next;
+	switch (select("Uminion Union Hall:Union Fields:Union Caverns (dungeon):Union Arena (PvP, no loss):Union Event Hall (trivia):Union Orchard:Union Shore:Union Peak:Union Market:Union Grove:Union Isle:Union Crypt (dungeon):Union Frostfield:Union Sands:Union Forge (dungeon):Union Marsh:Union Canyon:Union Tomb (dungeon):Union Highlands:Union Clockworks (dungeon):Union Abyss (dungeon):Union Ruins (dungeon):Union Glacier (dungeon):Union Gardens:Union Keep (dungeon):Prontera:Izlude:Cancel")) {
+	case 1: warp "umi_hall", 102, 40; end;
+	case 2: warp "umi_fild", 200, 200; end;
+	case 3: warp "umi_dun01", 20, 178; end;
+	case 4: warp "umi_arena", 50, 50; end;
+	case 5: warp "umi_event", 110, 97; end;
+	case 6: warp "umi_fild2", 200, 200; end;
+	case 7: warp "umi_shore", 199, 201; end;
+	case 8: warp "umi_peak", 199, 199; end;
+	case 9: warp "umi_market", 128, 146; end;
+	case 10: warp "umi_grove", 140, 200; end;
+	case 11: warp "umi_isle", 70, 66; end;
+	case 12: warp "umi_crypt", 120, 240; end;
+	case 13: warp "umi_frost", 146, 150; end;
+	case 14: warp "umi_sands", 160, 200; end;
+	case 15: warp "umi_forge", 126, 68; end;
+	case 16: warp "umi_marsh", 203, 202; end;
+	case 17: warp "umi_canyon", 200, 200; end;
+	case 18: warp "umi_tomb", 150, 50; end;
+	case 19: warp "umi_high", 200, 200; end;
+	case 20: warp "umi_clock", 100, 100; end;
+	case 21: warp "umi_abyss", 160, 160; end;
+	case 22: warp "umi_ruins", 100, 100; end;
+	case 23: warp "umi_glacier", 150, 150; end;
+	case 24: warp "umi_garden", 150, 150; end;
+	case 25: warp "umi_keep", 200, 200; end;
+	case 26: warp "prontera", 156, 191; end;
+	case 27: warp "izlude", 128, 146; end;
+	}
+	close;
+}
+
+// The way in (Salem, Dec 25: new characters now start where they do on Odin and Loki, not in Union Town). One Union Gate in
+// Prontera and one in Izlude take anyone to Union Town; Union Town's own Gatekeeper goes everywhere else from there.
+-	script	UmiUnionGate	-1,{
+	mes "[Union Gate]";
+	mes "This way to Uminion Union Town: the Union Guide, the Union Mirror for your skin tone, the Gatekeeper to all of the Union's lands, and today's news.";
+	next;
+	if (select("Go to Union Town:Not now") == 2) close;
+	warp "umi_town", 140, 140;
+	end;
+}
+prontera,151,193,4	duplicate(UmiUnionGate)	Union Gate#uprt	4_M_EDEN_GUARDER
+izlude,131,150,4	duplicate(UmiUnionGate)	Union Gate#uizl	4_M_EDEN_GUARDER
+
+// Daily gift: once a day per account, 3 Union Tokens, one more for each day in a row (up to 9), a Gift Box every 7th day.
+umi_town,136,134,4	script	Union Daily Gift#umi	4_TREASURE_BOX,{
+	.@today = gettime(DT_YYYYMMDD);
+	if (#UMIRO_SALEM_DAILY == .@today) {
+		mes "[Union Daily Gift]";
+		mes "Today's gift is already yours. Come back tomorrow (the day turns at midnight Eastern).";
+		close;
+	}
+	// A streak of days in a row adds a token a day, up to 9 tokens on day 7 and after; every 7th day adds a Union Gift Box.
+	.@yesterday = atoi(gettimestr("%Y%m%d", 9, gettimetick(2) - 86400));
+	if (#UMIRO_SALEM_DAILY == .@yesterday) #UMIRO_SALEM_STREAK++;
+	else #UMIRO_SALEM_STREAK = 1;
+	.@tokens = 2 + min(#UMIRO_SALEM_STREAK, 7);
+	if (checkweight(1500001, .@tokens, 1500005, 1) == 0) { mes "[Union Daily Gift]"; mes "You're carrying too much."; close; }
+	#UMIRO_SALEM_DAILY = .@today;
+	callfunc "F_UmiOwe", .@tokens;
+	mes "[Union Daily Gift]";
+	mes .@tokens + " Union Tokens! Day " + #UMIRO_SALEM_STREAK + " in a row.";
+	if (#UMIRO_SALEM_STREAK % 7 == 0) {
+		getitem 1500005, 1;
+		mes "A full week: a Union Gift Box too!";
+	}
+	mes "See you tomorrow.";
+	close;
+}
+
+umi_town,132,140,4	shop	Union Tool Dealer#umi	4_F_ALCHE,501:-1,502:-1,503:-1,504:-1,506:-1,601:-1,602:-1,611:-1,645:-1,656:-1,1750:-1,1770:-1
+
+// rAthena's helpers, placed in town too.
+umi_town,128,146,4	duplicate(UmiHealer)	Healer#umi	4_F_NOVICE
+umi_town,126,134,4	duplicate(Reset Girl)	Reset Girl#umi	124
+umi_town,154,134,4	duplicate(Stylist#custom_stylist)	Stylist#umi	122

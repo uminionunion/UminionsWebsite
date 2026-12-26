@@ -1,0 +1,85 @@
+//===== umiRO Salem: the Union Passport ====================
+//= A stamp for each of Salem's 29 own places, the first time a character arrives there (a map load event). The Passport Clerk
+//= in Union Town (138,140) shows the stamps; all 29 earn 20 Union Tokens (1500001) and a Union Gift Box (1500005), once.
+//= Stamps are bits in umi_passport; the reward is umi_passport_paid.
+//==================================================================
+
+umi_town	mapflag	loadevent
+umi_hall	mapflag	loadevent
+umi_fild	mapflag	loadevent
+umi_arena	mapflag	loadevent
+umi_event	mapflag	loadevent
+umi_dun01	mapflag	loadevent
+umi_dun02	mapflag	loadevent
+umi_fild2	mapflag	loadevent
+umi_shore	mapflag	loadevent
+umi_trial	mapflag	loadevent
+umi_peak	mapflag	loadevent
+umi_market	mapflag	loadevent
+umi_grove	mapflag	loadevent
+umi_vault	mapflag	loadevent
+umi_isle	mapflag	loadevent
+umi_crypt	mapflag	loadevent
+umi_frost	mapflag	loadevent
+umi_sands	mapflag	loadevent
+umi_forge	mapflag	loadevent
+umi_marsh	mapflag	loadevent
+umi_canyon	mapflag	loadevent
+umi_tomb	mapflag	loadevent
+umi_high	mapflag	loadevent
+umi_clock	mapflag	loadevent
+umi_abyss	mapflag	loadevent
+umi_ruins	mapflag	loadevent
+umi_glacier	mapflag	loadevent
+umi_garden	mapflag	loadevent
+umi_keep	mapflag	loadevent
+
+-	script	salem_passport	-1,{
+OnPCLoadMapEvent:
+	callfunc "F_UmiPassportList";
+	.@m$ = strcharinfo(3);
+	for (.@i = 0; .@i < 29; .@i++) {
+		if ($@umi_pp_map$[.@i] != .@m$) continue;
+		if (umi_passport & (1 << .@i)) end;
+		umi_passport |= (1 << .@i);
+		dispbottom "[Salem] Union Passport: new stamp, " + $@umi_pp_name$[.@i] + ".";
+		end;
+	}
+	end;
+}
+
+function	script	F_UmiPassportList	{
+	setarray $@umi_pp_map$[0], "umi_town", "umi_hall", "umi_fild", "umi_arena", "umi_event", "umi_dun01", "umi_dun02", "umi_fild2", "umi_shore", "umi_trial", "umi_peak", "umi_market", "umi_grove", "umi_vault", "umi_isle", "umi_crypt", "umi_frost", "umi_sands", "umi_forge", "umi_marsh", "umi_canyon", "umi_tomb", "umi_high", "umi_clock", "umi_abyss", "umi_ruins", "umi_glacier", "umi_garden", "umi_keep";
+	setarray $@umi_pp_name$[0], "Union Town", "Union Hall", "Union Fields", "Union Arena", "Union Event Hall", "Union Caverns", "Deep Union Caverns", "Union Orchard", "Union Shore", "Union Trial Hall", "Union Peak", "Union Market", "Union Grove", "Union Vault", "Union Isle", "Union Crypt", "Union Frostfield", "Union Sands", "Union Forge", "Union Marsh", "Union Canyon", "Union Tomb", "Union Highlands", "Union Clockworks", "Union Abyss", "Union Ruins", "Union Glacier", "Union Gardens", "Union Keep";
+	return;
+}
+
+umi_town,138,140,4	script	Passport Clerk#umi	4_F_KAFRA1,{
+	callfunc "F_UmiPassportList";
+	mes "[Passport Clerk]";
+	mes "Your Union Passport gets a stamp for each of Salem's own places you visit. Collect all 29 for a prize!";
+	.@have = 0; .@missing$ = "";
+	for (.@i = 0; .@i < 29; .@i++) {
+		if (umi_passport & (1 << .@i)) .@have++;
+		else .@missing$ += (.@missing$ == "" ? "" : ", ") + $@umi_pp_name$[.@i];
+	}
+	mes "Stamps: " + .@have + " of 29.";
+	if (.@missing$ != "") mes "Still to visit: " + .@missing$ + ".";
+	next;
+	switch (select((.@have == 29 && !umi_passport_paid ? "Claim my prize" : "") + ":" + (getgmlevel() >= 60 ? "(GM) Stamp my passport" : "") + ":Close")) {
+	case 1:
+		if (!checkweight(1500001, 20, 1500005, 1)) { mes "[Passport Clerk]"; mes "Your bag is too heavy."; close; }
+		umi_passport_paid = 1;
+		callfunc "F_UmiOwe", 20;
+		getitem 1500005, 1;
+		mes "[Passport Clerk]";
+		mes "A full passport! Here are 20 Union Tokens and a Union Gift Box.";
+		close;
+	case 2:
+		umi_passport = (1 << 29) - 1;
+		mes "[Passport Clerk]";
+		mes "Every stamp is in.";
+		close;
+	}
+	close;
+}

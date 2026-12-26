@@ -1,0 +1,27 @@
+//===== umiRO Salem: the Union Pet Keeper ====================
+//= In Union Town, sells pet eggs, the Pet Incubator that hatches them, and Pet Food, for zeny, up to 10 at a time.
+//= Items by number: 9001 Poring Egg, 9002 Drops Egg, 9003 Poporing Egg, 9004 Lunatic Egg, 9006 Chonchon Egg,
+//= 643 Pet Incubator, 537 Pet Food.
+//==================================================================
+
+umi_town,150,152,4	script	Union Pet Keeper#umi	4_F_JOB_HUNTER,{
+	setarray .@item[0], 9001, 9002, 9003, 9004, 9006, 643, 537;
+	setarray .@cost[0], 20000, 20000, 30000, 25000, 25000, 3000, 1000;
+	mes "[Union Pet Keeper]";
+	mes "Every member needs a friend. Buy an egg, hatch it with a Pet Incubator, and keep it fed with Pet Food.";
+	next;
+	.@menu$ = "";
+	for (.@i = 0; .@i < 7; .@i++) .@menu$ += getitemname(.@item[.@i]) + " (" + F_InsertComma(.@cost[.@i]) + "z):";
+	.@pick = select(.@menu$ + "Just looking") - 1;
+	if (.@pick >= 7) close;
+	mes "[Union Pet Keeper]";
+	mes "How many " + getitemname(.@item[.@pick]) + "? (1 to 10)";
+	input .@n, 1, 10;
+	.@total = .@n * .@cost[.@pick];
+	if (Zeny < .@total) { mes "That's " + F_InsertComma(.@total) + "z, more than you have."; close; }
+	if (!checkweight(.@item[.@pick], .@n)) { mes "You can't carry that many."; close; }
+	Zeny -= .@total;
+	getitem .@item[.@pick], .@n;
+	mes "Here you go: " + .@n + " " + getitemname(.@item[.@pick]) + " for " + F_InsertComma(.@total) + "z.";
+	close;
+}
