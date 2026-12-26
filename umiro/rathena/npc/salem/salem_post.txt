@@ -1,0 +1,51 @@
+//===== umiRO Salem: Union Post (daily deliveries) ==================
+//= Union Postman (Union Town): once a day, two letters to deliver, to the Orchard Keeper (Union Orchard) and the
+//= Cavern Warden (Union Caverns). Both NPCs take their letter first thing when you talk to them (F_SalemPost).
+//= 70012 / 70013 Union Post. Pays 6 Union Tokens and a Fly Wing bundle; a good first tour of Salem's maps.
+//= Items by number (rAthena scripts need the number, not the name): 601 Fly Wing, 1500001 Union Token.
+//==================================================================
+
+umi_town,134,150,4	script	Union Postman#umi	4_M_01,{
+	mes "[Union Postman]";
+	.@a = checkquest(70012); .@b = checkquest(70013);
+	if (.@a == -1 && .@b == -1) {
+		if (#UMIRO_POST_DAY == gettime(DT_YYYYMMDD)) { mes "Today's post is delivered. Thank you! New letters tomorrow."; close; }
+		mes "Two letters today: one for the Orchard Keeper in the Union Orchard, one for the Cavern Warden in the Union Caverns.";
+		mes "The Union Gatekeeper takes you to both. Will you carry them?";
+		next;
+		if (select("I'll deliver them:Not today") == 2) close;
+		setquest 70012;
+		setquest 70013;
+		mes "[Union Postman]";
+		mes "Thank you! Both letters are in your quest log.";
+		close;
+	}
+	if (.@a != 2 || .@b != 2) {
+		mes "Still to deliver:" + (.@a != 2 ? " the Orchard Keeper" : "") + (.@b != 2 ? " the Cavern Warden" : "") + ".";
+		close;
+	}
+	erasequest 70012;
+	erasequest 70013;
+	#UMIRO_POST_DAY = gettime(DT_YYYYMMDD);
+	getexp 3000, 2000;
+	callfunc "F_UmiOwe", 6;
+	getitem 601, 5;
+	mes "Both delivered! 6 Union Tokens and 5 Fly Wings for your trouble. See you tomorrow.";
+	close;
+
+OnInit:
+	questinfo QTYPE_DAILYQUEST, QMARK_YELLOW, "checkquest(70012) == -1 && #UMIRO_POST_DAY != gettime(DT_YYYYMMDD)";
+	end;
+}
+
+// Called at the start of the Orchard Keeper's and the Cavern Warden's talk with their quest number: takes the letter, then
+// the NPC's own talk goes on.
+function	script	F_SalemPost	{
+	.@q = getarg(0);
+	if (checkquest(.@q) != 0 && checkquest(.@q) != 1) return;
+	completequest .@q;
+	mes "[" + strnpcinfo(1) + "]";
+	mes "A letter from the Union Post, for me? Thank you!";
+	next;
+	return;
+}

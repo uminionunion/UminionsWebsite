@@ -1,0 +1,272 @@
+//===== umiRO Salem: Salem, outside the Payon weapon shop (round 153) =====
+//= Salem (2026-12-26): "make it that one can only receive unionTokens rewards or items from a character named "Salem" outside the
+//=   payon weapon shop. Lets also allow this character, "Salem", be able to exchange 1 unionDollar for 10 unionTokens. This way if a
+//=   user has any unionDollars, the option to convert unionDollars to unionTokens is doable"
+//=
+//= 1. Union Tokens earned anywhere (quests, bounties, the riddle, bosses, events, prizes by mail, the Union Gift Box) are no longer put
+//=    in the bag. F_UmiOwe adds them to what Salem keeps for that character (table umiro_token_owed, one row per character: tokens are
+//=    never shared between characters or accounts). The player collects them here.
+//= 2. Everything bought with Union Tokens is bought here: the Union Exchange's supplies, the Quartermaster's goods, the Union Tailor's
+//=    costumes, the Guild Registrar's Emperium, the Union Smith's cape, the Orchard Keeper's hat, the Shore Warden's charm, the Peak
+//=    Hermit's wings and the Union Artisan's ring. Those NPCs now send players here. Services paid in tokens (the Skill Trainer) stay where
+//=    they are: they hand out no item.
+//= 3. unionDollars -> Union Tokens: 1 unionDollar = 10 Union Tokens, one way, whole dollars, 1 to 100 at a time. Salem shows the amount
+//=    and asks the player to confirm, then writes a row in umiro_ud_exchange. The umiRO portal (umiro/portal/server.mjs,
+//=    processExchanges) asks the website to take the dollars from the member's own unionDollars with the member's own login, and writes
+//=    the answer back ('paid' or 'refused'). Salem hands the tokens over once the row says 'paid' (credited = 1 marks them handed over).
+//=    Nothing is ever paid by the Union. Full story: umiro/README.md Part 1, "unionDollars to Union Tokens".
+//= Items by number (rAthena scripts need the number, not the name): 1500001 Union Token.
+//====================================================================
+
+// Union Tokens a character has earned: kept by Salem until collected. callfunc "F_UmiOwe", <tokens>{, <char id>};
+// With no char id, the attached player's character. Safe with no player attached when a char id is given (prizes by mail).
+function	script	F_UmiOwe	{
+	.@n = getarg(0);
+	if (.@n <= 0) return;
+	.@cid = getarg(1, 0);
+	if (!.@cid && playerattached()) .@cid = getcharid(0);
+	if (!.@cid) return;
+	query_sql "INSERT INTO `umiro_token_owed` (`char_id`, `tokens`) VALUES (" + .@cid + ", " + .@n + ") ON DUPLICATE KEY UPDATE `tokens` = `tokens` + " + .@n;
+	// rAthena works out both sides of &&, so the attached player's character is read only when there is one.
+	.@mine = 0;
+	if (playerattached()) .@mine = (getcharid(0) == .@cid);
+	if (.@mine)
+		dispbottom "[Salem] " + .@n + " Union Token" + (.@n == 1 ? "" : "s") + " added to what Salem keeps for you. Collect them from Salem, outside the Payon weapon shop.", 0xFFDD66;
+	else {
+		.@name$ = "";
+		query_sql "SELECT `name` FROM `char` WHERE `char_id` = " + .@cid + " AND `online` = 1", .@name$;
+		if (.@name$ != "") message .@name$, "[Salem] " + .@n + " Union Token" + (.@n == 1 ? "" : "s") + " added to what Salem keeps for you. Collect them from Salem, outside the Payon weapon shop.";
+	}
+	return;
+}
+
+// The same for the character an account is playing now (events that pay everyone online). callfunc "F_UmiOweAid", <tokens>, <account id>;
+function	script	F_UmiOweAid	{
+	.@cid = 0;
+	query_sql "SELECT `char_id` FROM `char` WHERE `account_id` = " + getarg(1) + " AND `online` = 1 LIMIT 1", .@cid;
+	if (.@cid) callfunc "F_UmiOwe", getarg(0), .@cid;
+	return;
+}
+
+// How many tokens Salem keeps for the attached character.
+function	script	F_UmiOwed	{
+	.@n = 0;
+	query_sql "SELECT `tokens` FROM `umiro_token_owed` WHERE `char_id` = " + getcharid(0), .@n;
+	return .@n;
+}
+
+payon,141,158,4	script	Salem#umipay	4_M_KNIGHT_GOLD,{
+	callsub S_Credit; // unionDollar exchanges the website has finished since the last visit
+	.@owed = callfunc("F_UmiOwed");
+	mes "[Salem]";
+	mes "Welcome, member. All Union Tokens and everything bought with them come from me.";
+	mes "I'm keeping ^0000FF" + F_InsertComma(.@owed) + "^000000 Union Token" + (.@owed == 1 ? "" : "s") + " for you. You carry " + F_InsertComma(countitem(1500001)) + ".";
+	callsub S_Waiting;
+	next;
+	switch (select("Collect my Union Tokens:Buy with Union Tokens:Exchange unionDollars for Union Tokens:What are Union Tokens?:Goodbye")) {
+	case 1:
+		mes "[Salem]";
+		if (.@owed <= 0) { mes "I have nothing for you yet. Quests, bounties, riddles, bosses and events all pay Union Tokens, and I keep them here for you."; close; }
+		.@give = .@owed;
+		if (.@give > 30000 - countitem(1500001)) .@give = 30000 - countitem(1500001); // one bag slot holds 30,000
+		if (.@give <= 0) { mes "Your bag already holds as many Union Tokens as it can (30,000). Spend some first."; close; }
+		query_sql "UPDATE `umiro_token_owed` SET `tokens` = `tokens` - " + .@give + " WHERE `char_id` = " + getcharid(0) + " AND `tokens` >= " + .@give;
+		.@ok = 0;
+		query_sql "SELECT ROW_COUNT()", .@ok;
+		if (!.@ok) { mes "Something moved while we talked. Ask me again."; close; }
+		getitem 1500001, .@give;
+		mes "Here are " + F_InsertComma(.@give) + " Union Token" + (.@give == 1 ? "" : "s") + "." + (.@give < .@owed ? " I'll keep the other " + F_InsertComma(.@owed - .@give) + " for you." : "");
+		close;
+	case 2:
+		callsub S_Goods;
+		close;
+	case 3:
+		callsub S_Exchange;
+		close;
+	case 4:
+		mes "[Salem]";
+		mes "Union Tokens are the Salem world's reward coin. You earn them from quests, bounties, riddles, bosses and events, and I keep them for you until you collect them.";
+		mes "Spend them with me on supplies, costumes and Union gear, or on the Skill Trainer's lessons.";
+		mes "They're never real money. A member with unionDollars on uminion.com can turn them into Union Tokens here: 1 unionDollar for 10 tokens, one way.";
+		close;
+	}
+	close;
+
+// unionDollar exchanges that are done and not yet handed over, for this character: tokens into the bag (or kept, if the bag is full).
+S_Credit:
+	.@n = query_sql("SELECT `id`, `tokens` FROM `umiro_ud_exchange` WHERE `char_id` = " + getcharid(0) + " AND `state` = 'paid' AND `credited` = 0", .@xid, .@xtok);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		query_sql "UPDATE `umiro_ud_exchange` SET `credited` = 1 WHERE `id` = " + .@xid[.@i] + " AND `credited` = 0";
+		.@ok = 0;
+		query_sql "SELECT ROW_COUNT()", .@ok;
+		if (.@ok) callfunc "F_UmiOwe", .@xtok[.@i];
+	}
+	return;
+
+// Exchanges still waiting for the website, and refusals the player hasn't seen.
+S_Waiting:
+	.@w = 0;
+	query_sql "SELECT COUNT(*) FROM `umiro_ud_exchange` WHERE `char_id` = " + getcharid(0) + " AND `state` IN ('asked','sending','unsure')", .@w;
+	if (.@w) mes "One unionDollar exchange is still waiting for the website. If it goes through, I'll keep the tokens for you.";
+	return;
+
+S_Goods:
+	mes "[Salem]";
+	mes "What would you like? You carry ^0000FF" + F_InsertComma(countitem(1500001)) + "^000000 Union Tokens.";
+	next;
+	switch (select("Supplies (potions, wings, charms, berries):Union goods (scroll, gift box, crown):Costumes (60 tokens each):Emperium (30 tokens):Union Badge Cape (20 Sentry Badges + 30 tokens):Union Apple Hat (100 Apples + 20 tokens):Union Shell Charm (50 Clam Shells + 15 tokens):Union Wings (10 Peak Feathers + 50 tokens):Union Masterwork Ring (Shell Ring, Lantern + 30 tokens):Nothing")) {
+	case 1:
+		switch (select("10 White Potions (5 tokens):5 Blue Potions (6 tokens):10 Fly Wings (2 tokens):5 Butterfly Wings (3 tokens):3 Union Return Charms (4 tokens):3 Yggdrasil Berries (20 tokens):Nothing")) {
+		case 1: callsub S_Trade, 504, 10, 5, 0, 0;
+		case 2: callsub S_Trade, 505, 5, 6, 0, 0;
+		case 3: callsub S_Trade, 601, 10, 2, 0, 0;
+		case 4: callsub S_Trade, 602, 5, 3, 0, 0;
+		case 5: callsub S_Trade, 1500007, 3, 4, 0, 0;
+		case 6: callsub S_Trade, 607, 3, 20, 0, 0;
+		}
+		close;
+	case 2:
+		switch (select("Union Spirit Scroll (10 tokens):Union Gift Box (25 tokens):Uminion Union Crown (300 tokens):Nothing")) {
+		case 1: callsub S_Trade, 1500004, 1, 10, 0, 0;
+		case 2: callsub S_Trade, 1500005, 1, 25, 0, 0;
+		case 3: callsub S_Trade, 1500002, 1, 300, 0, 0;
+		}
+		close;
+	case 3:
+		mes "[Salem]";
+		mes "Costumes change how you look, not your stats. Wear them in your costume slot.";
+		next;
+		switch (select("Costume Union Poring Hat:Costume Union Bunny Band:Costume Union Cat Band:Nothing")) {
+		case 1: callsub S_Trade, 1500012, 1, 60, 0, 0;
+		case 2: callsub S_Trade, 1500013, 1, 60, 0, 0;
+		case 3: callsub S_Trade, 1500014, 1, 60, 0, 0;
+		}
+		close;
+	case 4:
+		mes "[Salem]";
+		mes "A guild needs an Emperium to be founded. With it in your bag, type ^0000FF/guild \"Your Guild Name\"^000000 in the chat box.";
+		next;
+		if (select("Buy an Emperium (30 tokens):Not now") == 2) close;
+		callsub S_Trade, 714, 1, 30, 0, 0;
+	case 5:
+		mes "[Salem]";
+		mes "The Union Smith's cape: DEF 3, MDEF 3, max HP +3%, for level 30 and up. Union Sentries drop the badges in the Union Caverns.";
+		next;
+		if (select("Make the cape:Not now") == 2) close;
+		callsub S_Trade, 1500009, 1, 30, 1500006, 20;
+	case 6:
+		mes "[Salem]";
+		if (#UMIRO_ORCHARD_DAY != gettime(DT_YYYYMMDD)) { mes "The Orchard Keeper's hat is for members who chased the Apple Thieves off the Union Orchard today. Help the Orchard Keeper first."; close; }
+		mes "The Union Apple Hat: DEX +2, LUK +2, +5% damage to brutes.";
+		next;
+		if (select("Make the hat:Not now") == 2) close;
+		callsub S_Trade, 1500010, 1, 20, 512, 100;
+	case 7:
+		mes "[Salem]";
+		if (#UMIRO_SHORE_DAY != gettime(DT_YYYYMMDD)) { mes "The Shore Warden's charm is for members who cleared the Union Shore today. Help the Shore Warden first."; close; }
+		mes "The Union Shell Charm: AGI +1, Flee +5.";
+		next;
+		if (select("Make the charm:Not now") == 2) close;
+		callsub S_Trade, 1500011, 1, 15, 965, 50;
+	case 8:
+		mes "[Salem]";
+		mes "Union Wings, from the Peak Hermit's feathers. The harpies and wolves of the Union Peak shed them.";
+		next;
+		if (select("Make Union Wings:Not now") == 2) close;
+		callsub S_Trade, 1500021, 1, 50, 1500020, 10;
+	case 9:
+		mes "[Salem]";
+		mes "The Union Artisan's Masterwork Ring needs a Union Shell Ring, a Union Lantern and 30 tokens.";
+		next;
+		if (select("Make the ring:Not now") == 2) close;
+		if (countitem(1500026) < 1) { mes "[Salem]"; mes "You need a " + getitemname(1500026) + "."; close; }
+		callsub S_Trade, 1500031, 1, 30, 1500028, 1, 1500026, 1;
+	}
+	close;
+
+// S_Trade <item>, <how many>, <tokens>, <other item or 0>, <how many of it>{, <second other item>, <how many>}
+S_Trade:
+	.@item = getarg(0); .@amount = getarg(1); .@cost = getarg(2); .@need = getarg(3); .@needn = getarg(4); .@need2 = getarg(5, 0); .@need2n = getarg(6, 0);
+	mes "[Salem]";
+	// rAthena works out both sides of || and ?:, so the other items are looked at only when there are some (countitem(0) is an error).
+	.@short = countitem(1500001) < .@cost;
+	.@ask$ = .@cost + " Union Tokens";
+	.@have$ = countitem(1500001) + " tokens";
+	if (.@need) {
+		if (countitem(.@need) < .@needn) .@short = 1;
+		.@ask$ += " and " + .@needn + " " + getitemname(.@need);
+		.@have$ += " and " + countitem(.@need) + " " + getitemname(.@need);
+	}
+	if (.@need2) {
+		if (countitem(.@need2) < .@need2n) .@short = 1;
+		.@ask$ += " and " + .@need2n + " " + getitemname(.@need2);
+	}
+	if (.@short) {
+		mes "That takes " + .@ask$ + ".";
+		mes "You carry " + .@have$ + "." + (callfunc("F_UmiOwed") ? " I'm keeping more tokens for you: collect them first." : "");
+		close;
+	}
+	if (!checkweight(.@item, .@amount)) { mes "You can't carry that. Make some room first."; close; }
+	delitem 1500001, .@cost;
+	if (.@need) delitem .@need, .@needn;
+	if (.@need2) delitem .@need2, .@need2n;
+	getitem .@item, .@amount;
+	mes "Here you go: " + (.@amount > 1 ? .@amount + " " : "") + getitemname(.@item) + ". Thank you, member.";
+	close;
+
+S_Exchange:
+	mes "[Salem]";
+	mes "A member with unionDollars on uminion.com can turn them into Union Tokens: ^0000FF1 unionDollar = 10 Union Tokens^000000.";
+	mes "It goes one way only: tokens can't be turned back into unionDollars. Whole dollars, 1 to 100 at a time.";
+	.@w = 0;
+	query_sql "SELECT COUNT(*) FROM `umiro_ud_exchange` WHERE `char_id` = " + getcharid(0) + " AND `state` IN ('asked','sending','unsure')", .@w;
+	if (.@w) { mes "Your last exchange is still waiting for the website. Ask me again in a minute."; close; }
+	next;
+	if (select("Exchange unionDollars:Not now") == 2) close;
+	mes "[Salem]";
+	mes "How many unionDollars? (1 to 100)";
+	.@d = 0;
+	input .@d;
+	if (.@d < 1 || .@d > 100) { mes "Whole dollars from 1 to 100, please."; close; }
+	next;
+	mes "[Salem]";
+	mes "Exchange ^0000FF" + .@d + " unionDollar" + (.@d == 1 ? "" : "s") + "^000000 for ^0000FF" + (.@d * 10) + " Union Tokens^000000?";
+	mes "This takes $" + .@d + ".00 from your unionDollars on uminion.com. It can't be undone.";
+	next;
+	if (select("Yes, exchange $" + .@d + ".00 for " + (.@d * 10) + " Union Tokens:No") == 2) { mes "[Salem]"; mes "Nothing was taken."; close; }
+	query_sql "INSERT INTO `umiro_ud_exchange` (`char_id`, `account_id`, `char_name`, `dollars`, `tokens`) VALUES (" + getcharid(0) + ", " + getcharid(3) + ", '" + escape_sql(strcharinfo(0)) + "', " + .@d + ", " + (.@d * 10) + ")";
+	.@id = 0;
+	query_sql "SELECT LAST_INSERT_ID()", .@id;
+	mes "[Salem]";
+	mes "Asking the website...";
+	.@state$ = "asked";
+	for (.@t = 0; .@t < 20 && (.@state$ == "asked" || .@state$ == "sending"); .@t++) {
+		sleep2 1000;
+		query_sql "SELECT `state`, `message` FROM `umiro_ud_exchange` WHERE `id` = " + .@id, .@state$, .@msg$;
+	}
+	next;
+	mes "[Salem]";
+	if (.@state$ == "paid") {
+		callsub S_Credit;
+		.@owed = callfunc("F_UmiOwed");
+		.@give = .@owed;
+		if (.@give > 30000 - countitem(1500001)) .@give = 30000 - countitem(1500001);
+		if (.@give > 0) {
+			query_sql "UPDATE `umiro_token_owed` SET `tokens` = `tokens` - " + .@give + " WHERE `char_id` = " + getcharid(0) + " AND `tokens` >= " + .@give;
+			.@ok = 0;
+			query_sql "SELECT ROW_COUNT()", .@ok;
+			if (.@ok) getitem 1500001, .@give;
+		}
+		mes "Done: $" + .@d + ".00 for " + (.@d * 10) + " Union Tokens. " + .@msg$;
+		mes "The website sent you an umiMail receipt.";
+		close;
+	}
+	if (.@state$ == "refused") { mes "The website said no: " + .@msg$; close; }
+	mes "The website hasn't answered yet. Nothing is lost: if the exchange goes through, I'll keep the tokens for you. Ask me again in a minute.";
+	close;
+
+OnInit:
+	query_sql "CREATE TABLE IF NOT EXISTS `umiro_token_owed` (`char_id` INT UNSIGNED NOT NULL PRIMARY KEY, `tokens` INT UNSIGNED NOT NULL DEFAULT 0, `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB";
+	query_sql "CREATE TABLE IF NOT EXISTS `umiro_ud_exchange` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, `char_id` INT UNSIGNED NOT NULL, `account_id` INT UNSIGNED NOT NULL, `char_name` VARCHAR(30) NOT NULL, `dollars` INT UNSIGNED NOT NULL, `tokens` INT UNSIGNED NOT NULL, `state` ENUM('asked','sending','unsure','paid','refused') NOT NULL DEFAULT 'asked', `message` VARCHAR(255) NOT NULL DEFAULT '', `credited` TINYINT NOT NULL DEFAULT 0, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, `done_at` TIMESTAMP NULL, KEY (`state`), KEY (`char_id`)) ENGINE=InnoDB";
+	end;
+}

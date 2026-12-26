@@ -1,0 +1,43 @@
+//===== umiRO Salem: Deep Union Caverns (umi_dun02) ================
+//= Past the far end of the Union Caverns; ground copied from the Orc Dungeon (art from orcsdun01 until umiRO's own is drawn).
+//= Union Sentries and orcs, and the Sentry Captain (custom MVP boss, High Orc look) every 30 to 40 minutes,
+//= who holds the Union's lost charter in the Founder's Story quests (Union Historian, salem_hall.txt).
+//= Union Smith (Union Town): 20 Union Sentry Badges and 30 Union Tokens make a Union Badge Cape.
+//= Items by number (rAthena scripts need the number, not the name): 1500001 Union Token, 1500006 Union Sentry Badge, 1500009 Union Badge Cape.
+//==================================================================
+
+umi_dun02	mapflag	nomemo
+umi_dun02	mapflag	nobranch
+umi_dun02	mapflag	nosave	SavePoint
+
+umi_dun02,0,0,0,0	monster	Union Sentry	31004,30,5000,0,0
+umi_dun02,0,0,0,0	monster	Orc Warrior	1023,30,5000,0,0
+umi_dun02,0,0,0,0	monster	Orc Zombie	1153,25,5000,0,0
+umi_dun02,0,0,0,0	monster	Orc Skeleton	1152,25,5000,0,0
+umi_dun02,0,0,0,0	boss_monster	Sentry Captain	31005,1,1800000,600000,0
+
+// Between the two caverns: the far end of the Union Caverns (where the Payon cave goes deeper) and the deep caverns' mouth.
+umi_dun01,184,33,0	warp	umi_dun01_deep	2,2,umi_dun02,32,167
+umi_dun02,32,172,0	warp	umi_dun02_up	2,1,umi_dun01,179,33
+
+umi_town,130,144,4	script	Union Smith#umi	4_M_JOB_BLACKSMITH,{
+	mes "[Union Smith]";
+	mes "Union Sentry Badges are good metal. 20 badges and 30 Union Tokens, and I'll make you a Union Badge Cape:";
+	mes "DEF 3, MDEF 3, max HP +3%, for level 30 and up.";
+	mes "You have " + countitem(1500006) + " badges and " + countitem(1500001) + " tokens.";
+	next;
+	if (select("Make the cape:Not now") == 2) close;
+	mes "[Union Smith]"; mes "Everything bought with Union Tokens comes from ^0000FFSalem^000000 now, outside the Payon weapon shop. The cape (20 badges and 30 tokens) is there."; close; // round 153
+	if (countitem(1500006) < 20 || countitem(1500001) < 30) {
+		mes "[Union Smith]";
+		mes "Not enough yet. Union Sentries drop badges in the Union Caverns, and their Captain drops more.";
+		close;
+	}
+	if (!checkweight(1500009, 1)) { mes "[Union Smith]"; mes "You can't carry it. Make some room."; close; }
+	delitem 1500006, 20;
+	delitem 1500001, 30;
+	getitem 1500009, 1;
+	mes "[Union Smith]";
+	mes "There: one Union Badge Cape. Wear it with pride.";
+	close;
+}

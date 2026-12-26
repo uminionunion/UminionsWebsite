@@ -121,6 +121,13 @@ we make, update the "Change log" and any section below that the change affects.*
 - **The "u" in front of every username is core to the site (Salem, 2026-12-14): never remove it.** Sign-up stores `'u' + username`
   (`uhub-api/server/auth.ts`, `prefixedUsername`); keep it in every refactor, migration and test.
 - One login check: `uhub-api/server/auth-middleware.ts` (`authenticate`, `readTokenUser`, `JWT_SECRET`) (13.029).
+- umiRO (22.064, "v4.0.0 umiRO"): the front page's "Play umiRO?" button (front-page.php, umiRO block) sends `umiro:open`; the uHub draws
+  `features/umiro/UmiroGame.tsx`. The game lives in `umiro/` (own Compose project `umiro`, never in docker-compose.yml; Gravity's GRF data
+  only on the VPS, never in git); one guide, [umiro/README.md](umiro/README.md). Three worlds: Odin, Loki and the custom **Salem**
+  (`umiro/rathena/worlds/salem/`, `npc/salem/`). The game logs in with the Uminion username and password (the portal checks them with
+  `/api/auth/login`); Union Tokens come only from the NPC Salem in Payon, which also swaps unionDollars (`/api/uniondollars/umiro-tokens`).
+  A custom map needs a line in both `worlds/salem/custom-maps.txt` and `umiro/client/map-aliases.txt`; every custom item/quest/map needs
+  its text in `umiro/client/umiro-text.mjs` (tests check); scripts give items by number and pay tokens with `callfunc "F_UmiOwe"`.
 - 10,000 buttons: each has its own file `features/custom-buttons/10,000buttons/…/ButtonNNNNN.tsx` (22.060; change ONE button there, see its
   folder README); 10,000 buttons: `features/custom-buttons/` (pages = `custom-button-pages.ts` + `additional-hard-coded-custom-button-pages.ts`, actions =
   `runCustomButton`, look = `CustomButtonGrid.tsx`); all clicks go through the hub's `activateCustomButton()` (README section 3). Center view = `centerView` + `broadcastView`.
@@ -175,6 +182,11 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 22.064 2026-12-26 — **v4.0.0 umiRO**: Ragnarok Online behind the front page's "Play umiRO?" button (first on button 24, moved off the
+  uHub on Dec 25). Own Compose project `umiro/`: rAthena Odin (pre-renewal, episodes, 1/1/1), Loki (renewal 100/100/10) and Salem (renewal
+  50/50/10, the custom world), MariaDB, Node portal (Uminion login check, allow-listed WebSocket bridge, unionDollar swap), roBrowser client
+  with touch controls. Site: `/api/uniondollars/umiro-tokens`. Guide [umiro/README.md](umiro/README.md); test `umiro-button024.test.mjs`.
 
 - 22.063 2026-12-23 — **v3.07.04 TitleUpdate**: User id 1's new product goes to the store picked (00–30; others unchanged: top admins 00, high-high
   01–30; PATCH sets store_type from the number); Add Product list has Store #00 for user id 1. Logout forgets this browser's WooCommerce

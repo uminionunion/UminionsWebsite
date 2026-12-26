@@ -1,0 +1,38 @@
+//===== umiRO Salem: the Union Hall of Fame ====================
+//= A board in Union Town (148,156) that shows Salem's record holders in one place, read live from the other boards:
+//= the top quester (umiro_qpoints), the fastest Union Race (umiro_race), the arena leader ($umiro_arena_top_*), the last Guild
+//= of the Week ($umiro_woe_week$), the last War of Emperium result ($umiro_woe_last$), the last lottery winner
+//= (umiro_lotto_hist), how many members finished the Union Boss Hunter (umiro_bosshunt) and the priciest property (umiro_deed).
+//= Deleted characters drop off. It only reads; it changes nothing.
+//==================================================================
+
+umi_town,148,156,4	script	Union Hall of Fame#umi	4_BOARD3,{
+	mes "[Union Hall of Fame]";
+	.@n = query_sql("SELECT c.`name`, q.`points` FROM `umiro_qpoints` q JOIN `char` c ON c.`char_id` = q.`char_id` ORDER BY q.`points` DESC, q.`char_id` LIMIT 1", .@qn$, .@qp);
+	mes "Top quester: " + (.@n ? .@qn$[0] + " (" + .@qp[0] + " quest points)" : "nobody yet");
+	.@n = query_sql("SELECT c.`name`, r.`best_ms` FROM `umiro_race` r JOIN `char` c ON c.`char_id` = r.`char_id` ORDER BY r.`best_ms` LIMIT 1", .@rn$, .@rms);
+	if (.@n) mes "Fastest Union Race: " + .@rn$[0] + " (" + (.@rms[0] / 1000) + "." + ((.@rms[0] % 1000) / 100) + " seconds)";
+	else mes "Fastest Union Race: nobody yet";
+	mes "Arena leader this week: " + ($umiro_arena_top_kills[0] > 0 ? $umiro_arena_top_name$[0] + " (" + $umiro_arena_top_kills[0] + " kills)" : "nobody yet");
+	mes "Guild of the Week: " + ($umiro_woe_week$ != "" ? $umiro_woe_week$ : "none yet");
+	if ($umiro_woe_last$ != "") mes "Last War of Emperium (" + $umiro_woe_last_day$ + "): " + $umiro_woe_last$;
+	.@n = query_sql("SELECT `name`, `prize` FROM `umiro_lotto_hist` ORDER BY `won_at` DESC, `n` DESC LIMIT 1", .@ln$, .@lp$);
+	mes "Last lottery winner: " + (.@n ? .@ln$[0] + " (" + F_InsertComma(atoi(.@lp$[0])) + "z)" : "nobody yet");
+	.@done = 0;
+	query_sql("SELECT COUNT(*) FROM `umiro_bosshunt` b JOIN `char` c ON c.`char_id` = b.`char_id` WHERE b.`paid` = 1", .@done);
+	mes "Boss Hunters (all mini bosses beaten): " + .@done;
+	.@n = query_sql("SELECT `id`, `owner_name`, `price` FROM `umiro_deed` WHERE `sold` > 0 ORDER BY `price` DESC LIMIT 1", .@pid$, .@pon$, .@pp$);
+	if (.@n) {
+		.@k = callfunc("F_UmiPropertyIndex", .@pid$[0]);
+		.@pname$ = .@pid$[0];
+		if (.@k >= 0) .@pname$ = $@umi_prop_name$[.@k]; // (not in ?:, which would read index -1 too)
+		mes "Priciest property: " + .@pname$ + (.@pon$[0] == "" ? "" : ", owned by " + .@pon$[0]) + " (now " + F_InsertComma(atoi(.@pp$[0])) + "z to buy)";
+	}
+	close;
+
+OnInit:
+	// The tables this board reads are made by their own scripts; make sure they exist even before anyone uses those.
+	query_sql("CREATE TABLE IF NOT EXISTS `umiro_race` (`char_id` INT UNSIGNED NOT NULL PRIMARY KEY, `name` VARCHAR(24) NOT NULL, `best_ms` INT UNSIGNED NOT NULL)");
+	query_sql("CREATE TABLE IF NOT EXISTS `umiro_bosshunt` (`char_id` INT UNSIGNED NOT NULL PRIMARY KEY, `bits` INT UNSIGNED NOT NULL DEFAULT 0, `paid` TINYINT NOT NULL DEFAULT 0)");
+	end;
+}

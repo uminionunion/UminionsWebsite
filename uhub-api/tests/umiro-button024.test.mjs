@@ -1,0 +1,386 @@
+// umiRO (uHub Button024, 2026-12-23, README 22.064 and umiro/README.md): source checks that keep the pieces in step.
+// The game itself is tested by umiro/portal (npm test) and umiro/tests/e2e-play.mjs against a running stack.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const read = file => readFile(path.join(repo, file), 'utf8');
+
+test('the front page\'s "Play umiRO?" button opens the umiRO window; umiRO is not part of the uHub (Salem, 2026-12-25)', async () => {
+  const front = await read('wp-content/themes/astra-child/front-page.php');
+  assert.match(front, /<button type="button" id="umiroPlayButton"[^>]*onclick="window\.dispatchEvent\(new CustomEvent\('umiro:open'\)\)">&#9876; Play umiRO\?<\/button>/);
+  assert.match(front, /umiRO GAME \(Salem, 2026-12-25\): the "Play umiRO\?" button BELOW is ONLY for the umiRO game/);
+  assert.match(front, /body\.uhub-is-open #umiroPlayButton \{ display: none; \}/);
+  const app = await read('includes/uhub/src/App.tsx');
+  assert.match(app, /const UmiroGame = React\.lazy\(\(\) => import\('\.\/features\/umiro\/UmiroGame'\)\)/);
+  assert.match(app, /export const UMIRO_OPEN_EVENT = 'umiro:open';/);
+  assert.match(app, /window\.addEventListener\(UMIRO_OPEN_EVENT, open\)/);
+  assert.match(app, /document\.body\.classList\.toggle\('uhub-is-open', isProfileModalOpen\)/);
+  assert.match(app, /\{isUmiroOpen && <React\.Suspense fallback=\{null\}><UmiroGame onClose=\{\(\) => setIsUmiroOpen\(false\)\} isSignedIn=\{Boolean\(user\)\} \/>/);
+  // Out of the uHub: button 24 on page 2 is a plain button again.
+  const actions = await read('includes/uhub/src/features/custom-buttons/custom-button-actions.ts');
+  assert.doesNotMatch(actions, /openUmiro/);
+  assert.doesNotMatch(actions, /page === 2 && buttonNumber === 24\)/);
+  const grid = await read('includes/uhub/src/features/custom-buttons/CustomButtonGrid.tsx');
+  assert.doesNotMatch(grid, /^\s*if \(page === 2 && slot === 24\) return/m);
+  const hub = await read('includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx');
+  assert.doesNotMatch(hub, /UmiroGame|isUmiroOpen/);
+});
+
+test('the umiRO window talks only to /umiro/ and shows all three worlds and their WoE hours', async () => {
+  const win = await read('includes/uhub/src/features/umiro/UmiroGame.tsx');
+  for (const piece of ["fetch('/umiro/api/status'", "fetch('/umiro/api/account'", '/umiro/play/umiro.html?world=', "credentials: 'include'",
+    'Chapter 1, Episode 1', '1x / 1x / 1x', '100x / 100x / 10x', '50x / 50x / 10x', "id: 'salem'", 'Odin and Loki: Tuesdays and Saturdays. Salem: every day.', 'Odin: Tuesdays and Saturdays once ${odinWaits} opens.', 'WoE opens at ${w.opensAt}', "salem: 'Every day'", 'z-[2147483647]']) {
+    assert.ok(win.includes(piece), piece);
+  }
+  assert.ok(!/localStorage|sessionStorage/.test(win), 'game passwords are never kept in the browser');
+  // The built bundle has the window as its own chunk (dist/ is what ships).
+  const chunks = await readdir(path.join(repo, 'includes/uhub/dist/chunks'));
+  assert.ok(chunks.some(name => /^UmiroGame-[\w-]+\.js$/.test(name)), 'dist/chunks/UmiroGame-*.js (run npm run build in includes/uhub)');
+});
+
+test('client, servers and portal agree on the packet version and the ports', async () => {
+  const dockerfile = await read('umiro/rathena/Dockerfile');
+  const packetver = /ARG PACKETVER=(\d{8})/.exec(dockerfile)[1];
+  const compose = await read('umiro/docker-compose.umiro.yml');
+  for (const m of compose.matchAll(/PACKETVER: "(\d{8})"/g)) assert.equal(m[1], packetver, 'compose PACKETVER');
+  const worlds = await read('umiro/client/play/umiro-worlds.js');
+  assert.deepEqual([...worlds.matchAll(/packetver: (\d{8})/g)].map(m => m[1]), [packetver, packetver, packetver], 'client packetver');
+  const { WORLDS } = await import(path.join(repo, 'umiro/portal/lib.mjs'));
+  for (const w of WORLDS) {
+    const block = new RegExp(`UMIRO_WORLD: ${w.id}[\\s\\S]*?LOGIN_PORT: "(\\d+)"[\\s\\S]*?CHAR_PORT: "(\\d+)"[\\s\\S]*?MAP_PORT: "(\\d+)"`).exec(compose);
+    assert.ok(block, `${w.id} in compose`);
+    assert.deepEqual(block.slice(1).map(Number), [w.loginPort, w.charPort, w.mapPort], `${w.id} ports`);
+    assert.match(worlds, new RegExp(`address: '${w.id}',\\s*port: ${w.loginPort},`), `${w.id} client login port`);
+  }
+  assert.match(worlds, /address: 'odin',[\s\S]*?renewal: false/);
+  assert.match(worlds, /address: 'loki',[\s\S]*?renewal: true/);
+  assert.match(worlds, /address: 'salem',[\s\S]*?renewal: true/);
+});
+
+test('the game stack stays private: no published ports, internal database network, secrets only from umiro/.env', async () => {
+  const compose = await read('umiro/docker-compose.umiro.yml');
+  // ~~assert.ok(!/^\s+ports:/m.test(compose), 'no game port is published to the internet (players come through /umiro/ws/)');~~
+  // Round 150: the portal is published on the VPS's own 127.0.0.1 only, so the host nginx can carry the game's WebSockets
+  // (Apache ran out of workers past about 150 players). Nothing else is published, and nothing on a public address.
+  const published = [...compose.matchAll(/^\s+ports: \[(.*)\]$/gm)].map((m) => m[1]);
+  assert.deepEqual(published, ['"127.0.0.1:${UMIRO_PORTAL_HOST_PORT:-4100}:4100"'], 'only the portal, and only on 127.0.0.1');
+  assert.ok(!/^\s+ports:\s*$/m.test(compose), 'no other ports block');
+  // Round 150 (load test): a world takes more than about 1,000 players only with epoll, a higher connection limit and the
+  // matching open-file limit.
+  assert.match(await read('umiro/rathena/Dockerfile'), /--enable-epoll=yes --with-maxconn=16384/);
+  assert.match(compose, /x-world: &world\n(?:.*\n){0,8}?\s+ulimits:\n\s+nofile: \{ soft: 16384, hard: 16384 \}/);
+  assert.match(compose, /umiro:\n\s+name: umiro_internal\n\s+internal: true/);
+  assert.match(compose, /uminionnet:\n\s+external: true/);
+  assert.match(compose, /TZ: America\/New_York/);
+  assert.ok(!/PASSWORD: (?!\$\{)/.test(compose), 'every password comes from umiro/.env');
+  assert.match(await read('umiro/.gitignore'), /^\.env$/m);
+  const tracked = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'umiro'], { cwd: repo, encoding: 'utf8' }).split('\n');
+  assert.ok(!tracked.some(f => /\.(grf|gpf)$/i.test(f) || /(^|\/)DATA\.INI$/i.test(f)), 'no Gravity game data in the repository');
+  // The website's own compose file is left alone (its VPS keeps local edits in it; README 21.001).
+  assert.ok(!(await read('docker-compose.yml')).includes('umiro'));
+});
+
+test('Apache passes /umiro/ to the game containers, with WebSockets for the game bridge', async () => {
+  const conf = await read('apache-uhub-proxy.conf');
+  assert.match(conf, /^ProxyPass \/umiro\/ws\/ http:\/\/umiro-portal:4100\/umiro\/ws\/ upgrade=websocket$/m);
+  assert.match(conf, /^ProxyPass \/umiro\/api\/ http:\/\/umiro-portal:4100\/umiro\/api\/$/m);
+  assert.match(conf, /^ProxyPass \/umiro\/play\/ http:\/\/umiro-client:3338\/$/m);
+});
+
+test('War of Emperium: Tuesdays and Saturdays 5:30 to 7:30 PM on Odin and Loki; Odin is true to the episodes, with a switch for account 1', async () => {
+  const fe = await read('umiro/rathena/npc/umiro_woe_fe.txt');
+  for (const piece of ['OnClock1730:', 'OnClock1930:', 'OnAgitInit:', '.@day == TUESDAY || .@day == SATURDAY', '.@now >= 1730 && .@now < 1930', 'AgitStart;', 'AgitEnd;']) assert.ok(fe.includes(piece), piece);
+  const se = await read('umiro/rathena/npc/umiro_woe_se.txt');
+  for (const piece of ['OnAgitInit2:', 'AgitStart2;', 'AgitEnd2;', '.@now >= 1730 && .@now < 1930']) assert.ok(se.includes(piece), piece);
+  for (const world of ['odin', 'loki']) {
+    const scripts = await read(`umiro/rathena/worlds/${world}/scripts.conf`);
+    assert.match(scripts, /^delnpc: npc\/guild\/agit_controller\.txt$/m, `${world}: rAthena's sample WoE schedule is off`);
+    assert.match(scripts, /^npc: npc\/custom\/umiro\/umiro_woe_fe\.txt$/m);
+  }
+  assert.match(await read('umiro/rathena/worlds/loki/scripts.conf'), /^npc: npc\/custom\/umiro\/umiro_woe_se\.txt$/m);
+  assert.match(await read('umiro/rathena/worlds/odin/conf/battle_conf.txt'), /^base_exp_rate: 100$/m);
+  const loki = await read('umiro/rathena/worlds/loki/conf/battle_conf.txt');
+  assert.match(loki, /^base_exp_rate: 10000$/m);
+  assert.match(loki, /^job_exp_rate: 10000$/m);
+  assert.match(loki, /^item_rate_card: 1000$/m);
+  const gate = await read('umiro/rathena/worlds/odin/episode-gate.txt');
+  for (const prefix of ['yuno', 'comodo', 'einbroch', 'rachel', '[0-9]@']) assert.match(gate, new RegExp(`^map-prefix: ${prefix.replace(/[[\]]/g, '\\$&')}$`, 'm'), prefix);
+  for (const job of ['2-2/', '2-1a/', 'valkyrie']) assert.match(gate, new RegExp(`^job-script: ${job}$`, 'm'), job);
+  assert.ok(!/^map-prefix: (prontera|prt_|payon|pay_|geffen|gef_|morocc|moc_|alberta|izlude|aldebaran|aldeba)/m.test(gate), 'Episode 1 towns and fields stay open');
+  // Salem (2026-12-24): no WoE until Episode 4, 2-2 classes locked until their episode, a step switch for account 1.
+  const ep4 = gate.slice(gate.indexOf('\nepisode: 4\n'), gate.indexOf('\nepisode: 5\n'));
+  for (const line of ['war-of-emperium:', 'map-prefix: prtg_cas', 'map-prefix: payg_cas', 'map-prefix: gefg_cas', 'map-prefix: aldeg_cas']) assert.ok(ep4.includes(line), `Episode 4 has ${line}`);
+  assert.match(gate.slice(gate.indexOf('\nepisode: 3\n'), gate.indexOf('\nepisode: 4\n')), /^job-script: 2-2\/$/m, 'the 2-2 classes open with Episode 3');
+  for (const step of ['10.1', '10.2', '10.3', '10.4', '11.1', '11.2', '11.3', '6.1', '6.2', '6.3']) assert.match(gate, new RegExp(`^episode: ${step.replace('.', '\\.')}$`, 'm'), `chapter ${step}`);
+  assert.ok(fe.includes('callsub(S_EpisodeOpen)') && fe.includes('callfunc("F_UmiEpisodeWoeOpen")'), 'the WoE schedule waits for its episode');
+  const sw = await read('umiro/rathena/npc/umiro_episode_gate.txt');
+  for (const piece of ['bindatcmd "episode", strnpcinfo(3) + "::OnCommand", 99, 99;', 'prontera,163,192,4\tscript\tEpisode Keeper', 'if (getgroupid() < 99) close;',
+    '$umi_episode = .@to / 10;', '$umi_chapter = .@to % 10;', 'callfunc("F_UmiEpisodeJobs", .@to)', 'OnSweep:', '$umi_episode_woe = callfunc("F_UmiEpisodeSteps", -1);'])
+    assert.ok(sw.includes(piece), piece);
+  const entry = await read('umiro/rathena/entrypoint.sh');
+  for (const piece of ['function\tscript\tF_UmiEpisodeStageOf', 'function\tscript\tF_UmiEpisodeSteps', 'function\tscript\tF_UmiEpisodeJobs', 'if (!getnpcid(0, .@n\\$[.@i])) continue;'])
+    assert.ok(entry.includes(piece), piece);
+  assert.ok(!/delnpc: \/' >> "\$SCRIPTS"/.test(entry), 'later job scripts are loaded and hidden, not removed, so the switch can show them');
+  const lib = await import(path.join(repo, 'umiro/portal/lib.mjs'));
+  assert.deepEqual(lib.episodeFromMapreg([]), { step: 11, name: 'Chapter 1, Episode 1', woeStep: 0, woeOpen: true });
+  assert.deepEqual(lib.episodeFromMapreg([{ varname: '$umi_episode', value: '3' }, { varname: '$umi_episode_woe', value: '41' }]), { step: 31, name: 'Chapter 1, Episode 3', woeStep: 41, woeOpen: false });
+  assert.equal(lib.episodeFromMapreg([{ varname: '$umi_episode', value: '10' }, { varname: '$umi_chapter', value: '3' }, { varname: '$umi_episode_woe', value: '41' }]).name, 'Chapter 3, Episode 10');
+});
+
+test('Salem: custom world with daily WoE, custom maps the client knows about, and custom items, monsters and quests', async () => {
+  const woe = await read('umiro/rathena/npc/salem/salem_woe.txt');
+  for (const piece of ['OnClock1730:', 'OnClock1930:', 'OnAgitInit:', 'OnAgitInit2:', 'AgitStart;', 'AgitStart2;', 'AgitEnd;', 'AgitEnd2;', '.@now >= 1730 && .@now < 1930']) assert.ok(woe.includes(piece), piece);
+  assert.ok(!/TUESDAY|SATURDAY/.test(woe), 'Salem holds WoE every day, not only on Tuesdays and Saturdays');
+  const scripts = await read('umiro/rathena/worlds/salem/scripts.conf');
+  for (const off of ['npc/guild/agit_controller.txt', 'npc/guild2/agit_start_se.txt', 'npc/re/guild3/agit_start_te.txt']) assert.ok(scripts.includes(`delnpc: ${off}`), off);
+  const listed = [...scripts.matchAll(/^npc: npc\/custom\/umiro\/(salem\/[\w.]+)$/gm)].map(m => m[1]);
+  assert.ok(listed.includes('salem/salem_woe.txt'));
+  for (const file of listed) await read(`umiro/rathena/npc/${file}`);
+  // Server maps (custom-maps.txt) and the client aliases (map-aliases.txt) list the same custom maps on the same official art.
+  const pairs = text => text.split('\n').map(l => l.replace(/#.*/, '').trim()).filter(Boolean).map(l => l.split(/\s+/).slice(0, 2).join('='));
+  const server = pairs(await read('umiro/rathena/worlds/salem/custom-maps.txt'));
+  const client = pairs(await read('umiro/client/map-aliases.txt'));
+  assert.ok(server.length >= 5, 'Salem has its custom maps');
+  assert.deepEqual(client, server, 'every custom map has its client alias');
+  // ~~assert.match(char_conf, /^start_point: umi_town,/m)~~ (rounds 1 to 151). Round 152 (Salem: "Salem should start in same place
+  // as loki and odin"): no start_point lines, so rAthena's own renewal start (the Izlude Academy), as on Loki; a Union Gate in
+  // Prontera and Izlude leads to Union Town.
+  assert.ok(!/^start_point/m.test(await read('umiro/rathena/worlds/salem/conf/char_conf.txt')), 'Salem starts where Loki does');
+  assert.match(await read('umiro/rathena/npc/salem/salem_town.txt'), /^prontera,\d+,\d+,\d+\tduplicate\(UmiUnionGate\)\tUnion Gate#uprt/m);
+  assert.match(await read('umiro/rathena/npc/salem/salem_town.txt'), /^izlude,\d+,\d+,\d+\tduplicate\(UmiUnionGate\)\tUnion Gate#uizl/m);
+  const salemRates = await read('umiro/rathena/worlds/salem/conf/battle_conf.txt');
+  assert.match(salemRates, /^base_exp_rate: 5000$/m); // 50x / 50x / 10x, as Salem set them
+  assert.match(salemRates, /^job_exp_rate: 5000$/m);
+  assert.match(salemRates, /^item_rate_card: 1000$/m);
+  // Custom ids stay clear of official ones.
+  const items = await read('umiro/rathena/worlds/salem/db/item_db.yml');
+  for (const m of items.matchAll(/^  - Id: (\d+)$/gm)) assert.ok(Number(m[1]) >= 1500001, `item ${m[1]}`);
+  const mobs = await read('umiro/rathena/worlds/salem/db/mob_db.yml');
+  for (const m of mobs.matchAll(/^  - Id: (\d+)$/gm)) assert.ok(Number(m[1]) >= 31001 && Number(m[1]) <= 31999, `monster ${m[1]}`);
+  const quests = await read('umiro/rathena/worlds/salem/db/quest_db.yml');
+  for (const m of quests.matchAll(/^  - Id: (\d+)$/gm)) assert.ok(Number(m[1]) >= 70000, `quest ${m[1]}`);
+  // rAthena scripts don't know item names: a bare name is an empty variable (item 0) and the reward silently fails.
+  // Salem's scripts use item numbers; this keeps the names out (custom ones and the official ones the scripts hand out).
+  const names = [...items.matchAll(/^    AegisName: (\w+)$/gm)].map(m => m[1])
+    .concat(['Apple', 'Jellopy', 'Sticky_Mucus', 'White_Potion', 'Blue_Potion', 'Wing_Of_Fly', 'Wing_Of_Butterfly', 'Yggdrasilberry', 'Boarding_Halter', 'Old_Card_Album']);
+  const bare = new RegExp(`\\b(${names.join('|')})\\b`);
+  // Script lines without comments and strings; on header lines (map<TAB>monster<TAB>Display Name<TAB>...) the display name goes too.
+  const code = text => text.split('\n').map(l => l.split('//')[0].replace(/"(?:\\.|[^"\\])*"/g, '""')
+    .replace(/^([^\t]+\t(?:monster|boss_monster|script|warp|shop|duplicate\([^)]*\))\t)[^\t]*/, '$1'));
+  const scriptFiles = (await readdir(path.join(repo, 'umiro/rathena/npc/salem'))).filter(f => f.endsWith('.txt'));
+  for (const file of scriptFiles) {
+    code(await read(`umiro/rathena/npc/salem/${file}`)).forEach((line, i) => assert.ok(!bare.test(line), `npc/salem/${file}:${i + 1} uses an item name, use its number: ${line.trim()}`));
+  }
+  for (const block of items.matchAll(/Script: \|\n((?:      .*\n)+)/g)) {
+    for (const line of code(block[1])) assert.ok(!bare.test(line), `item_db.yml script uses an item name, use its number: ${line.trim()}`);
+  }
+  const compose = await read('umiro/docker-compose.umiro.yml');
+  assert.match(compose, /umiro-salem:[\s\S]*?MODE: renewal[\s\S]*?UMIRO_WORLD: salem/);
+});
+
+test('Salem: the game shows the custom items, quests and maps by name (umiro/client/umiro-text.mjs matches the server)', async () => {
+  const { ITEMS, QUESTS, MAPS, overlayKey, withOverlay } = await import(path.join(repo, 'umiro/client/umiro-text.mjs'));
+  const items = await read('umiro/rathena/worlds/salem/db/item_db.yml');
+  const itemNames = new Map([...items.matchAll(/^  - Id: (\d+)\n    AegisName: \w+\n    Name: (.+)$/gm)].map(m => [Number(m[1]), m[2].trim()]));
+  assert.deepEqual(ITEMS.map(i => i.id).sort(), [...itemNames.keys()].sort(), 'every custom item has game text, and only those');
+  for (const i of ITEMS) {
+    assert.equal(i.name, itemNames.get(i.id), `item ${i.id} has the same name in the game as on the server`);
+    assert.ok(i.pic && /^[\x80-\xff]+$/.test(i.pic), `item ${i.id} borrows an official picture`);
+  }
+  const quests = await read('umiro/rathena/worlds/salem/db/quest_db.yml');
+  const questIds = [...quests.matchAll(/^  - Id: (\d+)$/gm)].map(m => Number(m[1])).sort();
+  assert.deepEqual(QUESTS.map(q => q.id).sort(), questIds, 'every Salem quest has a title in the game');
+  const maps = (await read('umiro/rathena/worlds/salem/custom-maps.txt')).split('\n').map(l => l.replace(/#.*/, '').trim()).filter(Boolean)
+    .map(l => { const [map, , ...name] = l.split(/\s+/); return [map, name.join(' ')]; });
+  const houseMaps = (await read('umiro/rathena/worlds/salem/house-maps.txt')).split('\n').map(l => l.replace(/#.*/, '').trim()).filter(Boolean)
+    .map(l => { const [map, , ...name] = l.split(/\s+/); return [map, name.join(' ')]; });
+  assert.deepEqual(Object.entries(MAPS).sort(), [...maps, ...houseMaps].sort(), 'every custom and copied house map has its name in the game');
+  // The client server adds these lines after the official table, and only for the tables it knows.
+  assert.equal(overlayKey('/data/MapNameTable.txt?x=1'), 'data/mapnametable.txt');
+  assert.equal(overlayKey('/data/umi_town.rsw'), null);
+  const out = withOverlay('data/idnum2itemdisplaynametable.txt', Buffer.from('501#Red_Potion#\n')).toString('latin1');
+  assert.match(out, /^501#Red_Potion#\n[\s\S]*\n1500001#Union_Token#\n/);
+  // Read each table the way roBrowser's loadTable does (split on #, rows of 2 or 6 fields): every row must start with an id.
+  const sizes = { 'data/questid2display.txt': 6, 'data/mapnametable.txt': 2 };
+  for (const key of ['data/idnum2itemdisplaynametable.txt', 'data/idnum2itemresnametable.txt', 'data/idnum2itemdesctable.txt',
+    'data/num2itemdisplaynametable.txt', 'data/num2itemresnametable.txt', 'data/num2itemdesctable.txt', 'data/itemslotcounttable.txt',
+    'data/questid2display.txt', 'data/mapnametable.txt']) {
+    const size = sizes[key] || 2;
+    const fields = ('\n' + withOverlay(key, null).toString('latin1')).replace(/\n(\/\/[^\n]+)/g, '').split('#');
+    const firsts = [];
+    for (let i = 0; i + size <= fields.length; i += size) firsts.push(fields[i].trim());
+    assert.ok(firsts.length > 0 && firsts.every(f => /^(\d+|umi_\w+\.rsw|uh\d\d[a-h]\.rsw)$/.test(f)), `${key} rows line up: ${firsts.join(',').slice(0, 120)}`);
+  }
+});
+
+test('Salem: every house and store starts at 1,000,000 zeny owned by StorytellingSalem, doubles when bought, pays the lottery pot, with signs and public or private homes', async () => {
+  const list = await read('umiro/rathena/npc/salem/salem_property_list.txt');
+  const rows = [...list.matchAll(/F_UmiPropertyAdd", "(\w+)", "(home|house|store)", "([^"]*)", "(\w+)", (\d+), (\d+), "(\w+)", "([^"]*)"/g)];
+  const ids = rows.map(m => m[1]);
+  assert.equal(new Set(ids).size, ids.length, 'property ids are unique');
+  const kinds = k => rows.filter(m => m[2] === k).length;
+  assert.ok(kinds('home') >= 20 && kinds('house') >= 100 && kinds('store') >= 200, `homes ${kinds('home')}, houses ${kinds('house')}, stores ${kinds('store')}`);
+  assert.ok(rows.every(m => !m[3].includes(':')), 'no ":" in a property name (it would split the menu)');
+  // Houses carry their room and where people sent out of it land.
+  assert.ok(rows.filter(m => m[1].startsWith('H')).every(m => new RegExp(`"${m[1]}", "\\w+", "[^"]*", "\\w+", \\d+, \\d+, "\\w+", "", "\\w+", (\\d+, ){6}"\\w+", \\d+, \\d+;`).test(list)), 'each house has its room and a way out');
+  // Every home (the owner may make it private) has its own doors; every official door it replaces is switched off.
+  const doors = [...list.matchAll(/\tscript\tumi_house_([HW]\d+)[a-f]?\tWARPNPC,/g)].map(m => m[1]);
+  assert.deepEqual([...new Set(doors)].sort(), rows.filter(m => m[2] === 'home').map(m => m[1]).sort());
+  assert.equal((list.match(/\tdisablenpc "/g) || []).length, doors.filter(d => d.startsWith('H')).length);
+  // About 1,000 houses in all: town houses plus wild houses on field and dungeon maps, each with a copied indoor room.
+  const houses = rows.filter(m => m[1].startsWith('H') || m[1].startsWith('W')).length;
+  assert.ok(houses >= 950 && houses <= 1000, `${houses} houses`);
+  const { HOUSE_MAPS } = await import(path.join(repo, 'umiro/client/house-maps.mjs'));
+  const houseMapLines = (await read('umiro/rathena/worlds/salem/house-maps.txt')).split('\n').map(l => l.replace(/#.*/, '').trim()).filter(Boolean).map(l => l.split(/\s+/));
+  assert.deepEqual(Object.entries(HOUSE_MAPS).map(([m, [o]]) => `${m} ${o}`).sort(), houseMapLines.map(([m, o]) => `${m} ${o}`).sort(), 'server and client list the same copied maps');
+  for (const m of rows.filter(r => r[1].startsWith('W'))) {
+    const room = new RegExp(`"${m[1]}", "home", "[^"]*", "\\w+", \\d+, \\d+, "\\w+", "", "(\\w+)"`).exec(list)[1];
+    assert.ok(HOUSE_MAPS[room], `${m[1]}'s room ${room} is a copied map`);
+    assert.match(list, new RegExp(`^${room},\\d+,\\d+,0\\twarp\\tumi_exit_${m[1]}\\t`, 'm'), `${m[1]} has a way out`);
+  }
+  // In the copied maps nobody teleports, memos, warps in or calls monsters with branches.
+  for (const map of Object.keys(HOUSE_MAPS)) for (const flag of ['noteleport', 'nomemo', 'nowarpto', 'nobranch']) assert.ok(list.includes(`${map}\tmapflag\t${flag}`), `${map} ${flag}`);
+  // A sign (Deed) at every house door and beside every shopkeeper.
+  const signs = new Set([...list.matchAll(/\tscript\tDeed#(\w\d+)[a-f]?\t4_BOARD3,/g)].map(m => m[1]));
+  assert.deepEqual([...signs].sort(), [...ids].sort());
+  const conf = await read('umiro/rathena/worlds/salem/scripts.conf');
+  assert.match(conf, /npc: npc\/custom\/umiro\/salem\/salem_property\.txt\nnpc: npc\/custom\/umiro\/salem\/salem_property_list\.txt\nnpc: npc\/custom\/umiro\/salem\/salem_lottery\.txt/);
+  const reg = await read('umiro/rathena/npc/salem/salem_property.txt');
+  assert.match(reg, /CREATE TABLE IF NOT EXISTS `umiro_deed`/);
+  assert.match(reg, /`price` BIGINT UNSIGNED NOT NULL DEFAULT 1000000/, 'every property starts at 1,000,000 zeny');
+  assert.match(reg, /\.@price = 1000000;/, 'an unsold property costs 1,000,000 zeny');
+  assert.match(reg, /\(\.@owner \? \.@name\$ : "StorytellingSalem"\)/, 'an unsold property belongs to StorytellingSalem, the Lottery Salesman');
+  assert.match(reg, /\$umiro_lotto_pot \+= \.@price;/, 'the price paid goes into the lottery pot');
+  assert.match(reg, /\.@next = \.@price \* 2;/, 'the price doubles');
+  assert.match(reg, /\.@pay = \.@sales \/ 100;\n\t\tif \(\.@pay < 1\) \.@pay = 1;/, 'stores pay 1% of sales, at least 1 zeny');
+  assert.match(reg, /^umi_town,\d+,\d+,\d+\tscript\tProperty Registrar#umi\t/m);
+  const lotto = await read('umiro/rathena/npc/salem/salem_lottery.txt');
+  assert.match(lotto, /^prontera,\d+,\d+,\d+\tscript\tStorytellingSalem#umi\t/m);
+  assert.match(lotto, /gettimetick\(2\) \+ 86400/, 'the winner has 24 hours');
+  assert.doesNotMatch(lotto, /Free daily ticket|#umi_lotto_free/, 'no free tickets');
+  assert.match(lotto, /if \(#umi_lotto_bought\) \{ mes "That's your ticket for today/, 'one ticket a day');
+  // Zeny only: nothing touches the website's money or Uminion accounts.
+  for (const text of [reg, lotto]) assert.doesNotMatch(text, /PixelTicket|unionDollar|#CASHPOINTS|#KAFRAPOINTS|uhub|https?:/i);
+  // Item use delays are in milliseconds (a 5-minute wait is 300000; 300 would be 0.3 seconds).
+  const items = await read('umiro/rathena/worlds/salem/db/item_db.yml');
+  for (const m of items.matchAll(/Duration: (\d+)/g)) assert.ok(+m[1] >= 1000, `item delay ${m[1]} is in milliseconds`);
+  assert.match(items, /Id: 1500015\n    AegisName: Umi_Union_Home_Key/);
+  // Odin and Loki don't load any of it.
+  for (const world of ['odin', 'loki']) {
+    const other = await read(`umiro/rathena/worlds/${world}/scripts.conf`).catch(() => '');
+    assert.doesNotMatch(other, /salem_property|salem_lottery/);
+  }
+});
+
+test('Salem: every script file is loaded, every NPC has its own spot, and every custom map is one the client knows', async () => {
+  const dir = path.join(repo, 'umiro/rathena/npc/salem');
+  const files = (await readdir(dir)).filter(f => f.endsWith('.txt'));
+  const conf = await read('umiro/rathena/worlds/salem/scripts.conf');
+  for (const f of files) assert.ok(conf.includes(`npc/custom/umiro/salem/${f}`), `worlds/salem/scripts.conf loads npc/salem/${f}`);
+  // No two NPCs (scripts, shops, warps, signs) on the same cell of the same map.
+  const seen = new Map();
+  for (const f of files) {
+    (await read(`umiro/rathena/npc/salem/${f}`)).split('\n').forEach((line, i) => {
+      const m = /^([a-z0-9_]+),(\d+),(\d+),\d+\t(?:script|shop|warp|duplicate\([^)]*\))\t([^\t]+)/.exec(line);
+      if (!m) return;
+      const key = `${m[1]},${m[2]},${m[3]}`;
+      assert.ok(!seen.has(key), `${m[4]} (npc/salem/${f}:${i + 1}) stands on the same spot as ${seen.get(key)}: ${key}`);
+      seen.set(key, `${m[4]} (npc/salem/${f}:${i + 1})`);
+    });
+  }
+  // Every custom map is one the client can show.
+  const custom = new Set((await read('umiro/rathena/worlds/salem/custom-maps.txt')).split('\n').filter(l => l && !l.startsWith('#')).map(l => l.split(/\s+/)[0]));
+  const aliases = new Set((await read('umiro/client/map-aliases.txt')).split('\n').filter(l => l && !l.startsWith('#')).map(l => l.split(/\s+/)[0]));
+  for (const map of custom) assert.ok(aliases.has(map), `${map} is in client/map-aliases.txt`);
+  assert.equal(custom.size, aliases.size, 'custom-maps.txt and map-aliases.txt list the same number of maps');
+});
+
+test('Salem: 3,000 quest givers with their own names, 1 quest point each, and the Quest Ranking signpost in Payon', async () => {
+  const list = await read('umiro/rathena/npc/salem/salem_quest_givers_list.txt');
+  const givers = [...list.matchAll(/^([a-z0-9_]+),(\d+),(\d+),\d+\tduplicate\(UmiQuestGiver\)\t([^#\t]+)#Q(\d{4})\t/gm)];
+  assert.equal(givers.length, 3000, '3,000 quest givers');
+  assert.equal(new Set(givers.map(g => g[4])).size, 3000, 'each has its own name');
+  assert.equal(new Set(givers.map(g => g[5])).size, 3000, 'each has its own number');
+  for (const g of givers) assert.ok(`${g[4]}#Q${g[5]}`.length <= 23, `${g[4]}#Q${g[5]} fits the game's 23-letter NPC names`);
+  assert.ok(new Set(givers.map(g => g[1])).size >= 300, 'spread over at least 300 maps');
+  assert.ok(!givers.some(g => /^(umi_|prontera$|payon$|izlude$|geffen$|morocc$|alberta$)/.test(g[1])), 'on field and dungeon maps, not in towns');
+  for (const k of ['item', 'amt', 'local']) {
+    const n = [...list.matchAll(new RegExp(`setarray \\$@umi_qg_${k}\\[\\d+\\], ([^;]+);`, 'g'))].reduce((a, m) => a + m[1].split(',').length, 0);
+    assert.equal(n, 3000, `3,000 entries in $@umi_qg_${k}`);
+  }
+  const quests = await read('umiro/rathena/npc/salem/salem_quest_givers.txt');
+  assert.match(quests, /^-\tscript\tUmiQuestGiver\t-1,\{/m);
+  assert.match(quests, /\.@gain = \(\.@k == callfunc\("F_UmiQGToday"\) \? 3 : 1\);/, '1 quest point per quest, 3 for the Quest of the Day');
+  assert.match(quests, /`points` = `points` \+ " \+ \.@gain/);
+  assert.match(quests, /^payon,139,158,4\tscript\tQuest Ranking#umi\t/m, 'the signpost stands beside the Payon weapon shop door (payon 135,158)');
+  const conf = await read('umiro/rathena/worlds/salem/scripts.conf');
+  assert.ok(conf.indexOf('salem_quest_givers.txt') < conf.indexOf('salem_quest_givers_list.txt'), 'the giver template loads before its 3,000 copies');
+  for (const w of ['odin', 'loki']) assert.ok(!(await read(`umiro/rathena/worlds/${w}/scripts.conf`)).includes('salem_quest_givers'), `${w} has no Salem quest givers`);
+});
+
+test('Salem and Loki: base level 255, job level 70 and every stat capped at 99; Odin keeps the official caps', async () => {
+  const salem = await read('umiro/rathena/worlds/salem/db/job_stats.yml');
+  assert.equal(await read('umiro/rathena/worlds/loki/db/job_stats.yml'), salem, 'Loki uses the same level tables as Salem');
+  assert.match(salem, /^Header:\n  Type: JOB_STATS\n  Version: 4$/m, 'rAthena reads it as a job_stats import');
+  const base = [...salem.matchAll(/MaxBaseLevel: (\d+)/g)].map(m => +m[1]);
+  const job = [...salem.matchAll(/MaxJobLevel: (\d+)/g)].map(m => +m[1]);
+  assert.ok(base.length >= 5 && base.every(n => n === 255), 'every base level cap is 255');
+  assert.ok(job.length >= 10 && job.every(n => n === 70), 'every job level cap is 70 (Novice and Baby keep 10 to change job)');
+  assert.ok(/- Level: 254\n +Exp: \d+/.test(salem), 'EXP runs to level 254 -> 255');
+  assert.ok(/- Level: 255\n +Hp: \d+/.test(salem), 'HP runs to level 255');
+  for (const w of ['salem', 'loki']) {
+    const conf = await read(`umiro/rathena/worlds/${w}/conf/battle_conf.txt`);
+    for (const k of ['max_parameter', 'max_trans_parameter', 'max_third_parameter', 'max_third_trans_parameter', 'max_baby_third_parameter', 'max_extended_parameter', 'max_summoner_parameter', 'max_fourth_parameter'])
+      assert.match(conf, new RegExp(`^${k}: 99$`, 'm'), `${w}: ${k} is 99`);
+  }
+  await assert.rejects(read('umiro/rathena/worlds/odin/db/job_stats.yml'), 'Odin keeps the official level tables');
+  assert.ok(!(await read('umiro/rathena/worlds/odin/conf/battle_conf.txt')).includes('max_third_parameter'), 'Odin keeps the official stat caps');
+});
+
+test('umiRO README: one guide with every part, chapters and episodes, every round, and every Salem script up to date', async () => {
+  const guide = await read('umiro/README.md');
+  for (const part of ['# Part 1: Playing and running umiRO', '# Part 2: Chapters and episodes', '# Part 3: The code, part by part',
+    '# Part 4: Everything added, round by round', '# Part 5: Testing record', '# Part 6: Every Salem script',
+    'The big picture', 'Every file, folder by folder', 'How a player gets into the game', 'What a world does when it starts',
+    'Databases and tables', 'rAthena scripts: a short course', "Salem's systems explained", 'How to change things',
+    'Lessons learned the hard way', 'Rules that must not be broken', 'Every episode and the lines that belong to it', 'Worked examples'])
+    assert.ok(guide.includes(part), `the README has "${part}"`);
+  const { readdir, access } = await import('node:fs/promises');
+  await assert.rejects(access(path.join(repo, 'umiro/CODE-GUIDE.md')), 'there is one README, not a second guide');
+  // Every map-prefix line in Odin's episode gate is explained in Part 2's episode table.
+  const gate = await read('umiro/rathena/worlds/odin/episode-gate.txt');
+  const part2 = guide.slice(guide.indexOf('# Part 2:'), guide.indexOf('# Part 3:'));
+  for (const m of gate.matchAll(/^map-prefix: (\S+)/gm)) assert.ok(part2.includes('`' + m[1] + '`'), `Part 2 explains map-prefix ${m[1]}`);
+  for (const m of gate.matchAll(/^job-script: (\S+)/gm)) assert.ok(part2.includes('`' + m[1] + '`'), `Part 2 explains job-script ${m[1]}`);
+  const files = (await readdir(path.join(repo, 'umiro/rathena/npc/salem'))).filter(f => f.endsWith('.txt'));
+  for (const f of files) assert.ok(guide.includes(`### \`npc/salem/${f}\``), `Part 6 lists ${f}`);
+  const { execFileSync } = await import('node:child_process');
+  const fresh = execFileSync('python3', [path.join(repo, 'umiro/rathena/tools/gen-code-guide.py')], { encoding: 'utf8' }).trim();
+  assert.ok(guide.includes(fresh), 'Part 6 matches the scripts (rerun: python3 tools/gen-code-guide.py --splice ../README.md)');
+});
+
+test('Salem: Union item sets use Salem items that can be worn together, and their set lines show in the game text', async () => {
+  const combos = await read('umiro/rathena/worlds/salem/db/item_combos.yml');
+  assert.match(combos, /^Header:\n  Type: COMBO_DB\n  Version: 1$/m);
+  const items = await read('umiro/rathena/worlds/salem/db/item_db.yml');
+  const slot = {};
+  for (const m of items.matchAll(/AegisName: (\w+)\n[\s\S]*?(?=\n  - Id:|$)/g)) {
+    const loc = /Locations:\n\s+(\w+): true/.exec(m[0]);
+    if (loc) slot[m[1]] = loc[1];
+  }
+  const sets = [...combos.matchAll(/- Combo:\n((?:\s+- \w+\n)+)/g)].map(m => [...m[1].matchAll(/- (\w+)/g)].map(x => x[1]));
+  assert.ok(sets.length >= 5, 'at least 5 Union item sets');
+  for (const set of sets) {
+    for (const name of set) assert.ok(slot[name], `${name} is a wearable Salem item`);
+    const used = set.map(n => slot[n]).filter(l => l !== 'Both_Accessory');
+    assert.equal(new Set(used).size, used.length, `${set.join(' + ')} can be worn together`);
+    assert.ok(set.filter(n => slot[n] === 'Both_Accessory').length <= 2, `${set.join(' + ')} needs at most two accessory slots`);
+  }
+  const text = await read('umiro/client/umiro-text.mjs');
+  assert.ok((text.match(/'Set with /g) || []).length >= 8, 'each set piece says what its set gives');
+});

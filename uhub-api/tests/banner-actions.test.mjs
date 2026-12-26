@@ -127,8 +127,13 @@ test('ads invoke the actual shared button dispatcher independently of the visibl
   assert.equal(events.at(-1)[1], 'UnionNews#14');
   actions.banner(14);
   assert.deepEqual(events.at(-1), ['gardenbux', true]);
+  const eventsBefore24 = events.length;
   actions.banner(24);
-  assert.deepEqual(events.at(-1), ['external', 'https://github.com/uminionunion/UminionsWebsite', '_blank', 'noopener,noreferrer']);
+  // ~~assert.deepEqual(events.at(-1), ['external', 'https://github.com/uminionunion/UminionsWebsite', '_blank', 'noopener,noreferrer']);~~
+  // (out of date, umiRO 2026-12-23: Salem turned button 24 into the umiRO window, so banners to 24 open it too)
+  // ~~assert.deepEqual(events.at(-1), ['umiro', true]);~~ (out of date, Salem 2026-12-25: umiRO is not part of the uHub; it opens
+  // from the front page's "Play umiRO?" button, and button 24 is a plain button that opens nothing)
+  assert.equal(events.length, eventsBefore24, 'a banner to button 24 opens nothing now');
   open.millionPixel = false; open.gardenBux = false;
   events.length = 0;
   globals.user = null;

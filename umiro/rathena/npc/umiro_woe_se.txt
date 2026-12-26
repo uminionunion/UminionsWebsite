@@ -1,0 +1,22 @@
+//===== umiRO (Loki): War of Emperium 2 ("Second Edition") schedule ====
+//= Same hours as WoE 1: Tuesdays and Saturdays, 5:30 PM to 7:30 PM Eastern (TZ=America/New_York).
+//= Replaces rAthena's sample npc/guild2/agit_start_se.txt (switched off with delnpc in the world's map_conf.txt).
+//======================================================================
+-	script	umiro_woe_se	-1,{
+	end;
+
+OnAgitInit2:
+OnClock1730:
+OnClock1930:
+	.@day = gettime(DT_DAYOFWEEK);
+	.@now = gettime(DT_HOUR) * 100 + gettime(DT_MINUTE);
+	.@on = (.@day == TUESDAY || .@day == SATURDAY) && .@now >= 1730 && .@now < 1930;
+	if (.@on && !agitcheck2()) {
+		AgitStart2;
+		announce "[umiRO] War of Emperium 2 has begun in Schwarzwald and Arunafeltz!", bc_all|bc_woe;
+	} else if (!.@on && agitcheck2()) {
+		AgitEnd2;
+		announce "[umiRO] War of Emperium 2 has ended.", bc_all|bc_woe;
+	}
+	end;
+}

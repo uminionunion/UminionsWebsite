@@ -1,0 +1,97 @@
+//===== umiRO Salem: the Union Vault ====================
+//= Under the Union Hall: the Vault Keeper (umi_hall 96,64) takes you down and gives today's clue. Three levers (Red, Blue,
+//= Gold) must be pulled in today's order (one of six, picked by the date); the clue names them as fire, sea and sun. The right
+//= order opens the treasure room, where the Vault Chest gives 5 Union Tokens (1500001) once a day per character. The room
+//= can be walked to, but the chest stays locked until that character has pulled the levers in the right order.
+//= Map umi_vault is the Prontera sewer ground under a new name, with no monsters.
+//==================================================================
+
+umi_vault	mapflag	noteleport
+umi_vault	mapflag	nomemo
+umi_vault	mapflag	nobranch
+umi_vault	mapflag	nowarpto
+umi_vault	mapflag	nosave	SavePoint
+
+// Today's order as three lever names in $@umi_vault_order$[0..2].
+function	script	F_UmiVaultOrder	{
+	setarray .@perm$[0], "Red,Blue,Gold", "Red,Gold,Blue", "Blue,Red,Gold", "Blue,Gold,Red", "Gold,Red,Blue", "Gold,Blue,Red";
+	explode($@umi_vault_order$, .@perm$[gettime(DT_YYYYMMDD) % 6], ",");
+	return;
+}
+
+umi_hall,96,64,4	script	Vault Keeper#umi	4_M_SAGE_C,{
+	mes "[Vault Keeper]";
+	mes "Below this hall lies the Union Vault. Three levers guard its treasure, and their order changes every day.";
+	next;
+	switch (select("Go down to the Union Vault:Today's clue:Goodbye")) {
+	case 1:
+		warp "umi_vault", 131, 247;
+		end;
+	case 2:
+		callfunc "F_UmiVaultOrder";
+		setarray .@word$[0], "Red", "fire", "Blue", "sea", "Gold", "sun";
+		for (.@i = 0; .@i < 3; .@i++)
+			for (.@j = 0; .@j < 6; .@j += 2)
+				if ($@umi_vault_order$[.@i] == .@word$[.@j]) .@clue$[.@i] = .@word$[.@j + 1];
+		mes "[Vault Keeper]";
+		mes "Today's words: " + .@clue$[0] + ", then " + .@clue$[1] + ", then " + .@clue$[2] + ".";
+		mes "Red is fire, Blue is the sea, and Gold is the sun.";
+		close;
+	}
+	close;
+}
+
+// The levers: each pull is remembered until three are pulled.
+function	script	F_UmiVaultPull	{
+	.@lever$ = getarg(0);
+	callfunc "F_UmiVaultOrder";
+	@umi_vault_pulled$ += (@umi_vault_pulled$ == "" ? "" : ",") + .@lever$;
+	explode(.@seq$, @umi_vault_pulled$, ",");
+	.@n = getarraysize(.@seq$);
+	mes "[" + .@lever$ + " Lever]";
+	if (.@seq$[.@n - 1] != $@umi_vault_order$[.@n - 1]) {
+		@umi_vault_pulled$ = "";
+		mes "Clank! The levers all spring back. That wasn't the right order.";
+		close;
+	}
+	if (.@n < 3) { mes "You pull the " + .@lever$ + " Lever. Something deep in the wall clicks."; close; }
+	@umi_vault_pulled$ = "";
+	@umi_vault_ok = 1; // the chest opens for this character until it's taken
+	mes "You pull the " + .@lever$ + " Lever. A hidden door grinds open!";
+	close2;
+	warp "umi_vault", 270, 270;
+	end;
+}
+
+umi_vault,127,247,4	script	Red Lever#umi	2_MONEMUS,{ callfunc "F_UmiVaultPull", "Red"; }
+umi_vault,135,247,4	script	Blue Lever#umi	2_MONEMUS,{ callfunc "F_UmiVaultPull", "Blue"; }
+umi_vault,131,243,4	script	Gold Lever#umi	2_MONEMUS,{ callfunc "F_UmiVaultPull", "Gold"; }
+
+umi_vault,268,270,4	script	Vault Chest#umi	4_TREASURE_BOX,{
+	.@today = gettime(DT_YYYYMMDD);
+	mes "[Vault Chest]";
+	if (umiro_vault_day == .@today) { mes "You've already taken today's share. The vault refills tomorrow."; close; }
+	if (!@umi_vault_ok) { mes "It's locked tight. The levers by the stairs open it, in today's order."; close; }
+	if (!checkweight(1500001, 5)) { mes "You're carrying too much."; close; }
+	umiro_vault_day = .@today;
+	@umi_vault_ok = 0;
+	callfunc "F_UmiOwe", 5;
+	mes "Inside: 5 Union Tokens!";
+	close;
+}
+
+umi_vault,272,270,4	script	Vault Exit#umi	4_M_EDEN_GUARDER,{
+	mes "[Vault Exit]";
+	mes "Back up to the Union Hall?";
+	next;
+	if (select("Yes:Not yet") == 1) warp "umi_hall", 100, 60;
+	close;
+}
+
+umi_vault,131,249,4	script	Vault Stairs#umi	4_M_EDEN_GUARDER,{
+	mes "[Vault Stairs]";
+	mes "Back up to the Union Hall?";
+	next;
+	if (select("Yes:Not yet") == 1) warp "umi_hall", 100, 60;
+	close;
+}

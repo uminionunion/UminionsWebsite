@@ -1,0 +1,108 @@
+//===== umiRO Salem: quests in the Union Fields ===================
+//= 70000 Poring Trouble (Umi): hunt 10 Union Porings, bring 5 Jellopy. Repeat after 24 hours.
+//= 70002 Field Sweep, daily (Union Ranger): hunt 25 Union Porings once a day.
+//= 70005 Treasure Hunter (Union Ranger): hunt 3 Treasure Porings during the hourly hunt.
+//= Quest ids 70000+ live in worlds/salem/db/quest_db.yml.
+//= Items by number (rAthena scripts need the number, not the name): 512 Apple, 909 Jellopy, 1500001 Union Token, 1500005 Union Gift Box.
+//==================================================================
+
+umi_fild,170,375,4	script	Umi the Guide#umi	4_F_KAFRA2,{
+	.@q = 70000;
+	switch (checkquest(.@q, HUNTING)) {
+	case -1:
+		mes "[Umi]";
+		mes "Hi " + strcharinfo(0) + "! Union Porings keep stealing apples from the town.";
+		mes "Could you hunt 10 of them and bring me 5 Jellopy?";
+		next;
+		if (select("Sure!:Not now") == 2) { mes "[Umi]"; mes "Come back any time."; close; }
+		setquest .@q;
+		mes "[Umi]";
+		mes "Thank you! It's in your quest log.";
+		close;
+	case 0:
+	case 1:
+		mes "[Umi]";
+		mes "The Union Porings are still out there. Keep going!";
+		close;
+	case 2:
+		if (countitem(909) < 5) { mes "[Umi]"; mes "Great hunting! Now I just need 5 Jellopy."; close; }
+		delitem 909, 5;
+		completequest .@q;
+		getexp 2000, 1500;
+		callfunc "F_UmiOwe", 5;
+		if (!umiro_poring_done) {
+			umiro_poring_done = 1;
+			getitem 512, 20;
+		}
+		mes "[Umi]";
+		mes "You saved the apples! 5 Union Tokens for you.";
+		#UMIRO_PORING_CD = gettimetick(2) + 86400;
+		close;
+	}
+	if (#UMIRO_PORING_CD > gettimetick(2)) { mes "[Umi]"; mes "Thanks again! Come back tomorrow for more work."; close; }
+	erasequest .@q;
+	mes "[Umi]";
+	mes "The Union Porings are back. Talk to me again to start over.";
+	close;
+
+OnInit:
+	questinfo QTYPE_QUEST, QMARK_YELLOW, "checkquest(70000) == -1";
+	end;
+}
+
+umi_fild,200,200,4	script	Union Ranger#umi	4_F_JOB_HUNTER,{
+	mes "[Union Ranger]";
+	mes "I keep the Union Fields safe. Need something?";
+	next;
+	switch (select("Field Sweep (daily):Treasure Hunter:Back to town:Nothing")) {
+	case 1:
+		.@q = 70002;
+		.@s = checkquest(.@q, HUNTING);
+		// The sweep has to be finished within a day of starting it; a sweep that ran out of time starts over.
+		if (.@s == -1 || checkquest(.@q, PLAYTIME) == 2) {
+			if (.@s != -1) erasequest .@q;
+			if (#UMIRO_SWEEP_DAY == gettime(DT_YYYYMMDD)) { mes "[Union Ranger]"; mes "You've swept the fields today. Tomorrow!"; close; }
+			setquest .@q;
+			mes "[Union Ranger]";
+			mes "Sweep the field: 25 Union Porings before the day is out.";
+			close;
+		}
+		if (.@s == 2) {
+			completequest .@q;
+			#UMIRO_SWEEP_DAY = gettime(DT_YYYYMMDD);
+			getexp 8000, 5000;
+			callfunc "F_UmiOwe", 15;
+			erasequest .@q;
+			mes "[Union Ranger]";
+			mes "The fields are clear. 15 Union Tokens, and see you tomorrow.";
+			close;
+		}
+		mes "[Union Ranger]";
+		mes "Keep sweeping: 25 Union Porings.";
+		close;
+	case 2:
+		.@q = 70005;
+		.@s = checkquest(.@q, HUNTING);
+		if (.@s == -1) {
+			setquest .@q;
+			mes "[Union Ranger]";
+			mes "Every hour on the hour, Treasure Porings appear here for 15 minutes. Catch 3!";
+			close;
+		}
+		if (.@s == 2) {
+			completequest .@q;
+			getitem 1500005, 1;
+			erasequest .@q;
+			mes "[Union Ranger]";
+			mes "Three Treasure Porings! A Union Gift Box for you. You can hunt them again any time.";
+			close;
+		}
+		mes "[Union Ranger]";
+		mes "Treasure Porings come on the hour. You need 3.";
+		close;
+	case 3:
+		warp "umi_town", 140, 145;
+		end;
+	}
+	close;
+}

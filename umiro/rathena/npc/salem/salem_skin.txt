@@ -1,0 +1,52 @@
+//===== umiRO Salem: skin tones ====================
+//= New characters choose a skin tone on the character creation screen (round 150, Salem's answer of Dec 24): umiRO's browser
+//= client adds a "Skin tone" bar of 12 swatches under the creation window (umiro/client/robrowser/patch-skin-tone.mjs), and once
+//= the server has made the character, the umiRO portal writes the tone to it (POST /umiro/api/skin; the 2022 game's creation
+//= message has no place for a tone). The Union Mirror in Union Town (138,142; the Union Gate in Prontera and Izlude leads there) still offers
+//= the tones to anyone who picked none, and lets anyone change theirs later. A character who arrives with a tone from the
+//= creation screen is told so at its first log-in.
+//= How it works: a skin tone is a body palette (the "clothes color" look, LOOK_CLOTHES_COLOR), numbers 100 to 111. The umiRO
+//= browser client makes those palettes itself from each class's own sprite colours (umiro/client/skin-palettes.mjs), recolouring
+//= only the skin shades, so no new game files are needed. The tone is only a look: quests, job changes, skills and stats ignore
+//= it (checked by tests/e2e-salem-deep.mjs). A clothes dye from the Union Stylist uses the same look slot, so it replaces the
+//= tone; the Mirror puts the tone back. Salem's max_cloth_color (worlds/salem/conf/battle_conf.txt) is 111 to allow them.
+//==================================================================
+
+function	script	F_UmiSkinTones	{
+	setarray $@umi_skin$[0], "White", "Fair", "Tan", "Caramel", "Golden yellow", "Olive", "Brown", "Black", "Pink", "Purple", "Green", "Blue";
+	return;
+}
+
+umi_town,138,142,4	script	Union Mirror#umi	4_F_TELEPORTER,{
+	callfunc "F_UmiSkinTones";
+	mes "[Union Mirror]";
+	if (umi_skin) mes "Your skin tone is ^0000FF" + $@umi_skin$[umi_skin - 1] + "^000000. Pick another any time.";
+	else mes "Choose the skin tone your character will wear. It's only a look: quests, job changes and skills work the same for every tone.";
+	next;
+	for (.@i = 0; .@i < getarraysize($@umi_skin$); .@i++) .@menu$ = .@menu$ + $@umi_skin$[.@i] + ":";
+	.@pick = select(.@menu$ + "The class's own colours:Not now");
+	if (.@pick > getarraysize($@umi_skin$) + 1) close;
+	mes "[Union Mirror]";
+	if (.@pick == getarraysize($@umi_skin$) + 1) {
+		umi_skin = 0;
+		setlook LOOK_CLOTHES_COLOR, 0;
+		mes "Back to your class's own colours.";
+		close;
+	}
+	umi_skin = .@pick;
+	setlook LOOK_CLOTHES_COLOR, 99 + .@pick;
+	mes "There you are: " + $@umi_skin$[.@pick - 1] + ". It shows on the character screen too.";
+	close;
+
+OnPCLoginEvent:
+	// A tone chosen on the creation screen (the portal wrote it to the character's look): remember it like the Mirror does.
+	if (!umi_skin && getlook(LOOK_CLOTHES_COLOR) >= 100 && getlook(LOOK_CLOTHES_COLOR) <= 111) {
+		callfunc "F_UmiSkinTones";
+		umi_skin = getlook(LOOK_CLOTHES_COLOR) - 99;
+		dispbottom "[Union Mirror] Your skin tone from the creation screen: " + $@umi_skin$[umi_skin - 1] + ". Change it any time at the Union Mirror in Union Town.", 0xFFCC88;
+		end;
+	}
+	if (!umi_skin && BaseLevel == 1 && getlook(LOOK_CLOTHES_COLOR) == 0)
+		dispbottom "[Union Mirror] Welcome! Choose your skin tone at the Union Mirror in Union Town; the Union Gate in Prontera or Izlude takes you there.", 0xFFCC88;
+	end;
+}

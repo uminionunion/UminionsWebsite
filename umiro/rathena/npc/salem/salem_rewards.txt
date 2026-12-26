@@ -1,0 +1,148 @@
+//===== umiRO Salem: Union Exchange, Castle Steward, Union Trivia ===
+//= Union Exchange (Union Town): Union Tokens -> everyday supplies.
+//= Castle Steward (Union Hall): once a day, the master of a guild that holds castles collects 20 Union Tokens per castle.
+//= Union Trivia (Union Event Hall): three questions a day about the Union and the game; 1 token per right answer.
+//= Trivia questions: add a line to .@q$ and its answers to .@a$ at the same place (right answer first, no colons).
+//= Items by number (rAthena scripts need the number, not the name): 504 White Potion, 505 Blue Potion, 601 Fly Wing, 602 Butterfly Wing, 607 Yggdrasil Berry, 1500001 Union Token, 1500007 Union Return Charm.
+//==================================================================
+
+umi_town,148,134,4	script	Union Exchange#umi	1_M_MERCHANT,{
+	mes "[Union Exchange]";
+	// Round 153 (Salem, 2026-12-26): Union Token goods come only from Salem outside the Payon weapon shop (salem_payon_salem.txt).
+	mes "My supplies moved: everything bought with Union Tokens comes from ^0000FFSalem^000000 now, outside the Payon weapon shop.";
+	mes "Salem also keeps the Union Tokens you earn until you collect them.";
+	close;
+	switch (select("10 White Potions (5 tokens):5 Blue Potions (6 tokens):10 Fly Wings (2 tokens):5 Butterfly Wings (3 tokens):3 Union Return Charms (4 tokens):3 Yggdrasil Berries (20 tokens):Nothing")) {
+	case 1: callsub S_Trade, 504, 10, 5;
+	case 2: callsub S_Trade, 505, 5, 6;
+	case 3: callsub S_Trade, 601, 10, 2;
+	case 4: callsub S_Trade, 602, 5, 3;
+	case 5: callsub S_Trade, 1500007, 3, 4;
+	case 6: callsub S_Trade, 607, 3, 20;
+	}
+	close;
+
+S_Trade:
+	.@item = getarg(0); .@amount = getarg(1); .@cost = getarg(2);
+	if (countitem(1500001) < .@cost) {
+		mes "[Union Exchange]";
+		mes "That's " + .@cost + " Union Tokens. Union Porings, the daily gift and the quests all pay in tokens.";
+		close;
+	}
+	if (!checkweight(.@item, .@amount)) {
+		mes "[Union Exchange]";
+		mes "You can't carry that much. Make some room first.";
+		close;
+	}
+	delitem 1500001, .@cost;
+	getitem .@item, .@amount;
+	mes "[Union Exchange]";
+	mes "Here you go: " + .@amount + " " + getitemname(.@item) + ".";
+	close;
+}
+
+umi_hall,110,60,4	script	Castle Steward#umi	1_M_KNIGHTMASTER,{
+	setarray .@castles$[0],
+		"prtg_cas01", "prtg_cas02", "prtg_cas03", "prtg_cas04", "prtg_cas05",
+		"payg_cas01", "payg_cas02", "payg_cas03", "payg_cas04", "payg_cas05",
+		"gefg_cas01", "gefg_cas02", "gefg_cas03", "gefg_cas04", "gefg_cas05",
+		"aldeg_cas01", "aldeg_cas02", "aldeg_cas03", "aldeg_cas04", "aldeg_cas05",
+		"schg_cas01", "schg_cas02", "schg_cas03", "schg_cas04", "schg_cas05",
+		"arug_cas01", "arug_cas02", "arug_cas03", "arug_cas04", "arug_cas05";
+	callfunc "F_UmiCastleCatalog"; // and the 30 new castles (salem_castles_list.txt)
+	copyarray .@castles$[30], $@umi_c_map$[0], $@umi_c_n;
+	.@gid = getcharid(2);
+	mes "[Castle Steward]";
+	mes "War of Emperium runs on Salem every day, 5:30 to 7:30 PM Eastern; the 30 new castles fight on their own two days a week.";
+	if (.@gid == 0) {
+		mes "Join a guild and take a castle: its master can collect the Union's castle pay from me once a day.";
+		close;
+	}
+	for (.@i = 0; .@i < getarraysize(.@castles$); .@i++)
+		if (getcastledata(.@castles$[.@i], CD_GUILD_ID) == .@gid) .@owned++;
+	mes "Your guild holds ^0000FF" + .@owned + "^000000 castle(s).";
+	if (.@owned == 0) close;
+	if (getguildmasterid(.@gid) != getcharid(0)) { mes "Only your guild master can collect the castle pay."; close; }
+	if (agitcheck() || agitcheck2()) { mes "Come back after the war: castles change hands until 7:30."; close; }
+	if ($umiro_castle_pay_day[.@gid] == gettime(DT_YYYYMMDD)) { mes "Your guild has collected today's pay. Hold the castles and come back tomorrow."; close; }
+	next;
+	$umiro_castle_pay_day[.@gid] = gettime(DT_YYYYMMDD);
+	callfunc "F_UmiOwe", 20 * .@owned;
+	mes "[Castle Steward]";
+	mes "The Union pays its castle holders: " + (20 * .@owned) + " Union Tokens. Share them with your guild.";
+	close;
+}
+
+umi_event,114,98,4	script	Union Trivia#umi	1_F_LIBRARYGIRL,{
+	setarray .@q$[0],
+		"How many worlds does umiRO have?",
+		"When does War of Emperium start on Salem?",
+		"What do Union Porings drop that the Quartermaster takes?",
+		"Which button on the uHub opens umiRO?",
+		"Which world is Chapter 1, Episode 1?",
+		"How often is War of Emperium on Salem?",
+		"Which world has rates of 50x, 50x and 10x?",
+		"What is the highest base level on Salem?",
+		"What is the highest job level on Salem?",
+		"Which town has the Quest Ranking board?",
+		"How much is one lottery ticket?",
+		"What does a house cost the first time it's bought?",
+		"About how many houses can be bought on Salem?",
+		"Who rules the Union Keep?",
+		"Who gives a free blessing once a day in Union Town?",
+		"How many quest givers does Salem have?",
+		"Where does the zeny paid for a house go?",
+		"Who can walk into a private house?",
+		"When is the Union Lucky Hour?",
+		"How many guesses does the Union Riddler give a day?";
+	// Answers are split on | (a menu can't show a colon, so none of them has one); the right one comes first.
+	setarray .@a$[0],
+		"Three|Two|Five",
+		"Half past 5 PM Eastern|Noon|Midnight",
+		"Union Tokens|Gold coins|Feathers",
+		"Button 24|Button 18|Button 1",
+		"Odin|Loki|Salem",
+		"Every day|Only Saturdays|Once a month",
+		"Salem|Odin|Loki",
+		"255|99|150",
+		"70|50|99",
+		"Payon|Prontera|Geffen",
+		"10,000 zeny|1 zeny|1 million zeny",
+		"1 zeny|100 zeny|10,000 zeny",
+		"About 1,000|About 50|About 10",
+		"The Keep Lord|The Sun King|The Frost Titan",
+		"The Union Fortune Teller|The Union Riddler|The Union Gatekeeper",
+		"3,000|300|30",
+		"The lottery pot|The old owner|Nowhere, it's gone",
+		"Only its owner|Anyone|Only guild members",
+		"1 to 2 PM Eastern|Midnight to 1 AM|All weekend",
+		"Three|One|Ten";
+	mes "[Union Trivia]";
+	if (#UMIRO_TRIVIA_DAY == gettime(DT_YYYYMMDD)) { mes "You played today. New questions tomorrow!"; close; }
+	mes "Three questions. One Union Token for each right answer. Ready?";
+	next;
+	if (select("Ask away:Not now") == 2) close;
+	#UMIRO_TRIVIA_DAY = gettime(DT_YYYYMMDD);
+	.@n = getarraysize(.@q$);
+	.@first = rand(.@n);
+	for (.@i = 0; .@i < 3; .@i++) {
+		.@k = (.@first + .@i * 2) % .@n;
+		// Show the three answers in a shuffled order.
+		explode(.@opt$, .@a$[.@k], "|");
+		.@s = rand(3);
+		.@menu$ = .@opt$[.@s] + ":" + .@opt$[(.@s + 1) % 3] + ":" + .@opt$[(.@s + 2) % 3];
+		mes "[Union Trivia]";
+		mes .@q$[.@k];
+		next;
+		.@pick = select(.@menu$) - 1;
+		if ((.@s + .@pick) % 3 == 0) { .@right++; mes "[Union Trivia]"; mes "^008800Right!^000000"; }
+		else { mes "[Union Trivia]"; mes "^CC0000Not quite.^000000 It's " + .@opt$[0] + "."; }
+		next;
+	}
+	mes "[Union Trivia]";
+	mes .@right + " out of 3.";
+	if (.@right) callfunc "F_UmiOwe", .@right;
+	close;
+}
+
+umi_event,114,91,0	warp	umi_event_exit	1,1,umi_town,140,145

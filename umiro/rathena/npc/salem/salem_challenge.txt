@@ -1,0 +1,62 @@
+//===== umiRO Salem: the Union Daily Challenge ====================
+//= A board in Union Town (124,140) with three challenges a day, the same for everyone, picked by the date from:
+//=   hunt 100 monsters, catch 3 fish (Union Shore or Union Isle), buy a house or store, buy a lottery ticket, open a Union Chest,
+//=   finish the Union Race, cook a meal with the Union Cook, finish 3 quests for the 3,000 quest givers.
+//= Each finished challenge pays 5 Union Tokens; all three on one day add a Union Gift Box. Progress is per character, per day.
+//= Hooks: monster kills (OnNPCKillEvent here), F_UmiFish, F_UmiBuyProperty, the Union Lottery, the Union Chests, the Finish Flag
+//= and the Union Cook call
+//= F_UmiDcBump with the challenge's number.
+//= Items by number (key: 1500001 Union Token, 1500005 Union Gift Box).
+//==================================================================
+
+function	script	F_UmiDcToday	{
+	// Today's three challenges (numbers 0-4) in $@umi_dc_t[0..2], the same for everyone: the day's number picks a set.
+	setarray .@sets$[0], "0,1,7", "0,3,4", "1,5,3", "7,2,6", "1,3,4", "0,5,6", "7,3,4", "0,1,6", "5,2,7", "0,6,3";
+	.@d = gettime(DT_YYYYMMDD);
+	explode(.@pick$, .@sets$[(.@d / 10000 * 372 + .@d / 100 % 100 * 31 + .@d % 100) % 10], ",");
+	for (.@i = 0; .@i < 3; .@i++) $@umi_dc_t[.@i] = atoi(.@pick$[.@i]);
+	return;
+}
+
+function	script	F_UmiDcBump	{
+	.@d = gettime(DT_YYYYMMDD);
+	if (umi_dc_day != .@d) { umi_dc_day = .@d; umi_dc_0 = 0; umi_dc_1 = 0; umi_dc_2 = 0; umi_dc_3 = 0; umi_dc_4 = 0; umi_dc_5 = 0; umi_dc_6 = 0; umi_dc_7 = 0; umi_dc_paid = 0; }
+	setd "umi_dc_" + getarg(0), getd("umi_dc_" + getarg(0)) + getarg(1, 1);
+	return;
+}
+
+umi_town,124,140,4	script	Union Daily Challenge#umi	2_BULLETIN_BOARD,{
+	setarray .@name$[0], "Hunt 100 monsters", "Catch 3 fish (Union Shore or Union Isle)", "Buy a house or store", "Buy a Union Lottery ticket", "Open a Union Chest", "Finish the Union Race", "Cook a meal with the Union Cook", "Finish 3 quests for quest givers";
+	setarray .@need[0], 100, 3, 1, 1, 1, 1, 1, 3;
+	callfunc "F_UmiDcBump", 0, 0; // starts today's count if needed
+	callfunc "F_UmiDcToday";
+	copyarray .@today[0], $@umi_dc_t[0], 3;
+	mes "[Union Daily Challenge]";
+	mes "Today's challenges (5 Union Tokens each, a Union Gift Box for all three):";
+	.@done = 0;
+	for (.@i = 0; .@i < 3; .@i++) {
+		.@c = .@today[.@i];
+		.@have = getd("umi_dc_" + .@c);
+		if (.@have > .@need[.@c]) .@have = .@need[.@c];
+		.@ok = (.@have >= .@need[.@c]);
+		.@done += .@ok;
+		mes (.@ok ? "^008800" : "^000000") + "- " + .@name$[.@c] + ": " + .@have + "/" + .@need[.@c] + (umi_dc_paid & (1 << .@c) ? " (paid)" : "") + "^000000";
+	}
+	next;
+	if (select("Collect my rewards:Close") == 2) close;
+	mes "[Union Daily Challenge]";
+	.@pay = 0;
+	for (.@i = 0; .@i < 3; .@i++) {
+		.@c = .@today[.@i];
+		if (getd("umi_dc_" + .@c) >= .@need[.@c] && !(umi_dc_paid & (1 << .@c))) { umi_dc_paid |= (1 << .@c); .@pay += 5; }
+	}
+	if (!.@pay) { mes "Nothing new to collect. Finish a challenge first."; close; }
+	callfunc "F_UmiOwe", .@pay;
+	mes "Here are " + .@pay + " Union Tokens.";
+	if (.@done == 3 && !(umi_dc_paid & 32)) { umi_dc_paid |= 32; getitem 1500005, 1; mes "All three done today: a Union Gift Box too!"; }
+	close;
+
+OnNPCKillEvent:
+	callfunc "F_UmiDcBump", 0;
+	end;
+}

@@ -1,0 +1,43 @@
+//===== umiRO: fourth classes (Loki and Salem) ====================
+//= rAthena's Job Master (npc/custom/jobmaster.txt) works out a fourth class as "transcendent third class + the fourth-class
+//= bit". At umiRO's pinned rAthena commit the first fourth classes (Dragon Knight, Arch Mage, Windhawk, Cardinal, Meister,
+//= Shadow Cross, Sky Emperor) are numbered in a run of their own instead, so the Job Master never finds them and answers "No
+//= more jobs are available." (umiRO's deep play test caught this, tests/e2e-salem-deep.mjs). The Fourth Class Guide beside
+//= each Job Master makes that last step for every class line: a transcendent third class (or a Star Emperor or Soul Reaper)
+//= at base level 200 and job level 70, with no mount and no skill points left, as the Job Master asks.
+//==================================================================
+
+-	script	UmiFourthGuide	-1,{
+	// Third class (job id) -> fourth class (as the EAJ_ constant, turned into the job id with roclass for the character's sex).
+	setarray .@from[0], 4060, 4061, 4062, 4063, 4064, 4065, 4073, 4074, 4075, 4076, 4077, 4078, 4079, 4239, 4240;
+	setarray .@to[0], EAJ_DRAGON_KNIGHT, EAJ_ARCH_MAGE, EAJ_WINDHAWK, EAJ_CARDINAL, EAJ_MEISTER, EAJ_SHADOW_CROSS, EAJ_IMPERIAL_GUARD,
+		EAJ_ELEMENTAL_MASTER, EAJ_TROUBADOURTROUVERE, EAJ_TROUBADOURTROUVERE, EAJ_INQUISITOR, EAJ_BIOLO, EAJ_ABYSS_CHASER,
+		EAJ_SKY_EMPEROR, EAJ_SOUL_ASCETIC;
+	mes "[Fourth Class Guide]";
+	for (.@i = 0; .@i < getarraysize(.@from); .@i++) if (Class == .@from[.@i]) break;
+	if (.@i == getarraysize(.@from)) {
+		mes "I take transcendent third classes, Star Emperors and Soul Reapers on to their fourth class. The Job Master beside me handles every other change.";
+		close;
+	}
+	.@new = roclass(.@to[.@i]);
+	if (.@new < 0) { mes "I can't find that fourth class, sorry."; close; }
+	if (BaseLevel < 200 || JobLevel < 70) {
+		mes "A " + jobname(.@new) + " needs base level 200 and job level 70. You're " + BaseLevel + " / " + JobLevel + ".";
+		close;
+	}
+	if (checkfalcon() || checkcart() || checkriding() || ismounting() || checkdragon() || checkwug() || checkmadogear()) {
+		mes "Please put away your mount, cart or falcon first.";
+		close;
+	}
+	if (SkillPoint) { mes "Please use all your skill points first."; close; }
+	mes "Do you want to become a ^0055FF" + jobname(.@new) + "^000000?";
+	next;
+	if (select("Become a " + jobname(.@new) + ":Not yet") == 2) close;
+	jobchange .@new;
+	specialeffect2 EF_ANGEL2;
+	mes "[Fourth Class Guide]";
+	mes "You are now a " + jobname(Class) + "!";
+	close;
+}
+
+prontera,155,193,4	duplicate(UmiFourthGuide)	Fourth Class Guide#prt	4_M_JOB_KNIGHT1

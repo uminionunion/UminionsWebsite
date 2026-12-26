@@ -1,0 +1,114 @@
+//===== umiRO Salem: War of Emperium EVERY DAY, 5:30 PM to 7:30 PM ====
+//= WoE 1 (Valkyrie, Balder, Britoniah, Luina castles) and WoE 2 (Schwarzwald, Arunafeltz castles) together.
+//= Clock: the server's time zone, TZ=America/New_York (Eastern Time). Checked when the castles load too, so a restart
+//= during WoE picks it back up. Replaces rAthena's sample schedules (switched off in worlds/salem/scripts.conf).
+//= salem_woe_results announces who holds the castles when the war ends; the WoE Herald (Union Hall) repeats it.
+//=====================================================================
+-	script	salem_woe	-1,{
+	end;
+
+OnClock1720:
+	announce "[Salem] War of Emperium starts in 10 minutes, like every day at 5:30 PM Eastern. Gather your guild!", bc_all|bc_woe;
+	end;
+
+OnAgitInit:
+OnAgitInit2:
+OnClock1730:
+OnClock1930:
+	.@now = gettime(DT_HOUR) * 100 + gettime(DT_MINUTE);
+	.@on = (.@now >= 1730 && .@now < 1930);
+	if (.@on && !agitcheck()) {
+		AgitStart;
+		announce "[Salem] The War of Emperium has begun in every castle! It ends at 7:30 PM Eastern.", bc_all|bc_woe;
+	} else if (!.@on && agitcheck()) {
+		AgitEnd;
+		announce "[Salem] The War of Emperium has ended. Same time tomorrow: 5:30 PM Eastern.", bc_all|bc_woe;
+	}
+	if (.@on && !agitcheck2()) {
+		AgitStart2;
+	} else if (!.@on && agitcheck2()) {
+		AgitEnd2;
+	}
+	end;
+}
+
+// When the war ends (at 7:30, or when a GM ends it): who holds the castles, announced and kept for the WoE Herald.
+-	script	salem_woe_results	-1,{
+OnInit:
+	query_sql("CREATE TABLE IF NOT EXISTS `umiro_woe_hist` (`day` INT NOT NULL, `guild_id` INT UNSIGNED NOT NULL, `guild_name` VARCHAR(24) NOT NULL DEFAULT '', `castles` INT NOT NULL, PRIMARY KEY (`day`, `guild_id`))");
+	end;
+OnAgitEnd:
+	setarray .@castles$[0],
+		"prtg_cas01", "prtg_cas02", "prtg_cas03", "prtg_cas04", "prtg_cas05",
+		"payg_cas01", "payg_cas02", "payg_cas03", "payg_cas04", "payg_cas05",
+		"gefg_cas01", "gefg_cas02", "gefg_cas03", "gefg_cas04", "gefg_cas05",
+		"aldeg_cas01", "aldeg_cas02", "aldeg_cas03", "aldeg_cas04", "aldeg_cas05",
+		"schg_cas01", "schg_cas02", "schg_cas03", "schg_cas04", "schg_cas05",
+		"arug_cas01", "arug_cas02", "arug_cas03", "arug_cas04", "arug_cas05";
+	callfunc "F_UmiCastleCatalog"; // and the 30 new castles (salem_castles_list.txt)
+	copyarray .@castles$[30], $@umi_c_map$[0], $@umi_c_n;
+	// Count castles per guild.
+	for (.@i = 0; .@i < getarraysize(.@castles$); .@i++) {
+		.@g = getcastledata(.@castles$[.@i], CD_GUILD_ID);
+		if (!.@g) continue;
+		for (.@j = 0; .@j < .@n; .@j++) if (.@gid[.@j] == .@g) break;
+		if (.@j == .@n) { .@gid[.@n] = .@g; .@cnt[.@n] = 0; .@n++; }
+		.@cnt[.@j]++;
+	}
+	if (.@n == 0) .@text$ = "no guild holds a castle.";
+	else {
+		// Biggest holder first (a short list, so a simple selection sort is enough).
+		for (.@i = 0; .@i < .@n; .@i++) {
+			.@best = .@i;
+			for (.@j = .@i + 1; .@j < .@n; .@j++) if (.@cnt[.@j] > .@cnt[.@best]) .@best = .@j;
+			if (.@best != .@i) {
+				.@t = .@gid[.@i]; .@gid[.@i] = .@gid[.@best]; .@gid[.@best] = .@t;
+				.@t = .@cnt[.@i]; .@cnt[.@i] = .@cnt[.@best]; .@cnt[.@best] = .@t;
+			}
+			if (.@i < 3) .@text$ += (.@i ? ", " : "") + getguildname(.@gid[.@i]) + " (" + .@cnt[.@i] + ")";
+		}
+		if (.@n > 3) .@text$ += " and " + (.@n - 3) + " more";
+		.@text$ += ".";
+	}
+	// Keep the day's result for the weekly standings (castle-days per guild).
+	.@day = gettime(DT_YYYYMMDD);
+	query_sql("DELETE FROM `umiro_woe_hist` WHERE `day` = " + .@day);
+	for (.@i = 0; .@i < .@n; .@i++)
+		query_sql("INSERT INTO `umiro_woe_hist` (`day`, `guild_id`, `guild_name`, `castles`) VALUES (" + .@day + ", " + .@gid[.@i] + ", '" + escape_sql(getguildname(.@gid[.@i])) + "', " + .@cnt[.@i] + ")");
+	$umiro_woe_last$ = .@text$;
+	$umiro_woe_last_day = gettime(DT_YYYYMMDD);
+	$umiro_woe_last_day$ = gettimestr("%b %d", 7);
+	announce "[Salem] War of Emperium results: " + .@text$, bc_all|bc_woe;
+	end;
+}
+
+// The week's standings: castle-days per guild over the last 7 days (one castle held at the end of one war = 1).
+function	script	F_UmiWoeWeek	{
+	.@from = atoi(gettimestr("%Y%m%d", 21, gettimetick(2) - 6 * 86400));
+	// Answered in $@umi_woe_gid, $@umi_woe_name$ and $@umi_woe_days (best first, up to 5); returns how many.
+	deletearray $@umi_woe_gid; deletearray $@umi_woe_name$; deletearray $@umi_woe_days;
+	return query_sql("SELECT `guild_id`, `guild_name`, SUM(`castles`) AS c FROM `umiro_woe_hist` WHERE `day` >= " + .@from + " GROUP BY `guild_id`, `guild_name` ORDER BY c DESC, `guild_id` LIMIT 5", $@umi_woe_gid, $@umi_woe_name$, $@umi_woe_days);
+}
+
+// Sundays after the war: the week's top guild is announced, and its master gets 30 Union Tokens and a Union Gift Box by mail.
+// Items by number (key: 1500001 Union Token, 1500005 Union Gift Box).
+-	script	salem_woe_week	-1,{
+OnSun1945:
+OnAward:
+	.@n = callfunc("F_UmiWoeWeek");
+	copyarray .@gid[0], $@umi_woe_gid[0], .@n;
+	copyarray .@name$[0], $@umi_woe_name$[0], .@n;
+	copyarray .@days[0], $@umi_woe_days[0], .@n;
+	if (!.@n) { announce "[Salem] Guild of the Week: no guild held a castle this week. Next week's wars start at 5:30 PM Eastern every day.", bc_all|bc_woe; end; }
+	$umiro_woe_week$ = .@name$[0] + " (" + .@days[0] + " castle-days)";
+	.@master = getguildmasterid(.@gid[0]);
+	if (.@master) {
+		// Round 153: the 30 tokens are kept by Salem outside the Payon weapon shop; the Gift Box still comes by mail.
+		callfunc "F_UmiOwe", 30, .@master;
+		setarray .@item[0], 1500005;
+		setarray .@amount[0], 1;
+		mail .@master, "WoE Herald", "Guild of the Week", "Your guild, " + .@name$[0] + ", held the most castles this week on Salem (" + .@days[0] + " castle-days). Here is the Union's Gift Box for its master; Salem, outside the Payon weapon shop, is keeping 30 Union Tokens for you.", 0, .@item, .@amount;
+	}
+	announce "[Salem] Guild of the Week: " + $umiro_woe_week$ + "! Its master gets a Union Gift Box by mail, and Salem in Payon keeps 30 Union Tokens for them.", bc_all|bc_woe;
+	end;
+}

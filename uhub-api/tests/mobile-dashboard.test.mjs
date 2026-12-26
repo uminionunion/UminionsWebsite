@@ -64,7 +64,8 @@ test('mobile and desktop share login status colors, confirmation and click behav
 test('circled custom buttons use shared SVG icons rather than platform emoji', () => {
   // 13.041: the button faces moved to custom-buttons/CustomButtonGrid.tsx (buttonFace). Old version of this test: in git.
   const face = findNode(node => ts.isFunctionDeclaration(node) && node.name?.text === 'buttonFace');
-  const icons = ['BookOpen', 'TreePalm', 'Skull', 'ShipWheel', 'Ship', 'Star', 'KeyRound', 'Wrench', 'Projector', 'ImageIcon', 'SkipForward', 'SkipBack', 'Heart'];
+  const icons = ['BookOpen', 'TreePalm', 'Skull', 'ShipWheel', 'Ship', 'Star', 'KeyRound', 'Projector', // umiRO 2026-12-23: ~~'Wrench'~~ → 'Swords' (button 24); Salem 2026-12-25: ~~'Swords'~~ (umiRO left the uHub)
+     'ImageIcon', 'SkipForward', 'SkipBack', 'Heart'];
   for (const icon of icons) assert.ok(face.getText(tree).includes(`<${icon}`), `Missing shared ${icon} SVG`);
   for (const oldGlyph of ['🕮', '🏝', '☸', '🗝', '🛠', '📽', '⏭', '⏮']) assert.ok(!face.getText(tree).includes(oldGlyph));
   const helper = name => findNode(node => ts.isVariableDeclaration(node) && node.name.getText(tree) === name).getText(tree);
@@ -88,7 +89,10 @@ test('circled custom buttons use shared SVG icons rather than platform emoji', (
   }
   const page2 = compile(`const ${helper('isPreviousPageButton')}; const ${helper('isNextPageButton')}; ${face.getText(tree)};
     slot => buttonFace(2, slot, { isButton18Active: false, areProfileSurfacesOpaque: true, areFeatureIconsActive: {} })`, { ...globals });
-  assert.equal(page2(24).type, 'Wrench', '22.042: the wrench is button 24');
+  // ~~assert.equal(page2(24).type, 'Wrench', '22.042: the wrench is button 24');~~ (out of date, umiRO 2026-12-23)
+  // ~~assert.equal(page2(24).type, 'Swords', 'umiRO: button 24 is the crossed swords');~~ (out of date, Salem 2026-12-25: umiRO
+  // opens from the front page's "Play umiRO?" button; button 24 is a plain button that shows its number)
+  assert.equal(page2(24), 24, 'button 24 is a plain button');
 });
 
 test('mobile account rows keep status beneath mute and editing outside the identity grid', async () => {

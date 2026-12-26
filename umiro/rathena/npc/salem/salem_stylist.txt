@@ -1,0 +1,24 @@
+//===== umiRO Salem: the Union Stylist ====================
+//= In Union Town, changes hair style or hair color for 5,000z each, within the game's own limits. There are no clothes dyes on
+//= Salem (Salem's choice, Dec 24): the body colour is the skin tone.
+//==================================================================
+
+umi_town,134,148,4	script	Union Stylist#umi	4_F_JOB_ASSASSIN,{
+	setarray .@look[0], LOOK_HAIR, LOOK_HAIR_COLOR;
+	setarray .@what$[0], "hair style", "hair color";
+	setarray .@lo[0], getbattleflag("min_hair_style"), getbattleflag("min_hair_color");
+	setarray .@hi[0], getbattleflag("max_hair_style"), getbattleflag("max_hair_color");
+	mes "[Union Stylist]";
+	mes "A new look for a new day? Each change is 5,000z.";
+	next;
+	.@i = select("Hair style (now " + getlook(LOOK_HAIR) + "):Hair color (now " + getlook(LOOK_HAIR_COLOR) + "):Not today") - 1;
+	if (.@i > 1) close;
+	mes "[Union Stylist]";
+	mes "Which " + .@what$[.@i] + "? (" + .@lo[.@i] + " to " + .@hi[.@i] + ")";
+	input .@n, .@lo[.@i], .@hi[.@i];
+	if (Zeny < 5000) { mes "That's 5,000z, more than you have."; close; }
+	Zeny -= 5000;
+	setlook .@look[.@i], .@n;
+	mes "There! Your " + .@what$[.@i] + " is now " + getlook(.@look[.@i]) + ".";
+	close;
+}

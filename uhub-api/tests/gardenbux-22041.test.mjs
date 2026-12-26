@@ -325,7 +325,11 @@ test('TheGardenBux: the sign-up cap, ledger guard and source wiring', async () =
     assert.match(await src('index.css'), /\.uhub-gardenbux-button \{[^}]*linear-gradient/);
     const actions = await src('features/custom-buttons/custom-button-actions.ts');
     assert.match(actions, /buttonNumber === 14 && mayUseGardenBux\(user\?\.id, open\) && ctx\.openGardenBux/);
-    assert.match(actions, /page === 2 && buttonNumber === 24\) \{\s*window\.open\('https:\/\/github\.com\/uminionunion\/UminionsWebsite'/, 'the wrench is button 24 now');
+    // ~~assert.match(actions, /page === 2 && buttonNumber === 24\) \{\s*window\.open\('https:\/\/github\.com\/uminionunion\/UminionsWebsite'/, 'the wrench is button 24 now');~~
+    // (out of date, umiRO 2026-12-23: button 24 opens umiRO; umiro-button024.test.mjs checks it)
+    // ~~assert.match(actions, /page === 2 && buttonNumber === 24\) \{\s*if \(ctx\.openUmiro\) ctx\.openUmiro\(\);/, 'button 24 opens umiRO');~~
+    // (out of date, Salem 2026-12-25: umiRO opens from the front page's "Play umiRO?" button; button 24 is a plain button again)
+    assert.doesNotMatch(actions, /openUmiro/, 'button 24 no longer opens umiRO');
     const modal = await src('features/gardenbux/GardenBuxModal.tsx');
     // ~~for (const piece of ['/api/gardenbux/posts', '/boost', '/remove', '/ban', '/permaban', '/admin-log/', 'HiddenByVotes']) assert.ok(modal.includes(piece), piece);~~
     // (out of date, 22.044 Salem D: the admin tools moved to Admin Hub → TheGardenBux, GardenBuxAdminPanel.tsx)

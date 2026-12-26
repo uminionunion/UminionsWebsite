@@ -1,0 +1,85 @@
+//===== umiRO Salem: Union Arena (umi_arena) =======================
+//= Free-for-all PvP with no EXP or item loss (mapflags in salem_maps.txt). The Arena Keeper counts kills, keeps a top-5 board
+//= and pays 1 Union Token per 5 kills (up to 5 a day); the week's top 3 get tokens by mail on Sundays (salem_arena_week).
+//= Items by number (rAthena scripts need the number, not the name): 1500001 Union Token.
+//==================================================================
+umi_arena,50,20,4	script	Arena Keeper#umi	4_M_PAY_SOLDIER,{
+	mes "[Arena Keeper]";
+	mes "Your arena kills on Salem: ^FF0000" + umiro_arena_kills + "^000000 (this week: " + (umiro_arena_week_no == $umiro_arena_week ? umiro_arena_week_kills : 0) + ").";
+	mes "There are " + getmapusers("umi_arena") + " fighters here now.";
+	next;
+	mes "[Arena Keeper]";
+	mes "Top fighters this week (prizes by mail on Sundays at 8 PM Eastern):";
+	for (.@i = 0; .@i < 5; .@i++)
+		if ($umiro_arena_top_kills[.@i] > 0) mes (.@i + 1) + ". " + $umiro_arena_top_name$[.@i] + ": " + $umiro_arena_top_kills[.@i] + " kills";
+	if (!$umiro_arena_top_kills[0]) mes "Nobody yet. Be the first!";
+	next;
+	if (select("Leave the arena:Keep fighting") == 1) warp "umi_town", 140, 145;
+	close;
+
+OnPCKillEvent:
+	if (strcharinfo(3) == "umi_arena") {
+		umiro_arena_kills++; // lifetime
+		if (umiro_arena_week_no != $umiro_arena_week) { umiro_arena_week_no = $umiro_arena_week; umiro_arena_week_kills = 0; }
+		umiro_arena_week_kills++;
+		callsub S_Board;
+		if (umiro_arena_kills % 10 == 0)
+			mapannounce "umi_arena", strcharinfo(0) + " has " + umiro_arena_kills + " arena kills!", bc_map;
+		// Every 5 arena kills pay 1 Union Token, up to 5 tokens a day per account (so trading kills between friends pays little).
+		if (#UMIRO_ARENA_DAY != gettime(DT_YYYYMMDD)) { #UMIRO_ARENA_DAY = gettime(DT_YYYYMMDD); #UMIRO_ARENA_PAID = 0; }
+		if (umiro_arena_kills % 5 == 0 && #UMIRO_ARENA_PAID < 5) {
+			#UMIRO_ARENA_PAID++;
+			callfunc "F_UmiOwe", 1;
+			dispbottom "[Salem] Arena pay: 1 Union Token (" + #UMIRO_ARENA_PAID + " of 5 today).";
+		}
+	}
+	end;
+
+// Keeps this week's top 5 (by arena kills this week) in permanent server variables, one line per character.
+S_Board:
+	.@cid = getcharid(0);
+	.@k = umiro_arena_week_kills;
+	.@at = -1;
+	for (.@i = 0; .@i < 5; .@i++) if ($umiro_arena_top_cid[.@i] == .@cid) { .@at = .@i; break; }
+	if (.@at < 0) {
+		if (.@k <= $umiro_arena_top_kills[4]) return;
+		.@at = 4;
+	}
+	$umiro_arena_top_cid[.@at] = .@cid;
+	$umiro_arena_top_name$[.@at] = strcharinfo(0);
+	$umiro_arena_top_kills[.@at] = .@k;
+	// Move the line up while it beats the one above.
+	while (.@at > 0 && $umiro_arena_top_kills[.@at] > $umiro_arena_top_kills[.@at - 1]) {
+		.@c = $umiro_arena_top_cid[.@at - 1]; .@n$ = $umiro_arena_top_name$[.@at - 1]; .@v = $umiro_arena_top_kills[.@at - 1];
+		$umiro_arena_top_cid[.@at - 1] = $umiro_arena_top_cid[.@at]; $umiro_arena_top_name$[.@at - 1] = $umiro_arena_top_name$[.@at]; $umiro_arena_top_kills[.@at - 1] = $umiro_arena_top_kills[.@at];
+		$umiro_arena_top_cid[.@at] = .@c; $umiro_arena_top_name$[.@at] = .@n$; $umiro_arena_top_kills[.@at] = .@v;
+		.@at--;
+	}
+	return;
+}
+
+// Weekly arena champions: Sundays at 8 PM Eastern the top 3 fighters get Union Tokens by in-game mail (30, 20, 10),
+// then the board and everyone's weekly count start over. A GM can also run it from the Union Event Master.
+-	script	salem_arena_week	-1,{
+	end;
+
+OnAward:
+OnSun2000:
+	if (!$umiro_arena_top_kills[0]) { announce "[Salem] No arena fights this week. The board stays empty.", bc_all; end; }
+	setarray .@pay[0], 30, 20, 10;
+	.@text$ = "";
+	for (.@i = 0; .@i < 3; .@i++) {
+		if (!$umiro_arena_top_kills[.@i]) break;
+		// Round 153: the tokens are kept by Salem outside the Payon weapon shop; the mail says so.
+		callfunc "F_UmiOwe", .@pay[.@i], $umiro_arena_top_cid[.@i];
+		mail $umiro_arena_top_cid[.@i], "Arena Keeper", "Union Arena: weekly champions",
+			"Congratulations! You finished #" + (.@i + 1) + " in the Union Arena this week with " + $umiro_arena_top_kills[.@i] + " kills. Salem, outside the Payon weapon shop, is keeping " + .@pay[.@i] + " Union Tokens for you.";
+		.@text$ += (.@i ? ", " : "") + "#" + (.@i + 1) + " " + $umiro_arena_top_name$[.@i] + " (" + $umiro_arena_top_kills[.@i] + ")";
+	}
+	announce "[Salem] Union Arena champions this week: " + .@text$ + ". Prizes sent by mail. A new week starts now!", bc_all;
+	deletearray $umiro_arena_top_cid[0], 5;
+	deletearray $umiro_arena_top_name$[0], 5;
+	deletearray $umiro_arena_top_kills[0], 5;
+	$umiro_arena_week++; // characters' weekly counts start over when they next score (see S_Board)
+	end;
+}

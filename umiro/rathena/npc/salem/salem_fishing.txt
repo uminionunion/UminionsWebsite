@@ -1,0 +1,169 @@
+//===== umiRO Salem: fishing on the Union Shore ====================
+//= The Union Fisherman (umi_shore 211,203) sells a Union Fishing Rod (item 1500016) for 5,000z.
+//= Three Fishing Spots at the water's edge: with a rod in your bag, cast and wait 5 seconds. You may catch a Union Sardine
+//= (1500017, most often), a Union Bass (1500018) or, rarely, a Golden Union Carp (1500019), or nothing at all.
+//= The Fishmonger (umi_shore 215,203) buys fish for zeny (Sardine 50z, Bass 200z) and a Golden Carp for 5 Union Tokens,
+//= and gives the daily Union Catch (quest 70022): bring 10 Sardines for 3 Union Tokens, once a day.
+//= Three more Fishing Spots stand on the Union Isle: there you may catch an Isle Snapper (1500038), a Union Pearl (1500025) or a
+//= Golden Union Carp. The Fishmonger buys Isle Snappers for 300z.
+//= Items are given by number (key: 1500001 Union Token, 1500016 rod, 1500017 Sardine, 1500018 Bass, 1500019 Golden Carp).
+//==================================================================
+
+umi_shore,211,203,4	script	Union Fisherman#umi	4_M_SEAMAN,{
+	mes "[Union Fisherman]";
+	mes "The fish bite best at the water's edge, east of here. You'll need a rod: mine are 5,000z.";
+	next;
+	if (select("Buy a Union Fishing Rod (5,000z):Goodbye") == 2) close;
+	mes "[Union Fisherman]";
+	if (countitem(1500016)) { mes "You already have one. Off you go!"; close; }
+	if (Zeny < 5000) { mes "It's 5,000z, friend."; close; }
+	Zeny -= 5000;
+	getitem 1500016, 1;
+	mes "Here you are. Stand by a Fishing Spot and cast.";
+	close;
+}
+
+umi_shore,246,178,4	script	Fishing Spot#umi1	4_BOARD3,{
+	callfunc "F_UmiFish";
+	end;
+}
+umi_shore,245,182,4	duplicate(Fishing Spot#umi1)	Fishing Spot#umi2	4_BOARD3
+umi_shore,253,174,4	duplicate(Fishing Spot#umi1)	Fishing Spot#umi3	4_BOARD3
+// Three more Fishing Spots on the Union Isle (salem_isle.txt): Isle Snappers, and now and then a Union Pearl.
+umi_isle,60,60,4	duplicate(Fishing Spot#umi1)	Fishing Spot#umi4	4_BOARD3
+umi_isle,74,60,4	duplicate(Fishing Spot#umi1)	Fishing Spot#umi5	4_BOARD3
+umi_isle,50,56,4	duplicate(Fishing Spot#umi1)	Fishing Spot#umi6	4_BOARD3
+
+function	script	F_UmiFish	{
+	mes "[Fishing Spot]";
+	if (!countitem(1500016)) { mes "The water is full of fish, but you have no rod. The Union Fisherman sells them."; close; }
+	if (checkweight(1500018, 1) == 0) { mes "Your bag is too heavy to carry a fish."; close; }
+	mes "You cast your line and wait...";
+	progressbar "0x00AAFF", 5;
+	.@r = rand(100);
+	if (strcharinfo(3) == "umi_isle") {
+		// The Union Isle's waters: Isle Snappers, sometimes a Union Pearl, rarely a Golden Union Carp.
+		if (.@r < 55) { .@fish = 1500038; .@name$ = "an Isle Snapper"; }
+		else if (.@r < 65) { .@fish = 1500025; .@name$ = "a Union Pearl"; }
+		else if (.@r < 68) { .@fish = 1500019; .@name$ = "a Golden Union Carp"; }
+	} else {
+		if (.@r < 50) { .@fish = 1500017; .@name$ = "a Union Sardine"; }
+		else if (.@r < 75) { .@fish = 1500018; .@name$ = "a Union Bass"; }
+		else if (.@r < 78) { .@fish = 1500019; .@name$ = "a Golden Union Carp"; }
+	}
+	if (!.@fish) { mes "Nothing bit this time."; close; }
+	getitem .@fish, 1;
+	callfunc "F_UmiDcBump", 1; // Union Daily Challenge: fish
+	mes "You caught " + .@name$ + "!";
+	if ($@umi_derby) mes "Fishing Derby points: " + callfunc("F_UmiDerbyScore", (.@fish == 1500019 ? 5 : 1)) + ".";
+	if (.@fish == 1500019) announce "[Salem] " + strcharinfo(0) + " caught a Golden Union Carp on the " + (strcharinfo(3) == "umi_isle" ? "Union Isle" : "Union Shore") + "!", bc_map;
+	close;
+}
+
+umi_shore,215,203,4	script	Union Fishmonger#umi	4_F_02,{
+	.@today = gettime(DT_YYYYMMDD);
+	mes "[Union Fishmonger]";
+	mes "Fresh fish? I'll buy them: Sardines 50z, Bass 200z, Isle Snappers 300z, and a Golden Carp for 5 Union Tokens.";
+	next;
+	switch (select("Sell all my fish:Union Catch (daily):Goodbye")) {
+	case 1:
+		mes "[Union Fishmonger]";
+		.@s = countitem(1500017); .@b = countitem(1500018); .@g = countitem(1500019); .@k = countitem(1500038);
+		if (!(.@s + .@b + .@g + .@k)) { mes "You haven't got any fish."; close; }
+		.@z = .@s * 50 + .@b * 200 + .@k * 300;
+		if (Zeny + .@z > MAX_ZENY) { mes "Your purse is too full."; close; }
+		if (.@s) delitem 1500017, .@s;
+		if (.@b) delitem 1500018, .@b;
+		if (.@k) delitem 1500038, .@k;
+		if (.@g) { delitem 1500019, .@g; callfunc "F_UmiOwe", .@g * 5; }
+		Zeny += .@z;
+		mes "Thank you! " + F_InsertComma(.@z) + "z" + (.@g ? " and " + (.@g * 5) + " Union Tokens" : "") + ".";
+		close;
+	case 2:
+		mes "[Union Fishmonger]";
+		if (umiro_catch_day == .@today) { mes "That's today's catch done. Come back tomorrow."; close; }
+		if (checkquest(70022) == -1) {
+			setquest 70022;
+			mes "Bring me 10 Union Sardines today and I'll give you 3 Union Tokens. It's in your quest log.";
+			close;
+		}
+		if (countitem(1500017) < 10) { mes "Ten Union Sardines, please. You have " + countitem(1500017) + "."; close; }
+		delitem 1500017, 10;
+		callfunc "F_UmiOwe", 3;
+		erasequest 70022;
+		umiro_catch_day = .@today;
+		mes "Lovely! Here are 3 Union Tokens. See you tomorrow.";
+		close;
+	}
+	close;
+}
+
+// The Union Cook: 3 Union Sardines (1500017) + 300z -> Grilled Union Sardine (1500022, STR +5 for 10 minutes);
+// 2 Union Bass (1500018) + 500z -> Union Bass Stew (1500023, VIT +5 for 10 minutes);
+// 2 Isle Snappers (1500038, from the Union Isle) + 400z -> Union Snapper Skewers (1500039, DEX +5 for 10 minutes). Up to 10 at a time.
+umi_shore,219,203,4	script	Union Cook#umi	4_M_CHNCOOK,{
+	setarray .@out[0], 1500022, 1500023, 1500039;
+	setarray .@fish[0], 1500017, 1500018, 1500038;
+	setarray .@need[0], 3, 2, 2;
+	setarray .@cost[0], 300, 500, 400;
+	mes "[Union Cook]";
+	mes "Bring me fish and I'll cook. Grilled Union Sardine: 3 sardines and 300z. Union Bass Stew: 2 bass and 500z. Snapper Skewers: 2 Isle Snappers and 400z.";
+	next;
+	.@i = select("Grilled Union Sardine:Union Bass Stew:Union Snapper Skewers:Not hungry") - 1;
+	if (.@i > 2) close;
+	mes "[Union Cook]";
+	mes "How many? (1 to 10)";
+	input .@n, 1, 10;
+	if (countitem(.@fish[.@i]) < .@n * .@need[.@i]) { mes "That needs " + (.@n * .@need[.@i]) + " " + getitemname(.@fish[.@i]) + ". You have " + countitem(.@fish[.@i]) + "."; close; }
+	if (Zeny < .@n * .@cost[.@i]) { mes "That's " + F_InsertComma(.@n * .@cost[.@i]) + "z."; close; }
+	if (!checkweight(.@out[.@i], .@n)) { mes "You can't carry that much food."; close; }
+	delitem .@fish[.@i], .@n * .@need[.@i];
+	Zeny -= .@n * .@cost[.@i];
+	getitem .@out[.@i], .@n;
+	callfunc "F_UmiDcBump", 6; // Union Daily Challenge: cooking
+	mes "Here you go: " + .@n + " " + getitemname(.@out[.@i]) + ". Enjoy!";
+	close;
+}
+
+// The Sunday Fishing Derby, 2 to 3 PM Eastern: each fish caught scores a point (a Golden Union Carp 5). At the end the top 3
+// are announced and the winner gets 30 Union Tokens (1500001) and a Union Gift Box (1500005) by mail. Scores are in table
+// umiro_derby by derby ($umi_derby_id). Game Masters can start or end one from the Union Event Master.
+function	script	F_UmiDerbyScore	{
+	query_sql("INSERT INTO `umiro_derby` (`derby_id`, `char_id`, `name`, `points`) VALUES (" + $umi_derby_id + ", " + getcharid(0) + ", '" + escape_sql(strcharinfo(0)) + "', " + getarg(0) + ") ON DUPLICATE KEY UPDATE `points` = `points` + " + getarg(0));
+	query_sql("SELECT `points` FROM `umiro_derby` WHERE `derby_id` = " + $umi_derby_id + " AND `char_id` = " + getcharid(0), .@p);
+	return .@p;
+}
+
+-	script	salem_derby	-1,{
+OnInit:
+	query_sql("CREATE TABLE IF NOT EXISTS `umiro_derby` (`derby_id` INT UNSIGNED NOT NULL, `char_id` INT UNSIGNED NOT NULL, `name` VARCHAR(24) NOT NULL, `points` INT UNSIGNED NOT NULL, PRIMARY KEY (`derby_id`, `char_id`))");
+	end;
+
+OnSun1350:
+	announce "[Salem] The Sunday Fishing Derby starts at 2 PM on the Union Shore! Bring a rod.", bc_all;
+	end;
+
+OnSun1400:
+OnStart:
+	if ($@umi_derby) end;
+	$@umi_derby = 1;
+	$umi_derby_id = gettimetick(2);
+	announce "[Salem] The Fishing Derby is on! Every fish caught on the Union Shore scores a point, a Golden Union Carp 5.", bc_all;
+	end;
+
+OnSun1500:
+OnStop:
+	if (!$@umi_derby) end;
+	$@umi_derby = 0;
+	.@n = query_sql("SELECT `char_id`, `name`, `points` FROM `umiro_derby` WHERE `derby_id` = " + $umi_derby_id + " ORDER BY `points` DESC, `char_id` LIMIT 3", .@cid, .@name$, .@pts);
+	if (!.@n) { announce "[Salem] The Fishing Derby is over. Nobody caught a thing!", bc_all; end; }
+	.@top$ = "";
+	for (.@i = 0; .@i < .@n; .@i++) .@top$ += (.@i ? ", " : "") + (.@i + 1) + ". " + .@name$[.@i] + " (" + .@pts[.@i] + ")";
+	announce "[Salem] Fishing Derby winner: " + .@name$[0] + "! Top anglers: " + .@top$ + ".", bc_all;
+	// Round 153: the 30 tokens are kept by Salem outside the Payon weapon shop; the Gift Box still comes by mail.
+	callfunc "F_UmiOwe", 30, .@cid[0];
+	setarray .@item[0], 1500005;
+	setarray .@amount[0], 1;
+	mail .@cid[0], "Union Fishmonger", "Fishing Derby", "You won the Sunday Fishing Derby with " + .@pts[0] + " points. Here is your Union Gift Box; Salem, outside the Payon weapon shop, is keeping 30 Union Tokens for you.", 0, .@item, .@amount;
+	end;
+}

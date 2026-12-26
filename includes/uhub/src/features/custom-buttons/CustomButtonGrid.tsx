@@ -10,7 +10,7 @@ import { Mail } from 'lucide-react'; // 13.058 (Salem N): the gear turns into a 
 import { useUmiMailUnread } from '../../lib/umimail';
 import { hasNoUmiMatch, UMIMATCH_BUTTON } from '@/lib/umimatch-access'; // 22.039
 import { useFeaturesOpen, mayUseMillionPixel, mayUseGardenBux, type FeaturesOpen } from '../../lib/features-open'; // 22.042
-import { Users, Code, Settings, Heart, TreePalm, Skull, ShipWheel, Ship, Star, BookOpen, KeyRound, Wrench, Projector, Image as ImageIcon, SkipForward, SkipBack } from 'lucide-react';
+import { Users, Code, Settings, Heart, TreePalm, Skull, ShipWheel, Ship, Star, BookOpen, KeyRound, Projector, Image as ImageIcon, SkipForward, SkipBack } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { CUSTOM_BUTTON_PAGE_COUNT, customButtonSlots, isNextPageButton, isPreviousPageButton, type CustomButtonSlot } from './custom-button-pages';
 import type { FeatureIcons } from './custom-button-actions';
@@ -209,7 +209,8 @@ function buttonFace(page: number, slot: number | string, p: CustomButtonGridProp
   if (page === 715 && slot === 9998) return <GroupIcon />;
   if (page === 715 && slot === 9999) return <GroupIcon withChat />;
   if (page === 715 && slot === 10000) return '🐾';
-  if (page === 2 && slot === 24) return <Wrench />; // 22.042 (Salem): the wrench (GitHub link) moved here from button 14
+  // ~~if (page === 2 && slot === 24) return <Wrench />;~~ (out of date: button 24 was the GitHub wrench, then umiRO for a day;
+  // Salem, 2026-12-25: umiRO is not part of the uHub any more, it opens from the front page's "Play umiRO?" button.)
   return slot;
 }
 
