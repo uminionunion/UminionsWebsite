@@ -14,6 +14,7 @@ const AlertSettingsPage = React.lazy(() => import('./AlertSettingsPage')); // 22
 const AdminHelp = React.lazy(() => import('../admin-help/AdminHelp')); // 22.034 (Salem A): what every admin button does and collects
 const RadioModerationPanel = React.lazy(() => import('../unionradio/RadioModerationPanel')); // 22.034 (Salem C): delete + ban (uA and top admins)
 const GardenBuxAdminPanel = React.lazy(() => import('../gardenbux/GardenBuxAdminPanel')); // 22.044 (Salem D): TheGardenBux admin tools (user id 1)
+const UmiroAdminPanel = React.lazy(() => import('../umiro/UmiroAdminPanel')); // 22.071 (Salem, 2026-12-27): umiRO players, health and log (user id 1)
 const UMIMATCH_ADMIN_ID = 1; // the reaction-emoji upload is UmiMatch's admin (user id 1) only, as before
 import { Button } from '../../components/ui/button';
 import {
@@ -133,7 +134,7 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
   onOpenTraffic?: () => void; // 13.056 (Salem J): phones have no top-left Traffic button, so it is here
 }) => {
   const { user } = useAuth();
-  const [panel, setPanel] = useState<'reports' | 'emojis' | 'settings' | 'mail' | 'store' | 'alerts' | 'help' | 'radiomod' | 'gardenbux' | null>(null);
+  const [panel, setPanel] = useState<'reports' | 'emojis' | 'settings' | 'mail' | 'store' | 'alerts' | 'help' | 'radiomod' | 'gardenbux' | 'umiro' | null>(null);
   // 22.034: the two buttons every admin of the Admin Hub gets (adminHelp; moderation only for UnionRadio moderators + top admins).
   const helpButton = <Button className="bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold" onClick={() => setPanel('help')} data-admin-help>adminHelp</Button>;
   const radioModButton = (limited ? user?.is_radio_moderator === 1 : true)
@@ -182,6 +183,7 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
         {user?.id === UMIMATCH_ADMIN_ID && <Button className="bg-sky-600 hover:bg-sky-700 text-white text-sm" onClick={() => setPanel('settings')} data-admin-site-settings>Site settings</Button>}
         {user?.id === UMIMATCH_ADMIN_ID && <Button className="bg-red-600 hover:bg-red-700 text-white text-sm font-bold" onClick={() => setPanel('alerts')} data-admin-alerts>Alerts</Button>}
         <Button className="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold" onClick={() => setPanel('store')} data-admin-store>Store</Button>
+        {user?.id === UMIMATCH_ADMIN_ID && <Button className="bg-amber-500 hover:bg-amber-400 text-black text-sm font-bold" onClick={() => setPanel('umiro')} data-admin-umiro>⚔ umiRO</Button>}
         {onOpenTraffic && <Button className="bg-orange-600 hover:bg-orange-700 text-black text-sm font-bold" onClick={onOpenTraffic} data-admin-traffic>Traffic</Button>}
         {user?.id !== UMIMATCH_ADMIN_ID && !onOpenTraffic && <p className="text-xs text-gray-400">Site settings are for user id 1; Traffic is the top-left button.</p>}
       </div>}
@@ -197,6 +199,7 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
     {panel === 'help' && <AdminHelp onClose={() => setPanel(null)} />}
     {panel === 'radiomod' && <RadioModerationPanel onClose={() => setPanel(null)} />}
     {panel === 'gardenbux' && <GardenBuxAdminPanel onClose={() => setPanel(null)} />}
+    {panel === 'umiro' && <UmiroAdminPanel onClose={() => setPanel(null)} />}
     {panel === 'alerts' && (
       <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-black/75 p-2">
         <div role="dialog" aria-modal="true" aria-label="Alerts" className="flex max-h-[92vh] w-[96vw] max-w-2xl flex-col rounded-md border bg-black p-3 text-white">

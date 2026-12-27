@@ -4,6 +4,7 @@
 //   GET  /umiro/api/account  -> the signed-in Uminion member's game account name, if they have one
 //   POST /umiro/api/account  -> make sure the member's game account exists  { sex }   (there is no game password any more)
 //   POST /umiro/api/login    -> check a Uminion username and password before the game logs in  { username, password }
+//   POST /umiro/api/session-login -> the member already signed in to Uminion logs in to the game without typing it again (Salem, 2026-12-27)
 //   WS   /umiro/ws/<world>:<port>  -> WebSocket <-> TCP bridge for the browser game client (roBrowser), allow-listed
 // Who is signed in is asked of the uHub API (/api/auth/me) with the member's own Uminion login cookie, so this service needs
 // no copy of the website's secrets.
@@ -34,6 +35,7 @@ export const config = {
   allowedOrigins: String(env.ALLOWED_ORIGINS || 'https://uminion.com,https://www.uminion.com').split(',').map(s => s.trim()).filter(Boolean),
   requireMemberForGame: String(env.REQUIRE_UMINION_LOGIN_FOR_GAME || 'yes') !== 'no',
   gmUminionIds: parseIdList(env.GM_UMINION_USER_IDS, [1]),
+  adminUminionId: Number(env.UMIRO_ADMIN_UMINION_USER_ID || 1), // Admin Hub → umiRO (Salem: user id 1)
   maxSocketsPerMember: Number(env.MAX_SOCKETS_PER_MEMBER || 8),
   // After /umiro/api/login says yes, the game's own login message may follow within this time (for Uminion names and passwords
   // too long for the game's 23-character boxes).
@@ -243,6 +245,98 @@ export async function worldStatus() {
   return value;
 }
 
+// ---------------------------------------------------------------- Admin Hub: health, uptime and the log (Salem, 2026-12-27)
+// "when a logged in user id 1 admin is logged in, in their admin hub button, they can see ... the logs for umiRO and how many people are
+// online for each server; and any health reports and analytics involving the server being online and any issues with it."
+// Every minute the portal writes each world's state (up or down, players online) to umiro_health (kept 30 days), and notes changes and
+// problems in umiro_events (kept 30 days): a world going down or coming back, refused game logins, failed game connections, errors.
+// GET /umiro/api/admin (account 1) reads both.
+const startedAt = Date.now();
+export const openBridges = { odin: 0, loki: 0, salem: 0 };
+export const counters = { logins: 0, loginsRefused: 0, bridgeErrors: 0 };
+const LOGIN_REFUSALS = { 1: 'wrong name or password', 3: 'could not be checked', 6: 'locked for a while' };
+const recentEvents = []; // the last 200 events, kept in memory too, for when the database isn't answering
+let healthTables = false;
+export async function ensureHealthTables() {
+  await db().query(`CREATE TABLE IF NOT EXISTS ${loginTable('umiro_health')} (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, at DATETIME NOT NULL, world VARCHAR(10) NOT NULL,
+    online TINYINT NOT NULL, players INT NULL, KEY at_world (at, world)) ENGINE=InnoDB`);
+  await db().query(`CREATE TABLE IF NOT EXISTS ${loginTable('umiro_events')} (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, at DATETIME NOT NULL, level VARCHAR(8) NOT NULL, world VARCHAR(10) NULL,
+    message VARCHAR(300) NOT NULL, KEY at (at)) ENGINE=InnoDB`);
+  healthTables = true;
+}
+export async function logEvent(level, world, message) {
+  const row = { at: new Date().toISOString(), level, world: world || null, message: String(message).slice(0, 300) };
+  recentEvents.unshift(row);
+  if (recentEvents.length > 200) recentEvents.length = 200;
+  if (!healthTables) return;
+  try { await db().query(`INSERT INTO ${loginTable('umiro_events')} (at, level, world, message) VALUES (UTC_TIMESTAMP(), ?, ?, ?)`, [row.level, row.world, row.message]); } catch { /* kept in memory */ }
+}
+const lastOnline = {};
+let samples = 0;
+export async function sampleHealth() {
+  const status = await worldStatus();
+  for (const w of status.worlds) {
+    if (lastOnline[w.id] !== undefined && lastOnline[w.id] !== w.online) {
+      await logEvent(w.online ? 'info' : 'error', w.id, w.online ? `${w.name} is back online.` : `${w.name} went offline (its login, character or map server isn't answering).`);
+    }
+    lastOnline[w.id] = w.online;
+    if (healthTables) {
+      try { await db().query(`INSERT INTO ${loginTable('umiro_health')} (at, world, online, players) VALUES (UTC_TIMESTAMP(), ?, ?, ?)`, [w.id, w.online ? 1 : 0, w.players]); } catch { /* next minute */ }
+    }
+  }
+  if (healthTables && ++samples % 60 === 1) {
+    try {
+      await db().query(`DELETE FROM ${loginTable('umiro_health')} WHERE at < UTC_TIMESTAMP() - INTERVAL 30 DAY`);
+      await db().query(`DELETE FROM ${loginTable('umiro_events')} WHERE at < UTC_TIMESTAMP() - INTERVAL 30 DAY`);
+    } catch { /* next hour */ }
+  }
+}
+const utc = (v) => (v instanceof Date ? v.toISOString() : `${String(v).replace(' ', 'T')}Z`);
+export async function adminReport() {
+  const status = await worldStatus();
+  const worlds = [];
+  for (const w of status.worlds) {
+    const row = { ...w, connections: openBridges[w.id] || 0, characters: null, uptime24h: null, uptime7d: null, peakPlayers24h: null, lastDown: null };
+    try {
+      const [[c]] = await db().query(`SELECT COUNT(*) AS n FROM \`${config.worldDb[w.id].replace(/`/g, '')}\`.\`char\``);
+      row.characters = Number(c?.n ?? 0);
+    } catch { /* world database not ready */ }
+    if (healthTables) {
+      try {
+        const [[d]] = await db().query(`SELECT AVG(online) AS up, MAX(players) AS peak FROM ${loginTable('umiro_health')} WHERE world = ? AND at >= UTC_TIMESTAMP() - INTERVAL 1 DAY`, [w.id]);
+        const [[wk]] = await db().query(`SELECT AVG(online) AS up FROM ${loginTable('umiro_health')} WHERE world = ? AND at >= UTC_TIMESTAMP() - INTERVAL 7 DAY`, [w.id]);
+        const [[down]] = await db().query(`SELECT MAX(at) AS at FROM ${loginTable('umiro_health')} WHERE world = ? AND online = 0`, [w.id]);
+        row.uptime24h = d?.up === null || d?.up === undefined ? null : Math.round(Number(d.up) * 1000) / 10;
+        row.uptime7d = wk?.up === null || wk?.up === undefined ? null : Math.round(Number(wk.up) * 1000) / 10;
+        row.peakPlayers24h = d?.peak === null || d?.peak === undefined ? null : Number(d.peak);
+        row.lastDown = down?.at ? utc(down.at) : null;
+      } catch { /* no history yet */ }
+    }
+    worlds.push(row);
+  }
+  let accounts = null;
+  try { const [[a]] = await db().query(`SELECT COUNT(*) AS n FROM ${loginTable('umiro_links')}`); accounts = Number(a?.n ?? 0); } catch { /* not ready */ }
+  let history = [];
+  let events = recentEvents.slice(0, 100);
+  if (healthTables) {
+    try {
+      const [rows] = await db().query(`SELECT DATE_FORMAT(at, '%Y-%m-%d %H:00:00') AS hour, world, ROUND(AVG(online) * 100) AS up, MAX(players) AS players
+        FROM ${loginTable('umiro_health')} WHERE at >= UTC_TIMESTAMP() - INTERVAL 1 DAY GROUP BY hour, world ORDER BY hour`);
+      history = rows.map(r => ({ hour: utc(r.hour), world: r.world, up: Number(r.up), players: r.players === null ? null : Number(r.players) }));
+      const [ev] = await db().query(`SELECT at, level, world, message FROM ${loginTable('umiro_events')} ORDER BY id DESC LIMIT 100`);
+      events = ev.map(e => ({ at: utc(e.at), level: e.level, world: e.world, message: e.message }));
+    } catch { /* memory copy */ }
+  }
+  const mem = process.memoryUsage();
+  return {
+    checkedAt: status.checkedAt,
+    portal: { startedAt: new Date(startedAt).toISOString(), uptimeSeconds: Math.round((Date.now() - startedAt) / 1000), memoryMb: Math.round(mem.rss / 1048576), node: process.version, ...counters },
+    accounts, worlds, history, events,
+  };
+}
+
 // ---------------------------------------------------------------- HTTP
 const recentPosts = new Map(); // member id -> [timestamps]
 function rateLimited(memberId, limit = 5, windowMs = 60_000) {
@@ -317,6 +411,31 @@ export async function handle(req, res) {
       loginTickets.set(who.member.id, Date.now());
       return send(res, 200, { ok: true, gameUsername: account.username });
     }
+    if (url.pathname === '/umiro/api/session-login') {
+      // Salem (2026-12-27): "if im already signed in ... why am i having to log in again". The member pressed Login on the game's
+      // login screen while signed in to Uminion in this browser (their login cookie came with this request, from this site only), so
+      // the website has already checked who they are: no name or password is asked again. A yes lets this member's next game login
+      // through, exactly like /umiro/api/login after a typed password.
+      if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
+      if (!sameOrigin(req)) return send(res, 403, { error: 'Not allowed from this page.' });
+      const who = await memberFromRequest(req);
+      if (who.status === 403) return send(res, 403, { error: 'This Uminion account cannot use umiRO.' });
+      if (who.status === 503) return send(res, 503, { error: 'Uminion sign-in could not be checked. Try again in a minute.' });
+      if (who.status !== 200) return send(res, 401, { error: 'Log in to Uminion first.' });
+      if (rateLimited(`login:${who.member.id}`, 10)) return send(res, 429, { error: 'Too many tries. Wait a minute and try again.' });
+      const account = await ensureAccount(who.member);
+      loginTickets.set(who.member.id, Date.now());
+      return send(res, 200, { ok: true, gameUsername: account.username, member: who.member.username });
+    }
+    if (url.pathname === '/umiro/api/admin') {
+      // Admin Hub → umiRO (Salem, 2026-12-27): players online per world, health, uptime and the log. Account 1 only; the Admin Hub
+      // hides the button from everyone else, and this check is the one that counts.
+      if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
+      const who = await memberFromRequest(req);
+      if (who.status !== 200) return send(res, who.status === 503 ? 503 : 401, { error: 'Log in to Uminion first.' });
+      if (who.member.id !== config.adminUminionId) return send(res, 403, { error: 'Only the site owner can see this.' });
+      return send(res, 200, await adminReport());
+    }
     if (url.pathname === '/umiro/api/skin') {
       // Salem's skin tone from the character creation screen (Salem, Dec 24: "at the game's creation screen"). The 2022 game's
       // creation message has no place for it, so right after the server makes the character, the browser client sends the tone
@@ -334,6 +453,7 @@ export async function handle(req, res) {
     return send(res, 404, { error: 'Not found' });
   } catch (error) {
     console.error('[umiRO portal]', req.method, url.pathname, error?.code || error?.message || error);
+    void logEvent('error', null, `${req.method} ${url.pathname} answered 500 (${String(error?.code || error?.message || error).slice(0, 120)}).`);
     return send(res, 500, { error: 'Something went wrong on the umiRO server.' });
   }
 }
@@ -447,12 +567,14 @@ export function attachBridge(server, targets = buildTargetMap(config.hosts)) {
     const liveToken = key.startsWith('salem:') ? readTokenCookie(req.headers.cookie) : null; // round 153: for Salem's unionDollar exchange
     wss.handleUpgrade(req, socket, head, ws => {
       if (memberId) socketsPerMember.set(memberId, (socketsPerMember.get(memberId) || 0) + 1);
+      openBridges[target.world] = (openBridges[target.world] || 0) + 1; // Admin Hub: open game connections per world
       const dropToken = keepToken(memberId, liveToken, forwardedFor);
       const tcp = net.connect({ host: target.host, port: target.port });
       tcp.setNoDelay(true);
       let closed = false;
       const close = () => {
         if (closed) return; closed = true;
+        openBridges[target.world] = Math.max(0, (openBridges[target.world] || 1) - 1);
         dropToken();
         if (memberId) { const n = (socketsPerMember.get(memberId) || 1) - 1; if (n > 0) socketsPerMember.set(memberId, n); else socketsPerMember.delete(memberId); }
         try { ws.close(); } catch { /* already closed */ }
@@ -475,7 +597,12 @@ export function attachBridge(server, targets = buildTargetMap(config.hosts)) {
           const verdict = await checkGameLogin(packet, sessionMember, forwardedFor).catch(() => ({ code: 3 }));
           checking = false;
           if (closed) return;
-          if (verdict.code !== undefined) { held = Buffer.alloc(0); return refuse(verdict.code, verdict.until); }
+          if (verdict.code !== undefined) {
+            counters.loginsRefused++;
+            void logEvent('warn', target.world, `A game login was refused (${LOGIN_REFUSALS[verdict.code] || `code ${verdict.code}`})${sessionMember ? ` for ${sessionMember.username}` : ''}.`);
+            held = Buffer.alloc(0); return refuse(verdict.code, verdict.until);
+          }
+          counters.logins++;
           if (tcp.writable) tcp.write(rewriteLoginPacket(packet, verdict.username, verdict.key));
           const rest = held; held = null; // checked: the rest of this connection goes straight through
           if (rest.length && tcp.writable) tcp.write(rest);
@@ -490,7 +617,8 @@ export function attachBridge(server, targets = buildTargetMap(config.hosts)) {
       });
       tcp.on('data', data => { if (ws.readyState === ws.OPEN) ws.send(data); });
       ws.on('close', close); ws.on('error', close);
-      tcp.on('close', close); tcp.on('error', close);
+      tcp.on('close', close);
+      tcp.on('error', (error) => { counters.bridgeErrors++; void logEvent('error', target.world, `The game connection to ${target.host}:${target.port} failed (${error?.code || 'error'}).`); close(); });
     });
   });
   return wss;
@@ -501,9 +629,10 @@ export function start() {
   attachBridge(server);
   server.listen(config.port, () => console.log(`[umiRO portal] listening on ${config.port}; uHub API ${config.uhubApi}; worlds ${Object.values(config.hosts).join(', ')}`));
   // The link table is made once the database answers (the game worlds create the rest of the tables).
-  const tryTable = (n = 0) => ensureLinkTable().then(() => console.log('[umiRO portal] account links ready')).catch(() => { if (n < 120) setTimeout(() => tryTable(n + 1), 5000); });
+  const tryTable = (n = 0) => ensureLinkTable().then(ensureHealthTables).then(() => { console.log('[umiRO portal] account links ready'); void logEvent('info', null, 'The umiRO portal started.'); }).catch(() => { if (n < 120) setTimeout(() => tryTable(n + 1), 5000); });
   tryTable();
   setInterval(() => { void processExchanges().catch(() => {}); }, Number(env.EXCHANGE_POLL_MS || 1500)).unref(); // round 153
+  setInterval(() => { void sampleHealth().catch(() => {}); }, Number(env.HEALTH_SAMPLE_MS || 60_000)).unref(); // Admin Hub → umiRO
   return server;
 }
 

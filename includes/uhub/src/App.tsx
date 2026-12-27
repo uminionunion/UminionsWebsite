@@ -47,6 +47,10 @@ const MainUhubFeatureV001Layout = () => {
     window.addEventListener(UMIRO_OPEN_EVENT, open);
     return () => window.removeEventListener(UMIRO_OPEN_EVENT, open);
   }, []);
+  // Salem (2026-12-27): Log In / Sign Up inside the umiRO window. The window steps aside for the login box, and opens again once the
+  // member is logged in.
+  const [reopenUmiroAfterAuth, setReopenUmiroAfterAuth] = useState(false);
+  useEffect(() => { if (user && reopenUmiroAfterAuth) { setReopenUmiroAfterAuth(false); setIsUmiroOpen(true); } }, [user, reopenUmiroAfterAuth]);
   useEffect(() => { document.body.classList.toggle('uhub-is-open', isProfileModalOpen); }, [isProfileModalOpen]);
   const [sharedProfileUser, setSharedProfileUser] = useState<any>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -336,7 +340,7 @@ useEffect(() => {
         </div>
       )}
 
-      {isUmiroOpen && <React.Suspense fallback={null}><UmiroGame onClose={() => setIsUmiroOpen(false)} isSignedIn={Boolean(user)} /></React.Suspense>}
+      {isUmiroOpen && <React.Suspense fallback={null}><UmiroGame onClose={() => setIsUmiroOpen(false)} isSignedIn={Boolean(user)} onAuth={(mode) => { setIsUmiroOpen(false); setReopenUmiroAfterAuth(true); handleOpenAuthModal(mode); }} /></React.Suspense>}
       <BanNotice />
       <CheckoutPanel isLoggedIn={Boolean(user)} />
 
@@ -367,7 +371,7 @@ useEffect(() => {
         <AuthModal
           isOpen={authModal.isOpen}
           mode={authModal.mode}
-          onClose={() => setAuthModal({ isOpen: false, mode: 'login' })}
+          onClose={() => { setAuthModal({ isOpen: false, mode: 'login' }); if (reopenUmiroAfterAuth) { setReopenUmiroAfterAuth(false); setIsUmiroOpen(true); } }}
           onSwitchMode={(newMode) => setAuthModal({ isOpen: true, mode: newMode })}
         />
       )}

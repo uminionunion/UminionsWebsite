@@ -42,6 +42,31 @@
 				adminList: []
 			});
 			document.title = 'umiRO · ' + world.display;
+			// The umiRO window (UmiroGame.tsx) and this game talk with messages, only on this site (Salem, 2026-12-27; see
+			// robrowser/patch-umiro-ui.mjs): a message with an OK button shows as the site's toast, an X goes back to the world list,
+			// and the world box on the login screen switches worlds. Outside the window (this page opened alone) nothing changes.
+			var embedded = window.parent !== window;
+			window.umiroBridge = {
+				worldId: id,
+				order: ['loki', 'salem', 'odin'], // Loki's Server, Salem's Server, Athena's (Salem's order)
+				send: function (message) {
+					if (!embedded) return false;
+					try { window.parent.postMessage(message, location.origin); return true; } catch (e) { return false; }
+				},
+				toast: function (text) {
+					// The game's colour codes (^RRGGBB) and any markup are left out; the toast is plain words.
+					var words = String(text == null ? '' : text).replace(/<[^>]*>/g, ' ').replace(/\^[0-9a-fA-F]{6}/g, '').replace(/\s+/g, ' ').trim();
+					return words ? this.send({ type: 'umiro:toast', text: words }) : false;
+				},
+				leave: function () { return this.send({ type: 'umiro:leave' }); },
+				world: function (next) {
+					if (!window.UMIRO_WORLDS[next] || next === id) return false;
+					if (this.send({ type: 'umiro:world', world: next })) return true;
+					location.search = '?world=' + next;
+					return true;
+				}
+			};
+			window.UMIRO_NO_USERCONFIG = true; // umiRO keeps hotkeys in the browser (no /userconfig/load on the website)
 			// Phones (round 152): a phone screen has 2 to 3 device pixels per CSS pixel. Drawing the 3D world at all of them is slow
 			// and drains the battery, so on a touch screen the world is drawn at 1.5 device pixels per CSS pixel at most (roBrowser's
 			// "quality"); the windows and words stay sharp (they are page elements, not the 3D picture). Computers are unchanged.
@@ -78,7 +103,10 @@
 				ThirdPersonCamera: false,
 				grfList: null,
 				hashFiles: [],
-				loadLua: false,
+				// Salem (2026-12-27): the community English translation (llchrisll's Ragnarok Translation Project) lies over the Korean client
+				// on the VPS (README "English game text"). roBrowser reads it from SystemEN/ and the data folder's lua files.
+				loadLua: true,
+				usingEnglishProject: true,
 				plugins: {},
 				registrationweb: '',
 				saveFiles: true,

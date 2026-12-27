@@ -165,7 +165,7 @@ roBrowser needs them, from a Korean Ragnarok Online (kRO) client, in one folder 
   DATA.INI        (required; lists the GRF files in load order)
   BGM/            (optional; the music .mp3 files, the game is silent without them)
   System/         (optional but wanted; the client's loose System folder: item, map and quest info files, not in the GRF)
-  data/           (optional; the client's loose data folder, read before the GRF)
+  data/           (optional; the client's loose data folder, read before the GRF; the English translation goes here, below)
 ```
 
 - The GRF files must be unencrypted (GRF version 0x200 or 0x300, which a normal kRO full client has).
@@ -183,6 +183,73 @@ roBrowser needs them, from a Korean Ragnarok Online (kRO) client, in one folder 
   `data.grf` and the client's loose `System/` and `data/` folders (the browser client reads them since 2026-12-27: `SYSTEM_PATH` and
   `DATA_OVERRIDE_PATH` in `client/Dockerfile`), leave `BGM/` out (umiRO's own music is Quest 155), and delete the rest of the client. Replacing Gravity's art with umiRO's own is main README section 27, Part 9 (Quests 155 to 164), after umiRO runs.
 
+
+## English game text (the community translation)
+
+The Korean client's words are all Korean: buttons, messages, item, skill and map names. Salem (2026-12-27) chose the community English
+translation, llchrisll's **Ragnarok Translation Project** (github.com/llchrisll/ROenglishRE, fan-made, "educational purposes", the same
+kind of gray area as the community Korean client), to "cover all the korean into english now". Like the game data, it lives only on the
+VPS, in the loose `data/` folder, never in this repository. Replacing it with umiRO's own words is Quest 172; more languages are Quest 171.
+
+**Put it on the VPS** (Hostinger's terminal, one box at a time):
+```sh
+cd /root && rm -rf rotp-english && git clone --depth 1 https://github.com/llchrisll/ROenglishRE.git rotp-english
+mkdir -p /root/umiro-client-data/data
+cp -r rotp-english/Translation/Renewal/data/. /root/umiro-client-data/data/
+cp -r rotp-english/Translation/Renewal/SystemEN /root/umiro-client-data/data/
+cp -r rotp-english/Translation/Compatibility/2022-04-06/data/. /root/umiro-client-data/data/
+rm -rf /root/rotp-english && du -sh /root/umiro-client-data/data
+cd /docker/uminionclassicv001/umiro && docker compose -f docker-compose.umiro.yml --env-file .env restart umiro-client
+```
+The last line restarts only the game page (it lists the translation's files when it starts). To update the translation later, run the
+same box again. To take it out: delete `/root/umiro-client-data/data`, copy the client's own `data` folder back the way the steps
+guide's Part 3 did, and restart `umiro-client` (the game shows Korean again). The folder also holds Gravity's own loose files, so never
+empty it without putting those back.
+
+**How the game uses it** (since V4.01.01):
+- `play/umiro.html` sets `loadLua: true` and `usingEnglishProject: true`, so roBrowser reads items from `SystemEN/itemInfo.lua`, quests
+  from `SystemEN/OngoingQuests.lub`, messages from `data/msgstringtable.txt` ("NO MSG 17" was this file missing), and the English
+  button pictures from `data/texture/유저인터페이스/`.
+- `client/umiro-client.mjs` answers those files whatever letter case the game asks in (it lists the folder when it starts), and adds
+  umiRO's own items to `SystemEN/itemInfo_C.lua` and its quests to `SystemEN/OngoingQuests.lub` (`client/umiro-text.mjs`
+  `LUA_OVERLAYS`). It also turns off the translation's server tags in item names (`DisplayServer = 0`).
+- The login box's panel, the world picker and "Save" are umiRO's own English, not from the translation (`client/robrowser/patch-umiro-ui.mjs`).
+
+## umiRO's screens (V4.01.01, Salem 2026-12-27)
+
+- **Login:** a member signed in to Uminion sees their name and a stand-in password, both locked, and only presses **Login**; the portal's
+  `POST /umiro/api/session-login` goes by their Uminion login cookie. The **World** box at the top switches worlds before Login. Sign Up and
+  Replay are gone (game clips: Quest 170). Clicking a box no longer empties it (the browser's "show password" eye used to wipe it).
+- **Characters:** one click or tap on an empty slot opens character creation (the old client wanted a double-click). Two slots per world
+  (`UMIRO_CHAR_SLOTS` in `client/robrowser/patch-umiro-ui.mjs` and `chars_per_account` in `rathena/entrypoint.sh`); a third, unlocked
+  with unionTokens or unionDollars, is Quest 169 (the code for it is there, commented out).
+- **Leaving:** the X on the login box and on the character screen, the window's X and its Worlds button all leave with no question; the
+  character stays where it is and the server keeps it.
+- **Messages:** a game message with only an OK button shows as the website's toast (grey and orange); Yes/No questions stay in the game.
+- **The umiRO window:** "umiRO · uminion.com's Private RagnarokOnline Server*" with the fan-server note at the bottom; worlds in the order
+  Loki's Server, Salem's Server, Athena's (the names players see; inside the game, database and code they are still loki, salem and odin,
+  `includes/uhub/src/features/umiro/umiro-names.ts`); "Online" without the player count for now; a white **i** on each world shows its War
+  of Emperium; Salem's words under each Play button; Log In and Sign Up in the window while signed out. uHub **Button 25** (page 2, the
+  yellow double sword) closes the uHub and opens this window.
+
+## Admin Hub: umiRO (account 1)
+
+Admin Hub → Site + traffic → **⚔ umiRO** (only for user id 1; the portal checks it too): players online now on each world, open game
+connections, characters, how much of the last day and week each world was up, the most players in a day, when it was last down, an
+hour-by-hour table for the last day, and the log (newest first): a world going down or coming back, refused game logins, failed game
+connections and errors. The portal writes each world's state every minute to `umiro_login.umiro_health` and events to
+`umiro_login.umiro_events` (both kept 30 days); it answers `GET /umiro/api/admin`.
+
+## umiRO on the development server
+
+The local preview (http://localhost:4002, `local-preview/launch.ps1`) runs the same umiRO as the VPS: after the preview is up, run
+```
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\local-preview\launch-umiro.ps1
+```
+It makes `umiro\.env` once, checks the game data folder (set `UMIRO_CLIENT_DATA=C:\path\to\umiro-client-data` in `umiro\.env`, the
+same folder layout as the VPS, with the English translation in its `data\`), and starts the six containers on the preview's network with
+`umiro/docker-compose.umiro.preview.yml` (the preview's own game database, `umiro_preview_db`; the preview's address allowed). Then
+"Play umiRO?" on the preview opens the game.
 ---
 
 ## Setting it up on the VPS (phone + SSH, step by step)

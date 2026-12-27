@@ -4,7 +4,7 @@
  * as "<world>:<port>", and the bridge only lets these nine pairs through to the game servers. */
 window.UMIRO_WORLDS = {
 	odin: {
-		display: 'Odin',
+		display: "Athena's", // Salem, 2026-12-27 (the world is still odin inside)
 		desc: 'Chapter 1, Episode 1 · rates 1x / 1x / 1x',
 		address: 'odin',
 		port: 2610,
@@ -16,7 +16,7 @@ window.UMIRO_WORLDS = {
 		packetKeys: false
 	},
 	loki: {
-		display: 'Loki',
+		display: "Loki's Server",
 		desc: 'Latest episode and classes · rates 100x / 100x / 10x',
 		address: 'loki',
 		port: 2620,
@@ -28,7 +28,7 @@ window.UMIRO_WORLDS = {
 		packetKeys: false
 	},
 	salem: {
-		display: 'Salem',
+		display: "Salem's Server",
 		desc: 'umiRO customs · rates 50x / 50x / 10x · WoE every day',
 		address: 'salem',
 		port: 2630,
