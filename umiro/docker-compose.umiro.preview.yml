@@ -1,0 +1,32 @@
+# umiRO on the local development server (Salem, 2026-12-27: "make sure my VSCode's development server also is updated with same stuff
+# so we can also test on the development server any future stuff; cause prod and development are the same").
+# Used together with docker-compose.umiro.yml, never alone, and only on the developer's computer:
+#   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\local-preview\launch-umiro.ps1
+# (or by hand, from the repository root, after local-preview\launch.ps1 has started the preview:)
+#   docker compose -p umiro-preview -f umiro/docker-compose.umiro.yml -f umiro/docker-compose.umiro.preview.yml --env-file umiro/.env up -d --build
+# What changes from the VPS: the game joins the preview's own network (uminion-preview_default, where the preview's WordPress and uHub
+# API run, so "Play umiRO?" on http://localhost:4002 opens the same game), and the game accepts the preview's address. Everything else
+# (the code, the three worlds, the ports 2600 to 2632) is the same as on the VPS. The game data folder is UMIRO_CLIENT_DATA in
+# umiro/.env (see umiro/README.md "Game data files" and "English game text"); the preview's game accounts and characters are its own
+# (volume umiro_preview_db), never the VPS's.
+services:
+  umiro-db:
+    volumes:
+      - umiro_preview_db:/var/lib/mysql
+      - ./db:/docker-entrypoint-initdb.d:ro
+  umiro-portal:
+    environment:
+      ALLOWED_ORIGINS: http://localhost:4002,http://127.0.0.1:4002
+  umiro-client:
+    environment:
+      CLIENT_PUBLIC_URL: http://localhost:4002
+      CORS_ORIGINS: http://localhost:4002,http://127.0.0.1:4002
+
+volumes:
+  umiro_preview_db:
+    name: umiro_preview_db
+
+networks:
+  uminionnet:
+    external: true
+    name: uminion-preview_default

@@ -18,8 +18,11 @@ RUN npm install --legacy-peer-deps --ignore-scripts --no-audit --no-fund
 # Salem's skin tone picker on the character creation screen (robrowser/patch-skin-tone.mjs, round 150).
 COPY robrowser/ /umiro-patches/
 # The Uminion login on the game's login screen (robrowser/patch-uminion-login.mjs, round 152).
+# Salem's screen changes (robrowser/patch-umiro-ui.mjs, 2026-12-27): one click opens character creation, two character slots, no
+# "are you sure" on X, the English login box with the world picker, OK messages as the site's toasts.
 RUN node /umiro-patches/patch-skin-tone.mjs /src \
  && node /umiro-patches/patch-uminion-login.mjs /src \
+ && node /umiro-patches/patch-umiro-ui.mjs /src \
  && npm run build -- --O --H \
  && ls dist/Web/Online.js dist/Web/ThreadEventHandler.js
 

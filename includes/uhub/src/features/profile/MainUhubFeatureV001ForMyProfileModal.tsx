@@ -1808,6 +1808,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
     setAreProfileSurfacesOpaque, setAreFeatureIconsActive, setMobileSection, setCenterView, setBroadcastView, setIsQuadrantsModalOpen,
     openRadio, // 13.059 (Salem B.2.6): button 15
     openGardenBux: () => setIsGardenBuxOpen(true), // 22.041 (button 14; 22.042: everyone once open)
+    closeHub: onClose, // 22.071 (Salem): button 25 closes the uHub and opens umiRO
   });
   // 22.042: ask whether the Million-Pixel switch is on as the hub opens, so the palm tree / bee (and banners to them) work on the first tap.
   useEffect(() => { if (isOpen) { featuresOpenNow(); void refreshFeaturesOpen(); } }, [isOpen]);

@@ -5,13 +5,14 @@
 // own lines added after the official ones (umiro-text.mjs). The official files stay in the mounted game data; nothing is copied.
 process.env.NODE_ENV = 'production';
 const { default: path } = await import('node:path');
-const { readFileSync } = await import('node:fs');
+const { readFileSync, readdirSync, statSync } = await import('node:fs');
+const { readFile } = await import('node:fs/promises');
 const { default: http } = await import('node:http');
 await import('./src/env.js');
 const { default: Client } = await import('./src/controllers/clientController.js');
 const { createApp, resolveCorsOrigins } = await import('./src/app.js');
 const { readAliases, aliasUrl } = await import('./map-aliases.mjs');
-const { overlayKey, withOverlay } = await import('./umiro-text.mjs');
+const { overlayKey, withOverlay, luaOverlayKey, withLuaOverlay } = await import('./umiro-text.mjs');
 const { HOUSE_MAPS } = await import('./house-maps.mjs');
 const { skinRequest, skinPalette } = await import('./skin-palettes.mjs');
 const { WILD_HOUSES, ROOM_DOORS } = await import('./house-art-list.mjs');
@@ -72,6 +73,38 @@ function houseArtMap(url) {
   return m && WILD_HOUSES[m[1].toLowerCase()] ? m[1].toLowerCase() : null;
 }
 
+// The English translation (Salem, 2026-12-27; README "English game text") sits in the loose data folder (DATA_OVERRIDE_PATH), which
+// the remote client reads before the GRF, but only when a request's letters match a file's exactly. The game asks for some files in
+// other letter case than the translation spells them (SystemEN/iteminfo.lua for itemInfo.lua), so a list of the folder's files by
+// lower-case name is made once at start, and a request for any of them is answered from the folder whatever its letter case. Only
+// files in that list are ever read (no path from a request reaches the disk).
+const overrideFiles = new Map(); // "systemen/iteminfo.lua" -> absolute path
+function indexOverride(dir, rel = '') {
+  let names;
+  try { names = readdirSync(path.join(dir, rel)); } catch { return; }
+  for (const name of names) {
+    const r = rel ? `${rel}/${name}` : name;
+    let st;
+    try { st = statSync(path.join(dir, r)); } catch { continue; }
+    if (st.isDirectory()) indexOverride(dir, r);
+    else if (st.isFile() && overrideFiles.size < 200000) overrideFiles.set(r.toLowerCase(), path.join(dir, r));
+  }
+}
+if (process.env.DATA_OVERRIDE_PATH) indexOverride(path.resolve(process.env.DATA_OVERRIDE_PATH));
+/** The loose file for a request ("/data/texture/.../btn_ok.bmp" or "/SystemEN/itemInfo.lua"), or null. */
+function overrideFor(url) {
+  let p;
+  try { p = decodeURIComponent(new URL(url, 'http://x').pathname); } catch { return null; }
+  const key = p.replace(/^\/+/, '').replace(/\\/g, '/').toLowerCase();
+  return overrideFiles.get(key.replace(/^data\//, '')) || null;
+}
+/** A game file by its key: the loose translation first (any letter case), then the game data. */
+async function gameOrOverride(key) {
+  const loose = overrideFor(`/${key}`);
+  if (loose) return readFile(loose).catch(() => null);
+  return Client.getFile(key).catch(() => null);
+}
+
 // Custom maps (map-aliases.txt) and the wild houses' copied indoor maps (house-maps.mjs) draw the official map's art.
 const aliases = readAliases(readFileSync(new URL('./map-aliases.txt', import.meta.url), 'utf8'));
 for (const [map, [official]] of Object.entries(HOUSE_MAPS)) aliases.set(map, official);
@@ -104,10 +137,30 @@ for (const [map, [official]] of Object.entries(HOUSE_MAPS)) aliases.set(map, off
       }
     }
     req.url = aliasUrl(req.url, aliases);
+    // The translation's lua files umiRO changes (umiro-text.mjs LUA_OVERLAYS): umiRO's items and quests, and the item-name settings.
+    const luaKey = (req.method === 'GET' || req.method === 'HEAD') ? luaOverlayKey(req.url) : null;
+    if (luaKey) {
+      const body = withLuaOverlay(luaKey, await gameOrOverride(luaKey));
+      if (body) {
+        res.writeHead(200, { 'content-type': 'text/plain; charset=x-user-defined', 'content-length': body.length, 'cache-control': 'no-cache', 'access-control-allow-origin': '*' });
+        return res.end(req.method === 'HEAD' ? undefined : body);
+      }
+    }
     const key = (req.method === 'GET' || req.method === 'HEAD') ? overlayKey(req.url) : null;
-    if (!key) return app(req, res);
+    if (!key) {
+      // A file of the English translation, in whatever letter case the game asked for it.
+      const loose = (req.method === 'GET' || req.method === 'HEAD') ? overrideFor(req.url) : null;
+      if (loose) {
+        const body = await readFile(loose).catch(() => null);
+        if (body) {
+          res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': body.length, 'cache-control': 'max-age=3600', 'access-control-allow-origin': '*' });
+          return res.end(req.method === 'HEAD' ? undefined : body);
+        }
+      }
+      return app(req, res);
+    }
     try {
-      const body = withOverlay(key, await Client.getFile(key).catch(() => null));
+      const body = withOverlay(key, await gameOrOverride(key));
       res.writeHead(200, { 'content-type': 'text/plain; charset=x-user-defined', 'content-length': body.length, 'cache-control': 'no-cache', 'access-control-allow-origin': '*' });
       res.end(req.method === 'HEAD' ? undefined : body);
     } catch (err) {
@@ -115,6 +168,6 @@ for (const [map, [official]] of Object.entries(HOUSE_MAPS)) aliases.set(map, off
       app(req, res);
     }
   })
-    .listen(port, () => console.log(`[umiRO client] ready on ${port}; custom map aliases: ${[...aliases].map(([a, b]) => `${a}=${b}`).join(', ') || 'none'}`));
+    .listen(port, () => console.log(`[umiRO client] ready on ${port}; ${overrideFiles.size} loose translation files; custom map aliases: ${[...aliases].map(([a, b]) => `${a}=${b}`).join(', ') || 'none'}`));
   if (process.env.CACHE_WARM_UP === 'true') Client.warmCache([], parseInt(process.env.CACHE_WARM_UP_LIMIT, 10) || 300).catch(() => {});
 }

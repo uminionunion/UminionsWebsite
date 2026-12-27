@@ -20,7 +20,7 @@ test('the front page\'s "Play umiRO?" button opens the umiRO window; umiRO is no
   assert.match(app, /export const UMIRO_OPEN_EVENT = 'umiro:open';/);
   assert.match(app, /window\.addEventListener\(UMIRO_OPEN_EVENT, open\)/);
   assert.match(app, /document\.body\.classList\.toggle\('uhub-is-open', isProfileModalOpen\)/);
-  assert.match(app, /\{isUmiroOpen && <React\.Suspense fallback=\{null\}><UmiroGame onClose=\{\(\) => setIsUmiroOpen\(false\)\} isSignedIn=\{Boolean\(user\)\} \/>/);
+  assert.match(app, /\{isUmiroOpen && <React\.Suspense fallback=\{null\}><UmiroGame onClose=\{\(\) => setIsUmiroOpen\(false\)\} isSignedIn=\{Boolean\(user\)\} onAuth=\{\(mode\) => \{ setIsUmiroOpen\(false\); setReopenUmiroAfterAuth\(true\); handleOpenAuthModal\(mode\); \}\} \/>/);
   // Out of the uHub: button 24 on page 2 is a plain button again.
   const actions = await read('includes/uhub/src/features/custom-buttons/custom-button-actions.ts');
   assert.doesNotMatch(actions, /openUmiro/);
@@ -423,4 +423,54 @@ test('every umiRO port sits between 2000 and 2999 (Salem, 2026-12-27)', async ()
   const readme = await read('umiro/README.md');
   assert.match(readme, /proxy_pass http:\/\/127\.0\.0\.1:2600;/);
   assert.ok(!/127\.0\.0\.1:4100|umiro-portal:4100|umiro-client:3338/.test(readme + await read('apache-uhub-proxy.conf')), 'no old ports left');
+});
+
+test('V4.01.01 TheCustomizationBegins: the umiRO window, the game screens, two slots, English text, Button025, admin page (Salem, 2026-12-27)', async () => {
+  // The umiRO window: Salem's names, order, notes, info button, no pop-up questions, Log In / Sign Up when signed out.
+  const names = await read('includes/uhub/src/features/umiro/umiro-names.ts');
+  assert.match(names, /odin: "Athena's", loki: "Loki's Server", salem: "Salem's Server"/);
+  assert.match(names, /UMIRO_WORLD_ORDER[^=]*= \['loki', 'salem', 'odin'\]/);
+  const win = await read('includes/uhub/src/features/umiro/UmiroGame.tsx');
+  for (const piece of ["umiRO · uminion.com's Private RagnarokOnline Server*", '*This is a Fan Server, filled with customization; &amp; no association tied to iRO nor Gravity.',
+    'Max lvl of: 99/70 (Really Hard & Slow [Chapters&Episodes progress slowly over months]. Not for NewFolk:', "It's Recommended to Start Here:",
+    'data-umiro-info', 'data-umiro-woe-for', 'data-umiro-auth="login"', 'data-umiro-auth="signup"', "showUhubToast(", "'umiro:toast'", "'umiro:leave'", "'umiro:world'", 'event.source !== frameRef.current?.contentWindow']) {
+    assert.ok(win.includes(piece), piece);
+  }
+  assert.ok(!/^\s*if \(!window\.confirm|^\s*if \(playing && !window\.confirm/m.test(win), 'no "www.uminion.com says" questions');
+  // Button025: the yellow double sword closes the uHub and opens the umiRO window.
+  const b25 = await read('includes/uhub/src/features/custom-buttons/10,000buttons/1-1000/Button00025.tsx');
+  assert.match(b25, /ctx\.closeHub\?\.\(\);/);
+  assert.match(b25, /new CustomEvent\('umiro:open'\)/);
+  assert.match(await read('includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx'), /closeHub: onClose,/);
+  // Admin Hub: umiRO page for account 1 only, backed by an account-1-only portal endpoint.
+  const admin = await read('includes/uhub/src/features/profile/AdminHub.tsx');
+  assert.match(admin, /data-admin-umiro/);
+  assert.match(admin, /import\('\.\.\/umiro\/UmiroAdminPanel'\)/);
+  const portal = await read('umiro/portal/server.mjs');
+  assert.match(portal, /url\.pathname === '\/umiro\/api\/admin'/);
+  assert.match(portal, /who\.member\.id !== config\.adminUminionId/);
+  assert.match(portal, /url\.pathname === '\/umiro\/api\/session-login'/);
+  assert.match(portal, /CREATE TABLE IF NOT EXISTS \$\{loginTable\('umiro_health'\)\}/);
+  // Two character slots on every world (a third is a quest).
+  assert.match(await read('umiro/rathena/entrypoint.sh'), /chars_per_account: \$\{UMIRO_CHARS_PER_ACCOUNT:-2\}/);
+  const ui = await read('umiro/client/robrowser/patch-umiro-ui.mjs');
+  assert.match(ui, /const UMIRO_CHAR_SLOTS = 2;/);
+  assert.match(ui, /let the users be able to build more characters in the future by unlocking them through unionTokens or unionDollars/);
+  for (const piece of ['umiroBridge.leave()', 'umiroBridge.toast(text)', 'UMIRO_NO_USERCONFIG', '<select class="umiro-world"']) assert.ok(ui.includes(piece), piece);
+  assert.match(await read('umiro/client/Dockerfile'), /patch-umiro-ui\.mjs \/src/);
+  const page = await read('umiro/client/play/umiro.html');
+  assert.match(page, /loadLua: true,/);
+  assert.match(page, /usingEnglishProject: true,/);
+  assert.match(page, /window\.umiroBridge = /);
+  // English text: the community translation is only on the VPS; umiRO's own items and quests are added as the game asks for them.
+  const text = await read('umiro/client/umiro-text.mjs');
+  for (const piece of ["'systemen/iteminfo_c.lua'", "'systemen/ongoingquests.lub'", "CServerName\\s*=", "$1'umiRO'"]) assert.ok(text.includes(piece), piece);
+  const readme = await read('umiro/README.md');
+  assert.match(readme, /git clone --depth 1 https:\/\/github\.com\/llchrisll\/ROenglishRE/);
+  // The development server runs the same game.
+  assert.match(await read('umiro/docker-compose.umiro.preview.yml'), /name: uminion-preview_default/);
+  assert.match(await read('local-preview/launch-umiro.ps1'), /docker-compose\.umiro\.preview\.yml/);
+  // Privacy and terms say umiRO is run by Salem personally.
+  assert.match(await read('app-web/privacy-policy.html'), /umiRO \(the Ragnarok Online game\)/);
+  assert.match(await read('includes/uhub/src/features/auth/AuthModal.tsx'), /UMIRO:>/);
 });

@@ -266,3 +266,68 @@ export function withOverlay(key, official) {
   const extra = Buffer.from(`\n// umiRO Salem\n${OVERLAYS[key]().join('\n')}\n`, 'latin1');
   return official && official.length ? Buffer.concat([official, extra]) : extra;
 }
+
+// ---------------------------------------------------------------- the English translation's lua files (Salem, 2026-12-27)
+// Salem chose the community English translation (llchrisll's Ragnarok Translation Project, laid over the Korean client on the VPS;
+// README "English game text"). The game then reads items from SystemEN/itemInfo.lua (with lua switched on, umiro.html) and quests
+// from SystemEN/OngoingQuests.lub instead of the .txt tables above, so umiRO's own items and quests go into those files too.
+/** A Lua string (quotes and backslashes escaped; the picture names stay CP949 bytes, written out as latin1). */
+const luaStr = (s) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, ' ')}"`;
+
+/** SystemEN/itemInfo_C.lua (the translation's file for custom items) made from ITEMS: the whole file is umiRO's. */
+export function customItemInfoLua() {
+  const rows = ITEMS.map((i) => [
+    `\t[${i.id}] = {`,
+    `\t\tunidentifiedDisplayName = ${luaStr(i.name)},`,
+    `\t\tunidentifiedResourceName = ${luaStr(i.pic)},`,
+    `\t\tunidentifiedDescriptionName = { "" },`,
+    `\t\tidentifiedDisplayName = ${luaStr(i.name)},`,
+    `\t\tidentifiedResourceName = ${luaStr(i.pic)},`,
+    `\t\tidentifiedDescriptionName = {`,
+    i.desc.map((line) => `\t\t\t${luaStr(line)}`).join(',\n'),
+    `\t\t},`,
+    `\t\tslotCount = ${Number.isInteger(i.slots) ? i.slots : 0},`,
+    `\t\tClassNum = 0,`,
+    `\t\tcostume = false`,
+    `\t},`,
+  ].join('\n'));
+  return `-- umiRO's own items (umiro/client/umiro-text.mjs), served in place of the translation's itemInfo_C.lua\ntbl_custom = {\n${rows.join('\n')}\n}\n\ntbl_override = {\n}\n`;
+}
+
+/** Quest lines added after the translation's QuestInfoList. */
+export function customQuestLua() {
+  return QUESTS.map((q) => `QuestInfoList[${q.id}] = { Title = ${luaStr(q.title)}, Description = { ${luaStr(q.desc)} }, Summary = ${luaStr(q.summary)} }`).join('\n');
+}
+
+/** The translation's settings in SystemEN/itemInfo.lua, set for umiRO: no "[kRO]"-style server tags in item names, and umiRO's name
+ *  where a custom item shows its server. */
+export function umiroItemInfoSettings(text) {
+  return text
+    .replace(/^(\s*DisplayServer\s*=\s*)\d+/m, '$10')
+    .replace(/^(\s*DisplayCustomServer\s*=\s*)\d+/m, '$10')
+    .replace(/^(\s*CServerName\s*=\s*)'[^']*'/m, "$1'umiRO'");
+}
+
+/** The lua files umiRO changes, by their path (lower case): replace (the whole file is umiRO's), append, or settings. */
+export const LUA_OVERLAYS = {
+  'systemen/iteminfo_c.lua': { mode: 'replace', make: customItemInfoLua },
+  'systemen/ongoingquests.lub': { mode: 'append', make: customQuestLua },
+  'systemen/iteminfo.lua': { mode: 'settings', make: umiroItemInfoSettings },
+};
+
+/** The lua file a request asks for, or null when umiRO doesn't change it. */
+export function luaOverlayKey(url) {
+  let path;
+  try { path = decodeURIComponent(new URL(url, 'http://x').pathname); } catch { return null; }
+  const key = path.replace(/^\/+/, '').replace(/\\/g, '/').toLowerCase();
+  return Object.prototype.hasOwnProperty.call(LUA_OVERLAYS, key) ? key : null;
+}
+
+/** The file's bytes with umiRO's changes. `original` is the translation's file (or null when it isn't there). */
+export function withLuaOverlay(key, original) {
+  const o = LUA_OVERLAYS[key];
+  if (o.mode === 'replace') return Buffer.from(o.make(), 'latin1');
+  if (!original || !original.length) return o.mode === 'append' ? Buffer.from(`QuestInfoList = QuestInfoList or {}\n${o.make()}\n`, 'latin1') : null;
+  if (o.mode === 'append') return Buffer.concat([original, Buffer.from(`\n-- umiRO Salem\n${o.make()}\n`, 'latin1')]);
+  return Buffer.from(o.make(original.toString('latin1')), 'latin1');
+}

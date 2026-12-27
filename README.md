@@ -9238,6 +9238,56 @@ quick, visible ones first, the biggest last.
   it, find free art made for Ragnarok-style games, or keep these.
 - **Done when:** Salem has decided, and that plan is written here.
 
+#### [ ] Quest 165: Our own sounds for clicks and the login and character screens (Salem, 2026-12-27)
+- **What:** clicking a character slot, a button or a menu plays Gravity's sound effects from the game data (Salem: "i heard a sound
+  (which we should quest to replace)"). Make or find free sounds and put them in the loose data folder under the same names, so they're
+  read before the game data (umiro/client/umiro-client.mjs). Music is Quest 155.
+- **Done when:** the login, character and menu sounds are umiRO's own.
+
+#### [ ] Quest 166: Our own pictures behind the login and character screens (Salem, 2026-12-27)
+- **What:** the Halloween picture behind the login box and the character slots is Gravity's (from the Korean client). Salem makes the
+  art; it replaces the background files the game asks for (the same loose-folder way).
+- **Done when:** the login and character screens show umiRO's own picture.
+
+#### [ ] Quest 167: Our own loading screen (it says ragnarok.co.kr today) (Salem, 2026-12-27)
+- **What:** all three worlds show Gravity's loading picture with "Ragnarok.co.kr" in the bottom left. **Salem already has the picture
+  to use: ask Salem for it.** It goes in the loose data folder under the loading screens' names (texture/유저인터페이스/loading00.jpg
+  and the rest).
+- **Done when:** the loading screen is Salem's picture on every world.
+
+#### [ ] Quest 168: The game's message boxes, logos and character cards in umiRO's colours (Salem, 2026-12-27)
+- **What:** over time, change the background colours of the game's message boxes, the Ragnarok logo above the character list, and the
+  character cards' backgrounds to umiRO's own (the website's grey and orange). Messages with an OK button are already the website's
+  toasts (V4.01.01).
+- **Done when:** those parts look like the website.
+
+#### [ ] Quest 169: More character slots, unlocked with unionTokens or unionDollars (Salem, 2026-12-27)
+- **What:** each world has two character slots for now. A third is ready in the code, commented out: UMIRO_CHAR_SLOTS in
+  umiro/client/robrowser/patch-umiro-ui.mjs, the third card in the same file's CSS, and chars_per_account in umiro/rathena/entrypoint.sh.
+  Let players unlock it (and later more) with unionTokens or unionDollars. Never have the Union pay anything for it.
+- **Done when:** a player can unlock a third slot, and the price is Salem's.
+
+#### [ ] Quest 170: A place to save game clips and rewatch them (Replay comes back) (Salem, 2026-12-27)
+- **What:** the login box had roBrowser's Replay button (a player for recorded game sessions); it is hidden in V4.01.01. Build a place
+  to record clips, keep them, and rewatch them over time, then bring Replay back there.
+- **Done when:** a player can save a clip and watch it again later.
+
+#### [ ] Quest 171: More languages (Salem, 2026-12-27)
+- **What:** umiRO shows English (the community translation, V4.01.01). Offer other languages later: a language choice in the umiRO
+  window, with each language's text files in its own loose folder.
+- **Done when:** a player can pick at least one other language.
+
+#### [ ] Quest 172: Our own English words in place of the community translation, part by part (Salem, 2026-12-27)
+- **What:** the English game text comes from the community "Ragnarok Translation Project" (fan-made, laid over the Korean client on the
+  VPS; README section 22.064 "English game text"). Replace it with umiRO's own words over time, starting with what players read most
+  (the login and character screens, the menus, then items and skills), to avoid copyright infringement as much as possible.
+- **Done when:** umiRO no longer needs the community translation.
+
+#### [ ] Quest 173: Athena's (classic world) item and skill text (Salem, 2026-12-27)
+- **What:** all three worlds share one set of game text: the translation's Renewal set. Athena's is a classic (pre-renewal) world, and
+  the translation also has a Pre-Renewal set whose item descriptions match classic rules. Serve that set to Athena's only.
+- **Done when:** Athena's item descriptions match its own rules.
+
 ## 28. UmiMatch Goal and Functional Specification
 
 *Merged into this README on 2026-12-26 (V4.0.2 umiRO-Implemented). Until then it was its own file, `umimatch-goal.md` (first heading: "UmiMatch Goal & Functional Specification"). The text is unchanged; only its headings moved one level down and its links now point inside this README.*

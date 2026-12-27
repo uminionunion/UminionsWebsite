@@ -138,6 +138,10 @@ cat >> conf/import/login_conf.txt <<EOF
 
 // ---- written by umiro-world at start-up ----
 login_port: ${LOGIN_PORT}
+// Salem (2026-12-27): two characters per account on every world for now. A third (unlocked with unionTokens or unionDollars) is a
+// quest: set this to 3 with UMIRO_CHAR_SLOTS in umiro/client/robrowser/patch-umiro-ui.mjs (README Part 9).
+chars_per_account: ${UMIRO_CHARS_PER_ACCOUNT:-2}
+vip_char_increase: 0
 EOF
 
 cat >> conf/import/char_conf.txt <<EOF

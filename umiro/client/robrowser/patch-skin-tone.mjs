@@ -84,7 +84,7 @@ function umiroAddSkinPicker(root, model) {
 	add(-1, "Class's own colours", null);
 	UMIRO_SKIN_TONES.forEach(([title, color], i) => add(i, title, color));
 	bar.appendChild(name);
-	root.style.overflow = 'visible';
+	(root.host || root).style.overflow = 'visible'; // V4.01.01: the window's root is a shadow root (no style of its own), so its host gets it
 	root.appendChild(bar);
 	pick(-1);
 	// Phones (round 152): a phone held sideways is short, and the bar would fall off the bottom of the screen under the window.

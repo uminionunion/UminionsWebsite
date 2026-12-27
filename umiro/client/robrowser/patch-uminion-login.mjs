@@ -9,6 +9,9 @@
 // after a yes does the game log in, with its own game name and a stand-in password; the portal lets that one login through.
 // (Without this patch the portal still checks the name and password inside the game's login message, so short ones work.)
 // It also fills the name box with the name of the member signed in to Uminion, when the box is empty.
+// Salem (2026-12-27): "if im already signed in ... why am i having to log in again". When the member is signed in to Uminion, the box
+// shows their name and a stand-in password (both read-only), and Login asks the portal's /umiro/api/session-login, which goes by their
+// Uminion login cookie: nothing is typed again. The world box at the top switches worlds (window.umiroBridge in play/umiro.html).
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -32,6 +35,15 @@ export const CHECK = `
 function umiroOnPortal() {
 	try { return typeof fetch === 'function' && window.location.pathname.indexOf('/umiro/play/') >= 0; } catch (e) { return false; }
 }
+const UMIRO_SIGNED_IN = 'umiro-signed-in'; // the stand-in password while signed in to Uminion (never sent anywhere as a password)
+function umiroSessionLogin(done) {
+	fetch('/umiro/api/session-login', {
+		method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: '{}'
+	}).then(res => res.json().catch(() => ({})).then(body => ({ ok: res.ok, body }))).then(answer => {
+		if (answer.ok && answer.body && answer.body.gameUsername) done(null, answer.body.gameUsername);
+		else done((answer.body && answer.body.error) || 'Log in to Uminion first.');
+	}).catch(() => done('The umiRO server did not answer. Try again in a minute.'));
+}
 function umiroCheckLogin(username, password, done) {
 	fetch('/umiro/api/login', {
 		method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' },
@@ -51,7 +63,8 @@ let umiroLoginChecked = false;
 function onConnectionRequest(username, password) {
 	// umiRO: check the Uminion name and password with the portal first (the whole of them, however long).
 	if (!umiroLoginChecked && umiroOnPortal()) {
-		umiroCheckLogin(username, password, (error, gameUsername) => {
+		const umiroCheck = password === UMIRO_SIGNED_IN ? umiroSessionLogin : done => umiroCheckLogin(username, password, done);
+		umiroCheck((error, gameUsername) => {
 			if (error) {
 				UIManager.showMessageBox(error, 'ok', () => {}, true);
 				return;
@@ -68,15 +81,34 @@ function onConnectionRequest(username, password) {
     "		_inputUsername.value = _preferences.saveID ? _preferences.ID : '';\n		_inputPassword.value = '';\n",
     `		_inputUsername.value = _preferences.saveID ? _preferences.ID : '';
 		_inputPassword.value = '';
-		// umiRO: the name of the member signed in to Uminion, when the box is empty (the game takes the Uminion login).
+		_buttonSave.dataset.on = _preferences.saveID ? '1' : '0'; // umiRO: the English "Save" box (patch-umiro-ui.mjs)
+		// umiRO: the world box at the top (switch worlds before pressing Login; Loki's Server, Salem's Server, Athena's).
 		try {
-			if (!_inputUsername.value && window.location.pathname.indexOf('/umiro/play/') >= 0) {
+			const umiroWorld = this._shadow ? this._shadow.querySelector('.umiro-world') : null;
+			const bridge = window.umiroBridge;
+			if (umiroWorld && bridge && !umiroWorld.options.length) {
+				for (const id of bridge.order) {
+					const option = document.createElement('option');
+					option.value = id;
+					option.textContent = (window.UMIRO_WORLDS[id] || {}).display || id;
+					umiroWorld.appendChild(option);
+				}
+				umiroWorld.value = bridge.worldId;
+				umiroWorld.addEventListener('change', () => bridge.world(umiroWorld.value));
+			}
+		} catch (e) { /* the login works without it */ }
+		// umiRO: signed in to Uminion? Then the box shows that member's name and a stand-in password, and Login needs nothing typed.
+		try {
+			if (window.location.pathname.indexOf('/umiro/play/') >= 0) {
 				fetch('/umiro/api/account', { credentials: 'include', cache: 'no-store' })
 					.then(res => (res.ok ? res.json() : null))
 					.then(body => {
-						if (body && body.member && !_inputUsername.value) {
+						if (body && body.member) {
 							_inputUsername.value = body.member;
-							_inputPassword.focus();
+							_inputUsername.readOnly = true;
+							_inputPassword.value = 'umiro-signed-in'; // the stand-in (UMIRO_SIGNED_IN in LoginEngine.js)
+							_inputPassword.readOnly = true;
+							_inputPassword.title = "You're signed in to Uminion: press Login";
 						}
 					})
 					.catch(() => {});
