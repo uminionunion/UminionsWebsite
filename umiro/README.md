@@ -88,6 +88,48 @@ Players need nothing, but the server needs four things once. The full steps, pho
 After that, members sign up and play with the steps above; there's nothing to set up per player. Skin tones need no extra files:
 the game window makes them from the game's own colours.
 
+## Every README, and which to read
+
+This is the **master README**: how all of umiRO works, how its parts connect, and how each part is added, changed or taken out
+(below, "Adding, changing or taking out anything"). The others go deeper on one thing:
+
+| README | What it covers |
+|---|---|
+| [README-athena.md](README-athena.md) | Athena's Server: steps and counts, the Admin Hub switches, opening by itself, classic and renewal rules, earlier episodes (and how separate copies would work), one life, the revive and the Auctioneer |
+| [README-loki.md](README-loki.md) | Loki's Server: night PvP on every map but two, anonymous names, bans and sign-ups |
+| [README-salem.md](README-salem.md) | Salem's Server: PvP fields and the red skull, Union Tokens, and where its customs are (in full in this README, "Salem: what's custom") |
+| [quests/README-athena-quests.md](quests/README-athena-quests.md), [quests/README-loki-quests.md](quests/README-loki-quests.md), [quests/README-salem-quests.md](quests/README-salem-quests.md) | each world's quests still to do, and what they connect to |
+| [quests/README-all-worlds-quests.md](quests/README-all-worlds-quests.md) | the quests for all three worlds and the shared window and game page |
+| [itemAndSprite_List/README.md](itemAndSprite_List/README.md) | every item, monster, NPC look, class, effect and map, and (made on the VPS) every tile, sprite, music track and sound, so Salem can mark what should become umiRO's own |
+| The site's `README.md` (repository top), Part 9 | the full text of every umiRO quest |
+| The site's `CLAUDE.md` | the change log, one line per update |
+
+## Adding, changing or taking out anything
+
+umiRO is four parts, each in its own folder, and every change is in one or more of them. A future coder or AI agent: find the part in
+this table, read its README section, change it, rebuild only what changed, test (Part 3, "Tests"), and add a line to `CLAUDE.md`.
+
+| Part | Folder | What lives there | Rebuild after a change |
+|---|---|---|---|
+| The window on uminion.com | `includes/uhub/src/features/umiro/` (`UmiroGame.tsx` the window, `UmiroAdminPanel.tsx` the Admin Hub page, `umiro-names.ts` names) | words, colours, buttons, the episode dropdown, the revive, the Admin Hub switches and players | the site (`npm run build` in `includes/uhub`; the VPS deploys on merge) |
+| The portal | `umiro/portal/` (`server.mjs`, `lib.mjs`) | accounts, the game bridge (WebSocket to game), world status, PvP and unlock rules, Loki's names, the revive, bans, the skull list, the 6-hour logout | `$C build umiro-portal && $C up -d umiro-portal` |
+| The game page and browser client | `umiro/client/` (`play/` the page, `robrowser/patch-*.mjs` changes to roBrowser) | the game's screens: login, character screen (slots, "Locked"), creation (skin tones, female first, job names), the red skull mark, no music requests | `$C build umiro-client && $C up -d umiro-client` |
+| The worlds | `umiro/rathena/` (`worlds/<world>/` settings and data, `npc/` umiRO's scripts, `tools/` generators and the red skull patch, `entrypoint.sh` start-up, `Dockerfile` the build) | everything in the game itself | `$C build umiro-<world> && $C up -d umiro-<world>` (one world at a time) |
+
+The usual recipes:
+
+- **A new game script for one world:** a file in `umiro/rathena/npc/` (or `npc/salem/`), and a line
+  `npc: npc/custom/umiro/<file>` in `umiro/rathena/worlds/<world>/scripts.conf`. To take it out, remove the line (tables it made stay).
+- **The same script on every world:** the line in all three `scripts.conf` files (like `umiro_admin.txt`, `umiro_fourth_trial.txt`).
+- **A setting that differs per world:** an environment variable in `docker-compose.umiro.yml` (like `UMIRO_CHARS_PER_ACCOUNT`), read by
+  `entrypoint.sh`, or the world's own `worlds/<world>/conf/*.txt` (copied into rAthena's `conf/import/` at every start).
+- **A change to rAthena's own code:** a small header in `umiro/rathena/tools/` and checked `sed` lines in the `Dockerfile` (like the red
+  skull, `umiro_skull.hpp`), so a newer rAthena that moved the lines stops the build instead of building without the change.
+- **A change to the browser client:** a checked patch in `umiro/client/robrowser/patch-umiro-ui.mjs` (each piece is found by an exact
+  bit of roBrowser's code; the build stops if roBrowser changed).
+- **Something the window shows from the game:** the portal reads the world's database and answers `/umiro/api/status` or
+  `/umiro/api/account`; the window reads that. Keep the rule in both places when both need it (PvP hours: the script and `PVP_RULES`).
+
 ## How this README is laid out
 
 This is the one guide to umiRO. It opens with **[Start here](#start-here-how-to-play-and-how-to-set-it-up-the-simple-version)** (how to play, and the short setup list), then everything else in six parts:
@@ -239,6 +281,93 @@ connections, characters, how much of the last day and week each world was up, th
 hour-by-hour table for the last day, and the log (newest first): a world going down or coming back, refused game logins, failed game
 connections and errors. The portal writes each world's state every minute to `umiro_login.umiro_health` and events to
 `umiro_login.umiro_events` (both kept 30 days); it answers `GET /umiro/api/admin`.
+
+## The umiRO window, second round (Salem, 2026-12-27)
+
+- **Names and words:** always "umiRO" (never "UMIRO"); the worlds are "Loki's Server", "Salem's Server" and "Athena's Server" (the odin
+  world inside). Each card's words are Salem's (`UmiroGame.tsx` UMIRO_WORLD_ABOUT, UMIRO_WORLD_RATES, UMIRO_WORLD_NOTES). Long texts show
+  their first part with "..." after it; "..." opens the rest, followed by "<<<", which folds it again (closing the window folds them too).
+- **Text size:** every size in the window but the fine print is three times its old size on computers (1.5 times on phones), set by
+  UMIRO_TEXT_SCALE in `UmiroGame.tsx`. At that size the three cards sit side by side on screens 1,500 pixels wide or more, and one under
+  the other on narrower ones.
+- **Play buttons:** Loki's black with red letters (dark red to bright red, bottom to top, outlined in black); Athena's bright blue to a
+  cloudy white (bottom to top) with white letters outlined in black; Salem's cloudy white from the left into black from the right, with
+  black letters.
+- **WoE and PvP row:** each card shows its War of Emperium on the left and its PvP hours on the right, in the player's own time. The PvP
+  light is bright gray, and bright green while PvP is on.
+
+## PvP hours on each world (Salem, 2026-12-27)
+
+| World | PvP | Where it's set |
+|---|---|---|
+| Loki's Server | every night, 8 PM to 8 AM Eastern, on **every map but Prontera and the Clock Tower's first floor** (towns too; round 3) | `rathena/npc/umiro_pvp_loki.txt` |
+| Salem's Server | all day Sunday, Tuesday, Wednesday and Thursday (Eastern), on every field and dungeon, towns never; **red skull** holders can fight and be fought anywhere but War of Emperium, any day (round 3, README-salem.md); a Game Master can force today on or off at the Field Watch | `rathena/npc/salem/salem_wanderers.txt` (F_UmiPvpDay), `npc/umiro_skull.txt` |
+| Athena's Server | none until the step after the last castles open (~~Episode 11, Chapter 3~~ **Chapter 2, Episode 16**, round 3); then weekends only, all day Saturday and Sunday, never in the Clock Tower's first floor | `rathena/npc/umiro_pvp_odin.txt` |
+
+~~Cities always stay safe~~ Cities stay safe on Salem's and Athena's (but red skulls on Salem's); Loki's towns but Prontera are PvP at
+night. Castles keep their War of Emperium rules. The fields and dungeons are Salem's list
+(`npc/salem/salem_wanderers_list.txt`); a world skips the maps it doesn't have. The game window reads the same hours from the portal
+(`portal/lib.mjs` PVP_RULES), so **change the script and PVP_RULES together**. A change to a script needs the worlds rebuilt
+(`$C build umiro-loki` and so on, then `$C up -d`).
+
+## Athena's Server: unlocks by people online at once (Salem, 2026-12-27)
+
+Athena's Server opens Ragnarok's episodes one step at a time. Each step has a count of people online at once (all of Athena's episodes
+together). The list is in `portal/lib.mjs` ATHENA_UNLOCKS and in the main README, Part 9, Quest 175 (100 for Episode 2, 250 for Episode 3,
+500 for Episode 4, and so on to 50,000 for Episode 13 Chapter 3; round 3 carries on through renewal to 67,000 for Chapter 1, Episode
+20, Herosria: the full table is in README-athena.md). Round 3 also replaced the single Open button with a switch per step, and named
+every step "Chapter X, Episode Y".
+
+What the card shows (Salem's connections 1 to 5):
+1. On the left, the step Athena's is at ("Chapter 1, Episode 1") and Salem's lines under it. On the right, the next step ("Episode 2,
+   unlocks at: 100ppl*²") with a dark gray dot, and under it the step after ("Episode 3, unlocks at: 250ppl") with no dot.
+2. Under Athena's note: "*²=100ppl online at once." in dark gray while fewer than half are on.
+3. From half (50) up: "*²=100ppl online at once = 50 out of 100 logged on now at once." in bright gray with the numbers in bright green,
+   and the next step's words turn bright green (its dot stays dark gray).
+4. At the count (100): the whole line turns bright green with a green dot, the next step's dot turns green and stays green even if fewer
+   people are on later (the portal keeps the first time it was reached in `umiro_login.umiro_milestones`), and the step after gets its dark
+   gray dot. The Admin Hub's umiRO page shows a green light and an **Open Episode 2** button (press twice).
+5. Pressing it leaves a request in Athena's database (`umiro_odin.umiro_requests`); the world's episode switch checks every minute and
+   opens the step with its usual announcement (`npc/umiro_episode_gate.txt`). Then the card moves up a step: Episode 3 (250) on top with a
+   dark gray dot, Episode 4 (500) under it, and the count works toward 250.
+
+`@episode next` in the game still works too (account 1). Opening steps by themselves at the count is Quest 175; the dropdown to play
+an earlier episode is Quest 176 (hidden until Episode 2 is open); the last episode's one-life rule is Quest 177.
+
+**Moving up one step at a time, safely:** open one step, then check before the next: the world announced it, `@episode` in the game
+shows it, the Episode Keeper by the Prontera fountain lists the new lands, the card shows the new step, and a character can walk into
+one of the new lands. If something goes wrong, `@episode back` closes the newest step again (players standing in it go to Prontera).
+
+## Round 3 (V4.01.02, Salem 2026-12-27): what changed for all three worlds
+
+- **Mail to Salem:** on every world, in-game mail to **Salem, uSalem, Admin, uAdmin, GameMaster or uGameMaster** goes to the admin's
+  mailbox on that world (the character StorytellingSalem of Uminion account 1). Each name is a stand-in character on the world's server
+  account, made by `rathena/entrypoint.sh` (`UMIRO_MAIL_ALIASES`); `npc/umiro_admin.txt` moves their mail to StorytellingSalem every
+  minute. The names are kept from players (the `umiro_reserved_name` trigger; a name a player had taken before stays theirs, and the
+  world's log says so). Each world has its own mailbox. The **welcome message** on login says so, with that world's PvP rules.
+- **Staying logged in:** a player stays in the game while the tab is open, also in the background, away from the computer or vending,
+  and is logged out after **6 hours with no input** (the game's own keep-alive messages don't count; `idleLogoutMs` and
+  `KEEPALIVE_PACKETS` in `portal/server.mjs`). The worlds wait 6 hours for a quiet connection (`stall_time: 21600` in each world's
+  `conf/packet_conf.txt`; rAthena's 60 seconds dropped players whose browser tab was in the background), and the portal pings the
+  browser every 30 seconds so nothing in between closes it.
+- **Character screen:** each world shows its slots and one more, greyed out with "Locked" over it (Athena's 1 + 1, Loki's 1 + 1,
+  Salem's 2 + 1; `patch-umiro-ui.mjs`).
+- **Creation screen (every world):** the skin tone picker sits in the window under the name box, like the Hair Color picker; the tone
+  is written to the new character by the portal (`/umiro/api/skin`, every world; each world's `max_cloth_color: 111`). The window opens
+  on female. Pointing at a job picture shows its job's name. (`patch-skin-tone.mjs`.)
+- **War of Emperium live** shows in gold, on a light see-through gold gradient from umiRadio's colours (`WOE_LIVE_TEXT`,
+  `WOE_LIVE_BOX` in `UmiroGame.tsx`), never red. Loki and Salem's WoE line has a dot: dark gray, bright gold while WoE is on.
+- **Phones:** a "Pick a Server (World) to Start Playing:" card above the worlds, and "World 1:" (Loki's), "World 2:" (Salem's),
+  "World 3:" (Athena's) before their names. On computers Salem's line folds after "NPCs, &".
+- **Slots:** Athena's 1, Loki's 1, Salem's 2 (`UMIRO_CHARS_PER_ACCOUNT` per world in `docker-compose.umiro.yml`, and
+  `UMIRO_CHAR_SLOTS` in the client; change both together).
+- **Fourth classes:** the Fourth Class Trial in Prontera on every world (`npc/umiro_fourth_trial.txt`; Athena's from Chapter 2,
+  Episode 17).
+- **No music requests** until umiRO has music of its own (`window.umiroNoMusic`, README Quest 155): the browser console no longer
+  shows `BGM/01.mp3` 404 errors.
+- **Admin Hub → ⚔ umiRO:** a switch per Athena's step, and a Players list (sign-ups, who is on, Loki's Anonymous numbers, bans).
+- Each world's own changes: README-athena.md (earlier episodes, one life, Auctioneer, renewal switch), README-loki.md (anonymous names,
+  night PvP), README-salem.md (red skull).
 
 ## umiRO on the development server
 

@@ -1,0 +1,24 @@
+//===== umiRO: Loki's Server PvP, every night 8 PM to 8 AM Eastern (Salem, 2026-12-27; umiro_pvp_common.txt) =========
+//= Every map but Prontera and the auctioneer's room (Salem: "every town except prontera and the auctioneer's room").
+-	script	umiro_pvp_hours	-1,{
+	end;
+
+OnInit:
+OnMinute00:
+OnCheck:
+	.@h = gettime(DT_HOUR);
+	.@on = (.@h >= 20 || .@h < 8);
+	if (.ready && .@on == .state) end;
+	callfunc "F_UmiPvpFields", .@on, 1, "|prontera|c_tower1|"; // every map but Prontera and the auctioneer's room
+	if (.ready) {
+		if (.@on) announce "[Loki] PvP is on: until 8 AM Eastern, players can hit each other on every map but Prontera and the Clock Tower's first floor.", bc_all, "0xFF8866";
+		else announce "[Loki] PvP is off for the day. It comes back at 8 PM Eastern.", bc_all, "0x88FF88";
+	}
+	.state = .@on;
+	.ready = 1;
+	end;
+
+OnPCLoginEvent:
+	if (.state) dispbottom "[Loki] PvP is on right now on every map but Prontera and the Clock Tower's first floor (8 PM to 8 AM Eastern).";
+	end;
+}

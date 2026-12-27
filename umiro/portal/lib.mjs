@@ -181,3 +181,126 @@ export function parseIdList(text, fallback = [1]) {
   if (text === undefined || text === null || String(text).trim() === '') return fallback;
   return String(text).split(',').map(s => Number(s.trim())).filter(n => Number.isInteger(n) && n > 0);
 }
+
+// ---- PvP hours for the game window (Salem, 2026-12-27; the worlds set the same hours themselves in their scripts) ------------
+// Loki's Server: every night 8 PM to 8 AM Eastern (npc/umiro_pvp_hours.txt). Salem's Server: all day Sunday, Tuesday, Wednesday and
+// Thursday (npc/salem/salem_wanderers.txt F_UmiPvpDay; a Game Master can force today on or off, mapreg $umi_pvp_force_day/_force).
+// Athena's Server (odin): no PvP until the step after the last castles open, then weekends only. Salem (2026-12-27): Athena's carries on
+// past classic into the renewal episodes, so "the last castles" are renewal's last ones (the Training Edition castles, te_/teg_, at
+// Chapter 1, Episode 15 = step 151), and PvP opens at the step after them: Chapter 2, Episode 16 (step 162).
+// ~~export const ATHENA_PVP_STEP = 113;~~ (classic's last castles were Chapter 2, Episode 11)
+export const ATHENA_PVP_STEP = 162;
+export const PVP_RULES = Object.freeze({
+  loki: Object.freeze({ rule: 'nightly', days: Object.freeze([0, 1, 2, 3, 4, 5, 6]), start: '20:00', end: '08:00' }),
+  salem: Object.freeze({ rule: 'days', days: Object.freeze([0, 2, 3, 4]), start: '00:00', end: '24:00' }),
+  odin: Object.freeze({ rule: 'weekends', days: Object.freeze([6, 0]), start: '00:00', end: '24:00' }),
+});
+
+/** Windows that start on `days` at `start` and end at `end` (on the next day when end <= start), merged where they touch. */
+function dayWindows(now, timeZone, days, start, end, { addDay = null, dropDay = null } = {}) {
+  const today = zonedParts(now, timeZone);
+  const [sh, sm] = start.split(':').map(Number);
+  const [eh, em] = end.split(':').map(Number);
+  const overnight = eh * 60 + em <= sh * 60 + sm;
+  const dateAt = offset => zonedParts(new Date(zonedTimeToUtc(today.year, today.month, today.day, 12, 0, timeZone).getTime() + offset * 86400000), timeZone);
+  const list = [];
+  for (let offset = -2; offset <= 9; offset++) {
+    const d = dateAt(offset);
+    const key = d.year * 10000 + d.month * 100 + d.day;
+    const on = (days.includes(d.weekday) && key !== dropDay) || key === addDay;
+    if (!on) continue;
+    const e = overnight || (eh === 24) ? dateAt(offset + 1) : d;
+    list.push({ start: zonedTimeToUtc(d.year, d.month, d.day, sh, sm, timeZone), end: zonedTimeToUtc(e.year, e.month, e.day, eh === 24 ? 0 : eh, em, timeZone) });
+  }
+  list.sort((a, b) => a.start - b.start);
+  const merged = [];
+  for (const w of list) {
+    const last = merged[merged.length - 1];
+    if (last && w.start <= last.end) { if (w.end > last.end) last.end = w.end; } else merged.push({ ...w });
+  }
+  return merged;
+}
+
+/** Whether PvP is on in a world now, and when it next starts and ends. step: Athena's step; force: Salem's Game Master switch. */
+export function pvpStatus(worldId, now = new Date(), { step = 11, force = 0, forceDay = 0 } = {}, timeZone = WOE_TIME_ZONE) {
+  const r = PVP_RULES[worldId];
+  if (!r) return null;
+  if (worldId === 'odin' && step < ATHENA_PVP_STEP) {
+    return { on: false, rule: 'locked', opensAt: athenaStepName(ATHENA_PVP_STEP), currentEnd: null, nextStart: null, nextEnd: null, timeZone };
+  }
+  const today = zonedParts(now, timeZone);
+  const todayKey = today.year * 10000 + today.month * 100 + today.day;
+  const forced = worldId === 'salem' && Number(forceDay) === todayKey ? Number(force) : 0;
+  const windows = dayWindows(now, timeZone, r.days, r.start, r.end, { addDay: forced === 1 ? todayKey : null, dropDay: forced === 2 ? todayKey : null });
+  const current = windows.find(w => w.start <= now && now < w.end);
+  const next = windows.find(w => w.start > now);
+  return {
+    on: Boolean(current), rule: r.rule, days: [...r.days], start: r.start, end: r.end, timeZone,
+    currentEnd: current ? current.end.toISOString() : null,
+    nextStart: next ? next.start.toISOString() : null,
+    nextEnd: next ? next.end.toISOString() : null,
+  };
+}
+
+// ---- Athena's Server unlocks (Salem, 2026-12-27) --------------------------------------------------------------------------
+// Each step opens once this many people have been online at once on Athena's Server (all of its episodes together). The count
+// only has to be reached once. Opening the step is Salem's choice: the Admin Hub's umiRO page shows a green light and an "Open"
+// button (README Part 9, quest for opening steps automatically). Steps are episode*10 + chapter, as in episode-gate.txt.
+export const ATHENA_UNLOCKS = Object.freeze([
+  [21, 100, 'Lutie and the Toy Factory'], [31, 250, 'Comodo and the 2-2 classes'], [41, 500, 'War of Emperium and Super Novice'],
+  [51, 750, 'Juno and Magma Dungeon'], [61, 1000, 'Amatsu'], [62, 2500, 'Gonryun'], [63, 5000, 'Louyang'], [71, 7500, 'Umbala'],
+  [81, 10000, 'Niflheim'], [91, 12500, 'Rebirth: transcendent classes'], [92, 15000, 'Ayothaya'], [101, 17500, 'Einbroch and the airship'],
+  [102, 20000, 'Lighthalzen'], [103, 21000, 'Thanatos Tower, TaeKwon, Star Gladiator, Soul Linker'], [104, 22000, 'Hugel, Ninja, Gunslinger'],
+  [111, 23000, 'Rachel and the Schwarzwald castles'], [112, 24000, 'Veins and the last castles'], [113, 25000, 'Nameless Island'],
+  [121, 28000, 'Moscovia'], [122, 33000, 'the first memorial dungeons'], [131, 37000, 'Manuk and Splendide'],
+  [132, 42000, "Nidhoggur's Nest and battlegrounds"], [133, 50000, 'Brasilis and El Dicastes (the last classic step)'],
+  // Salem (2026-12-27): "renewal is the next chapters after classic ... we keep going till fully updated and present." Athena's world
+  // has to be rebuilt as a renewal world before Chapter 1, Episode 14 opens (umiro/README.md "Athena's Server: classic to renewal").
+  [141, 52000, 'Renewal begins: Mora, Bifrost, Dewata and the third classes'], [142, 54000, 'Eclage, Malaya and Malangdo'],
+  [151, 56000, 'the Training Edition castles (the last castles)'], [162, 58000, 'Verus, Lasagna and Rock Ridge; PvP on weekends'],
+  [172, 61000, 'Harboro and the fourth classes'], [181, 63000, 'Wolfvill and the Oz lands'], [191, 65000, 'the Ice Castle'],
+  [201, 67000, 'Herosria (the newest lands umiRO has)'],
+  // Salem's next counts are waiting for Gravity's next episodes: 69,000, 73,000, 75,000, 78,000, 80,000, then every 1,000 to 100,000.
+].map(([step, need, lands]) => Object.freeze({ step, need, lands })));
+const CHAPTERED = new Set([6, 9, 10, 11, 12, 13, 14, 16, 17]);
+/** The last step there is: from it on, a character on Athena's Server that dies is gone (Quest 177, the one-life rule). */
+export const ATHENA_LAST_STEP = 201;
+// From here on Athena's steps are renewal episodes (Mora, Bifrost, Dewata and the third classes first): the world runs renewal rules.
+export const ATHENA_RENEWAL_STEP = 141;
+/** Steps whose lands and job NPCs have been checked in a test world, so the Admin Hub's toggle for them is live (one more per update). */
+export const ATHENA_READY_STEPS = Object.freeze([21, 31]);
+
+/** "Chapter 1, Episode 2", "Chapter 3, Episode 10". Salem (2026-12-27): umiRO's own way, the "Chapter 1 Episode 1" style, for every
+ *  step (~~Gravity's "Episode 6, Chapter 1"~~, ~~"Episode 2" alone for episodes Gravity didn't split~~). The same as the world's own
+ *  name for its step (episodeStepName), so the window, the Admin Hub and the game all say it one way. */
+export function athenaStepName(step) {
+  return episodeStepName(step);
+}
+
+/** Athena's next two steps for the game window: [{ step, name, need, reached }]; reachedSteps = steps whose count was reached. */
+export function athenaUnlocks(step, players, reachedSteps = []) {
+  const reached = new Set(reachedSteps.map(Number));
+  const ahead = ATHENA_UNLOCKS.filter(u => u.step > step);
+  return {
+    step,
+    players: Number.isFinite(players) ? players : null,
+    next: ahead.slice(0, 2).map(u => ({ step: u.step, name: athenaStepName(u.step), need: u.need, lands: u.lands, reached: reached.has(u.step) || (Number.isFinite(players) && players >= u.need) })),
+  };
+}
+
+// ---- Loki's Server: everyone is anonymous (Salem, 2026-12-27) ------------------------------------------------------------
+// "users should not be able to create names. Names are automatically given to them upon creation, where theyre name is: AnonymousX
+// where the X is an ever increasing number." Each member gets one number for good (umiro_login.umiro_anon), so the Admin Hub can
+// always tell which member AnonymousN is. The bridge writes the name into the character creation message on its way to Loki.
+export const ANON_PREFIX = 'Anonymous';
+const MAKE_CHAR_PACKETS = new Map([[0x0a39, 36], [0x0970, 31], [0x0067, 37]]); // name is bytes 2 to 25 in each
+/** The creation message with its name replaced, or null when `buf` isn't one (one message per WebSocket frame, as roBrowser sends). */
+export function rewriteMakeCharName(buf, name) {
+  if (!buf || buf.length < 2) return null;
+  const size = MAKE_CHAR_PACKETS.get(buf.readUInt16LE(0));
+  if (!size || buf.length !== size) return null;
+  const out = Buffer.from(buf);
+  out.fill(0, 2, 26);
+  out.write(String(name).slice(0, 23), 2, 'latin1');
+  return out;
+}

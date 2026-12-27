@@ -4,7 +4,7 @@
  * as "<world>:<port>", and the bridge only lets these nine pairs through to the game servers. */
 window.UMIRO_WORLDS = {
 	odin: {
-		display: "Athena's", // Salem, 2026-12-27 (the world is still odin inside)
+		display: "Athena's Server", // Salem, 2026-12-27 (the world is still odin inside)
 		desc: 'Chapter 1, Episode 1 · rates 1x / 1x / 1x',
 		address: 'odin',
 		port: 2610,

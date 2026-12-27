@@ -1,0 +1,250 @@
+# Athena's Server (the `odin` world)
+
+The classic world that grows with its players. It starts at Chapter 1, Episode 1 with classic rules, rates 1x / 1x / 1x, and opens
+each later Chapter and Episode as more people play at once, all the way through renewal to the newest lands. This README explains
+every part of Athena's Server, where its code is, and how to add, change or take out each part. The master README is
+[umiro/README.md](README.md); the quests still to do for this world are in [quests/README-athena-quests.md](quests/README-athena-quests.md).
+
+Names: players see **Athena's Server**. Inside the code, the database and the Docker files it is still called `odin` (`umiro-odin`,
+`umiro_odin`, `worlds/odin/`), because renaming those would mean moving a live database. `umiro/includes/uhub/src/features/umiro/umiro-names.ts`
+(and `client/play/umiro-worlds.js` for the game page) turn `odin` into "Athena's Server" wherever players read it.
+
+## At a glance
+
+| What | Where it is decided | Today |
+|---|---|---|
+| Rules (classic or renewal) | `UMIRO_ATHENA_MODE` in `umiro/.env` (read by `docker-compose.umiro.yml`) | `prere` (classic) |
+| Ports | `docker-compose.umiro.yml` | login 2610, characters 2611, maps 2612 |
+| Database | `umiro_odin` (characters, maps, logs); accounts in `umiro_login` (shared by all worlds) | |
+| Character slots per account | `UMIRO_CHARS_PER_ACCOUNT` (compose) and `UMIRO_CHAR_SLOTS` (client/robrowser/patch-umiro-ui.mjs) | 1 |
+| Rates | `rathena/worlds/odin/conf/` | 1x / 1x / 1x |
+| Current step | the database (`mapreg` rows `$umi_episode`, `$umi_chapter`) | Chapter 1, Episode 1 |
+| Steps and their lands, classes and castles | `rathena/worlds/odin/episode-gate.txt` | 31 steps |
+| People needed for each step | `umiro/portal/lib.mjs` `ATHENA_UNLOCKS` | 100 ... 67,000 |
+| Steps that are built and tested (their switch can be turned on) | `umiro/portal/lib.mjs` `ATHENA_READY_STEPS` | Chapter 1, Episode 2 and Chapter 1, Episode 3 |
+| Opening steps by itself | `UMIRO_ATHENA_AUTO_OPEN=1` in the portal's environment | off |
+| PvP | `rathena/npc/umiro_pvp_odin.txt` and `umiro/portal/lib.mjs` `PVP_RULES` | from Chapter 2, Episode 16 |
+| Earlier episodes, one life, the Auctioneer | `rathena/npc/umiro_athena.txt` | built |
+| Fourth classes | `rathena/npc/umiro_fourth_trial.txt` | from Chapter 2, Episode 17 |
+
+## The steps (Chapters and Episodes)
+
+A step is written as a number: `episode × 10 + chapter`. Chapter 1, Episode 1 is 11; Chapter 2, Episode 16 is 162. Every step is
+named "Chapter X, Episode Y", chapter first (Salem: keep the "Chapter 1 Episode 1" style, not Gravity's "Episode 6, Chapter 1"); an
+episode Gravity never split has only Chapter 1 (`athenaStepName` in `lib.mjs`, `F_UmiEpisodeName` in the game).
+
+| Step | Name | Opens at (people online at once) | What opens |
+|---|---|---|---|
+| 11 | Chapter 1, Episode 1 | the start | everything `episode-gate.txt` doesn't list: the first towns (Prontera, Geffen, Payon, Morroc, Alberta, Izlude, Al De Baran ...), the first classes and the 2-1 classes |
+| 21 | Chapter 1, Episode 2 | 100 | Lutie and the Toy Factory |
+| 31 | Chapter 1, Episode 3 | 250 | Comodo and the 2-2 classes |
+| 41 | Chapter 1, Episode 4 | 500 | War of Emperium (the first castles) and Super Novice |
+| 51 | Chapter 1, Episode 5 | 750 | Juno and Magma Dungeon |
+| 61 | Chapter 1, Episode 6 | 1,000 | Amatsu |
+| 62 | Chapter 2, Episode 6 | 2,500 | Gonryun |
+| 63 | Chapter 3, Episode 6 | 5,000 | Louyang |
+| 71 | Chapter 1, Episode 7 | 7,500 | Umbala |
+| 81 | Chapter 1, Episode 8 | 10,000 | Niflheim |
+| 91 | Chapter 1, Episode 9 | 12,500 | Rebirth: the transcendent classes |
+| 92 | Chapter 2, Episode 9 | 15,000 | Ayothaya |
+| 101 | Chapter 1, Episode 10 | 17,500 | Einbroch and the airship |
+| 102 | Chapter 2, Episode 10 | 20,000 | Lighthalzen |
+| 103 | Chapter 3, Episode 10 | 21,000 | Thanatos Tower, TaeKwon, Star Gladiator, Soul Linker |
+| 104 | Chapter 4, Episode 10 | 22,000 | Hugel, Ninja, Gunslinger |
+| 111 | Chapter 1, Episode 11 | 23,000 | Rachel and the Schwarzwald castles |
+| 112 | Chapter 2, Episode 11 | 24,000 | Veins and the Arunafeltz castles |
+| 113 | Chapter 3, Episode 11 | 25,000 | Nameless Island |
+| 121 | Chapter 1, Episode 12 | 28,000 | Moscovia |
+| 122 | Chapter 2, Episode 12 | 33,000 | the first memorial dungeons |
+| 131 | Chapter 1, Episode 13 | 37,000 | Manuk and Splendide |
+| 132 | Chapter 2, Episode 13 | 42,000 | Nidhoggur's Nest and the battlegrounds |
+| 133 | Chapter 3, Episode 13 | 50,000 | Brasilis and El Dicastes: the last classic step |
+| 141 | Chapter 1, Episode 14 | 52,000 | **Renewal begins**: Mora, Bifrost, Dewata and the third classes |
+| 142 | Chapter 2, Episode 14 | 54,000 | Eclage, Malaya and Malangdo |
+| 151 | Chapter 1, Episode 15 | 56,000 | the Training Edition castles (the last castles) |
+| 162 | Chapter 2, Episode 16 | 58,000 | Verus, Lasagna (Summoner) and Rock Ridge; **PvP starts** (weekends) |
+| 172 | Chapter 2, Episode 17 | 61,000 | Harboro and the **fourth classes** |
+| 181 | Chapter 1, Episode 18 | 63,000 | Wolfvill and the Oz lands |
+| 191 | Chapter 1, Episode 19 | 65,000 | the Ice Castle |
+| 201 | Chapter 1, Episode 20 | 67,000 | Herosria, the newest lands umiRO has; **one life** starts |
+
+"People online at once" counts everyone playing Athena's at the same moment, in every episode. The umiRO portal looks every minute
+(`worldStatus` and `noteAthenaMilestone` in `portal/server.mjs`); the first time a count is reached it is written to
+`umiro_login.umiro_milestones` and stays reached even if fewer people are on later. The Admin Hub shows a green light for each
+reached step.
+
+### How a step opens (the Admin Hub switches)
+
+Admin Hub → Site + traffic → ⚔ umiRO shows one On/Off switch for every step (account 1 only; the portal checks again).
+
+- A step's switch can be turned **On** when the step is **built and tested** (`ATHENA_READY_STEPS` in `lib.mjs`) and the step before
+  it is On. The count of people does not have to be reached: Salem decides. Press once, then "Yes, open" (no pop-up).
+- Only the **newest** step that is On can be turned **Off**. That moves Athena's back one step; players standing in the closed lands
+  are sent to Prontera.
+- The portal writes the request into `umiro_odin.umiro_requests`; `npc/umiro_episode_gate.txt` reads that table every minute
+  (`OnTimer60000`) and calls `F_UmiEpisodeSet`, which writes `$umi_episode` and `$umi_chapter`, shows or hides the job-change NPCs of
+  the step, opens or closes castles, and announces it to everyone.
+- In the game a Game Master can do the same with `@episode`, `@episode next`, `@episode back` or `@episode <episode> [chapter]`, or the
+  Episode Keeper by the Prontera fountain.
+- Renewal steps (141 on) only open when Athena's runs renewal rules (below). The portal and the game both refuse otherwise
+  (`checkre(0)` in `F_UmiEpisodeSet`).
+
+### Making the next step "built and tested" (one more each update)
+
+Salem (2026-12-27): "After each commit, the next episode gets built and tested with its toggle." For the next step (today Chapter 1, Episode 4):
+
+1. Read its block in `rathena/worlds/odin/episode-gate.txt`: every `map-prefix:` (its lands), `job-script:` (its job-change NPCs) and
+   `war-of-emperium:` line (castles). Compare with the step's real content (rAthena's `npc/pre-re/` or `npc/re/` scripts for that land).
+2. In a test world, open the steps in order up to it (Admin Hub switches, or `@episode`), and check: the world announces it; its lands
+   no longer send players back; its job NPCs show (the gate log line says how many it showed); the step before still works; then
+   turn it Off again and check the lands close and players go to Prontera.
+3. Add the step to `ATHENA_READY_STEPS` in `portal/lib.mjs`, add a line to the test `uhub-api/tests/umiro-button024.test.mjs`
+   (`ATHENA_READY_STEPS` is checked there), and note it in the testing record of `umiro/README.md` (Part 5).
+
+### Opening steps by itself (automatic opening)
+
+Off today. When Salem wants it:
+
+1. On the VPS, in `umiro/.env`, add the line `UMIRO_ATHENA_AUTO_OPEN=1`.
+2. In `docker-compose.umiro.yml`, the portal service passes it on: add `UMIRO_ATHENA_AUTO_OPEN: ${UMIRO_ATHENA_AUTO_OPEN:-0}` under
+   `umiro-portal: environment:` if it isn't there.
+3. Restart the portal: `$C up -d umiro-portal` (where `$C` is the compose command in `umiro/README.md`, "Everyday commands").
+
+What it does: when a step's count is reached for the first time, and the step is built and tested and is the next one, the portal
+asks Athena's to open it exactly like the Admin Hub switch (`askAthenaStep` in `noteAthenaMilestone`). Only one step at a time; a step
+that isn't built and tested never opens by itself. The Admin Hub still shows the switches, and Salem can still close a step by hand.
+To turn it off again, remove the line (or set `0`) and restart the portal.
+
+## Classic and renewal rules
+
+rAthena is built either with classic (pre-renewal) rules or with renewal rules: damage, stats, item effects, monsters and skills
+differ, and renewal adds the third and fourth classes. It is a build setting (`MODE` in `rathena/Dockerfile`), not a switch inside a
+running world. Athena's is built classic today. Everything a character owns is kept in the database, which is the same for both.
+
+### Switching Athena's Server to renewal (when Chapter 1, Episode 14 is near)
+
+1. Back up the database first (`umiro/README.md`, "Everyday commands": the `mariadb-dump` line).
+2. On the VPS, in `umiro/.env`, add `UMIRO_ATHENA_MODE=renewal`.
+3. Rebuild and restart Athena's and the portal (the portal reads the same setting to allow renewal steps):
+   `$C build umiro-odin && $C up -d umiro-odin umiro-portal`.
+4. Check: the Admin Hub's Athena box says "Rules: renewal", the step 141 switch is no longer marked "needs renewal rules first", and a
+   character logs in fine.
+5. Then open Chapter 1, Episode 14 with its switch.
+
+To go back to classic: set `UMIRO_ATHENA_MODE=prere` and repeat step 3 (only before step 141 is opened: renewal lands and classes
+can't run on classic rules).
+
+The step list, the earlier-episode dropdown, the item list (`worlds/odin/item-steps.sql`, made from both eras' data) and the class
+gates already cover classic and renewal steps, so nothing else changes at the switch.
+
+## Playing an earlier episode (the dropdown)
+
+Once Chapter 1, Episode 2 is open, Athena's card in the umiRO window shows "Play an earlier episode:" with every opened step, newest first. A
+member picks one; the game plays it from their next login. Code:
+
+- **Window:** `AthenaPicker` in `includes/uhub/src/features/umiro/UmiroGame.tsx`, reading `athena` from `GET /umiro/api/account`.
+- **Portal:** `POST /umiro/api/athena/episode { step }` (`setAthenaChoice` in `portal/server.mjs`) writes
+  `umiro_odin.umiro_athena_choice` (account id, step). Step 0 (or the newest) deletes the row.
+- **Game:** `npc/umiro_athena.txt` reads the choice at login into `@umi_choice`; `F_UmiPlayStep` (in `umiro_episode_gate.txt`) is the
+  step the player plays at. Then:
+  - **Lands:** `OnPCLoadMapEvent` in the gate sends the player back from any land after their step.
+  - **Classes:** `F_UmiJobStep` gives the step each class opens at (2-2 classes 31, Super Novice 41, transcendent 91, TaeKwon / Star
+    Gladiator / Soul Linker 103, Ninja / Gunslinger 104, third and expanded classes 141, Summoner 162, fourth classes 172). A
+    character whose class opens later is told "Unavailable" and goes back to the character screen.
+  - **Items:** `F_UmiEpisodeItems` takes off every equipped item that first appears after the step (checked at login and every 10
+    seconds). Which step an item first appears at is in the table `umi_item_step`, loaded at every start from
+    `worlds/odin/item-steps.sql`, made by `tools/gen-athena-item-steps.py` from rAthena's monster drops and shops on each step's
+    maps. Items with no drop or shop (quest rewards, crafted) count as open from the start.
+  - **Buffs:** moving to another episode takes every buff off (`sc_end SC_ALL`), tracked by the character variable `umi_last_step`.
+- **Everyone in one copy:** all episodes share one running Athena's. Players in different episodes can still meet in the lands both
+  episodes have. A separate copy for each episode is Quest 176's second half (below and in the quests README).
+
+### Remaking the item list
+
+After a new rAthena commit, or a change to `episode-gate.txt`:
+`cd umiro/rathena && python3 tools/gen-athena-item-steps.py /path/to/rathena-source > worlds/odin/item-steps.sql`,
+then rebuild Athena's. The script says how many items were listed.
+
+### Separate copies of Athena's for each episode (how a future coder builds it)
+
+Salem: "Each earlier episode needs its own copy of Athena's running. They stay hidden until Episode 2." Everything the copies need
+connects to pieces that already exist, so the dropdown, the rules and the database stay the same:
+
+1. **One more map server per episode, same character server.** rAthena lets several map servers join one character server. Each copy
+   is a map server only (`map-server` with its own `map_port`, for example 2613, 2614 ...; keep within 2000 to 2999) that loads only
+   its episode's maps. Add a compose service per copy, from the same `umiro-world:odin` image, with an environment variable such as
+   `UMIRO_ATHENA_COPY_STEP=21`, and have `entrypoint.sh` start only `map-server` for it (no login or character server) and write a
+   `map_conf` that lists only the maps whose step (from `episode-gate.txt`) is at or below that step.
+2. **Same database, same characters.** All copies use `umiro_odin`, so a character is the same everywhere. rAthena keeps a character
+   on one map server at a time, which is what we want.
+3. **Sending the player to their copy.** The character server sends each character to the map server that holds their saved map.
+   Two ways, pick one: (a) give each copy its own copy of every shared map under a new name (rAthena's map aliases; umiRO already
+   clones maps with `tools/umiro-mapclone.c` for Salem's maps), and when a member picks an episode, the portal moves their saved
+   map to that copy's name; or (b) a small change in the character server: when a character's account has a row in
+   `umiro_athena_choice`, send it to that copy's map server. (a) needs no rAthena code change.
+4. **The bridge.** `portal/server.mjs` allows WebSocket targets from `buildTargetMap` in `lib.mjs`; add each copy's map port there,
+   and in `client/play/umiro-worlds.js` nothing changes (the map server address comes from the character server).
+5. **Rules.** `F_UmiPlayStep` already returns the chosen step, so lands, classes, items and buffs keep working unchanged inside a
+   copy. In a copy, `F_UmiEpisodeNow` could return the copy's step instead (read `UMIRO_ATHENA_COPY_STEP` into a server variable at
+   start), so the copy feels like the real episode, announcements included.
+6. **Counting people.** The portal's count for unlocks adds up characters online in `umiro_odin.char`, which already covers all
+   copies.
+7. **Hidden until Episode 2.** Start a copy's service only when its step is older than the current step; the Admin Hub could get a
+   "copies" box with their status (from `worldStatus`, by checking each copy's map port).
+8. **Tests.** Extend `umiro/tests/e2e-play.mjs` to log in, pick Episode 2 in the dropdown (POST `/umiro/api/athena/episode`), and check
+   the character lands on the Episode 2 copy's map port; and `e2e-salem-deep.mjs`-style checks for a later land sending the player back.
+
+## PvP on Athena's
+
+None until Chapter 2, Episode 16 (step 162, `ATHENA_PVP_STEP` in `lib.mjs`), the step after the last castles open; then on weekends,
+on fields and dungeons (never in towns, never next to the Auctioneer in the Clock Tower). `npc/umiro_pvp_odin.txt` turns the maps' PvP
+on and off; the window's green light comes from `pvpStatus` in `lib.mjs`.
+
+## One life on the last episode, the revive and the Auctioneer
+
+From the last step (step 201, `ATHENA_LAST_STEP`), a character that dies is gone until its member revives it. A Game Master can
+test it any time with `@onelife on` (and `@onelife off`).
+
+- **At death** (`OnPCDieEvent` in `npc/umiro_athena.txt`): a row in `umiro_odin.umiro_athena_dead`; the player is told what happens
+  and taken out of the game. Logging in with that character says "Unavailable: dead. Revive?" and takes it out again.
+- **Revive** (umiRO window, Athena's card): "Revive? =100uniTokens", press twice. 100 Union Tokens the first time, then 10 more each
+  time that member revives (110, 120 ...; table `umiro_athena_revives`). The portal (`reviveAthena` in `portal/server.mjs`) takes the
+  tokens (item 1500001) from the member's Salem's Server characters and storage in one database transaction, only while none of their
+  Salem's characters is in the game, and brings the character back with full HP and SP.
+- **One character slot (today):** a 100-hour window starts. After 100 hours, or as soon as the member deletes the dead character to make
+  a new one, everything it had (inventory, cart and storage) goes to the Auctioneer. The character can still be revived after that,
+  without its things.
+- **More than one slot:** nothing goes to auction; the dead character just can't be played until it is revived, and the member plays
+  another character meanwhile. The number of slots comes from `UMIRO_CHARS_PER_ACCOUNT`, written to `umiro_odin.umiro_world_info` at
+  start.
+- **How items become lots:** database triggers on Athena's database (`umiro_dead_inventory`, `umiro_dead_cart`, `umiro_dead_storage`,
+  `umiro_dead_char`, made by `npc/umiro_athena.txt` at start) copy each item the game deletes from a dead character into
+  `umiro_athena_lots`. That covers the 100-hour auction (the script deletes the items) and a member deleting the character (rAthena
+  deletes them), so nothing is lost either way.
+- **The Auctioneer** (`c_tower1`, first floor of the Clock Tower in Al De Baran, by the way in from town): each item is its own lot for
+  24 hours, starting at the item's sell price. A bid takes the zeny at once; the next bid must be 5% higher. When someone bids more,
+  the zeny comes back by in-game mail. When a lot ends, the winner gets it by mail; the zeny spent leaves the game; a lot nobody bid on
+  goes by mail to StorytellingSalem. PvP is never on in `c_tower1`.
+
+## Fourth classes
+
+`npc/umiro_fourth_trial.txt`, the Fourth Class Mentor by the Prontera fountain: a third class at base 200 / job 70 defeats 300
+monsters of level 150 or more, then becomes its fourth class. On Athena's it opens at Chapter 2, Episode 17 (renewal rules). It stands
+in for Gravity's long fourth-class story, which is a quest.
+
+## Mail to Salem and the welcome message
+
+Same on all three worlds: see `umiro/README.md`, "Mail to Salem". On login, Athena's welcome says there's no PvP yet (it opens at
+Chapter 2, Episode 16) and that mail to Salem reaches the admin.
+
+## Adding, changing or taking out a part
+
+- **A new step:** add its block to `episode-gate.txt` (in order), its count and lands to `ATHENA_UNLOCKS` in `lib.mjs` (same step
+  number), regenerate `item-steps.sql`, test it, then add it to `ATHENA_READY_STEPS`.
+- **Change a count:** `ATHENA_UNLOCKS` in `lib.mjs`; rebuild the portal. Reached marks already in `umiro_milestones` stay.
+- **Take out the earlier-episode rules:** remove `npc: npc/custom/umiro/umiro_athena.txt` from `worlds/odin/scripts.conf` and the
+  `item-steps.sql` line in `entrypoint.sh`; hide `AthenaPicker` in the window.
+- **Take out one life:** in `umiro_athena.txt`, make `F_UmiOneLife` return 0. The tables stay.
+- **Change the revive price:** `REVIVE_TOKENS` and `REVIVE_STEP` in `portal/server.mjs`, `F_UmiRevivePrice` in `umiro_athena.txt` and
+  `UMIRO_REVIVE_TOKENS` in `UmiroGame.tsx` (keep the three the same).
+- **Change the 100 hours:** `REVIVE_HOURS` in `portal/server.mjs` and `INTERVAL 100 HOUR` in `umiro_athena.txt`.

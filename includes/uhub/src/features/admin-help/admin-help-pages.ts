@@ -164,7 +164,11 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
     id: 'umiro-admin', section: 'Admin Hub: Site + traffic', title: '⚔ umiRO', where: 'Admin Hub → Site + traffic → ⚔ umiRO', who: ['userOne'], covers: ['⚔ umiRO'],
     what: 'How umiRO (the Ragnarok Online game) is doing: whether each world is online, how many people are playing on each one right now, characters made, uptime over the last day and week, the most players at once today, and the game log (worlds going down or coming back, refused game logins, connection errors). It refreshes every 30 seconds.',
     collects: ['Every minute the game\'s portal notes whether each world is online and how many people are playing, and keeps those notes for 30 days. The log keeps the newest events (with the Uminion username for refused logins).'],
-    notes: ['If the page says the game is not answering, umiRO is not running on the VPS: start it with the steps in umiro/README.md.'],
+    notes: [
+      'If the page says the game is not answering, umiRO is not running on the VPS: start it with the steps in umiro/README.md.',
+      "Athena's Server: one On/Off switch for each Chapter and Episode. A green light means that step's count of people online at once was reached. A step's switch can be turned On (press twice) once it is built and tested and the step before it is On; only the newest step that is On can be turned Off again (players in its lands go to Prontera). The world moves within a minute.",
+      "Players: how many have signed up, how many are on each world now, and every game account with its Uminion user id, Loki's Anonymous number and the characters it has on now. Ban (press twice) locks that game account on every world and takes it out of the game at once; Unban gives it back.",
+    ],
   },
   {
     id: 'traffic-button', section: 'Admin Hub: Site + traffic', title: 'Traffic', where: 'The Traffic button (top-left of the uHub; on phones it is in the Admin Hub and the bottom bar)', who: ['traffic'], covers: ['Traffic'],
