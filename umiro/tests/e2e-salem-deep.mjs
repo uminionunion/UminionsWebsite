@@ -22,7 +22,7 @@ import { execFileSync } from 'node:child_process';
 const { api, playWorld, waitFor, log, PASSWORD, ORIGIN } = await import('./e2e-play.mjs');
 const { talk, chat, gmWarp, findMapMove } = await import('./e2e-salem-npcs.mjs');
 
-const SALEM = { name: 'Salem', login: 6902, char: 6123, map: 5123 };
+const SALEM = { name: 'Salem', login: 2630, char: 2631, map: 2632 };
 const NPC = new URL('../rathena/npc/salem/', import.meta.url);
 const ONLY = (process.env.UMIRO_DEEP_ONLY || 'quests,wilds,jobs,mounts,hidden,woe,weather,classes,skins,wanderers,festival,treasure,today,name,creation,weapons').split(',');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -765,7 +765,7 @@ async function startPart() {
     const id = 100000 + Math.floor(Math.random() * 800000);
     const cookie = `token=tok-${id}-uDpLs${id.toString(36)}`;
     const made = await api('/umiro/api/account', { method: 'POST', body: { password: PASSWORD, sex: 'M' }, origin: ORIGIN, cookie });
-    const r = await playWorld({ name: 'Loki', login: 6901, char: 6122, map: 5122 }, made.json.username, `DpLs${Date.now().toString(36).slice(-5)}`, { keepOpen: false, slot: null, cookie });
+    const r = await playWorld({ name: 'Loki', login: 2620, char: 2621, map: 2622 }, made.json.username, `DpLs${Date.now().toString(36).slice(-5)}`, { keepOpen: false, slot: null, cookie });
     return String(r.mapName || '').replace(/\.gat$/, '');
   })();
   const sameStart = /^iz_int(0[1-4])?$/.test(salemStart) && /^iz_int(0[1-4])?$/.test(lokiStart);
@@ -1276,6 +1276,20 @@ async function todayPart() {
 }
 
 // ---------------------------------------------------------------- run
+// Salem (2026-12-27): the unionDollar exchange has an on/off switch, off from the start, that a Game Master flips at Salem.
+// Sets it to on (true) or off (false) and returns the options Salem showed before the change.
+async function setUdSwap(t, on) {
+  let shown = [];
+  await talk(t.mc, 'Salem', [(o) => { shown = o; return o.findIndex((x) => x.startsWith('Goodbye')); }]);
+  const isOn = shown.some((x) => x.startsWith('(GM) unionDollar exchange is ON'));
+  assert.equal(shown.some((x) => x.startsWith('Exchange unionDollars')), isOn, `the exchange shows only while on: ${JSON.stringify(shown)}`);
+  if (isOn !== on) {
+    const r = await talk(t.mc, 'Salem', ['(GM) unionDollar exchange', on ? 'Switch it on' : 'Switch it off']);
+    assert.ok(r.said.some((x) => x.includes(`exchange is ${on ? 'ON' : 'OFF'} now`)), JSON.stringify(r.said));
+  }
+  return shown;
+}
+
 // ---------------------------------------------------------------- Salem in Payon: Union Tokens, token goods, unionDollars (round 153)
 // Salem (2026-12-26): Union Tokens and token goods only from "Salem" outside the Payon weapon shop; Salem exchanges 1 unionDollar for
 // 10 Union Tokens. In these tests the stand-in website gives every member $5.00 of unionDollars.
@@ -1309,6 +1323,16 @@ async function tokensPart() {
   r = await talk(t.mc, 'Salem', ['Buy with Union Tokens', 'Supplies', '10 Fly Wings']);
   assert.ok(r.said.some((x) => x.startsWith('Here you go: 10 Fly Wing')), JSON.stringify(r.said));
   await waitItem(t, 601, from);
+  // 5a. The switch (Salem, 2026-12-27): while off, Salem offers no exchange and turns away anyone who reaches it; a Game Master
+  //     switches it on.
+  await setUdSwap(t, false);
+  let offShown = [];
+  r = await talk(t.mc, 'Salem', [(o) => { offShown = o; return o.findIndex((x) => x.startsWith('Goodbye')); }]);
+  assert.ok(!offShown.some((x) => x.startsWith('Exchange unionDollars')), `off: no exchange offered: ${JSON.stringify(offShown)}`);
+  assert.ok(offShown.some((x) => x.startsWith('Collect my Union Tokens')) && offShown.some((x) => x.startsWith('Buy with Union Tokens')), 'off: collecting and buying stay');
+  r = await talk(t.mc, 'Salem', ['What are Union Tokens?']);
+  assert.ok(!r.said.some((x) => x.includes('unionDollar')), `off: the explanation leaves the exchange out: ${JSON.stringify(r.said)}`);
+  await setUdSwap(t, true);
   // 5. unionDollars: $2 -> 20 tokens; then $4 more with $3 left is refused and nothing is taken.
   from = t.mc.buf.length;
   r = await talk(t.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 2 }, 'Yes, exchange $2.00 for 20 Union Tokens'], { timeout: 40000 });
@@ -1332,7 +1356,8 @@ async function tokensPart() {
   const rows = execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', 'umiro_salem', '-e',
     `SELECT CONCAT(dollars, ':', state, ':', credited) FROM umiro_ud_exchange WHERE char_id = ${t.cid} ORDER BY id`]).toString().trim().split('\n');
   assert.deepEqual(rows, ['2:paid:1', '4:refused:0', '3:paid:1'], 'two exchanges paid and handed over once each, one refused, none for the "No"');
-  note('Salem in Payon', `Daily Gift: ${kept} tokens kept by Salem, none in the bag, the player told; the Union Exchange sends buyers to Salem; collected ${kept}; 10 Fly Wings for 2 tokens; "${shown}"; $2.00 exchanged for 20 tokens ($3.00 left); $4.00 refused, nothing taken; "No" took nothing; a $3.00 exchange the website didn't answer at first went through once on the portal's second try and its 30 tokens were collected`);
+  await setUdSwap(t, false); // back to off, as it starts
+  note('Salem in Payon', `switch off: no exchange offered, collecting and buying stay, the explanation leaves it out; a Game Master switched it on and back off; Daily Gift: ${kept} tokens kept by Salem, none in the bag, the player told; the Union Exchange sends buyers to Salem; collected ${kept}; 10 Fly Wings for 2 tokens; "${shown}"; $2.00 exchanged for 20 tokens ($3.00 left); $4.00 refused, nothing taken; "No" took nothing; a $3.00 exchange the website didn't answer at first went through once on the portal's second try and its 30 tokens were collected`);
   t.mc.ws.close();
   return true;
 }
@@ -1352,6 +1377,7 @@ async function tokens2Part() {
   await t.cmd('@item 1500001 29995', 1200);
   db(`INSERT INTO umiro_token_owed (char_id, tokens) VALUES (${t.cid}, 12) ON DUPLICATE KEY UPDATE tokens = 12`);
   assert.equal(await gmWarp(t.mc, t.charName, 'payon', 140, 156), 'payon');
+  await setUdSwap(t, true); // the exchange is switched off from the start (Salem, 2026-12-27)
   let r = await talk(t.mc, 'Salem', ['Collect my Union Tokens']);
   assert.ok(r.said.some((x) => x.startsWith('Here are 5 Union Tokens.') && x.includes('keep the other 17')), JSON.stringify(r.said));
   assert.equal(owedOf(t.cid), 17);
@@ -1383,6 +1409,7 @@ async function tokens2Part() {
   // 4. Out-of-range amounts never reach the website: 0 and 101 are turned away by Salem.
   r = await talk(t2.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 0 }]);
   assert.ok(r.said.some((x) => x.startsWith('Whole dollars from 1 to 100')), JSON.stringify(r.said));
+  await setUdSwap(t2, false); // back to off, as it starts (the first character was logged out when this one came in)
   clearInterval(tick);
   t2.mc.ws.close();
   assert.equal(owedOf(t.cid), 27, 'the first character keeps its 27 tokens; nothing moved between characters');

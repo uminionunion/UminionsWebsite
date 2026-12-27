@@ -184,6 +184,19 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
+- 22.070 2026-12-27 — **umiRO ports moved into 2000–2999** (Salem; uncommitted): portal 4100→2600 (127.0.0.1 on the VPS), client 3338→2601, game DB 3306→2606 (`--port=2606`), Odin 6900/6121/5121→2610–2612, Loki→2620–2622, Salem→2630–2632. Changed in docker-compose.umiro.yml, portal/client Dockerfiles and defaults, portal/lib.mjs, client/play/umiro-worlds.js, rathena/entrypoint.sh default, apache-uhub-proxy.conf, the e2e/portal tests and umiro/README (new "umiRO's ports" section; nginx block now 127.0.0.1:2600). New test "every umiRO port sits between 2000 and 2999".
+- 22.069 2026-12-27 — **umiRO quests 155–164** (uncommitted): README section 27, new Part 9 "umiRO, make it our own": replace Gravity's music,
+  names, login/loading art, Salem's maps, wild-house buildings, item pictures, monster looks, official maps, then characters, one at a
+  time once umiRO runs on the VPS (Salem: avoid copyright infringement as much as possible).
+
+- 22.068 2026-12-27 — **umiRO unionDollar exchange switch** (uncommitted): Salem in Payon offers the unionDollar → Union Token exchange
+  only while the saved variable `$umiro_ud_swap` is 1; it starts 0 (off; Salem: "Switch off until i say switch on"). A GM flips it at
+  Salem, or on the VPS with the world stopped. Steps: umiro/README.md "Switching the unionDollar exchange on or off".
+
+- 22.067 2026-12-26 — **v4.0.03 WeBegin** (branch `V4.1.X-umiROversion001.01.Y`, the working branch from now on; made from `main`): umiRO
+  setup step 3 made 48-character server passwords, rAthena keeps 23 → worlds never connected; server passwords now `openssl rand -hex 10`
+  (`umiro/README.md` step 3 + `.env.example` note). First preview launch of umiRO: worlds online, game screens need the GRF files.
+
 - 22.066 2026-12-26 — **V4.0.2 umiRO-Implemented** (branch `V.3.09.Y-umiROversion001`): the readmes from before umiRO (quests,
   umimatch-goal, umimatch-ui-upgrade, MIGRATION, README-ARCHIVE) are now README sections 27–31 (text unchanged, headings one level down, links
   repointed; old files removed). `umiro/README.md`, CLAUDE.md and the in-folder READMEs stay separate. New quests go in README section 27.

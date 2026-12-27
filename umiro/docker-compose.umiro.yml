@@ -19,16 +19,18 @@ x-world: &world
   environment: &world-env
     TZ: America/New_York            # WoE times (5:30 to 7:30 PM) are Eastern Time
     DB_HOST: umiro-db
-    DB_PORT: "3306"
+    DB_PORT: "2606"
     DB_USER: umiro
     DB_PASSWORD: ${UMIRO_DB_PASSWORD:?set UMIRO_DB_PASSWORD in umiro/.env}
     LOGIN_DB: umiro_login
 
+# umiRO's ports all sit in 2000-2999 (Salem, 2026-12-27): portal 2600 (the only one the VPS itself sees, on 127.0.0.1),
+# client 2601, database 2606, Odin 2610-2612, Loki 2620-2622, Salem 2630-2632 (login, char, map). The rest stay inside Docker.
 services:
   umiro-db:
     image: mariadb:11.4
     restart: always
-    command: ["--innodb-buffer-pool-size=128M", "--max-connections=100", "--character-set-server=utf8mb4"]
+    command: ["--port=2606", "--innodb-buffer-pool-size=128M", "--max-connections=100", "--character-set-server=utf8mb4"]
     environment:
       MARIADB_ROOT_PASSWORD: ${UMIRO_DB_ROOT_PASSWORD:?set UMIRO_DB_ROOT_PASSWORD in umiro/.env}
       MARIADB_USER: umiro
@@ -63,9 +65,9 @@ services:
       UMIRO_SERVER_PASSWORD: ${UMIRO_ODIN_SERVER_PASSWORD:?set UMIRO_ODIN_SERVER_PASSWORD in umiro/.env}
       UMIRO_INIT_LOGIN_DB: "yes"
       WORLD_DB: umiro_odin
-      LOGIN_PORT: "6900"
-      CHAR_PORT: "6121"
-      MAP_PORT: "5121"
+      LOGIN_PORT: "2610"
+      CHAR_PORT: "2611"
+      MAP_PORT: "2612"
 
   umiro-loki:
     <<: *world
@@ -84,9 +86,9 @@ services:
       UMIRO_SERVER_USER: loki_char
       UMIRO_SERVER_PASSWORD: ${UMIRO_LOKI_SERVER_PASSWORD:?set UMIRO_LOKI_SERVER_PASSWORD in umiro/.env}
       WORLD_DB: umiro_loki
-      LOGIN_PORT: "6901"
-      CHAR_PORT: "6122"
-      MAP_PORT: "5122"
+      LOGIN_PORT: "2620"
+      CHAR_PORT: "2621"
+      MAP_PORT: "2622"
 
   umiro-salem:
     <<: *world
@@ -105,9 +107,9 @@ services:
       UMIRO_SERVER_USER: salem_char
       UMIRO_SERVER_PASSWORD: ${UMIRO_SALEM_SERVER_PASSWORD:?set UMIRO_SALEM_SERVER_PASSWORD in umiro/.env}
       WORLD_DB: umiro_salem
-      LOGIN_PORT: "6902"
-      CHAR_PORT: "6123"
-      MAP_PORT: "5123"
+      LOGIN_PORT: "2630"
+      CHAR_PORT: "2631"
+      MAP_PORT: "2632"
 
   umiro-portal:
     build:
@@ -122,6 +124,7 @@ services:
     environment:
       UHUB_API_URL: http://uhub-api:4001
       DB_HOST: umiro-db
+      DB_PORT: "2606"
       DB_USER: umiro
       DB_PASSWORD: ${UMIRO_DB_PASSWORD:?set UMIRO_DB_PASSWORD in umiro/.env}
       LOGIN_DB: umiro_login
@@ -136,7 +139,7 @@ services:
     # Round 150 (load test): the game's WebSockets go straight from the VPS's host nginx to here (README "Let nginx carry the
     # game's connections"), because each one held an Apache worker in the website's container, and past about 150 players
     # Apache ran out ("server reached MaxRequestWorkers"). Only this computer can reach it (127.0.0.1).
-    ports: ["127.0.0.1:${UMIRO_PORTAL_HOST_PORT:-4100}:4100"]
+    ports: ["127.0.0.1:${UMIRO_PORTAL_HOST_PORT:-2600}:2600"]
     ulimits:
       nofile: { soft: 16384, hard: 16384 }   # two connections per player (the browser's and the world's)
     networks: [umiro, uminionnet]

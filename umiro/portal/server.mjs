@@ -25,9 +25,9 @@ import {
 
 const env = process.env;
 export const config = {
-  port: Number(env.PORT || 4100),
+  port: Number(env.PORT || 2600),
   uhubApi: String(env.UHUB_API_URL || 'http://uhub-api:4001').replace(/\/$/, ''),
-  db: { host: env.DB_HOST || 'umiro-db', port: Number(env.DB_PORT || 3306), user: env.DB_USER || 'umiro', password: env.DB_PASSWORD || '', loginDb: env.LOGIN_DB || 'umiro_login' },
+  db: { host: env.DB_HOST || 'umiro-db', port: Number(env.DB_PORT || 2606), user: env.DB_USER || 'umiro', password: env.DB_PASSWORD || '', loginDb: env.LOGIN_DB || 'umiro_login' },
   worldDb: { odin: env.ODIN_DB || 'umiro_odin', loki: env.LOKI_DB || 'umiro_loki', salem: env.SALEM_DB || 'umiro_salem' },
   hosts: { odin: env.ODIN_HOST || 'umiro-odin', loki: env.LOKI_HOST || 'umiro-loki', salem: env.SALEM_HOST || 'umiro-salem' },
   // Browsers may open the game bridge only from these pages (blocks other websites from using it).

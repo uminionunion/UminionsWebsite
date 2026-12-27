@@ -172,26 +172,26 @@ async function main() {
   assert.equal(me.json.login, 'uminion');
 
   // One login for the site and the game (round 152): the Uminion username and password let the game in; nothing else does.
-  assert.equal(await loginAnswer('odin', 6900, username, PASSWORD), 'accepted', 'the Uminion login');
-  assert.equal(await loginAnswer('odin', 6900, username, 'not-the-password'), 1, 'a wrong password');
-  assert.equal(await loginAnswer('odin', 6900, username.replace(/^u/, ''), PASSWORD), 'accepted', 'the name without its "u"');
-  assert.equal(await loginAnswer('odin', 6900, 'uLockedOut', 'x'), 6, 'a login locked after 5 wrong passwords');
+  assert.equal(await loginAnswer('odin', 2610, username, PASSWORD), 'accepted', 'the Uminion login');
+  assert.equal(await loginAnswer('odin', 2610, username, 'not-the-password'), 1, 'a wrong password');
+  assert.equal(await loginAnswer('odin', 2610, username.replace(/^u/, ''), PASSWORD), 'accepted', 'the name without its "u"');
+  assert.equal(await loginAnswer('odin', 2610, 'uLockedOut', 'x'), 6, 'a login locked after 5 wrong passwords');
   // The game's own login message holds 23 characters: the browser game checks the whole name and password first, then logs in
   // with a stand-in password the portal lets through once.
   assert.equal((await api('/umiro/api/login', { method: 'POST', body: { username, password: 'wrong' }, origin: ORIGIN })).status, 401, 'a wrong password at /umiro/api/login');
   const checked = await api('/umiro/api/login', { method: 'POST', body: { username, password: PASSWORD }, origin: ORIGIN });
   assert.equal(checked.status, 200);
-  assert.equal(await loginAnswer('odin', 6900, checked.json.gameUsername, 'uminion-checked'), 'accepted', 'the checked login');
-  assert.equal(await loginAnswer('odin', 6900, checked.json.gameUsername, 'uminion-checked'), 1, 'the stand-in password works once');
+  assert.equal(await loginAnswer('odin', 2610, checked.json.gameUsername, 'uminion-checked'), 'accepted', 'the checked login');
+  assert.equal(await loginAnswer('odin', 2610, checked.json.gameUsername, 'uminion-checked'), 1, 'the stand-in password works once');
   log('the game takes the Uminion username and password; wrong, locked and repeated stand-in logins are refused');
 
   // Bridge refusals
   const refused = async (target, opts, want) => { try { const c = await open(target, opts); c.ws.close(); assert.fail(`${target} should be refused`); } catch (e) { assert.equal(e.status, want, `${target}: ${e.message}`); } };
-  await refused('odin:3306', {}, 404);
-  await refused('loki:6900', {}, 404);
-  await refused('127.0.0.1:6900', {}, 404);
-  await refused('odin:6900', { origin: 'https://evil.example' }, 403);
-  await refused('odin:6900', { cookie: '' }, 401);
+  await refused('odin:2606', {}, 404);
+  await refused('loki:2610', {}, 404);
+  await refused('127.0.0.1:2610', {}, 404);
+  await refused('odin:2610', { origin: 'https://evil.example' }, 403);
+  await refused('odin:2610', { cookie: '' }, 401);
   log('bridge refuses other ports, other websites and signed-out visitors');
 
   const status = await api('/umiro/api/status');
@@ -199,9 +199,9 @@ async function main() {
   for (const w of status.json.worlds) assert.equal(w.online, true, `${w.name} offline`);
 
   const stamp = Date.now().toString(36).slice(-5);
-  if (ONLY.includes('odin')) await playWorld({ name: 'Odin', login: 6900, char: 6121, map: 5121 }, username, `Odin${stamp}`);
-  if (ONLY.includes('loki')) await playWorld({ name: 'Loki', login: 6901, char: 6122, map: 5122 }, username, `Loki${stamp}`);
-  if (ONLY.includes('salem')) await playWorld({ name: 'Salem', login: 6902, char: 6123, map: 5123 }, username, `Salem${stamp}`);
+  if (ONLY.includes('odin')) await playWorld({ name: 'Odin', login: 2610, char: 2611, map: 2612 }, username, `Odin${stamp}`);
+  if (ONLY.includes('loki')) await playWorld({ name: 'Loki', login: 2620, char: 2621, map: 2622 }, username, `Loki${stamp}`);
+  if (ONLY.includes('salem')) await playWorld({ name: 'Salem', login: 2630, char: 2631, map: 2632 }, username, `Salem${stamp}`);
   log('PASS: account, bridge rules, and login -> character -> map on every world tested (' + ONLY.join(', ') + ')');
 }
 

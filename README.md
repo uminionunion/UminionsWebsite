@@ -6128,7 +6128,7 @@ The website keeps running. Only `/umiro/...` addresses stop answering.
 3. **uHub CSS comment:** in `includes/uhub/src/index.css`, change `Snake, umiRO (the front page's "Play umiRO?" button), About` back
    to `Snake, About`.
 4. **Apache:** in `apache-uhub-proxy.conf`, delete the block that starts `# umiRO (the front page's "Play umiRO?" button, ...` and
-   ends `ProxyPassReverse /umiro/play/ http://umiro-client:3338/`, with the empty line above it.
+   ends `ProxyPassReverse /umiro/play/ http://umiro-client:2601/`, with the empty line above it.
 5. **The unionDollar swap on the site server:**
    - in `uhub-api/server/store/routes.ts`, change the import's end
      `debtSummary, spendOnUnionTokens } from './union-dollars.js'; // 22.047; round 153 (umiRO)` to
@@ -6226,6 +6226,21 @@ permission").
 - **First made** as commit "V4.0.02 -OrganizedReadMes" (2da25254) before umiRO came in; that branch (`V4.0.03-OrganizedReadMes`) was only a
   parking place and is deleted once this is pushed. **New quests from now on go in section 27.**
 - **Undo:** `git revert` this commit (brings the five files back and removes sections 27–31).
+
+### 22.067 v4.0.03 WeBegin: umiRO's setup command made server passwords too long for rAthena (2026-12-26)
+
+- **What (Salem):** first commit on the new working branch `V4.1.X-umiROversion001.01.Y` (made from `main` after pull request #320; same
+  content as `V.3.09.Y-umiROversion001`, which is no longer worked on). umiRO was launched in the local preview for the first time.
+- **Bug found:** step 3 of "Setting it up on the VPS" in `umiro/README.md` gave all five passwords 48 characters (`openssl rand -hex 24`).
+  rAthena keeps only the first 23 characters of the char/map servers' own password, so the three worlds could never log in to their login
+  server: about 156 "Can not connect to login-server … Invalid password" errors per world and no world online. With 20-character server
+  passwords all three came online with 0 errors. The VPS would have hit the same thing.
+- **Changed:** `umiro/README.md` step 3: database passwords stay `-hex 24` (48), the three `*_SERVER_PASSWORD` are now `-hex 10` (20), plus
+  a note on the 23-character limit and how to fix an `.env` made with the old command. `umiro/.env.example`: one comment line. No code change.
+- **Preview (not in git):** the local `umiro/.env` (git-ignored) and a scratch Compose override that joins umiRO to the preview's network
+  and allows `localhost:4002`. The game screens can't draw anywhere yet: Ragnarok's game files (`data.grf`, `rdata.grf`, `DATA.INI`) are on
+  neither this computer nor the VPS.
+- **Undo:** `git revert` this commit.
 
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
@@ -9143,6 +9158,85 @@ They are in the order they had in this file. Quest 43 stays the very last quest 
   5. Update `docker-compose.yml`, the Dockerfile and README sections 14–15, and test in the preview first.
   6. Only after production works without them, retire the old mounts. Keep `/root/private-includes` itself until Salem decides, and never delete it as part of a deploy.
 - **Done when:** production no longer depends on hand-managed files in `/root/private-includes`, the preview matches production, and no secret is in git.
+
+### Part 9: umiRO, make it our own (after umiRO is up and working; one quest at a time)
+
+Salem (2026-12-27): "i want to avoid copyright infringmenet as much as possible. so if i need artwork; i can make it; if we need to make
+custom maps that look different; we did that with housing but make a note of a quest of what else to make different in which map and
+place and which artwork as a quest for us to tackle on. we dont have to do it all at once right now; all these modifications; but set
+them up as quests so we can tackle them on one by one; once everything is atleast up and working."
+
+**Start only once umiRO runs on the VPS and plays from the "Play umiRO?" button.** Today the browser game draws everything from
+Gravity's own game files (`/root/umiro-client-data` on the VPS): maps, characters, monsters, items, music and screens. Each quest below
+swaps one part for umiRO's own. How replacements reach players: a file of our own (an `umiro.grf`, or a folder) listed **first** in
+`DATA.INI`, so the game uses ours wherever we have one and Gravity's everywhere else (the browser client reads the lowest number first).
+Art Salem makes goes in the repository under `umiro/client/art/`, with who made it and when. Order below = suggested priority: the
+quick, visible ones first, the biggest last.
+
+#### [ ] Quest 155: umiRO's own music instead of Gravity's (Salem, 2026-12-27)
+- **What:** the game's music (the `BGM/` folder of mp3 files) is Gravity's. Leave it off the VPS (the setup steps already skip it, so the
+  game is silent at first), then add music Salem makes or music that is free to use, with its licence noted.
+- **Where:** `/root/umiro-client-data/BGM/` on the VPS; the client's music list (`data/mp3nametable.txt`) says which file each map plays.
+  Start with one track for every town and one for every field, then give Salem's own towns (Union Town, Union Market, Union Hall) their own.
+- **Done when:** every map that plays music plays umiRO's own, and no Gravity mp3 is on the VPS.
+
+#### [ ] Quest 156: No Gravity names or logos on uminion.com and in umiRO's own words (Salem, 2026-12-27)
+- **What:** say "umiRO" where the site says "Ragnarok Online", add one line that umiRO is a fan-made game not tied to Gravity, and
+  never use Gravity's logos or official artwork on the site, the RateMyServer listing or social posts.
+- **Where:** the umiRO window's heading `umiRO · Ragnarok Online` (`includes/uhub/src/features/umiro/UmiroGame.tsx`), the "Play umiRO?"
+  button's spoken label (`aria-label` in `wp-content/themes/astra-child/front-page.php`, umiRO block only), the public umiRO page
+  (when made), and the in-game welcome messages that name the game.
+- **Done when:** a search of the site's pages and umiRO's own messages finds "Ragnarok Online" only in the fan-game line.
+
+#### [ ] Quest 157: umiRO's own login screen, loading screens and logo (Salem, 2026-12-27)
+- **What:** the first things every player sees are Gravity's: the login background, the loading pictures between maps, and the game's
+  logo. Salem draws umiRO's own; they go in umiRO's own file (first in `DATA.INI`) under the same names, so nothing else changes.
+- **Where:** the client's interface pictures (`data/texture/` interface folder: login background, `loading00` to `loading09` pictures).
+  The exact file names and sizes are read from the game files on the VPS when this quest starts.
+- **Done when:** logging in and changing maps show only umiRO's art.
+
+#### [ ] Quest 158: Union Town, Union Market and Union Hall get maps of their own (Salem, 2026-12-27)
+- **What:** Salem's three busiest maps borrow Gravity towns: **Union Town** (`umi_town`) uses Alberta's, **Union Market** (`umi_market`)
+  uses Izlude's, **Union Hall** (`umi_hall`) uses Prontera Castle's. Build three new maps (layout, ground, buildings, textures) in
+  BrowEdit3 (free map editor), keeping each NPC's spot walkable, or moving NPCs with the map.
+- **Where:** `umiro/rathena/worlds/salem/custom-maps.txt` and `umiro/client/map-aliases.txt` (drop the borrowed map for each new one),
+  the new map files in umiRO's own file, and the walkable cells for the server (`tools/umiro-mapclone.c` today copies them).
+- **Done when:** the three maps look like nothing in Ragnarok Online, every NPC and portal on them still works, and the tests pass.
+
+#### [ ] Quest 159: Salem's other 158 maps get maps of their own, ten at a time (Salem, 2026-12-27)
+- **What:** every other `umi_` map borrows an official map's look (list: `custom-maps.txt`, second column). Replace them in batches of
+  ten, most-visited first: the Union Caverns (`umi_dun01`, from Payon Cave), Union Fields (`umi_fild`), Union Orchard (`umi_fild2`),
+  Union Shore, Union Peak, Union Grove, Union Vault, Union Isle, Union Crypt and Union Arena; then the 101 Union Wilds lands and the rest.
+- **Done when:** no line in `custom-maps.txt` borrows an official map.
+
+#### [ ] Quest 160: Wild houses get buildings of our own (Salem, 2026-12-27)
+- **What:** the 849 houses on fields and dungeons show a Gravity building copied from a town (round 150, `client/house-art.mjs`), and
+  their rooms are Gravity rooms (`client/house-maps.mjs`). Make a few umiRO building models and room maps of our own and use those.
+- **Done when:** no wild house shows a Gravity building or room.
+
+#### [ ] Quest 161: Salem's custom items get pictures of their own (Salem, 2026-12-27)
+- **What:** Salem's items (1500001 and up: Union Token, Union Crown, the costumes, the class weapons) borrow official items' pictures and
+  looks (`umiro/client/umiro-text.mjs`, each item's `pic`). Salem draws an icon and a picture for each, starting with the Union Token,
+  the Union Crown and the three costume hats; worn items also need a look on the character.
+- **Done when:** every Salem item shows umiRO's own picture.
+
+#### [ ] Quest 162: Salem's custom monsters get looks of their own (Salem, 2026-12-27)
+- **What:** Salem's 558 custom monsters (31001 and up) borrow official monsters' looks (`mob_avail.yml`). Start with the bosses (Tide
+  Captain, Crypt Archivist, the Union Raid and festival bosses), then the most common ones. Monster looks are animated sprites: the
+  biggest art job before Quest 164.
+- **Done when:** every Salem monster has its own look.
+
+#### [ ] Quest 163: The official towns, fields and dungeons all three worlds use (Salem, 2026-12-27)
+- **What:** Odin and Loki are official Ragnarok Online worlds, so they use Gravity's maps as they are (Prontera, Izlude and its Academy,
+  Geffen, Payon, Morroc, Alberta, Al De Baran, their fields and dungeons; Loki also the later lands). Decide with Salem which to remake,
+  starting with the ones every new player sees: the Izlude Academy (where new characters start) and Prontera.
+- **Done when:** Salem has decided how far to go, and the chosen maps are remade.
+
+#### [ ] Quest 164: Characters, jobs, effects and sounds (the biggest; decide later) (Salem, 2026-12-27)
+- **What:** every character's body, hair and job outfit, the skill effects, the sound effects and the game's windows are Gravity's.
+  Replacing them all means drawing a whole new game's art. Talk it through with Salem after the quests above, and decide whether to do
+  it, find free art made for Ragnarok-style games, or keep these.
+- **Done when:** Salem has decided, and that plan is written here.
 
 ## 28. UmiMatch Goal and Functional Specification
 

@@ -78,14 +78,14 @@ for (const [map, [official]] of Object.entries(HOUSE_MAPS)) aliases.set(map, off
 
 {
   await Client.init();
-  const corsOrigins = resolveCorsOrigins(process.env.CORS_ORIGINS, process.env.CLIENT_PUBLIC_URL || 'http://localhost:3338');
+  const corsOrigins = resolveCorsOrigins(process.env.CORS_ORIGINS, process.env.CLIENT_PUBLIC_URL || 'http://localhost:2601');
   const app = createApp({
     isProd: true,
     corsOrigins,
     validationStatus: { status: 'ok', timestamp: new Date().toISOString(), hasWarnings: false, summary: 'umiRO client' },
     staticRoot: path.resolve(process.env.ROBROWSER_PATH || '/robrowser'),
   });
-  const port = Number(process.env.PORT || 3338);
+  const port = Number(process.env.PORT || 2601);
   http.createServer(async (req, res) => {
     // Skin tones (skin-palettes.mjs): body palettes 100 to 111 are made from the class's own sprite colours.
     const skin = (req.method === 'GET' || req.method === 'HEAD') ? skinRequest(req.url) : null;

@@ -68,7 +68,7 @@ test('the game stack stays private: no published ports, internal database networ
   // Round 150: the portal is published on the VPS's own 127.0.0.1 only, so the host nginx can carry the game's WebSockets
   // (Apache ran out of workers past about 150 players). Nothing else is published, and nothing on a public address.
   const published = [...compose.matchAll(/^\s+ports: \[(.*)\]$/gm)].map((m) => m[1]);
-  assert.deepEqual(published, ['"127.0.0.1:${UMIRO_PORTAL_HOST_PORT:-4100}:4100"'], 'only the portal, and only on 127.0.0.1');
+  assert.deepEqual(published, ['"127.0.0.1:${UMIRO_PORTAL_HOST_PORT:-2600}:2600"'], 'only the portal, and only on 127.0.0.1');
   assert.ok(!/^\s+ports:\s*$/m.test(compose), 'no other ports block');
   // Round 150 (load test): a world takes more than about 1,000 players only with epoll, a higher connection limit and the
   // matching open-file limit.
@@ -87,9 +87,9 @@ test('the game stack stays private: no published ports, internal database networ
 
 test('Apache passes /umiro/ to the game containers, with WebSockets for the game bridge', async () => {
   const conf = await read('apache-uhub-proxy.conf');
-  assert.match(conf, /^ProxyPass \/umiro\/ws\/ http:\/\/umiro-portal:4100\/umiro\/ws\/ upgrade=websocket$/m);
-  assert.match(conf, /^ProxyPass \/umiro\/api\/ http:\/\/umiro-portal:4100\/umiro\/api\/$/m);
-  assert.match(conf, /^ProxyPass \/umiro\/play\/ http:\/\/umiro-client:3338\/$/m);
+  assert.match(conf, /^ProxyPass \/umiro\/ws\/ http:\/\/umiro-portal:2600\/umiro\/ws\/ upgrade=websocket$/m);
+  assert.match(conf, /^ProxyPass \/umiro\/api\/ http:\/\/umiro-portal:2600\/umiro\/api\/$/m);
+  assert.match(conf, /^ProxyPass \/umiro\/play\/ http:\/\/umiro-client:2601\/$/m);
 });
 
 test('War of Emperium: Tuesdays and Saturdays 5:30 to 7:30 PM on Odin and Loki; Odin is true to the episodes, with a switch for account 1', async () => {
@@ -383,4 +383,44 @@ test('Salem: Union item sets use Salem items that can be worn together, and thei
   }
   const text = await read('umiro/client/umiro-text.mjs');
   assert.ok((text.match(/'Set with /g) || []).length >= 8, 'each set piece says what its set gives');
+});
+
+test('Salem: the unionDollar exchange has an on/off switch, off from the start (Salem, 2026-12-27)', async () => {
+  const npc = await read('umiro/rathena/npc/salem/salem_payon_salem.txt');
+  const guide = await read('umiro/README.md');
+  // The menu offers the exchange only while $umiro_ud_swap is on, and S_Exchange turns anyone away while it is off.
+  assert.match(npc, /\(\$umiro_ud_swap \? "Exchange unionDollars for Union Tokens" : ""\)/, 'the exchange is offered only while on');
+  assert.match(npc, /S_Exchange:\s*\n\s*mes "\[Salem\]";\s*\n\s*if \(!\$umiro_ud_swap\) \{ mes "I'm not exchanging unionDollars right now\."; close; \}/, 'S_Exchange refuses while off');
+  // Nothing switches it on by itself: only the Game Master choice sets it.
+  const sets = [...npc.matchAll(/\$umiro_ud_swap\s*=[^=]/g)];
+  assert.equal(sets.length, 1, 'set in one place only');
+  assert.match(npc, /if \(!\.@gm\) close;[\s\S]*\$umiro_ud_swap = \(\$umiro_ud_swap \? 0 : 1\);/, 'only a Game Master flips it');
+  assert.doesNotMatch(npc, /OnInit:[^}]*\$umiro_ud_swap/, 'no OnInit turns it on');
+  // Menu choices may not hold a colon (rAthena splits the menu on it).
+  assert.doesNotMatch(npc, /"\(GM\) unionDollar exchange[^"]*:/);
+  // The guide says it is off and how to switch it both ways.
+  assert.match(guide, /## Switching the unionDollar exchange on or off\n\n\*\*Now: OFF\*\*/);
+  assert.match(guide, /\*\*Way 1, in the game/);
+  assert.match(guide, /\*\*Way 2, on the VPS/);
+});
+
+test('every umiRO port sits between 2000 and 2999 (Salem, 2026-12-27)', async () => {
+  const compose = await read('umiro/docker-compose.umiro.yml');
+  const inRange = (n) => n >= 2000 && n <= 2999;
+  const portLines = [...compose.matchAll(/(?:LOGIN|CHAR|MAP|DB)_PORT: "(\d+)"/g)].map((m) => Number(m[1]));
+  assert.equal(portLines.length, 11, 'three worlds (login, char, map), and the database for the worlds and the portal');
+  for (const n of portLines) assert.ok(inRange(n), `compose port ${n}`);
+  assert.match(compose, /command: \["--port=2606"/, 'the database listens on 2606');
+  assert.match(compose, /127\.0\.0\.1:\$\{UMIRO_PORTAL_HOST_PORT:-2600\}:2600/);
+  const lib = await read('umiro/portal/lib.mjs');
+  for (const m of lib.matchAll(/(?:login|char|map)Port: (\d+)/g)) assert.ok(inRange(Number(m[1])), `portal ${m[1]}`);
+  for (const m of (await read('umiro/client/play/umiro-worlds.js')).matchAll(/port: (\d+)/g)) assert.ok(inRange(Number(m[1])), `client ${m[1]}`);
+  assert.match(await read('umiro/portal/Dockerfile'), /PORT=2600[\s\S]*EXPOSE 2600/);
+  assert.match(await read('umiro/client/Dockerfile'), /PORT=2601[\s\S]*EXPOSE 2601/);
+  assert.match(await read('umiro/portal/server.mjs'), /env\.PORT \|\| 2600/);
+  assert.match(await read('umiro/client/umiro-client.mjs'), /env\.PORT \|\| 2601/);
+  assert.match(await read('umiro/rathena/entrypoint.sh'), /DB_PORT="\$\{DB_PORT:-2606\}"/);
+  const readme = await read('umiro/README.md');
+  assert.match(readme, /proxy_pass http:\/\/127\.0\.0\.1:2600;/);
+  assert.ok(!/127\.0\.0\.1:4100|umiro-portal:4100|umiro-client:3338/.test(readme + await read('apache-uhub-proxy.conf')), 'no old ports left');
 });
