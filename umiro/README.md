@@ -68,8 +68,9 @@ Good to know:
 - **Union Tokens** are Salem's reward coin (round 153). Quests, bounties, riddles, bosses and events earn them, but they don't go
   in your bag: **Salem**, standing outside the Payon weapon shop (next to the Quest Ranking board), keeps them for you. Talk to
   Salem to collect them, and to buy anything sold for tokens (supplies, costumes, Union gear). If you have **unionDollars** on
-  uminion.com, Salem also exchanges them: **1 unionDollar = 10 Union Tokens**, one way, whole dollars, with a yes-or-no question
-  showing the amount first. Nothing else in the game uses real money or PixelTickets.
+  uminion.com, Salem can also exchange them: **1 unionDollar = 10 Union Tokens**, one way, whole dollars, with a yes-or-no question
+  showing the amount first. That exchange has an on/off switch and is **off** for now (see "Switching the unionDollar exchange on
+  or off"). Nothing else in the game uses real money or PixelTickets.
 
 ### For the server owner (Salem): what the VPS needs
 
@@ -108,9 +109,9 @@ Browser (front page "Play umiRO?" button → the umiRO window)
        ├─ /umiro/play/  → umiro-client   roBrowser (the game, in the browser) + the game's pictures, maps and music
        ├─ /umiro/api/   → umiro-portal   world status, WoE hours, game accounts (asks uhub-api who is signed in)
        └─ /umiro/ws/    → umiro-portal   WebSocket bridge → only these 9 ports:
-                                            odin:6900 login · odin:6121 char · odin:5121 map
-                                            loki:6901 login · loki:6122 char · loki:5122 map
-                                            salem:6902 login · salem:6123 char · salem:5123 map
+                                            odin:2610 login · odin:2611 char · odin:2612 map
+                                            loki:2620 login · loki:2621 char · loki:2622 map
+                                            salem:2630 login · salem:2631 char · salem:2632 map
 umiro-odin  (rAthena, pre-renewal)  ┐
 umiro-loki  (rAthena, renewal)      │
 umiro-salem (rAthena, renewal)      ├─ private network "umiro_internal" (nothing here is reachable from the internet)
@@ -134,6 +135,24 @@ front page's "Play umiRO?" button: a few lines in `front-page.php`, marked as be
 
 ---
 
+## umiRO's ports (all between 2000 and 2999)
+
+Every port umiRO uses sits between 2000 and 2999 (Salem's choice, 2026-12-27). Only the portal can be reached from the VPS
+itself, and only on 127.0.0.1; the rest stay inside Docker.
+
+| What | Port |
+|---|---|
+| umiro-portal (the VPS's nginx sends `/umiro/ws/` and `/umiro/api/` here) | 2600, on 127.0.0.1 |
+| umiro-client (the browser game, reached through Apache's `/umiro/play/`) | 2601 |
+| umiro-db (MariaDB) | 2606 |
+| Odin: login, char, map | 2610, 2611, 2612 |
+| Loki: login, char, map | 2620, 2621, 2622 |
+| Salem: login, char, map | 2630, 2631, 2632 |
+
+To check nothing else on the VPS took one of them: `ss -ltnp | grep -E ':(26[0-9]{2}) '` shows only the portal's 2600 (once umiRO
+runs). A world's ports live in three places that must match: `docker-compose.umiro.yml`, `portal/lib.mjs` and
+`client/play/umiro-worlds.js` (a test checks they agree).
+
 ## Game data files (Salem supplies these on the VPS)
 
 The game's pictures, maps, sounds and music belong to Gravity and are **not** in this repository or in any image.
@@ -142,9 +161,11 @@ roBrowser needs them, from a Korean Ragnarok Online (kRO) client, in one folder 
 ```
 /root/umiro-client-data/
   data.grf        (required; several GB)
-  rdata.grf       (required)
+  rdata.grf       (required when the client has one; newer clients put everything in data.grf)
   DATA.INI        (required; lists the GRF files in load order)
   BGM/            (optional; the music .mp3 files, the game is silent without them)
+  System/         (optional but wanted; the client's loose System folder: item, map and quest info files, not in the GRF)
+  data/           (optional; the client's loose data folder, read before the GRF)
 ```
 
 - The GRF files must be unencrypted (GRF version 0x200 or 0x300, which a normal kRO full client has).
@@ -157,6 +178,10 @@ roBrowser needs them, from a Korean Ragnarok Online (kRO) client, in one folder 
 - The folder is mounted read-only into `umiro-client`. A different folder can be set with `UMIRO_CLIENT_DATA` in `umiro/.env`.
 - The research notes (`/mnt/project-files/umiRO/knowledge/client-setup.md` and `legal.md`) cover where kRO clients come from
   and Gravity's position on private servers. Getting and hosting the data is your decision.
+- Salem's choice (2026-12-27): the 2025-07-16 kRO full client (a community copy, newest before kRO's December 2025 file lock, GRF
+  0x300 unlocked). That client came with one `data.grf` (4.0 GB, GRF 0x200, no `rdata.grf`), so `DATA.INI` lists only it. Keep
+  `data.grf` and the client's loose `System/` and `data/` folders (the browser client reads them since 2026-12-27: `SYSTEM_PATH` and
+  `DATA_OVERRIDE_PATH` in `client/Dockerfile`), leave `BGM/` out (umiRO's own music is Quest 155), and delete the rest of the client. Replacing Gravity's art with umiRO's own is main README section 27, Part 9 (Quests 155 to 164), after umiRO runs.
 
 ---
 
@@ -190,12 +215,12 @@ disk** (about 3 GB of images plus the game data). Check with `free -h` and `df -
 4. **Let nginx carry the game's connections** (round 150, found by the load test). Every player keeps a WebSocket open to the game.
    If those go through the website's Apache (the WordPress container), each one holds an Apache worker, and past about 150 players
    Apache runs out ("server reached MaxRequestWorkers"): players drop and the website itself slows down. So the host nginx sends
-   `/umiro/ws/` and `/umiro/api/` straight to the umiRO portal (which listens on 127.0.0.1:4100 on the VPS only). Add this inside the
+   `/umiro/ws/` and `/umiro/api/` straight to the umiRO portal (which listens on 127.0.0.1:2600 on the VPS only). Add this inside the
    `server { ... }` block for www.uminion.com in `/etc/nginx/sites-available/uminion`, above its `location /` block:
    ```nginx
    # umiRO (umiro/README.md): the game's WebSockets and its small API go straight to the umiRO portal, not through Apache.
    location /umiro/ws/ {
-       proxy_pass http://127.0.0.1:4100;
+       proxy_pass http://127.0.0.1:2600;
        proxy_http_version 1.1;
        proxy_set_header Upgrade $http_upgrade;
        proxy_set_header Connection "upgrade";
@@ -206,7 +231,7 @@ disk** (about 3 GB of images plus the game data). Check with `free -h` and `df -
        proxy_buffering off;
    }
    location /umiro/api/ {
-       proxy_pass http://127.0.0.1:4100;
+       proxy_pass http://127.0.0.1:2600;
        proxy_set_header Host $host;
        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
    }
@@ -1049,7 +1074,7 @@ Salem (2026-12-26): "Lets also allow this character, "Salem", be able to exchang
 user has any unionDollars, the option to convert unionDollars to unionTokens is doable."
 
 **How it works:**
-1. In the game, the player talks to **Salem** (outside the Payon weapon shop) → "Exchange unionDollars for Union Tokens". Salem
+1. While the exchange is switched on (next section), the player talks to **Salem** (outside the Payon weapon shop) → "Exchange unionDollars for Union Tokens". Salem
    explains the rate (1 unionDollar = 10 Union Tokens), that it is one way, and asks how many whole dollars (1 to 100).
 2. Salem shows the amount and asks: "Exchange 2 unionDollars for 20 Union Tokens? This takes $2.00 from your unionDollars on
    uminion.com. It can't be undone." Only "Yes, exchange $2.00 for 20 Union Tokens" goes on; "No" takes nothing.
@@ -1082,6 +1107,43 @@ user has any unionDollars, the option to convert unionDollars to unionTokens is 
   own money is never used or paid out.
 - To change the rate, change `UMIRO_TOKENS_PER_DOLLAR` in `union-dollars.ts` **and** the `* 10` in Salem's `S_Exchange` (and the words),
   then rebuild the uHub API and Salem.
+
+## Switching the unionDollar exchange on or off
+
+**Now: OFF** (Salem, 2026-12-27: "Switch off until i say switch on"). Stays off until Salem says to switch it on.
+
+- **Off:** Salem in Payon offers no "Exchange unionDollars for Union Tokens", and "What are Union Tokens?" leaves the exchange out.
+  Everything else stays the same: tokens earned in the game still wait with Salem, players still collect them and buy with them,
+  and an exchange the website had already finished is still handed over.
+- **On:** the exchange works as described above.
+
+The switch is the saved server variable `$umiro_ud_swap` on the Salem world (`0` or missing = off, `1` = on). It survives restarts
+and updates. There are two ways to flip it; use either one.
+
+**Way 1, in the game (a Game Master, such as Uminion user id 1):**
+1. Go to **Salem**, outside the Payon weapon shop (`@warp payon 140 156`).
+2. Talk to Salem and pick **"(GM) unionDollar exchange is OFF, switch it on"** (or **"... is ON, switch it off"**). Only Game
+   Masters see this choice.
+3. Salem says what it is now and asks **"Switch it on"** (or **"Switch it off"**) / **"Leave it"**. Pick the first.
+4. Salem answers "The unionDollar exchange is ON now." (or OFF). It takes effect at once for everyone. Each switch is written to
+   the world's NPC log.
+
+**Way 2, on the VPS (Hostinger's terminal), when no Game Master is in the game:**
+1. `cd /docker/uminionclassicv001/umiro && C="docker compose -f docker-compose.umiro.yml --env-file .env"`
+2. Stop the Salem world: `$C stop umiro-salem` (Salem's players are logged out; Odin and Loki keep running).
+3. Set the switch. To switch **on**:
+   ```sh
+   $C exec umiro-db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" umiro_salem -e "INSERT INTO mapreg (varname, \`index\`, value) VALUES (\"\$umiro_ud_swap\", 0, \"1\") ON DUPLICATE KEY UPDATE value = \"1\""'
+   ```
+   To switch **off**, the same line with `\"0\"` in both places of `\"1\"`.
+4. Start the Salem world again: `$C up -d umiro-salem`. About a minute later, `$C logs --tail 5 umiro-salem` says "Map Server is
+   now online."
+5. Check: `$C exec umiro-db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -N umiro_salem -e "SELECT value FROM mapreg WHERE varname = \"\$umiro_ud_swap\""'`
+   prints `1` for on, and `0` or nothing for off.
+
+Change the switch only with the Salem world stopped (Way 2) or in the game (Way 1): the running world keeps its own copy and would
+write it back. Tests: `tokens` and `tokens2` in `tests/e2e-salem-deep.mjs` check off (no exchange offered, collecting and buying
+stay), the Game Master switching it on and back off, and leave it off.
 
 ## Safety notes
 
@@ -1308,10 +1370,10 @@ their web browser. Nothing is installed on the player's computer.
    └── /umiro/play/ ─────► umiro-client  (Node, umiro/client)      the browser game (roBrowser) + Gravity's game data
                                 │
  umiro Docker network           ▼
-   umiro-odin   login 6900  char 6121  map 5121   rAthena, pre-renewal, rates 1/1/1, Episode 1 only
-   umiro-loki   login 6901  char 6122  map 5122   rAthena, renewal, rates 100/100/10
-   umiro-salem  login 6902  char 6123  map 5123   rAthena, renewal, rates 50/50/10, umiRO's custom world
-   umiro-db     MariaDB 11.4: umiro_login (shared accounts), umiro_odin, umiro_loki, umiro_salem
+   umiro-odin   login 2610  char 2611  map 2612   rAthena, pre-renewal, rates 1/1/1, Episode 1 only
+   umiro-loki   login 2620  char 2621  map 2622   rAthena, renewal, rates 100/100/10
+   umiro-salem  login 2630  char 2631  map 2632   rAthena, renewal, rates 50/50/10, umiRO's custom world
+   umiro-db     MariaDB 11.4 on port 2606: umiro_login (shared accounts), umiro_odin, umiro_loki, umiro_salem
 ```
 
 - **One account for all three worlds.** A Uminion member's game account is made the first time they log in to the game. They
@@ -1367,7 +1429,7 @@ Everything below is inside `umiro/` unless the path says otherwise.
 
 | File | What it does |
 | --- | --- |
-| `server.mjs` | The HTTP and WebSocket server (port 4100): `/umiro/api/health`, `/umiro/api/status`, `/umiro/api/account` (GET and POST), and the bridge at `/umiro/ws/<world>:<port>`. |
+| `server.mjs` | The HTTP and WebSocket server (port 2600): `/umiro/api/health`, `/umiro/api/status`, `/umiro/api/account` (GET and POST), and the bridge at `/umiro/ws/<world>:<port>`. |
 | `lib.mjs` | Pure helpers with no network or database, so tests can check them: the `WORLDS` list (names, ports, rates, WoE days), the bridge allow-list, game username and password rules, the cookie reader, WoE time maths in Eastern time. |
 | `tests/portal.test.mjs` | 8 tests: WoE times in winter and summer time, names and passwords, the allow-list, origin and sign-in checks, per-member limits, bytes both ways. |
 | `Dockerfile`, `package.json`, `package-lock.json` | The portal image (Node 22, `ws` and `mysql2`). |
@@ -1415,9 +1477,9 @@ Everything below is inside `umiro/` unless the path says otherwise.
    never needs the website's secrets. Members listed in `UMIRO_GM_UMINION_USER_IDS` get GM group 99.
 4. **Play.** The window opens `/umiro/play/umiro.html?world=salem` in a frame. That page loads roBrowser with
    `umiro-worlds.js`. roBrowser downloads the game data it needs from the client container as the player moves.
-5. **Connecting.** roBrowser opens `wss://www.uminion.com/umiro/ws/salem:6902`. Apache passes it to the portal, which checks
-   the Origin, the Uminion cookie and the allow-list, then opens a TCP connection to `umiro-salem:6902` and copies bytes both
-   ways. The same happens for the char server (6123) and the map server (5123) when rAthena hands the client over.
+5. **Connecting.** roBrowser opens `wss://www.uminion.com/umiro/ws/salem:2630`. Apache passes it to the portal, which checks
+   the Origin, the Uminion cookie and the allow-list, then opens a TCP connection to `umiro-salem:2630` and copies bytes both
+   ways. The same happens for the char server (2631) and the map server (2632) when rAthena hands the client over.
 6. **In the game.** On the login port the bridge checks the Uminion username and password with the uHub (Part 1, "One login") and
    swaps in the account's key; the login server then checks the key. The char server lists or makes characters. The map server
    puts the character in the world. On every world a new character starts at rAthena's default, the Izlude Academy (`iz_int`);
@@ -1666,7 +1728,8 @@ there and the same pair to `client/map-aliases.txt` (the site test checks the tw
 ### Union Tokens (the reward currency)
 
 Item 1500001. Most Salem activities pay tokens. The game's own economy is **zeny and tokens**; since round 153 a member's
-unionDollars can be turned into tokens (one way), and nothing else links the game to real money or PixelTickets.
+unionDollars can be turned into tokens (one way) while the exchange is switched on (it is off for now: "Switching the
+unionDollar exchange on or off"), and nothing else links the game to real money or PixelTickets.
 
 **Salem in Payon (round 153, `salem_payon_salem.txt`).** Salem (2026-12-26): "make it that one can only receive unionTokens
 rewards or items from a character named "Salem" outside the payon weapon shop."
@@ -2422,7 +2485,7 @@ Salem: "Run tests in testing everything until 9am. Be thorough". About four hour
 - **Fixed:** an exchange caught mid-request by a portal restart stayed 'sending' forever; the portal now asks again after 2 minutes
   with the same request key (`processExchanges`). Test fixes: the Rogue's Raid retries with fresh plants, the skin tone skill check
   has 5 rounds and more walking time, the talk helper answers a "next" right after a typed number, and the load test must use the
-  portal's own address (`UMIRO_BASE=http://127.0.0.1:4100`, as the VPS's nginx does), because the test copy of the front page's
+  portal's own address (`UMIRO_BASE=http://127.0.0.1:2600`, as the VPS's nginx does), because the test copy of the front page's
   Apache runs out of workers with hundreds of game connections (the same lesson as round 151).
 
 ### Round 153 checks (December 26, 2026)
@@ -3075,11 +3138,12 @@ This part is generated from the 92 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_payon_salem.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 272 lines.
-- **What it says it does:** umiRO Salem: Salem, outside the Payon weapon shop (round 153) Salem (2026-12-26): "make it that one can only receive unionTokens rewards or items from a character named "Salem" outside the payon weapon shop. Lets also allow this character, "Salem", be able to exchange 1 unionDollar for 10 unionTokens. This way if a user has any unionDollars, the option to convert unionDollars to unionTokens is doable" 1. Union Tokens earned anywhere (quests, bounties, the riddle, bosses, events, prizes by mail, the Union Gift Box) are no longer put in the bag. F_UmiOwe adds them to what Salem keeps for that character (table umiro_token_owed, one row per character: tokens are never shared between characters or accounts). The player collects them here. 2. Everything bought with Union Tokens is bought here: the Union Exchange's supplies, the Quartermaster's goods, the Union Tailor's costumes, the Guild Registrar's Emperium, the Union Smith's cape, the Orchard Keeper's hat, the Shore Warden's charm, the Peak Hermit's wings and the Union Artisan's ring. Those NPCs now send players here. Services paid in tokens (the Skill Trainer) stay where they are: they hand out no item. 3. unionDollars -> Union Tokens: 1 unionDollar  10 Union Tokens, one way, whole dollars, 1 to 100 at a time. Salem shows the amount and asks the player to confirm, then writes a row in umiro_ud_exchange. The umiRO portal (umiro/portal/server.mjs, processExchanges) asks the website to take the dollars from the member's own unionDollars with the member's own login, and writes the answer back ('paid' or 'refused'). Salem hands the tokens over once the row says 'paid' (credited  1 marks them handed over). Nothing is ever paid by the Union. Full story: umiro/README.md Part 1, "unionDollars to Union Tokens".
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 293 lines.
+- **What it says it does:** umiRO Salem: Salem, outside the Payon weapon shop (round 153) Salem (2026-12-26): "make it that one can only receive unionTokens rewards or items from a character named "Salem" outside the payon weapon shop. Lets also allow this character, "Salem", be able to exchange 1 unionDollar for 10 unionTokens. This way if a user has any unionDollars, the option to convert unionDollars to unionTokens is doable" 1. Union Tokens earned anywhere (quests, bounties, the riddle, bosses, events, prizes by mail, the Union Gift Box) are no longer put in the bag. F_UmiOwe adds them to what Salem keeps for that character (table umiro_token_owed, one row per character: tokens are never shared between characters or accounts). The player collects them here. 2. Everything bought with Union Tokens is bought here: the Union Exchange's supplies, the Quartermaster's goods, the Union Tailor's costumes, the Guild Registrar's Emperium, the Union Smith's cape, the Orchard Keeper's hat, the Shore Warden's charm, the Peak Hermit's wings and the Union Artisan's ring. Those NPCs now send players here. Services paid in tokens (the Skill Trainer) stay where they are: they hand out no item. 3. unionDollars -> Union Tokens: 1 unionDollar  10 Union Tokens, one way, whole dollars, 1 to 100 at a time. Salem shows the amount and asks the player to confirm, then writes a row in umiro_ud_exchange. The umiRO portal (umiro/portal/server.mjs, processExchanges) asks the website to take the dollars from the member's own unionDollars with the member's own login, and writes the answer back ('paid' or 'refused'). Salem hands the tokens over once the row says 'paid' (credited  1 marks them handed over). Nothing is ever paid by the Union. Full story: umiro/README.md Part 1, "unionDollars to Union Tokens". 4. On/off switch for 3 (Salem, 2026-12-27: "Switch off until i say switch on"): the saved server variable $umiro_ud_swap. 0 or unset  off (the start): Salem offers no exchange. 1  on. A Game Master switches it at Salem ("(GM) unionDollar exchange is ..."). Tokens earned in the game, collecting them and buying with them work the same either way, and an exchange the website already finished is still handed over. Steps: umiro/README.md, "Switching the unionDollar exchange on or off".
 - **NPCs you can see:** Salem (payon 141,158, look 4_M_KNIGHT_GOLD)
 - **Functions other scripts can call (`callfunc`):** `F_UmiOwe`, `F_UmiOweAid`, `F_UmiOwed`
 - **Database tables (in `umiro_salem`, made by the script with CREATE TABLE IF NOT EXISTS):** `umiro_token_owed`, `umiro_ud_exchange`
+- **Server-wide saved values (`$` variables, kept across restarts):** `$umiro_ud_swap`
 - **Union items used:** 1500001 Union Token, 1500002 Uminion Union Crown, 1500004 Union Spirit Scroll, 1500005 Union Gift Box, 1500006 Union Sentry Badge, 1500007 Union Return Charm, 1500009 Union Badge Cape, 1500010 Union Apple Hat, 1500011 Union Shell Charm, 1500012 Costume Union Poring Hat, 1500013 Costume Union Bunny Band, 1500014 Costume Union Cat Band, 1500020 Union Peak Feather, 1500021 Union Wings, 1500026 Union Shell Ring, 1500028 Union Lantern, 1500031 Union Masterwork Ring
 - **Timers and triggers:** `OnInit`
 

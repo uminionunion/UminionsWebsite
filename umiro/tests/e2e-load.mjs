@@ -11,7 +11,7 @@ import { execFileSync, execFile } from 'node:child_process';
 const { api, playWorld, log, PASSWORD, ORIGIN } = await import('./e2e-play.mjs');
 // LOAD_WORLD=salem (default), loki or odin. Odin and Loki have no Union Town, and Odin's later-episode maps are closed (the bots
 // are Game Masters, who may still go there), so give them a LOAD_MAPS list of their own.
-const WORLDS = { salem: { name: 'Salem', login: 6902, char: 6123, map: 5123 }, loki: { name: 'Loki', login: 6901, char: 6122, map: 5122 }, odin: { name: 'Odin', login: 6900, char: 6121, map: 5121 } };
+const WORLDS = { salem: { name: 'Salem', login: 2630, char: 2631, map: 2632 }, loki: { name: 'Loki', login: 2620, char: 2621, map: 2622 }, odin: { name: 'Odin', login: 2610, char: 2611, map: 2612 } };
 const WORLD = WORLDS[(process.env.LOAD_WORLD || 'salem').toLowerCase()];
 if (!WORLD) throw new Error('LOAD_WORLD is salem, loki or odin');
 const STAGES = (process.env.LOAD_STAGES || '25,50,100').split(',').map(Number);

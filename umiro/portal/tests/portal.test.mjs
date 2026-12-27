@@ -38,13 +38,13 @@ test('WoE: Tuesdays and Saturdays, 5:30 to 7:30 PM Eastern, in winter and in sum
 
 test('bridge targets: only the nine world ports, by world name', () => {
   const map = buildTargetMap();
-  assert.deepEqual([...map.keys()].sort(), ['loki:5122', 'loki:6122', 'loki:6901', 'odin:5121', 'odin:6121', 'odin:6900', 'salem:5123', 'salem:6123', 'salem:6902']);
-  assert.deepEqual(map.get('odin:6900'), { host: 'umiro-odin', port: 6900, world: 'odin' });
-  assert.equal(wsTargetFromPath('/umiro/ws/odin:6900'), 'odin:6900');
-  assert.equal(wsTargetFromPath('/umiro/ws/odin:6900/'), 'odin:6900');
-  for (const bad of ['/umiro/ws/127.0.0.1:6900', '/umiro/ws/odin:6900/../x', '/ws/odin:6900', '/umiro/ws/umiro-db:3306x', '/umiro/ws/']) assert.equal(wsTargetFromPath(bad), null, bad);
-  assert.equal(map.get('umiro-db:3306'), undefined);
-  assert.deepEqual(map.get('salem:6902'), { host: 'umiro-salem', port: 6902, world: 'salem' });
+  assert.deepEqual([...map.keys()].sort(), ['loki:2620', 'loki:2621', 'loki:2622', 'odin:2610', 'odin:2611', 'odin:2612', 'salem:2630', 'salem:2631', 'salem:2632']);
+  assert.deepEqual(map.get('odin:2610'), { host: 'umiro-odin', port: 2610, world: 'odin' });
+  assert.equal(wsTargetFromPath('/umiro/ws/odin:2610'), 'odin:2610');
+  assert.equal(wsTargetFromPath('/umiro/ws/odin:2610/'), 'odin:2610');
+  for (const bad of ['/umiro/ws/127.0.0.1:2610', '/umiro/ws/odin:2610/../x', '/ws/odin:2610', '/umiro/ws/umiro-db:2606x', '/umiro/ws/']) assert.equal(wsTargetFromPath(bad), null, bad);
+  assert.equal(map.get('umiro-db:2606'), undefined);
+  assert.deepEqual(map.get('salem:2630'), { host: 'umiro-salem', port: 2630, world: 'salem' });
   assert.equal(WORLDS.length, 3);
 });
 
@@ -114,7 +114,7 @@ before(async () => {
   process.env.MAX_SOCKETS_PER_MEMBER = '2';
   portal = await import('../server.mjs');
   portalServer = http.createServer((req, res) => { void portal.handle(req, res); });
-  portal.attachBridge(portalServer, new Map([['odin:6900', { host: '127.0.0.1', port: echoPort, world: 'odin' }], ['odin:5121', { host: '127.0.0.1', port: echoPort, world: 'odin' }]]));
+  portal.attachBridge(portalServer, new Map([['odin:2610', { host: '127.0.0.1', port: echoPort, world: 'odin' }], ['odin:2612', { host: '127.0.0.1', port: echoPort, world: 'odin' }]]));
   portalPort = await listen(portalServer);
 });
 after(() => { portalServer?.close(); fakeUhub?.close(); echo?.close(); });
@@ -156,7 +156,7 @@ function wsOpen(target, { cookie = 'token=tok-4-uXavier', origin = 'https://www.
 }
 
 test('bridge: carries bytes both ways to an allowed world port', async () => {
-  const ws = await wsOpen('odin:5121'); // a map server: straight through (a login server checks the login first, below)
+  const ws = await wsOpen('odin:2612'); // a map server: straight through (a login server checks the login first, below)
   const reply = new Promise(resolve => ws.once('message', d => resolve(Buffer.from(d).toString())));
   ws.send(Buffer.from([0x64, 0x00]));
   assert.equal(await reply, 'echo:' + Buffer.from([0x64, 0x00]).toString());
@@ -165,14 +165,14 @@ test('bridge: carries bytes both ways to an allowed world port', async () => {
 
 test('bridge: refuses other targets, other websites, signed-out and banned visitors, and too many sockets', async () => {
   const status = async (target, opts) => { try { (await wsOpen(target, opts)).close(); return 101; } catch (e) { return e.status; } };
-  assert.equal(await status('odin:6121'), 404); // not in this test's map
+  assert.equal(await status('odin:2611'), 404); // not in this test's map
   assert.equal(await status('127.0.0.1:22'), 404);
-  assert.equal(await status('odin:6900', { origin: 'https://evil.example' }), 403);
-  assert.equal(await status('odin:6900', { cookie: '' }), 401);
-  assert.equal(await status('odin:6900', { cookie: 'token=tok-banned-0000' }), 401);
-  const a = await wsOpen('odin:6900', { cookie: 'token=tok-12-uMany' });
-  const b = await wsOpen('odin:6900', { cookie: 'token=tok-12-uMany' });
-  assert.equal(await status('odin:6900', { cookie: 'token=tok-12-uMany' }), 429);
+  assert.equal(await status('odin:2610', { origin: 'https://evil.example' }), 403);
+  assert.equal(await status('odin:2610', { cookie: '' }), 401);
+  assert.equal(await status('odin:2610', { cookie: 'token=tok-banned-0000' }), 401);
+  const a = await wsOpen('odin:2610', { cookie: 'token=tok-12-uMany' });
+  const b = await wsOpen('odin:2610', { cookie: 'token=tok-12-uMany' });
+  assert.equal(await status('odin:2610', { cookie: 'token=tok-12-uMany' }), 429);
   a.close(); b.close();
 });
 
@@ -184,7 +184,7 @@ const loginPacket = (name, password) => {
   return b;
 };
 test('login packets: read, rewritten with the game key, and the refusal the game understands', () => {
-  assert.deepEqual([...LOGIN_PORTS].sort(), [6900, 6901, 6902]);
+  assert.deepEqual([...LOGIN_PORTS].sort(), [2610, 2620, 2630]);
   const p = loginPacket('uXavier', 'Right-Pass_1');
   assert.deepEqual(readLoginPacket(p), { name: 'uXavier', password: 'Right-Pass_1' });
   const r = rewriteLoginPacket(p, 'uXavier', 'KeyKeyKeyKeyKeyKey12');
@@ -201,7 +201,7 @@ test('login packets: read, rewritten with the game key, and the refusal the game
 });
 test('bridge: a login server gets nothing until the Uminion login is right; wrong and locked logins are refused', async () => {
   const answer = async (packet, opts) => {
-    const ws = await wsOpen('odin:6900', opts);
+    const ws = await wsOpen('odin:2610', opts);
     const got = new Promise(resolve => { ws.once('message', d => resolve(Buffer.from(d))); ws.once('close', () => resolve(null)); });
     ws.send(packet);
     const reply = await got; ws.close(); return reply;

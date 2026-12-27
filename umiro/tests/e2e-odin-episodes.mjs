@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 const { api, playWorld, waitFor, log, PASSWORD, ORIGIN } = await import('./e2e-play.mjs');
 const { talk, chat, gmWarp, findUnit, findMapMove } = await import('./e2e-salem-npcs.mjs');
 
-const ODIN = { name: 'Odin', login: 6900, char: 6121, map: 5121 };
+const ODIN = { name: 'Odin', login: 2610, char: 2611, map: 2612 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const u16 = (n) => { const b = Buffer.alloc(2); b.writeUInt16LE(n); return b; };
 const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return b; };

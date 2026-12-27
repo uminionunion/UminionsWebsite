@@ -196,7 +196,7 @@ async function main() {
   // Round 152: new Salem characters start in the Izlude Academy, like Odin's and Loki's; players reach Union Town by the Union Gate.
   // The walk starts in Union Town, so (in the LOCAL test database only) the new character is moved to the Union Gate's arrival
   // spot, then logs in again: what a player sees after taking the gate.
-  const world = { name: 'Salem', login: 6902, char: 6123, map: 5123 };
+  const world = { name: 'Salem', login: 2630, char: 2631, map: 2632 };
   const { mc, mapName } = await newInUnionTown(world, username, `Npc${Date.now().toString(36).slice(-6)}`);
   assert.equal(mapName.replace(/\.gat$/, ''), 'umi_town');
   try {
@@ -284,7 +284,7 @@ async function gmStory() {
   const made = await api('/umiro/api/account', { method: 'POST', body: { password: PASSWORD, sex: 'M' }, origin: ORIGIN, cookie: process.env.UMIRO_GM_COOKIE });
   assert.ok([200, 201].includes(made.status), `GM account: ${made.status}`);
   const charName = `Gm${Date.now().toString(36).slice(-7)}`;
-  const { mc, cid, slot } = await playWorld({ name: 'Salem', login: 6902, char: 6123, map: 5123 }, made.json.username, charName, { keepOpen: true, slot: null, cookie: process.env.UMIRO_GM_COOKIE }); // round 152: the game login must be the signed-in member's
+  const { mc, cid, slot } = await playWorld({ name: 'Salem', login: 2630, char: 2631, map: 2632 }, made.json.username, charName, { keepOpen: true, slot: null, cookie: process.env.UMIRO_GM_COOKIE }); // round 152: the game login must be the signed-in member's
   try {
     chat(mc, charName, '@blvl 39');
     await new Promise((r) => setTimeout(r, 1000));
@@ -401,7 +401,7 @@ async function gmProperty(gm) {
   const home = here[homeAt], store = here[storeAt];
   const door = [...list.matchAll(/^(\w+),(\d+),(\d+),0\tscript\tumi_house_(\w+)\t/gm)].find((m) => m[4] === home.id);
   const room = new RegExp(`F_UmiPropertyAdd", "${home.id}", "home", "[^"]*", "\\w+", \\d+, \\d+, "\\w+", "", "(\\w+)"`).exec(list)[1];
-  const world = { name: 'Salem', login: 6902, char: 6123, map: 5123 };
+  const world = { name: 'Salem', login: 2630, char: 2631, map: 2632 };
 
   await new Promise((res) => setTimeout(res, 2000));
   const nameA = gm.charName;
@@ -545,7 +545,7 @@ async function gmProperty(gm) {
 /** Fishing on the Union Shore: buy a rod, cast at a Fishing Spot (a 5-second bar), take the daily Union Catch, sell the catch. */
 async function gmFishing(gm) {
   await new Promise((res) => setTimeout(res, 2000));
-  const world = { name: 'Salem', login: 6902, char: 6123, map: 5123 };
+  const world = { name: 'Salem', login: 2630, char: 2631, map: 2632 };
   const { mc, aid } = await playWorld(world, gm.username, gm.charName, { keepOpen: true, slot: gm.slot, cookie: process.env.UMIRO_GM_COOKIE });
   try {
     chat(mc, gm.charName, '@zeny 10000');

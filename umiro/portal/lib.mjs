@@ -5,9 +5,9 @@
 export const WORLDS = Object.freeze([
   // Odin is true to the episodes: its step lives in the game database (mapreg $umi_episode, $umi_chapter, $umi_episode_woe), and
   // worldStatus() shows the live one (episodeSwitch). 'Chapter 1, Episode 1' is only the start.
-  Object.freeze({ id: 'odin', name: 'Odin', mode: 'prere', episode: 'Chapter 1, Episode 1', episodeSwitch: true, rates: '1x / 1x / 1x', loginPort: 6900, charPort: 6121, mapPort: 5121, woeDays: Object.freeze([2, 6]) }),
-  Object.freeze({ id: 'loki', name: 'Loki', mode: 'renewal', episode: 'Latest episode and classes', rates: '100x / 100x / 10x', loginPort: 6901, charPort: 6122, mapPort: 5122, woeDays: Object.freeze([2, 6]) }),
-  Object.freeze({ id: 'salem', name: 'Salem', mode: 'renewal', episode: 'umiRO customs: new maps, quests, mounts and NPCs', rates: '50x / 50x / 10x', loginPort: 6902, charPort: 6123, mapPort: 5123, woeDays: Object.freeze([0, 1, 2, 3, 4, 5, 6]) }),
+  Object.freeze({ id: 'odin', name: 'Odin', mode: 'prere', episode: 'Chapter 1, Episode 1', episodeSwitch: true, rates: '1x / 1x / 1x', loginPort: 2610, charPort: 2611, mapPort: 2612, woeDays: Object.freeze([2, 6]) }),
+  Object.freeze({ id: 'loki', name: 'Loki', mode: 'renewal', episode: 'Latest episode and classes', rates: '100x / 100x / 10x', loginPort: 2620, charPort: 2621, mapPort: 2622, woeDays: Object.freeze([2, 6]) }),
+  Object.freeze({ id: 'salem', name: 'Salem', mode: 'renewal', episode: 'umiRO customs: new maps, quests, mounts and NPCs', rates: '50x / 50x / 10x', loginPort: 2630, charPort: 2631, mapPort: 2632, woeDays: Object.freeze([0, 1, 2, 3, 4, 5, 6]) }),
 ]);
 
 /** Odin's episode switch: mapreg rows ({ varname, value }) -> { step, name, woeStep, woeOpen }. A step is episode*10 + chapter
@@ -52,7 +52,7 @@ export function buildTargetMap(hosts = {}) {
   return map;
 }
 
-/** Reads "/umiro/ws/odin:6900" (or with a trailing slash/query) and returns "odin:6900", or null when it is not that shape. */
+/** Reads "/umiro/ws/odin:2610" (or with a trailing slash/query) and returns "odin:2610", or null when it is not that shape. */
 export function wsTargetFromPath(pathname) {
   const match = /^\/umiro\/ws\/([a-z]+:[0-9]{2,5})\/?$/.exec(String(pathname || ''));
   return match ? match[1] : null;

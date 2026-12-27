@@ -39,14 +39,17 @@ COPY play/ /robrowser/
 # umiRO's launcher: the remote client plus custom map aliases (map-aliases.txt) and Salem's game text (umiro-text.mjs).
 COPY umiro-client.mjs map-aliases.mjs map-aliases.txt umiro-text.mjs house-maps.mjs wilds.mjs castles.mjs skin-palettes.mjs house-art.mjs house-art-list.mjs /app/
 WORKDIR /app
-# The game data folder is mounted at /app/resources (data.grf, rdata.grf, DATA.INI, and BGM/ for music).
-ENV NODE_ENV=production PORT=3338 \
+# The game data folder is mounted at /app/resources (data.grf, rdata.grf, DATA.INI, and BGM/ for music). Since 2026-12-27 also the
+# client's loose System/ folder (item, map and quest info files the browser asks for as System/...) and loose data/ folder, read
+# before the GRF. All optional: a folder that isn't there is simply skipped (this launcher runs no start-up folder check).
+ENV NODE_ENV=production PORT=2601 \
     ENABLE_STATIC_SERVE=true ENABLE_WSPROXY=false ROBROWSER_PATH=/robrowser \
     CLIENT_PUBLIC_URL=https://www.uminion.com CORS_ORIGINS=https://www.uminion.com,https://uminion.com \
     BGM_PATH=/app/resources/BGM \
+    SYSTEM_PATH=/app/resources/System DATA_OVERRIDE_PATH=/app/resources/data \
     CACHE_MAX_FILES=10000 CACHE_MAX_MEMORY_MB=512 CACHE_WARM_UP=true CACHE_WARM_UP_LIMIT=300
-EXPOSE 3338
+EXPOSE 2601
 USER node
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:3338/umiro.html').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:2601/umiro.html').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "umiro-client.mjs"]

@@ -10,7 +10,7 @@ set -eu
 need() { eval "v=\${$1:-}"; if [ -z "$v" ]; then echo "[umiRO] $1 is not set (see umiro/.env.example)" >&2; exit 1; fi; }
 for name in UMIRO_WORLD UMIRO_SERVER_NAME UMIRO_SERVER_ACCOUNT_ID UMIRO_SERVER_USER UMIRO_SERVER_PASSWORD \
             DB_HOST DB_USER DB_PASSWORD LOGIN_DB WORLD_DB LOGIN_PORT CHAR_PORT MAP_PORT; do need "$name"; done
-DB_PORT="${DB_PORT:-3306}"
+DB_PORT="${DB_PORT:-2606}"
 WORLD_DIR="/umiro/worlds/${UMIRO_WORLD}"
 [ -d "$WORLD_DIR" ] || { echo "[umiRO] Unknown world '${UMIRO_WORLD}' (no ${WORLD_DIR})" >&2; exit 1; }
 case "$UMIRO_SERVER_ACCOUNT_ID" in [1-9]|[12][0-9]) ;; *) echo "[umiRO] UMIRO_SERVER_ACCOUNT_ID must be 1-29" >&2; exit 1;; esac
