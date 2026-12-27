@@ -184,6 +184,10 @@ we make, update the "Change log" and any section below that the change affects.*
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
+- 22.067 2026-12-26 — **v4.0.03 WeBegin** (branch `V4.1.X-umiROversion001.01.Y`, the working branch from now on; made from `main`): umiRO
+  setup step 3 made 48-character server passwords, rAthena keeps 23 → worlds never connected; server passwords now `openssl rand -hex 10`
+  (`umiro/README.md` step 3 + `.env.example` note). First preview launch of umiRO: worlds online, game screens need the GRF files.
+
 - 22.066 2026-12-26 — **V4.0.2 umiRO-Implemented** (branch `V.3.09.Y-umiROversion001`): the readmes from before umiRO (quests,
   umimatch-goal, umimatch-ui-upgrade, MIGRATION, README-ARCHIVE) are now README sections 27–31 (text unchanged, headings one level down, links
   repointed; old files removed). `umiro/README.md`, CLAUDE.md and the in-folder READMEs stay separate. New quests go in README section 27.

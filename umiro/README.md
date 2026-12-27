@@ -178,9 +178,14 @@ disk** (about 3 GB of images plus the game data). Check with `free -h` and `df -
 
 3. **Make `umiro/.env` with new random passwords** (one command; run it once, in the website's folder on the VPS):
    ```sh
-   cd umiro && cp -n .env.example .env && for k in UMIRO_DB_ROOT_PASSWORD UMIRO_DB_PASSWORD UMIRO_ODIN_SERVER_PASSWORD UMIRO_LOKI_SERVER_PASSWORD UMIRO_SALEM_SERVER_PASSWORD; do sed -i "s|^$k=.*|$k=$(openssl rand -hex 24)|" .env; done && chmod 600 .env && grep -c change-me .env
+   cd umiro && cp -n .env.example .env && for k in UMIRO_DB_ROOT_PASSWORD UMIRO_DB_PASSWORD; do sed -i "s|^$k=.*|$k=$(openssl rand -hex 24)|" .env; done && for k in UMIRO_ODIN_SERVER_PASSWORD UMIRO_LOKI_SERVER_PASSWORD UMIRO_SALEM_SERVER_PASSWORD; do sed -i "s|^$k=.*|$k=$(openssl rand -hex 10)|" .env; done && chmod 600 .env && grep -c change-me .env
    ```
    The last number it prints must be `0`. Never change the database passwords after the first start (the database keeps the first ones).
+   **The three `*_SERVER_PASSWORD` values must be 23 characters or fewer** (v4.0.03, README 22.067): rAthena keeps only the first 23
+   characters of a server password, so a longer one never matches and every world logs "Can not connect to login-server … Invalid
+   password" over and over. The command above makes them 20 characters (`-hex 10`); the database passwords stay 48 (`-hex 24`).
+   Already made `.env` with the old command? Run only the second loop (the `-hex 10` one), then
+   `docker compose -f docker-compose.umiro.yml --env-file .env up -d --force-recreate umiro-odin umiro-loki umiro-salem`.
 
 4. **Let nginx carry the game's connections** (round 150, found by the load test). Every player keeps a WebSocket open to the game.
    If those go through the website's Apache (the WordPress container), each one holds an Apache worker, and past about 150 players

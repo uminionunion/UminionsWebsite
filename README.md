@@ -6227,6 +6227,21 @@ permission").
   parking place and is deleted once this is pushed. **New quests from now on go in section 27.**
 - **Undo:** `git revert` this commit (brings the five files back and removes sections 27–31).
 
+### 22.067 v4.0.03 WeBegin: umiRO's setup command made server passwords too long for rAthena (2026-12-26)
+
+- **What (Salem):** first commit on the new working branch `V4.1.X-umiROversion001.01.Y` (made from `main` after pull request #320; same
+  content as `V.3.09.Y-umiROversion001`, which is no longer worked on). umiRO was launched in the local preview for the first time.
+- **Bug found:** step 3 of "Setting it up on the VPS" in `umiro/README.md` gave all five passwords 48 characters (`openssl rand -hex 24`).
+  rAthena keeps only the first 23 characters of the char/map servers' own password, so the three worlds could never log in to their login
+  server: about 156 "Can not connect to login-server … Invalid password" errors per world and no world online. With 20-character server
+  passwords all three came online with 0 errors. The VPS would have hit the same thing.
+- **Changed:** `umiro/README.md` step 3: database passwords stay `-hex 24` (48), the three `*_SERVER_PASSWORD` are now `-hex 10` (20), plus
+  a note on the 23-character limit and how to fix an `.env` made with the old command. `umiro/.env.example`: one comment line. No code change.
+- **Preview (not in git):** the local `umiro/.env` (git-ignored) and a scratch Compose override that joins umiRO to the preview's network
+  and allows `localhost:4002`. The game screens can't draw anywhere yet: Ragnarok's game files (`data.grf`, `rdata.grf`, `DATA.INI`) are on
+  neither this computer nor the VPS.
+- **Undo:** `git revert` this commit.
+
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
 Written for whoever works on the store next, person or AI agent. Salem asked for "very highly detailed explanations … so future coders and ai
