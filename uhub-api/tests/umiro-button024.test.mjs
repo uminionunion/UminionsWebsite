@@ -428,11 +428,11 @@ test('every umiRO port sits between 2000 and 2999 (Salem, 2026-12-27)', async ()
 test('V4.01.01 TheCustomizationBegins: the umiRO window, the game screens, two slots, English text, Button025, admin page (Salem, 2026-12-27)', async () => {
   // The umiRO window: Salem's names, order, notes, info button, no pop-up questions, Log In / Sign Up when signed out.
   const names = await read('includes/uhub/src/features/umiro/umiro-names.ts');
-  assert.match(names, /odin: "Athena's", loki: "Loki's Server", salem: "Salem's Server"/);
+  assert.match(names, /odin: "Athena's Server", loki: "Loki's Server", salem: "Salem's Server"/);
   assert.match(names, /UMIRO_WORLD_ORDER[^=]*= \['loki', 'salem', 'odin'\]/);
   const win = await read('includes/uhub/src/features/umiro/UmiroGame.tsx');
   for (const piece of ["umiRO · uminion.com's Private RagnarokOnline Server*", '*This is a Fan Server, filled with customization; &amp; no association tied to iRO nor Gravity.',
-    'Max lvl of: 99/70 (Really Hard & Slow [Chapters&Episodes progress slowly over months]. Not for NewFolk:', "It's Recommended to Start Here:",
+    'Max lvl of: 99/70 (Really Hard & Slow [Chapters & Episodes progress slowly over months]. Not Really Recommended for NewFolk unless', "It's Recommended to Start Here",
     'data-umiro-info', 'data-umiro-woe-for', 'data-umiro-auth="login"', 'data-umiro-auth="signup"', "showUhubToast(", "'umiro:toast'", "'umiro:leave'", "'umiro:world'", 'event.source !== frameRef.current?.contentWindow']) {
     assert.ok(win.includes(piece), piece);
   }
@@ -472,5 +472,154 @@ test('V4.01.01 TheCustomizationBegins: the umiRO window, the game screens, two s
   assert.match(await read('local-preview/launch-umiro.ps1'), /docker-compose\.umiro\.preview\.yml/);
   // Privacy and terms say umiRO is run by Salem personally.
   assert.match(await read('app-web/privacy-policy.html'), /umiRO \(the Ragnarok Online game\)/);
-  assert.match(await read('includes/uhub/src/features/auth/AuthModal.tsx'), /UMIRO:>/);
+  assert.match(await read('includes/uhub/src/features/auth/AuthModal.tsx'), /umiRO:> umiRO \(the "Play umiRO\?" button\)/);
+});
+
+test('umiRO window, second round (Salem, 2026-12-27): words, sizes, buttons, WoE and PvP, Athena\'s unlocks, Loki\'s night PvP', async () => {
+  const win = await read('includes/uhub/src/features/umiro/UmiroGame.tsx');
+  // A: umiRO, never UMIRO (the small label is no longer in capitals).
+  assert.ok(!/uppercase[^"]*">umiRO</.test(win), 'the umiRO label is not shown in capitals');
+  // C: the "i" has no background.
+  assert.match(win, /data-umiro-info=\{world\.id\}/);
+  assert.match(win, /background: 'transparent', backgroundColor: 'transparent', boxShadow: 'none' \}\} data-umiro-info/);
+  // D: three times the old sizes on computers.
+  assert.match(win, /UMIRO_TEXT_SCALE = \{ computer: 3, phone: 1\.5 \}/);
+  // F, G, J: Salem's words, with "..." and "<<<".
+  for (const piece of [
+    "Latest Chapter/Episode & Classes (18+only; Not Moderated [There's", 'rarely checked mailbox',
+    'umiRO customs: [new maps, quests, mounts,NPCs, & more]', 'Everyone else start here; try', 'Keep the Posvibes up Yall!!',
+    'Renewal: Rates 100x / 100x / 10x (base EXP / job EXP / drops). Little-to-Medium Customizations',
+    'Renewal: Rates 50x / 50x / 10x (base EXP / job EXP / drops) Very-Heavy-in-Customizations.',
+    'preRenewal: Rates 1x / 1x / 1x (base EXP / job EXP / drops) - Classic. Very Very Very-Tiiiiiiny-Modifications. Just a Real, Core, Hard: Game.',
+    'This is a Very Heavily Customized Game with PVP also enabled 90% of the week.', 'join usss here at Athena',
+    'data-umiro-fold="open"', '&lt;&lt;&lt;', 'data-umiro-recommended',
+    // H: WoE on the left, PvP on the right.
+    "'WoE: Tuesdays and Saturdays'", "'WoE: Every- Day-'", "'WoE- Becomes: Unlocked;'", 'PVP:',
+    // F.3, F.4 and Note 4: Athena's steps and the count.
+    "'Latest Chapter/Episode & Classes', '(18+only. Semi-', 'Moderated-around:', 'Chapter/&Episode Upgrades.'",
+    'ppl*<sup>2</sup>', 'logged on now at once.', 'data-umiro-athena-count="half"', 'data-umiro-athena-count="reached"',
+  ]) assert.ok(win.includes(piece), piece);
+  // I: each world's Play button.
+  assert.match(win, /linear-gradient\(to top, #7a0000, #ff2b2b\)/);
+  assert.match(win, /linear-gradient\(to top, #1e90ff, #f4f8ff\)/);
+  assert.match(win, /linear-gradient\(to right, #f4f8ff, #000\)/);
+  // Portal: PvP hours and Athena's unlocks.
+  const lib = await import(new URL('../../umiro/portal/lib.mjs', import.meta.url));
+  const sun4pm = new Date('2026-12-27T21:00:00Z');
+  assert.equal(lib.pvpStatus('loki', sun4pm).on, false);
+  assert.equal(lib.pvpStatus('loki', new Date('2026-12-28T02:00:00Z')).on, true, 'Loki at 9 PM Eastern');
+  assert.equal(lib.pvpStatus('loki', new Date('2026-12-28T12:30:00Z')).on, true, 'Loki at 7:30 AM Eastern');
+  assert.equal(lib.pvpStatus('loki', new Date('2026-12-28T13:30:00Z')).on, false, 'Loki at 8:30 AM Eastern');
+  assert.equal(lib.pvpStatus('salem', sun4pm).on, true, 'Salem on Sunday');
+  assert.equal(lib.pvpStatus('salem', new Date('2026-12-28T17:00:00Z')).on, false, 'Salem on Monday');
+  assert.equal(lib.pvpStatus('salem', sun4pm, { force: 2, forceDay: 20261227 }).on, false, "a Game Master's switch for today");
+  assert.equal(lib.pvpStatus('odin', sun4pm).rule, 'locked');
+  // ~~step 113~~ Round 3 (Salem, 2026-12-27): Athena's PvP waits for the step after the last castles, Chapter 2, Episode 16.
+  assert.equal(lib.pvpStatus('odin', sun4pm, { step: 113 }).on, false, 'no PvP at Chapter 3, Episode 11 any more');
+  assert.equal(lib.pvpStatus('odin', sun4pm, { step: 162 }).on, true, 'Athena on a weekend from Chapter 2, Episode 16');
+  assert.equal(lib.pvpStatus('odin', new Date('2026-12-29T17:00:00Z'), { step: 162 }).on, false, 'Athena on a Tuesday');
+  assert.deepEqual(lib.ATHENA_UNLOCKS.map(u => u.need).slice(0, 6), [100, 250, 500, 750, 1000, 2500]);
+  assert.equal(lib.ATHENA_UNLOCKS.at(-1).step, 201, 'the list goes on through renewal to Herosria');
+  assert.equal(lib.athenaStepName(21), 'Chapter 1, Episode 2');
+  assert.equal(lib.athenaStepName(103), 'Chapter 3, Episode 10'); // Salem: "Chapter 1 Episode 1" style
+  const u = lib.athenaUnlocks(11, 60, []);
+  assert.deepEqual(u.next.map(n => [n.name, n.need, n.reached]), [['Chapter 1, Episode 2', 100, false], ['Chapter 1, Episode 3', 250, false]]);
+  assert.equal(lib.athenaUnlocks(11, 30, [21]).next[0].reached, true, 'once reached, it stays reached');
+  const portal = await read('umiro/portal/server.mjs');
+  assert.match(portal, /url\.pathname === '\/umiro\/api\/admin\/athena-open'/);
+  assert.match(portal, /if \(!row\.canOpen\) return send\(res, 409/);
+  // Game: Loki's night PvP, Athena's weekend PvP, and the Admin Hub's request.
+  const loki = await read('umiro/rathena/npc/umiro_pvp_loki.txt');
+  assert.match(loki, /\.@on = \(\.@h >= 20 \|\| \.@h < 8\);/);
+  const odin = await read('umiro/rathena/npc/umiro_pvp_odin.txt');
+  assert.match(odin, /callfunc\("F_UmiEpisodeNow"\) >= 162 && \(\.@d == SATURDAY \|\| \.@d == SUNDAY\)/);
+  for (const w of ['loki', 'odin']) assert.match(await read(`umiro/rathena/worlds/${w}/scripts.conf`), new RegExp(`npc: npc/custom/umiro/umiro_pvp_${w}\\.txt`));
+  assert.match(await read('umiro/rathena/npc/umiro_episode_gate.txt'), /SELECT `id`, `step` FROM `umiro_requests` WHERE `done_at` IS NULL/);
+  // Admin Hub: green light and a press-twice Open button, no browser pop-up.
+  const admin = await read('includes/uhub/src/features/umiro/UmiroAdminPanel.tsx');
+  assert.match(admin, /data-umiro-admin-athena/);
+  assert.ok(!admin.includes('window.confirm'));
+  // Quests 174 to 177.
+  const readme = await read('README.md');
+  for (const q of [174, 175, 176, 177]) assert.match(readme, new RegExp(`#### \\[[ ~x]\\] Quest ${q}: `));
+});
+
+test('umiRO round three (Salem, 2026-12-27, V4.01.02): renewal steps, switches, earlier episodes, one life, Loki names, red skull, mail to Salem, slots', async () => {
+  const lib = await import(new URL('../../umiro/portal/lib.mjs', import.meta.url));
+  // Athena's steps go on into renewal; renewal steps need renewal rules; Episodes 2 and 3 are built and tested.
+  assert.deepEqual(lib.ATHENA_UNLOCKS.filter(u => u.step >= lib.ATHENA_RENEWAL_STEP).map(u => u.step), [141, 142, 151, 162, 172, 181, 191, 201]);
+  assert.equal(lib.ATHENA_PVP_STEP, 162);
+  assert.equal(lib.ATHENA_LAST_STEP, 201);
+  assert.deepEqual([...lib.ATHENA_READY_STEPS], [21, 31]);
+  assert.equal(lib.athenaStepName(21), 'Chapter 1, Episode 2');
+  assert.equal(lib.athenaStepName(172), 'Chapter 2, Episode 17');
+  assert.equal(lib.athenaStepName(201), 'Chapter 1, Episode 20');
+  const gate = await read('umiro/rathena/worlds/odin/episode-gate.txt');
+  const gateSteps = [...gate.matchAll(/^episode: (\d+)(?:\.(\d+))?$/gm)].map(m => Number(m[1]) * 10 + Number(m[2] || 1));
+  assert.deepEqual(gateSteps, lib.ATHENA_UNLOCKS.map(u => u.step), 'every gate step has its count, and the other way round');
+  // Loki's anonymous names: the creation message's name is replaced.
+  const msg = Buffer.alloc(36); msg.writeUInt16LE(0x0a39, 0); msg.write('Whatever', 2, 'latin1');
+  const out = lib.rewriteMakeCharName(msg, 'Anonymous7');
+  assert.equal(out.toString('latin1', 2, 26).replace(/\0+$/, ''), 'Anonymous7');
+  assert.equal(lib.rewriteMakeCharName(Buffer.from([0x65, 0x00, 1, 2]), 'x'), null, 'other messages pass untouched');
+  const portal = await read('umiro/portal/server.mjs');
+  for (const piece of ["'/umiro/api/admin/athena-step'", "'/umiro/api/admin/accounts'", "'/umiro/api/admin/ban'", "'/umiro/api/athena/episode'", "'/umiro/api/athena/revive'", "'/umiro/api/skulls'",
+    'export const REVIVE_STEP = 10;', 'export const REVIVE_HOURS = 100;', 'UNION_TOKEN_ID = 1500001', "athenaMode: env.UMIRO_ATHENA_MODE === 'renewal'"]) assert.ok(portal.includes(piece), piece);
+  // Slots: Athena's 1, Loki's 1, Salem's 2, in the servers and the client.
+  const compose = await read('umiro/docker-compose.umiro.yml');
+  assert.deepEqual([...compose.matchAll(/UMIRO_CHARS_PER_ACCOUNT: "(\d)"/g)].map(m => m[1]), ['1', '1', '2']);
+  assert.match(compose, /MODE: \$\{UMIRO_ATHENA_MODE:-prere\}/);
+  const ui = await read('umiro/client/robrowser/patch-umiro-ui.mjs');
+  assert.match(ui, /UMIRO_CHAR_SLOTS = Object\.freeze\(\{ odin: 1, loki: 1, salem: 2 \}\)/);
+  assert.match(ui, /umiroSkulls/);
+  // Game scripts: loaded on the right worlds.
+  const conf = async w => read(`umiro/rathena/worlds/${w}/scripts.conf`);
+  assert.match(await conf('odin'), /umiro_athena\.txt/);
+  assert.match(await conf('salem'), /umiro_skull\.txt/);
+  for (const w of ['odin', 'loki', 'salem']) { assert.match(await conf(w), /umiro_admin\.txt/); assert.match(await conf(w), /umiro_fourth_trial\.txt/); }
+  assert.doesNotMatch(await conf('loki'), /umiro_skull\.txt/);
+  const athena = await read('umiro/rathena/npc/umiro_athena.txt');
+  for (const piece of ['INTERVAL 100 HOUR', 'F_UmiRevivePrice', 'return 100 + 10 * .@n[0];', 'CREATE TRIGGER `umiro_dead_inventory`', 'c_tower1,199,163,4\tscript\tAuctioneer#umiro', "'StorytellingSalem'"]) assert.ok(athena.includes(piece), piece);
+  assert.match(await read('umiro/rathena/npc/umiro_pvp_loki.txt'), /"\|prontera\|c_tower1\|"/);
+  assert.match(await read('umiro/rathena/npc/umiro_pvp_odin.txt'), /"\|c_tower1\|"/);
+  const admin = await read('umiro/rathena/npc/umiro_admin.txt');
+  assert.match(admin, /send in-game mail to Salem/);
+  const entry = await read('umiro/rathena/entrypoint.sh');
+  assert.match(entry, /UMIRO_MAIL_ALIASES="Salem uSalem Admin uAdmin GameMaster uGameMaster"/);
+  // Red skull: the game patch, applied by the Dockerfile and checked there.
+  const docker = await read('umiro/rathena/Dockerfile');
+  assert.match(docker, /COPY tools\/umiro_skull\.hpp src\/map\/umiro_skull\.hpp/);
+  assert.match(docker, /grep -q "umiro_skull_note\(sd, src\)" src\/map\/pc\.cpp/);
+  assert.match(await read('umiro/rathena/tools/umiro_skull.hpp'), /UMIRO_SKULL_SECONDS = 48 \* 60 \* 60/);
+  // The window: picker and revive, mobile pick line, World numbers, WoE dot, Salem's computer fold.
+  const win = await read('includes/uhub/src/features/umiro/UmiroGame.tsx');
+  for (const piece of ['data-umiro-athena-picker', 'data-umiro-athena-revive', 'Revive? =${price}uniTokens', "UMIRO_PICK_LINE = 'Pick a Server (World) to Start Playing:'",
+    "loki: 'World 1:', salem: 'World 2:', odin: 'World 3:'", 'data-umiro-woe-dot', "short: 'umiRO customs: [new maps, quests, mounts,NPCs, &'"]) assert.ok(win.includes(piece), piece);
+  const panel = await read('includes/uhub/src/features/umiro/UmiroAdminPanel.tsx');
+  for (const piece of ['data-umiro-admin-steps', 'data-umiro-admin-players', 'data-umiro-admin-ban', "'/umiro/api/admin/athena-step'"]) assert.ok(panel.includes(piece), piece);
+  assert.ok(!panel.includes('window.confirm'));
+  // Salem's 23:19 list (AAA to FFF): WoE gold, a locked slot, staying logged in, skin tones on every world, female first, job names,
+  // 100 hours, no music requests.
+  assert.match(win, /export const WOE_LIVE_TEXT = '#fcd34d';/);
+  assert.ok(!/data-umiro-woe="live"[^>]*red/.test(win) && !win.includes("'font-bold text-red-300'"), 'live WoE is never red');
+  assert.match(ui, /card\.classList\.toggle\('umiro-locked', n === umiroCharSlots\(\)\)/);
+  assert.match(ui, /content: 'Locked'/);
+  assert.match(ui, /window\.umiroNoMusic\) return;/);
+  assert.match(await read('umiro/client/play/umiro.html'), /window\.umiroNoMusic = true;/);
+  const skin = await read('umiro/client/robrowser/patch-skin-tone.mjs');
+  assert.match(skin, /\[\?&\]world=\(odin\|loki\|salem\)/);
+  assert.match(skin, /updateCharacterGenericGrid\(\\'gender\\', 0\)\(\)/);
+  for (const job of ['Swordman', 'Archer', 'Acolyte', 'Summoner']) assert.ok(skin.includes(`['${job}'`), job);
+  assert.match(portal, /if \(!\['odin', 'loki', 'salem'\]\.includes\(body\?\.world\)\)/);
+  assert.match(portal, /KEEPALIVE_PACKETS = new Set\(\[0x0187, 0x007e, 0x0360, 0x0b1c\]\)/);
+  assert.match(portal, /idleLogoutMs: Number\(env\.UMIRO_IDLE_LOGOUT_MS \|\| 6 \* 3600_000\)/);
+  for (const w of ['odin', 'loki', 'salem']) {
+    assert.match(await read(`umiro/rathena/worlds/${w}/conf/packet_conf.txt`), /^stall_time: 21600$/m, `${w} waits 6 hours`);
+    assert.match(await read(`umiro/rathena/worlds/${w}/conf/battle_conf.txt`), /^max_cloth_color: 111$/m, `${w} takes the skin tones`);
+  }
+  assert.match(await read('umiro/itemAndSprite_List/README.md'), /## Music and sounds: what to change, and where/);
+  assert.match(await read('umiro/rathena/tools/list-client-files.py'), /music-and-sounds\.md/);
+  // READMEs: one per world, one quest README per world plus one for all three, and the itemAndSprite_List.
+  for (const f of ['README-athena.md', 'README-loki.md', 'README-salem.md', 'quests/README-athena-quests.md', 'quests/README-loki-quests.md', 'quests/README-salem-quests.md', 'quests/README-all-worlds-quests.md', 'itemAndSprite_List/README.md', 'itemAndSprite_List/items.md'])
+    assert.ok((await read(`umiro/${f}`)).length > 200, f);
 });

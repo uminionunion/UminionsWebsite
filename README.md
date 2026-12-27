@@ -8395,6 +8395,15 @@ optional extras. ~~Quest 118 at the top of the optional extras~~ (out of date, 1
 
 Added by Salem on 2026-12-12. These are "second or third look" quests: read up, decide, and only then change anything.
 
+#### [ ] Quest 178: A black default skin, with other skins unlocked by unionTokens and unionDollars (Salem, 2026-12-27, DD: "at the top of the optional quests")
+- **What (Salem):** "i want the default skin to be black with other skin options to be locked behind unionTokens and/or unionDollars of
+  sorts." The default look (skin) is black; other skins can be unlocked with unionTokens and/or unionDollars.
+- **To settle with Salem first:** which "skin" this means: the look of the site and the umiRO window (a black theme, with other themes
+  to unlock), or players' characters (a black skin tone by default, which Quests 185 and 186 also cover), or both. Unlocking spends
+  unionTokens or unionDollars, so the prices and what each unlock gives are Salem's to set; "Never have the union pay anything without
+  my permission" still holds.
+- **Done when:** the default skin is black and the others unlock the way Salem chose.
+
 #### [ ] Quest 26: Admin roles granted by username → move to the VPS env / database (optional; 1-E; moved here by Salem, 2026-12-16)
 - **Why it moved here (Salem, 2026-12-16):** "skip 26. Put 26 with optionals." Salem holds all these admin names and more, so the usernames are fine
   as they are: an optional tidy-up for some day, not a flaw (Salem: "Stop bringing it up or seeing it as a big flaw").
@@ -9287,6 +9296,174 @@ quick, visible ones first, the biggest last.
 - **What:** all three worlds share one set of game text: the translation's Renewal set. Athena's is a classic (pre-renewal) world, and
   the translation also has a Pre-Renewal set whose item descriptions match classic rules. Serve that set to Athena's only.
 - **Done when:** Athena's item descriptions match its own rules.
+
+#### [ ] Quest 174: Check every "Ragnarok Online" wording (Salem, 2026-12-27)
+- **What:** Gravity owns "Ragnarok Online". Salem's own words are "RagnarokOnline" (one word) and "uminion.com's Private RagnarokOnline
+  Server*" (with its asterisk and the fan-server note: "*This is a Fan Server, filled with customization; & no association tied to iRO
+  nor Gravity."). Go through every place the site, the game window, the game's screens, the READMEs and the privacy and terms pages say
+  "Ragnarok Online", list them for Salem, and Salem decides for each one whether it should say "RagnarokOnline" or "uminion.com's Private
+  RagnarokOnline Server*" (followed by the same asterisk note somewhere on that page). Same rule as umiRO: always "umiRO", never "UMIRO"
+  ("umi" is for uminion, so it stays lowercase; "Uminion" with a capital is only for formal occasions Salem names).
+- **Done when:** Salem has checked every place and each one says what Salem chose.
+
+#### [~] Quest 175: Athena's Server opens its next episode by itself at its count (Salem, 2026-12-27)
+- **What:** today Athena's Server (the odin world) shows its next two steps and how many people are online at once, and when a step's
+  count is reached the Admin Hub's umiRO page shows a green light and an "Open" button for Salem (umiro/README.md "Athena's Server:
+  unlocks by people online at once"). This quest makes the step open by itself once its count is reached, with no button. Salem's
+  counts, and the classic steps they open (Gravity numbers the big steps Episodes and splits some into Chapters):
+  - 100: Episode 2, Lutie and the Toy Factory
+  - 250: Episode 3, Comodo and the 2-2 classes
+  - 500: Episode 4, War of Emperium (the first castles) and Super Novice
+  - 750: Episode 5, Juno and Magma Dungeon
+  - 1,000: Episode 6 Chapter 1, Amatsu
+  - 2,500: Episode 6 Chapter 2, Gonryun
+  - 5,000: Episode 6 Chapter 3, Louyang
+  - 7,500: Episode 7, Umbala
+  - 10,000: Episode 8, Niflheim
+  - 12,500: Episode 9 Chapter 1, Rebirth (the transcendent classes)
+  - 15,000: Episode 9 Chapter 2, Ayothaya
+  - 17,500: Episode 10 Chapter 1, Einbroch and the airship
+  - 20,000: Episode 10 Chapter 2, Lighthalzen
+  - 21,000: Episode 10 Chapter 3, Thanatos Tower, TaeKwon Kid, Star Gladiator and Soul Linker
+  - 22,000: Episode 10 Chapter 4, Hugel, Ninja and Gunslinger
+  - 23,000: Episode 11 Chapter 1, Rachel and the Schwarzwald castles
+  - 24,000: Episode 11 Chapter 2, Veins and the last castles (Arunafeltz)
+  - 25,000: Episode 11 Chapter 3, Nameless Island; Athena's PvP starts (weekends only)
+  - 28,000: Episode 12 Chapter 1, Moscovia
+  - 33,000: Episode 12 Chapter 2, the first memorial dungeons
+  - 37,000: Episode 13 Chapter 1, Manuk and Splendide
+  - 42,000: Episode 13 Chapter 2, Nidhoggur's Nest and the battlegrounds
+  - 50,000: Episode 13 Chapter 3, Brasilis and El Dicastes: the last classic step (~~Quest 177 turns on here~~ it turns on at Herosria now)
+  - ~~52,000 to 100,000: no classic episode is left~~ Salem (2026-12-27, round 3): Athena's goes on into renewal "till fully updated
+    and present", so the renewal steps follow (Athena's switches to renewal rules at Chapter 1, Episode 14; umiro/README-athena.md):
+  - 52,000: Chapter 1, Episode 14, renewal begins: Mora, Bifrost, Dewata and the third classes
+  - 54,000: Chapter 2, Episode 14, Eclage, Malaya and Malangdo
+  - 56,000: Chapter 1, Episode 15, the Training Edition castles (the last castles)
+  - 58,000: Chapter 2, Episode 16, Verus, Lasagna and Rock Ridge; Athena's PvP starts (weekends)
+  - 61,000: Chapter 2, Episode 17, Harboro and the fourth classes
+  - 63,000: Chapter 1, Episode 18, Wolfvill and the Oz lands
+  - 65,000: Chapter 1, Episode 19, the Ice Castle
+  - 67,000: Chapter 1, Episode 20, Herosria, the newest lands umiRO has (one life starts, Quest 177)
+  The counts live in umiro/portal/lib.mjs ATHENA_UNLOCKS; the steps and their lands in umiro/rathena/worlds/odin/episode-gate.txt.
+  Every step is named "Chapter X, Episode Y" (Salem: not Gravity's "Episode 6, Chapter 1").
+- **Built in V4.01.02 (round 3):** the Admin Hub has an On/Off switch for every step (a step can be turned on once it is built and
+  tested, `ATHENA_READY_STEPS`; Episodes 2 and 3 are, one more each update), and opening by itself is built but off: set
+  `UMIRO_ATHENA_AUTO_OPEN=1` (full steps in umiro/README-athena.md, "Opening steps by itself"). Salem keeps it a toggle for now.
+- **Done when:** Salem turns opening by itself on, and every step up to Herosria is built and tested.
+
+#### [~] Quest 176: Athena's Server: play an earlier episode (the episode dropdown) (Salem, 2026-12-27)
+- **What:** once Episode 2 is open, a dropdown appears on Athena's card (under its note, on the right): each player can choose to play an
+  earlier episode, newest first (for example Episode 3, then Episode 2, then Chapter 1 Episode 1), to play with whoever else is in that
+  episode. Everyone in every episode counts toward the "online at once" number that opens the next step.
+  Rules Salem gave:
+  - A character is the same character in every episode of Athena's. Items that existed in an earlier episode work there; items that
+    didn't, or that belong to a class that episode doesn't have yet, show "unavailable" over them, and any of those that are equipped
+    are taken off.
+  - Buffs that come along from a later episode are taken off.
+  - Nothing from a later episode can be used in an earlier one: classes and skills not open yet can't be used. Choosing a class that
+    isn't open yet shows "unavailable" as a toast and goes no further.
+  - The dropdown grows as more episodes open. It doesn't appear until Episode 2 is open.
+  - Athena's sticks to the original story with the fewest customizations; customizations come as we build together, written in the
+    READMEs.
+  How it could work: each earlier episode is its own running copy of Athena's (its own map server, all sharing Athena's characters),
+  and the portal sends a player to the copy they choose. This is the biggest piece of Athena's and is built when Athena's gets close to
+  100 people online at once.
+- **Built in V4.01.02 (round 3), in one shared copy:** the dropdown on Athena's card (from Episode 2, newest first), and the rules
+  (lands, classes with "unavailable", items taken off, buffs removed on moving; npc/umiro_athena.txt). Everyone still plays in one
+  running Athena's. Salem: "Each earlier episode needs its own copy of Athena's running. They stay hidden until Episode 2": that part
+  is left, and umiro/README-athena.md ("Separate copies of Athena's for each episode") explains what each copy connects to.
+- **Done when:** each earlier episode runs as its own copy and the dropdown sends players there.
+
+#### [x] Quest 177: Athena's Server: the last episode is one life (Salem, 2026-12-27)
+- **What:** Athena's text says: "Where you can only ever create one character. And when this (Athena's Server) reaches the last chapter
+  and episode? when your character dies? it: "dies."" ~~From the last classic step (Episode 13 Chapter 3, at 50,000 people online at once)~~ From the last step (Chapter 1, Episode 20,
+  Herosria, at 67,000 people online at once) a character that dies is gone:
+  - Exactly 100 hours after the death, everything the character had (equipped gear, weapons, items and everything in storage) is put up
+    for auction at the auction NPC on the first floor inside the Clock Tower in Al De Baran. There is never PvP next to the auctioneer
+    (monsters there can still attack).
+  - Within those 100 hours, choosing the character on the character screen shows a different-coloured "unavailable: dead. Revive?
+    =100uniTokens". Paying 100 Union Tokens revives the character within the window, and nothing goes to auction.
+  - ~~Open question for Salem: two character slots?~~ Salem: Athena's 1, Loki's 1, Salem's 2.
+- **Built in V4.01.02 (round 3):** the last step is Chapter 1, Episode 20 now. Revive in the umiRO window: 100 Union Tokens, then 10 more
+  each time (taken from the member's Salem's Server characters). With one slot, 100 hours (or deleting the dead character) sends
+  everything to the Auctioneer in the Clock Tower (24-hour lots from the sell price, winners by mail, unsold to StorytellingSalem);
+  with another slot, nothing goes to auction and the character waits to be revived. `@onelife on` tests it. Tested: the auction from
+  100 hours and from deleting, two revives at 100 and 110 tokens, 120 refused with 10 tokens, the dead character refused at login.
+- **Done when:** ~~death, the 100-hour auction and the 100-token revive work on Athena's last episode~~ done.
+
+#### [ ] Quest 179: Salem's Server: NPC shops pay less for the same item sold again (Salem, 2026-12-27, AA)
+- **What (Salem):** NPC merchant diminishing prices. Each repeat sale of the same item to an NPC is 10% less for 24 hours, down to 1 zeny.
+  NPCs keep what is sold to them to sell again, at most 10,000 of any one item; the items they already stock refill each day to their
+  starting amount (at most 10,000 a day).
+- **How it could work:** rAthena's NPC shops are fixed lists. Use rAthena's "market" shops (`marketshop`, which keep a stock in the
+  database table `market`) for every shop on Salem's Server, and a small script (`npc/salem/salem_merchants.txt`) that hooks selling
+  (`OnSellItem` for a `trader` shop, or the market's own stock), keeps a count per item in a table (item, sold in the last 24 hours), pays
+  `price × 0.9^count` (at least 1 zeny), adds the item to that shop's stock (up to 10,000), and refills each shop's own items at midnight
+  Eastern. Check the item lists stay the same as today's.
+- **Done when:** selling the same item again pays 10% less for a day, NPCs resell what they bought, and stocks refill daily.
+
+#### [ ] Quest 180: The real fourth-class story (Salem, 2026-12-27)
+- **What:** Loki's and Salem's Servers have every fourth class, and the Fourth Class Mentor in Prontera
+  (`umiro/rathena/npc/umiro_fourth_trial.txt`) makes them after a short trial (base 200, job 70, 300 monsters of level 150 or more),
+  because rAthena has no fourth-class quest. Gravity's own is a long story. Write umiRO's own fourth-class story for each class line, in
+  umiRO's words, and replace the trial. On Athena's it opens at Chapter 2, Episode 17.
+- **Done when:** each fourth class is reached through umiRO's own story.
+
+#### [ ] Quest 181: A development copy of umiRO the same as the live one, to work on in VS Code (Salem, 2026-12-27, CC)
+- **What:** a second umiRO that matches the VPS exactly (same images, settings and a copy of the databases without passwords), so Salem
+  can open the umiRO servers in VS Code (or VS Code in the browser, with Hostinger) and change and test them without touching players.
+- **How it could work:** a second compose project on the VPS (`docker compose -p umiro-dev`) with ports in 2700 to 2799, its own
+  `umiro/.env.dev`, and a copy of the databases made with `mariadb-dump` and reloaded; a `devcontainer.json` for VS Code; the steps in
+  umiro/README.md. Keep the dev copy off the public website (its own address, password-protected).
+- **Done when:** Salem can open the dev copy in VS Code, change a script, and see it in a dev game, with the live game untouched.
+
+#### [ ] Quest 182: The red skull's own look (Salem, 2026-12-27)
+- **What:** the red skull on Salem's Server shows as ☠ and a red name today. When Salem picks a look (a picture, a sprite over the head,
+  or another mark) in umiro/itemAndSprite_List/README.md, make it.
+- **Where:** `umiro/client/robrowser/patch-umiro-ui.mjs` part 9; pictures in umiRO's own client data.
+
+#### [ ] Quest 183: Everything players see and hear becomes changeable, piece by piece (Salem, 2026-12-27, FFF)
+- **What (Salem):** "i want to capture everything. including tiles so i can change those overtime too. everything should be modifiable
+  till even the code itself overtime." umiro/itemAndSprite_List lists items, monsters, NPC looks, classes, effects and maps today. Still to
+  do: run `rathena/tools/list-client-files.py` on the VPS so the list also has every tile, tree, building, sprite, palette, music track
+  and sound (client-files.md and music-and-sounds.md), add them to the repository, and then change what Salem marks, piece by piece. The
+  code too: umiRO's own patches to rAthena and roBrowser grow over time until the parts players meet are umiRO's own.
+- **Done when:** every file players see or hear is in the list, and Salem's marked changes are made.
+
+#### [ ] Quest 184: Replace images with my own color palettes and containers (Salem, 2026-12-27, note001 and CCC.3)
+- **What (Salem):** the parts Salem circled in brown on the character screen and the creation screen keep Gravity's pictures and colours.
+  Give each umiRO's own colours, frames and pictures:
+  - character screen: the slot cards (the empty card with its "+"), the "NAME" label under each card, the RAGNAROK logo on the details
+    panel, the details panel's labels (MAP, JOB, Lv, EXP, HP, SP, STR, AGI, VIT, INT ...) and their value boxes, the panel's lower part,
+    the button box at the bottom, the X, and the "message" box ("Disconnected from Server" and the others);
+  - creation screen: the whole window and its frame, the "Character Creation" title, the Human and Doram panels (their job pictures
+    too), the gender buttons, the hair style and hair color pictures, the Return and Create buttons.
+- **Where:** roBrowser's screens (`CharSelectV4`, `CharCreatev4`) through `umiro/client/robrowser/patch-umiro-ui.mjs`, and umiRO's own
+  pictures in umiRO's client data (README Quest 168 covers the message boxes and character cards and goes with this one).
+- **Done when:** nothing Salem circled shows Gravity's picture or colours.
+
+#### [ ] Quest 185: The default female character starts on a black skin tone (Salem, 2026-12-27, CCC.2)
+- **What (Salem):** "once skin tones are in; to make the female default character start off as one of the shades of black instead of
+  white. so ourrrr game doesnt have white people as the default." Skin tones are on every world's creation screen now, and the window
+  opens on female; this quest makes the first tone shown, and the one used when nobody picks, a black tone (Black, or Brown), for
+  every class.
+- **Where:** `umiro/client/robrowser/patch-skin-tone.mjs` (`pick(-1)` at the end of `umiroAddSkinPicker` becomes the black tone), and
+  the server side for characters made without a pick (the portal's `/umiro/api/skin`, or a default in each world).
+- **Done when:** a new character, unless the player picks another tone, is black.
+
+#### [ ] Quest 186: Black people as the default everywhere in umiRO (Salem, 2026-12-27, CCC.2)
+- **What (Salem):** "I always hated how Gravity showed no black people; like at all. i want my custom game to be a game where black
+  people are the default ... with black people being the dominant everywhere." List every character look (player bodies and heads for
+  each class and sex, NPCs, the people on the login, loading and character screens) in umiro/itemAndSprite_List (from the VPS's
+  client-files.md), and change them over time, most-seen first: the creation and character screens, the NPCs in Prontera, Izlude and
+  Union Town, the Healers and shopkeepers, then the rest.
+- **Done when:** the people players meet in umiRO are black by default.
+
+#### [ ] Quest 187: Music and sounds in the itemAndSprite_List, then umiRO's own (Salem, 2026-12-27)
+- **What (Salem):** "make sure to make a note in the itemAndSprite_List of all musical sounds and items we gotta change and where too."
+  umiro/itemAndSprite_List/README.md explains where music and sounds live and how to change them; `list-client-files.py` on the VPS
+  writes music-and-sounds.md (every track, which map plays which, every sound). Then Quests 155 and 165 replace them.
+- **Done when:** music-and-sounds.md is in the repository and every track and sound Salem marks is replaced.
 
 ## 28. UmiMatch Goal and Functional Specification
 

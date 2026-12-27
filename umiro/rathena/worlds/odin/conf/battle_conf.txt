@@ -19,3 +19,6 @@ item_rate_card_mvp: 100
 item_rate_mvp: 100
 item_rate_adddrop: 100
 item_rate_treasure: 100
+
+// Skin tones on the creation screen (Salem, 2026-12-27, CCC.1): body palettes 100 to 111 (client/skin-palettes.mjs).
+max_cloth_color: 111

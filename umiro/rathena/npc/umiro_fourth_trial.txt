@@ -1,0 +1,81 @@
+//===== umiRO: the Fourth Class Trial (Salem, 2026-12-27: "does loki and salem's server have 4th classes? They should") =========
+//= rAthena has every fourth class (skills, looks, levels) but no quest that makes one, and Salem doesn't want an instant job changer
+//= (round 149 took the Job Master and the Fourth Class Guide away). So this is a short trial in place of Gravity's long fourth-class
+//= storyline (writing that storyline is a quest, README Quest 180):
+//=   1. a third class (or Star Emperor, Soul Reaper, Kagerou, Oboro, Rebellion, expanded Super Novice or Summoner) at base level 200
+//=      and job level 70 talks to the Fourth Class Mentor in Prontera;
+//=   2. defeats 300 monsters of level 150 or more (counted for that character);
+//=   3. comes back with no mount, cart or falcon and no skill points left, and becomes the fourth class.
+//= Loki's and Salem's Servers: open from the start. Athena's Server: from Chapter 2, Episode 17 (step 172), which needs renewal rules.
+//==================================================================================================================
+-	script	UmiFourthTrial	-1,{
+	// Third class (job id) -> fourth class (job id, or an EAJ_ constant turned into the job id for the character's sex with roclass).
+	setarray .@from[0], 4054, 4060, 4055, 4061, 4056, 4062, 4057, 4063, 4058, 4064, 4059, 4065,
+		4066, 4073, 4067, 4074, 4068, 4075, 4069, 4076, 4070, 4077, 4071, 4078, 4072, 4079,
+		4239, 4240, 4211, 4212, 4215, 4190, 4218;
+	setarray .@to[0], EAJ_DRAGON_KNIGHT, EAJ_DRAGON_KNIGHT, EAJ_ARCH_MAGE, EAJ_ARCH_MAGE, EAJ_WINDHAWK, EAJ_WINDHAWK, EAJ_CARDINAL, EAJ_CARDINAL,
+		EAJ_MEISTER, EAJ_MEISTER, EAJ_SHADOW_CROSS, EAJ_SHADOW_CROSS,
+		EAJ_IMPERIAL_GUARD, EAJ_IMPERIAL_GUARD, EAJ_ELEMENTAL_MASTER, EAJ_ELEMENTAL_MASTER, EAJ_TROUBADOURTROUVERE, EAJ_TROUBADOURTROUVERE,
+		EAJ_TROUBADOURTROUVERE, EAJ_TROUBADOURTROUVERE, EAJ_INQUISITOR, EAJ_INQUISITOR, EAJ_BIOLO, EAJ_BIOLO, EAJ_ABYSS_CHASER, EAJ_ABYSS_CHASER,
+		EAJ_SKY_EMPEROR, EAJ_SOUL_ASCETIC, -4304, -4305, -4306, -4307, -4308; // negative: the job id itself
+	mes "[Fourth Class Mentor]";
+	if ($umi_episode && ($umi_episode * 10 + $umi_chapter) < 172) {
+		mes "Fourth classes come to this world at Chapter 2, Episode 17. Until then, keep training.";
+		close;
+	}
+	for (.@i = 0; .@i < getarraysize(.@from); .@i++) if (Class == .@from[.@i]) break;
+	if (.@i == getarraysize(.@from)) {
+		mes "I guide third classes (and Star Emperors, Soul Reapers, Kagerou, Oboro, Rebellions, expanded Super Novices and Summoners) to their fourth class.";
+		mes "Come back at base level 200 and job level 70.";
+		close;
+	}
+	.@new = (.@to[.@i] < 0) ? -.@to[.@i] : roclass(.@to[.@i]);
+	if (.@new <= 0) { mes "I can't find that fourth class, sorry."; close; }
+	if (BaseLevel < 200 || JobLevel < 70) {
+		mes "A " + jobname(.@new) + " needs base level 200 and job level 70. You're " + BaseLevel + " / " + JobLevel + ".";
+		close;
+	}
+	if (!umi_fourth_trial) {
+		mes "To become a " + jobname(.@new) + ", prove yourself: defeat ^0055FF300 monsters of level 150 or more^000000, then come back to me.";
+		next;
+		if (select("I accept the trial:Not now") == 2) close;
+		umi_fourth_trial = 1;
+		umi_fourth_kills = 0;
+		mes "[Fourth Class Mentor]";
+		mes "Go. I'll know how many you've defeated.";
+		close;
+	}
+	if (umi_fourth_kills < 300) {
+		mes "You've defeated " + umi_fourth_kills + " of 300 monsters of level 150 or more. Keep going.";
+		close;
+	}
+	if (checkfalcon() || checkcart() || checkriding() || ismounting() || checkdragon() || checkwug() || checkmadogear()) {
+		mes "Please put away your mount, cart or falcon first.";
+		close;
+	}
+	if (SkillPoint) { mes "Please use all your skill points first."; close; }
+	mes "You've passed the trial. Become a ^0055FF" + jobname(.@new) + "^000000?";
+	next;
+	if (select("Become a " + jobname(.@new) + ":Not yet") == 2) close;
+	jobchange .@new;
+	umi_fourth_trial = 0;
+	umi_fourth_kills = 0;
+	specialeffect2 EF_ANGEL2;
+	mes "[Fourth Class Mentor]";
+	mes "You are now a " + jobname(Class) + "!";
+	close;
+}
+
+// The trial's count (its own NPC, so the count goes up once per monster).
+-	script	umiro_fourth_count	-1,{
+	end;
+
+OnNPCKillEvent:
+	if (umi_fourth_trial && umi_fourth_kills < 300 && getmonsterinfo(killedrid, MOB_LV) >= 150) {
+		umi_fourth_kills++;
+		if (umi_fourth_kills % 50 == 0 || umi_fourth_kills == 300) dispbottom "[Fourth Class Trial] " + umi_fourth_kills + " of 300 monsters.";
+	}
+	end;
+}
+
+prontera,155,193,4	duplicate(UmiFourthTrial)	Fourth Class Mentor#prt	4_M_JOB_KNIGHT1

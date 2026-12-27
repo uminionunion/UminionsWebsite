@@ -21,6 +21,14 @@ function	script	F_UmiEpisodeNow	{
 	return .@e * 10 + .@c;
 }
 
+// The step this player plays at: the world's step, or the earlier episode they picked in the umiRO window (Salem, 2026-12-27: "Change
+// Athena's Server to a previous Chapter X and Episode Y"; npc/umiro_athena.txt keeps @umi_choice). Attached to a player.
+function	script	F_UmiPlayStep	{
+	.@now = callfunc("F_UmiEpisodeNow");
+	if (@umi_choice > 0 && @umi_choice < .@now) return @umi_choice;
+	return .@now;
+}
+
 // "Chapter 3, Episode 10" for a step (umiRO's own way of naming them, as in "Chapter 1, Episode 1").
 function	script	F_UmiEpisodeName	{
 	.@s = getarg(0);
@@ -41,6 +49,12 @@ function	script	F_UmiEpisodeSet	{
 	for (.@i = 0; .@i < .@n; .@i++)
 		if (callfunc("F_UmiEpisodeSteps", .@i) == .@to) .@known = 1;
 	if (!.@known) return 0;
+	// Renewal episodes (Chapter 1, Episode 14 on) need the world built with renewal rules (README-athena.md, "Switching Athena's
+	// Server to renewal"); checkre(0) is 1 in a renewal build.
+	if (.@to >= 141 && !checkre(0)) {
+		if (playerattached()) dispbottom "[Episode switch] " + callfunc("F_UmiEpisodeName", .@to) + " needs this world on renewal rules first (README-athena.md).";
+		return 0;
+	}
 	.@was = callfunc("F_UmiEpisodeNow");
 	$umi_episode = .@to / 10;
 	$umi_chapter = .@to % 10;
@@ -50,6 +64,7 @@ function	script	F_UmiEpisodeSet	{
 	announce "[Episode switch] " + callfunc("F_UmiEpisodeName", .@to) + " is now open" + (.@to < .@was ? " (a Game Master moved the world back)" : "") + ". Talk to the Episode Keeper by the Prontera fountain to see what's open.", bc_all;
 	logmes "umiRO episode switch: " + .@was + " -> " + .@to + " by " + getarg(1);
 	donpcevent "umiro_episode_gate::OnSweep";
+	if (getnpcid(0, "umiro_pvp_hours")) donpcevent "umiro_pvp_hours::OnCheck"; // Athena's weekend PvP starts at Episode 11, Chapter 3
 	if (!callfunc("F_UmiEpisodeWoeOpen") && agitcheck()) AgitEnd;
 	return 1;
 }
@@ -62,7 +77,20 @@ OnInit:
 	$umi_episode_woe = callfunc("F_UmiEpisodeSteps", -1); // read by the umiRO portal, so the game window shows when WoE opens
 	query_sql "REPLACE INTO `mapreg` (`varname`, `index`, `value`) VALUES ('$umi_episode_woe', 0, '" + $umi_episode_woe + "')";
 	bindatcmd "episode", strnpcinfo(3) + "::OnCommand", 99, 99;
+	// The Admin Hub's "Open" button (umiRO portal, account 1 only, once the step's count of people online at once was reached)
+	// leaves a request in this table; checked every minute below.
+	query_sql "CREATE TABLE IF NOT EXISTS `umiro_requests` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, `step` INT NOT NULL, `made_at` DATETIME NOT NULL, `done_at` DATETIME NULL) ENGINE=InnoDB";
+	initnpctimer;
 	debugmes "umiRO episode switch: " + callfunc("F_UmiEpisodeName", callfunc("F_UmiEpisodeNow")) + ", " + .@jobs + " job NPCs checked";
+	end;
+
+OnTimer60000:
+	initnpctimer;
+	.@n = query_sql("SELECT `id`, `step` FROM `umiro_requests` WHERE `done_at` IS NULL ORDER BY `id` LIMIT 1", .@rid, .@rstep);
+	if (.@n < 1) end;
+	query_sql "UPDATE `umiro_requests` SET `done_at` = UTC_TIMESTAMP() WHERE `id` = " + .@rid[0];
+	if (.@rstep[0] == callfunc("F_UmiEpisodeNow")) end; // already there (the Admin Hub's toggles move forward or back)
+	if (!callfunc("F_UmiEpisodeSet", .@rstep[0], "the Admin Hub (account 1)")) debugmes "umiRO episode switch: the Admin Hub asked for step " + .@rstep[0] + ", which this world doesn't have";
 	end;
 
 OnPCLoginEvent:
@@ -72,12 +100,13 @@ OnPCLoginEvent:
 OnPCLoadMapEvent:
 	.@m$ = strcharinfo(3);
 	.@open = callfunc("F_UmiEpisodeStageOf", .@m$);
-	if (.@open <= callfunc("F_UmiEpisodeNow")) end;
+	if (.@open <= callfunc("F_UmiPlayStep")) end; // ~~F_UmiEpisodeNow~~: a player in an earlier episode keeps to its lands
 	if (getgroupid() >= 99) {
 		dispbottom "[Episode switch] GM visit: this land opens at " + callfunc("F_UmiEpisodeName", .@open) + ".";
 		end;
 	}
-	dispbottom "[Episode switch] This land opens at " + callfunc("F_UmiEpisodeName", .@open) + ". Back to Prontera you go!";
+	if (.@open <= callfunc("F_UmiEpisodeNow")) dispbottom "[Episode switch] You're playing " + callfunc("F_UmiEpisodeName", callfunc("F_UmiPlayStep")) + ", and this land comes later. Back to Prontera you go!";
+	else dispbottom "[Episode switch] This land opens at " + callfunc("F_UmiEpisodeName", .@open) + ". Back to Prontera you go!";
 	warp "prontera", 156, 191;
 	end;
 
@@ -87,7 +116,7 @@ OnSweep:
 	.@n = getunits(BL_PC, .@aid);
 	for (.@i = 0; .@i < .@n; .@i++) {
 		if (!attachrid(.@aid[.@i])) continue;
-		if (getgroupid() < 99 && callfunc("F_UmiEpisodeStageOf", strcharinfo(3)) > .@now) {
+		if (getgroupid() < 99 && callfunc("F_UmiEpisodeStageOf", strcharinfo(3)) > min(.@now, callfunc("F_UmiPlayStep"))) {
 			dispbottom "[Episode switch] This land just closed. Back to Prontera you go!";
 			warp "prontera", 156, 191;
 		}

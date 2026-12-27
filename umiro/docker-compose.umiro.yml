@@ -52,13 +52,16 @@ services:
     build:
       context: ./rathena
       args:
-        MODE: prere
+        # Athena's Server runs classic (prere) rules until Chapter 1, Episode 14 opens; then it is rebuilt with renewal rules by
+        # setting UMIRO_ATHENA_MODE=renewal in umiro/.env (README-athena.md "Switching Athena's Server to renewal"). Same database.
+        MODE: ${UMIRO_ATHENA_MODE:-prere}
         PACKETVER: "20220406"
         BASE_IMAGE: ${UMIRO_RATHENA_BASE_IMAGE:-ubuntu:24.04}
     image: umiro-world:odin
     environment:
       <<: *world-env
       UMIRO_WORLD: odin
+      UMIRO_CHARS_PER_ACCOUNT: "1" # Salem (2026-12-27): Athena's 1, Loki's 1, Salem's 2 (also client/robrowser/patch-umiro-ui.mjs)
       UMIRO_SERVER_NAME: Odin
       UMIRO_SERVER_ACCOUNT_ID: "1"
       UMIRO_SERVER_USER: odin_char
@@ -81,6 +84,7 @@ services:
     environment:
       <<: *world-env
       UMIRO_WORLD: loki
+      UMIRO_CHARS_PER_ACCOUNT: "1" # Salem (2026-12-27): Athena's 1, Loki's 1, Salem's 2 (also client/robrowser/patch-umiro-ui.mjs)
       UMIRO_SERVER_NAME: Loki
       UMIRO_SERVER_ACCOUNT_ID: "2"
       UMIRO_SERVER_USER: loki_char
@@ -102,6 +106,7 @@ services:
     environment:
       <<: *world-env
       UMIRO_WORLD: salem
+      UMIRO_CHARS_PER_ACCOUNT: "2" # Salem (2026-12-27): Athena's 1, Loki's 1, Salem's 2 (also client/robrowser/patch-umiro-ui.mjs)
       UMIRO_SERVER_NAME: Salem
       UMIRO_SERVER_ACCOUNT_ID: "3"
       UMIRO_SERVER_USER: salem_char
@@ -129,6 +134,7 @@ services:
       DB_PASSWORD: ${UMIRO_DB_PASSWORD:?set UMIRO_DB_PASSWORD in umiro/.env}
       LOGIN_DB: umiro_login
       ODIN_DB: umiro_odin
+      UMIRO_ATHENA_MODE: ${UMIRO_ATHENA_MODE:-prere} # the portal opens renewal steps (14 on) only when Athena's runs renewal rules
       LOKI_DB: umiro_loki
       SALEM_DB: umiro_salem
       ODIN_HOST: umiro-odin

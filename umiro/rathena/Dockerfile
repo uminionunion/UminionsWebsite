@@ -24,6 +24,15 @@ WORKDIR /src/rathena
 # Round 150 (load test): rAthena's default waits on its connections with select(), which stops at 1,024 (about 1,000 players
 # per world, then "accept failed (error 24: Too many open files)" millions of times in the log). epoll and a 16,384 limit lift
 # that; docker-compose.umiro.yml gives the worlds the matching open-file limit.
+# umiRO's red skull for Salem's Server (tools/umiro_skull.hpp; off unless a world's script switches it on). Each sed is checked,
+# so a newer rAthena that moved these lines stops the build here instead of building without the rule.
+COPY tools/umiro_skull.hpp src/map/umiro_skull.hpp
+RUN sed -i 's|^#include "pet.hpp"$|#include "pet.hpp"\n#include "umiro_skull.hpp"|' src/map/battle.cpp \
+ && sed -i 's|^\(\t\t\t\tstate \|= BCT_ENEMY; // Characters with bad karma may fight amongst them\)$|\1\n\t\t\tif( s_bl->type == BL_PC \&\& umiro_skull_fight( static_cast<const map_session_data*>(s_bl), sd, mapdata ) )\n\t\t\t\tstate \|= BCT_ENEMY; // umiRO red skull|' src/map/battle.cpp \
+ && sed -i 's|^#include "vending.hpp" // struct s_vending$|#include "vending.hpp" // struct s_vending\n#include "umiro_skull.hpp"|' src/map/pc.cpp \
+ && sed -i '/^void pc_damage(map_session_data \*sd,block_list \*src,uint32 hp, uint32 sp, uint32 ap)$/{n;s|^{$|{\n\tif (hp) umiro_skull_note(sd, src); // umiRO red skull|}' src/map/pc.cpp \
+ && grep -q "umiro_skull_fight( static_cast" src/map/battle.cpp && grep -q '#include "umiro_skull.hpp"' src/map/battle.cpp \
+ && grep -q "umiro_skull_note(sd, src)" src/map/pc.cpp && grep -q '#include "umiro_skull.hpp"' src/map/pc.cpp
 RUN if [ "${MODE}" = "prere" ]; then PRERE=yes; else PRERE=no; fi \
  && sed -i 's/^#define MAX_MAP_PER_SERVER 1500 /#define MAX_MAP_PER_SERVER 2000 /' src/common/mmo.hpp \
  && grep -q "MAX_MAP_PER_SERVER 2000" src/common/mmo.hpp \

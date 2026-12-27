@@ -28,3 +28,6 @@ max_baby_third_parameter: 99
 max_extended_parameter: 99
 max_summoner_parameter: 99
 max_fourth_parameter: 99
+
+// Skin tones on the creation screen (Salem, 2026-12-27, CCC.1): body palettes 100 to 111 (client/skin-palettes.mjs).
+max_cloth_color: 111

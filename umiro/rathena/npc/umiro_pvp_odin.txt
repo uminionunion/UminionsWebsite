@@ -1,0 +1,25 @@
+//===== umiRO: Athena's Server PvP (Salem, 2026-12-27; umiro_pvp_common.txt) ==========================================
+//= No PvP until the step after all the castles are open. Salem (2026-12-27): that means renewal's last castles (the Training Edition
+//= castles, Chapter 1, Episode 15), so PvP opens at Chapter 2, Episode 16 (step 162). ~~step 113~~ From then on: weekends only.
+-	script	umiro_pvp_hours	-1,{
+	end;
+
+OnInit:
+OnMinute00:
+OnCheck:
+	.@d = gettime(DT_DAYOFWEEK);
+	.@on = (callfunc("F_UmiEpisodeNow") >= 162 && (.@d == SATURDAY || .@d == SUNDAY));
+	if (.ready && .@on == .state) end;
+	callfunc "F_UmiPvpFields", .@on, 0, "|c_tower1|"; // never by the Auctioneer (Clock Tower 1F)
+	if (.ready) {
+		if (.@on) announce "[Athena's Server] Weekend PvP is on: players can hit each other on every field and dungeon. Cities stay safe.", bc_all, "0xFF8866";
+		else announce "[Athena's Server] PvP is off until the weekend.", bc_all, "0x88FF88";
+	}
+	.state = .@on;
+	.ready = 1;
+	end;
+
+OnPCLoginEvent:
+	if (.state) dispbottom "[Athena's Server] Weekend PvP is on right now on every field and dungeon. Cities stay safe.";
+	end;
+}

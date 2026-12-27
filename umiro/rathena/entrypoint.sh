@@ -51,9 +51,23 @@ sql "$LOGIN_DB" -e "INSERT INTO login (account_id, userid, user_pass, sex, email
 # The character name StorytellingSalem is kept for Salem's own Game Master account (Uminion account 1, group 99 in all three
 # worlds): a database trigger refuses that name, in any letter case, to any account below group 99. The client then shows
 # "character creation denied". Salem's choice, Dec 24.
+# A few facts about this world for its scripts (npc/umiro_admin.txt, npc/umiro_athena.txt).
+sql "$WORLD_DB" -e "CREATE TABLE IF NOT EXISTS umiro_world_info (k VARCHAR(32) NOT NULL PRIMARY KEY, v VARCHAR(64) NOT NULL) ENGINE=InnoDB; REPLACE INTO umiro_world_info (k, v) VALUES ('server_account', '$UMIRO_SERVER_ACCOUNT_ID'), ('char_slots', '${UMIRO_CHARS_PER_ACCOUNT:-2}')"
+UMIRO_MAIL_ALIASES="Salem uSalem Admin uAdmin GameMaster uGameMaster"
+UMIRO_RESERVED_SQL="'storytellingsalem'"; for alias in $UMIRO_MAIL_ALIASES; do UMIRO_RESERVED_SQL="$UMIRO_RESERVED_SQL,'$(echo "$alias" | tr 'A-Z' 'a-z')'"; done
 sql "$WORLD_DB" -e "DROP TRIGGER IF EXISTS umiro_reserved_name"
 # The body has its own semicolons, so it goes through stdin with another delimiter (mariadb -e would split it at each ";").
-printf '%s\n' 'DELIMITER //' "CREATE TRIGGER umiro_reserved_name BEFORE INSERT ON \`char\` FOR EACH ROW BEGIN IF LOWER(NEW.name) = 'storytellingsalem' AND NOT EXISTS (SELECT 1 FROM \`$LOGIN_DB\`.login l WHERE l.account_id = NEW.account_id AND l.group_id >= 99) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'StorytellingSalem is reserved'; END IF; END//" | sql "$WORLD_DB"
+# ~~LOWER(NEW.name) = 'storytellingsalem'~~ Salem (2026-12-27): the names players mail to reach the admin are kept too (below).
+printf '%s\n' 'DELIMITER //' "CREATE TRIGGER umiro_reserved_name BEFORE INSERT ON \`char\` FOR EACH ROW BEGIN IF LOWER(NEW.name) IN ($UMIRO_RESERVED_SQL) AND NEW.account_id <> $UMIRO_SERVER_ACCOUNT_ID AND NOT EXISTS (SELECT 1 FROM \`$LOGIN_DB\`.login l WHERE l.account_id = NEW.account_id AND l.group_id >= 99) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'That name is reserved'; END IF; END//" | sql "$WORLD_DB"
+# Mail to Salem (Salem, 2026-12-27): "anytime someone mails Salem they can". In-game mail needs a character with the name it is sent
+# to, so each name below is a stand-in character on this world's server account (it never logs in). npc/umiro_admin.txt moves
+# every mail sent to one of them to StorytellingSalem's mailbox on this world within a minute. A name a player already took before
+# this update stays theirs; the log says which.
+for alias in $UMIRO_MAIL_ALIASES; do
+  sql "$WORLD_DB" -e "INSERT IGNORE INTO \`char\` (account_id, char_num, name, class, last_map, save_map) VALUES ($UMIRO_SERVER_ACCOUNT_ID, 0, '$alias', 0, 'prontera', 'prontera')"
+  owner="$(sql "$WORLD_DB" -e "SELECT account_id FROM \`char\` WHERE name = '$alias'")"
+  if [ -n "$owner" ] && [ "$owner" != "$UMIRO_SERVER_ACCOUNT_ID" ]; then echo "[umiRO] mail to Salem: a player already has the name $alias on ${UMIRO_SERVER_NAME}; mail to it stays theirs" >&2; fi
+done
 
 # ---- rAthena settings: static world files first, then the values that come from the environment ----
 mkdir -p conf/import
@@ -138,7 +152,7 @@ cat >> conf/import/login_conf.txt <<EOF
 
 // ---- written by umiro-world at start-up ----
 login_port: ${LOGIN_PORT}
-// Salem (2026-12-27): two characters per account on every world for now. A third (unlocked with unionTokens or unionDollars) is a
+// Salem (2026-12-27): characters per account, set per world in docker-compose.umiro.yml (Athena's 1, Loki's 1, Salem's 2; 2 if unset). A third (unlocked with unionTokens or unionDollars) is a
 // quest: set this to 3 with UMIRO_CHAR_SLOTS in umiro/client/robrowser/patch-umiro-ui.mjs (README Part 9).
 chars_per_account: ${UMIRO_CHARS_PER_ACCOUNT:-2}
 vip_char_increase: 0
@@ -172,6 +186,9 @@ EOF
 # later maps send players back (loadevent + umiro_episode_gate.txt), later job-change NPCs are hidden, and the War of Emperium
 # waits for its episode. The current step lives in the database (mapreg $umi_episode / $umi_chapter), so a Game Master moves the
 # world forward in game (Episode Keeper by the Prontera fountain, or @episode) with no rebuild.
+# Athena's Server: the step each item first appears at (worlds/odin/item-steps.sql, made by tools/gen-athena-item-steps.py), for
+# playing an earlier episode (npc/umiro_athena.txt takes off and blocks items from later episodes; Salem, 2026-12-27).
+if [ -f "$WORLD_DIR/item-steps.sql" ]; then sql "$WORLD_DB" < "$WORLD_DIR/item-steps.sql"; fi
 if [ -f "$WORLD_DIR/episode-gate.txt" ]; then
   gate="npc/custom/umiro/generated_episode_gate.txt"
   if [ "${UMIRO_MODE:-renewal}" = "prere" ]; then ERA="pre-re"; else ERA="re"; fi

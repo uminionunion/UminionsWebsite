@@ -73,6 +73,9 @@
 			var finger = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
 			var dpr = window.devicePixelRatio || 1;
 			var quality = finger && dpr > 1.5 ? Math.max(40, Math.round(150 / dpr)) : 100;
+			// No music files yet (the community client has none): the game asks for none until umiRO's own music is on the VPS
+			// (README Quest 155; then set this to false and rebuild the client).
+			window.umiroNoMusic = true;
 			window.ROConfig = {
 				development: false,
 				remoteClient: server.remoteClient,
