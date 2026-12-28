@@ -24,7 +24,7 @@ const { talk, chat, gmWarp, findMapMove } = await import('./e2e-salem-npcs.mjs')
 
 const SALEM = { name: 'Salem', login: 2630, char: 2631, map: 2632 };
 const NPC = new URL('../rathena/npc/salem/', import.meta.url);
-const ONLY = (process.env.UMIRO_DEEP_ONLY || 'quests,wilds,jobs,mounts,hidden,woe,weather,classes,skins,wanderers,festival,treasure,today,name,creation,weapons').split(',');
+const ONLY = (process.env.UMIRO_DEEP_ONLY || 'quests,wilds,jobs,mounts,hidden,woe,weather,classes,skins,wanderers,festival,treasure,today,name,creation,weapons,teams').split(',');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const u16 = (n) => { const b = Buffer.alloc(2); b.writeUInt16LE(n); return b; };
 const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return b; };
@@ -1419,7 +1419,97 @@ async function tokens2Part() {
   return true;
 }
 
-const parts = { start: startPart, tokens: tokensPart, tokens2: tokens2Part, quests: questPart, wilds: wildsPart, jobs: jobsPart, mounts: mountsPart, hidden: hiddenPart, woe: woePart, weather: weatherPart, classes: classesPart, skins: skinsPart, wanderers: wanderersPart, festival: festivalPart, treasure: treasurePart, today: todayPart, name: namePart, creation: creationPart, weapons: weaponsPart };
+// ---------------------------------------------------------------- Teams (Salem's BB, OneeeMorePatchhh 2026-12-28)
+// Two testers on a PvP field: the same team does no damage; Pink's physical attacks do nothing to No Team; Ghost's physical attacks do
+// nothing to Fire; a kill of another team's player is +1 on /TeamRankings, a physical kill of No Team changes nothing, a magic kill of
+// No Team is -1 (never below 0); Pink is hurt when someone else heals it. The team is the character variable umi_team (set here with
+// @set; at log-in salem_teams.txt reads it from the look).
+async function teamsPart() {
+  const db = (q) => execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', 'umiro_salem', '-e', q]).toString().trim();
+  const a = await tester('TmA', 1);
+  const b = await tester('TmB');
+  await a.cmd('@blvl 99'); await a.cmd('@allstats', 900);
+  await b.cmd('@blvl 50', 900);
+  assert.equal(await gmWarp(a.mc, a.charName, 'prt_fild08', 170, 370), 'prt_fild08');
+  assert.equal(await gmWarp(b.mc, b.charName, 'prt_fild08', 171, 370), 'prt_fild08');
+  await a.cmd('@pvpon', 1500);
+  const team = async (t, n) => t.cmd(`@set umi_team ${n}`, 500);
+  const hpOf = (t, from = 0) => lastPar(t.mc.buf, 5, from);
+  const swing = async (ms = 3000) => { const from = a.mc.buf.length; attack(a, b.aid, true); await sleep(ms); stopAttack(a); await sleep(300); return hitDamage(a.mc.buf, a.aid, b.aid, from); };
+  const points = () => Number(db(`SELECT IFNULL((SELECT points FROM umiro_team_kills WHERE char_id = ${a.cid}), -1)`));
+  const killB = async (how) => {
+    const from = b.mc.buf.length;
+    await how();
+    // ZC_NOTIFY_VANISH (0x0080: id, type 1 = died) for the tester, as either connection sees it.
+    const died = (buf, at) => { for (let i = at; i + 7 <= buf.length; i++) if (buf.readUInt16LE(i) === 0x0080 && buf.readUInt32LE(i + 2) === b.aid && buf[i + 6] === 1) return true; return undefined; };
+    const af = a.mc.buf.length;
+    const again = setInterval(() => { if (hpOf(b, from) !== 0) how(); }, 2500); // ask again now and then (a lost target, a slow cast)
+    return waitFor(a.mc, (buf) => died(buf, af) || died(b.mc.buf, from) || (hpOf(b, from) === 0 ? true : undefined), 14000, 'the tester fell').catch(() => false).finally(() => clearInterval(again));
+  };
+  let ok = true;
+  const check = (label, cond) => { note('Teams', `${cond ? 'ok' : 'WRONG'}: ${label}`); if (!cond) ok = false; };
+
+  // The first swing after PvP starts never lands (the attacker isn't facing a PvP target yet): one swing on a team-mate first.
+  await team(a, 2); await team(b, 2); await sleep(1500); await swing(2000);
+  await team(a, 6); await team(b, 0);
+  let h = await swing();
+  check(`Pink's physical attacks on No Team: ${h.hits} hits for ${h.total} (should be 0)`, h.hits > 0 && h.total === 0);
+  await team(a, 2); await team(b, 2);
+  h = await swing();
+  check(`Fire on Fire in PvP: ${h.hits} hits for ${h.total} damage (should be 0)`, h.hits > 0 && h.total === 0);
+  await team(a, 7); await team(b, 2);
+  h = await swing();
+  check(`Ghost's physical attacks on Fire: ${h.hits} hits for ${h.total} (should be 0)`, h.hits > 0 && h.total === 0);
+
+  // +1 for a kill of another team (Fire kills Water)
+  await team(a, 2); await team(b, 3);
+  const fell1 = await killB(async () => { attack(a, b.aid, true); });
+  stopAttack(a); await sleep(800);
+  check(`Fire killed Water (${fell1 ? 'fell' : 'did NOT fall'}): ranking ${points()} (should be 1)`, fell1 && points() === 1);
+  // a physical kill of No Team changes nothing
+  await b.cmd('@alive', 1000); await gmWarp(b.mc, b.charName, 'prt_fild08', 171, 370); await team(b, 0);
+  const fell2 = await killB(async () => { attack(a, b.aid, true); });
+  stopAttack(a); await sleep(800);
+  check(`a physical kill of No Team (${fell2 ? 'fell' : 'did NOT fall'}): ranking ${points()} (should stay 1)`, fell2 && points() === 1);
+  // a magic kill of No Team outside the War of Emperium is -1
+  await a.cmd('@jobchange 2', 1200); await a.cmd('@allskill', 1000); await a.cmd('@allstats', 600);
+  await b.cmd('@alive', 1000); await gmWarp(b.mc, b.charName, 'prt_fild08', 171, 370);
+  const fell3 = await killB(async () => { useSkill(a, 19, 3, b.aid); }); // Fire Bolt level 3 (a short cast; asked again every 2.5 s until the tester falls)
+  await sleep(800);
+  check(`a magic kill of No Team (${fell3 ? 'fell' : 'did NOT fall'}): ranking ${points()} (should be 0)`, fell3 && points() === 0);
+  // Pink is hurt when someone else heals it
+  await a.cmd('@jobchange 4', 1200); await a.cmd('@allskill', 1000);
+  await a.cmd('@pvpoff', 1000); // a friend's heal, outside PvP
+  await b.cmd('@alive', 1000); await gmWarp(b.mc, b.charName, 'prt_fild08', 171, 370); await team(b, 6);
+  await b.cmd('@heal -150 0', 1000);
+  const before = hpOf(b);
+  await a.cmd('@heal 0 9999', 600); // the Heal's SP
+  const from = b.mc.buf.length, afrom = a.mc.buf.length;
+  useSkill(a, 28, 10, b.aid); // Heal
+  await sleep(2500);
+  const after = hpOf(b, from);
+  for (let i = afrom; i + 17 <= a.mc.buf.length; i++) if (a.mc.buf.readUInt16LE(i) === 0x09cb && a.mc.buf.readUInt16LE(i + 2) === 28) log(`heal: the Heal shown as ${a.mc.buf.readInt32LE(i + 4)} on ${a.mc.buf.readUInt32LE(i + 8)} (B is ${b.aid})`);
+  // A Heal is far more than a level 50 Novice's HP, so being hurt by it can mean falling (ZC_NOTIFY_VANISH type 1).
+  let fellToHeal = false;
+  for (const [buf, at] of [[a.mc.buf, afrom], [b.mc.buf, from]]) for (let i = at; i + 7 <= buf.length; i++) if (buf.readUInt16LE(i) === 0x0080 && buf.readUInt32LE(i + 2) === b.aid && buf[i + 6] === 1) fellToHeal = true;
+  check(`Pink healed by someone else: HP ${before} -> ${fellToHeal ? '0 (fell)' : after} (should go down)`, before > 0 && (fellToHeal || (after !== undefined && after < before)));
+  // A team change at StorytellingSalem in Prontera, for 100 ranking points
+  db(`INSERT INTO umiro_team_kills (char_id, name, team, points) VALUES (${a.cid}, 'x', 2, 150) ON DUPLICATE KEY UPDATE points = 150`);
+  assert.equal(await gmWarp(a.mc, a.charName, 'prontera', 146, 183), 'prontera');
+  const tr = await talk(a.mc, 'StorytellingSalem', ['Change my team', 'Team Earth (Green)', 'Pay 100 ranking points'], { timeout: 20000 });
+  await sleep(1000);
+  const pts = points();
+  check(`team change at StorytellingSalem: ${tr.said.slice(-1)} (points ${pts})`, pts === 50 && tr.said.some((x) => x.startsWith('Done: you\'re on')) && tr.said.some((x) => x.includes('Team Earth')));
+  // /TeamRankings answers
+  const rf = a.mc.buf.length;
+  await a.cmd('@teamrankings', 1500);
+  check('@teamrankings shows the board', a.mc.buf.subarray(rf).toString('latin1').includes('[Team Rankings]'));
+  db(`DELETE k FROM umiro_team_kills k JOIN \`char\` c ON c.char_id = k.char_id WHERE c.name LIKE 'Dp%'`);
+  a.mc.ws.close(); b.mc.ws.close();
+  return ok;
+}
+
+const parts = { start: startPart, tokens: tokensPart, tokens2: tokens2Part, quests: questPart, wilds: wildsPart, jobs: jobsPart, mounts: mountsPart, hidden: hiddenPart, woe: woePart, weather: weatherPart, classes: classesPart, skins: skinsPart, wanderers: wanderersPart, festival: festivalPart, treasure: treasurePart, today: todayPart, name: namePart, creation: creationPart, weapons: weaponsPart, teams: teamsPart };
 let allOk = true;
 for (const name of ONLY) {
   const started = Date.now();

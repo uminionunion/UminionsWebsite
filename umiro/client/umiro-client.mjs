@@ -14,7 +14,7 @@ const { createApp, resolveCorsOrigins } = await import('./src/app.js');
 const { readAliases, aliasUrl } = await import('./map-aliases.mjs');
 const { overlayKey, withOverlay, luaOverlayKey, withLuaOverlay } = await import('./umiro-text.mjs');
 const { HOUSE_MAPS } = await import('./house-maps.mjs');
-const { skinRequest, skinPalette, onyxRequest, onyxPalette, headSkinRequest, headSkinPalette, faceColours, faceReference, firstClassBodies, sharedSkinColours } = await import('./skin-palettes.mjs');
+const { skinRequest, skinPalette, onyxRequest, onyxPalette, headSkinRequest, headSkinPalette, faceColours, faceReference, firstClassBodies, sharedSkinColours, headSkinRow, skinRowHead } = await import('./skin-palettes.mjs');
 const { WILD_HOUSES, ROOM_DOORS } = await import('./house-art-list.mjs');
 const { parseRsw, parseGat, buildingAtDoor, pickFor, withHouseArt } = await import('./house-art.mjs');
 
@@ -119,22 +119,26 @@ for (const [map, [official]] of Object.entries(HOUSE_MAPS)) aliases.set(map, off
     staticRoot: path.resolve(process.env.ROBROWSER_PATH || '/robrowser'),
   });
   const port = Number(process.env.PORT || 2601);
-  // The skin colours every first class of a sex shares (skin-palettes.mjs sharedSkinColours), worked out once per sex.
+  // The skin colours for a sex (skin-palettes.mjs headSkinRow, or sharedSkinColours), worked out once per sex.
   const sharedSkin = new Map();
   const sharedFor = (sex) => {
-    if (!sharedSkin.has(sex)) sharedSkin.set(sex, Promise.all(firstClassBodies(sex).map((f) => Client.getFile(f).catch(() => null))).then((all) => sharedSkinColours(all.filter(Boolean))).catch(() => null));
+    // OneeeMorePatchhh: first the head's skin row (entries 128 to 135 of hair style 2's head, skin-palettes.mjs headSkinRow); only if
+    // that has no skin colours, the colours every first-class body shares (round 6, too wide on the real art).
+    if (!sharedSkin.has(sex)) sharedSkin.set(sex, Client.getFile(skinRowHead(sex)).catch(() => null).then((head) => headSkinRow(head)
+      || Promise.all(firstClassBodies(sex).map((f) => Client.getFile(f).catch(() => null))).then((all) => sharedSkinColours(all.filter(Boolean)))).catch(() => null));
     return sharedSkin.get(sex);
   };
   http.createServer(async (req, res) => {
-    // Skin tones (skin-palettes.mjs): body palettes 100 to 111 are made from the class's own sprite colours.
+    // Skin tones and Salem's teams (skin-palettes.mjs): body palettes 100 to 203 are made from the class's own sprite colours.
     const skin = (req.method === 'GET' || req.method === 'HEAD') ? skinRequest(req.url) : null;
     if (skin) {
       // The face's colours (hair style 2's two dyes) tell which of the body's entries are skin (skin-palettes.mjs skinEntries).
-      const ref = faceReference(skin);
-      const face = faceColours(await Client.getFile(ref.a).catch(() => null), await Client.getFile(ref.b).catch(() => null));
+      // A Doram has no skin tone and a human head of no use here: only the team's dye (Salem's Server), on its own colours.
+      const ref = skin.doram ? null : faceReference(skin);
+      const face = ref ? faceColours(await Client.getFile(ref.a).catch(() => null), await Client.getFile(ref.b).catch(() => null)) : null;
       // Round 6: first the colours every first class of this sex shares (the real art keeps no skin row; Salem's VPS check).
-      const shared = await sharedFor(skin.sprite.split('/').slice(-2, -1)[0]);
-      const pal = skinPalette(await Client.getFile(skin.sprite).catch(() => null), skin.tone, face, shared);
+      const shared = skin.doram ? null : await sharedFor(skin.sprite.split('/').slice(-2, -1)[0]);
+      const pal = skinPalette(await Client.getFile(skin.sprite).catch(() => null), skin.tone, face, shared, skin.team);
       if (!pal) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': pal.length, 'cache-control': 'max-age=86400', 'access-control-allow-origin': '*' });
       return res.end(req.method === 'HEAD' ? undefined : pal);

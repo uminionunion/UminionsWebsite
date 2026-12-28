@@ -18,13 +18,29 @@ type Report = {
   events: { at: string; level: 'info' | 'warn' | 'error'; world: string | null; message: string }[];
   // Athena's Server's next unlock (Salem, 2026-12-27): a green light once its count of people online at once was reached.
   // Athena's Server (Salem, 2026-12-27): a toggle for each step. A green light once a step's count of people online at once was
-  // reached; a step's toggle is live once it's built and tested (ready) and the step before it is open; the newest open step closes.
+  // reached; a step's toggle is live once it's built and tested (ready). ~~The step before it open first; only the newest open step
+  // closes~~ (Salem, 2026-12-28: each episode stands on its own).
   athena?: {
     step: number; name: string; players: number | null; next: { step: number; name: string; need: number; lands: string } | null; reached: boolean; reachedAt: string | null;
-    pending: { step: number; name: string; madeAt: string } | null; autoOpen?: boolean; lastStep?: number; mode?: 'prere' | 'renewal';
-    steps?: { step: number; name: string; need: number; lands: string; open: boolean; reached: boolean; ready: boolean; canOpen: boolean; canClose: boolean; renewal?: boolean }[];
+    pending: { step: number; name: string; madeAt: string } | null; autoOpen?: boolean; lastStep?: number; mode?: string; openCount?: number;
+    // Two servers (Salem, 2026-12-28, OneeeMorePatchhh): each episode's switch stands on its own; world = the server that runs it.
+    servers?: { classic?: { online: boolean; players: number | null } | null; renewal?: { online: boolean; players: number | null } | null };
+    steps?: { step: number; name: string; need: number; lands: string; open: boolean; reached: boolean; ready: boolean; canOpen: boolean; canClose: boolean; renewal?: boolean; world?: string; serverOnline?: boolean }[];
   } | null;
+  // Union Tokens (Salem, 2026-12-28, OneeeMorePatchhh): on by themselves once Athena's Server opens the third classes, or earlier with
+  // the switch here; every unionDollar purchase on every world with its steps (kept 7 days, or 90 days when it had an error).
+  tokens?: {
+    on: boolean; adminOn: boolean; athenaStep: number; autoStep: number; autoStepName: string; keepDays: number; keepErrorDays: number;
+    totals: { paid: number; paidDollars: number; refused: number; waiting: number; errors: number };
+    purchases: TokenPurchase[];
+  };
 };
+type TokenPurchase = {
+  world: World['id']; exchangeId: number; memberId: number | null; accountId: number | null; character: string; dollars: number; tokens: number;
+  state: 'asked' | 'sending' | 'paid' | 'refused' | 'unsure'; handed?: boolean; error: boolean;
+  steps: { at: string; step: string; level: 'info' | 'warn' | 'error'; message: string }[];
+};
+const TOKEN_STATE: Record<TokenPurchase['state'], string> = { asked: 'Asked', sending: 'Asking the website', paid: 'Paid', refused: 'Refused', unsure: 'Waiting for the website' };
 type Players = {
   signedUp: number; onlineCount: Record<string, number>;
   accounts: { uminionUserId: number; accountId: number; gameUsername: string; madeAt: string | null; lastLogin: string | null; logins: number; banned: boolean; locked: boolean; anonymous: string | null; online: { world: string; name: string }[] }[];
@@ -52,7 +68,7 @@ export default function UmiroAdminPanel({ onClose }: { onClose: () => void }) {
       setSure(key);
       setOpening(open
         ? `Press again to open ${name} (${lands}) for everyone on Athena's Server.${reached ? '' : " Its count of people online at once hasn't been reached yet."} The game announces it to all players.`
-        : `Press again to close ${name}: Athena's Server goes back a step, and players in its lands go to Prontera.`);
+        : `Press again to close ${name} for now: players in it go back to the umiRO window to pick another episode. The other episodes stay as they are.`);
       return;
     }
     setSure('');
@@ -60,7 +76,7 @@ export default function UmiroAdminPanel({ onClose }: { onClose: () => void }) {
     try {
       const res = await fetch('/umiro/api/admin/athena-step', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ step, open }) });
       const body = await res.json().catch(() => ({}));
-      setOpening(res.ok ? (open ? `${body.name} opens within a minute.` : `Athena's Server goes back to ${body.name} within a minute.`) : body?.error || `The umiRO portal answered ${res.status}.`);
+      setOpening(res.ok ? (open ? `${body.name} opens within 10 seconds.` : `${body.name} closes within 10 seconds.`) : body?.error || `The umiRO portal answered ${res.status}.`);
       void load();
     } catch { setOpening("The umiRO portal isn't answering."); }
   };
@@ -83,6 +99,22 @@ export default function UmiroAdminPanel({ onClose }: { onClose: () => void }) {
       setBanNote(res.ok ? `${label} is ${banned ? 'banned' : 'unbanned'}.` : body?.error || `The umiRO portal answered ${res.status}.`);
       void loadPlayers();
     } catch { setBanNote("The umiRO portal isn't answering."); }
+  };
+
+  // Union Tokens: the switch (a second press does it) and which purchases to show.
+  const [tokenSure, setTokenSure] = useState(false);
+  const [tokenNote, setTokenNote] = useState('');
+  const [tokenShow, setTokenShow] = useState<'all' | 'paid' | 'failed' | 'waiting'>('all');
+  const [tokenOpen, setTokenOpen] = useState<string>('');
+  const switchTokens = async (on: boolean) => {
+    if (!tokenSure) { setTokenSure(true); setTokenNote(on ? 'Press again to switch Union Tokens on for every world now, before Athena\'s Server opens the third classes.' : 'Press again to switch your early switch off (Union Tokens stay on if Athena\'s Server has opened the third classes).'); return; }
+    setTokenSure(false);
+    try {
+      const res = await fetch('/umiro/api/admin/tokens', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on }) });
+      const body = await res.json().catch(() => ({}));
+      setTokenNote(res.ok ? `Union Tokens are ${body.on ? 'on' : 'off'} now. Every world has it at once.` : body?.error || `The umiRO portal answered ${res.status}.`);
+      void load();
+    } catch { setTokenNote("The umiRO portal isn't answering."); }
   };
 
   const load = useCallback(async () => {
@@ -131,18 +163,20 @@ export default function UmiroAdminPanel({ onClose }: { onClose: () => void }) {
             {report.athena?.steps && (
               <div className="mb-3 rounded border border-white/10 bg-[#111827] p-2" data-umiro-admin-athena={report.athena.reached ? 'reached' : 'waiting'}>
                 <p className="mb-1 text-xs">
-                  <b>Athena's Server</b> is at {report.athena.name}, with {report.athena.players ?? 0} on now.
-                  {report.athena.pending && <span className="text-amber-300"> {report.athena.pending.name} is on its way (asked {when(report.athena.pending.madeAt)}).</span>}
-                  {' '}<span className="text-gray-400">Rules: {report.athena.mode === 'renewal' ? 'renewal' : 'classic'}. Opening steps by itself: {report.athena.autoOpen ? 'on' : 'off'} (README "Athena's Server: opening steps automatically").</span>
+                  <b>Athena's Server</b>: {report.athena.openCount ?? 0} of {report.athena.steps.length} episodes open, {report.athena.players ?? 0} on now.
+                  {' '}<span className="text-gray-400" data-umiro-admin-athena-servers>
+                    Classic server (Chapters 1 to 4): {report.athena.servers?.classic?.online ? 'up' : 'down'}. Renewal server (Chapters 5 to 7): {report.athena.servers?.renewal?.online ? 'up' : 'down'}.
+                    {' '}Each episode switches on or off by itself, in any order. Opening episodes by itself: {report.athena.autoOpen ? 'on' : 'off'} (README "Athena's Server: opening steps automatically").
+                  </span>
                 </p>
                 <ul className="max-h-64 space-y-1 overflow-y-auto" data-umiro-admin-steps>
                   {report.athena.steps.map(x => (
                     <li key={x.step} className="flex flex-wrap items-center gap-2 text-xs" data-umiro-admin-step={x.step} data-umiro-admin-step-open={x.open ? 'yes' : 'no'}>
                       <span className={`inline-block h-3 w-3 rounded-full ${x.reached ? 'bg-green-400' : 'bg-gray-500'}`} title={x.reached ? 'Its count of people online at once was reached' : 'Its count of people online at once is not reached yet'} aria-hidden />
                       <span className={`mr-auto ${x.open ? 'text-white' : 'text-gray-400'}`}>
-                        <b>{x.name}</b>{x.need ? ` (${x.need.toLocaleString()} at once)` : ''}: {x.lands}{!x.ready && !x.open ? <span className="text-gray-500"> · not built and tested yet</span> : null}{x.renewal && !x.open && report.athena?.mode !== 'renewal' ? <span className="text-gray-500"> · needs renewal rules first</span> : null}
+                        <b>{x.name}</b>{x.need ? ` (${x.need.toLocaleString()} at once)` : ''}: {x.lands}{!x.ready && !x.open ? <span className="text-gray-500"> · not built and tested yet</span> : null}{x.step === 141 || x.step === 11 ? <span className="text-gray-500"> · {x.renewal ? 'renewal server' : 'classic server'}</span> : null}{!x.serverOnline ? <span className="text-amber-300"> · its server is down</span> : null}
                       </span>
-                      <button type="button" role="switch" aria-checked={x.open} disabled={!(x.canOpen || x.canClose) || Boolean(report.athena?.pending)}
+                      <button type="button" role="switch" aria-checked={x.open} disabled={!(x.canOpen || x.canClose)}
                         onClick={() => { void toggle(x.step, !x.open, x.name, x.lands, x.reached); }}
                         className={`h-6 rounded-full border px-2 font-bold disabled:cursor-not-allowed disabled:opacity-40 ${x.open ? 'border-green-400 bg-green-600 text-white' : 'border-white/30 bg-transparent text-gray-200'}`}
                         data-umiro-admin-open={x.canOpen ? 'open' : x.canClose ? 'close' : 'off'}>
@@ -213,6 +247,55 @@ export default function UmiroAdminPanel({ onClose }: { onClose: () => void }) {
                 </table>
               </div>
             )}
+            {report.tokens && (() => {
+              const t = report.tokens;
+              const shown = t.purchases.filter(p => tokenShow === 'all' || (tokenShow === 'paid' ? p.state === 'paid' : tokenShow === 'failed' ? p.state === 'refused' || p.error : p.state !== 'paid' && p.state !== 'refused'));
+              return (
+                <div className="mb-3 rounded border border-white/10 p-2" data-umiro-admin-tokens data-umiro-tokens-on={t.on ? 'yes' : 'no'}>
+                  <div className="mb-1 flex flex-wrap items-center gap-2">
+                    <p className="mr-auto font-semibold">Union Tokens: <span className={t.on ? 'text-green-300' : 'text-gray-400'}>{t.on ? 'on' : 'off'}</span></p>
+                    <Button type="button" variant="outline" className="h-7 border-white/30 px-2 text-xs text-white" onClick={() => { void switchTokens(!t.adminOn); }} data-umiro-tokens-switch>
+                      {tokenSure ? 'Press again' : t.adminOn ? 'Switch my early switch off' : 'Switch on now'}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-gray-300">
+                    {t.athenaStep >= t.autoStep ? `On by themselves: Athena's Server opened the third classes (${t.autoStepName}).` : `They switch on by themselves when Athena's Server opens the third classes (${t.autoStepName}).`}
+                    {t.adminOn ? ' Your early switch is on.' : ''} Each world's tokens stay on that world.
+                  </p>
+                  {tokenNote && <p className="mt-1 text-xs text-amber-200" data-umiro-tokens-note>{tokenNote}</p>}
+                  <p className="mt-2 text-xs">Purchases with unionDollars: <b>{t.totals.paid}</b> paid (${t.totals.paidDollars}), <b>{t.totals.refused}</b> refused, <b>{t.totals.waiting}</b> waiting, <b className={t.totals.errors ? 'text-red-300' : ''}>{t.totals.errors}</b> with errors. Tokens are handed over only after the website took the dollars. Kept {t.keepDays} days, or {t.keepErrorDays} days with an error.</p>
+                  <div className="mt-1 flex flex-wrap gap-1 text-xs" role="group" aria-label="Show purchases">
+                    {(['all', 'paid', 'failed', 'waiting'] as const).map(k => (
+                      <button key={k} type="button" onClick={() => setTokenShow(k)} className={`rounded border px-2 py-0.5 ${tokenShow === k ? 'border-amber-400 text-amber-200' : 'border-white/20 text-gray-300'}`} data-umiro-tokens-filter={k}>{k === 'all' ? 'All' : k === 'paid' ? 'Paid' : k === 'failed' ? 'Failed or errors' : 'Waiting'}</button>
+                    ))}
+                  </div>
+                  {shown.length === 0 ? <p className="mt-1 text-xs text-gray-400">No purchases to show.</p> : (
+                    <table className="mt-1 w-full text-xs" data-umiro-tokens-table>
+                      <thead><tr className="text-left text-gray-400"><th className="pr-2">When</th><th className="pr-2">World</th><th className="pr-2">Who</th><th className="pr-2">Amount</th><th className="pr-2">State</th></tr></thead>
+                      <tbody>
+                        {shown.map(p => {
+                          const key = `${p.world}:${p.exchangeId}`;
+                          return (
+                            <React.Fragment key={key}>
+                              <tr className={`cursor-pointer border-t border-white/5 ${p.error ? 'text-red-200' : ''}`} onClick={() => setTokenOpen(tokenOpen === key ? '' : key)} data-umiro-token-purchase={key}>
+                                <td className="pr-2 text-gray-400">{when(p.steps[0]?.at ?? '')}</td>
+                                <td className="pr-2">{nameOf(p.world)}</td>
+                                <td className="pr-2">{p.character}{p.memberId !== null ? ` (user ${p.memberId})` : ''}</td>
+                                <td className="pr-2">${p.dollars} → {p.tokens} tokens</td>
+                                <td className="pr-2">{TOKEN_STATE[p.state] ?? p.state}{p.handed ? ', handed over' : ''}</td>
+                              </tr>
+                              {tokenOpen === key && p.steps.map((st, i) => (
+                                <tr key={i} className={st.level === 'error' ? 'text-red-300' : st.level === 'warn' ? 'text-amber-200' : 'text-gray-400'}><td className="pr-2 pl-3">{when(st.at)}</td><td colSpan={4}>{st.step}: {st.message}</td></tr>
+                              ))}
+                            </React.Fragment>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              );
+            })()}
             <p className="mb-1 font-semibold">Log (newest first)</p>
             {report.events.length === 0 ? <p className="text-xs text-gray-400">Nothing logged yet.</p> : (
               <ul className="space-y-1" data-umiro-admin-log>

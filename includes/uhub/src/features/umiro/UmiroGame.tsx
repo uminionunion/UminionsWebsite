@@ -19,7 +19,12 @@ interface UnlockStep { step: number; name: string; need: number; lands: string; 
 interface WorldStatus { id: WorldId; name: string; episode: string; step?: number; rates: string; mode: string; online: boolean; players: number | null; woe?: WoeStatus; pvp?: PvpStatus; unlocks?: { step: number; players: number | null; next: UnlockStep[] } }
 interface StatusAnswer { worlds: WorldStatus[]; woe: WoeStatus }
 interface AthenaDead { charId: number; name: string; hoursLeft: number | null; revivable: boolean; auctioned?: boolean }
-interface AthenaForMember { choice: number; steps: { step: number; name: string }[]; dead: AthenaDead[]; revivePrice?: number }
+// Athena's two servers (OneeeMorePatchhh): every episode with its own switch; `world` = the server that runs it ('odinre' = Chapters 5 to 7).
+interface AthenaStepOption { step: number; name: string; open?: boolean; world?: AthenaServer }
+interface AthenaForMember { choice: number; steps: AthenaStepOption[]; dead: AthenaDead[]; revivePrice?: number; world?: AthenaServer; playing?: number; choiceOpen?: boolean }
+type AthenaServer = 'odin' | 'odinre';
+/** What the game frame opens: a world, or Athena's renewal server (Athena's card's Play button, for a Chapter 5 to 7 episode). */
+type PlayId = WorldId | 'odinre';
 interface AccountAnswer { member: string; hasAccount: boolean; gameUsername: string; locked: boolean; athena?: AthenaForMember }
 
 // Shown while the game servers can't be reached, so the window still explains what umiRO is.
@@ -30,7 +35,7 @@ export const UMIRO_WORLDS_FALLBACK: WorldStatus[] = [
 ];
 // Odin and Loki hold WoE on Tuesdays and Saturdays, Salem every day; always 5:30 to 7:30 PM Eastern.
 export const UMIRO_WOE_DAYS: Record<WorldId, string> = { odin: 'Tuesdays and Saturdays', loki: 'Tuesdays and Saturdays', salem: 'Every day' };
-export const UMIRO_PLAY_URL = (world: WorldId) => `/umiro/play/umiro.html?world=${world}`;
+export const UMIRO_PLAY_URL = (world: PlayId) => `/umiro/play/umiro.html?world=${world}`;
 // Salem's words for each world (2026-12-27, second list). Where a text is long, the first part shows with "..." after it; pressing the
 // "..." shows the rest with a "<<<" to fold it again (More, below). { short, rest } = the part shown first, and the rest.
 type Folded = { short: string; rest?: string; gap?: string };
@@ -41,7 +46,7 @@ export const UMIRO_WORLD_ABOUT: Record<'loki' | 'salem', Folded> = {
   loki: { short: 'Latest Chapter/Episode & Classes' },
   salem: {
     // Salem (2026-12-28, 7B): the 18+ part is now the "18+" label's note by the title (UMIRO_AGE_NOTES), so it no longer repeats here.
-    short: 'umiRO customs: [new maps, quests, mounts,NPCs, &',
+    short: 'umiRO customs: [new maps, quests, mounts, NPCs, &', // Salem (2026-12-28, A.4): a space after the comma
     rest: ' more] Latest Chapter/Episode & Classes',
   },
 };
@@ -66,14 +71,22 @@ export const UMIRO_WORLD_RATES: Record<WorldId, string> = {
 };
 // J.1 to J.3: a few words under each world's Play button. Salem's "It's Recommended to Start Here" is bright, bold and underlined (J.2).
 export const UMIRO_WORLD_NOTES: Record<WorldId, Folded> = {
-  odin: {
-    short: 'Max lvl of: 99/70 (Really Hard & Slow [Chapters & Episodes progress slowly over months]. Not Really Recommended for NewFolk unless',
-    rest: " you're really into HardCoreMode. It's Really Recommended to start with Salem's Server, get a hang of the everything while you build overTime. Get out your frustrations and innerDemons over at Loki's Server (especially around Loki's pvp times). and: THEN, when you are EXPERIENCED, AND GOT THE HANG OF IT ALL, join usss here at Athena. Where you can only ever create one character. And when this (Athena's Server) reaches the last chapter and episode? when your character dies? it: \"dies.\"",
-  },
-  loki: { short: 'Max lvl 255/70 (Easy-Medium Server [with faster lvling] & UpToDate with latest Class&Job releases).' },
+  // Salem (2026-12-28, A.9): ~~"... progress slowly over months]. Not Really Recommended for NewFolk unless" + the rest~~; the advice
+  // moved into Athena's "i" box (UMIRO_ATHENA_INFO_EXTRA).
+  odin: { short: 'Max lvl of: 99/70 (Really Hard & Slow [Chapters & Episodes progress very-slowly- over MONTHS!])' },
+  // Salem (2026-12-28, A.3): ~~"Max lvl 255/70 (Easy-Medium Server [with faster lvling] & UpToDate with latest Class&Job releases)."~~
+  loki: { short: 'Max lvl 255/70 (Easy-Medium Server)' },
   // Salem (2026-12-28, D4): no "[It's Recommended to Start Here:]" here any more; the yellow label over the Play button says it.
-  salem: { short: "Max lvl 255/70 (A Medium-Hard Server that's UpToDate with the latest Class&Job releases.)" },
+  // Salem (2026-12-28, A.5): ~~"Max lvl 255/70 (A Medium-Hard Server that's UpToDate with the latest Class&Job releases.)"~~
+  salem: { short: 'Max lvl 255/70 (A Medium-Hard Server)' },
 };
+// Salem (2026-12-28, A.9): Athena's advice, moved from under its Play button into its "i" box, with its "..." and "<<<".
+export const UMIRO_ATHENA_INFO_EXTRA: Folded = {
+  short: 'Not Really Recommended for NewFolk unless',
+  rest: " you're really into HardCoreMode. It's Really Recommended to start with Salem's Server, get a hang of the everything while you build overTime. Get out your frustrations and innerDemons over at Loki's Server (especially around Loki's pvp times). and: THEN, when you are EXPERIENCED, AND GOT THE HANG OF IT ALL, join usss here at Athena. Where you can only ever create one character. And when this (Athena's Server) reaches the last chapter and episode? when your character dies? it: \"dies.\"",
+};
+// Salem (2026-12-28, A.10): ~~"Log in to Uminion to play umiRO. The game uses the same username and password."~~
+export const UMIRO_SIGNED_OUT_TEXT = 'Log in to Uminion to play umiRO. the game uses the same username and password for initial-Log-in.';
 // J.1: moved from under Salem's Play button to the bottom of its "i" box. (Salem's PvP days today: Sunday, Tuesday, Wednesday, Thursday.)
 export const UMIRO_SALEM_INFO_EXTRA = 'This is a Very Heavily Customized Game with PVP also enabled 90% of the week.';
 // I.1 to I.3: each world's Play button.
@@ -165,11 +178,10 @@ const More = ({ text }: { text: Folded }) => {
 const clock = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '');
 // Salem (2026-12-28, 5A to 6C): shorter times ("they'll figure it out"): "5:30PM", "8PM", or "5:30" with no AM or PM.
 const tight = (iso: string | null, keepMinutes = true) => clock(iso).replace(/\s+/g, '').replace(/\.?([AaPp])\.?[Mm]\.?/, (_m, a) => `${a.toUpperCase()}M`).replace(keepMinutes ? /$^/ : /:00(?=[AP]M|$)/, '');
-const bare = (iso: string | null) => tight(iso).replace(/[AP]M$/, '');
-const dayBare = (iso: string | null) => (iso ? `${new Date(iso).toLocaleDateString(undefined, { weekday: 'short' })} ${bare(iso)}` : '');
+const dayTight = (iso: string | null) => (iso ? `${new Date(iso).toLocaleDateString(undefined, { weekday: 'short' })} ${tight(iso)}` : '');
 /** "Ch 2, Ep 1" for "Chapter 2, Episode 1". */
 const shortStep = (name?: string | null) => (name || '').replace(/Chapter (\d+), Episode (\d+)/, 'Ch $1, Ep $2');
-const shown = (id: WorldId) => UMIRO_DISPLAY_NAMES[id];
+const shown = (id: PlayId) => UMIRO_DISPLAY_NAMES[id === 'odinre' ? 'odin' : id];
 // Messages the game (inside the frame, /umiro/play/umiro.html) sends this window: a toast to show in the site's colours, leave the
 // game (back to the worlds), or switch to another world from the game's login box. Only this site's own page is listened to.
 type GameMessage = { type: 'umiro:toast'; text: string; tone?: 'orange' | 'black' } | { type: 'umiro:leave' } | { type: 'umiro:world'; world: WorldId };
@@ -207,7 +219,8 @@ const WoePvpRow = ({ world, fs, icon, woeFor, wideRow = false }: { world: WorldS
     woe = ['WoE- Becomes Unlocked', `During: ${shortStep(w.opensAt)}`];
   } else {
     // Salem (2026-12-28, 5A): "WoE: Tuesdays & Saturdays" on one line, then "Next WoE: Tue 5:30". ~~"... your time"~~
-    woe = ['WoE: Tuesdays & Saturdays', w ? (w.active ? `Live now, until ${bare(w.currentEnd)}` : `Next WoE: ${dayBare(w.nextStart)}`) : woeFor(world)];
+    // Salem (2026-12-28, A.1): "Tue 5:30PM", with the PM. ~~dayBare (no AM or PM)~~
+    woe = ['WoE: Tuesdays & Saturdays', w ? (w.active ? `Live now, until ${tight(w.currentEnd)}` : `Next WoE: ${dayTight(w.nextStart)}`) : woeFor(world)];
   }
   let pvp: string[] = [];
   if (p) {
@@ -217,10 +230,12 @@ const WoePvpRow = ({ world, fs, icon, woeFor, wideRow = false }: { world: WorldS
     // Prontera", "On now, until ..."~~; ~~"Sun, Tue, Wed, Thu, all day (Eastern)"~~; ~~"Opens at Chapter 2, Episode 16, then weekends"~~.
     // Athena's weekends run midnight to midnight: Saturday 12:00 AM to Monday 12:00 AM, Eastern (npc/umiro_pvp_odin.txt).
     void now;
-    if (p.rule === 'nightly') pvp = [`Every Night, ${tight(p.nextStart, false)}-${tight(p.nextEnd, false)}.`];
-    else if (p.rule === 'days') pvp = [days];
-    else if (p.rule === 'weekends') pvp = ['Weekends; Midnight to Midnight.'];
-    else pvp = ['Then on Weekends; Midnight to Midnight.'];
+    // Salem (2026-12-28, A.2, A.6, A.8): Loki's and Salem's on one line each (kept from wrapping), Athena's in two.
+    // ~~`Every Night, 8PM-8AM.`~~ ~~"Sun, Tue, Wed, Thu"~~ ~~'Then on Weekends; Midnight to Midnight.'~~
+    if (p.rule === 'nightly') pvp = [`EveryNight: ${tight(p.nextStart, false)}-${tight(p.nextEnd, false)}`];
+    else if (p.rule === 'days') pvp = [days.replace(/, ([^,]+)$/, ', & $1')];
+    else if (p.rule === 'weekends') pvp = ['Weekends;', 'Midnight to Midnight.'];
+    else pvp = ['Then on Weekends;', 'Midnight to Midnight.'];
   }
   // Salem (2026-12-27): a dot by the WoE lines, dark gray, bright gold while WoE is on. Athena's has none until its War of Emperium
   // opens (Chapter 2, Episode 1): then take its id out of the line below so it shows there too.
@@ -232,7 +247,7 @@ const WoePvpRow = ({ world, fs, icon, woeFor, wideRow = false }: { world: WorldS
       {p && (
         <div className="min-w-0 text-right" data-umiro-pvp={world.id} data-umiro-pvp-on={p.on ? 'yes' : 'no'}>
           <p style={{ margin: 0 }}><span style={PLATINUM_TEXT} data-umiro-pvp-head>{p.rule === 'locked' ? `PVP Opens ${shortStep(p.opensAt)}` : 'PVP:'}</span> <span className="ml-1 inline-block rounded-full align-middle" style={{ ...icon(10), background: p.on ? GREEN_DOT : BRIGHT }} /></p>
-          {pvp.filter(Boolean).map((line, i) => <p key={i} style={{ margin: 0 }}><span style={PLATINUM_TEXT} data-umiro-pvp-line>{line}</span></p>)}
+          {pvp.filter(Boolean).map((line, i) => <p key={i} className={p.rule === 'nightly' || p.rule === 'days' ? 'whitespace-nowrap' : ''} style={{ margin: 0 }}><span style={PLATINUM_TEXT} data-umiro-pvp-line>{line}</span></p>)}
         </div>
       )}
     </div>
@@ -249,7 +264,6 @@ const AthenaSteps = ({ world, fs, icon }: { world: WorldStatus; fs: Sizer; icon:
   // Salem (2026-12-28, D1, D2, 7C): "(18+only. Semi-Moderated-around: Chapter/&Episode Upgrades.)" is now the "18+" label's note
   // (UMIRO_AGE_NOTES.odin), and "Latest Chapter/Episode & Classes" moved down beside the second unlock, left of it.
   const stepLine = world.episode;
-  const latestLine = 'Latest Chapter/Episode & Classes';
   const right: React.ReactNode[] = first ? [
     <span key="a" style={{ color: firstColor }} data-umiro-unlock={first.step} data-umiro-unlock-reached={first.reached ? 'yes' : 'no'}><Dot color={first.reached ? GREEN_DOT : DARK} icon={icon} />{first.name},</span>,
     <span key="b" style={{ color: firstColor }}>unlocks at:</span>,
@@ -272,7 +286,8 @@ const AthenaSteps = ({ world, fs, icon }: { world: WorldStatus; fs: Sizer; icon:
     <div className="mb-1 grid gap-x-3 gap-y-4" style={{ gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)' }} data-umiro-athena-steps>
       <p className="min-w-0 break-words text-gray-300" style={{ ...fs(14), ...line }} data-umiro-athena-group="text">{stepLine}</p>
       <div className="min-w-0 break-words text-right" style={fs(12)} data-umiro-athena-group="first">{yellow.map((t, i) => <p key={i} style={line}>{t}</p>)}</div>
-      <p className="min-w-0 break-words text-gray-300" style={{ ...fs(14), ...line }} data-umiro-athena-group="latest">{latestLine}</p>
+      {/* Salem (2026-12-28, A.7): ~~"Latest Chapter/Episode & Classes" on the left~~; the second unlock keeps its place on the right. */}
+      <span data-umiro-athena-group="latest" />
       {blue.length > 0 ? <div className="min-w-0 break-words text-right" style={fs(12)} data-umiro-athena-group="second">{blue.map((t, i) => <p key={i} style={line}>{t}</p>)}</div> : <span />}
     </div>
   );
@@ -298,6 +313,11 @@ const AthenaCount = ({ world, fs, icon }: { world: WorldStatus; fs: Sizer; icon:
 // first), and the revive for a character that died on the last episode: 100 Union Tokens, then 10 more each time (the portal says
 // what this member's next revive costs). The game reads the episode choice at the next login.
 export const UMIRO_REVIVE_TOKENS = 100;
+/** Why a character stayed on the other Athena's server when its member picked an episode (the umiRO portal's moveAthenaChars). */
+export const UMIRO_STAYED_WHY: Record<string, string> = {
+  dead: 'it died on the last episode; revive it first', 'guild leader': 'it leads a guild', 'party leader': 'it leads a party',
+  'name taken': 'its name is taken on the other server', 'no free slot': 'no free character slot there',
+};
 // AAA (Salem, 2026-12-27): War of Emperium while it's live is gold, never red ("red font makes it seem like errors are going on. WoE is
 // a wonderful thing"). The words take the gold of the signed-in name; the box takes umiRadio's gold (.uhub-radio-gold in index.css:
 // #8a5a00, #c99700, #ffd84d, #fff3b0, #f5c400, #b07d00), a shade or two lighter, and see-through so the gold words stay readable.
@@ -320,28 +340,42 @@ const AthenaPicker = ({ athena, fs, onChanged }: { athena: AthenaForMember; fs: 
   };
   const pick = async (step: number) => {
     const { ok, answer } = await post('/umiro/api/athena/episode', { step });
-    setMessage(ok ? (step ? `You'll play ${answer?.name} on Athena's Server from your next login.` : "You'll play the newest episode on Athena's Server from your next login.") : answer?.error ?? 'That didn\'t work.');
+    const a = answer as { name?: string; error?: string; moved?: { name: string }[]; stayed?: { name: string; why: string; opensAt?: string }[] } | null;
+    let text = ok ? `You'll play ${a?.name} on Athena's Server from your next login.` : a?.error ?? 'That didn\'t work.';
+    // Salem (2026-12-28): characters go with the member between Athena's two servers; one whose class came later stays behind.
+    if (ok && a?.moved?.length) text += ` ${a.moved.map(m => m.name).join(', ')} came along.`;
+    if (ok && a?.stayed?.length) text += ' ' + a.stayed.map(x => (x.why === 'class' ? `${x.name} stayed behind: its class opens at ${x.opensAt}. You can make a new character for this episode.` : `${x.name} stayed behind (${UMIRO_STAYED_WHY[x.why] ?? x.why}).`)).join(' ');
+    setMessage(text);
     if (ok) onChanged();
   };
   const revive = async (dead: AthenaDead) => {
     if (sure !== dead.charId) { setSure(dead.charId); return; }
     setSure(null);
     const { ok, answer } = await post('/umiro/api/athena/revive', { charId: dead.charId });
-    setMessage(ok ? `${answer?.name} is back. ${answer?.tokensLeft ?? 0} Union Tokens left on your Salem's characters.` : answer?.error ?? 'That didn\'t work.');
+    setMessage(ok ? `${answer?.name} is back. ${answer?.tokensLeft ?? 0} Union Tokens left on your Athena's characters.` : answer?.error ?? 'That didn\'t work.');
     if (ok) onChanged();
   };
-  if (athena.steps.length < 2 && !athena.dead.length) return null;
+  // Salem (2026-12-28, OneeeMorePatchhh): every episode in the list, each one open or closed on its own switch (~~only the episodes
+  // up to the world's step, "Play an earlier episode"~~). A closed one shows but can't be picked.
+  if (!athena.steps.length && !athena.dead.length) return null;
+  const closedPick = athena.choice > 0 && athena.choiceOpen === false;
   return (
     <div className="mt-2" style={fs(12)} data-umiro-athena-picker>
-      {athena.steps.length >= 2 && (
+      {athena.steps.length > 0 && (
         <label className="flex flex-wrap items-center gap-2 text-gray-300">
-          <span>Play an earlier episode:</span>
+          <span>Athena's episode:</span>
           <select value={athena.choice} disabled={busy} onChange={e => { void pick(Number(e.target.value)); }}
             className="rounded border border-white/20 bg-[#0b1220] px-2 py-1 text-white" style={fs(12)} data-umiro-athena-episode>
-            {athena.steps.map((x, i) => <option key={x.step} value={i === 0 ? 0 : x.step}>{x.name}{i === 0 ? ' (newest)' : ''}</option>)}
+            <option value={0}>The newest open episode</option>
+            {athena.steps.map(x => (
+              <option key={x.step} value={x.step} disabled={x.open === false && x.step !== athena.choice} data-umiro-athena-step={x.step} data-umiro-athena-open={x.open === false ? 'no' : 'yes'}>
+                {x.name}{x.open === false ? ' (closed for now)' : ''}
+              </option>
+            ))}
           </select>
         </label>
       )}
+      {closedPick && <p className="mt-1 text-amber-200" data-umiro-athena-closed>The episode you picked is closed for now. Pick another one to play.</p>}
       {athena.dead.map(d => {
         const price = athena.revivePrice ?? UMIRO_REVIVE_TOKENS;
         return (
@@ -378,7 +412,7 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
   const [statusFailed, setStatusFailed] = useState(false);
   const [account, setAccount] = useState<AccountAnswer | null>(null);
   const [accountState, setAccountState] = useState<'loading' | 'signed-out' | 'ready' | 'blocked' | 'error'>('loading');
-  const [playing, setPlaying] = useState<WorldId | null>(null);
+  const [playing, setPlaying] = useState<PlayId | null>(null);
   const [infoOpen, setInfoOpen] = useState<WorldId | null>(null); // Salem: the white "i" shows that world's War of Emperium
   // ~~showPasswordForm, password, password2, sex, saving, formMessage~~ (rounds 1 to 151: a separate game password form).
   // Phones (round 152, Salem: "works for mobile aswell very well"): full screen only where the browser offers it (not iPhones).
@@ -423,7 +457,7 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
       if (!data || typeof data !== 'object') return;
       if (data.type === 'umiro:toast' && typeof data.text === 'string') showUhubToast(data.text.slice(0, 300), { tone: data.tone === 'black' ? 'black' : 'orange', ms: 5000 });
       else if (data.type === 'umiro:leave') setPlaying(null);
-      else if (data.type === 'umiro:world' && (data.world === 'odin' || data.world === 'loki' || data.world === 'salem')) setPlaying(data.world);
+      else if (data.type === 'umiro:world' && (data.world === 'odin' || data.world === 'loki' || data.world === 'salem')) setPlaying(data.world === 'odin' && account?.athena?.world === 'odinre' ? 'odinre' : data.world);
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
@@ -555,6 +589,7 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
                     <div className={`mb-2 rounded-lg border p-2 ${world.woe?.active ? '' : 'border-amber-400/30 bg-amber-500/10 text-amber-100'}`} style={{ ...fs(12), ...(world.woe?.active ? WOE_LIVE_BOX : {}) }} data-umiro-woe={world.woe?.active ? 'live' : 'scheduled'} data-umiro-woe-for={world.id}>
                       <span className="font-bold">War of Emperium:</span> {woeInfo(world)}
                       {world.id === 'salem' && <p className="mt-1" data-umiro-info-extra>{UMIRO_SALEM_INFO_EXTRA}</p>}
+                      {world.id === 'odin' && <p className="mt-1" data-umiro-info-extra><More text={UMIRO_ATHENA_INFO_EXTRA} /></p>}
                     </div>
                   )}
                   {world.id === 'odin'
@@ -566,7 +601,7 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
                   <button
                     type="button"
                     disabled={!canPlay || !world.online}
-                    onClick={() => setPlaying(world.id)}
+                    onClick={() => setPlaying(world.id === 'odin' && account?.athena?.world === 'odinre' ? 'odinre' : world.id)}
                     className="w-full rounded-md px-3 py-2 font-bold disabled:cursor-not-allowed disabled:opacity-50"
                     style={{ ...PLAY_BUTTON_STYLE[world.id].button, ...fs(14) }}
                     data-umiro-play={world.id}
@@ -591,12 +626,13 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
               {accountState === 'loading' && <p>Checking your umiRO account…</p>}
               {accountState === 'signed-out' && (
                 <div className="flex flex-wrap items-center gap-2" data-umiro-signed-out>
-                  <p className="mr-auto">Log in to Uminion to play umiRO. The game uses the same username and password.</p>
-                  {/* Salem (2026-12-27): Log In and Sign Up right here, as bright as the Play buttons; they go once you're logged in. */}
+                  {/* Salem (2026-12-27): Log In and Sign Up right here, as bright as the Play buttons; they go once you're logged in.
+                      Salem (2026-12-28, A.10): the buttons on the left, then the words. ~~words first, buttons on the right~~ */}
                   {onAuth && <>
                     <Button type="button" onClick={() => onAuth('login')} className="h-auto bg-amber-500 font-bold text-black hover:bg-amber-400" style={fs(14)} data-umiro-auth="login">Log In</Button>
                     <Button type="button" onClick={() => onAuth('signup')} className="h-auto bg-amber-500 font-bold text-black hover:bg-amber-400" style={fs(14)} data-umiro-auth="signup">Sign Up</Button>
                   </>}
+                  <p className="min-w-0 flex-1" data-umiro-signed-out-text>{UMIRO_SIGNED_OUT_TEXT}</p>
                 </div>
               )}
               {accountState === 'blocked' && <p>This Uminion account can't use umiRO.</p>}

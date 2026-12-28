@@ -81,14 +81,15 @@ export async function loginAnswer(world, port, username, password, cookie = COOK
   return a.readUInt16LE(0) === 0x0ac4 ? 'accepted' : a.readUInt32LE(2);
 }
 
-export async function playWorld({ name, login, char, map }, username, charName, { keepOpen = false, slot: wantSlot = SELECT_SLOT, cookie = COOKIE, charSex = 1, password = PASSWORD } = {}) {
+export async function playWorld({ name, login, char, map, id: worldId }, username, charName, { keepOpen = false, slot: wantSlot = SELECT_SLOT, cookie = COOKIE, charSex = 1, password = PASSWORD } = {}) {
+  // worldId: the bridge's name for the world when it isn't the server's name in lower case (Athena's renewal server: odinre, "Athena").
   log(`--- ${name}: logging in as ${username}`);
   // 1. Login server: CA_LOGIN (0x0064, 55 bytes) -> AC_ACCEPT_LOGIN (0x0ac4). Since round 152 the name and password are the
   //    Uminion ones (the portal checks them with the website); in these tests every member's Uminion password is PASSWORD.
   //    A player types their Uminion username, which can differ from the game account's name (a game name taken earlier gets a
   //    number added), so the test types the member's own Uminion name too: the test login's cookie is "tok-<id>-<username>".
   const typed = /tok-\d+-([A-Za-z0-9_]+)/.exec(cookie || '')?.[1] || username;
-  const lc = await open(`${name.toLowerCase()}:${login}`, { cookie });
+  const lc = await open(`${worldId || name.toLowerCase()}:${login}`, { cookie });
   lc.ws.send(Buffer.concat([Buffer.from([0x64, 0x00]), Buffer.from([55, 0, 0, 0]), str(typed, 24), str(password, 24), Buffer.from([1])]));
   const accept = await waitFor(lc, b => (b.length >= 4 && b.readUInt16LE(0) === 0x083e) ? b : (b.length >= 4 && b.readUInt16LE(0) === 0x0ac4 && b.length >= b.readUInt16LE(2) ? b : undefined), 15000, 'login answer');
   assert.equal(accept.readUInt16LE(0), 0x0ac4, `login refused (code ${accept.length > 2 ? accept.readUInt32LE(2) : '?'})`);
@@ -101,7 +102,7 @@ export async function playWorld({ name, login, char, map }, username, charName, 
   lc.ws.close();
 
   // 2. Char server: CH_ENTER (0x0065, 17) -> 4-byte account id, then the character list.
-  const cc = await open(`${name.toLowerCase()}:${char}`, { cookie });
+  const cc = await open(`${worldId || name.toLowerCase()}:${char}`, { cookie });
   const enter = Buffer.alloc(17); enter.writeUInt16LE(0x65, 0); enter.writeUInt32LE(aid, 2); enter.writeUInt32LE(loginId1, 6); enter.writeUInt32LE(loginId2, 10); enter.writeUInt8(sex, 16);
   cc.ws.send(enter);
   await waitFor(cc, b => b.length >= 4 && b.readUInt32LE(0) === aid, 15000, 'account id echo');
@@ -139,7 +140,7 @@ export async function playWorld({ name, login, char, map }, username, charName, 
   cc.ws.close();
 
   // 3. Map server: CZ_ENTER (0x0436, 23) -> ZC_ACCEPT_ENTER, then CZ_NOTIFY_ACTORINIT (0x007d) -> the world, and the welcome text.
-  const mc = await open(`${name.toLowerCase()}:${map}`, { cookie });
+  const mc = await open(`${worldId || name.toLowerCase()}:${map}`, { cookie });
   const cz = Buffer.alloc(23); cz.writeUInt16LE(0x0436, 0); cz.writeUInt32LE(aid, 2); cz.writeUInt32LE(cid, 6); cz.writeUInt32LE(loginId1, 10); cz.writeUInt32LE(Date.now() >>> 0, 14); cz.writeUInt8(sex, 22);
   mc.ws.send(cz);
   await waitFor(mc, b => b.indexOf(Buffer.from([0x18, 0x0a])) >= 0 || b.indexOf(Buffer.from([0xeb, 0x02])) >= 0, 20000, 'map accept');

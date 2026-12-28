@@ -10,6 +10,8 @@
 //= only the skin shades, so no new game files are needed. The tone is only a look: quests, job changes, skills and stats ignore
 //= it (checked by tests/e2e-salem-deep.mjs). A clothes dye from the Union Stylist uses the same look slot, so it replaces the
 //= tone; the Mirror puts the tone back. Salem's max_cloth_color (worlds/salem/conf/battle_conf.txt) is 111 to allow them.
+//= Teams (Salem 2026-12-28, salem_teams.txt): the look also carries the team, 100 + team x 13 + tone (tone 12 = none), so the
+//= No Team tones stay 100 to 111 and the Mirror keeps the team when it changes the tone. max_cloth_color is now 203.
 //==================================================================
 
 function	script	F_UmiSkinTones	{
@@ -29,20 +31,21 @@ umi_town,138,142,4	script	Union Mirror#umi	4_F_TELEPORTER,{
 	mes "[Union Mirror]";
 	if (.@pick == getarraysize($@umi_skin$) + 1) {
 		umi_skin = 0;
-		setlook LOOK_CLOTHES_COLOR, 0;
+		setlook LOOK_CLOTHES_COLOR, callfunc("F_UmiTeamLook", callfunc("F_UmiTeamOfLook", getlook(LOOK_CLOTHES_COLOR)), 0);
 		mes "Back to your class's own colours.";
 		close;
 	}
 	umi_skin = .@pick;
-	setlook LOOK_CLOTHES_COLOR, 99 + .@pick;
+	setlook LOOK_CLOTHES_COLOR, callfunc("F_UmiTeamLook", callfunc("F_UmiTeamOfLook", getlook(LOOK_CLOTHES_COLOR)), .@pick);
 	mes "There you are: " + $@umi_skin$[.@pick - 1] + ". It shows on the character screen too.";
 	close;
 
 OnPCLoginEvent:
 	// A tone chosen on the creation screen (the portal wrote it to the character's look): remember it like the Mirror does.
-	if (!umi_skin && getlook(LOOK_CLOTHES_COLOR) >= 100 && getlook(LOOK_CLOTHES_COLOR) <= 111) {
+	.@look = getlook(LOOK_CLOTHES_COLOR);
+	if (!umi_skin && .@look >= 100 && .@look <= 203 && (.@look - 100) % 13 < 12) {
 		callfunc "F_UmiSkinTones";
-		umi_skin = getlook(LOOK_CLOTHES_COLOR) - 99;
+		umi_skin = (.@look - 100) % 13 + 1;
 		dispbottom "[Union Mirror] Your skin tone from the creation screen: " + $@umi_skin$[umi_skin - 1] + ". Change it any time at the Union Mirror in Union Town.", 0xFFCC88;
 		end;
 	}

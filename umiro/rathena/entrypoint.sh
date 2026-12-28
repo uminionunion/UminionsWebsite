@@ -52,7 +52,7 @@ sql "$LOGIN_DB" -e "INSERT INTO login (account_id, userid, user_pass, sex, email
 # worlds): a database trigger refuses that name, in any letter case, to any account below group 99. The client then shows
 # "character creation denied". Salem's choice, Dec 24.
 # A few facts about this world for its scripts (npc/umiro_admin.txt, npc/umiro_athena.txt).
-sql "$WORLD_DB" -e "CREATE TABLE IF NOT EXISTS umiro_world_info (k VARCHAR(32) NOT NULL PRIMARY KEY, v VARCHAR(64) NOT NULL) ENGINE=InnoDB; REPLACE INTO umiro_world_info (k, v) VALUES ('server_account', '$UMIRO_SERVER_ACCOUNT_ID'), ('char_slots', '${UMIRO_CHARS_PER_ACCOUNT:-2}')"
+sql "$WORLD_DB" -e "CREATE TABLE IF NOT EXISTS umiro_world_info (k VARCHAR(32) NOT NULL PRIMARY KEY, v VARCHAR(64) NOT NULL) ENGINE=InnoDB; REPLACE INTO umiro_world_info (k, v) VALUES ('server_account', '$UMIRO_SERVER_ACCOUNT_ID'), ('char_slots', '${UMIRO_CHARS_PER_ACCOUNT:-2}'), ('athena_db', '$(sqlq "${UMIRO_ATHENA_DB:-$WORLD_DB}")')"
 UMIRO_MAIL_ALIASES="Salem uSalem Admin uAdmin GameMaster uGameMaster"
 UMIRO_RESERVED_SQL="'storytellingsalem'"; for alias in $UMIRO_MAIL_ALIASES; do UMIRO_RESERVED_SQL="$UMIRO_RESERVED_SQL,'$(echo "$alias" | tr 'A-Z' 'a-z')'"; done
 sql "$WORLD_DB" -e "DROP TRIGGER IF EXISTS umiro_reserved_name"
@@ -189,6 +189,17 @@ EOF
 # Athena's Server: the step each item first appears at (worlds/odin/item-steps.sql, made by tools/gen-athena-item-steps.py), for
 # playing an earlier episode (npc/umiro_athena.txt takes off and blocks items from later episodes; Salem, 2026-12-27).
 if [ -f "$WORLD_DIR/item-steps.sql" ]; then sql "$WORLD_DB" < "$WORLD_DIR/item-steps.sql"; fi
+# Athena's two servers (OneeeMorePatchhh): the umiRO portal moves characters between the classic and the renewal server, and keeps an
+# item the other server's rules don't have aside until the character comes back. This is the list of item ids this world knows.
+if [ -f "$WORLD_DIR/item-steps.sql" ]; then
+  if [ "${UMIRO_MODE:-renewal}" = "prere" ]; then IERA="pre-re"; else IERA="re"; fi
+  {
+    echo "CREATE TABLE IF NOT EXISTS umiro_item_known (nameid INT UNSIGNED NOT NULL PRIMARY KEY) ENGINE=InnoDB; DELETE FROM umiro_item_known;"
+    cat "db/$IERA/item_db_equip.yml" "db/$IERA/item_db_usable.yml" "db/$IERA/item_db_etc.yml" db/import/item_db.yml 2>/dev/null \
+      | sed -n 's/^[[:space:]]*- Id:[[:space:]]*\([0-9][0-9]*\).*/\1/p' | sort -un \
+      | awk 'NR % 1000 == 1 { if (NR > 1) print ";"; printf "INSERT IGNORE INTO umiro_item_known (nameid) VALUES (%s)", $1; next } { printf ",(%s)", $1 } END { if (NR) print ";" }'
+  } | sql "$WORLD_DB"
+fi
 if [ -f "$WORLD_DIR/episode-gate.txt" ]; then
   gate="npc/custom/umiro/generated_episode_gate.txt"
   if [ "${UMIRO_MODE:-renewal}" = "prere" ]; then ERA="pre-re"; else ERA="re"; fi

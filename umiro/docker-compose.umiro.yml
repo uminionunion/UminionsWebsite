@@ -16,6 +16,8 @@ x-world: &world
   depends_on:
     umiro-db:
       condition: service_healthy
+    umiro-db-setup:
+      condition: service_completed_successfully
   environment: &world-env
     TZ: America/New_York            # WoE times (5:30 to 7:30 PM) are Eastern Time
     DB_HOST: umiro-db
@@ -25,7 +27,8 @@ x-world: &world
     LOGIN_DB: umiro_login
 
 # umiRO's ports all sit in 2000-2999 (Salem, 2026-12-27): portal 2600 (the only one the VPS itself sees, on 127.0.0.1),
-# client 2601, database 2606, Odin 2610-2612, Loki 2620-2622, Salem 2630-2632 (login, char, map). The rest stay inside Docker.
+# client 2601, database 2606, Odin 2610-2612, Loki 2620-2622, Salem 2630-2632, Athena's renewal server 2640-2642 (login, char,
+# map). The rest stay inside Docker.
 services:
   umiro-db:
     image: mariadb:11.4
@@ -47,14 +50,29 @@ services:
       retries: 30
       start_period: 180s
 
+  # Makes any umiRO database a later update added (db/01-umiro-databases.sql runs only the first time the volume is made) and lets
+  # the "umiro" user use it, then stops. Runs at every "up"; changes nothing when everything is already there.
+  umiro-db-setup:
+    image: mariadb:11.4
+    restart: "no"
+    depends_on:
+      umiro-db:
+        condition: service_healthy
+    environment:
+      MYSQL_PWD: ${UMIRO_DB_ROOT_PASSWORD:?set UMIRO_DB_ROOT_PASSWORD in umiro/.env} # read by the mariadb client, never on the command line
+    volumes:
+      - ./db:/umiro-db:ro
+    entrypoint: ["sh", "-c", "mariadb -h umiro-db -P 2606 -uroot < /umiro-db/01-umiro-databases.sql"]
+    networks: [umiro]
+
   umiro-odin:
     <<: *world
     build:
       context: ./rathena
       args:
-        # Athena's Server runs classic (prere) rules until Chapter 1, Episode 14 opens; then it is rebuilt with renewal rules by
-        # setting UMIRO_ATHENA_MODE=renewal in umiro/.env (README-athena.md "Switching Athena's Server to renewal"). Same database.
-        MODE: ${UMIRO_ATHENA_MODE:-prere}
+        # Athena's classic server: Chapters 1 to 4 on classic (prere) rules. Chapters 5 to 7 run on umiro-odinre below (Salem,
+        # 2026-12-28, OneeeMorePatchhh: two servers). ~~MODE: ${UMIRO_ATHENA_MODE:-prere}, rebuilt with renewal rules at Chapter 5~~
+        MODE: prere
         PACKETVER: "20220406"
         BASE_IMAGE: ${UMIRO_RATHENA_BASE_IMAGE:-ubuntu:24.04}
     image: umiro-world:odin
@@ -71,6 +89,34 @@ services:
       LOGIN_PORT: "2610"
       CHAR_PORT: "2611"
       MAP_PORT: "2612"
+
+  # Athena's renewal server (Salem, 2026-12-28, OneeeMorePatchhh: "Two servers worked"): Chapters 5 to 7 of Athena's Server, the same
+  # world files as umiro-odin (UMIRO_WORLD: odin) built with renewal rules, its own characters database (umiro_odinre), and the
+  # episode switches and choices of the classic server's database (UMIRO_ATHENA_DB). The umiRO window sends a member here when they
+  # pick a Chapter 5 to 7 episode, and moves their characters (README-athena.md "Athena's two servers").
+  umiro-odinre:
+    <<: *world
+    build:
+      context: ./rathena
+      args:
+        MODE: renewal
+        PACKETVER: "20220406"
+        BASE_IMAGE: ${UMIRO_RATHENA_BASE_IMAGE:-ubuntu:24.04}
+    image: umiro-world:odinre
+    environment:
+      <<: *world-env
+      UMIRO_WORLD: odin
+      UMIRO_CHARS_PER_ACCOUNT: "1"
+      UMIRO_SERVER_NAME: Athena
+      UMIRO_SERVER_ACCOUNT_ID: "4"
+      UMIRO_SERVER_USER: odinre_char
+      # Its own line in umiro/.env is best (README-athena.md); until then it uses Athena's classic one.
+      UMIRO_SERVER_PASSWORD: ${UMIRO_ODINRE_SERVER_PASSWORD:-${UMIRO_ODIN_SERVER_PASSWORD}}
+      WORLD_DB: umiro_odinre
+      UMIRO_ATHENA_DB: umiro_odin
+      LOGIN_PORT: "2640"
+      CHAR_PORT: "2641"
+      MAP_PORT: "2642"
 
   umiro-loki:
     <<: *world
@@ -134,10 +180,11 @@ services:
       DB_PASSWORD: ${UMIRO_DB_PASSWORD:?set UMIRO_DB_PASSWORD in umiro/.env}
       LOGIN_DB: umiro_login
       ODIN_DB: umiro_odin
-      UMIRO_ATHENA_MODE: ${UMIRO_ATHENA_MODE:-prere} # the portal opens renewal steps (14 on) only when Athena's runs renewal rules
       LOKI_DB: umiro_loki
       SALEM_DB: umiro_salem
       ODIN_HOST: umiro-odin
+      ODINRE_DB: umiro_odinre
+      ODINRE_HOST: umiro-odinre
       LOKI_HOST: umiro-loki
       SALEM_HOST: umiro-salem
       ALLOWED_ORIGINS: https://uminion.com,https://www.uminion.com

@@ -171,4 +171,81 @@ test('round 6: the skin is the colours every first class draws with, wherever ea
   assert.deepEqual([...face.subarray(120, 123)], TONES[7], 'face skin toned');
   assert.deepEqual([...face.subarray(20, 23)], [250, 220, 160], 'blonde hair (skin-coloured!) kept: it changes between dyes');
   assert.equal(firstClassBodies('\u00bf\u00a9').length, 7);
+  // OneeeMorePatchhh: Team Water (Blue) dyes the clothes and never the skin; with a tone the skin still takes the tone.
+  const { teamDye, TEAM_COLOURS } = await import('../client/skin-palettes.mjs');
+  const blue = skinPalette(bodies[0], null, null, shared, 3);
+  assert.deepEqual([...blue.subarray(160, 163)], skin[0].map((v) => v - 0), 'no tone, no team on the skin: entry 40 keeps its own colour');
+  const tanBlue = [...blue.subarray(40, 43)];
+  assert.ok(tanBlue[2] > tanBlue[0] && tanBlue[2] > tanBlue[1], `the tan clothes turn blue (${tanBlue})`);
+  assert.deepEqual([...blue.subarray(512, 515)], [255, 0, 255], 'the filler stays');
+  const both = skinPalette(bodies[0], 3, null, shared, 3);
+  assert.deepEqual([...both.subarray(160, 163)], TONES[3], 'Caramel skin with Team Water');
+  assert.deepEqual([...both.subarray(40, 43)], tanBlue, 'and the same blue clothes');
+  const onyx = teamDye(Buffer.from(bodies[0].subarray(bodies[0].length - 1024)), 1, [40, 41, 42, 43]);
+  const o = [...onyx.subarray(40, 43)];
+  assert.ok(Math.max(...o) < 100, `Onyx clothes are near-black (${o})`);
+  assert.equal(TEAM_COLOURS.length, 8);
+});
+
+test('Teams: one look carries the team and the skin tone (100 + team x 13 + tone, 12 = none); Doram bodies take the team only', async () => {
+  const { lookOf, lookParts, LAST_LOOK } = await import('../client/skin-palettes.mjs');
+  const { creationLook } = await import('../portal/lib.mjs');
+  assert.equal(lookOf(0, 3), 103, 'No Team keeps the tones at 100 to 111');
+  assert.equal(lookOf(0, null), 0, 'nothing chosen: the class\'s own colours');
+  assert.equal(lookOf(3, 3), 142, 'Water with Caramel');
+  assert.equal(lookOf(7, null), 203, 'Ghost with no tone is the last number');
+  assert.equal(LAST_LOOK, 203);
+  for (let t = 0; t < 8; t++) for (const tone of [null, 0, 5, 11]) {
+    assert.equal(creationLook(t, tone), lookOf(t, tone), `portal and client agree (${t}, ${tone})`);
+    if (lookOf(t, tone)) assert.deepEqual(lookParts(lookOf(t, tone)), { team: t, tone });
+  }
+  assert.equal(lookParts(99), null); assert.equal(lookParts(204), null);
+  const human = (n) => `/data/palette/\u00b8\u00f6/\u00c3\u00ca\u00ba\u00b8\u00c0\u00da_\u00bf\u00a9_${n}.pal`;
+  const doram = (n) => `/data/palette/\u00b5\u00b5\u00b6\u00f7\u00c1\u00b7/body/x_\u00bf\u00a9_${n}.pal`;
+  assert.deepEqual([skinRequest(human(142)).team, skinRequest(human(142)).tone], [3, 3]);
+  assert.equal(skinRequest(human(112)), null, 'no team and no tone: nothing to make');
+  assert.equal(skinRequest(human(164)).tone, null, 'Gold with the class\'s own skin');
+  assert.equal(skinRequest(doram(103)), null, 'a Doram has no skin tone');
+  const d = skinRequest(doram(164));
+  assert.ok(d.doram && d.team === 4 && d.tone === null && d.sprite.includes('\u00b5\u00b5\u00b6\u00f7\u00c1\u00b7'), 'a Doram with Gold, from its own sprite');
+});
+
+test("OneeeMorePatchhh: Salem's real Novice (female) and hair-style-2 head: only the arms', legs' and face's skin take the tone", async () => {
+  const { headSkinRow, skinPalette, headSkinPalette, TONES } = await import('../client/skin-palettes.mjs');
+  // A version 2.1 sprite drawing each listed entry, then its palette (the colours Salem's check printed on the VPS, 2026-12-28).
+  const sprite = (colours) => {
+    const px = []; for (const i of Object.keys(colours).map(Number)) { for (let k = 0; k < 10; k++) px.push(i); px.push(0, 2); }
+    const head = Buffer.from([0x53, 0x50, 1, 2, 1, 0, 0, 0]);
+    const frame = Buffer.alloc(6); frame.writeUInt16LE(16, 0); frame.writeUInt16LE(16, 2); frame.writeUInt16LE(px.length, 4);
+    const pal = Buffer.alloc(1024);
+    for (let i = 128; i < 136; i++) { pal[i * 4] = 255; pal[i * 4 + 2] = 255; }
+    for (const [i, c] of Object.entries(colours)) { const n = parseInt(c, 16); pal[i * 4] = n >> 16; pal[i * 4 + 1] = (n >> 8) & 255; pal[i * 4 + 2] = n & 255; }
+    return Buffer.concat([head, frame, Buffer.from(px), pal]);
+  };
+  const list = (text) => Object.fromEntries(text.trim().split(/\s+/).map((x) => x.split('=')));
+  const novice = sprite(list(`1=ffffff 2=000000 6=ffdec4 7=fabbab 8=f49892 9=e97e7a 10=cb6266 11=b24651 12=8c353e 13=752830 14=8f2218 15=610000
+    16=deb3a2 18=af867f 19=99726f 20=835e5f 21=6d494f 22=543640 23=3b2331 24=fff4bc 25=ffe1b6 26=e8c7a5 27=d1b094 28=ba9983 29=a38171 30=966f66
+    31=825353 33=ffe1cf 34=ffc6b2 35=f6ae9f 36=dc9084 37=bd736b 38=9e5652 39=823f3b 41=eccac6 42=d8a6a2 43=c88e8c 44=b8747c 45=9e5c66 46=7e4151
+    47=5c253b 52=ae7662 53=8e5e4b 54=6e4634 55=4e2e1c 57=eedfd7 58=dccbc3 59=cab7af 60=b8a39b 61=a78f8b 62=967b7b 63=85676b 64=ffe5b5 65=f3c89e
+    66=e6aa86 67=d38c6e 68=b37259 69=9e5e49 70=733d2f 71=55251a 73=fde3b2 75=eeb385 77=c57a60 78=ab6957 79=91514e 80=ffffcb 81=ffdeac 82=ffc08c
+    83=eba171 84=cf855c 85=b26947 86=8d4e39 87=673429`));
+  const headCols = list(`8=fff4bc 9=ffe1b6 10=e8c7a5 11=d1b094 12=ba9983 13=a38171 14=916a63 15=825353 50=f49892 88=fff0e5 90=d8a6a2 91=c88e8c
+    97=fbc58b 120=fff3eb 122=dccbc3 123=cab7af 124=b8a39b 125=a98f8b 127=89676b 128=f7f0e5 130=ffc6b2 131=f6ae9f 132=dc9084 133=bd736b
+    134=9e5652 135=823f3b 168=ffe5b5 169=f3c89e 171=d38c6e 172=b37259 173=9e5e49 174=7a4132 193=ebc4a8 194=d7aa91 196=ae7662 197=8e5e4b
+    198=6e4634 216=ffffcb 219=eba171 221=b26947 222=8d4e39 223=673429`);
+  const head = sprite(headCols);
+  const row = headSkinRow(head);
+  assert.deepEqual(row.map((c) => c.map((v) => v.toString(16).padStart(2, '0')).join('')), ['ffc6b2', 'f6ae9f', 'dc9084', 'bd736b', '9e5652', '823f3b'], 'the head\'s skin row (f7f0e5, near white, is not skin)');
+  const before = novice.subarray(novice.length - 1024);
+  const out = skinPalette(novice, 3, null, row);
+  const changed = []; for (let i = 1; i < 256; i++) if (out.readUInt32BE(i * 4) !== before.readUInt32BE(i * 4)) changed.push(i);
+  assert.deepEqual(changed, [34, 35, 36, 37, 38, 39], 'Caramel changes the Novice\'s skin entries only (not the 45 the shared colours took)');
+  assert.deepEqual([...out.subarray(34 * 4, 34 * 4 + 3)], TONES[3], 'the lightest skin shade is Caramel');
+  const hp = head.subarray(head.length - 1024);
+  const face = headSkinPalette(head, 3, hp, hp, row);
+  const fchanged = []; for (let i = 1; i < 256; i++) if (face.readUInt32BE(i * 4) !== hp.readUInt32BE(i * 4)) fchanged.push(i);
+  assert.deepEqual(fchanged, [130, 131, 132, 133, 134, 135], 'the face: its skin row, nothing else');
+  const blue = skinPalette(novice, null, null, row, 3);
+  assert.ok([34, 35, 36, 37, 38, 39].every((i) => blue.readUInt32BE(i * 4) === before.readUInt32BE(i * 4)), 'Team Water leaves the skin');
+  assert.notEqual(blue.readUInt32BE(73 * 4), before.readUInt32BE(73 * 4), 'and dyes the tan clothes');
 });

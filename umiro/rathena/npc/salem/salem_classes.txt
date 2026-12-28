@@ -175,3 +175,11 @@ umi_town,130,136,4	script	Class Mentor#umi	4_M_JOB_KNIGHT2,{
 	for (.@i = 0; .@i <= 26; .@i++) mes callfunc("F_UmiClassInfo", .@i) + ".";
 	close;
 }
+
+// Salem (2026-12-28): on Salem's Server the Fourth Class Trial asks for 1,000 monsters of level 150 or more (npc/umiro_fourth_trial.txt,
+// F_UmiFourthNeed; 300 on the other worlds).
+-	script	Salem Fourth Trial Count#umi	-1,{
+OnInit:
+	$@umi_fourth_need = 1000;
+	end;
+}

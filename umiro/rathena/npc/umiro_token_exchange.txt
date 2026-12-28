@@ -1,0 +1,76 @@
+//===== umiRO: the Union Token Exchanger on Loki's and Athena's Servers (Salem, 2026-12-28, OneeeMorePatchhh) ===================
+//= Salem's Server has its own exchange (Salem outside Payon's weapon shop, npc/salem/salem_payon_salem.txt). This NPC does the same on
+//= Loki's and Athena's: 1 unionDollar = 10 Union Tokens, one way, whole dollars 1 to 100, only while Union Tokens are on (F_UmiTokensOn,
+//= npc/umiro_tokens.txt). The player confirms, one row goes into this world's umiro_ud_exchange, the umiRO portal asks uminion.com to take
+//= the dollars with the member's own login, and the tokens are handed over only once the website says the dollars were taken ('paid').
+//= Every step is logged for the admin (Admin Hub → umiRO → Union Tokens). Tokens that don't fit in the bag wait here to be collected.
+//= These tokens stay on this world.
+//==================================================================================================================
+
+prontera,162,190,4	script	Union Token Exchanger#umi	4_M_05,{
+	callsub S_Credit;
+	mes "[Union Token Exchanger]";
+	if (!callfunc("F_UmiTokensOn")) {
+		mes "Union Tokens aren't open yet. They open on every world when Athena's Server reaches the third classes.";
+		close;
+	}
+	mes "A member with unionDollars on uminion.com can turn them into Union Tokens here: ^0000FF1 unionDollar = 10 Union Tokens^000000.";
+	mes "It goes one way only: tokens can't be turned back into unionDollars. Whole dollars, 1 to 100 at a time. These tokens stay on this world.";
+	.@w = 0;
+	query_sql "SELECT COUNT(*) FROM `umiro_ud_exchange` WHERE `char_id` = " + getcharid(0) + " AND `state` IN ('asked','sending','unsure')", .@w;
+	if (.@w) { mes "Your last exchange is still waiting for the website. Ask me again in a minute."; close; }
+	next;
+	if (select("Exchange unionDollars:Not now") == 2) close;
+	mes "[Union Token Exchanger]";
+	mes "How many unionDollars? (1 to 100)";
+	.@d = 0;
+	input .@d;
+	if (.@d < 1 || .@d > 100) { mes "Whole dollars from 1 to 100, please."; close; }
+	next;
+	mes "[Union Token Exchanger]";
+	mes "Exchange ^0000FF" + .@d + " unionDollar" + (.@d == 1 ? "" : "s") + "^000000 for ^0000FF" + (.@d * 10) + " Union Tokens^000000?";
+	mes "This takes $" + .@d + ".00 from your unionDollars on uminion.com. It can't be undone.";
+	next;
+	if (select("Yes, exchange $" + .@d + ".00 for " + (.@d * 10) + " Union Tokens:No") == 2) { mes "[Union Token Exchanger]"; mes "Nothing was taken."; close; }
+	query_sql "INSERT INTO `umiro_ud_exchange` (`char_id`, `account_id`, `char_name`, `dollars`, `tokens`) VALUES (" + getcharid(0) + ", " + getcharid(3) + ", '" + escape_sql(strcharinfo(0)) + "', " + .@d + ", " + (.@d * 10) + ")";
+	.@id = 0;
+	query_sql "SELECT LAST_INSERT_ID()", .@id;
+	mes "[Union Token Exchanger]";
+	mes "Asking the website...";
+	.@state$ = "asked";
+	for (.@t = 0; .@t < 20 && (.@state$ == "asked" || .@state$ == "sending"); .@t++) {
+		sleep2 1000;
+		query_sql "SELECT `state`, `message` FROM `umiro_ud_exchange` WHERE `id` = " + .@id, .@state$, .@msg$;
+	}
+	next;
+	mes "[Union Token Exchanger]";
+	if (.@state$ == "paid") {
+		.@got = callsub(S_Credit);
+		mes "Done: $" + .@d + ".00 for " + (.@d * 10) + " Union Tokens. " + .@msg$;
+		if (!.@got) mes "Your bag is too full for them, so I'm keeping them for you: make some room and talk to me again.";
+		mes "The website sent you an umiMail receipt.";
+		close;
+	}
+	if (.@state$ == "refused") { mes "The website said no: " + .@msg$; close; }
+	mes "The website hasn't answered yet. Nothing is lost: if the exchange goes through, I'll keep the tokens for you. Ask me again in a minute.";
+	close;
+
+// Hands over the tokens of every paid exchange of this character not handed over yet (only 'paid': the website took the dollars).
+// Returns how many were handed over now.
+S_Credit:
+	.@n = query_sql("SELECT `id`, `tokens` FROM `umiro_ud_exchange` WHERE `char_id` = " + getcharid(0) + " AND `state` = 'paid' AND `credited` = 0", .@xid, .@xtok);
+	.@given = 0;
+	for (.@i = 0; .@i < .@n; .@i++) {
+		if (!checkweight(1500001, .@xtok[.@i])) break;
+		query_sql "UPDATE `umiro_ud_exchange` SET `credited` = 1 WHERE `id` = " + .@xid[.@i] + " AND `credited` = 0";
+		.@ok = 0;
+		query_sql "SELECT ROW_COUNT()", .@ok;
+		if (.@ok) { getitem 1500001, .@xtok[.@i]; .@given += .@xtok[.@i]; }
+	}
+	if (.@given) dispbottom "[Union Token Exchanger] " + .@given + " Union Tokens from your unionDollar exchange are in your bag.", 0xFFCC00;
+	return .@given;
+
+OnInit:
+	query_sql "CREATE TABLE IF NOT EXISTS `umiro_ud_exchange` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, `char_id` INT UNSIGNED NOT NULL, `account_id` INT UNSIGNED NOT NULL, `char_name` VARCHAR(30) NOT NULL, `dollars` INT UNSIGNED NOT NULL, `tokens` INT UNSIGNED NOT NULL, `state` ENUM('asked','sending','unsure','paid','refused') NOT NULL DEFAULT 'asked', `message` VARCHAR(255) NOT NULL DEFAULT '', `credited` TINYINT NOT NULL DEFAULT 0, `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, `done_at` TIMESTAMP NULL, KEY (`state`), KEY (`char_id`)) ENGINE=InnoDB";
+	end;
+}

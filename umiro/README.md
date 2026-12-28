@@ -150,14 +150,16 @@ Browser (front page "Play umiRO?" button → the umiRO window)
   └─ https://www.uminion.com/umiro/...  → host nginx → WordPress container's Apache (apache-uhub-proxy.conf)
        ├─ /umiro/play/  → umiro-client   roBrowser (the game, in the browser) + the game's pictures, maps and music
        ├─ /umiro/api/   → umiro-portal   world status, WoE hours, game accounts (asks uhub-api who is signed in)
-       └─ /umiro/ws/    → umiro-portal   WebSocket bridge → only these 9 ports:
+       └─ /umiro/ws/    → umiro-portal   WebSocket bridge → only these 12 ports:
                                             odin:2610 login · odin:2611 char · odin:2612 map
+                                            odinre:2640 login · odinre:2641 char · odinre:2642 map
                                             loki:2620 login · loki:2621 char · loki:2622 map
                                             salem:2630 login · salem:2631 char · salem:2632 map
-umiro-odin  (rAthena, pre-renewal)  ┐
-umiro-loki  (rAthena, renewal)      │
-umiro-salem (rAthena, renewal)      ├─ private network "umiro_internal" (nothing here is reachable from the internet)
-umiro-db    (MariaDB: umiro_login, umiro_odin, umiro_loki, umiro_salem) ┘
+umiro-odin   (rAthena, pre-renewal: Athena's Chapters 1 to 4)  ┐
+umiro-odinre (rAthena, renewal: Athena's Chapters 5 to 7)      │
+umiro-loki   (rAthena, renewal)                                │
+umiro-salem  (rAthena, renewal)                                ├─ private network "umiro_internal" (nothing here is reachable from the internet)
+umiro-db     (MariaDB: umiro_login, umiro_odin, umiro_odinre, umiro_loki, umiro_salem) ┘
 ```
 
 All of it is in this folder and runs as its own Docker Compose project (`umiro`), apart from the website's `docker-compose.yml`
@@ -167,12 +169,12 @@ front page's "Play umiRO?" button: a few lines in `front-page.php`, marked as be
 
 | Folder | What's in it |
 | --- | --- |
-| `docker-compose.umiro.yml` | The six containers, the database volume `umiro_db`, the networks |
+| `docker-compose.umiro.yml` | The eight containers (the database and its setup step, Athena's two servers, Loki, Salem, the portal, the client), the database volume `umiro_db`, the networks |
 | `.env.example` | The passwords and folder the VPS needs (copied to `umiro/.env`, never committed) |
 | `rathena/` | One Dockerfile for every world (rAthena from GitHub at a pinned commit), the start-up script, each world's settings, umiRO's own scripts (WoE, Odin's Episode 1 gate, welcome message), Salem's custom content (`worlds/salem/`, `npc/salem/`) and the small tool that makes Salem's custom maps (`tools/umiro-mapclone.c`) |
 | `client/` | The browser game: roBrowserLegacy + its Remote Client (both from GitHub at pinned commits), umiRO's launcher page, and `map-aliases.txt` (which official map each Salem custom map is drawn with) |
 | `portal/` | The small Node service for accounts, status and the WebSocket bridge, with its tests |
-| `db/` | Makes the four databases the first time |
+| `db/` | Makes the five databases (the first time, and any added later through `umiro-db-setup`) |
 | `tests/e2e-play.mjs` | Plays the first minute of the game through the website, on every world |
 
 ---
@@ -187,7 +189,8 @@ itself, and only on 127.0.0.1; the rest stay inside Docker.
 | umiro-portal (the VPS's nginx sends `/umiro/ws/` and `/umiro/api/` here) | 2600, on 127.0.0.1 |
 | umiro-client (the browser game, reached through Apache's `/umiro/play/`) | 2601 |
 | umiro-db (MariaDB) | 2606 |
-| Odin: login, char, map | 2610, 2611, 2612 |
+| Odin (Athena's classic server): login, char, map | 2610, 2611, 2612 |
+| Athena's renewal server (odinre): login, char, map | 2640, 2641, 2642 |
 | Loki: login, char, map | 2620, 2621, 2622 |
 | Salem: login, char, map | 2630, 2631, 2632 |
 
@@ -450,6 +453,43 @@ one of the new lands. If something goes wrong, `@episode back` closes the newest
 - **Renewal rules (D8):** Athena's world on renewal rules loads its episode switch (the round 5 fix), and on renewal rules every
   renewal switch walks on and off, the episode test passes, and players log in and play.
 
+## Round 7, OneeeMorePatchhh (Salem 2026-12-28, 06:36 to 07:35 UTC): teams, face, window list, Union Tokens, Athena's two servers
+
+- **Teams on Salem's Server (AA to FF):** a "Team:" picker above the character on Salem's creation screen (No Team by default; Onyx,
+  Fire, Water, Gold, Earth, Pink, Ghost), clothes dye only, each team's rules and stats, the yellow explanation on "Team", same team
+  can't hurt each other outside the War of Emperium, `/TeamRankings`. Doram get a team but no skin tone. Full story: README-salem.md,
+  "Teams". Changing team: StorytellingSalem the lottery seller, for 100 ranking points (or 24 Union Tokens once tokens are on).
+- **Face skin:** the skin tone now reaches the face too, from the head's own skin row (entries 128 to 135); built from Salem's check
+  of the real art (`client/skin-palettes.mjs`, `HEAD_SKIN_ROW`).
+- **The window (A.1 to A.10):** shorter world notes and WoE / PvP lines, Athena's long advice moved into its "i" box, Log in and Sign up
+  beside the signed-out line (`includes/uhub/src/features/umiro/UmiroGame.tsx`).
+- **Fourth classes:** Salem's Server's trial asks for 1,000 monsters of level 150 or more (`npc/salem/salem_classes.txt`).
+- **Union Tokens on every world:** on by themselves when Athena's opens the third classes, or earlier with the Admin Hub switch; each
+  world's own exchanger and its own tokens; tokens only after the website takes the dollars; every purchase in the Admin Hub's log
+  (7 days, 90 with an error). "unionDollars to Union Tokens" below and README-salem.md. Quest 196 (root README): the terms of use and
+  privacy policy wording for tokens as donations.
+- **Athena's two servers (Salem: "Two servers worked"):** a classic server for Chapters 1 to 4 (`umiro-odin`) and a renewal server for
+  Chapters 5 to 7 (`umiro-odinre`, ports 2640 to 2642, database `umiro_odinre`), every episode its own switch in any order, the
+  dropdown listing every episode, characters moving between the servers with the episode picked. README-athena.md, "Athena's two
+  servers", and the VPS steps right below.
+
+### Updating the VPS to OneeeMorePatchhh (Hostinger's terminal)
+
+After merging, in hPanel → VPS → Web Console (Terminal):
+
+```
+cd /docker/uminionclassicv001/umiro
+C="docker compose -f docker-compose.umiro.yml --env-file .env"
+echo "UMIRO_ODINRE_SERVER_PASSWORD=$(tr -dc A-Za-z0-9 </dev/urandom | head -c 20)" >> .env   # Athena's renewal server's own login (once)
+$C build umiro-odin umiro-odinre umiro-loki umiro-salem umiro-portal umiro-client
+$C up -d
+$C logs --tail 5 umiro-db-setup umiro-odinre
+```
+
+The first build of `umiro-odinre` compiles the game once more (20 to 40 minutes). `umiro-db-setup` makes the new database and stops
+(exit 0 is right). Then check `https://www.uminion.com/umiro/api/status`: Athena's card shows `"servers"` with `classic` and `renewal`
+both online. The episodes that were open stay open (the classic server writes them as switches the first time it starts).
+
 ## umiRO on the development server
 
 The local preview (http://localhost:4002, `local-preview/launch.ps1`) runs the same umiRO as the VPS: after the preview is up, run
@@ -553,12 +593,12 @@ Short form used below: `C="docker compose -f docker-compose.umiro.yml --env-file
 | To... | Run |
 | --- | --- |
 | See what is running | `$C ps` |
-| Read a world's log | `$C logs --tail 100 umiro-odin` (or `umiro-loki`, `umiro-salem`, `umiro-portal`, `umiro-client`) |
+| Read a world's log | `$C logs --tail 100 umiro-odin` (or `umiro-odinre`, `umiro-loki`, `umiro-salem`, `umiro-portal`, `umiro-client`) |
 | Restart one world | `$C restart umiro-loki` |
 | Stop the game (site keeps running) | `$C stop` |
 | Start it again | `$C up -d` |
 | Update after a code change | `$C up -d --build` |
-| Back up accounts and characters | `$C exec umiro-db sh -c 'mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" --databases umiro_login umiro_odin umiro_loki umiro_salem' > /root/umiro-backup-$(date +%F).sql` |
+| Back up accounts and characters | `$C exec umiro-db sh -c 'mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" --databases umiro_login umiro_odin umiro_odinre umiro_loki umiro_salem' > /root/umiro-backup-$(date +%F).sql` |
 
 **Never** run `docker compose ... down -v` or `docker volume prune`: the volume `umiro_db` holds every account and character.
 
@@ -1387,7 +1427,13 @@ user has any unionDollars, the option to convert unionDollars to unionTokens is 
 
 ## Switching the unionDollar exchange on or off
 
-**Now: OFF** (Salem, 2026-12-27: "Switch off until i say switch on"). Stays off until Salem says to switch it on.
+**Now: OFF** (Salem, 2026-12-27: "Switch off until i say switch on"). ~~Stays off until Salem says to switch it on.~~ OneeeMorePatchhh
+(Salem, 2026-12-28): it turns on by itself, on every world at once, when Athena's Server opens the third classes (Chapter 5, Episode 1),
+or earlier with the Admin Hub's switch (Way 0). Each world then has its exchange (README-salem.md, "Union Tokens on every world").
+
+**Way 0, the Admin Hub (Uminion user id 1):** Admin Hub → umiRO → **Union Tokens** → **Switch on now**, then **Press again**. Every world
+picks it up at once. **Switch my early switch off** undoes it (tokens stay on once Athena's Server has opened the third classes).
+Ways 1 and 2 below still turn Salem's exchange on early by themselves.
 
 - **Off:** Salem in Payon offers no "Exchange unionDollars for Union Tokens", and "What are Union Tokens?" leaves the exchange out.
   Everything else stays the same: tokens earned in the game still wait with Salem, players still collect them and buy with them,
@@ -1655,10 +1701,11 @@ their web browser. Nothing is installed on the player's computer.
    └── /umiro/play/ ─────► umiro-client  (Node, umiro/client)      the browser game (roBrowser) + Gravity's game data
                                 │
  umiro Docker network           ▼
-   umiro-odin   login 2610  char 2611  map 2612   rAthena, pre-renewal, rates 1/1/1, Episode 1 only
+   umiro-odin   login 2610  char 2611  map 2612   rAthena, pre-renewal, rates 1/1/1: Athena's Chapters 1 to 4
+   umiro-odinre login 2640  char 2641  map 2642   rAthena, renewal, rates 1/1/1: Athena's Chapters 5 to 7 (OneeeMorePatchhh)
    umiro-loki   login 2620  char 2621  map 2622   rAthena, renewal, rates 100/100/10
    umiro-salem  login 2630  char 2631  map 2632   rAthena, renewal, rates 50/50/10, umiRO's custom world
-   umiro-db     MariaDB 11.4 on port 2606: umiro_login (shared accounts), umiro_odin, umiro_loki, umiro_salem
+   umiro-db     MariaDB 11.4 on port 2606: umiro_login (shared accounts), umiro_odin, umiro_odinre, umiro_loki, umiro_salem
 ```
 
 - **One account for all three worlds.** A Uminion member's game account is made the first time they log in to the game. They
@@ -1735,6 +1782,8 @@ Everything below is inside `umiro/` unless the path says otherwise.
 
 | File | What it does |
 | --- | --- |
+| `e2e-athena-dropdown.mjs` | Athena's two servers (OneeeMorePatchhh): every episode's switch in many mixes (all on, one server only, many off, random off, all on again), the dropdown, picking, playing, closing an episode on a player, a closed server, characters moving between the servers with their items, and `@episode`. |
+| `e2e-tokens.mjs` | Union Tokens on Loki's and Athena's (OneeeMorePatchhh): the exchanger, the Admin Hub switch, $1 = 10 tokens after the website takes the dollars, and the log. |
 | `e2e-play.mjs` | Makes an account through the portal, checks the bridge refuses what it should, then on each world: login → new character → select → enter the map → the welcome message arrives. Speaks the real game protocol over the WebSocket. Round 152: the Uminion login is accepted (with or without the "u"); a wrong password, a locked login and a second use of a one-time pass are refused; new Salem and Loki characters start in the Izlude Academy. |
 | `e2e-salem-npcs.mjs` | Walks Salem's custom content as a player (and, with a GM login, as a Game Master): talks to the NPCs, waits for their own words, checks map changes, buys houses, plays the lottery, fishes, runs events. About 950 lines. |
 | `e2e-salem-deep.mjs` | The deep play test (round 126): Game Master testers of many classes run every quest giver, walk all 100 Wilds lands, change class from Novice to fourth class, check the level and stat caps and one level at a time, mount, attack from hiding and cloaking, and break Emperiums on official and new castles. Local only: it makes its testers Game Masters in the test database. |
@@ -1846,7 +1895,10 @@ switched off (`ddos_count`, `ipban_dynamic_pass_failure_ban`), because every pla
 - `umiro_login`: rAthena's account tables (`login`, `ipbanlist`, ...) shared by all three worlds, plus umiRO's
   `umiro_links` (Uminion user id ↔ game account id), made by the portal.
 - `umiro_odin`, `umiro_loki`, `umiro_salem`: each world's characters, inventories, guilds, castles, mail, logs and
-  saved variables (`mapreg` holds the `$` variables).
+  saved variables (`mapreg` holds the `$` variables). `umiro_odinre`: the same for Athena's renewal server; `umiro_odin` also keeps
+  Athena's episode switches (`umiro_athena_open`) and each member's pick (`umiro_athena_choice`) for both of Athena's servers, and
+  each Athena's database keeps its own item list (`umiro_item_known`) and the items kept aside when a character moves
+  (`umiro_athena_stash`) (README-athena.md, "Athena's two servers").
 - **Salem's own tables** (all in `umiro_salem`, each made by its script with `CREATE TABLE IF NOT EXISTS` in an `OnInit`):
 
 | Table | Script | What it keeps |
@@ -3003,7 +3055,7 @@ UMIRO_BASE=https://www.uminion.com UMIRO_COOKIE='token=<your Uminion login cooki
 
 <!-- BEGIN generated inventory (tools/gen-code-guide.py) -->
 
-This part is generated from the 92 script files in `rathena/npc/salem/`. Do not edit it by hand: rerun the tool.
+This part is generated from the 93 script files in `rathena/npc/salem/`. Do not edit it by hand: rerun the tool.
 
 ### `npc/salem/salem_abyss.txt`
 
@@ -3125,12 +3177,12 @@ This part is generated from the 92 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_classes.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 177 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 185 lines.
 - **What it says it does:** umiRO Salem: class upgrades Every class line on Salem gets an upgrade of its own, always on, that grows with the class's tier: tier 1 first class (Swordsman, Magician ... Taekwon, Gunslinger, Ninja, Summoner), tier 2 second class, tier 3 transcendent second class, tier 4 third class, tier 5 fourth class. A Novice gets +1 to every stat; a Super Novice line counts as tier 2 (Expanded Super Novice 4, Hyper Novice 5). Each upgrade is: + tier to the line's main stat, its signature skills hit 4% harder per tier (20% for a fourth class), and one perk of its own (more HP, healing, critical, ranged damage and so on, also per tier). The Class Mentor in Union Town (130,136) shows a character's own upgrade and every line's. How it works: F_UmiClassLine finds the line and tier, F_UmiClassApply turns that line's template into a timed bonus (bonus_script) renewed every minute while the character is online, from log-in on.
 - **NPCs you can see:** Class Mentor (umi_town 130,136, look 4_M_JOB_KNIGHT2)
-- **Hidden NPCs (no spot on a map; timers, templates or shops):** `Salem Class Upgrades`
+- **Hidden NPCs (no spot on a map; timers, templates or shops):** `Salem Class Upgrades`, `Salem Fourth Trial Count#umi`
 - **Functions other scripts can call (`callfunc`):** `F_UmiClassLine`, `F_UmiClassInfo`, `F_UmiClassApply`
-- **Timers and triggers:** `OnPCBaseLvUpEvent`, `OnPCJobLvUpEvent`, `OnPCLoginEvent`
+- **Timers and triggers:** `OnInit`, `OnPCBaseLvUpEvent`, `OnPCJobLvUpEvent`, `OnPCLoginEvent`
 
 ### `npc/salem/salem_clock.txt`
 
@@ -3389,12 +3441,13 @@ This part is generated from the 92 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_lottery.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 97 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 136 lines.
 - **What it says it does:** umiRO Salem: the Union Lottery (Prontera) Salem's rule (December 23, 2026): every zeny paid for a house or store goes into this pot, never to the old owner. The pot keeps growing until someone wins. The chance is tiny: 1 in 100,000,000 per ticket. Each account can buy one ticket a day, for 10,000z (Salem's rule), and that zeny goes into the pot too. No free tickets. The winner must claim the prize here within 24 hours, or it goes back into the pot. Zeny only (the game's own money). Kept in the server's own variables ($umiro_lotto_*), so it survives restarts.
 - **NPCs you can see:** StorytellingSalem (prontera 146,180, look 4_F_KAFRA9)
 - **Functions other scripts can call (`callfunc`):** `F_UmiLottoExpire`, `F_UmiLottoHist`
-- **Database tables (in `umiro_salem`, made by the script with CREATE TABLE IF NOT EXISTS):** `umiro_lotto_`, `umiro_lotto_hist`
-- **Server-wide saved values (`$` variables, kept across restarts):** `$umiro_lotto_`, `$umiro_lotto_pot`, `$umiro_lotto_win_cid`, `$umiro_lotto_win_name`, `$umiro_lotto_win_prize`, `$umiro_lotto_win_until`
+- **Database tables (in `umiro_salem`, made by the script with CREATE TABLE IF NOT EXISTS):** `umiro_lotto_`, `umiro_lotto_hist`, `umiro_team_kills`
+- **Server-wide saved values (`$` variables, kept across restarts):** `$umi_team_rule`, `$umiro_lotto_`, `$umiro_lotto_pot`, `$umiro_lotto_win_cid`, `$umiro_lotto_win_name`, `$umiro_lotto_win_prize`, `$umiro_lotto_win_until`
+- **Union items used:** 1500001 Union Token
 - **Timers and triggers:** `OnMinute00`
 
 ### `npc/salem/salem_lucky.txt`
@@ -3464,8 +3517,8 @@ This part is generated from the 92 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_payon_salem.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 293 lines.
-- **What it says it does:** umiRO Salem: Salem, outside the Payon weapon shop (round 153) Salem (2026-12-26): "make it that one can only receive unionTokens rewards or items from a character named "Salem" outside the payon weapon shop. Lets also allow this character, "Salem", be able to exchange 1 unionDollar for 10 unionTokens. This way if a user has any unionDollars, the option to convert unionDollars to unionTokens is doable" 1. Union Tokens earned anywhere (quests, bounties, the riddle, bosses, events, prizes by mail, the Union Gift Box) are no longer put in the bag. F_UmiOwe adds them to what Salem keeps for that character (table umiro_token_owed, one row per character: tokens are never shared between characters or accounts). The player collects them here. 2. Everything bought with Union Tokens is bought here: the Union Exchange's supplies, the Quartermaster's goods, the Union Tailor's costumes, the Guild Registrar's Emperium, the Union Smith's cape, the Orchard Keeper's hat, the Shore Warden's charm, the Peak Hermit's wings and the Union Artisan's ring. Those NPCs now send players here. Services paid in tokens (the Skill Trainer) stay where they are: they hand out no item. 3. unionDollars -> Union Tokens: 1 unionDollar  10 Union Tokens, one way, whole dollars, 1 to 100 at a time. Salem shows the amount and asks the player to confirm, then writes a row in umiro_ud_exchange. The umiRO portal (umiro/portal/server.mjs, processExchanges) asks the website to take the dollars from the member's own unionDollars with the member's own login, and writes the answer back ('paid' or 'refused'). Salem hands the tokens over once the row says 'paid' (credited  1 marks them handed over). Nothing is ever paid by the Union. Full story: umiro/README.md Part 1, "unionDollars to Union Tokens". 4. On/off switch for 3 (Salem, 2026-12-27: "Switch off until i say switch on"): the saved server variable $umiro_ud_swap. 0 or unset  off (the start): Salem offers no exchange. 1  on. A Game Master switches it at Salem ("(GM) unionDollar exchange is ..."). Tokens earned in the game, collecting them and buying with them work the same either way, and an exchange the website already finished is still handed over. Steps: umiro/README.md, "Switching the unionDollar exchange on or off".
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 295 lines.
+- **What it says it does:** umiRO Salem: Salem, outside the Payon weapon shop (round 153) Salem (2026-12-26): "make it that one can only receive unionTokens rewards or items from a character named "Salem" outside the payon weapon shop. Lets also allow this character, "Salem", be able to exchange 1 unionDollar for 10 unionTokens. This way if a user has any unionDollars, the option to convert unionDollars to unionTokens is doable" 1. Union Tokens earned anywhere (quests, bounties, the riddle, bosses, events, prizes by mail, the Union Gift Box) are no longer put in the bag. F_UmiOwe adds them to what Salem keeps for that character (table umiro_token_owed, one row per character: tokens are never shared between characters or accounts). The player collects them here. 2. Everything bought with Union Tokens is bought here: the Union Exchange's supplies, the Quartermaster's goods, the Union Tailor's costumes, the Guild Registrar's Emperium, the Union Smith's cape, the Orchard Keeper's hat, the Shore Warden's charm, the Peak Hermit's wings and the Union Artisan's ring. Those NPCs now send players here. Services paid in tokens (the Skill Trainer) stay where they are: they hand out no item. 3. unionDollars -> Union Tokens: 1 unionDollar  10 Union Tokens, one way, whole dollars, 1 to 100 at a time. Salem shows the amount and asks the player to confirm, then writes a row in umiro_ud_exchange. The umiRO portal (umiro/portal/server.mjs, processExchanges) asks the website to take the dollars from the member's own unionDollars with the member's own login, and writes the answer back ('paid' or 'refused'). Salem hands the tokens over once the row says 'paid' (credited  1 marks them handed over). Nothing is ever paid by the Union. Full story: umiro/README.md Part 1, "unionDollars to Union Tokens". 4. On/off switch for 3 (Salem, 2026-12-27: "Switch off until i say switch on"): the saved server variable $umiro_ud_swap. OneeeMorePatchhh (Salem, 2026-12-28): the exchange is on whenever Union Tokens are on (F_UmiTokensOn, npc/umiro_tokens.txt: by itself when Athena's Server opens the third classes, or earlier by the Admin Hub switch); $umiro_ud_swap still turns it on early. 0 or unset  off (the start): Salem offers no exchange. 1  on. A Game Master switches it at Salem ("(GM) unionDollar exchange is ..."). Tokens earned in the game, collecting them and buying with them work the same either way, and an exchange the website already finished is still handed over. Steps: umiro/README.md, "Switching the unionDollar exchange on or off".
 - **NPCs you can see:** Salem (payon 141,158, look 4_M_KNIGHT_GOLD)
 - **Functions other scripts can call (`callfunc`):** `F_UmiOwe`, `F_UmiOweAid`, `F_UmiOwed`
 - **Database tables (in `umiro_salem`, made by the script with CREATE TABLE IF NOT EXISTS):** `umiro_token_owed`, `umiro_ud_exchange`
@@ -3629,8 +3682,8 @@ This part is generated from the 92 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_skin.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 52 lines.
-- **What it says it does:** umiRO Salem: skin tones New characters choose a skin tone on the character creation screen (round 150, Salem's answer of Dec 24): umiRO's browser client adds a "Skin tone" bar of 12 swatches under the creation window (umiro/client/robrowser/patch-skin-tone.mjs), and once the server has made the character, the umiRO portal writes the tone to it (POST /umiro/api/skin; the 2022 game's creation message has no place for a tone). The Union Mirror in Union Town (138,142; the Union Gate in Prontera and Izlude leads there) still offers the tones to anyone who picked none, and lets anyone change theirs later. A character who arrives with a tone from the creation screen is told so at its first log-in. How it works: a skin tone is a body palette (the "clothes color" look, LOOK_CLOTHES_COLOR), numbers 100 to 111. The umiRO browser client makes those palettes itself from each class's own sprite colours (umiro/client/skin-palettes.mjs), recolouring only the skin shades, so no new game files are needed. The tone is only a look: quests, job changes, skills and stats ignore it (checked by tests/e2e-salem-deep.mjs). A clothes dye from the Union Stylist uses the same look slot, so it replaces the tone; the Mirror puts the tone back. Salem's max_cloth_color (worlds/salem/conf/battle_conf.txt) is 111 to allow them.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 55 lines.
+- **What it says it does:** umiRO Salem: skin tones New characters choose a skin tone on the character creation screen (round 150, Salem's answer of Dec 24): umiRO's browser client adds a "Skin tone" bar of 12 swatches under the creation window (umiro/client/robrowser/patch-skin-tone.mjs), and once the server has made the character, the umiRO portal writes the tone to it (POST /umiro/api/skin; the 2022 game's creation message has no place for a tone). The Union Mirror in Union Town (138,142; the Union Gate in Prontera and Izlude leads there) still offers the tones to anyone who picked none, and lets anyone change theirs later. A character who arrives with a tone from the creation screen is told so at its first log-in. How it works: a skin tone is a body palette (the "clothes color" look, LOOK_CLOTHES_COLOR), numbers 100 to 111. The umiRO browser client makes those palettes itself from each class's own sprite colours (umiro/client/skin-palettes.mjs), recolouring only the skin shades, so no new game files are needed. The tone is only a look: quests, job changes, skills and stats ignore it (checked by tests/e2e-salem-deep.mjs). A clothes dye from the Union Stylist uses the same look slot, so it replaces the tone; the Mirror puts the tone back. Salem's max_cloth_color (worlds/salem/conf/battle_conf.txt) is 111 to allow them. Teams (Salem 2026-12-28, salem_teams.txt): the look also carries the team, 100 + team x 13 + tone (tone 12  none), so the No Team tones stay 100 to 111 and the Mirror keeps the team when it changes the tone. max_cloth_color is now 203.
 - **NPCs you can see:** Union Mirror (umi_town 138,142, look 4_F_TELEPORTER)
 - **Functions other scripts can call (`callfunc`):** `F_UmiSkinTones`
 - **Timers and triggers:** `OnPCLoginEvent`
@@ -3659,6 +3712,16 @@ This part is generated from the 92 script files in `rathena/npc/salem/`. Do not 
 - **What it says it does:** umiRO Salem: Union Tailor (Union Town) Costume headgear for Union Tokens: looks only, no stats, worn in the costume slot over your real headgear. Each borrows an official headgear's look (Poring Hat, Bunny Band, Cat Hairband), so no new art is needed. 1500013 Costume Union Bunny Band, 1500014 Costume Union Cat Band.
 - **NPCs you can see:** Union Tailor (umi_town 146,150, look 4_F_01)
 - **Union items used:** 1500001 Union Token, 1500012 Costume Union Poring Hat, 1500013 Costume Union Bunny Band, 1500014 Costume Union Cat Band
+
+### `npc/salem/salem_teams.txt`
+
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 121 lines.
+- **What it says it does:** umiRO Salem: Teams Salem (2026-12-28): a "Team:" choice on the character creation screen, on Salem's Server only. No Team is the default and dyes nothing. The seven teams dye the clothes (never the skin) and carry the rules below. umiro/README-salem.md "Teams" has the full table and how to change it. 0 No Team       1 Onyx (Black)   2 Fire (Red)   3 Water (Blue)   4 Lightning (Gold)   5 Earth (Green) 6 Power (Pink)  7 Ghost (Purple) How it works: - The look. The team and the skin tone share the body palette (the "clothes color" look): 100 + team x 13 + tone, where tone is 0 to 11 (salem_skin.txt's 12 tones) and 12 means no tone (Doram, or a human who chose the class's own colours). So the No Team tones stay 100 to 111, and the last number is 100 + 7 x 13 + 12  203 (Salem's max_cloth_color). umiRO's browser client draws the palettes itself (umiro/client/skin-palettes.mjs): the tone on the skin, the team's colour on the clothes. - The team. At log-in this script reads the team from the look into the character variable umi_team, which the game server's team rules read (umiro/rathena/tools/umiro_teams.hpp: damage between teams, the same team can't hurt each other outside the War of Emperium, heals). $umi_team_rule  1 switches those rules on, and only this world sets it. - The team's other boosts are stat bonuses given here at log-in (HP, SP, recovery, speed, item heals, magic defense). - Changing team: StorytellingSalem, the Lottery Salesman in Prontera (salem_lottery.txt), for 100 /TeamRankings points (or, once Union Tokens are on, 24 Union Tokens: F_UmiTokensOn in npc/umiro_tokens.txt). - /TeamRankings (also @teamrankings): who has destroyed the most players of the other teams. A kill of another team's player is +1. Killing a No Team player with a ranged attack or magic outside the War of Emperium is -1 (never below 0); with a physical killing blow it changes nothing. Kills of your own team (only possible in the War of Emperium) and kills by No Team players count nothing. The points are in the table umiro_team_kills.
+- **Hidden NPCs (no spot on a map; timers, templates or shops):** `Salem Teams#umi`
+- **Functions other scripts can call (`callfunc`):** `F_UmiTeams`, `F_UmiTeamOfLook`, `F_UmiTeamLook`, `F_UmiTeamApply`, `F_UmiTeamSet`
+- **Database tables (in `umiro_salem`, made by the script with CREATE TABLE IF NOT EXISTS):** `umiro_team_kills`
+- **Server-wide saved values (`$` variables, kept across restarts):** `$umi_team_rule`
+- **Timers and triggers:** `OnInit`, `OnPCKillEvent`, `OnPCLoginEvent`
 
 ### `npc/salem/salem_today.txt`
 
@@ -3736,7 +3799,7 @@ This part is generated from the 92 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_weather.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 428 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 429 lines.
 - **What it says it does:** umiRO Salem: seasons and weather events Salem has four seasons, by the month (Eastern time): Winter (December to February), Spring (March to May), Summer (June to August) and Autumn (September to November). The season decides which kinds of weather can come. Every day at midnight Salem draws 3 to 7 weather events for the day (a random number), each on a random field from the list below, at a random hour, for one hour. They can fall during the War of Emperium (5:30 to 7:30 PM) too. The day's plan is kept in permanent variables, so a restart keeps it. Weather never lasts all day: most fields, most of the time, are calm. While a field has weather: the map shows it to everyone who arrives (snow, clouds, fog, cherry blossoms, falling leaves or fireworks), the whole of Salem hears when it starts and ends, and everyone on that field gets the weather's help, renewed every 30 seconds while they stay (a timed bonus that runs out within 40 seconds of leaving). Each kind helps certain classes: Blizzard (Winter): water and ice skills of Mages, Wizards, Sages, Warlocks, Sorcerers and Ninjas hit 25% harder. Thunderstorm (every season): wind and lightning skills of the same classes hit 25% harder. Heat Wave (Summer): fire skills of the same classes hit 25% harder. Fog (Autumn, Winter, Spring): Thieves, Assassins, Rogues and their later classes, and Ninjas, get +10 critical, and their signature skills hit 20% harder. Spring Blossom (Spring): Acolytes, Priests, Monks and their later classes heal 20% more, and their holy and fist skills hit 20% harder. Falling Leaves (Autumn): Archers, Hunters, Bards, Dancers and their later classes: arrows and songs hit 20% harder, and ranged attacks 10% harder. Clear Skies (Spring, Summer): Swordsmen, Knights, Crusaders and their later classes get 5% more HP, and their sword and spear skills hit 20% harder; Taekwon kicks hit 20% harder. Sandstorm (Summer, Autumn): Merchants, Blacksmiths, Alchemists and their later classes: cart, hammer and acid skills hit 25% harder. Starry Night (Winter, Summer): Gunslingers, Star Gladiators, Soul Linkers, Summoners and their later classes: their signature skills hit 20% harder. Meteor Shower (every season, round 150): fire and earth area magic (Meteor Storm, Heaven's Drive, Comet ...) hits 25% harder. Roaming storms (round 150, Salem's answer of Dec 24): a Blizzard brings Storm Gusts, a Thunderstorm brings Lords of Vermillion and a Meteor Shower brings Meteor Storms. Four of them, side by side in a line, drift the same way across the field (a new blast every 4 seconds, 5 cells further on) and come back in from the far side when they reach the edge. They are cast by unseen, untouchable casters (Hidden Mob, level 60), so they hurt players who stand in their path, not monsters. Keep moving! Weather beasts (round 131): six monsters that fit the weather roam the field while it lasts (Siromas in a Blizzard, Wraiths in Fog, Magmarings in a Heat Wave ...), with one Spirit of the weather that pays its slayer 5 Union Tokens; they leave with it. The Weather Watcher in Union Town (128,140) shows the season, today's plan and what is falling now. Game Masters can bring any weather to any field at once from there, to test, and clear it again.
 - **NPCs you can see:** Weather Watcher (umi_town 128,140, look 4_M_SAGE_C)
 - **Hidden NPCs (no spot on a map; timers, templates or shops):** `Storm Front#umi`

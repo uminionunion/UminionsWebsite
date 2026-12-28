@@ -1,0 +1,11 @@
+# umiRO: Union Tokens on this world (OneeeMorePatchhh, 2026-12-28; npc/umiro_token_exchange.txt). Each world's tokens stay on it.
+Header:
+  Type: ITEM_DB
+  Version: 3
+
+Body:
+  - Id: 1500001
+    AegisName: Umi_Union_Token
+    Name: Union Token
+    Type: Etc
+    Weight: 0

@@ -22,7 +22,8 @@ section lists every custom in detail; the quests for this world are in [quests/R
 | Union Tokens | item 1500001 (`worlds/salem/db/item_db.yml`), only from NPC Salem outside Payon's weapon shop | |
 | unionDollar → Union Tokens swap | `$umiro_ud_swap` | off until Salem says on (`umiro/README.md`, "Switching the unionDollar exchange on or off") |
 | Healer | `npc/umiro_healer.txt` | 10 free heals a day per character |
-| Fourth classes | `npc/umiro_fourth_trial.txt` | open |
+| Fourth classes | `npc/umiro_fourth_trial.txt` (the count: `$@umi_fourth_need` in `npc/salem/salem_classes.txt`) | open; the trial asks for 1,000 monsters of level 150 or more here (300 on the other worlds) |
+| Teams | `npc/salem/salem_teams.txt`, `rathena/tools/umiro_teams.hpp` (game rule), `client/robrowser/patch-skin-tone.mjs` (picker), `client/skin-palettes.mjs` (dye) | on, Salem's Server only |
 
 ## PvP and the red skull (Salem's FF)
 
@@ -102,17 +103,87 @@ To check it on the live game (about ten minutes, two accounts, two browser windo
 
 If the check in Quest 188 goes as written, nothing needs changing.
 
+## Teams (Salem's BB, OneeeMorePatchhh, 2026-12-28)
+
+Salem's words: a "Team:" choice on the creation screen, above the character. "No Team" is the default and dyes nothing. Black (Onyx),
+Red (Fire), Blue (Water), Gold (Lightning), Green (Earth), Pink (Power) and Purple (Ghost) dye the clothes only (never the skin) and
+give the team's boosts. Clicking the word "Team" shows Salem's full explanation in yellow, like the job names, until a click anywhere
+else. Doram have no skin tone but can choose a team. People on the same team can't hurt each other in PvP or on fields, only in the War
+of Emperium. /TeamRankings shows who has destroyed the most players of the other teams. Only on Salem's Server.
+
+| Team | Its own boosts | Against the other teams |
+|---|---|---|
+| No Team | none | normal damage on Onyx, double on Pink; regular on Purple (Purple's rule "takes regular damage from No Team" wins over No Team's "double on Purple") |
+| Onyx (Black) | none | takes a quarter of the damage from the other teams (four times the defense and magic defense), but full damage from No Team; immune to ranged attacks except Pink's and No Team's, and takes full ranged damage from Pink; double ranged damage on Pink, double physical on Purple |
+| Fire (Red) | +20% physical, +10% fire (attacks, weapons, spells) | double on Earth |
+| Water (Blue) | +10% magic, +5% water; HP and SP recovery doubled | double on Fire; Purple's magic does nothing to Water |
+| Lightning (Gold) | +5% physical, +5% lightning (the game's wind element); attack speed +15%; walking speed doubled; healing items heal twice as much (HP and SP); its healing spells heal twice as much | double on Water |
+| Earth (Green) | ranged attacks +30%, ranged earth attacks another +20%; twice the HP, half the SP; HP recovery four times, SP recovery half; earth magic ten times as strong with no gear and no weapon at all | double on Lightning |
+| Power (Pink) | | double physical and ranged damage on every team but Purple and No Team, four times while weather is on their field; on Purple, normal physical and ranged and half magic; no physical or ranged damage on No Team (magic normal); immune to Earth's and Ghost's magic; can't be healed by anyone else (potions and their own heals work), and is hurt instead |
+| Ghost (Purple) | twice the max SP; equipment magic defense 0 | three times the magic on every team but No Team (on Pink it does nothing, because Pink's immunity to Ghost's magic wins over the five times); its magic does nothing to Water, its physical attacks nothing to Fire, its ranged attacks nothing to Lightning |
+
+How it works:
+
+- **The look:** the team and the skin tone share the character's body palette (the "clothes colour" look): `100 + team x 13 + tone`,
+  where tone is 0 to 11 and 12 means no tone (a Doram). So the No Team tones stay 100 to 111 and the last number is 203
+  (`max_cloth_color: 203` in `worlds/salem/conf/battle_conf.txt`). The creation screen sends the team with the tone to the portal
+  (`POST /umiro/api/skin`, `setCreationSkin` in `portal/server.mjs`; teams are refused on the other worlds). umiRO's client server makes
+  the palette (`client/skin-palettes.mjs`: `skinPalette` tones the skin, `teamDye` gives every other drawn shade the team's colour,
+  keeping its light and shade; outlines and grey metal stay). The Union Mirror keeps the team when the tone changes.
+- **The team in the game:** at log-in `salem_teams.txt` reads the team from the look into the character variable `umi_team` and gives the
+  stat boosts (`bonus_script`, kept while logged in). `$umi_team_rule = 1` (set by the same script, so only this world) switches on the
+  game rules in `rathena/tools/umiro_teams.hpp`: `umiro_team_damage` at the start of rAthena's `battle_calc_damage` (the damage between
+  teams, the boosts by kind and element, the same team doing nothing outside War of Emperium maps), and `umiro_team_heal` around
+  `skill_calc_heal`. An attack is magic if rAthena marks it magic, ranged if it's a long-range weapon attack or skill, and physical
+  otherwise. A homunculus, summon or trap counts as its owner's.
+- **Weather (Pink):** `salem_weather.txt` gives everyone on a field with weather `@umi_weather_until` every 30 seconds; Pink's
+  attacks are four times while that is in the future.
+- **/TeamRankings** (or `@teamrankings`): the table `umiro_team_kills` (made by the script). A kill of another team's player is +1. A
+  ranged or magic killing blow on a No Team player outside the War of Emperium is -1, never below 0; a physical one changes nothing.
+  The game remembers the kind of each player's last hit (`@umi_hit`) for this.
+
+Changing or taking out:
+
+| To change | Where | Rebuild |
+|---|---|---|
+| A team's damage rules or boosts by kind | `umiro_team_damage` in `rathena/tools/umiro_teams.hpp` | Salem's world (all worlds build it, but only Salem switches it on) |
+| HP, SP, recovery, speed, item heals, magic defense | `$@umi_team_bonus$` in `npc/salem/salem_teams.txt` | none (`@reloadscript`) |
+| The heal rules | `umiro_team_heal` in `umiro_teams.hpp` | Salem's world |
+| A team's colour | `TEAM_COLOURS` in `client/skin-palettes.mjs` and `UMIRO_TEAMS` in `client/robrowser/patch-skin-tone.mjs` | the client |
+| The explanation text | `UMIRO_TEAM_HELP` in `patch-skin-tone.mjs` | the client |
+| The rankings' points | `OnPCKillEvent` in `salem_teams.txt` | none |
+| Take Teams out | remove `npc: npc/custom/umiro/salem/salem_teams.txt` from `worlds/salem/scripts.conf` and set `$umi_team_rule` to 0 once (`@set $umi_team_rule 0`); take `umiroAddTeamPicker` out of `patch-skin-tone.mjs`. To remove the game rule fully, delete the `umiro_teams.hpp` block in `rathena/Dockerfile` | the client and the worlds |
+
+Tests: `tests/skin-palettes.test.mjs` (the look numbers, the dye), the browser test of the creation screen (the picker, the yellow
+explanation, the palettes asked for, the saved look 142 for Water with Caramel), and `UMIRO_DEEP_ONLY=teams node umiro/tests/e2e-salem-deep.mjs` (the rules in the game: same team, Pink on No Team, Ghost on Fire, the rankings, healing Pink).
+
 ## Mail to Salem and the welcome message
 
 On login: "Welcome! PvP is on in the fields and dungeons on Sundays, Tuesdays, Wednesdays and Thursdays; towns never, except for
 players with a red skull." and "To talk to the admin or report anything, send in-game mail to Salem (Admin and GameMaster reach Salem
 too)." Salem's Server has its own mailbox for Salem. See `umiro/README.md`, "Mail to Salem".
 
+## Union Tokens on every world (OneeeMorePatchhh, Salem 2026-12-28)
+
+Salem's words: Union Tokens turn on by themselves when Athena's Server opens the third classes, and the admin can switch them on earlier
+in the Admin Hub. "Loki unionTokens can only be used in Loki ..., Salem's unionTokens can only be used in Salem's Server ...; Athena's
+unionTokens can only be used in Athena's Server." Purchases with unionDollars hand over the tokens only once the payment went through,
+and every purchase is logged for the admin (7 days, 90 days with an error). Union Tokens count as donations made with unionDollars, as
+the terms of use and privacy policy will say (root README, Quest 196).
+
+| Part | Where |
+|---|---|
+| On or off | `tokensOn` in `portal/lib.mjs` (on from step 141, Chapter 5, Episode 1, or the Admin Hub switch `umiro_settings.tokens_on`); the portal writes it to each world's `umiro_world_info` every minute; the game reads it in `npc/umiro_tokens.txt` (`F_UmiTokensOn`, each time it asks). A Game Master's switch at Salem in Payon (`$umiro_ud_swap`) still turns Salem's exchange on early. |
+| The exchange | Salem's: Salem outside Payon's weapon shop (`salem_payon_salem.txt`). Loki's and Athena's: the Union Token Exchanger in Prontera (162,190, `npc/umiro_token_exchange.txt`). Each world's own `umiro_ud_exchange` table; the item 1500001 is in each world's `db/item_db.yml`. |
+| Payment, then tokens | `processExchanges` in `portal/server.mjs` asks uminion.com with the member's own login (`/api/uniondollars/umiro-tokens`, with the world); the game hands the tokens over only for rows marked `paid`. |
+| The log | `umiro_token_log` (login database): asked, paid, refused, waiting, tokens handed over, with who, which world, how much, when and why. Admin Hub → umiRO → Union Tokens shows it, with All, Paid, Failed or errors, and Waiting. |
+| Paying with tokens | StorytellingSalem's team change (24 tokens), once tokens are on; Athena's revive takes Athena's own tokens. |
+
 ## Reviving Athena's characters with Union Tokens
 
 When a character dies on Athena's last episode, its member can revive it in the umiRO window for Union Tokens (100, then 10 more each
-time). The tokens are taken from that member's characters and storage **on Salem's Server**, only while none of their Salem's
-characters is in the game. See [README-athena.md](README-athena.md).
+time). The tokens are taken from that member's characters and storage **on Athena's Server** (~~on Salem's Server~~: each world's tokens
+stay on that world), only while none of their Athena's characters is in the game. See [README-athena.md](README-athena.md).
 
 ## Adding, changing or taking out a part
 

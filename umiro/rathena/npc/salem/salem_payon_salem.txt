@@ -16,6 +16,8 @@
 //=    the answer back ('paid' or 'refused'). Salem hands the tokens over once the row says 'paid' (credited = 1 marks them handed over).
 //=    Nothing is ever paid by the Union. Full story: umiro/README.md Part 1, "unionDollars to Union Tokens".
 //= 4. On/off switch for 3 (Salem, 2026-12-27: "Switch off until i say switch on"): the saved server variable $umiro_ud_swap.
+//=    OneeeMorePatchhh (Salem, 2026-12-28): the exchange is on whenever Union Tokens are on (F_UmiTokensOn, npc/umiro_tokens.txt: by
+//=    itself when Athena's Server opens the third classes, or earlier by the Admin Hub switch); $umiro_ud_swap still turns it on early.
 //=    0 or unset = off (the start): Salem offers no exchange. 1 = on. A Game Master switches it at Salem ("(GM) unionDollar
 //=    exchange is ..."). Tokens earned in the game, collecting them and buying with them work the same either way, and an
 //=    exchange the website already finished is still handed over. Steps: umiro/README.md, "Switching the unionDollar exchange on or off".
@@ -69,7 +71,7 @@ payon,141,158,4	script	Salem#umipay	4_M_KNIGHT_GOLD,{
 	next;
 	// The exchange is offered only while it is switched on (4. above); an empty choice is left out of the menu, and no choice may hold a colon.
 	.@gm = (getgmlevel() >= 60);
-	switch (select("Collect my Union Tokens:Buy with Union Tokens:" + ($umiro_ud_swap ? "Exchange unionDollars for Union Tokens" : "") + ":What are Union Tokens?:Goodbye:" + (.@gm ? "(GM) unionDollar exchange is " + ($umiro_ud_swap ? "ON, switch it off" : "OFF, switch it on") : ""))) {
+	switch (select("Collect my Union Tokens:Buy with Union Tokens:" + (callfunc("F_UmiTokensOn") ? "Exchange unionDollars for Union Tokens" : "") + ":What are Union Tokens?:Goodbye:" + (.@gm ? "(GM) unionDollar exchange is " + ($umiro_ud_swap ? "ON, switch it off" : "OFF, switch it on") : ""))) {
 	case 1:
 		mes "[Salem]";
 		if (.@owed <= 0) { mes "I have nothing for you yet. Quests, bounties, riddles, bosses and events all pay Union Tokens, and I keep them here for you."; close; }
@@ -94,7 +96,7 @@ payon,141,158,4	script	Salem#umipay	4_M_KNIGHT_GOLD,{
 		mes "Union Tokens are the Salem world's reward coin. You earn them from quests, bounties, riddles, bosses and events, and I keep them for you until you collect them.";
 		mes "Spend them with me on supplies, costumes and Union gear, or on the Skill Trainer's lessons.";
 		mes "They're never real money.";
-		if ($umiro_ud_swap) mes "A member with unionDollars on uminion.com can turn them into Union Tokens here: 1 unionDollar for 10 tokens, one way.";
+		if (callfunc("F_UmiTokensOn")) mes "A member with unionDollars on uminion.com can turn them into Union Tokens here: 1 unionDollar for 10 tokens, one way.";
 		close;
 	case 5:
 		close;
@@ -236,7 +238,7 @@ S_Trade:
 
 S_Exchange:
 	mes "[Salem]";
-	if (!$umiro_ud_swap) { mes "I'm not exchanging unionDollars right now."; close; }
+	if (!callfunc("F_UmiTokensOn")) { mes "I'm not exchanging unionDollars right now."; close; }
 	mes "A member with unionDollars on uminion.com can turn them into Union Tokens: ^0000FF1 unionDollar = 10 Union Tokens^000000.";
 	mes "It goes one way only: tokens can't be turned back into unionDollars. Whole dollars, 1 to 100 at a time.";
 	.@w = 0;

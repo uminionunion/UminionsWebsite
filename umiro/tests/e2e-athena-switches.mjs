@@ -6,6 +6,9 @@
 // Chapter 1, Episode 4), then turns them Off one at a time, newest first, and checks that each land closes again, a player standing
 // in it goes to Prontera, and its job NPCs hide. What each step opens is read from the world itself (its generated episode switch,
 // made from worlds/odin/episode-gate.txt), so a new step needs no change here. The test leaves Athena's Server where it found it.
+// Two servers (OneeeMorePatchhh): every episode now has its own switch, in any order (tests/e2e-athena-dropdown.mjs tries the mixes);
+// this test still walks them On in order and Off newest first, so each episode's lands and job NPCs are checked as its own one opens
+// and closes. The classic server walks Chapters 1 to 4; UMIRO_SWITCH_FROM=141 walks Chapters 5 to 7 on the renewal server.
 //   cd uminionswebsite && set -a && . <umiro .env> && set +a && NODE_PATH=umiro/portal/node_modules UMIRO_DEEP_DB_CONTAINER=<db container> \
 //     UMIRO_ADMIN_COOKIE='token=<account 1's token>' node umiro/tests/e2e-athena-switches.mjs
 // Options: UMIRO_SWITCH_FROM=133 starts at that step (a Game Master's @episode) and walks the steps after it, for the renewal steps,
@@ -17,10 +20,12 @@ import { execFileSync } from 'node:child_process';
 const { api, playWorld, log, PASSWORD, ORIGIN } = await import('./e2e-play.mjs');
 const { chat, talk, gmWarp, findUnit, findMapMove } = await import('./e2e-salem-npcs.mjs');
 
-const ATHENA = { name: 'Odin', login: 2610, char: 2611, map: 2612 };
-const ADMIN = process.env.UMIRO_ADMIN_COOKIE || 'token=tok-1-StorytellingSalem';
-const CONTAINER = process.env.UMIRO_ODIN_CONTAINER || 'umiro-umiro-odin-1';
 const FROM = Number(process.env.UMIRO_SWITCH_FROM || 11);
+const RENEWAL = FROM >= 141; // Athena's renewal server runs Chapters 5 to 7 (step 141 on)
+const ATHENA = RENEWAL ? { name: 'Athena', id: 'odinre', login: 2640, char: 2641, map: 2642 } : { name: 'Odin', login: 2610, char: 2611, map: 2612 };
+const ADMIN = process.env.UMIRO_ADMIN_COOKIE || 'token=tok-1-StorytellingSalem';
+const CONTAINER = process.env.UMIRO_ODIN_CONTAINER || (RENEWAL ? 'umiro-umiro-odinre-1' : 'umiro-umiro-odin-1');
+const sql = (q) => execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', '-B', '-e', q], { encoding: 'utf8' }).trim();
 const TO = Number(process.env.UMIRO_SWITCH_TO || 999);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const u16 = (n) => { const b = Buffer.alloc(2); b.writeUInt16LE(n); return b; };
@@ -119,45 +124,34 @@ const flip = (step, open) => api('/umiro/api/admin/athena-step', { method: 'POST
 async function waitForStep(gm, name, from) {
   for (let t = 0; t < 130; t += 5) {
     const said = textSince(gm.mc, from);
-    if (said.includes(`${name} is now open`)) return said;
+    if (said.includes(`${name} is open.`) || said.includes(`${name} is closed for now`)) return said;
     await sleep(5000);
   }
   return textSince(gm.mc, from);
 }
 
+// ~~"This world is at ..." from @episode~~: the switches as they were, straight from the table both servers read.
+const startOpen = sql(`SELECT step FROM umiro_odin.umiro_athena_open WHERE open = 1 ORDER BY step`).split('\n').filter(Boolean).map(Number);
+// The server walked has to have an episode open before the test player logs in (a server with nothing open turns players away).
+sql(`UPDATE umiro_odin.umiro_athena_open SET open = (step <= ${FROM}), changed_at = UTC_TIMESTAMP(), changed_by = 'e2e-athena-switches: start'`);
+await sleep(12000);
 const gm = await player('Gm', true);
 const p = await player('Pl', false);
 await gm.cmd('@hide', 900);
 let from = gm.mc.buf.length;
-let startLine = null;
-for (let tries = 0; tries < 4 && !startLine; tries++) { // a world that just started can answer late
-  from = gm.mc.buf.length;
-  await gm.cmd('@episode', 2500);
-  startLine = (textSince(gm.mc, from).match(/This world is at (Chapter \d+, Episode \d+)/) || [])[1];
-}
-startLine ||= 'Chapter 1, Episode 1';
-const [, startCh, startEp] = startLine.match(/Chapter (\d+), Episode (\d+)/);
-log(`Athena's Server was at ${startLine}; rules from the world: ${rules.length} land prefixes, ${gated.length} later maps`);
+log(`Athena's open episodes were ${startOpen.join(', ') || 'none'}; rules from the world: ${rules.length} land prefixes, ${gated.length} later maps`);
 
 try {
   let a = null;
   for (let tries = 0; tries < 3 && !a?.steps?.find((x) => x.step === FROM)?.open; tries++) {
-    await gm.cmd(`@episode step ${FROM}`, 2500);
+    await gm.cmd(`@episode upto ${FROM}`, 2500); // every episode up to FROM on, the later ones off
     a = await adminSteps();
   }
   check(a?.steps?.find((x) => x.step === FROM)?.open, `the Admin Hub shows Athena's at ${stepName(FROM)}`);
-  const ready = a.steps.filter((x) => x.step > FROM && x.step <= TO && x.ready && (x.step < 141 || a.mode === 'renewal')).map((x) => x.step);
-  log(`walking ${ready.length} steps: ${ready.join(', ')} (rules: ${a.mode})`);
+  const ready = a.steps.filter((x) => x.step > FROM && x.step <= TO && x.ready && x.world === (RENEWAL ? 'odinre' : 'odin')).map((x) => x.step);
+  log(`walking ${ready.length} steps on the ${RENEWAL ? 'renewal' : 'classic'} server: ${ready.join(', ')}`);
   check(ready.length > 0, 'there are built-and-tested steps to walk');
-  const blocked = a.steps.find((x) => x.step > (ready[ready.length - 1] ?? FROM) && (!x.ready || (x.renewal && a.mode !== 'renewal')));
-  if (blocked) {
-    const r = await flip(blocked.step, true);
-    check(r.status === 409, `${blocked.name} can't open here (${r.status} ${r.json?.error})`);
-  }
-  if (ready.length > 1) {
-    const r = await flip(ready[ready.length - 1], true);
-    check(r.status === 409, `${stepName(ready[ready.length - 1])} can't open before the steps before it (${r.status} ${r.json?.error})`);
-  }
+  // ~~A later step can't open before the steps before it~~ (Salem, 2026-12-28: "toggling them on one after another is not mandatory").
 
   // On, one step at a time.
   for (const s of ready) {
@@ -166,9 +160,9 @@ try {
     check(r.status === 200 && r.json?.step === s, `switch On ${stepName(s)} (${r.status} ${r.json?.error || ''})`);
     if (r.status !== 200) break;
     const again = await flip(s, true);
-    check(again.status === 409, `a second press while ${stepName(s)} is on its way is refused`);
+    check(again.status === 409, `a second On for ${stepName(s)} is refused (already open)`);
     const said = await waitForStep(gm, stepName(s), from);
-    check(said.includes(`${stepName(s)} is now open`), `the world announces ${stepName(s)} is now open`);
+    check(said.includes(`${stepName(s)} is open.`), `the world announces ${stepName(s)} is open`);
     const land = landOf(s);
     if (land) {
       const b = await bring(gm, p, land);
@@ -182,12 +176,13 @@ try {
     await gmWarp(gm.mc, gm.charName, 'prontera', 156, 191).catch(() => null);
     await gm.cmd('@alive', 500); // the job NPC's room can hold monsters too
     let woe = '';
-    for (let tries = 0; tries < 3 && !/War of Emperium:/.test(woe); tries++) { // a busy world can answer late
+    for (let tries = 0; tries < 3 && !/War of Emperium on this server:/.test(woe); tries++) { // a busy world can answer late
       from = gm.mc.buf.length;
       await gm.cmd('@episode', 2500);
       woe = textSince(gm.mc, from);
     }
-    check(woe.includes('War of Emperium: open.') === (s >= 41), `at ${stepName(s)} the War of Emperium is ${s >= 41 ? 'open' : 'not open yet'}`);
+    woe = woe.replace(/War of Emperium:/g, 'War of Emperium on this server:'); // (the loop above waits for either line)
+    check(woe.includes('War of Emperium on this server: open.') === (s >= 41), `at ${stepName(s)} the War of Emperium is ${s >= 41 ? 'open' : 'not open yet'}`);
     // Salem (2026-12-28): the fourth classes for all open at Chapter 6, Episode 1 (step 172) and one life at Chapter 7, Episode 1
     // (step 201). The Fourth Class Mentor in Prontera turns everyone away the step before and guides them from its step on.
     if (s === 162 || s === 172) {
@@ -205,11 +200,7 @@ try {
   }
   a = await adminSteps();
   const top = ready[ready.length - 1];
-  check(a.steps.find((x) => x.step === top)?.canClose, `the Admin Hub shows ${stepName(top)} On, and it is the one that can be turned Off`);
-  if (ready.length > 1) {
-    const early = await flip(ready[ready.length - 2], false);
-    check(early.status === 409, `${stepName(ready[ready.length - 2])} can't be turned Off while ${stepName(top)} is On (${early.status})`);
-  }
+  check(a.steps.find((x) => x.step === top)?.canClose && ready.every((s) => a.steps.find((x) => x.step === s)?.open), `the Admin Hub shows every walked episode On, up to ${stepName(top)}`);
 
   // Off, one at a time, newest first.
   for (let i = ready.length - 1; i >= 0; i--) {
@@ -224,10 +215,10 @@ try {
     from = gm.mc.buf.length;
     const pf = p.mc.buf.length;
     const r = await flip(s, false);
-    check(r.status === 200 && r.json?.step === back, `switch Off ${stepName(s)} moves the world back to ${stepName(back)} (${r.status} ${r.json?.error || ''})`);
+    check(r.status === 200 && r.json?.step === s && r.json?.open === false, `switch Off ${stepName(s)}; the newest open is ${stepName(back)} again (${r.status} ${r.json?.error || ''})`);
     if (r.status !== 200) break;
-    const said = await waitForStep(gm, stepName(back), from);
-    check(said.includes(`${stepName(back)} is now open (a Game Master moved the world back)`), `the world announces it moved back to ${stepName(back)}`);
+    const said = await waitForStep(gm, stepName(s), from);
+    check(said.includes(`${stepName(s)} is closed for now`), `the world announces ${stepName(s)} is closed for now`);
     if (land) {
       await sleep(3000);
       check(movesSince(p.mc, pf).slice(-1)[0] === 'prontera' && textSince(p.mc, pf).includes('This land just closed'), `turning Off ${stepName(s)} sends the player in ${land} to Prontera`);
@@ -242,8 +233,8 @@ try {
 } catch (e) {
   check(false, `stopped: ${String(e.stack || e).slice(0, 400)}`);
 } finally {
-  await gm.cmd(`@episode ${startCh} ${startEp}`, 2500);
-  log(`Athena's Server put back at ${startLine}`);
+  sql(`UPDATE umiro_odin.umiro_athena_open SET open = step IN (${startOpen.join(',') || 0}), changed_at = UTC_TIMESTAMP(), changed_by = 'e2e-athena-switches: put back'`);
+  log(`Athena's switches put back: ${startOpen.join(', ')}`);
   gm.mc.ws.close(); p.mc.ws.close();
   log('---- summary'); for (const l of results) log(l);
   log(failed ? `${failed} FAILED` : 'ALL PASSED');

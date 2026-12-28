@@ -1,0 +1,39 @@
+//===== umiRO: Union Tokens on or off (Salem, 2026-12-28, OneeeMorePatchhh) ==============================================
+//= Loaded on every world. Salem: "I would like the code to start automatically ... making them work ... when Athena's Server Unlocks
+//= Third Classes ... and lets make sure the user id 1 admin in admin hub can toggle on this unionTokens earlier if desired".
+//= - F_UmiTokensOn answers whether Union Tokens are on: the unionDollar exchange, and paying with tokens (for example StorytellingSalem's
+//=   team change on Salem's Server). The umiRO portal writes the answer to this world's umiro_world_info ('tokens_on') every minute:
+//=   on once Athena's Server opens the third classes (Chapter 5, Episode 1), or earlier when the admin switches them on in the Admin Hub
+//=   (umiro/portal/lib.mjs tokensOn); the game reads it each time it asks. A Game Master's switch at Salem in Payon ($umiro_ud_swap) also turns them on early on Salem's.
+//= - Each world's Union Tokens (item 1500001) stay on that world: Loki's are used on Loki's, Salem's on Salem's, Athena's on Athena's.
+//= - Union Tokens count as donations made with unionDollars, as the terms of use and privacy policy will say (README Quest 196).
+//==================================================================================================================
+
+function	script	F_UmiTokensOn	{
+	// Read fresh each time (one small query), so a switch reaches the NPCs as soon as the portal has written it.
+	.@v$ = "0";
+	query_sql("SELECT IFNULL((SELECT `v` FROM `umiro_world_info` WHERE `k` = 'tokens_on'), '0')", .@v$);
+	$@umi_tokens_on = atoi(.@v$);
+	return ($@umi_tokens_on || $umiro_ud_swap);
+}
+
+-	script	Union Tokens Switch#umi	-1,{
+OnInit:
+OnMinute00:
+OnMinute05:
+OnMinute10:
+OnMinute15:
+OnMinute20:
+OnMinute25:
+OnMinute30:
+OnMinute35:
+OnMinute40:
+OnMinute45:
+OnMinute50:
+OnMinute55:
+	.@v$ = "";
+	query_sql("SELECT IFNULL((SELECT `v` FROM `umiro_world_info` WHERE `k` = 'tokens_on'), '0')", .@v$);
+	if (atoi(.@v$) != $@umi_tokens_on) logmes "Union Tokens are now " + (atoi(.@v$) ? "on" : "off") + " (umiro_world_info)";
+	$@umi_tokens_on = atoi(.@v$);
+	end;
+}

@@ -156,7 +156,13 @@ export async function spendOnPixelTickets(userId: number, body: { wc_id?: unknow
  *    Nothing is ever paid by the Union.
  */
 export const UMIRO_TOKENS_PER_DOLLAR = 10;
-export async function spendOnUnionTokens(userId: number, body: { dollars?: unknown; request_key?: unknown; character?: unknown }): Promise<UseResult> {
+// OneeeMorePatchhh (Salem, 2026-12-28): every umiRO world has its own exchange, and each world's tokens stay on that world. The portal
+// says which world (Salem's when it doesn't, as before).
+const UMIRO_WORLD_NAMES: Record<string, string> = { salem: "Salem's Server", loki: "Loki's Server", odin: "Athena's Server" };
+const UMIRO_EXCHANGERS: Record<string, string> = { salem: 'Salem outside the Payon weapon shop', loki: 'the Union Token Exchanger in Prontera', odin: 'the Union Token Exchanger in Prontera' };
+export async function spendOnUnionTokens(userId: number, body: { dollars?: unknown; request_key?: unknown; character?: unknown; world?: unknown }): Promise<UseResult> {
+  const world = typeof body.world === 'string' && body.world in UMIRO_WORLD_NAMES ? body.world : 'salem';
+  const worldName = UMIRO_WORLD_NAMES[world];
   const dollars = Number(body.dollars);
   const key = String(body.request_key || '').trim();
   const character = String(body.character || '').replace(/[^\x20-\x7e]/g, '').slice(0, 30);
@@ -166,18 +172,18 @@ export async function spendOnUnionTokens(userId: number, body: { dollars?: unkno
   const ref = `ud-umiro:${userId}:${key}`;
   const again = await db.selectFrom('WalletLedger').select('id').where('ref', '=', `${ref}:seller`).executeTakeFirst();
   if (again) return { ok: true, again: true, cents, tokens };
-  await logAction(ref, 'uniondollars-umiro-tokens', String(userId), 'purchase', { dollars, tokens, character });
+  await logAction(ref, 'uniondollars-umiro-tokens', String(userId), 'purchase', { dollars, tokens, character, world });
   let problem = '';
   await db.transaction().execute(async trx => {
     const { available } = await unionDollarsOf(userId, trx as any);
     if (available < cents) { problem = `That's ${money(cents)} and you have ${money(available)} unionDollars to use.`; return; }
-    await ledgerRow(trx as any, 'seller', userId, -cents, `${tokens} Union Tokens on umiRO's Salem world${character ? ` for ${character}` : ''} (1 unionDollar = ${UMIRO_TOKENS_PER_DOLLAR} tokens)`, `${ref}:seller`,
-      { kind: 'spent', detail: { for: 'umiro-union-tokens', tokens, dollars, character } });
-    await ledgerRow(trx as any, 'union', null, cents, `umiRO Union Tokens sold for unionDollars to user ${userId} (${tokens} tokens${character ? `, ${character}` : ''})`, `${ref}:union`);
+    await ledgerRow(trx as any, 'seller', userId, -cents, `${tokens} Union Tokens on umiRO's ${worldName}${character ? ` for ${character}` : ''} (1 unionDollar = ${UMIRO_TOKENS_PER_DOLLAR} tokens)`, `${ref}:seller`,
+      { kind: 'spent', detail: { for: 'umiro-union-tokens', tokens, dollars, character, world } });
+    await ledgerRow(trx as any, 'union', null, cents, `umiRO Union Tokens (${worldName}) sold for unionDollars to user ${userId} (${tokens} tokens${character ? `, ${character}` : ''})`, `${ref}:union`);
   }).catch(error => { problem = problem || `Nothing was spent: ${(error as Error).message}.`; });
   if (problem) { await setActionState(ref, 'failed', problem); return fail(409, problem); }
   await setActionState(ref, 'confirmed');
-  await sendSystemNotice([userId], 'unionDollars exchanged for Union Tokens', `You exchanged ${money(cents)} unionDollars for ${tokens} Union Tokens${character ? ` for your character ${character}` : ''} on umiRO's Salem world, with Salem outside the Payon weapon shop. Union Tokens can't be turned back into unionDollars.`, null, true, true,
+  await sendSystemNotice([userId], 'unionDollars exchanged for Union Tokens', `You exchanged ${money(cents)} unionDollars for ${tokens} Union Tokens${character ? ` for your character ${character}` : ''} on umiRO's ${worldName}, with ${UMIRO_EXCHANGERS[world]}. These tokens stay on ${worldName}. Union Tokens can't be turned back into unionDollars.`, null, true, true,
     { kind: 'uniondollars-umiro-tokens', amounts: { cents, tokens, dollars } }).catch(() => { /* the exchange stands; the notice is a courtesy */ });
   return { ok: true, cents, tokens };
 }

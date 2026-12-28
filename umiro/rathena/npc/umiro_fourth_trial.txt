@@ -4,10 +4,16 @@
 //= storyline (writing that storyline is a quest, README Quest 180):
 //=   1. a third class (or Star Emperor, Soul Reaper, Kagerou, Oboro, Rebellion, expanded Super Novice or Summoner) at base level 200
 //=      and job level 70 talks to the Fourth Class Mentor in Prontera;
-//=   2. defeats 300 monsters of level 150 or more (counted for that character);
+//=   2. defeats 300 monsters of level 150 or more (counted for that character); on Salem's Server 1,000 (Salem, 2026-12-28; a world
+//=      sets its own count in $@umi_fourth_need, Salem's in npc/salem/salem_classes.txt; 300 when none is set);
 //=   3. comes back with no mount, cart or falcon and no skill points left, and becomes the fourth class.
 //= Loki's and Salem's Servers: open from the start. Athena's Server: from Chapter 6, Episode 1 (step 172), which needs renewal rules.
 //==================================================================================================================
+// How many monsters of level 150 or more the trial asks for on this world (Salem's Server: 1,000; the others: 300).
+function	script	F_UmiFourthNeed	{
+	return $@umi_fourth_need ? $@umi_fourth_need : 300;
+}
+
 -	script	UmiFourthTrial	-1,{
 	// Third class (job id) -> fourth class (job id, or an EAJ_ constant turned into the job id for the character's sex with roclass).
 	setarray .@from[0], 4054, 4060, 4055, 4061, 4056, 4062, 4057, 4063, 4058, 4064, 4059, 4065,
@@ -36,7 +42,7 @@
 		close;
 	}
 	if (!umi_fourth_trial) {
-		mes "To become a " + jobname(.@new) + ", prove yourself: defeat ^0055FF300 monsters of level 150 or more^000000, then come back to me.";
+		mes "To become a " + jobname(.@new) + ", prove yourself: defeat ^0055FF" + callfunc("F_UmiFourthNeed") + " monsters of level 150 or more^000000, then come back to me.";
 		next;
 		if (select("I accept the trial:Not now") == 2) close;
 		umi_fourth_trial = 1;
@@ -45,8 +51,8 @@
 		mes "Go. I'll know how many you've defeated.";
 		close;
 	}
-	if (umi_fourth_kills < 300) {
-		mes "You've defeated " + umi_fourth_kills + " of 300 monsters of level 150 or more. Keep going.";
+	if (umi_fourth_kills < callfunc("F_UmiFourthNeed")) {
+		mes "You've defeated " + umi_fourth_kills + " of " + callfunc("F_UmiFourthNeed") + " monsters of level 150 or more. Keep going.";
 		close;
 	}
 	if (checkfalcon() || checkcart() || checkriding() || ismounting() || checkdragon() || checkwug() || checkmadogear()) {
@@ -71,9 +77,10 @@
 	end;
 
 OnNPCKillEvent:
-	if (umi_fourth_trial && umi_fourth_kills < 300 && getmonsterinfo(killedrid, MOB_LV) >= 150) {
+	.@need = callfunc("F_UmiFourthNeed");
+	if (umi_fourth_trial && umi_fourth_kills < .@need && getmonsterinfo(killedrid, MOB_LV) >= 150) {
 		umi_fourth_kills++;
-		if (umi_fourth_kills % 50 == 0 || umi_fourth_kills == 300) dispbottom "[Fourth Class Trial] " + umi_fourth_kills + " of 300 monsters.";
+		if (umi_fourth_kills % 50 == 0 || umi_fourth_kills == .@need) dispbottom "[Fourth Class Trial] " + umi_fourth_kills + " of " + .@need + " monsters.";
 	}
 	end;
 }

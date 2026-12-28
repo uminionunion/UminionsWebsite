@@ -19,17 +19,47 @@ export const TONES = [
 const BODY = '\u00b8\u00f6'; // 몸 in CP949, as the browser's path spells it
 const SPRITE = 'data/sprite/\u00c0\u00ce\u00b0\u00a3\u00c1\u00b7/\u00b8\u00f6\u00c5\u00eb/'; // 인간족/몸통/
 const PAL = new RegExp(`^data/palette/${BODY}/(.+)_(\u00b3\u00b2|\u00bf\u00a9)_(\\d+)\\.pal$`, 'i'); // _남_ or _여_
+// A Doram's body palettes: data/palette/도람족/body/<class>_<sex>_<n>.pal, drawn on data/sprite/도람족/몸통/<sex>/<class>_<sex>.spr.
+const DORAM = '\u00b5\u00b5\u00b6\u00f7\u00c1\u00b7'; // 도람족
+const DORAM_PAL = new RegExp(`^data/palette/${DORAM}/body/(.+)_(\u00b3\u00b2|\u00bf\u00a9)_(\\d+)\\.pal$`, 'i');
+const DORAM_SPRITE = `data/sprite/${DORAM}/\u00b8\u00f6\u00c5\u00eb/`; // 도람족/몸통/
 
-/** For a skin-tone palette request, the tone (0 to 11) and the body sprite's file key; null for anything else. */
+// ---- Teams on Salem's Server (Salem, 2026-12-28; rathena/npc/salem/salem_teams.txt) ----------------------------------------------
+// The body palette number carries the skin tone and the team: 100 + team x 13 + tone, tone 0 to 11, 12 = no tone (Doram, or the
+// class's own skin). So 100 to 111 are the No Team tones as before, and 203 is the last. A team dyes the clothes only.
+export const TEAM_STRIDE = 13;
+export const NO_TONE = 12;
+export const LAST_LOOK = SKIN_FIRST + 7 * TEAM_STRIDE + NO_TONE; // 203
+// No Team, Onyx (Black), Fire (Red), Water (Blue), Lightning (Gold), Earth (Green), Power (Pink), Ghost (Purple).
+export const TEAMS = ['No Team', 'Onyx', 'Fire', 'Water', 'Lightning', 'Earth', 'Power', 'Ghost'];
+export const TEAM_COLOURS = [null, [34, 34, 40], [214, 40, 40], [40, 96, 224], [232, 180, 36], [44, 164, 72], [244, 112, 184], [138, 64, 208]];
+/** The body palette number for a team (0 to 7) and a tone (0 to 11, or null for none); 0 when neither. */
+export function lookOf(team, tone) {
+  const t = Number(team) || 0;
+  if (!t && (tone === null || tone === undefined)) return 0;
+  return SKIN_FIRST + t * TEAM_STRIDE + (tone === null || tone === undefined ? NO_TONE : Number(tone));
+}
+/** The team and tone of a body palette number (tone null for none); null when it isn't one of umiRO's. */
+export function lookParts(n) {
+  n = Number(n);
+  if (!Number.isInteger(n) || n < SKIN_FIRST || n > LAST_LOOK) return null;
+  const team = Math.floor((n - SKIN_FIRST) / TEAM_STRIDE), idx = (n - SKIN_FIRST) % TEAM_STRIDE;
+  return { team, tone: idx === NO_TONE ? null : idx };
+}
+
+/** For a skin-tone or team palette request: the tone (0 to 11, or null), the team, the body sprite and whether it's a Doram. */
 export function skinRequest(url) {
   let path;
   try { path = decodeURIComponent(new URL(url, 'http://x').pathname); } catch { return null; }
-  const m = path.replace(/^\/+/, '').replace(/\\/g, '/').match(PAL);
-  if (!m) return null;
-  const tone = Number(m[3]) - SKIN_FIRST;
-  if (!(tone >= 0 && tone < TONES.length)) return null;
+  const clean = path.replace(/^\/+/, '').replace(/\\/g, '/');
+  const m = clean.match(PAL), d = m ? null : clean.match(DORAM_PAL);
+  const hit = m || d;
+  if (!hit) return null;
+  const parts = lookParts(hit[3]);
+  if (!parts || (parts.tone === null && !parts.team)) return null;
+  if (d && !parts.team) return null; // a Doram has no skin tone, only a team
   // Not lowercased: the client server's own lookup ignores case, and lowercasing the CP949 bytes (read as Latin-1) would change them.
-  return { tone, sprite: `${SPRITE}${m[2]}/${m[1]}_${m[2]}.spr` };
+  return { tone: d ? null : parts.tone, team: parts.team, doram: !!d, sprite: `${d ? DORAM_SPRITE : SPRITE}${hit[2]}/${hit[1]}_${hit[2]}.spr` };
 }
 
 /** Is this colour a skin shade? Warm (hue 8 to 40 degrees), red >= green >= blue, light enough, not grey, not vivid. */
@@ -96,6 +126,26 @@ export function sprUsage(spr) {
   } catch { return null; }
 }
 const looseSkin = ([r, g, b]) => r >= g && g >= b && r >= 80 && r - b >= 25 && !(r === 255 && g === 0 && b === 255);
+// ---- OneeeMorePatchhh: the skin is the head's skin row (Salem's check on the real art, 2026-12-28) ------------------------------
+// Salem's check showed the first-class bodies share 49 to 53 warm colours (Gravity gives every class the same palette rows, clothes
+// included), so "colours most classes draw with" took in clothes and changed 45 of the Novice's 73 entries. The head sprites keep
+// the face's skin in entries 128 to 135 (ffc6b2 f6ae9f dc9084 bd736b 9e5652 823f3b and their highlights), and the bodies paint the
+// arms and legs with exactly those colours (the Novice's entries 33 to 39). So the skin colours are the head's row 128 to 135, and a
+// body's or face's skin entries are the ones with those colours (within 3 steps).
+export const HEAD_SKIN_ROW = [128, 129, 130, 131, 132, 133, 134, 135];
+/** The skin colours from a head sprite (its last 1,024 bytes are its palette): the skin-coloured entries of row 128 to 135. */
+export function headSkinRow(headSpr) {
+  if (!headSpr || headSpr.length < 1024 + 6) return null;
+  const pal = headSpr.subarray(headSpr.length - 1024);
+  const out = HEAD_SKIN_ROW.map((i) => rgbAt(pal, i)).filter((c) => skinish(c) && !(c[0] === 255 && c[1] === 0 && c[2] === 255));
+  if (out.length < 3) return null;
+  out.tol = 3; // exact colours: only a few steps either way
+  return out;
+}
+/** The head sprite (hair style 2) whose skin row gives the skin colours for a sex. */
+export function skinRowHead(sex) {
+  return `${HEAD_SPRITE}${sex}/2_${sex}.spr`;
+}
 /** The skin colours: warm, light colours drawn by at least 60% of the given body sprites (each counted once). */
 export function sharedSkinColours(sprites) {
   const sets = [];
@@ -128,7 +178,7 @@ export function sharedSkinColours(sprites) {
 export function skinEntries(pal, face = null, shared = null, used = null) {
   if (shared && shared.length >= 2) {
     const hit = [];
-    for (let i = 1; i < 256; i++) { const c = rgbAt(pal, i); if ((!used || used[i] > 0) && c[0] + c[1] + c[2] > 0 && shared.some((f) => near(c, f, 8))) hit.push(i); }
+    for (let i = 1; i < 256; i++) { const c = rgbAt(pal, i); if ((!used || used[i] > 0) && c[0] + c[1] + c[2] > 0 && shared.some((f) => near(c, f, shared.tol || 8))) hit.push(i); }
     if (hit.length >= 2) return hit;
   }
   if (face && face.length >= 2) {
@@ -162,10 +212,44 @@ export function recolourSkin(pal, tone, face = null, entries = null, shared = nu
   return pal;
 }
 
-/** The sprite's palette with its skin shades turned to tone `tone`, as a 1,024-byte .pal file (`face`: faceColours of a head). */
-export function skinPalette(spr, tone, face = null, shared = null) {
+/** The sprite's palette with its skin shades turned to tone `tone`, as a 1,024-byte .pal file (`face`: faceColours of a head).
+ *  `team` (1 to 7) also dyes the clothes (teamDye); `tone` null keeps the class's own skin. */
+export function skinPalette(spr, tone, face = null, shared = null, team = 0) {
   if (!spr || spr.length < 1024 + 6) return null;
-  return recolourSkin(Buffer.from(spr.subarray(spr.length - 1024)), tone, face, null, shared, sprUsage(spr));
+  const pal = Buffer.from(spr.subarray(spr.length - 1024));
+  const used = sprUsage(spr);
+  const skin = skinEntries(pal, face, shared, used);
+  if (team) teamDye(pal, team, skin, used);
+  if (tone !== null && tone !== undefined) recolourSkin(pal, tone, null, skin);
+  return pal;
+}
+const hsl = ([r, g, b]) => {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  const s = max === min ? 0 : (l > 0.5 ? (max - min) / (2 - max - min) : (max - min) / (max + min));
+  return { s, l };
+};
+/** Dyes the clothes of palette `pal` (changed in place) in team `team`'s colour: every drawn entry that isn't skin, an outline (very
+ *  dark) or grey metal keeps its light and shade and takes the team's colour. */
+export function teamDye(pal, team, skin = [], used = null) {
+  const colour = TEAM_COLOURS[team];
+  if (!colour) return pal;
+  const skinSet = new Set(skin);
+  const base = Math.max(1, lum(colour));
+  for (let i = 1; i < 256; i++) {
+    if (skinSet.has(i) || (used && !(used[i] > 0))) continue;
+    const c = rgbAt(pal, i);
+    if (c[0] === 255 && c[1] === 0 && c[2] === 255) continue; // the see-through magenta
+    const { s, l } = hsl(c);
+    if (l < 0.1 || s < 0.1) continue; // outlines and grey metal stay
+    // The entry's own light, in the team's colour: the team's colour scaled to the same brightness (so shading stays).
+    if (team === 1) { const v = Math.round(16 + 76 * l); pal[i * 4] = v; pal[i * 4 + 1] = v; pal[i * 4 + 2] = Math.min(255, v + 8); continue; }
+    const k = lum(c) / base;
+    pal[i * 4] = Math.min(255, Math.round(colour[0] * k));
+    pal[i * 4 + 1] = Math.min(255, Math.round(colour[1] * k));
+    pal[i * 4 + 2] = Math.min(255, Math.round(colour[2] * k));
+  }
+  return pal;
 }
 /** The two hair dyes of hair style 2 for the body's sex, whose face colours tell which body entries are skin. */
 export function faceReference(bodyRequest) {
@@ -247,9 +331,17 @@ export function headSkinPalette(base, tone, dyeA = null, dyeB = null, shared = n
   const pal = Buffer.from(base.subarray(base.length - 1024));
   const dyes = dyeA && dyeB && dyeA.length >= 1024 && dyeB.length >= 1024;
   const hair = (i) => dyes && rgbAt(dyeA, i).join(',') !== rgbAt(dyeB, i).join(',');
+  const used = base.length > 1024 + 6 ? sprUsage(base) : null; // a head sprite: only the entries it draws with
+  const drawn = (i) => !used || used[i] > 0;
   if (shared && shared.length >= 2) { // round 6: the face's entries with the skin colours every class shares (never a hair entry)
+    // OneeeMorePatchhh: a little wider than the body's (the face is painted with its own near-skin shades), drawn entries only.
     const face = [];
-    for (let i = 1; i < 256; i++) { const c = rgbAt(pal, i); if (!hair(i) && c[0] + c[1] + c[2] > 0 && shared.some((f) => near(c, f, 8))) face.push(i); }
+    for (let i = 1; i < 256; i++) { const c = rgbAt(pal, i); if (!hair(i) && drawn(i) && c[0] + c[1] + c[2] > 0 && shared.some((f) => near(c, f, shared.tol || 14))) face.push(i); }
+    if (face.length >= 2) return recolourSkin(pal, tone, null, face);
+  }
+  if (dyes && used) { // the head's drawn, skin-coloured entries that aren't hair
+    const face = [];
+    for (let i = 1; i < 256; i++) if (!hair(i) && used[i] > 0 && looseSkin(rgbAt(pal, i))) face.push(i);
     if (face.length >= 2) return recolourSkin(pal, tone, null, face);
   }
   if (dyes) {

@@ -16,7 +16,7 @@ prontera,146,180,4	script	StorytellingSalem#umi	4_F_KAFRA9,{
 	.@mine = ($umiro_lotto_win_cid && $umiro_lotto_win_cid == getcharid(0));
 	.@today = gettime(DT_YYYYMMDD);
 	if (#umi_lotto_day != .@today) { #umi_lotto_day = .@today; #umi_lotto_bought = 0; }
-	switch (select((.@mine ? "Claim my prize" : "") + ":Buy today's ticket (10,000z):How does it work?:Past winners:Goodbye")) {
+	switch (select((.@mine ? "Claim my prize" : "") + ":Buy today's ticket (10,000z):How does it work?:Past winners:Goodbye:" + ($umi_team_rule ? "Change my team" : ""))) {
 	case 1:
 		mes "[StorytellingSalem, Lottery Salesman]";
 		.@prize = $umiro_lotto_win_prize;
@@ -51,8 +51,47 @@ prontera,146,180,4	script	StorytellingSalem#umi	4_F_KAFRA9,{
 		mes "The last " + .@n + " winner(s):";
 		for (.@i = 0; .@i < .@n; .@i++) mes "- " + .@when$[.@i] + ", " + .@who$[.@i] + ", " + F_InsertComma(atoi(.@amt$[.@i])) + "z" + (.@got[.@i] ? "" : " (not claimed)");
 		break;
+	case 6:
+		callsub S_Team;
+		break;
 	}
 	close;
+
+// Salem (2026-12-28): StorytellingSalem changes a character's team for 100 /TeamRankings points. Once Union Tokens are on
+// (F_UmiTokensOn, npc/umiro_tokens.txt: by itself when Athena's Server opens the third classes, or earlier by the admin's switch), for
+// 24 Union Tokens too. salem_teams.txt has the teams; F_UmiTeamSet keeps the skin tone and swaps the team's bonuses.
+S_Team:
+	callfunc "F_UmiTeams";
+	mes "[StorytellingSalem, Lottery Salesman]";
+	query_sql("SELECT IFNULL((SELECT `points` FROM `umiro_team_kills` WHERE `char_id` = " + getcharid(0) + "), 0)", .@pts);
+	.@tokens = callfunc("F_UmiTokensOn") ? countitem(1500001) : -1;
+	mes "You're on ^0000FF" + (umi_team ? "Team " + $@umi_team$[umi_team] : "No Team") + "^000000, with " + .@pts + " /TeamRankings points.";
+	mes "I'll move you to another team for ^FF0000100 ranking points^000000" + (.@tokens >= 0 ? " or ^FF000024 Union Tokens^000000" : "") + ".";
+	next;
+	for (.@i = 0; .@i < 8; .@i++) .@menu$ = .@menu$ + (.@i == umi_team ? "" : (.@i ? "Team " + $@umi_team$[.@i] + " (" + $@umi_team_dye$[.@i] + ")" : "No Team")) + ":";
+	.@pick = select(.@menu$ + "Not now") - 1;
+	if (.@pick > 7) return;
+	mes "[StorytellingSalem, Lottery Salesman]";
+	.@pay$ = "";
+	if (.@tokens >= 0) .@how = select("Pay 100 ranking points:Pay 24 Union Tokens:Not now");
+	else .@how = select("Pay 100 ranking points:Not now");
+	if (.@how == 1) {
+		if (.@pts < 100) { mes "You have " + .@pts + " ranking points; it takes 100."; return; }
+		query_sql("UPDATE `umiro_team_kills` SET `points` = `points` - 100 WHERE `char_id` = " + getcharid(0) + " AND `points` >= 100");
+		query_sql("SELECT IFNULL((SELECT `points` FROM `umiro_team_kills` WHERE `char_id` = " + getcharid(0) + "), 0)", .@after);
+		if (.@after != .@pts - 100) { mes "Something changed with your points just now. Nothing was taken; please ask again."; return; }
+		.@pay$ = "100 ranking points";
+	} else if (.@how == 2 && .@tokens >= 0) {
+		// Union Tokens (Salem, 2026-12-28): they count as donations, as the terms of use and privacy policy will say
+		// (README Quest 196). Only the tokens in the bag count; tokens Salem in Payon keeps for you must be collected first.
+		if (countitem(1500001) < 24) { mes "You carry " + countitem(1500001) + " Union Tokens; it takes 24. Collect any Salem in Payon keeps for you first."; return; }
+		delitem 1500001, 24;
+		.@pay$ = "24 Union Tokens";
+	} else return;
+	callfunc "F_UmiTeamSet", .@pick;
+	logmes "Team change to " + .@pick + " for " + .@pay$;
+	mes "Done: you're on ^0000FF" + (.@pick ? "Team " + $@umi_team$[.@pick] : "No Team") + "^000000 now, for " + .@pay$ + ". Your clothes show it, and the team's boosts are yours.";
+	return;
 
 S_Draw:
 	mes "[StorytellingSalem, Lottery Salesman]";

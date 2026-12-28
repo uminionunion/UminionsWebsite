@@ -7,7 +7,9 @@ export const WORLDS = Object.freeze([
   // worldStatus() shows the live one (episodeSwitch). 'Chapter 1, Episode 1' is only the start.
   Object.freeze({ id: 'odin', name: 'Odin', mode: 'prere', episode: 'Chapter 1, Episode 1', episodeSwitch: true, rates: '1x / 1x / 1x', loginPort: 2610, charPort: 2611, mapPort: 2612, woeDays: Object.freeze([2, 6]) }),
   Object.freeze({ id: 'loki', name: 'Loki', mode: 'renewal', episode: 'Latest episode and classes', rates: '100x / 100x / 10x', loginPort: 2620, charPort: 2621, mapPort: 2622, woeDays: Object.freeze([2, 6]) }),
-  Object.freeze({ id: 'salem', name: 'Salem', mode: 'renewal', episode: 'umiRO customs: new maps, quests, mounts and NPCs', rates: '50x / 50x / 10x', loginPort: 2630, charPort: 2631, mapPort: 2632, woeDays: Object.freeze([0, 1, 2, 3, 4, 5, 6]) }),
+  Object.freeze({ id: 'salem', name: 'Salem', mode: 'renewal', episode: 'umiRO customs: new maps, quests, mounts and NPCs', rates: '50x / 50x / 10x', loginPort: 2630, charPort: 2631, mapPort: 2632, woeDays: Object.freeze([0, 1, 2, 3, 4, 5, 6]) }),  // Athena's renewal server (Salem, 2026-12-28, OneeeMorePatchhh: "Two servers worked"): Chapters 5 to 7 of Athena's Server. Not a
+  // world card of its own (hidden): the umiRO window sends a member here when they pick a Chapter 5 to 7 episode in Athena's dropdown.
+  Object.freeze({ id: 'odinre', name: "Athena's renewal server", mode: 'renewal', partOf: 'odin', hidden: true, episodeSwitch: true, rates: '1x / 1x / 1x', loginPort: 2640, charPort: 2641, mapPort: 2642, woeDays: Object.freeze([2, 6]) }),
 ]);
 
 /** Odin's episode switch: mapreg rows ({ varname, value }) -> { step, name, woeStep, woeOpen }. A step is episode*10 + chapter
@@ -294,6 +296,31 @@ export const ATHENA_RENEWAL_STEP = 141;
  *  (~~[21, 31]~~, ~~[21, 31, 41]~~, one more per update). */
 export const ATHENA_READY_STEPS = Object.freeze(ATHENA_UNLOCKS.map((u) => u.step));
 
+/** Every step Athena's has, Chapter 1, Episode 1 (11) first. */
+export const ATHENA_STEPS = Object.freeze([11, ...ATHENA_UNLOCKS.map((u) => u.step)]);
+/** Athena's two servers (OneeeMorePatchhh): Chapters 1 to 4 run on the classic server (odin), Chapters 5 to 7 on the renewal one. */
+export function athenaWorldOf(step) {
+  return Number(step) >= ATHENA_RENEWAL_STEP ? 'odinre' : 'odin';
+}
+/** The newest open step of a list of open steps (0 when none is open), optionally only those one server runs. */
+export function athenaNewestOpen(openSteps = [], world = null) {
+  return Math.max(0, ...[...openSteps].map(Number).filter((s) => ATHENA_STEPS.includes(s) && (!world || athenaWorldOf(s) === world)));
+}
+/** The step a class opens at on Athena's Server (job ids: rAthena's src/common/mmo.hpp). The same as F_UmiJobStep in
+ *  rathena/npc/umiro_athena.txt (a test keeps them equal). A character only moves to an episode its class has. */
+export function athenaJobStep(classId) {
+  const c = Number(classId);
+  if (c >= 4252) return 172;
+  if (c === 4218 || c === 4220) return 162;
+  if (c >= 4054) return 141;
+  if (c >= 4046 && c <= 4049) return 103;
+  if (c >= 4001 && c <= 4045) return 91;
+  if (c === 24 || c === 25) return 104;
+  if (c === 23) return 41;
+  if (c >= 14 && c <= 21) return 31;
+  return 11;
+}
+
 /** "Chapter 1, Episode 2", "Chapter 3, Episode 4". Salem (2026-12-27): umiRO's own way, the "Chapter 1 Episode 1" style, for every
  *  step (~~Gravity's "Episode 6, Chapter 1"~~, ~~"Episode 2" alone for episodes Gravity didn't split~~); Salem (2026-12-28): umiRO's own
  *  chapters too (ATHENA_STEP_NAMES). The same as the world's own name for its step (episodeStepName), so the window, the Admin Hub
@@ -329,3 +356,28 @@ export function rewriteMakeCharName(buf, name) {
   out.write(String(name).slice(0, 23), 2, 'latin1');
   return out;
 }
+
+// ---------------------------------------------------------------- Teams (Salem's Server only, Salem 2026-12-28)
+// The creation screen's team and skin tone share one look, the body palette: 100 + team x 13 + tone, tone 0 to 11 or 12 for none
+// (a Doram, or no tone picked). So the No Team tones stay 100 to 111 and 203 is the last (Salem's max_cloth_color).
+// rathena/npc/salem/salem_teams.txt reads the team back from the look; client/skin-palettes.mjs lookOf is the same formula.
+export const UMIRO_TEAMS = Object.freeze(['No Team', 'Onyx', 'Fire', 'Water', 'Lightning', 'Earth', 'Power', 'Ghost']);
+export function creationLook(team = 0, tone = null) {
+  const t = Number(team) || 0;
+  const none = tone === null || tone === undefined;
+  if (!t && none) return 0;
+  return 100 + t * 13 + (none ? 12 : Number(tone));
+}
+
+// ---------------------------------------------------------------- Union Tokens: on or off (Salem, 2026-12-28, OneeeMorePatchhh)
+// "I would like the code to start automatically ... making them work ... when Athena's Server Unlocks Third Classes ... and lets make
+// sure the user id 1 admin in admin hub can toggle on this unionTokens earlier if desired". Union Tokens (the unionDollar exchange on
+// every world, and paying with tokens) are on once Athena's Server opens the third classes (Chapter 5, Episode 1, step 141), or
+// earlier when the admin switches them on in the Admin Hub. Each world's tokens stay on that world.
+export const TOKENS_AUTO_STEP = 141;
+export function tokensOn({ adminOn = false, athenaStep = 0 } = {}) {
+  return Boolean(adminOn) || Number(athenaStep) >= TOKENS_AUTO_STEP;
+}
+// A purchase's log entries are kept 7 days, or 90 days when the purchase had an error (like the site's other logs).
+export const TOKEN_LOG_DAYS = 7;
+export const TOKEN_ERROR_LOG_DAYS = 90;
