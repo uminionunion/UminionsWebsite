@@ -80,14 +80,41 @@ const PLAY_BUTTON_STYLE: Record<WorldId, { button: React.CSSProperties; text: Re
 };
 // Salem (2026-12-27): "Triple each font": every size in the window (but the fine print at the bottom) is 3 times its old size on
 // computers. On phones, 1.5 times, so the cards still fit. Change UMIRO_TEXT_SCALE to try another size.
-// Salem (2026-12-28): "this font is way too large. lets see one size smaller all around": 2.5 on computers (~~3~~).
-export const UMIRO_TEXT_SCALE = { computer: 2.5, phone: 1.5 };
+// Salem (2026-12-28): "this font is way too large. lets see one size smaller all around": 2.5 on computers (~~3~~); then "all of this
+// font is still wayy too large. lets lower it one more font each": 2 (~~2.5~~).
+export const UMIRO_TEXT_SCALE = { computer: 2, phone: 1.5 };
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DARK = '#9ca3af'; // the rates line's dark gray (text-gray-400)
 const BRIGHT = '#d1d5db'; // the episode line's bright gray (text-gray-300)
 const GREEN = '#86efac'; // "Online" (text-green-300)
 const GREEN_DOT = '#4ade80'; // the dot by "Online" (bg-green-400)
 const DARK_DOT = '#4b5563'; // a dark gray dot (bg-gray-600)
+// Salem (2026-12-28, CC.2): the PvP lines are platinum, like UnionRadio's platinum (.uhub-radio-platinum in index.css), so gold is
+// War of Emperium's alone. ~~the WoE row's gold (text-amber-200/80)~~ on the PvP side. The dots stay as they are (green on, bright gray off).
+const PLATINUM_TEXT: React.CSSProperties = {
+  backgroundImage: 'linear-gradient(45deg, #9aa0a6 0%, #c9ced4 25%, #eef1f4 50%, #ffffff 60%, #d5d9de 80%, #aeb3b8 100%)',
+  WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextFillColor: 'transparent',
+};
+// Salem (2026-12-28, CC.3): the words that say which rules a world runs ("Renewal", "preRenewal", "Classic") in the bright gray of
+// the episode line; the rest of the rates line stays dark gray.
+const RULE_WORDS = /(preRenewal|Renewal|Classic)/;
+const RatesLine = ({ text }: { text: string }) => (
+  <>{text.split(RULE_WORDS).map((part, i) => (RULE_WORDS.test(part) ? <span key={i} style={{ color: BRIGHT }} data-umiro-rule-word={part}>{part}</span> : part))}</>
+);
+// Salem (2026-12-28, CC.4): a little yellow label pointing down at Salem's Play button, the same look as the job names that show on
+// the character creation screen (patch-skin-tone.mjs, .umiro-job-tip: #1f2937 with #fcd34d words and border, bold).
+export const UMIRO_START_HERE = 'Recommended to start here:';
+const JOB_TIP_YELLOW = '#fcd34d';
+const StartHere = ({ fs }: { fs: Sizer }) => (
+  <div className="mb-2 flex justify-center" data-umiro-start-here>
+    <span className="relative inline-block whitespace-nowrap font-bold" style={{ ...fs(11), padding: '0.15em 0.55em', background: '#1f2937', color: JOB_TIP_YELLOW, border: `1px solid ${JOB_TIP_YELLOW}`, borderRadius: 3 }}>
+      {UMIRO_START_HERE}
+      {/* the point: a yellow triangle under the label, with a dark one inside it so it looks like the label's own border */}
+      <span aria-hidden className="absolute left-1/2" style={{ top: '100%', transform: 'translateX(-50%)', width: 0, height: 0, borderLeft: '0.45em solid transparent', borderRight: '0.45em solid transparent', borderTop: `0.45em solid ${JOB_TIP_YELLOW}` }} />
+      <span aria-hidden className="absolute left-1/2" style={{ top: 'calc(100% - 1.5px)', transform: 'translateX(-50%)', width: 0, height: 0, borderLeft: '0.36em solid transparent', borderRight: '0.36em solid transparent', borderTop: '0.36em solid #1f2937' }} />
+    </span>
+  </div>
+);
 // ~~const GOLD_DOT = '#fbbf24'; // bright gold: War of Emperium is on (bg-amber-400)~~ Salem (2026-12-28): "lets change gold bulletin to
 // greenBulletin. gold doesnt look as good as i thought." The WoE dot is the PvP light's green while War of Emperium is on (GREEN_DOT).
 
@@ -153,11 +180,12 @@ const WoePvpRow = ({ world, fs, icon, woeFor }: { world: WorldStatus; fs: Sizer;
   const woeDot = world.id !== 'odin'; // ~~world.id !== 'odin'~~ -> true once Athena's War of Emperium is open
   return (
     <div className={`mb-3 flex justify-between gap-3 ${w?.active ? 'font-bold' : 'text-amber-200/80'}`} style={{ ...fs(12), ...(w?.active ? { color: WOE_LIVE_TEXT } : {}) }} data-umiro-world-woe={world.id}>
-      <div>{woe.map((line, i) => <p key={i}>{i === 0 && woeDot && <span className="mr-1 inline-block rounded-full align-middle" style={{ ...icon(10), background: w?.active ? GREEN_DOT : DARK_DOT }} data-umiro-woe-dot={w?.active ? 'on' : 'off'} />}{line}</p>)}</div>
+      {/* Salem (2026-12-28, CC.1): no gap inside a group (the WoE lines, the PvP lines), like Athena's groups: margin 0 on every line. */}
+      <div data-umiro-woe-group={world.id}>{woe.map((line, i) => <p key={i} style={{ margin: 0 }}>{i === 0 && woeDot && <span className="mr-1 inline-block rounded-full align-middle" style={{ ...icon(10), background: w?.active ? GREEN_DOT : DARK_DOT }} data-umiro-woe-dot={w?.active ? 'on' : 'off'} />}{line}</p>)}</div>
       {p && (
         <div className="text-right" data-umiro-pvp={world.id} data-umiro-pvp-on={p.on ? 'yes' : 'no'}>
-          <p className="whitespace-nowrap">PVP: <span className="ml-1 inline-block rounded-full align-middle" style={{ ...icon(10), background: p.on ? GREEN_DOT : BRIGHT }} /></p>
-          {pvp.filter(Boolean).map((line, i) => <p key={i}>{line}</p>)}
+          <p className="whitespace-nowrap" style={{ margin: 0 }}><span style={PLATINUM_TEXT}>PVP:</span> <span className="ml-1 inline-block rounded-full align-middle" style={{ ...icon(10), background: p.on ? GREEN_DOT : BRIGHT }} /></p>
+          {pvp.filter(Boolean).map((line, i) => <p key={i} style={{ margin: 0 }}><span style={PLATINUM_TEXT} data-umiro-pvp-line>{line}</span></p>)}
         </div>
       )}
     </div>
@@ -433,13 +461,14 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
           </>
         ) : (
           <>
-            <div className="mb-4 flex items-center gap-3 pr-10">
-              <Swords className="shrink-0 text-amber-400" style={icon(32)} aria-hidden />
-              <div>
-                {/* Salem (A): umiRO is always written umiRO ("umi" for uminion), never UMIRO, so this label is no longer in capitals. */}
-                <p className="tracking-[0.12em] text-amber-400" style={fs(12)}>umiRO</p>
-                <h2 className="font-black text-white" style={fs(24)}>umiRO · uminion.com's Private RagnarokOnline Server*</h2>
-              </div>
+            {/* Salem (2026-12-28, CC.5): the small umiRO sits over the two swords, on the top row with the X (far right); the title sits
+                right beside the swords on the row under it. ~~The small umiRO above the title, both to the right of the swords.~~ */}
+            <div className="mb-4 grid items-center gap-x-3 pr-10" style={{ gridTemplateColumns: 'auto minmax(0, 1fr)' }} data-umiro-top>
+              {/* Salem (A): umiRO is always written umiRO ("umi" for uminion), never UMIRO, so this label is no longer in capitals. */}
+              <p className="m-0 justify-self-center tracking-[0.12em] text-amber-400" style={{ ...fs(12), margin: 0 }} data-umiro-top-label>umiRO</p>
+              <span />
+              <Swords className="shrink-0 justify-self-center text-amber-400" style={icon(32)} aria-hidden data-umiro-top-swords />
+              <h2 className="font-black text-white" style={{ ...fs(24), margin: 0 }} data-umiro-top-title>umiRO · uminion.com's Private RagnarokOnline Server*</h2>
             </div>
 
             {/* Salem (2026-12-27): the War of Emperium box moved into each world's white "i" button. It still shows here while a war is on.
@@ -486,8 +515,9 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
                   {world.id === 'odin'
                     ? <AthenaSteps world={world} fs={fs} icon={icon} />
                     : <p className="text-gray-300" style={fs(14)} data-umiro-about={world.id}><More text={world.id === 'salem' && scale >= UMIRO_TEXT_SCALE.computer ? UMIRO_SALEM_ABOUT_COMPUTER : UMIRO_WORLD_ABOUT[world.id]} /></p>}
-                  <p className="text-gray-400" style={fs(12)} data-umiro-rates={world.id}>{UMIRO_WORLD_RATES[world.id]}</p>
+                  <p className="text-gray-400" style={fs(12)} data-umiro-rates={world.id}><RatesLine text={UMIRO_WORLD_RATES[world.id]} /></p>
                   <WoePvpRow world={world} fs={fs} icon={icon} woeFor={woeFor} />
+                  {world.id === 'salem' && <StartHere fs={fs} />}
                   <button
                     type="button"
                     disabled={!canPlay || !world.online}

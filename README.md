@@ -9316,10 +9316,10 @@ quick, visible ones first, the biggest last.
   count is reached the Admin Hub's umiRO page shows a green light and an "Open" button for Salem (umiro/README.md "Athena's Server:
   unlocks by people online at once"). This quest makes the step open by itself once its count is reached, with no button. Salem's
   counts, and the steps they open, classic first, then renewal (Salem, 2026-12-28: "the whole list ... with renewals next to the episode
-  numbers"; ~~Gravity's "Episode 6 Chapter 1" naming~~):
-  - 100: Chapter 1, Episode 2 (classic), Lutie and the Toy Factory; built and tested
-  - 250: Chapter 1, Episode 3 (classic), Comodo and the 2-2 classes; built and tested
-  - 500: Chapter 1, Episode 4 (classic), War of Emperium and Super Novice; built and tested
+  numbers"; ~~Gravity's "Episode 6 Chapter 1" naming~~). Every step is built and tested (2026-12-28):
+  - 100: Chapter 1, Episode 2 (classic), Lutie and the Toy Factory
+  - 250: Chapter 1, Episode 3 (classic), Comodo and the 2-2 classes
+  - 500: Chapter 1, Episode 4 (classic), War of Emperium and Super Novice
   - 750: Chapter 1, Episode 5 (classic), Juno and Magma Dungeon
   - 1,000: Chapter 1, Episode 6 (classic), Amatsu
   - 2,500: Chapter 2, Episode 6 (classic), Gonryun
@@ -9352,9 +9352,9 @@ quick, visible ones first, the biggest last.
   The counts live in umiro/portal/lib.mjs ATHENA_UNLOCKS; the steps and their lands in umiro/rathena/worlds/odin/episode-gate.txt.
   Every step is named "Chapter X, Episode Y" (Salem: not Gravity's "Episode 6, Chapter 1").
 - **Built in V4.01.02 (round 3):** the Admin Hub has an On/Off switch for every step (a step can be turned on once it is built and
-  tested, `ATHENA_READY_STEPS`; Episodes 2, 3 and 4 are, one more each update), and opening by itself is built but off: set
+  tested, `ATHENA_READY_STEPS`; every step from Chapter 1, Episode 2 to Chapter 1, Episode 20 is, round 5), and opening by itself is built but off: set
   `UMIRO_ATHENA_AUTO_OPEN=1` (full steps in umiro/README-athena.md, "Opening steps by itself"). Salem keeps it a toggle for now.
-- **Done when:** Salem turns opening by itself on, and every step up to Herosria is built and tested.
+- **Done when:** Salem turns opening by itself on (every step up to Herosria is built and tested since round 5).
 
 #### [~] Quest 176: Athena's Server: play an earlier episode (the episode dropdown) (Salem, 2026-12-27)
 - **What:** once Episode 2 is open, a dropdown appears on Athena's card (under its note, on the right): each player can choose to play an
@@ -9491,7 +9491,7 @@ quick, visible ones first, the biggest last.
   rebuild everything and run every test. Players' links with `?world=odin` would need to keep working for a while.
 - **Done when:** nothing players or coders read says `odin`, and every account and character is still there.
 
-#### [ ] Quest 190: Read every welcome message players get when they log in (Salem, 2026-12-28; the last quest)
+#### [ ] Quest 190: Read every welcome message players get when they log in (Salem, 2026-12-28; at the end)
 - **What (Salem):** "lets also add a quest at the end for me to revisit all the welcome messages people get when they log in to make
   sure its to what we want."
 - **Where they are (in `umiro/rathena/npc/`):** every world: `umiro_admin.txt` (the welcome, the PvP line and "send in-game mail to
@@ -9501,6 +9501,46 @@ quick, visible ones first, the biggest last.
   `salem_skin.txt`, `salem_wanderers.txt`. Each of these has an `OnPCLoginEvent` part. To see them: log in on each world with a new
   character and read the chat box (some only show on some days or for some characters).
 - **Done when:** Salem has read every message on all three worlds and each one says what Salem wants.
+
+#### [ ] Quest 191 (optional): Adding dyes to clothes (Salem, 2026-12-28; after skin tones work)
+- **What (Salem):** "lets add a quest to the end of this an optional quest called adding dyes to clothes; cause i love this; and i want
+  to implement this dye stuff; but not now; not until after we fix skin tone." Salem saw the first skin tone try recolour a Novice's
+  clothes instead of the skin, and liked it as a clothes dye.
+- **How (when it's time):** a clothes dye is a body palette that changes the clothes' shades and leaves the skin (the opposite of a
+  skin tone). Gravity's own dye palettes (body palettes 1 to 7) already do this for most classes, but not for Novices; umiRO's client
+  server can make them for every class the same way it makes skin tones (`umiro/client/skin-palettes.mjs`): the shades that are not
+  skin are the clothes. Skin tone and dye then have to live together (today both use the one "clothes colour" number), so a character
+  would need a second number, for example the skin tone in a character variable and the dye in the clothes colour, with the client
+  asking for a palette that holds both. Where players get dyes (an NPC, Union Tokens) is Salem's to choose.
+- **Done when:** players can dye their clothes in the colours Salem chooses, and their skin tone stays as they picked it.
+
+#### [ ] Quest 192: A background picture behind each server's title (Salem, 2026-12-28)
+- **What (Salem):** "create a quest to create background image behind each of these title's servers and then maybe modify the size."
+  The titles are the top row of each card in the umiRO window: "Loki's Server", "Salem's Server", "Athena's Server" with Online and the
+  "i" beside them.
+- **Their size today (measured 2026-12-28):** on a computer 1,600 pixels wide, each title row is **480 x 132 pixels** (the card's whole
+  width; the words are 40-pixel text, about 230 to 280 pixels wide and 52 tall, with room above and below them). On a phone 420 pixels
+  wide, each is **356 x 138** (30-pixel text). The rows grow and shrink with the window, so a picture should be about 3.6 times as wide
+  as it is tall (for example 960 x 264 for sharp screens) and look right when its sides are cut a little.
+- **Where:** `includes/uhub/src/features/umiro/UmiroGame.tsx`, the first `div` inside each `data-umiro-world` card; the pictures go in
+  `includes/uhub/public/` (or the umiRO client's own files) with a dark layer over them so the white title stays readable.
+- **Done when:** each server's title has its own picture behind it, at the size Salem picks.
+
+#### [ ] Quest 193: Update the fonts of everything (Salem, 2026-12-28)
+- **What (Salem):** "Lets create a quest to update fonts of everything." Today the umiRO window uses the site's own font (the uHub's
+  sans-serif) at `UMIRO_TEXT_SCALE` (2 times on computers, 1.5 on phones; Salem settled on 2 on 2026-12-28: "This font size works"), and
+  the game's windows use roBrowser's Arial (`patch-umiro-ui.mjs`, `patch-skin-tone.mjs`).
+- **How:** pick the fonts with Salem (a title font, a text font, maybe one for the game windows), add them as web fonts with their
+  licences checked, and set them in `UmiroGame.tsx` and the roBrowser patches; keep the sizes Salem already chose.
+- **Done when:** the window and the game's windows use the fonts Salem chose, and everything still fits on computers and phones.
+
+#### [ ] Quest 194: Background pictures for everything in the umiRO window (Salem, 2026-12-28; at the end)
+- **What (Salem):** "Lets add quest at the end to add background images to all of these": the window's top row (umiRO, the two swords
+  and the title), each server's card and its groups (the about text, the rates line, the War of Emperium and PvP groups, Athena's three
+  groups) and the Play buttons.
+- **How:** after Quest 192 (the titles), the same way, part by part: a picture per part with a dark layer so the words stay readable,
+  sized from the measurements in Quest 192, and checked on a computer and a phone.
+- **Done when:** every part Salem picks has its picture and the window still reads well on computers and phones.
 
 ## 28. UmiMatch Goal and Functional Specification
 

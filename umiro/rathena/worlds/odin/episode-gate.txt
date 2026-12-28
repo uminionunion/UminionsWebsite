@@ -159,7 +159,16 @@ map-prefix: dicastes
 map-prefix: dic_
 
 # Renewal-era lands. Most are not in a pre-renewal world at all; they are listed so a renewal world with this file stays true too.
+# Classes of the renewal era (Salem, 2026-12-28: third and fourth classes "released during their appropriate chapters and episodes"):
+# the third classes (Rune Knight, Warlock ... Sura, Wanderer) and the expanded classes (Kagerou, Oboro, Rebellion, Super Novice
+# Expanded) with Chapter 1, Episode 14, where renewal begins; the Doram (Summoner) with Chapter 2, Episode 16; the fourth classes with
+# Chapter 2, Episode 17 (umiRO's own Fourth Class Mentor, npc/umiro_fourth_trial.txt, opens there). npc/umiro_athena.txt's
+# F_UmiJobStep keeps characters of a class out of an earlier episode the same way.
 episode: 14.1
+job-script: 3-1/
+job-script: 3-2/
+job-script: 2e/
+job-script: novice/supernovice_ex
 map-prefix: mora
 map-prefix: bif_
 map-prefix: dewata
@@ -176,6 +185,7 @@ episode: 15.1
 map-prefix: te_
 map-prefix: teg_
 episode: 16.2
+job-script: doram/
 map-prefix: verus
 map-prefix: lasagna
 map-prefix: lasa_

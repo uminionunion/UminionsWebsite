@@ -10,7 +10,9 @@
 //   (~~a first square, "Class's own colours", picked first~~: "that should 100% not say that"); humans only (a Doram has no
 //   picker: "skin tones are for humans"). roBrowser gave a Novice no body palette at all (ActorResourcePaths.getBodyPalPath skipped
 //   job 0, since Gravity's clients never dye a Novice), so the preview, always a Novice, never changed; the patch below lets a
-//   Novice take umiRO's skin palettes (100 and up), in the creation window and in the game;
+//   Novice take umiRO's skin palettes (100 and up), in the creation window and in the game. Round 5 (Salem, 2026-12-28: the tone
+//   "is changing the dye of the clothes; not the skin"): the palettes now change the skin's own row (entries 128 to 135,
+//   skin-palettes.mjs), and the face takes the tone too (EntityView.js below);
 // - D (Salem, 2026-12-28): an "Onyx" square, pitch-black hair, after the Hair Color picker's last square, humans only (hair
 //   palette 100, made by umiRO's client server from the style's own palettes, skin-palettes.mjs; each world's max_hair_color 100);
 // - E (Salem, 2026-12-28): the Doram's description reads "???" (~~"Race of Pasta continent with natural born curiosity and
@@ -196,6 +198,35 @@ patch('src/UI/Components/CharCreate/CharCreateCommon.js', [
    "			root.querySelector('.doram_desc').textContent = '???'; // umiRO (Salem, 2026-12-28): ~~DB.getMessage(3022 - 1)~~\n"],
   ["			root.querySelector('.race_select .doram .desc').textContent = DB.getMessage(3022 - 1);\n",
    "			root.querySelector('.race_select .doram .desc').textContent = '???'; // umiRO (Salem, 2026-12-28)\n"],
+]);
+
+// The face takes the skin tone too (Salem, 2026-12-28: the tone "is changing the dye of the clothes; not the skin ... do the skin
+// tone"): a human whose body palette is a skin tone (100 to 111) asks for its head's palette with the tone added
+// (..._<hair>_s<tone>.pal, made by umiRO's client server, skin-palettes.mjs headSkinRequest), and a new body palette refreshes the
+// head's. A Doram keeps its own colours.
+patch('src/Renderer/Entity/EntityView.js', [
+  ['function UpdateBodyPalette(pal) {\n	this._bodypalette = pal;\n',
+   'function UpdateBodyPalette(pal) {\n	this._bodypalette = pal;\n	// umiRO: the face follows the skin tone\n	if (this._head !== -1 && this.files && this.files.head) UpdateHeadPalette.call(this, this._headpalette);\n'],
+  ['function UpdateHeadPalette(pal) {\n	this._headpalette = pal;\n\n	// Using internal palette stored in sprite\n	if (pal <= 0) {\n		this.files.head.pal = null;\n		return;\n	}\n\n	// Wait head to load before\n	if (this._head === -1) {\n		return;\n	}\n	this.files.head.pal = DB.getHeadPalPath(this._head, this._headpalette, this.job, this._sex);\n}',
+   `function UpdateHeadPalette(pal) {
+	this._headpalette = pal;
+
+	// umiRO: a human with a skin tone (body palette 100 to 111) has it on the face too
+	const umiroSkin = this._bodypalette >= 100 && this._bodypalette <= 111 && !DB.isDoram(this._job) ? this._bodypalette : 0;
+
+	// Using internal palette stored in sprite
+	if (pal <= 0 && !umiroSkin) {
+		this.files.head.pal = null;
+		return;
+	}
+
+	// Wait head to load before
+	if (this._head === -1) {
+		return;
+	}
+	const umiroPath = DB.getHeadPalPath(this._head, pal > 0 ? this._headpalette : 0, this.job, this._sex);
+	this.files.head.pal = umiroSkin && umiroPath ? umiroPath.replace(/\\.pal$/, '_s' + umiroSkin + '.pal') : umiroPath;
+}`],
 ]);
 
 // A Novice (job 0) takes umiRO's skin palettes (100 and up): roBrowser gave job 0 no body palette at all.
