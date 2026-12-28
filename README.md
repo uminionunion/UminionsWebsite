@@ -9380,7 +9380,13 @@ quick, visible ones first, the biggest last.
   (lands, classes with "unavailable", items taken off, buffs removed on moving; npc/umiro_athena.txt). Everyone still plays in one
   running Athena's. Salem: "Each earlier episode needs its own copy of Athena's running. They stay hidden until Episode 2": that part
   is left, and umiro/README-athena.md ("Separate copies of Athena's for each episode") explains what each copy connects to.
-- **Done when:** each earlier episode runs as its own copy and the dropdown sends players there.
+- **Built in V4.01.07 (OneeeMorePatchhh, Salem 2026-12-28: "Two servers worked"):** two servers, classic (Chapters 1 to 4) and renewal
+  (Chapters 5 to 7), each episode its own switch, on or off in any order, so any episode can go down for maintenance while the others
+  keep running; the dropdown lists every episode (closed ones marked) and sends the member to the right server, moving their
+  characters (a class from a later episode stays behind, later items wait aside until they come back). Tested with every episode up,
+  some down, many down and back up (umiro/tests/e2e-athena-dropdown.mjs). umiro/README-athena.md, "Athena's two servers".
+- **Done when:** each earlier episode runs as its own copy and the dropdown sends players there (optional now: Salem chose two
+  servers).
 
 #### [x] Quest 177: Athena's Server: the last episode is one life (Salem, 2026-12-27)
 - **What:** Athena's text says: "Where you can only ever create one character. And when this (Athena's Server) reaches the last chapter
@@ -9516,6 +9522,8 @@ quick, visible ones first, the biggest last.
   would need a second number, for example the skin tone in a character variable and the dye in the clothes colour, with the client
   asking for a palette that holds both. Where players get dyes (an NPC, Union Tokens) is Salem's to choose.
 - **Done when:** players can dye their clothes in the colours Salem chooses, and their skin tone stays as they picked it.
+- **Started (OneeeMorePatchhh, 2026-12-28):** Salem's Teams dye the clothes in the team's colour and keep the skin tone, in one look
+  number (100 + team x 13 + tone, `skin-palettes.mjs` `teamDye`). A dye for everyone can use the same way with more colours.
 
 #### [ ] Quest 192: A background picture behind each server's title (Salem, 2026-12-28)
 - **What (Salem):** "create a quest to create background image behind each of these title's servers and then maybe modify the size."
@@ -9544,6 +9552,29 @@ quick, visible ones first, the biggest last.
 - **How:** after Quest 192 (the titles), the same way, part by part: a picture per part with a dark layer so the words stay readable,
   sized from the measurements in Quest 192, and checked on a computer and a phone.
 - **Done when:** every part Salem picks has its picture and the window still reads well on computers and phones.
+
+#### [ ] Quest 195 (optional): A third, gender-neutral choice on the creation screen (Salem, 2026-12-28; future)
+- **What (Salem):** "a third gender, a genderNeutral that allows choosing any of the male or female hairstyles while having either
+  male or female exterior body too."
+- **Where it stands:** the creation window has two gender buttons, and a character's sex decides both its body sprite and which
+  hairstyles it can wear (Gravity draws heads per sex: `data/sprite/인간족/머리통/<남 or 여>/`). The 2022 game keeps one sex per
+  character (`char.sex`, `M` or `F`), and the creation message has no third value.
+- **How (when it's time):** add a third button ("Neutral") in `client/robrowser/patch-skin-tone.mjs` (next to the Team picker) that
+  shows all hairstyles of both sexes and lets the player pick the body (male or female). The character is saved with the body's
+  sex, and the head's sex is a second value (for example a character variable, written by the portal like the skin tone and team,
+  `/umiro/api/skin`). roBrowser's `ActorResourcePaths.getHeadPath` and `getHeadPalPath` then take the head's sex from that value
+  instead of the body's. Check every place a sex matters in play: job sprites, costumes, wedding, the Union Stylist's hair list.
+- **Done when:** a player can choose Neutral, any hairstyle of either sex and either body, and it looks right everywhere in the game.
+
+#### [ ] Quest 196: Terms of use and privacy policy for Union Tokens (Salem, 2026-12-28; before Union Tokens turn on)
+- **What (Salem):** "lets also add a note that all unionTokens will be considered Donations done by unionDollars as part of the quest in
+  terms of use and privacy policy we add in when we start uncommenting out all the unionTokens."
+- **When:** before Union Tokens turn on for players: they turn on by themselves when Athena's Server opens the third classes (Chapter 5,
+  Episode 1), or earlier if the admin switches them on in Admin Hub → umiRO (`umiro/README-salem.md`, "Union Tokens on every world").
+- **How:** add a Union Tokens part to the site's terms of use and privacy policy, written with Salem: Union Tokens are donations made
+  with unionDollars, one way (never turned back into unionDollars or money), each world's tokens stay on that world, and what is logged
+  about each purchase and for how long (7 days, 90 days with an error). Link it from each Union Token exchange in the game.
+- **Done when:** Salem has approved the wording and it is live before Union Tokens are on.
 
 ## 28. UmiMatch Goal and Functional Specification
 

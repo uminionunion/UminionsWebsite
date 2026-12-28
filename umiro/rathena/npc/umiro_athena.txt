@@ -8,11 +8,15 @@
 //=    - items that first appear in a later episode (table umi_item_step, from worlds/odin/item-steps.sql) are taken off and stay
 //=      off while playing there (checked every 10 seconds);
 //=    - buffs from another episode are taken off when the character moves between episodes.
-//=    Everyone plays in the same copy of Athena's for now; a separate copy for each episode is a quest (README Quest 176).
+//=    Two servers (Salem, 2026-12-28, OneeeMorePatchhh): the classic server runs Chapters 1 to 4, the renewal server Chapters 5 to 7,
+//=    and every episode has its own switch (umiro_episode_gate.txt). Picking an episode on the other server moves the member's
+//=    characters there (the umiRO portal, README-athena.md "Athena's two servers"); a character whose class came later stays behind.
+//=    An episode that is switched off is closed for now: its players can't come in until they pick another one.
 //=
 //= 2. One life on the last episode (Quest 177). From the last step there is (ATHENA_LAST_STEP, step 201 today) a character that dies is
 //=    gone until its member revives it in the umiRO window: 100 Union Tokens the first time, 10 more each time after (110, 120 ...;
-//=    per member, table umiro_athena_revives), taken from their Salem's Server characters by the umiRO portal.
+//=    per member, table umiro_athena_revives), taken from their Athena's Server characters by the umiRO portal (OneeeMorePatchhh:
+//=    ~~Salem's Server characters~~; each world's tokens stay on that world).
 //=    - With only one character slot on Athena's (today), a 100-hour window starts: after 100 hours, or as soon as the member deletes
 //=      the dead character to make a new one, everything it had (inventory, cart and storage) goes to the Auctioneer.
 //=    - With another character slot, nothing goes to auction: the dead character just can't be played until it is revived.
@@ -50,14 +54,17 @@ function	script	F_UmiRevivePrice	{
 }
 
 // 1 while a character that dies on Athena's is gone (the last step, or a Game Master's test switch).
+// Two servers (OneeeMorePatchhh): the player's own episode decides, so a character playing an earlier episode keeps its lives.
 function	script	F_UmiOneLife	{
-	return (callfunc("F_UmiEpisodeNow") >= 201 || $umi_onelife_test);
+	if ($umi_onelife_test) return 1;
+	if (playerattached()) return (callfunc("F_UmiPlayStep") >= 201);
+	return (callfunc("F_UmiEpisodeIsOpen", 201));
 }
 
 // Takes off every equipped item that first appears after the step the player plays at. Returns how many were taken off.
 function	script	F_UmiEpisodeItems	{
 	.@play = callfunc("F_UmiPlayStep");
-	if (.@play >= callfunc("F_UmiEpisodeNow")) return 0;
+	// ~~if (.@play >= callfunc("F_UmiEpisodeNow")) return 0;~~ a character that came from the renewal server can carry later items
 	setarray .@slot[0], EQI_HEAD_TOP, EQI_HEAD_MID, EQI_HEAD_LOW, EQI_ARMOR, EQI_HAND_L, EQI_HAND_R, EQI_GARMENT, EQI_SHOES, EQI_ACC_L, EQI_ACC_R, EQI_AMMO;
 	.@off = 0;
 	for (.@i = 0; .@i < getarraysize(.@slot); .@i++) {
@@ -76,7 +83,7 @@ function	script	F_UmiEpisodeItems	{
 	end;
 
 OnInit:
-	query_sql "CREATE TABLE IF NOT EXISTS `umiro_athena_choice` (`account_id` INT UNSIGNED NOT NULL PRIMARY KEY, `step` INT NOT NULL, `chosen_at` DATETIME NOT NULL) ENGINE=InnoDB";
+	query_sql "CREATE TABLE IF NOT EXISTS `" + callfunc("F_UmiAthenaDb") + "`.`umiro_athena_choice` (`account_id` INT UNSIGNED NOT NULL PRIMARY KEY, `step` INT NOT NULL, `chosen_at` DATETIME NOT NULL) ENGINE=InnoDB";
 	query_sql "CREATE TABLE IF NOT EXISTS `umiro_athena_dead` (`char_id` INT UNSIGNED NOT NULL PRIMARY KEY, `account_id` INT UNSIGNED NOT NULL, `name` VARCHAR(30) NOT NULL, `died_at` DATETIME NOT NULL, `revived_at` DATETIME NULL, `auctioned_at` DATETIME NULL, KEY `account` (`account_id`)) ENGINE=InnoDB";
 	query_sql "CREATE TABLE IF NOT EXISTS `umiro_athena_lots` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, `from_name` VARCHAR(30) NOT NULL, `nameid` INT UNSIGNED NOT NULL, `amount` INT UNSIGNED NOT NULL, `refine` TINYINT UNSIGNED NOT NULL DEFAULT 0, `attribute` TINYINT UNSIGNED NOT NULL DEFAULT 0, `identify` SMALLINT NOT NULL DEFAULT 1, `card0` INT UNSIGNED NOT NULL DEFAULT 0, `card1` INT UNSIGNED NOT NULL DEFAULT 0, `card2` INT UNSIGNED NOT NULL DEFAULT 0, `card3` INT UNSIGNED NOT NULL DEFAULT 0, `start_price` INT UNSIGNED NOT NULL, `top_bid` INT UNSIGNED NOT NULL DEFAULT 0, `top_char_id` INT UNSIGNED NOT NULL DEFAULT 0, `top_name` VARCHAR(30) NOT NULL DEFAULT '', `made_at` DATETIME NOT NULL, `ends_at` DATETIME NOT NULL, `state` VARCHAR(8) NOT NULL DEFAULT 'open', KEY `state_ends` (`state`, `ends_at`)) ENGINE=InnoDB";
 	query_sql "CREATE TABLE IF NOT EXISTS `umiro_athena_revives` (`account_id` INT UNSIGNED NOT NULL PRIMARY KEY, `revives` INT UNSIGNED NOT NULL DEFAULT 0, `last_at` DATETIME NULL) ENGINE=InnoDB";
@@ -108,9 +115,23 @@ OnPCLoginEvent:
 		atcommand "@kick " + strcharinfo(0);
 		end;
 	}
-	// The episode this member picked in the umiRO window.
+	// The episode this member picked in the umiRO window (kept in the classic server's database for both of Athena's servers).
 	@umi_choice = 0;
-	if (query_sql("SELECT `step` FROM `umiro_athena_choice` WHERE `account_id` = " + getcharid(3), .@ch) > 0) @umi_choice = .@ch[0];
+	if (query_sql("SELECT `step` FROM `" + callfunc("F_UmiAthenaDb") + "`.`umiro_athena_choice` WHERE `account_id` = " + getcharid(3), .@ch) > 0) @umi_choice = .@ch[0];
+	// Two servers, each episode its own switch (Salem, 2026-12-28): an episode that is switched off is closed for now (maintenance),
+	// and so is this whole server when none of its episodes is on. Game Masters still come in.
+	if (getgroupid() < 99) {
+		.@why$ = "";
+		if (@umi_choice > 0 && !callfunc("F_UmiEpisodeServes", @umi_choice)) .@why$ = callfunc("F_UmiEpisodeName", @umi_choice) + " runs on Athena's other server. Pick it again in the umiRO window on uminion.com.";
+		else if (@umi_choice > 0 && !callfunc("F_UmiEpisodeIsOpen", @umi_choice)) .@why$ = callfunc("F_UmiEpisodeName", @umi_choice) + " is closed for now (maintenance). Pick another episode in the umiRO window on uminion.com.";
+		else if (!$@umi_open_top) .@why$ = "This part of Athena's Server (" + (checkre(0) ? "Chapters 5 to 7" : "Chapters 1 to 4") + ") is closed for now (maintenance). Pick another episode in the umiRO window on uminion.com.";
+		if (.@why$ != "") {
+			dispbottom "[Athena's Server] Unavailable: " + .@why$;
+			sleep2 2500;
+			atcommand "@kick " + strcharinfo(0);
+			end;
+		}
+	}
 	.@play = callfunc("F_UmiPlayStep");
 	.@now = callfunc("F_UmiEpisodeNow");
 	if (umi_last_step && umi_last_step != .@play) {
@@ -118,18 +139,21 @@ OnPCLoginEvent:
 		dispbottom "[Athena's Server] You moved to " + callfunc("F_UmiEpisodeName", .@play) + ": buffs from the episode you came from were taken off.";
 	}
 	umi_last_step = .@play;
+	// ~~Only when playing an earlier episode~~: any character whose class came later than the episode it plays.
+	if (getgroupid() < 99 && callfunc("F_UmiJobStep", Class) > .@play) {
+		dispbottom "[Athena's Server] Unavailable: " + jobname(Class) + " opens at " + callfunc("F_UmiEpisodeName", callfunc("F_UmiJobStep", Class)) + ", so it can't be played in " + callfunc("F_UmiEpisodeName", .@play) + ". Pick a later episode in the umiRO window, or make a new character for this one.";
+		sleep2 2500;
+		atcommand "@kick " + strcharinfo(0);
+		end;
+	}
 	if (.@play < .@now) {
-		if (getgroupid() < 99 && callfunc("F_UmiJobStep", Class) > .@play) {
-			dispbottom "[Athena's Server] Unavailable: " + jobname(Class) + " opens at " + callfunc("F_UmiEpisodeName", callfunc("F_UmiJobStep", Class)) + ", so it can't be played in " + callfunc("F_UmiEpisodeName", .@play) + ". Pick a later episode in the umiRO window, or another character.";
-			sleep2 2500;
-			atcommand "@kick " + strcharinfo(0);
-			end;
-		}
-		dispbottom "[Athena's Server] You're playing " + callfunc("F_UmiEpisodeName", .@play) + " (Athena's Server is at " + callfunc("F_UmiEpisodeName", .@now) + "). Lands, classes and items from later episodes are unavailable here.";
+		dispbottom "[Athena's Server] You're playing " + callfunc("F_UmiEpisodeName", .@play) + " (this server's newest open episode is " + callfunc("F_UmiEpisodeName", .@now) + "). Lands, classes and items from later episodes are unavailable here.";
 		if (callfunc("F_UmiEpisodeStageOf", strcharinfo(3)) > .@play) warp "prontera", 156, 191;
 		callfunc "F_UmiEpisodeItems";
 		addtimer 10000, strnpcinfo(3) + "::OnItems";
+		end;
 	}
+	callfunc "F_UmiEpisodeItems"; // the newest episode here can still be earlier than a moved character's items
 	end;
 
 OnItems:

@@ -33,6 +33,15 @@ RUN sed -i 's|^#include "pet.hpp"$|#include "pet.hpp"\n#include "umiro_skull.hpp
  && sed -i '/^void pc_damage(map_session_data \*sd,block_list \*src,uint32 hp, uint32 sp, uint32 ap)$/{n;s|^{$|{\n\tif (hp) umiro_skull_note(sd, src); // umiRO red skull|}' src/map/pc.cpp \
  && grep -q "umiro_skull_fight( static_cast" src/map/battle.cpp && grep -q '#include "umiro_skull.hpp"' src/map/battle.cpp \
  && grep -q "umiro_skull_note(sd, src)" src/map/pc.cpp && grep -q '#include "umiro_skull.hpp"' src/map/pc.cpp
+# umiRO's Teams for Salem's Server (tools/umiro_teams.hpp; off unless a world's script switches it on): the damage rules between
+# teams at the start of battle_calc_damage, and the heal rules around skill_calc_heal. Each sed is checked, like the red skull's.
+COPY tools/umiro_teams.hpp src/map/umiro_teams.hpp
+RUN sed -i 's|^#include "umiro_skull.hpp"$|#include "umiro_skull.hpp"\n#include "umiro_teams.hpp"|' src/map/battle.cpp \
+ && sed -i 's|^\(\tif( battle_config.ksprotection \&\& mob_ksprotected(src, bl) )\)$|\tdamage = umiro_team_damage(src, bl, flag, damage, skill_id, skill_lv); // umiRO teams\n\tif( !damage )\n\t\treturn 0;\n\1|' src/map/battle.cpp \
+ && sed -i 's|^#include "pet.hpp"$|#include "pet.hpp"\n#include "umiro_teams.hpp"|' src/map/skill.cpp \
+ && sed -i 's|^int32 skill_calc_heal(block_list \*src, block_list \*target, uint16 skill_id, uint16 skill_lv, bool heal) {$|static int32 skill_calc_heal_base(block_list *src, block_list *target, uint16 skill_id, uint16 skill_lv, bool heal);\nint32 skill_calc_heal(block_list *src, block_list *target, uint16 skill_id, uint16 skill_lv, bool heal) { return umiro_team_heal(src, target, skill_calc_heal_base(src, target, skill_id, skill_lv, heal), skill_id, heal); } // umiRO teams\nstatic int32 skill_calc_heal_base(block_list *src, block_list *target, uint16 skill_id, uint16 skill_lv, bool heal) {|' src/map/skill.cpp \
+ && grep -q '#include "umiro_teams.hpp"' src/map/battle.cpp && grep -q "umiro_team_damage(src, bl, flag" src/map/battle.cpp \
+ && grep -q '#include "umiro_teams.hpp"' src/map/skill.cpp && grep -q "umiro_team_heal(src, target, skill_calc_heal_base" src/map/skill.cpp
 RUN if [ "${MODE}" = "prere" ]; then PRERE=yes; else PRERE=no; fi \
  && sed -i 's/^#define MAX_MAP_PER_SERVER 1500 /#define MAX_MAP_PER_SERVER 2000 /' src/common/mmo.hpp \
  && grep -q "MAX_MAP_PER_SERVER 2000" src/common/mmo.hpp \

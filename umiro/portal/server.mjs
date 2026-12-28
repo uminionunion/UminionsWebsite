@@ -24,8 +24,9 @@ import { WebSocketServer } from 'ws';
 import mysql from 'mysql2/promise';
 import {
   WORLDS, buildTargetMap, wsTargetFromPath, gameUsernameFor, checkGamePassword, readTokenCookie, woeStatus, woeScheduleFor, parseIdList, episodeFromMapreg, episodeStepName,
-  pvpStatus, athenaUnlocks, athenaStepName, ATHENA_UNLOCKS, ATHENA_READY_STEPS, ATHENA_LAST_STEP, ATHENA_RENEWAL_STEP, ANON_PREFIX, rewriteMakeCharName,
-  LOGIN_PORTS, LOGIN_CLIENT_PACKETS, readLoginPacket, rewriteLoginPacket, refuseLoginPacket, newGameKey,
+  pvpStatus, athenaUnlocks, athenaStepName, ATHENA_STEPS, athenaWorldOf, athenaNewestOpen, athenaJobStep, ATHENA_UNLOCKS, ATHENA_READY_STEPS, ATHENA_LAST_STEP, ATHENA_RENEWAL_STEP, ANON_PREFIX, rewriteMakeCharName,
+  LOGIN_PORTS, LOGIN_CLIENT_PACKETS, readLoginPacket, rewriteLoginPacket, refuseLoginPacket, newGameKey, UMIRO_TEAMS, creationLook,
+  TOKENS_AUTO_STEP, tokensOn, TOKEN_LOG_DAYS, TOKEN_ERROR_LOG_DAYS,
 } from './lib.mjs';
 
 const env = process.env;
@@ -33,8 +34,8 @@ export const config = {
   port: Number(env.PORT || 2600),
   uhubApi: String(env.UHUB_API_URL || 'http://uhub-api:4001').replace(/\/$/, ''),
   db: { host: env.DB_HOST || 'umiro-db', port: Number(env.DB_PORT || 2606), user: env.DB_USER || 'umiro', password: env.DB_PASSWORD || '', loginDb: env.LOGIN_DB || 'umiro_login' },
-  worldDb: { odin: env.ODIN_DB || 'umiro_odin', loki: env.LOKI_DB || 'umiro_loki', salem: env.SALEM_DB || 'umiro_salem' },
-  hosts: { odin: env.ODIN_HOST || 'umiro-odin', loki: env.LOKI_HOST || 'umiro-loki', salem: env.SALEM_HOST || 'umiro-salem' },
+  worldDb: { odin: env.ODIN_DB || 'umiro_odin', loki: env.LOKI_DB || 'umiro_loki', salem: env.SALEM_DB || 'umiro_salem', odinre: env.ODINRE_DB || 'umiro_odinre' },
+  hosts: { odin: env.ODIN_HOST || 'umiro-odin', loki: env.LOKI_HOST || 'umiro-loki', salem: env.SALEM_HOST || 'umiro-salem', odinre: env.ODINRE_HOST || 'umiro-odinre' },
   // Browsers may open the game bridge only from these pages (blocks other websites from using it).
   allowedOrigins: String(env.ALLOWED_ORIGINS || 'https://uminion.com,https://www.uminion.com').split(',').map(s => s.trim()).filter(Boolean),
   requireMemberForGame: String(env.REQUIRE_UMINION_LOGIN_FOR_GAME || 'yes') !== 'no',
@@ -43,8 +44,7 @@ export const config = {
   // Athena's Server opens its next step by itself once that step's count of people online at once is reached (README "Athena's
   // Server: opening steps automatically"). Off (0) until Salem turns it on; then only steps in ATHENA_READY_STEPS open by themselves.
   athenaAutoOpen: env.UMIRO_ATHENA_AUTO_OPEN === '1',
-  // Classic (prere) or renewal rules on Athena's Server; renewal steps (ATHENA_RENEWAL_STEP on) open only under renewal rules.
-  athenaMode: env.UMIRO_ATHENA_MODE === 'renewal' ? 'renewal' : 'prere',
+  // ~~athenaMode: classic or renewal rules on Athena's one server~~ (OneeeMorePatchhh: two servers, classic and renewal, both running).
   maxSocketsPerMember: Number(env.MAX_SOCKETS_PER_MEMBER || 8),
   // After /umiro/api/login says yes, the game's own login message may follow within this time (for Uminion names and passwords
   // too long for the game's 23-character boxes).
@@ -100,24 +100,31 @@ export async function memberFromRequest(req) {
   return result;
 }
 
-// ---------------------------------------------------------------- skin tone from the creation screen
-/** Only Salem has skin tones (12 of them, 0 to 11 = body palettes 100 to 111). The character must be this member's, offline (still
- *  on the character screen, so the map server can't save over it) and still level 1 with no tone yet (only just made). */
+// ---------------------------------------------------------------- skin tone and team from the creation screen
+/** Skin tones (12 of them, 0 to 11) on every world; teams (1 to 7) on Salem's Server only (Salem, 2026-12-28). Both go in one look,
+ *  clothes_color = creationLook(team, tone) (lib.mjs): 100 + team x 13 + tone, tone 12 = none (Doram). The character must be this
+ *  member's, offline (still on the character screen, so the map server can't save over it) and still level 1 with no look yet
+ *  (only just made). salem_teams.txt reads the team from the look at log-in. */
 export async function setCreationSkin(memberId, body) {
-  const tone = Number(body?.tone);
+  const tone = body?.tone === null || body?.tone === undefined ? null : Number(body.tone);
+  const team = body?.team === undefined || body?.team === null ? 0 : Number(body.team);
   const name = typeof body?.name === 'string' ? body.name : '';
   // ~~Salem only~~ Salem (2026-12-27, CCC.1): skin tones on every world's creation screen.
-  if (!['odin', 'loki', 'salem'].includes(body?.world)) return { status: 400, body: { error: 'Which world?' } };
-  if (!Number.isInteger(tone) || tone < 0 || tone > 11) return { status: 400, body: { error: 'Pick one of the 12 skin tones.' } };
+  if (!['odin', 'loki', 'salem', 'odinre'].includes(body?.world)) return { status: 400, body: { error: 'Which world?' } };
+  if (tone !== null && (!Number.isInteger(tone) || tone < 0 || tone > 11)) return { status: 400, body: { error: 'Pick one of the 12 skin tones.' } };
+  if (!Number.isInteger(team) || team < 0 || team >= UMIRO_TEAMS.length) return { status: 400, body: { error: 'Pick one of the teams.' } };
+  if (team && body.world !== 'salem') return { status: 400, body: { error: "Teams are only on Salem's Server." } };
   if (!name || name.length > 23) return { status: 400, body: { error: 'Which character?' } };
+  const look = creationLook(team, tone);
+  if (!look) return { status: 200, body: { ok: true, tone, team, clothesColor: 0 } };
   const account = await findAccount(memberId);
   if (!account) return { status: 404, body: { error: 'Make your umiRO account first.' } };
   const table = `\`${config.worldDb[body.world].replace(/`/g, '')}\`.\`char\``;
   const [done] = await db().query(
     `UPDATE ${table} SET clothes_color = ? WHERE account_id = ? AND name = ? AND online = 0 AND base_level = 1 AND clothes_color = 0`,
-    [100 + tone, account.account_id, name]);
+    [look, account.account_id, name]);
   if (!done.affectedRows) return { status: 409, body: { error: body.world === 'salem' ? 'That character already has its look. Change it at the Union Mirror in Union Town.' : 'That character already has its look.' } };
-  return { status: 200, body: { ok: true, tone, clothesColor: 100 + tone } };
+  return { status: 200, body: { ok: true, tone, team, clothesColor: look } };
 }
 
 // ---------------------------------------------------------------- accounts
@@ -232,6 +239,7 @@ function tcpOpen(host, port, timeoutMs = 1500) {
 let statusCache = { at: 0, value: null };
 export async function worldStatus() {
   if (statusCache.value && Date.now() - statusCache.at < 15_000) return statusCache.value;
+  const athenaOpen = await readAthenaOpen();
   const worlds = await Promise.all(WORLDS.map(async w => {
     const host = config.hosts[w.id];
     const [login, char, map] = await Promise.all([tcpOpen(host, w.loginPort), tcpOpen(host, w.charPort), tcpOpen(host, w.mapPort)]);
@@ -253,19 +261,31 @@ export async function worldStatus() {
       } catch { /* not ready yet */ }
     }
     if (w.episodeSwitch) {
-      // Odin's live step and whether its War of Emperium has opened yet (umiro_episode_gate.txt keeps them in mapreg).
-      try {
-        const [rows] = await db().query(`SELECT varname, value FROM \`${config.worldDb[w.id].replace(/`/g, '')}\`.mapreg WHERE varname IN ('$umi_episode', '$umi_chapter', '$umi_episode_woe') AND \`index\` = 0`);
-        const ep = episodeFromMapreg(rows);
-        episode = ep.name;
-        step = ep.step;
-        if (!ep.woeOpen) woe = { ...woeStatus(new Date(), []), opensAt: episodeStepName(ep.woeStep) };
-      } catch { /* world database not ready yet: show the start */ }
+      // ~~Odin's live step from mapreg~~ (OneeeMorePatchhh): each of Athena's episodes has its own switch (umiro_athena_open); this
+      // server's newest open one is its step.
+      step = athenaNewestOpen(athenaOpen, w.id) || 0;
+      episode = step ? episodeStepName(step) : 'Closed for now';
     }
-    const pvp = pvpStatus(w.id, new Date(), { step, ...pvpExtra });
-    const unlocks = w.episodeSwitch ? athenaUnlocks(step, players, athenaReached) : undefined;
-    return { id: w.id, name: w.name, episode, step, rates: w.rates, mode: w.mode, online: login && char && map, players, woe, pvp, unlocks };
+    return { id: w.id, name: w.name, episode, step, rates: w.rates, mode: w.mode, online: login && char && map, players, woe, pvpExtra, hidden: Boolean(w.hidden) };
   }));
+  // Athena's card stands for both of its servers: players on both, its newest open episode, and every switch.
+  const odin = worlds.find(w => w.id === 'odin');
+  const odinre = worlds.find(w => w.id === 'odinre');
+  if (odin) {
+    odin.servers = { classic: { online: odin.online, players: odin.players, step: odin.step }, renewal: odinre ? { online: odinre.online, players: odinre.players, step: odinre.step } : null };
+    odin.players = odin.players === null && odinre?.players === null ? null : Number(odin.players || 0) + Number(odinre?.players || 0);
+    odin.online = Boolean(odin.online || odinre?.online);
+    odin.openSteps = [...athenaOpen].sort((a, b) => a - b);
+    odin.step = athenaNewestOpen(athenaOpen) || 11;
+    odin.episode = athenaNewestOpen(athenaOpen) ? episodeStepName(odin.step) : 'Closed for now';
+    const woeStep = 41;
+    if (!athenaOpen.has(woeStep) && !athenaNewestOpen(athenaOpen, 'odinre')) odin.woe = { ...woeStatus(new Date(), []), opensAt: episodeStepName(woeStep) };
+  }
+  for (const w of worlds) {
+    w.pvp = pvpStatus(w.id, new Date(), { step: w.step, ...w.pvpExtra });
+    delete w.pvpExtra;
+    if (w.id === 'odin') w.unlocks = athenaUnlocks(w.step, w.players, athenaReached);
+  }
   const value = { worlds, woe: woeStatus(new Date()), checkedAt: new Date().toISOString() };
   statusCache = { at: Date.now(), value };
   return value;
@@ -278,7 +298,7 @@ export async function worldStatus() {
 // problems in umiro_events (kept 30 days): a world going down or coming back, refused game logins, failed game connections, errors.
 // GET /umiro/api/admin (account 1) reads both.
 const startedAt = Date.now();
-export const openBridges = { odin: 0, loki: 0, salem: 0 };
+export const openBridges = { odin: 0, loki: 0, salem: 0, odinre: 0 };
 export const counters = { logins: 0, loginsRefused: 0, bridgeErrors: 0 };
 const LOGIN_REFUSALS = { 1: 'wrong name or password', 3: 'could not be checked', 6: 'locked for a while' };
 const recentEvents = []; // the last 200 events, kept in memory too, for when the database isn't answering
@@ -290,6 +310,13 @@ export async function ensureHealthTables() {
   await db().query(`CREATE TABLE IF NOT EXISTS ${loginTable('umiro_events')} (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, at DATETIME NOT NULL, level VARCHAR(8) NOT NULL, world VARCHAR(10) NULL,
     message VARCHAR(300) NOT NULL, KEY at (at)) ENGINE=InnoDB`);
+  // Union Tokens (OneeeMorePatchhh): the admin's switch (umiro_settings) and every step of every unionDollar purchase (umiro_token_log).
+  await db().query(`CREATE TABLE IF NOT EXISTS ${loginTable('umiro_settings')} (k VARCHAR(32) NOT NULL PRIMARY KEY, v VARCHAR(64) NOT NULL) ENGINE=InnoDB`);
+  await db().query(`CREATE TABLE IF NOT EXISTS ${loginTable('umiro_token_log')} (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, at DATETIME NOT NULL, world VARCHAR(10) NOT NULL, exchange_id INT UNSIGNED NOT NULL,
+    member_id INT UNSIGNED NULL, account_id INT UNSIGNED NULL, char_name VARCHAR(30) NOT NULL DEFAULT '', dollars INT UNSIGNED NOT NULL DEFAULT 0,
+    tokens INT UNSIGNED NOT NULL DEFAULT 0, step VARCHAR(16) NOT NULL, level VARCHAR(8) NOT NULL, message VARCHAR(300) NOT NULL DEFAULT '',
+    KEY at (at), KEY purchase (world, exchange_id)) ENGINE=InnoDB`);
   // Athena's unlocks (Salem, 2026-12-27): the first time each step's count of people online at once is reached. Kept forever.
   await db().query(`CREATE TABLE IF NOT EXISTS ${loginTable('umiro_milestones')} (
     world VARCHAR(10) NOT NULL, step INT NOT NULL, need INT NOT NULL, players INT NOT NULL, reached_at DATETIME NOT NULL,
@@ -321,13 +348,13 @@ export async function anonymousName(memberId) {
 async function noteAthenaMilestone(odin) {
   if (!healthTables || !odin?.unlocks || !Number.isFinite(odin.players)) return;
   for (const u of ATHENA_UNLOCKS) {
-    if (u.step <= odin.step || athenaReached.includes(u.step) || odin.players < u.need) continue;
+    if ((odin.openSteps || []).includes(u.step) || athenaReached.includes(u.step) || odin.players < u.need) continue;
     try {
       const [r] = await db().query(`INSERT IGNORE INTO ${loginTable('umiro_milestones')} (world, step, need, players, reached_at) VALUES ('odin', ?, ?, ?, UTC_TIMESTAMP())`, [u.step, u.need, odin.players]);
       athenaReached.push(u.step);
       if (r.affectedRows) await logEvent('info', 'odin', `Athena's Server reached ${u.need} people online at once (${odin.players}): ${athenaStepName(u.step)} can be opened from the Admin Hub.`);
       if (r.affectedRows && config.athenaAutoOpen && ATHENA_READY_STEPS.includes(u.step) && odin.unlocks.next[0]?.step === u.step) {
-        await askAthenaStep(u.step, 'automatic opening (UMIRO_ATHENA_AUTO_OPEN=1)');
+        await setAthenaStep(u.step, true, 'automatic opening (UMIRO_ATHENA_AUTO_OPEN=1)');
       }
     } catch { /* next minute */ }
     break; // one step at a time
@@ -350,14 +377,18 @@ export async function sampleHealth() {
     }
     lastOnline[w.id] = w.online;
     if (w.id === 'odin') await noteAthenaMilestone(w);
+    if (w.id === 'odin') lastAthenaStep = Number(w.step || 0) || lastAthenaStep;
     if (healthTables) {
       try { await db().query(`INSERT INTO ${loginTable('umiro_health')} (at, world, online, players) VALUES (UTC_TIMESTAMP(), ?, ?, ?)`, [w.id, w.online ? 1 : 0, w.players]); } catch { /* next minute */ }
     }
   }
+  await syncTokens().catch(() => {});
+  await logCredits().catch(() => {});
   if (healthTables && ++samples % 60 === 1) {
     try {
       await db().query(`DELETE FROM ${loginTable('umiro_health')} WHERE at < UTC_TIMESTAMP() - INTERVAL 30 DAY`);
       await db().query(`DELETE FROM ${loginTable('umiro_events')} WHERE at < UTC_TIMESTAMP() - INTERVAL 30 DAY`);
+      await pruneTokenLog();
     } catch { /* next hour */ }
   }
 }
@@ -401,39 +432,40 @@ export async function adminReport() {
   return {
     checkedAt: status.checkedAt,
     portal: { startedAt: new Date(startedAt).toISOString(), uptimeSeconds: Math.round((Date.now() - startedAt) / 1000), memoryMb: Math.round(mem.rss / 1048576), node: process.version, ...counters },
-    accounts, worlds, history, events, athena: await athenaAdmin(status),
+    accounts, worlds, history, events, athena: await athenaAdmin(status), tokens: await tokensAdmin(),
   };
 }
 
-/** Athena's Server for the Admin Hub: where it stands, the next step, whether its count was reached, and a request waiting. */
+/** Athena's Server for the Admin Hub: every episode's switch, which of the two servers runs it, and whether its count was reached.
+ *  Salem (2026-12-28): each episode stands on its own, on or off in any order (~~one at a time, the step before open first~~). */
 async function athenaAdmin(status) {
   const odin = status.worlds.find(w => w.id === 'odin');
   if (!odin?.unlocks) return null;
+  const open = new Set(odin.openSteps || []);
   const next = odin.unlocks.next[0] || null;
   let reachedAt = null;
-  let pending = null;
   if (next && healthTables) {
     try {
       const [[m]] = await db().query(`SELECT reached_at, players FROM ${loginTable('umiro_milestones')} WHERE world = 'odin' AND step = ?`, [next.step]);
       if (m) reachedAt = utc(m.reached_at);
-      const [[q]] = await db().query(`SELECT step, made_at FROM \`${config.worldDb.odin.replace(/`/g, '')}\`.umiro_requests WHERE done_at IS NULL ORDER BY id DESC LIMIT 1`);
-      if (q) pending = { step: Number(q.step), name: athenaStepName(Number(q.step)), madeAt: utc(q.made_at) };
     } catch { /* not ready */ }
   }
-  // Salem (2026-12-27): a toggle for each step. A step's toggle is live once its lands and job NPCs have been checked in a test world
-  // (ATHENA_READY_STEPS, one more each update) and the step before it is open; the newest open step's toggle closes it again.
-  const steps = [{ step: 11, need: 0, lands: 'the start' }, ...ATHENA_UNLOCKS].map((u, i, all) => {
-    const open = u.step <= odin.step;
-    const prevOpen = i === 0 || all[i - 1].step <= odin.step;
-    const newestOpen = open && (all[i + 1] ? all[i + 1].step > odin.step : true);
+  const servers = odin.servers || {};
+  const steps = [{ step: 11, need: 0, lands: 'the start' }, ...ATHENA_UNLOCKS].map((u) => {
+    const world = athenaWorldOf(u.step);
+    const isOpen = open.has(u.step);
+    const ready = u.step === 11 || ATHENA_READY_STEPS.includes(u.step);
     return {
-      step: u.step, name: u.step === 11 ? 'Chapter 1, Episode 1' : athenaStepName(u.step), need: u.need, lands: u.lands, open,
-      reached: u.step === 11 || athenaReached.includes(u.step) || (Number(odin.players) >= u.need), ready: u.step === 11 || ATHENA_READY_STEPS.includes(u.step),
-      canOpen: !open && prevOpen && ATHENA_READY_STEPS.includes(u.step) && (u.step < ATHENA_RENEWAL_STEP || config.athenaMode === 'renewal'), canClose: newestOpen && u.step !== 11,
-      renewal: u.step >= ATHENA_RENEWAL_STEP,
+      step: u.step, name: u.step === 11 ? 'Chapter 1, Episode 1' : athenaStepName(u.step), need: u.need, lands: u.lands, open: isOpen,
+      reached: u.step === 11 || athenaReached.includes(u.step) || (Number(odin.players) >= u.need), ready,
+      canOpen: !isOpen && ready, canClose: isOpen,
+      renewal: u.step >= ATHENA_RENEWAL_STEP, world, serverOnline: Boolean(world === 'odin' ? servers.classic?.online : servers.renewal?.online),
     };
   });
-  return { step: odin.step, name: odin.episode, players: odin.players, next, reached: Boolean(next?.reached || reachedAt), reachedAt, pending, steps, autoOpen: config.athenaAutoOpen, lastStep: ATHENA_LAST_STEP, mode: config.athenaMode };
+  return {
+    step: odin.step, name: odin.episode, players: odin.players, next, reached: Boolean(next?.reached || reachedAt), reachedAt, pending: null, steps,
+    openCount: open.size, servers, autoOpen: config.athenaAutoOpen, lastStep: ATHENA_LAST_STEP, mode: 'two servers',
+  };
 }
 /** Every umiRO account for the Admin Hub: the member, the game account, when it was made, last game login, ban, Loki's Anonymous
  *  number, and which characters are online on which world. */
@@ -480,73 +512,290 @@ export const REVIVE_STEP = 10;
 export const revivePrice = revives => REVIVE_TOKENS + REVIVE_STEP * Math.max(0, Number(revives) || 0);
 // With one character slot on Athena's, a dead character's belongings go to the Auctioneer after this many hours (npc/umiro_athena.txt).
 export const REVIVE_HOURS = 100; // ~~48~~ Salem (2026-12-27): "i meant 100hours not 48"
-/** The member's Athena's Server details for the umiRO window: the episode they play, the episodes they can pick, and characters
- *  that died on the last episode (with the hours left to revive them). */
-export async function athenaForMember(accountId, odinStep) {
-  const out = { choice: 0, steps: [], dead: [], revivePrice: REVIVE_TOKENS };
-  if (!Number.isFinite(odinStep)) return out;
-  out.steps = [{ step: 11, name: 'Chapter 1, Episode 1' }, ...ATHENA_UNLOCKS.filter(u => u.step <= odinStep).map(u => ({ step: u.step, name: athenaStepName(u.step) }))].reverse();
+/** The member's Athena's Server details for the umiRO window: every episode with its switch, the one they play and the server it
+ *  runs on, and characters that died on the last episode (with the hours left to revive them). */
+export async function athenaForMember(accountId, openSteps = null) {
+  const open = openSteps instanceof Set ? openSteps : await readAthenaOpen();
+  const newest = athenaNewestOpen(open);
+  const out = { choice: 0, world: athenaWorldOf(newest || 11), playing: newest || 0, steps: [], dead: [], characters: [], revivePrice: REVIVE_TOKENS };
+  // Salem (2026-12-28): "the end product would be all the dropdown menus are open" (~~only the steps up to the world's step~~).
+  out.steps = ATHENA_STEPS.map(step => ({ step, name: step === 11 ? 'Chapter 1, Episode 1' : athenaStepName(step), open: open.has(step), world: athenaWorldOf(step) })).reverse();
   if (!accountId) return out;
   try {
     const [[c]] = await db().query(`SELECT step FROM ${odinTable('umiro_athena_choice')} WHERE account_id = ?`, [accountId]);
-    if (c && Number(c.step) < odinStep) out.choice = Number(c.step);
-    const [[r]] = await db().query(`SELECT revives FROM ${odinTable('umiro_athena_revives')} WHERE account_id = ?`, [accountId]);
-    out.revivePrice = revivePrice(r?.revives);
-    const [[slots]] = await db().query(`SELECT v FROM ${odinTable('umiro_world_info')} WHERE k = 'char_slots'`);
-    const oneSlot = Number(slots?.v ?? 1) < 2;
-    // A dead character that still exists can be revived (after the auction too, without its belongings); a deleted one is gone.
-    const [dead] = await db().query(`SELECT d.char_id, d.name, TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), d.died_at + INTERVAL ${REVIVE_HOURS} HOUR) AS left_min, d.auctioned_at FROM ${odinTable('umiro_athena_dead')} d JOIN ${odinTable('char')} c ON c.char_id = d.char_id WHERE d.account_id = ? AND d.revived_at IS NULL ORDER BY d.died_at DESC`, [accountId]);
-    out.dead = dead.map(d => ({
-      charId: Number(d.char_id), name: d.name, revivable: true,
-      auctioned: Boolean(d.auctioned_at) || (oneSlot && Number(d.left_min) <= 0),
-      hoursLeft: oneSlot && !d.auctioned_at ? Math.max(0, Math.floor(Number(d.left_min) / 60)) : null,
-    }));
+    if (c && ATHENA_STEPS.includes(Number(c.step))) out.choice = Number(c.step);
   } catch { /* Athena's makes its tables on its first start */ }
+  // The episode they play: their pick while it is open; with no pick, the newest open episode. A pick that is closed for now stays
+  // their pick (the window says it's closed and they can pick another).
+  out.playing = out.choice || newest || 0;
+  out.choiceOpen = out.choice ? open.has(out.choice) : Boolean(newest);
+  out.world = athenaWorldOf(out.playing || 11);
+  for (const world of ['odin', 'odinre']) {
+    try {
+      const [chars] = await db().query(`SELECT name, class, base_level FROM ${worldTable(world, 'char')} WHERE account_id = ? ORDER BY char_num`, [accountId]);
+      for (const ch of chars) out.characters.push({ name: ch.name, world, level: Number(ch.base_level), classStep: athenaJobStep(ch.class) });
+    } catch { /* that server hasn't made its tables yet */ }
+    try {
+      const [[r]] = await db().query(`SELECT revives FROM ${worldTable(world, 'umiro_athena_revives')} WHERE account_id = ?`, [accountId]);
+      if (r) out.revivePrice = Math.max(out.revivePrice, revivePrice(r.revives));
+      const [[slots]] = await db().query(`SELECT v FROM ${worldTable(world, 'umiro_world_info')} WHERE k = 'char_slots'`);
+      const oneSlot = Number(slots?.v ?? 1) < 2;
+      // A dead character that still exists can be revived (after the auction too, without its belongings); a deleted one is gone.
+      const [dead] = await db().query(`SELECT d.char_id, d.name, TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), d.died_at + INTERVAL ${REVIVE_HOURS} HOUR) AS left_min, d.auctioned_at FROM ${worldTable(world, 'umiro_athena_dead')} d JOIN ${worldTable(world, 'char')} c ON c.char_id = d.char_id WHERE d.account_id = ? AND d.revived_at IS NULL ORDER BY d.died_at DESC`, [accountId]);
+      for (const d of dead) out.dead.push({
+        charId: Number(d.char_id), name: d.name, revivable: true, world,
+        auctioned: Boolean(d.auctioned_at) || (oneSlot && Number(d.left_min) <= 0),
+        hoursLeft: oneSlot && !d.auctioned_at ? Math.max(0, Math.floor(Number(d.left_min) / 60)) : null,
+      });
+    } catch { /* that server hasn't made its tables yet */ }
+  }
   return out;
 }
-/** Sets the episode a member plays on Athena's Server (0 or the world's own step = the newest). Takes effect at their next login. */
-export async function setAthenaChoice(accountId, step, odinStep) {
-  const opened = [11, ...ATHENA_UNLOCKS.map(u => u.step)].filter(x => x <= odinStep);
-  if (step && !opened.includes(step)) return { status: 409, body: { error: "That episode hasn't opened on Athena's Server yet." } };
-  if (!step || step >= odinStep) {
-    await db().query(`DELETE FROM ${odinTable('umiro_athena_choice')} WHERE account_id = ?`, [accountId]);
-    return { status: 200, body: { ok: true, choice: 0, name: athenaStepName(odinStep) } };
-  }
-  await db().query(`INSERT INTO ${odinTable('umiro_athena_choice')} (account_id, step, chosen_at) VALUES (?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE step = VALUES(step), chosen_at = VALUES(chosen_at)`, [accountId, step]);
-  return { status: 200, body: { ok: true, choice: step, name: step === 11 ? 'Chapter 1, Episode 1' : athenaStepName(step) } };
+
+/** Sets the episode a member plays on Athena's Server (0 = the newest open one). The episode has to be switched on. When it runs on
+ *  Athena's other server, the member's characters move there first (moveAthenaChars); a character whose class came later than the
+ *  episode stays where it is (Salem, 2026-12-28: "if a user tries to transfer from a most recent episode to an older one but doesnt
+ *  have the right class they cant enter; unless they create a new character"). Takes effect at their next login. */
+export async function setAthenaChoice(accountId, step, openSteps = null) {
+  const open = openSteps instanceof Set ? openSteps : await readAthenaOpen();
+  if (step && !ATHENA_STEPS.includes(step)) return { status: 400, body: { error: 'Which episode?' } };
+  if (step && !open.has(step)) return { status: 409, body: { error: `${athenaStepName(step)} is closed for now. Pick another episode.` } };
+  const target = step || athenaNewestOpen(open);
+  if (!target) return { status: 409, body: { error: "Every episode of Athena's Server is closed for now. Try again later." } };
+  const world = athenaWorldOf(target);
+  const other = world === 'odin' ? 'odinre' : 'odin';
+  const move = await moveAthenaChars(accountId, other, world, target);
+  if (move.status !== 200) return move;
+  await db().query(`CREATE TABLE IF NOT EXISTS ${odinTable('umiro_athena_choice')} (account_id INT UNSIGNED NOT NULL PRIMARY KEY, step INT NOT NULL, chosen_at DATETIME NOT NULL) ENGINE=InnoDB`);
+  if (!step) await db().query(`DELETE FROM ${odinTable('umiro_athena_choice')} WHERE account_id = ?`, [accountId]);
+  else await db().query(`INSERT INTO ${odinTable('umiro_athena_choice')} (account_id, step, chosen_at) VALUES (?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE step = VALUES(step), chosen_at = VALUES(chosen_at)`, [accountId, step]);
+  return { status: 200, body: { ok: true, choice: step, name: athenaStepName(target), world, moved: move.body.moved, stayed: move.body.stayed } };
 }
-/** Revives a member's dead Athena's character for 100 Union Tokens (10 more each time after) taken from their Salem's Server characters and storage. All of
- *  it in one database transaction, and only while none of their Salem's characters is in the game (a character in the game keeps
- *  its bag in the world's memory and would write the tokens back). */
+
+// The tables that belong to one character, moved with it between Athena's servers (rAthena's sql-files/main.sql; both servers use
+// the same rAthena, so the same columns). Rows with their own id column get a new id on the other server.
+const MOVE_CHAR_TABLES = ['skill', 'hotkey', 'memo', 'quest', 'achievement', 'sc_data', 'skillcooldown', 'bonus_script', 'char_reg_num', 'char_reg_str', 'friends'];
+const MOVE_ITEM_TABLES = ['inventory', 'cart_inventory'];
+const CARD0_PET = 0x0100; // rAthena's src/map/itemdb.hpp: a pet egg's card0; card1 and card2 hold the pet's id (low and high word)
+const columnCache = new Map();
+async function columnsOf(conn, world, table) {
+  const key = `${world}.${table}`;
+  if (!columnCache.has(key)) {
+    const [rows] = await conn.query(`SELECT column_name AS c, extra AS x FROM information_schema.columns WHERE table_schema = ? AND table_name = ? ORDER BY ordinal_position`, [config.worldDb[world], table]);
+    columnCache.set(key, rows.map(r => ({ name: r.c ?? r.C ?? r.column_name, auto: /auto_increment/i.test(r.x ?? r.X ?? '') })));
+  }
+  return columnCache.get(key);
+}
+const q = name => `\`${String(name).replace(/`/g, '')}\``;
+function worldTable(world, name) { return `${q(config.worldDb[world])}.${q(name)}`; }
+/** Copies rows of `table` from one server to the other, with `set` replacing columns (for example the new char_id), and the auto id
+ *  left for the other server to give. Returns how many rows were copied. */
+async function copyRows(conn, from, to, table, where, params, set = {}) {
+  const cols = (await columnsOf(conn, to, table)).filter(c => !c.auto);
+  const fromCols = new Set((await columnsOf(conn, from, table)).map(c => c.name));
+  const use = cols.filter(c => fromCols.has(c.name) || c.name in set);
+  const select = use.map(c => (c.name in set ? conn.escape(set[c.name]) : q(c.name))).join(', ');
+  const [r] = await conn.query(`INSERT INTO ${worldTable(to, table)} (${use.map(c => q(c.name)).join(', ')}) SELECT ${select} FROM ${worldTable(from, table)} WHERE ${where}`, params);
+  return r.affectedRows;
+}
+/** Copies item rows from `table` on one server into the other server's stash (`kind` = where they came from). */
+async function stashRows(conn, from, table, to, where, params, set, kind) {
+  const stash = new Set((await columnsOf(conn, to, 'umiro_athena_stash')).filter(c => !c.auto).map(c => c.name));
+  const src = (await columnsOf(conn, from, table)).filter(c => !c.auto).map(c => c.name).filter(c => stash.has(c) && !['stash_from', 'stashed_at', 'stash_account'].includes(c));
+  const extra = Object.keys(set).filter(c => stash.has(c) && !src.includes(c));
+  const cols = [...src, ...extra];
+  const select = cols.map(c => (c in set ? conn.escape(set[c]) : q(c))).join(', ');
+  const keepWhen = table === 'umiro_athena_stash' ? 'stashed_at' : 'UTC_TIMESTAMP()';
+  await conn.query(`INSERT INTO ${worldTable(to, 'umiro_athena_stash')} (${cols.map(q).join(', ')}, stash_from, stashed_at) SELECT ${select}, ${conn.escape(kind)}, ${keepWhen} FROM ${worldTable(from, table)} WHERE ${where}`, params);
+}
+/** Puts kept-aside items from one server's stash back into an item table on the other server. */
+async function unstashRows(conn, from, to, table, where, params, set) {
+  const stash = new Set((await columnsOf(conn, from, 'umiro_athena_stash')).map(c => c.name));
+  const cols = (await columnsOf(conn, to, table)).filter(c => !c.auto).map(c => c.name).filter(c => stash.has(c) || c in set);
+  await conn.query(`INSERT INTO ${worldTable(to, table)} (${cols.map(q).join(', ')}) SELECT ${cols.map(c => (c in set ? conn.escape(set[c]) : q(c))).join(', ')} FROM ${worldTable(from, 'umiro_athena_stash')} WHERE ${where}`, params);
+}
+/** Kept-aside items (umiro_athena_stash on each server): an item the server a character moves to doesn't have (its item list,
+ *  umiro_item_known, made by entrypoint.sh) waits there, and comes back the next time the character moves to a server that has it. */
+async function ensureStash(conn, world) {
+  await conn.query(`CREATE TABLE IF NOT EXISTS ${worldTable(world, 'umiro_athena_stash')} LIKE ${worldTable(world, 'inventory')}`);
+  const cols = (await columnsOf(conn, world, 'umiro_athena_stash')).map(c => c.name);
+  if (!cols.includes('stash_from')) {
+    await conn.query(`ALTER TABLE ${worldTable(world, 'umiro_athena_stash')} ADD COLUMN stash_from VARCHAR(16) NOT NULL DEFAULT 'inventory', ADD COLUMN stashed_at DATETIME NULL, ADD COLUMN stash_account INT UNSIGNED NOT NULL DEFAULT 0, ADD KEY stash_account (stash_account)`);
+    columnCache.delete(`${world}.umiro_athena_stash`);
+  }
+}
+
+/** Moves a member's Athena's characters from one server to the other (Salem, 2026-12-28, two servers). Every character whose class
+ *  the episode has moves, with its items, skills, quests, pet and homunculus; an item the other server doesn't have is kept aside
+ *  until it comes back. A character stays where it is when its class came later than the episode, it died on the last episode, it
+ *  leads a guild or party, its name is taken there, or the other server has no free slot. Storage and the account's own saved
+ *  values move once no character is left behind. Nothing moves while any of the member's Athena's characters is in the game. */
+export async function moveAthenaChars(accountId, from, to, step) {
+  const conn = await db().getConnection();
+  const moved = [];
+  const stayed = [];
+  try {
+    let chars;
+    try {
+      [chars] = await conn.query(`SELECT char_id, name, class, char_num, guild_id, party_id, pet_id, homun_id FROM ${worldTable(from, 'char')} WHERE account_id = ?`, [accountId]);
+    } catch { return { status: 200, body: { moved, stayed } }; } // that server hasn't made its tables yet: nothing to move
+    if (!chars.length) return { status: 200, body: { moved, stayed } };
+    let slots = 1;
+    try { const [[v]] = await conn.query(`SELECT v FROM ${worldTable(to, 'umiro_world_info')} WHERE k = 'char_slots'`); slots = Number(v?.v || 1); } catch {
+      return { status: 503, body: { error: `Athena's ${to === 'odinre' ? 'renewal' : 'classic'} server hasn't started yet. Try again in a few minutes.` } };
+    }
+    await ensureStash(conn, from);
+    await ensureStash(conn, to);
+    await conn.beginTransaction();
+    const [[on]] = await conn.query(`SELECT (SELECT COUNT(*) FROM ${worldTable(from, 'char')} WHERE account_id = ? AND online = 1) + (SELECT COUNT(*) FROM ${worldTable(to, 'char')} WHERE account_id = ? AND online = 1) AS n`, [accountId, accountId]);
+    if (Number(on.n)) { await conn.rollback(); return { status: 409, body: { error: "Log out of Athena's Server first, then pick the episode again." } }; }
+    await conn.query(`SELECT char_id FROM ${worldTable(from, 'char')} WHERE account_id = ? FOR UPDATE`, [accountId]);
+    const [taken] = await conn.query(`SELECT char_num FROM ${worldTable(to, 'char')} WHERE account_id = ? FOR UPDATE`, [accountId]);
+    const used = new Set(taken.map(t => Number(t.char_num)));
+    let known = null;
+    const keepDrop = () => [known ? `nameid IN (SELECT nameid FROM ${worldTable(to, 'umiro_item_known')})` : '1 = 1', known ? `nameid NOT IN (SELECT nameid FROM ${worldTable(to, 'umiro_item_known')})` : '1 = 0'];
+    try { const [k] = await conn.query(`SELECT COUNT(*) AS n FROM ${worldTable(to, 'umiro_item_known')}`); if (Number(k[0].n)) known = true; } catch { known = null; }
+    const [keep, drop] = keepDrop();
+    for (const ch of chars) {
+      const name = ch.name;
+      const jobStep = athenaJobStep(ch.class);
+      if (jobStep > step) { stayed.push({ name, why: 'class', opensAt: athenaStepName(jobStep) }); continue; }
+      try {
+        const [[d]] = await conn.query(`SELECT 1 AS x FROM ${worldTable(from, 'umiro_athena_dead')} WHERE char_id = ? AND revived_at IS NULL`, [ch.char_id]);
+        if (d) { stayed.push({ name, why: 'dead' }); continue; }
+      } catch { /* no deaths there yet */ }
+      if (Number(ch.guild_id)) {
+        const [[g]] = await conn.query(`SELECT 1 AS x FROM ${worldTable(from, 'guild')} WHERE guild_id = ? AND char_id = ?`, [ch.guild_id, ch.char_id]);
+        if (g) { stayed.push({ name, why: 'guild leader' }); continue; }
+      }
+      if (Number(ch.party_id)) {
+        const [[p]] = await conn.query(`SELECT 1 AS x FROM ${worldTable(from, 'party')} WHERE party_id = ? AND leader_char = ?`, [ch.party_id, ch.char_id]);
+        if (p) { stayed.push({ name, why: 'party leader' }); continue; }
+      }
+      const [[dup]] = await conn.query(`SELECT 1 AS x FROM ${worldTable(to, 'char')} WHERE name = ?`, [name]);
+      if (dup) { stayed.push({ name, why: 'name taken' }); continue; }
+      let slot = 0;
+      while (used.has(slot) && slot < slots) slot++;
+      if (slot >= slots) { stayed.push({ name, why: 'no free slot' }); continue; }
+      used.add(slot);
+      // The pet out of its egg and the homunculus get new ids on the other server.
+      const petMap = new Map();
+      const [pets] = await conn.query(`SELECT pet_id FROM ${worldTable(from, 'pet')} WHERE char_id = ? OR pet_id = ?`, [ch.char_id, ch.pet_id || -1]);
+      let homun = 0;
+      const charSet = { char_num: slot, guild_id: 0, party_id: 0, pet_id: 0, homun_id: 0, elemental_id: 0, online: 0 };
+      await copyRows(conn, from, to, 'char', 'char_id = ?', [ch.char_id], charSet);
+      const [[nc]] = await conn.query(`SELECT char_id FROM ${worldTable(to, 'char')} WHERE name = ?`, [name]);
+      const newId = Number(nc.char_id);
+      for (const p of pets) {
+        await copyRows(conn, from, to, 'pet', 'pet_id = ?', [p.pet_id], { char_id: newId, account_id: accountId });
+        const [[np]] = await conn.query(`SELECT LAST_INSERT_ID() AS id`);
+        petMap.set(Number(p.pet_id), Number(np.id));
+      }
+      if (Number(ch.pet_id) && petMap.has(Number(ch.pet_id))) await conn.query(`UPDATE ${worldTable(to, 'char')} SET pet_id = ? WHERE char_id = ?`, [petMap.get(Number(ch.pet_id)), newId]);
+      if (Number(ch.homun_id)) {
+        const n = await copyRows(conn, from, to, 'homunculus', 'homun_id = ?', [ch.homun_id], { char_id: newId });
+        if (n) {
+          const [[nh]] = await conn.query(`SELECT LAST_INSERT_ID() AS id`);
+          homun = Number(nh.id);
+          await copyRows(conn, from, to, 'skill_homunculus', 'homun_id = ?', [ch.homun_id], { homun_id: homun });
+          await conn.query(`UPDATE ${worldTable(to, 'char')} SET homun_id = ? WHERE char_id = ?`, [homun, newId]);
+        }
+      }
+      for (const t of MOVE_CHAR_TABLES) await copyRows(conn, from, to, t, 'char_id = ?', [ch.char_id], { char_id: newId });
+      // Moving back to the classic server: a renewal land may not be there, so the character starts in Prontera.
+      if (to === 'odin') await conn.query(`UPDATE ${worldTable(to, 'char')} SET last_map = 'prontera', last_x = 156, last_y = 191, save_map = 'prontera', save_x = 156, save_y = 191 WHERE char_id = ?`, [newId]);
+      // Items: the ones the other server has go straight in (unequipped when the episode's rules say so: npc/umiro_athena.txt); the
+      // others wait in the stash. Items kept aside earlier come back when this server has them.
+      for (const t of MOVE_ITEM_TABLES) {
+        await copyRows(conn, from, to, t, `char_id = ? AND ${keep}`, [ch.char_id], { char_id: newId });
+        await stashRows(conn, from, t, to, `char_id = ? AND ${drop}`, [ch.char_id], { char_id: newId, equip: 0 }, t);
+        await unstashRows(conn, from, to, t, `char_id = ? AND stash_from = ? AND ${keep}`, [ch.char_id, t], { char_id: newId });
+        await stashRows(conn, from, 'umiro_athena_stash', to, `char_id = ? AND stash_from = ? AND ${drop}`, [ch.char_id, t], { char_id: newId }, t);
+      }
+      for (const [oldPet, newPet] of petMap) {
+        for (const t of [...MOVE_ITEM_TABLES, 'umiro_athena_stash']) {
+          await conn.query(`UPDATE ${worldTable(to, t)} SET card1 = ?, card2 = ? WHERE char_id = ? AND card0 = ? AND card1 = ? AND card2 = ?`, [newPet & 0xffff, (newPet >>> 16) & 0xffff, newId, CARD0_PET, oldPet & 0xffff, (oldPet >>> 16) & 0xffff]);
+        }
+      }
+      // Off the old server.
+      for (const t of [...MOVE_CHAR_TABLES, ...MOVE_ITEM_TABLES, 'umiro_athena_stash']) await conn.query(`DELETE FROM ${worldTable(from, t)} WHERE char_id = ?`, [ch.char_id]);
+      if (Number(ch.guild_id)) await conn.query(`DELETE FROM ${worldTable(from, 'guild_member')} WHERE char_id = ?`, [ch.char_id]);
+      for (const oldPet of petMap.keys()) await conn.query(`DELETE FROM ${worldTable(from, 'pet')} WHERE pet_id = ?`, [oldPet]);
+      if (homun) {
+        await conn.query(`DELETE FROM ${worldTable(from, 'skill_homunculus')} WHERE homun_id = ?`, [ch.homun_id]);
+        await conn.query(`DELETE FROM ${worldTable(from, 'homunculus')} WHERE homun_id = ?`, [ch.homun_id]);
+      }
+      await conn.query(`DELETE FROM ${worldTable(from, 'char')} WHERE char_id = ?`, [ch.char_id]);
+      moved.push({ name, from, to, charId: newId });
+    }
+    // Storage and the account's own saved values follow once no character is left on the old server.
+    const [[left]] = await conn.query(`SELECT COUNT(*) AS n FROM ${worldTable(from, 'char')} WHERE account_id = ?`, [accountId]);
+    if (moved.length && !Number(left.n)) {
+      // Storage items the other server doesn't have wait in its stash under the account (char_id 0, stash_account).
+      await copyRows(conn, from, to, 'storage', `account_id = ? AND ${keep}`, [accountId]);
+      await stashRows(conn, from, 'storage', to, `account_id = ? AND ${drop}`, [accountId], { char_id: 0, stash_account: accountId }, 'storage');
+      await unstashRows(conn, from, to, 'storage', `stash_account = ? AND stash_from = 'storage' AND ${keep}`, [accountId], { account_id: accountId });
+      await stashRows(conn, from, 'umiro_athena_stash', to, `stash_account = ? AND stash_from = 'storage' AND ${drop}`, [accountId], { char_id: 0, stash_account: accountId }, 'storage');
+      await conn.query(`DELETE FROM ${worldTable(from, 'umiro_athena_stash')} WHERE stash_account = ? AND stash_from = 'storage'`, [accountId]);
+      await conn.query(`DELETE FROM ${worldTable(from, 'storage')} WHERE account_id = ?`, [accountId]);
+      for (const t of ['acc_reg_num', 'acc_reg_str']) {
+        await conn.query(`DELETE FROM ${worldTable(to, t)} WHERE account_id = ?`, [accountId]);
+        await copyRows(conn, from, to, t, 'account_id = ?', [accountId]);
+        await conn.query(`DELETE FROM ${worldTable(from, t)} WHERE account_id = ?`, [accountId]);
+      }
+    }
+    await conn.commit();
+    if (moved.length) await logEvent('info', to, `Game account ${accountId} moved ${moved.map(m => m.name).join(', ')} to Athena's ${to === 'odinre' ? 'renewal' : 'classic'} server for ${athenaStepName(step)}${stayed.length ? `; stayed: ${stayed.map(x => `${x.name} (${x.why})`).join(', ')}` : ''}.`);
+    return { status: 200, body: { moved, stayed } };
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    await logEvent('error', to, `Moving game account ${accountId}'s characters to Athena's ${to === 'odinre' ? 'renewal' : 'classic'} server failed: ${error.message}`.slice(0, 300));
+    return { status: 500, body: { error: "Your characters couldn't be moved just now, and nothing changed. Try again in a minute." } };
+  } finally { conn.release(); }
+}
+
+/** Revives a member's dead Athena's character for 100 Union Tokens (10 more each time after) taken from their characters and storage
+ *  on the same Athena's server. All of it in one database transaction, and only while none of their Athena's characters is in the
+ *  game (a character in the game keeps its bag in the world's memory and would write the tokens back). */
 export async function reviveAthena(accountId, charId) {
+  let world = null;
+  for (const w of ['odinre', 'odin']) {
+    try {
+      const [[d]] = await db().query(`SELECT 1 AS x FROM ${worldTable(w, 'umiro_athena_dead')} WHERE char_id = ? AND account_id = ? AND revived_at IS NULL`, [charId, accountId]);
+      if (d) { world = w; break; }
+    } catch { /* not made yet */ }
+  }
+  if (!world) return { status: 404, body: { error: 'That character has nothing to revive.' } };
+  const T = name => worldTable(world, name);
   const conn = await db().getConnection();
   try {
     await conn.beginTransaction();
     const [[dead]] = await conn.query(`SELECT d.name, c.online
-      FROM ${odinTable('umiro_athena_dead')} d JOIN ${odinTable('char')} c ON c.char_id = d.char_id WHERE d.char_id = ? AND d.account_id = ? AND d.revived_at IS NULL FOR UPDATE`, [charId, accountId]);
+      FROM ${T('umiro_athena_dead')} d JOIN ${T('char')} c ON c.char_id = d.char_id WHERE d.char_id = ? AND d.account_id = ? AND d.revived_at IS NULL FOR UPDATE`, [charId, accountId]);
     if (!dead) { await conn.rollback(); return { status: 404, body: { error: 'That character has nothing to revive.' } }; }
     if (Number(dead.online)) { await conn.rollback(); return { status: 409, body: { error: `${dead.name} is still in the game. Try again in a minute.` } }; }
-    const [[rv]] = await conn.query(`SELECT revives FROM ${odinTable('umiro_athena_revives')} WHERE account_id = ? FOR UPDATE`, [accountId]);
+    const [[rv]] = await conn.query(`SELECT revives FROM ${T('umiro_athena_revives')} WHERE account_id = ? FOR UPDATE`, [accountId]);
     const price = revivePrice(rv?.revives);
-    const [[on]] = await conn.query(`SELECT COUNT(*) AS n FROM ${salemTable('char')} WHERE account_id = ? AND online = 1`, [accountId]);
-    if (Number(on.n)) { await conn.rollback(); return { status: 409, body: { error: "Log out of Salem's Server first: your Union Tokens are taken from your Salem's characters." } }; }
-    const [rows] = await conn.query(`SELECT 'inventory' AS src, i.id, i.amount FROM ${salemTable('inventory')} i JOIN ${salemTable('char')} c ON c.char_id = i.char_id WHERE c.account_id = ? AND i.nameid = ? AND i.equip = 0
-      UNION ALL SELECT 'storage', s.id, s.amount FROM ${salemTable('storage')} s WHERE s.account_id = ? AND s.nameid = ? FOR UPDATE`, [accountId, UNION_TOKEN_ID, accountId, UNION_TOKEN_ID]);
+    const [[on]] = await conn.query(`SELECT COUNT(*) AS n FROM ${T('char')} WHERE account_id = ? AND online = 1`, [accountId]);
+    if (Number(on.n)) { await conn.rollback(); return { status: 409, body: { error: "Log out of Athena's Server first: your Union Tokens are taken from your Athena's characters." } }; }
+    // OneeeMorePatchhh (Salem, 2026-12-28: "Athena's unionTokens can only be used in Athena's Server"): ~~from Salem's characters~~.
+    const [rows] = await conn.query(`SELECT 'inventory' AS src, i.id, i.amount FROM ${T('inventory')} i JOIN ${T('char')} c ON c.char_id = i.char_id WHERE c.account_id = ? AND i.nameid = ? AND i.equip = 0
+      UNION ALL SELECT 'storage', s.id, s.amount FROM ${T('storage')} s WHERE s.account_id = ? AND s.nameid = ? FOR UPDATE`, [accountId, UNION_TOKEN_ID, accountId, UNION_TOKEN_ID]);
     const have = rows.reduce((n, r) => n + Number(r.amount), 0);
-    if (have < price) { await conn.rollback(); return { status: 402, body: { error: `Reviving takes ${price} Union Tokens, and your Salem's characters have ${have}. Union Tokens come from NPC Salem outside Payon's weapon shop.`, have, price } }; }
+    if (have < price) { await conn.rollback(); return { status: 402, body: { error: `Reviving takes ${price} Union Tokens, and your Athena's characters have ${have}. Athena's Union Tokens come from the Union Token Exchanger in Prontera.`, have, price } }; }
     let need = price;
     for (const r of rows) {
       if (!need) break;
       const take = Math.min(need, Number(r.amount));
-      if (take === Number(r.amount)) await conn.query(`DELETE FROM ${salemTable(r.src)} WHERE id = ?`, [r.id]);
-      else await conn.query(`UPDATE ${salemTable(r.src)} SET amount = amount - ? WHERE id = ?`, [take, r.id]);
+      if (take === Number(r.amount)) await conn.query(`DELETE FROM ${T(r.src)} WHERE id = ?`, [r.id]);
+      else await conn.query(`UPDATE ${T(r.src)} SET amount = amount - ? WHERE id = ?`, [take, r.id]);
       need -= take;
     }
-    await conn.query(`UPDATE ${odinTable('umiro_athena_dead')} SET revived_at = UTC_TIMESTAMP() WHERE char_id = ?`, [charId]);
-    await conn.query(`INSERT INTO ${odinTable('umiro_athena_revives')} (account_id, revives, last_at) VALUES (?, 1, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE revives = revives + 1, last_at = UTC_TIMESTAMP()`, [accountId]);
-    await conn.query(`UPDATE ${odinTable('char')} SET hp = max_hp, sp = max_sp WHERE char_id = ?`, [charId]);
+    await conn.query(`UPDATE ${T('umiro_athena_dead')} SET revived_at = UTC_TIMESTAMP() WHERE char_id = ?`, [charId]);
+    await conn.query(`INSERT INTO ${T('umiro_athena_revives')} (account_id, revives, last_at) VALUES (?, 1, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE revives = revives + 1, last_at = UTC_TIMESTAMP()`, [accountId]);
+    await conn.query(`UPDATE ${T('char')} SET hp = max_hp, sp = max_sp WHERE char_id = ?`, [charId]);
     await conn.commit();
-    await logEvent('info', 'odin', `${dead.name} was revived for ${price} Union Tokens (game account ${accountId}).`);
+    await logEvent('info', world, `${dead.name} was revived for ${price} Union Tokens (game account ${accountId}).`);
     return { status: 200, body: { ok: true, name: dead.name, price, tokensLeft: have - price, nextPrice: price + REVIVE_STEP } };
   } catch (error) {
     await conn.rollback().catch(() => {});
@@ -565,10 +814,20 @@ export async function skullNames() {
   return skullCache.names;
 }
 
-/** Leaves a request in Athena's database; the world's episode switch moves to that step within a minute (forward or back). */
-async function askAthenaStep(step, who) {
-  await db().query(`INSERT INTO \`${config.worldDb.odin.replace(/`/g, '')}\`.umiro_requests (step, made_at) VALUES (?, UTC_TIMESTAMP())`, [step]);
-  await logEvent('info', 'odin', `Athena's Server was asked to move to ${step === 11 ? 'Chapter 1, Episode 1' : athenaStepName(step)} (${who}).`);
+/** Every episode's switch, from the one table both of Athena's servers read (umiro_athena_open in the classic server's database).
+ *  Before Athena's classic server has made the table (its first start), only Chapter 1, Episode 1 counts as open. */
+export async function readAthenaOpen() {
+  try {
+    const [rows] = await db().query(`SELECT step FROM ${odinTable('umiro_athena_open')} WHERE open = 1`);
+    return new Set(rows.map(r => Number(r.step)).filter(x => ATHENA_STEPS.includes(x)));
+  } catch { return new Set([11]); }
+}
+/** Switches one of Athena's episodes on or off. Both servers read the switches every 10 seconds (umiro_episode_gate.txt). */
+export async function setAthenaStep(step, open, who) {
+  await db().query(`CREATE TABLE IF NOT EXISTS ${odinTable('umiro_athena_open')} (step INT NOT NULL PRIMARY KEY, open TINYINT NOT NULL DEFAULT 0, changed_at DATETIME NOT NULL, changed_by VARCHAR(64) NOT NULL DEFAULT '') ENGINE=InnoDB`);
+  await db().query(`REPLACE INTO ${odinTable('umiro_athena_open')} (step, open, changed_at, changed_by) VALUES (?, ?, UTC_TIMESTAMP(), ?)`, [step, open ? 1 : 0, String(who).slice(0, 64)]);
+  statusCache.at = 0;
+  await logEvent('info', athenaWorldOf(step), `Athena's ${step === 11 ? 'Chapter 1, Episode 1' : athenaStepName(step)} was switched ${open ? 'on' : 'off'} (${who}).`);
 }
 
 // ---------------------------------------------------------------- HTTP
@@ -602,7 +861,10 @@ export async function handle(req, res) {
   const url = new URL(req.url, 'http://portal');
   try {
     if (url.pathname === '/umiro/api/health') return send(res, 200, 'ok');
-    if (url.pathname === '/umiro/api/status' && req.method === 'GET') return send(res, 200, await worldStatus());
+    if (url.pathname === '/umiro/api/status' && req.method === 'GET') {
+      const status = await worldStatus();
+      return send(res, 200, { ...status, worlds: status.worlds.filter(w => !w.hidden) }); // Athena's renewal server is part of Athena's card
+    }
     if (url.pathname === '/umiro/api/account') {
       if (req.method !== 'GET' && req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
       if (req.method === 'POST' && !sameOrigin(req)) return send(res, 403, { error: 'Not allowed from this page.' });
@@ -613,8 +875,7 @@ export async function handle(req, res) {
       if (req.method === 'GET') {
         const account = await findAccount(who.member.id);
         // login: 'uminion' = the game takes the Uminion username and password (round 152); the window says so.
-        const odinStep = (await worldStatus()).worlds.find(w => w.id === 'odin')?.step;
-        return send(res, 200, { member: who.member.username, hasAccount: Boolean(account), gameUsername: account?.userid ?? gameUsernameFor(who.member.username), locked: account ? Number(account.state) !== 0 : false, login: 'uminion', athena: await athenaForMember(account?.account_id, odinStep) });
+        return send(res, 200, { member: who.member.username, hasAccount: Boolean(account), gameUsername: account?.userid ?? gameUsernameFor(who.member.username), locked: account ? Number(account.state) !== 0 : false, login: 'uminion', athena: await athenaForMember(account?.account_id) });
       }
       if (rateLimited(who.member.id)) return send(res, 429, { error: 'Too many tries. Wait a minute and try again.' });
       let body;
@@ -672,8 +933,8 @@ export async function handle(req, res) {
       return send(res, 200, await adminReport());
     }
     if (url.pathname === '/umiro/api/admin/athena-open' || url.pathname === '/umiro/api/admin/athena-step') {
-      // Admin Hub → umiRO → Athena's toggles (Salem, 2026-12-27): { step, open: true } opens a ready step whose step before is open;
-      // { step, open: false } closes the newest open step. (/athena-open, from V4.01.02's first build, opens the next step.)
+      // Admin Hub → umiRO → Athena's switches: { step, open: true | false } switches that one episode, in any order (Salem, 2026-12-28:
+      // "toggling them on one after another is not mandatory"). (/athena-open, from V4.01.02's first build, opens the next closed one.)
       if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
       if (!sameOrigin(req)) return send(res, 403, { error: 'Not allowed from this page.' });
       const who = await memberFromRequest(req);
@@ -683,20 +944,27 @@ export async function handle(req, res) {
       statusCache.at = 0;
       const athena = await athenaAdmin(await worldStatus());
       if (!athena) return send(res, 503, { error: "Athena's Server isn't answering." });
-      if (athena.pending) return send(res, 409, { error: `${athena.pending.name} is already on its way: the world moves there within a minute.` });
       const wantOpen = body ? body.open !== false : true;
       const row = body ? athena.steps.find(x => x.step === Number(body.step)) : athena.steps.find(x => x.canOpen);
-      if (!row) return send(res, 409, { error: body ? 'That step is not one of Athena\'s.' : `${athena.next?.name ?? 'The next step'} isn't ready to open yet.` });
-      if (wantOpen) {
-        if (!row.canOpen && row.renewal && config.athenaMode !== 'renewal' && !row.open) return send(res, 409, { error: `${row.name} needs Athena's Server on renewal rules first (README-athena.md, "Switching Athena's Server to renewal").` });
-        if (!row.canOpen) return send(res, 409, { error: row.open ? `${row.name} is already open.` : row.ready ? `Open the step before ${row.name} first.` : `${row.name} isn't built and tested yet.` });
-        await askAthenaStep(row.step, `account ${who.member.id}, Admin Hub`);
-        return send(res, 200, { ok: true, step: row.step, name: row.name, open: true, reached: row.reached });
-      }
-      if (!row.canClose) return send(res, 409, { error: `Only the newest open step (${athena.name}) can be closed.` });
-      const back = athena.steps[athena.steps.findIndex(x => x.step === row.step) - 1];
-      await askAthenaStep(back.step, `account ${who.member.id}, Admin Hub (closing ${row.name})`);
-      return send(res, 200, { ok: true, step: back.step, name: back.name, open: false });
+      if (!row) return send(res, 409, { error: body ? 'That step is not one of Athena\'s.' : 'Every episode is already open.' });
+      if (wantOpen && row.open) return send(res, 409, { error: `${row.name} is already open.` });
+      if (wantOpen && !row.ready) return send(res, 409, { error: `${row.name} isn't built and tested yet.` });
+      if (!wantOpen && !row.open) return send(res, 409, { error: `${row.name} is already closed.` });
+      await setAthenaStep(row.step, wantOpen, `account ${who.member.id}, Admin Hub`);
+      return send(res, 200, { ok: true, step: row.step, name: row.name, open: wantOpen, reached: row.reached, world: row.world });
+    }
+    if (url.pathname === '/umiro/api/admin/tokens') {
+      // Admin Hub → umiRO → Union Tokens (Salem, 2026-12-28): { on: true | false }, the switch that turns them on before Athena's Server
+      // opens the third classes (they turn on by themselves then, whatever this says).
+      if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
+      if (!sameOrigin(req)) return send(res, 403, { error: 'Not allowed from this page.' });
+      const who = await memberFromRequest(req);
+      if (who.status !== 200) return send(res, who.status === 503 ? 503 : 401, { error: 'Log in to Uminion first.' });
+      if (who.member.id !== config.adminUminionId) return send(res, 403, { error: 'Only the site owner can do this.' });
+      const body = await readJson(req).catch(() => null);
+      if (typeof body?.on !== 'boolean') return send(res, 400, { error: 'On or off?' });
+      const t = await setTokensAdmin(body.on, `account ${who.member.id}, Admin Hub`);
+      return send(res, 200, { ok: true, ...t });
     }
     if (url.pathname === '/umiro/api/admin/accounts') {
       // Admin Hub → umiRO → Players (Salem, 2026-12-27): who signed up, who is on now, Loki's Anonymous numbers, and bans.
@@ -743,11 +1011,9 @@ export async function handle(req, res) {
         const result = await reviveAthena(Number(account.account_id), charId);
         return send(res, result.status, result.body);
       }
-      const odinStep = (await worldStatus()).worlds.find(w => w.id === 'odin')?.step;
-      if (!Number.isFinite(odinStep)) return send(res, 503, { error: "Athena's Server isn't answering." });
       const step = Number(body?.step || 0);
       if (!Number.isInteger(step) || step < 0) return send(res, 400, { error: 'Which episode?' });
-      const result = await setAthenaChoice(Number(account.account_id), step, odinStep);
+      const result = await setAthenaChoice(Number(account.account_id), step);
       return send(res, result.status, result.body);
     }
     if (url.pathname === '/umiro/api/skulls') {
@@ -814,42 +1080,139 @@ function keepToken(memberId, token, forwardedFor) {
   return () => { const now = liveTokens.get(memberId); if (now && --now.n <= 0) liveTokens.delete(memberId); };
 }
 const plain = (text, max = 200) => String(text || '').replace(/[^\x20-\x7e]/g, '').replace(/'/g, '').slice(0, max);
+
+// ---------------------------------------------------------------- Union Tokens: on or off, and the purchase log (OneeeMorePatchhh)
+// Salem (2026-12-28): Union Tokens turn on by themselves when Athena's Server opens the third classes (lib.mjs tokensOn), or earlier with
+// the Admin Hub's switch (umiro_settings 'tokens_on'). Every minute the portal writes the answer to each world's umiro_world_info
+// ('tokens_on'), where the game reads it (npc/umiro_tokens.txt F_UmiTokensOn). Every unionDollar purchase on every world is logged step
+// by step in umiro_token_log (asked, sending, paid, refused, unsure, tokens handed over): the tokens are handed over only after the
+// website has taken the dollars ('paid'). Kept 7 days, or 90 days for a purchase with an error (TOKEN_LOG_DAYS, TOKEN_ERROR_LOG_DAYS).
+let lastAthenaStep = 0;
+let lastTokensOn = null;
+async function tokenSettings() {
+  let adminOn = false;
+  try { const [[r]] = await db().query(`SELECT v FROM ${loginTable('umiro_settings')} WHERE k = 'tokens_on'`); adminOn = r?.v === '1'; } catch { /* not made yet */ }
+  if (!lastAthenaStep) {
+    try {
+      const [rows] = await db().query(`SELECT varname, value FROM \`${config.worldDb.odin.replace(/`/g, '')}\`.mapreg WHERE varname IN ('$umi_episode', '$umi_chapter') AND \`index\` = 0`);
+      const v = Object.fromEntries(rows.map(r => [r.varname, Number(r.value)]));
+      if (v.$umi_episode) lastAthenaStep = v.$umi_episode * 10 + (v.$umi_chapter || 0);
+    } catch { /* Athena's database not ready */ }
+  }
+  return { adminOn, athenaStep: lastAthenaStep, on: tokensOn({ adminOn, athenaStep: lastAthenaStep }) };
+}
+export async function syncTokens() {
+  const t = await tokenSettings();
+  for (const w of WORLDS) {
+    try { await db().query(`INSERT INTO \`${config.worldDb[w.id].replace(/`/g, '')}\`.umiro_world_info (k, v) VALUES ('tokens_on', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)`, [t.on ? '1' : '0']); } catch { /* world database not ready */ }
+  }
+  if (lastTokensOn !== null && lastTokensOn !== t.on) await logEvent('info', null, `Union Tokens switched ${t.on ? 'on' : 'off'} on every world (${t.adminOn ? 'the Admin Hub switch' : t.on ? `Athena's Server opened the third classes` : 'the Admin Hub switch is off and Athena has not opened the third classes'}).`);
+  lastTokensOn = t.on;
+  return t;
+}
+export async function setTokensAdmin(on, who) {
+  await db().query(`INSERT INTO ${loginTable('umiro_settings')} (k, v) VALUES ('tokens_on', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)`, [on ? '1' : '0']);
+  await logEvent('info', null, `The Admin Hub switch for Union Tokens was turned ${on ? 'on' : 'off'} (${who}).`);
+  return syncTokens();
+}
+async function logToken(world, row, step, level, message, memberId = null) {
+  try {
+    await db().query(`INSERT INTO ${loginTable('umiro_token_log')} (at, world, exchange_id, member_id, account_id, char_name, dollars, tokens, step, level, message) VALUES (UTC_TIMESTAMP(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [world, Number(row.id), memberId, Number(row.account_id || 0) || null, plain(row.char_name, 30), Number(row.dollars || 0), Number(row.tokens || row.dollars * 10 || 0), step, level, plain(message, 300)]);
+  } catch { /* the purchase itself goes on; its row in the world's table keeps its state */ }
+}
+/** Notes each paid purchase whose tokens the game has handed over (credited), once. */
+async function logCredits() {
+  for (const w of WORLDS) {
+    let rows = [];
+    try {
+      [rows] = await db().query(`SELECT x.id, x.account_id, x.char_name, x.dollars, x.tokens FROM \`${config.worldDb[w.id].replace(/`/g, '')}\`.umiro_ud_exchange x
+        WHERE x.state = 'paid' AND x.credited = 1 AND x.done_at >= NOW() - INTERVAL 7 DAY AND NOT EXISTS (SELECT 1 FROM ${loginTable('umiro_token_log')} l WHERE l.world = ? AND l.exchange_id = x.id AND l.step = 'handed')`, [w.id]);
+    } catch { continue; } // no exchange on this world yet
+    for (const r of rows) await logToken(w.id, r, 'handed', 'info', `${r.tokens} Union Tokens handed to ${plain(r.char_name, 30)} in the game.`);
+  }
+}
+export async function pruneTokenLog() {
+  try {
+    await db().query(`DELETE FROM ${loginTable('umiro_token_log')} WHERE at < UTC_TIMESTAMP() - INTERVAL ${TOKEN_ERROR_LOG_DAYS} DAY`);
+    await db().query(`DELETE l FROM ${loginTable('umiro_token_log')} l LEFT JOIN (SELECT DISTINCT world, exchange_id FROM ${loginTable('umiro_token_log')} WHERE level = 'error') e
+      ON e.world = l.world AND e.exchange_id = l.exchange_id WHERE l.at < UTC_TIMESTAMP() - INTERVAL ${TOKEN_LOG_DAYS} DAY AND e.exchange_id IS NULL`);
+  } catch { /* next hour */ }
+}
+/** The Admin Hub's Union Tokens part: on or off and why, and every purchase (newest first) with its steps. */
+async function tokensAdmin() {
+  const t = await tokenSettings().catch(() => ({ adminOn: false, athenaStep: 0, on: false }));
+  let purchases = [];
+  const totals = { paid: 0, paidDollars: 0, refused: 0, waiting: 0, errors: 0 };
+  try {
+    const [rows] = await db().query(`SELECT id, at, world, exchange_id, member_id, account_id, char_name, dollars, tokens, step, level, message FROM ${loginTable('umiro_token_log')} ORDER BY id DESC LIMIT 1000`);
+    const by = new Map();
+    for (const r of rows.reverse()) {
+      const key = `${r.world}:${r.exchange_id}`;
+      const p = by.get(key) || { world: r.world, exchangeId: Number(r.exchange_id), memberId: r.member_id === null ? null : Number(r.member_id), accountId: r.account_id === null ? null : Number(r.account_id), character: r.char_name, dollars: Number(r.dollars), tokens: Number(r.tokens), steps: [], state: 'asked', error: false };
+      p.steps.push({ at: utc(r.at), step: r.step, level: r.level, message: r.message });
+      if (r.step !== 'handed') p.state = r.step; else p.handed = true;
+      if (r.level === 'error') p.error = true;
+      if (r.member_id !== null) p.memberId = Number(r.member_id);
+      by.set(key, p);
+    }
+    purchases = [...by.values()].reverse().slice(0, 200);
+    for (const p of purchases) {
+      if (p.state === 'paid') { totals.paid++; totals.paidDollars += p.dollars; } else if (p.state === 'refused') totals.refused++; else totals.waiting++;
+      if (p.error) totals.errors++;
+    }
+  } catch { /* not made yet */ }
+  return { ...t, autoStep: TOKENS_AUTO_STEP, autoStepName: athenaStepName(TOKENS_AUTO_STEP), keepDays: TOKEN_LOG_DAYS, keepErrorDays: TOKEN_ERROR_LOG_DAYS, totals, purchases };
+}
+
 let exchanging = false;
 export async function processExchanges(fetchImpl = fetch) {
   if (exchanging) return 0;
   exchanging = true;
   let done = 0;
   try {
-    const table = `\`${config.worldDb.salem.replace(/`/g, '')}\`.\`umiro_ud_exchange\``;
+    // Every world has its own exchange (OneeeMorePatchhh: Loki's and Athena's too), and each world's tokens stay on that world.
+    for (const world of WORLDS.map(w => w.id)) done += await processWorldExchanges(world, fetchImpl);
+  } finally { exchanging = false; }
+  return done;
+}
+async function processWorldExchanges(world, fetchImpl) {
+  let done = 0;
+  {
+    const table = `\`${config.worldDb[world].replace(/`/g, '')}\`.\`umiro_ud_exchange\``;
     let rows;
     try {
       // A row left as 'sending' for 2 minutes (the portal restarted while asking) is asked again like an 'unsure' one: same key, so safe.
-      [rows] = await db().query(`SELECT id, account_id, char_name, dollars, state FROM ${table} WHERE state = 'asked' OR (state = 'unsure' AND updated_at < NOW() - INTERVAL 20 SECOND) OR (state = 'sending' AND updated_at < NOW() - INTERVAL 2 MINUTE) ORDER BY id LIMIT 20`);
+      [rows] = await db().query(`SELECT id, account_id, char_name, dollars, tokens, state FROM ${table} WHERE state = 'asked' OR (state = 'unsure' AND updated_at < NOW() - INTERVAL 20 SECOND) OR (state = 'sending' AND updated_at < NOW() - INTERVAL 2 MINUTE) ORDER BY id LIMIT 20`);
     } catch { return 0; } // the Salem world makes the table on its first start
     for (const row of rows) {
       const [claim] = await db().query(`UPDATE ${table} SET state = 'sending', updated_at = NOW() WHERE id = ? AND state = ? AND updated_at < NOW()`, [row.id, row.state]);
       if (!claim.affectedRows) continue;
       const wasUnsure = row.state !== 'asked'; // 'unsure' or a stuck 'sending': the website may already have taken the dollars
-      const finish = (state, message) => db().query(`UPDATE ${table} SET state = ?, message = ?, done_at = IF(? IN ('paid','refused'), NOW(), NULL) WHERE id = ?`, [state, plain(message), state, row.id]);
       const [links] = await db().query(`SELECT uminion_user_id FROM ${loginTable('umiro_links')} WHERE account_id = ?`, [row.account_id]);
       const memberId = Number(links[0]?.uminion_user_id || 0);
+      if (row.state === 'asked') await logToken(world, row, 'asked', 'info', `Asked for ${row.dollars} unionDollars -> ${row.tokens} Union Tokens.`, memberId || null);
+      const finish = async (state, message, level = state === 'paid' ? 'info' : 'error') => {
+        await db().query(`UPDATE ${table} SET state = ?, message = ?, done_at = IF(? IN ('paid','refused'), NOW(), NULL) WHERE id = ?`, [state, plain(message), state, row.id]);
+        if (!(state === 'unsure' && row.state === 'unsure')) await logToken(world, row, state, level, message || (state === 'paid' ? 'The website took the unionDollars.' : ''), memberId || null); // a wait is logged once
+      };
       const live = memberId && liveTokens.get(memberId);
       if (!live) {
-        await finish(wasUnsure ? 'unsure' : 'refused', wasUnsure ? 'Still waiting for the website; ask Salem again after you log in.' : 'Salem could not reach your Uminion account. Log in to umiRO from uminion.com and ask again. Nothing was taken.');
+        await finish(wasUnsure ? 'unsure' : 'refused', wasUnsure ? 'Still waiting for the website; ask Salem again after you log in.' : `${world === 'salem' ? 'Salem' : 'The exchange'} could not reach your Uminion account. Log in to umiRO from uminion.com and ask again. Nothing was taken.`);
         continue;
       }
       let res, body = {};
       try {
         const headers = { cookie: `token=${live.token}`, 'content-type': 'application/json', accept: 'application/json' };
         if (live.forwardedFor) headers['x-forwarded-for'] = String(live.forwardedFor);
-        res = await fetchImpl(`${config.uhubApi}/api/uniondollars/umiro-tokens`, { method: 'POST', headers, body: JSON.stringify({ dollars: Number(row.dollars), request_key: `umiro-salem-${row.id}`, character: plain(row.char_name, 30) }), signal: AbortSignal.timeout(8000) });
+        res = await fetchImpl(`${config.uhubApi}/api/uniondollars/umiro-tokens`, { method: 'POST', headers, body: JSON.stringify({ dollars: Number(row.dollars), request_key: `umiro-${world}-${row.id}`, character: plain(row.char_name, 30), world: world === 'odinre' ? 'odin' : world }), signal: AbortSignal.timeout(8000) });
         body = await res.json().catch(() => ({}));
       } catch { res = null; }
       if (res && (res.status === 200 || res.status === 201) && body.ok) {
         const left = Number(body.union_dollars?.available);
         await finish('paid', Number.isFinite(left) ? `You have $${(left / 100).toFixed(2)} unionDollars left.` : '');
       } else if (res && (res.status === 400 || res.status === 409)) {
-        await finish('refused', `${plain(body.error, 150) || 'The website said no.'} Nothing was taken.`);
+        await finish('refused', `${plain(body.error, 150) || 'The website said no.'} Nothing was taken.`, 'warn');
       } else if (res && (res.status === 401 || res.status === 403) && !wasUnsure) {
         await finish('refused', res.status === 403 ? 'Your Uminion account can\'t do that right now. Nothing was taken.' : 'Your Uminion login has run out. Log in to uminion.com again and ask Salem. Nothing was taken.');
       } else {
@@ -857,7 +1220,7 @@ export async function processExchanges(fetchImpl = fetch) {
       }
       done++;
     }
-  } finally { exchanging = false; }
+  }
   return done;
 }
 
@@ -882,7 +1245,8 @@ export function attachBridge(server, targets = buildTargetMap(config.hosts)) {
       if ((socketsPerMember.get(memberId) || 0) >= config.maxSocketsPerMember) return reject(429, 'Too Many Requests');
     }
     const forwardedFor = req.headers['x-forwarded-for'];
-    const liveToken = key.startsWith('salem:') ? readTokenCookie(req.headers.cookie) : null; // round 153: for Salem's unionDollar exchange
+    // round 153: for the unionDollar exchange; OneeeMorePatchhh: every world has one now. ~~key.startsWith('salem:') ? ... : null~~
+    const liveToken = readTokenCookie(req.headers.cookie);
     wss.handleUpgrade(req, socket, head, ws => {
       if (memberId) socketsPerMember.set(memberId, (socketsPerMember.get(memberId) || 0) + 1);
       openBridges[target.world] = (openBridges[target.world] || 0) + 1; // Admin Hub: open game connections per world

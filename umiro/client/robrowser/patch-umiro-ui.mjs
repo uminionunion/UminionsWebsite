@@ -29,7 +29,7 @@ const root = process.argv[2] || '/src';
 // have 2." The game servers enforce the same numbers (UMIRO_CHARS_PER_ACCOUNT in umiro/docker-compose.umiro.yml, read by
 // rathena/entrypoint.sh as chars_per_account); change both together. More slots, unlocked with unionTokens or unionDollars, is a quest.
 // ~~export const UMIRO_CHAR_SLOTS = 2;~~ (V4.01.01: two on every world)
-export const UMIRO_CHAR_SLOTS = Object.freeze({ odin: 1, loki: 1, salem: 2 });
+export const UMIRO_CHAR_SLOTS = Object.freeze({ odin: 1, loki: 1, salem: 2, odinre: 1 }); // odinre: Athena's renewal server (OneeeMorePatchhh)
 
 function patch(file, edits) {
   const p = path.join(root, file);

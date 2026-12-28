@@ -1,32 +1,79 @@
-//===== umiRO: the episode switch (Odin, true to Ragnarok Online's episodes; Salem, 2026-12-24) =====
-//= The world's step is Episode $umi_episode, Chapter $umi_chapter (kept in the database, so a restart keeps it; unset = 1, 1).
-//= A step is written as episode*10 + chapter: Chapter 1 Episode 1 = 11, Episode 4 = 41, Episode 10 Chapter 3 = 103.
-//= generated_episode_gate.txt (made at start-up from umiro/rathena/worlds/<world>/episode-gate.txt) gives:
+//===== umiRO: the episode switches (Athena's Server, true to Ragnarok Online's episodes; Salem, 2026-12-24, two servers 2026-12-28) ===
+//= Every episode has its own switch, on or off, in any order (table umiro_athena_open in the classic server's database, shared by
+//= Athena's two servers and the umiRO portal). The classic server runs the open episodes of Chapters 1 to 4, the renewal server those
+//= of Chapters 5 to 7. Each member plays the episode they picked in the umiRO window (npc/umiro_athena.txt).
+//= A step is written as episode*10 + chapter (Gravity's numbers): 11 = umiRO's Chapter 1, Episode 1; 103 = Chapter 3, Episode 4.
+//= generated_episode_gate.txt (made at start-up from umiro/rathena/worlds/odin/episode-gate.txt) gives:
 //=   F_UmiEpisodeStageOf(map)  the step a map opens at (0 = open from the start)
-//=   F_UmiEpisodeSteps(i)      the i-th step the world can be at; F_UmiEpisodeSteps(-1) = the step WoE starts at
+//=   F_UmiEpisodeSteps(i)      the i-th step there is; F_UmiEpisodeSteps(-1) = the step WoE starts at
 //=   F_UmiEpisodeStepCount()   how many steps there are
 //=   F_UmiEpisodeJobs(step)    shows the job-change NPCs open at that step and hides the later ones
-//= What happens when the step changes: later maps send players (not GMs) back to Prontera, players standing in a land that just
-//= closed are sent back too, the job-change NPCs of the new step appear, and the War of Emperium starts only from its step
-//= (umiro_woe_fe.txt asks F_UmiEpisodeWoeOpen). Only group 99 (account 1, StorytellingSalem) may change it:
-//=   the "Episode Keeper" by the Prontera fountain, or @episode / @episode next / @episode back / @episode <chapter> [episode] / @episode step <number>.
+//= A player is kept to the lands of the episode they play (later maps send them back to Prontera); the job-change NPCs shown are
+//= those of the server's newest open episode; the War of Emperium starts only once its episode is open (umiro_woe_fe.txt asks
+//= F_UmiEpisodeWoeOpen). When an episode closes, its players go back to the umiRO window. Only group 99 (account 1,
+//= StorytellingSalem) may switch episodes: the Admin Hub, the "Episode Keeper" by the Prontera fountain, or @episode (below).
+//= ~~The world's step was Episode $umi_episode, Chapter $umi_chapter, and every step before it was open.~~
 //===================================================================================================
 
-// The world's current step (episode*10 + chapter).
-function	script	F_UmiEpisodeNow	{
-	.@e = $umi_episode;
-	.@c = $umi_chapter;
-	if (.@e < 1) .@e = 1;
-	if (.@c < 1) .@c = 1;
-	return .@e * 10 + .@c;
+// Athena's two servers (Salem, 2026-12-28, OneeeMorePatchhh: "Two servers worked"): the classic server (the odin world, built
+// pre-renewal) runs Chapters 1 to 4 (steps below 141), and the renewal server (the odinre world, the same files built renewal) runs
+// Chapters 5 to 7 (step 141 on). Each episode has its own switch, on or off, in any order (Salem: "each dropdown should stand on its
+// own ... random servers throughout the chain can fail or go under maintenance and the ones before it or after it can still function
+// just fine. that toggling them on one after another is not mandatory"). The switches live in one table, umiro_athena_open, in the
+// classic server's database (umiro_world_info 'athena_db' names it), so both servers and the umiRO portal read the same switches.
+// ~~The world's step was one number ($umi_episode, $umi_chapter), and the episodes before it were all open.~~
+
+// 1 when this server runs step getarg(0): the classic build runs Chapters 1 to 4, the renewal build Chapters 5 to 7.
+function	script	F_UmiEpisodeServes	{
+	if (checkre(0)) return (getarg(0) >= 141);
+	return (getarg(0) < 141);
 }
 
-// The step this player plays at: the world's step, or the earlier episode they picked in the umiRO window (Salem, 2026-12-27: "Change
-// Athena's Server to a previous Chapter X and Episode Y"; npc/umiro_athena.txt keeps @umi_choice). Attached to a player.
+// The database that holds the switches (and the members' episode choices).
+function	script	F_UmiAthenaDb	{
+	if ($@umi_athena_db$ == "") {
+		if (query_sql("SELECT `v` FROM `umiro_world_info` WHERE `k` = 'athena_db'", .@v$) > 0) $@umi_athena_db$ = .@v$[0];
+		else $@umi_athena_db$ = "umiro_odin";
+	}
+	return $@umi_athena_db$;
+}
+
+// Reads the switches into $@umi_open[step] (1 = open) and $@umi_open_top (this server's newest open step, 0 = none open).
+function	script	F_UmiEpisodeLoad	{
+	.@db$ = callfunc("F_UmiAthenaDb");
+	.@n = query_sql("SELECT `step` FROM `" + .@db$ + "`.`umiro_athena_open` WHERE `open` = 1", .@s);
+	cleararray $@umi_open[0], 0, 256;
+	.@top = 0;
+	for (.@i = 0; .@i < .@n; .@i++) {
+		if (.@s[.@i] < 1 || .@s[.@i] > 255) continue;
+		$@umi_open[.@s[.@i]] = 1;
+		if (callfunc("F_UmiEpisodeServes", .@s[.@i]) && .@s[.@i] > .@top) .@top = .@s[.@i];
+	}
+	$@umi_open_top = .@top;
+	$@umi_open_loaded = 1;
+	return .@top;
+}
+
+// This server's newest open step (episode*10 + chapter). With none open (the whole server under maintenance) it is this server's
+// first step, and players can't come in (npc/umiro_athena.txt).
+function	script	F_UmiEpisodeNow	{
+	if (!$@umi_open_loaded) callfunc "F_UmiEpisodeLoad";
+	if ($@umi_open_top) return $@umi_open_top;
+	return checkre(0) ? 141 : 11;
+}
+
+// 1 when step getarg(0) is switched on and runs on this server.
+function	script	F_UmiEpisodeIsOpen	{
+	if (!$@umi_open_loaded) callfunc "F_UmiEpisodeLoad";
+	return ($@umi_open[getarg(0)] && callfunc("F_UmiEpisodeServes", getarg(0)));
+}
+
+// The step this player plays at: the episode they picked in the umiRO window (npc/umiro_athena.txt keeps @umi_choice) while it is
+// open here, otherwise this server's newest open episode. Attached to a player.
+// ~~if (@umi_choice > 0 && @umi_choice < .@now) return @umi_choice;~~ (only earlier episodes could be picked)
 function	script	F_UmiPlayStep	{
-	.@now = callfunc("F_UmiEpisodeNow");
-	if (@umi_choice > 0 && @umi_choice < .@now) return @umi_choice;
-	return .@now;
+	if (@umi_choice > 0 && callfunc("F_UmiEpisodeIsOpen", @umi_choice)) return @umi_choice;
+	return callfunc("F_UmiEpisodeNow");
 }
 
 // umiRO's own Chapters and Episodes (Salem, 2026-12-28, "Letsupgrade"). A step's number stays Gravity's (episode*10 + chapter:
@@ -61,37 +108,49 @@ function	script	F_UmiEpisodeStepOf	{
 	return callfunc("F_UmiEpisodeNames", 1, getarg(0), getarg(1));
 }
 
-// 1 while the War of Emperium is open in this world's episode (always 1 in a world with no step for it).
+// 1 while the War of Emperium is open on this server (its step is switched on here, or the server has no step for it). Players
+// playing an earlier episode still see the castles fight: the war is the server's, not the player's.
 function	script	F_UmiEpisodeWoeOpen	{
 	.@w = callfunc("F_UmiEpisodeSteps", -1);
-	return (.@w == 0 || callfunc("F_UmiEpisodeNow") >= .@w);
+	if (.@w == 0) return 1;
+	if (!callfunc("F_UmiEpisodeServes", .@w)) return (callfunc("F_UmiEpisodeNow") >= .@w); // the renewal server: past the classic war step
+	return callfunc("F_UmiEpisodeIsOpen", .@w);
 }
 
-// Moves the world to a step (getarg(0)); getarg(1) = who did it. Returns 1, or 0 for a step the world does not have.
+// 1 when this world has step getarg(0) at all.
+function	script	F_UmiEpisodeKnown	{
+	.@n = callfunc("F_UmiEpisodeStepCount");
+	for (.@i = 0; .@i < .@n; .@i++)
+		if (callfunc("F_UmiEpisodeSteps", .@i) == getarg(0)) return 1;
+	return 0;
+}
+
+// Switches one episode on (getarg(1) = 1) or off (0); getarg(2) = who did it. Returns 1, or 0 for a step there is no such step.
+// Either server can switch any episode (the table is shared); the server that runs it picks the change up within 10 seconds.
+function	script	F_UmiEpisodeSwitch	{
+	.@to = getarg(0);
+	if (!callfunc("F_UmiEpisodeKnown", .@to)) return 0;
+	query_sql "REPLACE INTO `" + callfunc("F_UmiAthenaDb") + "`.`umiro_athena_open` (`step`, `open`, `changed_at`, `changed_by`) VALUES (" + .@to + ", " + (getarg(1) ? 1 : 0) + ", UTC_TIMESTAMP(), '" + escape_sql(getarg(2)) + "')";
+	logmes "umiRO episode switch: step " + .@to + (getarg(1) ? " on" : " off") + " by " + getarg(2);
+	donpcevent "umiro_episode_gate::OnReload";
+	return 1;
+}
+
+// The old way, kept for the Episode Keeper's "Move to" and @episode upto: every episode up to getarg(0) on, every later one off.
+// Returns 1, or 0 for a step there is no such step.
+// getarg(0) 999 = every episode on, 0 = every episode off.
 function	script	F_UmiEpisodeSet	{
 	.@to = getarg(0);
+	if (.@to != 0 && .@to != 999 && !callfunc("F_UmiEpisodeKnown", .@to)) return 0;
 	.@n = callfunc("F_UmiEpisodeStepCount");
-	.@known = 0;
-	for (.@i = 0; .@i < .@n; .@i++)
-		if (callfunc("F_UmiEpisodeSteps", .@i) == .@to) .@known = 1;
-	if (!.@known) return 0;
-	// Renewal episodes (Chapter 5, Episode 1 on) need the world built with renewal rules (README-athena.md, "Switching Athena's
-	// Server to renewal"); checkre(0) is 1 in a renewal build.
-	if (.@to >= 141 && !checkre(0)) {
-		if (playerattached()) dispbottom "[Episode switch] " + callfunc("F_UmiEpisodeName", .@to) + " needs this world on renewal rules first (README-athena.md).";
-		return 0;
+	.@vals$ = "";
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@s = callfunc("F_UmiEpisodeSteps", .@i);
+		.@vals$ += (.@i ? ", " : "") + "(" + .@s + ", " + (.@s <= .@to ? 1 : 0) + ", UTC_TIMESTAMP(), '" + escape_sql(getarg(1)) + "')";
 	}
-	.@was = callfunc("F_UmiEpisodeNow");
-	$umi_episode = .@to / 10;
-	$umi_chapter = .@to % 10;
-	// The game saves $ variables to the database every few minutes; write these now so the game window shows the new step at once.
-	query_sql "REPLACE INTO `mapreg` (`varname`, `index`, `value`) VALUES ('$umi_episode', 0, '" + $umi_episode + "'), ('$umi_chapter', 0, '" + $umi_chapter + "')";
-	.@jobs = callfunc("F_UmiEpisodeJobs", .@to);
-	announce "[Episode switch] " + callfunc("F_UmiEpisodeName", .@to) + " is now open" + (.@to < .@was ? " (a Game Master moved the world back)" : "") + ". Talk to the Episode Keeper by the Prontera fountain to see what's open.", bc_all;
-	logmes "umiRO episode switch: " + .@was + " -> " + .@to + " by " + getarg(1);
-	donpcevent "umiro_episode_gate::OnSweep";
-	if (getnpcid(0, "umiro_pvp_hours")) donpcevent "umiro_pvp_hours::OnCheck"; // Athena's weekend PvP starts at Episode 11, Chapter 3
-	if (!callfunc("F_UmiEpisodeWoeOpen") && agitcheck()) AgitEnd;
+	query_sql "REPLACE INTO `" + callfunc("F_UmiAthenaDb") + "`.`umiro_athena_open` (`step`, `open`, `changed_at`, `changed_by`) VALUES " + .@vals$;
+	logmes "umiRO episode switch: every episode up to step " + .@to + " on, the later ones off, by " + getarg(1);
+	donpcevent "umiro_episode_gate::OnReload";
 	return 1;
 }
 
@@ -99,151 +158,208 @@ function	script	F_UmiEpisodeSet	{
 	end;
 
 OnInit:
+	.@db$ = callfunc("F_UmiAthenaDb");
+	query_sql "CREATE TABLE IF NOT EXISTS `" + .@db$ + "`.`umiro_athena_open` (`step` INT NOT NULL PRIMARY KEY, `open` TINYINT NOT NULL DEFAULT 0, `changed_at` DATETIME NOT NULL, `changed_by` VARCHAR(64) NOT NULL DEFAULT '') ENGINE=InnoDB";
+	// First start after the two servers came (OneeeMorePatchhh): the classic server writes the old single step as switches, so what
+	// was open stays open (every episode up to $umi_episode / $umi_chapter on). A new world starts with Chapter 1, Episode 1 on.
+	if (!checkre(0) && query_sql("SELECT COUNT(*) FROM `" + .@db$ + "`.`umiro_athena_open`", .@rows) > 0 && .@rows[0] == 0) {
+		.@e = $umi_episode;
+		.@c = $umi_chapter;
+		if (.@e < 1) .@e = 1;
+		if (.@c < 1) .@c = 1;
+		.@old = .@e * 10 + .@c;
+		if (!callfunc("F_UmiEpisodeKnown", .@old)) .@old = 11;
+		callfunc "F_UmiEpisodeSet", .@old, "the move to two servers (was step " + .@old + ")";
+	}
+	callfunc "F_UmiEpisodeLoad";
+	copyarray $@umi_open_was[0], $@umi_open[0], 256;
+	$@umi_open_top_was = $@umi_open_top;
 	.@jobs = callfunc("F_UmiEpisodeJobs", callfunc("F_UmiEpisodeNow"));
+	callfunc "F_UmiEpisodeMapreg";
 	$umi_episode_woe = callfunc("F_UmiEpisodeSteps", -1); // read by the umiRO portal, so the game window shows when WoE opens
 	query_sql "REPLACE INTO `mapreg` (`varname`, `index`, `value`) VALUES ('$umi_episode_woe', 0, '" + $umi_episode_woe + "')";
 	bindatcmd "episode", strnpcinfo(3) + "::OnCommand", 99, 99;
-	// The Admin Hub's "Open" button (umiRO portal, account 1 only, once the step's count of people online at once was reached)
-	// leaves a request in this table; checked every minute below.
-	query_sql "CREATE TABLE IF NOT EXISTS `umiro_requests` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, `step` INT NOT NULL, `made_at` DATETIME NOT NULL, `done_at` DATETIME NULL) ENGINE=InnoDB";
 	initnpctimer;
-	debugmes "umiRO episode switch: " + callfunc("F_UmiEpisodeName", callfunc("F_UmiEpisodeNow")) + ", " + .@jobs + " job NPCs checked";
+	debugmes "umiRO episode switch: " + ($@umi_open_top ? "newest open here " + callfunc("F_UmiEpisodeName", $@umi_open_top) : "nothing open on this server") + ", " + .@jobs + " job NPCs checked";
 	end;
 
-OnTimer60000:
+// The switches are read again every 10 seconds (the Admin Hub writes them straight into the table).
+OnTimer10000:
 	initnpctimer;
-	.@n = query_sql("SELECT `id`, `step` FROM `umiro_requests` WHERE `done_at` IS NULL ORDER BY `id` LIMIT 1", .@rid, .@rstep);
-	if (.@n < 1) end;
-	query_sql "UPDATE `umiro_requests` SET `done_at` = UTC_TIMESTAMP() WHERE `id` = " + .@rid[0];
-	if (.@rstep[0] == callfunc("F_UmiEpisodeNow")) end; // already there (the Admin Hub's toggles move forward or back)
-	if (!callfunc("F_UmiEpisodeSet", .@rstep[0], "the Admin Hub (account 1)")) debugmes "umiRO episode switch: the Admin Hub asked for step " + .@rstep[0] + ", which this world doesn't have";
+	donpcevent strnpcinfo(3) + "::OnReload";
+	end;
+
+// After the switches change: say what opened and closed on this server, show the job NPCs of its newest open episode, and send
+// out players whose episode just closed (or who stand in a land their episode doesn't have).
+OnReload:
+	callfunc "F_UmiEpisodeLoad";
+	.@changed = 0;
+	.@n = callfunc("F_UmiEpisodeStepCount");
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@s = callfunc("F_UmiEpisodeSteps", .@i);
+		if ($@umi_open[.@s] == $@umi_open_was[.@s]) continue;
+		.@changed = 1;
+		if (!callfunc("F_UmiEpisodeServes", .@s)) continue;
+		if ($@umi_open[.@s]) announce "[Athena's Server] " + callfunc("F_UmiEpisodeName", .@s) + " is open. Pick it in the umiRO window on uminion.com.", bc_all;
+		else announce "[Athena's Server] " + callfunc("F_UmiEpisodeName", .@s) + " is closed for now (maintenance). Players in it go back to the umiRO window to pick another episode.", bc_all;
+	}
+	if (!.@changed) end;
+	copyarray $@umi_open_was[0], $@umi_open[0], 256;
+	if ($@umi_open_top != $@umi_open_top_was) {
+		.@jobs = callfunc("F_UmiEpisodeJobs", callfunc("F_UmiEpisodeNow"));
+		debugmes "umiRO episode switch: newest open here " + ($@umi_open_top ? callfunc("F_UmiEpisodeName", $@umi_open_top) : "none") + ", " + .@jobs + " job NPCs checked";
+	}
+	$@umi_open_top_was = $@umi_open_top;
+	callfunc "F_UmiEpisodeMapreg";
+	donpcevent strnpcinfo(3) + "::OnSweep";
+	if (getnpcid(0, "umiro_pvp_hours")) donpcevent "umiro_pvp_hours::OnCheck"; // Athena's weekend PvP starts at Chapter 5, Episode 4
+	if (!callfunc("F_UmiEpisodeWoeOpen") && agitcheck()) AgitEnd;
 	end;
 
 OnPCLoginEvent:
-	dispbottom "[" + strnpcinfo(0) + "] This world is at " + callfunc("F_UmiEpisodeName", callfunc("F_UmiEpisodeNow")) + ".";
+	if (!$@umi_open_top) end; // npc/umiro_athena.txt says it and sends the player out
+	dispbottom "[" + strnpcinfo(0) + "] You're playing " + callfunc("F_UmiEpisodeName", callfunc("F_UmiPlayStep")) + ".";
 	end;
 
 OnPCLoadMapEvent:
 	.@m$ = strcharinfo(3);
 	.@open = callfunc("F_UmiEpisodeStageOf", .@m$);
-	if (.@open <= callfunc("F_UmiPlayStep")) end; // ~~F_UmiEpisodeNow~~: a player in an earlier episode keeps to its lands
+	if (.@open <= callfunc("F_UmiPlayStep")) end; // a player keeps to the lands of the episode they play
 	if (getgroupid() >= 99) {
 		dispbottom "[Episode switch] GM visit: this land opens at " + callfunc("F_UmiEpisodeName", .@open) + ".";
 		end;
 	}
-	if (.@open <= callfunc("F_UmiEpisodeNow")) dispbottom "[Episode switch] You're playing " + callfunc("F_UmiEpisodeName", callfunc("F_UmiPlayStep")) + ", and this land comes later. Back to Prontera you go!";
-	else dispbottom "[Episode switch] This land opens at " + callfunc("F_UmiEpisodeName", .@open) + ". Back to Prontera you go!";
+	dispbottom "[Episode switch] You're playing " + callfunc("F_UmiEpisodeName", callfunc("F_UmiPlayStep")) + ", and this land comes in " + callfunc("F_UmiEpisodeName", .@open) + ". Back to Prontera you go!";
 	warp "prontera", 156, 191;
 	end;
 
-// After the step moves back: players standing in a land that just closed go to Prontera.
+// Players whose episode just closed leave (they pick another in the umiRO window); players in a land their episode doesn't have go
+// to Prontera. Game Masters stay.
 OnSweep:
-	.@now = callfunc("F_UmiEpisodeNow");
 	.@n = getunits(BL_PC, .@aid);
 	for (.@i = 0; .@i < .@n; .@i++) {
 		if (!attachrid(.@aid[.@i])) continue;
-		if (getgroupid() < 99 && callfunc("F_UmiEpisodeStageOf", strcharinfo(3)) > min(.@now, callfunc("F_UmiPlayStep"))) {
-			dispbottom "[Episode switch] This land just closed. Back to Prontera you go!";
-			warp "prontera", 156, 191;
+		if (getgroupid() < 99) {
+			if (!$@umi_open_top || (@umi_choice > 0 && !callfunc("F_UmiEpisodeIsOpen", @umi_choice))) {
+				dispbottom "[Athena's Server] " + (@umi_choice > 0 ? callfunc("F_UmiEpisodeName", @umi_choice) : "This server") + " just closed for now (maintenance). Pick another episode in the umiRO window on uminion.com.";
+				addtimer 3000, strnpcinfo(3) + "::OnKick";
+			} else if (callfunc("F_UmiEpisodeStageOf", strcharinfo(3)) > callfunc("F_UmiPlayStep")) {
+				dispbottom "[Episode switch] This land just closed. Back to Prontera you go!";
+				warp "prontera", 156, 191;
+			}
 		}
 		detachrid;
 	}
 	end;
 
-// @episode                   shows the step
-// @episode next | back       one step forward or back
-// @episode <chapter> [ep]   that step, umiRO's names (episode 1 when left out): @episode 2 1 = Chapter 2, Episode 1
-// @episode step <number>     by the step's number (Gravity's episode*10 + chapter, as in episode-gate.txt)
+OnKick:
+	atcommand "@kick " + strcharinfo(0);
+	end;
+
+// @episode                        shows what's open
+// @episode on|off <chapter> [ep]  one episode on or off, umiRO's names (@episode off 2 1 = Chapter 2, Episode 1 off)
+// @episode <chapter> [ep]        that episode on
+// @episode step <number> [off]    by the step's number (Gravity's episode*10 + chapter, as in episode-gate.txt)
+// @episode upto <number>          every episode up to that step on, every later one off (the old one-after-another way)
+// @episode all | none             every episode on, or every episode off
+// @episode next | back            the next episode after this server's newest open one on, or its newest open one off
 OnCommand:
-	.@now = callfunc("F_UmiEpisodeNow");
-	if (.@atcmd_numparameters == 0) {
-		dispbottom "This world is at " + callfunc("F_UmiEpisodeName", .@now) + " (step " + .@now + "). War of Emperium: " + (callfunc("F_UmiEpisodeWoeOpen") ? "open" : "opens at " + callfunc("F_UmiEpisodeName", callfunc("F_UmiEpisodeSteps", -1))) + ".";
-		dispbottom "Use @episode next, @episode back, @episode <chapter> [episode], or @episode step <number>.";
-		end;
-	}
-	.@to = 0;
 	.@n = callfunc("F_UmiEpisodeStepCount");
-	if (.@atcmd_parameters$[0] == "next" || .@atcmd_parameters$[0] == "back") {
-		for (.@i = 0; .@i < .@n; .@i++)
-			if (callfunc("F_UmiEpisodeSteps", .@i) == .@now) .@at = .@i;
-		if (.@atcmd_parameters$[0] == "next") .@at++; else .@at--;
-		if (.@at < 0) {
-			dispbottom "There is no step before " + callfunc("F_UmiEpisodeName", .@now) + ".";
-			end;
+	.@p$ = .@atcmd_numparameters ? .@atcmd_parameters$[0] : "";
+	if (.@p$ == "") {
+		.@on$ = "";
+		for (.@i = 0; .@i < .@n; .@i++) {
+			.@s = callfunc("F_UmiEpisodeSteps", .@i);
+			if ($@umi_open[.@s]) .@on$ += (.@on$ == "" ? "" : ", ") + .@s;
 		}
-		if (.@at >= .@n) {
-			dispbottom "There is no step after " + callfunc("F_UmiEpisodeName", .@now) + ".";
-			end;
-		}
-		.@to = callfunc("F_UmiEpisodeSteps", .@at);
-	} else if (.@atcmd_parameters$[0] == "step") {
-		.@to = atoi(.@atcmd_parameters$[1]); // @episode step 103: by the step's number (tests and the README use it)
-	} else {
-		// @episode <chapter> [episode], umiRO's names: @episode 2 1 = Chapter 2, Episode 1 (~~@episode <Gravity episode> [chapter]~~).
-		.@to = callfunc("F_UmiEpisodeStepOf", atoi(.@atcmd_parameters$[0]), (.@atcmd_numparameters > 1 ? atoi(.@atcmd_parameters$[1]) : 1));
-	}
-	if (!callfunc("F_UmiEpisodeSet", .@to, strcharinfo(0))) {
-		dispbottom "This world has no such step. Steps run from Chapter 1, Episode 1 to " + callfunc("F_UmiEpisodeName", callfunc("F_UmiEpisodeSteps", .@n - 1)) + ".";
+		dispbottom "Athena's Server: open steps " + (.@on$ == "" ? "none" : .@on$) + ". This server runs " + (checkre(0) ? "Chapters 5 to 7 (renewal)" : "Chapters 1 to 4 (classic)") + "; its newest open is " + ($@umi_open_top ? callfunc("F_UmiEpisodeName", $@umi_open_top) : "none") + ".";
+		dispbottom "War of Emperium on this server: " + (callfunc("F_UmiEpisodeWoeOpen") ? "open." : "opens with " + callfunc("F_UmiEpisodeName", callfunc("F_UmiEpisodeSteps", -1)) + ".");
+		dispbottom "Use @episode on|off <chapter> [episode], @episode step <number> [off], @episode upto <number>, @episode all, @episode none, @episode next, @episode back.";
 		end;
 	}
-	dispbottom "Done: " + callfunc("F_UmiEpisodeName", .@to) + ".";
+	.@who$ = strcharinfo(0);
+	if (.@p$ == "all" || .@p$ == "none") {
+		callfunc "F_UmiEpisodeSet", (.@p$ == "all" ? 999 : 0), .@who$;
+		dispbottom "Done: every episode " + (.@p$ == "all" ? "on." : "off.");
+		end;
+	}
+	if (.@p$ == "upto") {
+		.@to = atoi(.@atcmd_parameters$[1]);
+		if (!callfunc("F_UmiEpisodeSet", .@to, .@who$)) { dispbottom "There is no step " + .@to + "."; end; }
+		dispbottom "Done: every episode up to " + callfunc("F_UmiEpisodeName", .@to) + " on, the later ones off.";
+		end;
+	}
+	.@on = 1;
+	if (.@p$ == "next" || .@p$ == "back") {
+		.@now = callfunc("F_UmiEpisodeNow");
+		.@to = 0;
+		if (.@p$ == "back") {
+			if (!$@umi_open_top) { dispbottom "Nothing is open on this server."; end; }
+			.@to = $@umi_open_top;
+			.@on = 0;
+		} else {
+			for (.@i = 0; .@i < .@n; .@i++) {
+				.@s = callfunc("F_UmiEpisodeSteps", .@i);
+				if (!.@to && callfunc("F_UmiEpisodeServes", .@s) && !$@umi_open[.@s] && (!$@umi_open_top || .@s > $@umi_open_top)) .@to = .@s;
+			}
+			if (!.@to) { dispbottom "There is no episode after " + callfunc("F_UmiEpisodeName", .@now) + " on this server."; end; }
+		}
+	} else if (.@p$ == "step") {
+		.@to = atoi(.@atcmd_parameters$[1]);
+		if (.@atcmd_numparameters > 2 && .@atcmd_parameters$[2] == "off") .@on = 0;
+	} else {
+		.@k = 0;
+		if (.@p$ == "on" || .@p$ == "off") {
+			.@on = (.@p$ == "on");
+			.@k = 1;
+		}
+		.@to = callfunc("F_UmiEpisodeStepOf", atoi(.@atcmd_parameters$[.@k]), (.@atcmd_numparameters > .@k + 1 ? atoi(.@atcmd_parameters$[.@k + 1]) : 1));
+	}
+	if (!callfunc("F_UmiEpisodeSwitch", .@to, .@on, .@who$)) {
+		dispbottom "There is no such episode. Episodes run from Chapter 1, Episode 1 to " + callfunc("F_UmiEpisodeName", callfunc("F_UmiEpisodeSteps", .@n - 1)) + ".";
+		end;
+	}
+	dispbottom "Done: " + callfunc("F_UmiEpisodeName", .@to) + (.@on ? " on." : " off.");
 	end;
 }
 
-// The Episode Keeper: anyone can read what's open; only group 99 (account 1, StorytellingSalem) can move the world.
+// The old step numbers for the portal's game window and older scripts: $umi_episode / $umi_chapter = this server's newest open step.
+function	script	F_UmiEpisodeMapreg	{
+	.@top = callfunc("F_UmiEpisodeNow");
+	$umi_episode = .@top / 10;
+	$umi_chapter = .@top % 10;
+	query_sql "REPLACE INTO `mapreg` (`varname`, `index`, `value`) VALUES ('$umi_episode', 0, '" + $umi_episode + "'), ('$umi_chapter', 0, '" + $umi_chapter + "')";
+	return .@top;
+}
+
+// The Episode Keeper: anyone can read what's open; only group 99 (account 1, StorytellingSalem) can switch episodes.
 prontera,163,192,4	script	Episode Keeper	4_M_SAGE_A,{
-	.@now = callfunc("F_UmiEpisodeNow");
 	.@n = callfunc("F_UmiEpisodeStepCount");
 	.@woe = callfunc("F_UmiEpisodeSteps", -1);
 	mes "[Episode Keeper]";
-	mes "This world is at ^0000FF" + callfunc("F_UmiEpisodeName", .@now) + "^000000.";
-	if (.@woe) mes "War of Emperium: " + (.@now >= .@woe ? "^008800open^000000 (Tuesdays and Saturdays, 5:30 to 7:30 PM Eastern)." : "opens at " + callfunc("F_UmiEpisodeName", .@woe) + ".");
-	for (.@i = 0; .@i < .@n; .@i++)
-		if (callfunc("F_UmiEpisodeSteps", .@i) == .@now) .@at = .@i;
-	if (.@at + 1 < .@n) mes "Next: " + callfunc("F_UmiEpisodeName", callfunc("F_UmiEpisodeSteps", .@at + 1)) + ".";
+	mes "You're playing ^0000FF" + callfunc("F_UmiEpisodeName", callfunc("F_UmiPlayStep")) + "^000000.";
+	.@open = 0;
+	for (.@i = 0; .@i < .@n; .@i++) if ($@umi_open[callfunc("F_UmiEpisodeSteps", .@i)]) .@open++;
+	mes "Athena's Server has " + .@open + " of " + .@n + " episodes open. Each one is picked in the umiRO window on uminion.com.";
+	if (.@woe) mes "War of Emperium here: " + (callfunc("F_UmiEpisodeWoeOpen") ? "^008800open^000000 (Tuesdays and Saturdays, 5:30 to 7:30 PM Eastern)." : "opens with " + callfunc("F_UmiEpisodeName", .@woe) + ".");
 	if (getgroupid() < 99) close;
 	next;
 	mes "[Episode Keeper]";
-	mes "Game Master, which step should the world be at?";
-	mes "Players in a land that closes go back to Prontera.";
-	// Nested ifs, not ?: (rAthena works out both sides of ?:, and step -1 would stop the script).
-	.@next$ = "(This is the last step)";
-	if (.@at + 1 < .@n) .@next$ = "Open the next step: " + callfunc("F_UmiEpisodeName", callfunc("F_UmiEpisodeSteps", .@at + 1));
-	.@back$ = "(This is the first step)";
-	if (.@at > 0) .@back$ = "Go back one step: " + callfunc("F_UmiEpisodeName", callfunc("F_UmiEpisodeSteps", .@at - 1));
-	switch (select(.@next$, .@back$, "Choose an episode and chapter", "Leave it as it is")) {
-	case 1:
-		if (.@at + 1 >= .@n) close;
-		.@to = callfunc("F_UmiEpisodeSteps", .@at + 1);
-		break;
-	case 2:
-		if (.@at <= 0) close;
-		.@to = callfunc("F_UmiEpisodeSteps", .@at - 1);
-		break;
-	case 3:
-		// umiRO's names: Chapter first, then the Episode inside it (~~Gravity's episode number, then its chapter~~).
-		.@last$ = callfunc("F_UmiEpisodeName", callfunc("F_UmiEpisodeSteps", .@n - 1));
-		mes "Chapter (1 to " + .@last$ + ")?";
-		input .@c, 1, 99;
-		mes "Episode inside Chapter " + .@c + "?";
-		input .@e, 1, 99;
-		.@to = callfunc("F_UmiEpisodeStepOf", .@c, .@e);
-		if (!.@to) {
-			mes "There is no Chapter " + .@c + ", Episode " + .@e + ". Steps run from Chapter 1, Episode 1 to " + .@last$ + ".";
-			close;
-		}
-		break;
-	default:
+	mes "Game Master, switch which episode?";
+	mes "Players in an episode that closes go back to the umiRO window.";
+	input .@c, 1, 99;
+	mes "Chapter " + .@c + ", which Episode?";
+	input .@e, 1, 99;
+	.@to = callfunc("F_UmiEpisodeStepOf", .@c, .@e);
+	if (!.@to) {
+		mes "There is no Chapter " + .@c + ", Episode " + .@e + ".";
 		close;
 	}
 	next;
 	mes "[Episode Keeper]";
-	mes "Move the world to ^0000FF" + callfunc("F_UmiEpisodeName", .@to) + "^000000? Everyone will see an announcement.";
-	if (select("Yes, move it", "No") == 2) close;
-	if (!callfunc("F_UmiEpisodeSet", .@to, strcharinfo(0))) {
-		mes "This world has no step " + callfunc("F_UmiEpisodeName", .@to) + ".";
-		close;
-	}
-	mes "Done. This world is at " + callfunc("F_UmiEpisodeName", .@to) + ".";
+	mes callfunc("F_UmiEpisodeName", .@to) + " is " + ($@umi_open[.@to] ? "^008800open^000000" : "^880000closed^000000") + ".";
+	if (select(($@umi_open[.@to] ? "Close it" : "Open it"), "Leave it as it is") == 2) close;
+	callfunc "F_UmiEpisodeSwitch", .@to, !$@umi_open[.@to], strcharinfo(0);
+	mes "Done.";
 	close;
 }

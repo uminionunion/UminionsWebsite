@@ -107,6 +107,7 @@ function	script	F_UmiWeatherHelp	{
 	.@k = callfunc("F_UmiWeatherHere", strcharinfo(3));
 	if (.@k < 0) return 0;
 	bonus_script $@umi_wk_bonus$[.@k], 40, BSF_FORCE_REPLACE|BSF_REM_ON_LOGOUT;
+	@umi_weather_until = gettimetick(2) + 40; // Team Power (Pink) hits four times as hard in the weather (salem_teams.txt)
 	return 1;
 }
 

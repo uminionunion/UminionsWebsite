@@ -53,9 +53,95 @@ const UMIRO_SKIN_TONES = [
 	['White', '#f6e3d6'], ['Fair', '#efc9a6'], ['Tan', '#d9a477'], ['Caramel', '#bf8452'], ['Golden yellow', '#e7c25a'], ['Olive', '#a99a5b'],
 	['Brown', '#8a5a3b'], ['Black', '#4a2f22'], ['Pink', '#f2a6c0'], ['Purple', '#9b72c9'], ['Green', '#7fb36a'], ['Blue', '#6f97d6']
 ];
+// Teams on Salem's Server (Salem, 2026-12-28; rathena/npc/salem/salem_teams.txt). The body palette carries tone and team:
+// 100 + team x 13 + tone, tone 12 = none (skin-palettes.mjs lookOf). A team dyes the clothes only.
+const UMIRO_TEAMS = [
+	['No Team', ''], ['Black (Onyx)', '#22222a'], ['Red (Fire)', '#d62828'], ['Blue (Water)', '#2860e0'], ['Gold (Lightning)', '#e8b424'],
+	['Green (Earth)', '#2ca448'], ['Pink (Power)', '#f470b8'], ['Purple (Ghost)', '#8a40d0']
+];
+// Salem's own words for each team, shown in yellow when "Team" is clicked (like the job names), until a click elsewhere.
+const UMIRO_TEAM_HELP = [
+	'No Team: unaffected by Teams. Deals Normal Dmg against Onyx; and Double Dmg against both Pink & Purple Teams.',
+	'Onyx Team: Has Quadruple Times the Defense, & MagicalDefense against any of the other Teams. Onyx Team is also immune from all range attacks except from range attacks from PinkTeam and No Teams. Onyx TeamFolk have regular def against No Teams ppl and no defense from range attacks from PinkTeam. Onyx TeamFolk have quadruple times the defense and magical defense like normal against PinkTeam and PurpleTeam. Just also immune from rangeAttacks in general; except; from PinkTeam. Onyx can also deal double the range dmg on Pink (but regular physical and magical dmg on Pink). Onyx can also deal double the phyisical dmg on Purple (but regular range and magical on purple).',
+	'Fire Team: Deals Two Times the Dmg on Earth Team. Also deals an extra 20% in Physical Damage and another 10% for Fire Attacks and/or Fire infused Weapons and/or Fire-Characterized-Spells in general.',
+	'Water Team: Deals Two Times the Dmg on Fire Team. General HP & SP Recovery is doubled. Deals an extra 10% in Magical Damage and/or another 5% for Water Attacks and/or Water infused Weapons and/or Water-Characterized-Spells. BlueTeam (waterTeam) is also immune from any Magical Damage that comes from Purple Team (but not any physical or range attacks that come from PurpleTeam).',
+	'Gold Team: Deals Two Times the Dmg on Blue Team. Heals and SP Heals (Recovery Items or spells that heal or regenerate SP) are doubled. Casting healing spells on self or others, is doubled. GoldTeam has a Speed Stats thats increased by a bonus of 15% after all speed got tallied. Walking Speed is Doubled; in general. Also deals an extra 5% in Physical Damage and another 5% for Lightning Attacks and/or Lightning infused Weapons and/or Lightning-Characterized-Spells in general.',
+	'Earth Team: Deals Two Times the Dmg on Gold Team. Green Team also Deals 30% extra dmg per Range Attack and another 20% for Ranged Earth Attacks or Ranged Earth infused Weapons (like earth-typed-arrows) in general. (physical and magical earth spells do not get a boost in dmg from earthTeam). Earth Team ppl also have Twice the HP and Half the total SP. HP Regeneration is 4x but SP recovery is half the speed. Earth Team is able to deal 10x the magical dmg in earth-type-spells, if they walk around with zero gear and zero weapons.',
+	'PinkTeam: Deals Double physical and range dmg on every team except purple team. (becomes quadruple damage if a weather event is happening anywhere on the same field they are at (except for purple team)). Pink Team deals normal dmg against PurpleTeam. Pink Team Is immune to greenTeams and purpleTeams Magic. Cannot be healed by others (only by self or by potions). Gets Hurt when healed by others. (doesnt get hurt when healing themselves). Deals half the magical damage against PurpleTeam. PinkTeam deals zero physical & range dmg against NoTeams. (Can deal regular magic dmg on NoTeams).',
+	'GhostTeam (PurpleTeam): deals triple the magical damage on every team except noTeams. 5x the magical dmg on pinkTeam. Has Two Times the Max SP. and no matter how much MagicalDefense they have or are wearing; its always 0. Magical Attacks have no effect and deal 0dmg on BlueTeam. PhysicalAttacks have no effect and deal 0dmg on RedTeam (But magical attacks and range does deal dmg). and Range Attacks have no effect and deal 0 dmg on GoldTeam (but physical attacks and magic does deal dmg). PurpleTeam takes regular physical range and magical damage from NoTeams.'
+];
+function umiroLook(team, tone) {
+	if (!team && !(tone >= 0)) return 0;
+	return 100 + team * 13 + (tone >= 0 ? tone : 12);
+}
+// The tone (0 to 11) a body palette carries, or -1 (skin-palettes.mjs lookParts).
+function umiroToneOf(pal) {
+	if (!(pal >= 100 && pal <= 203)) return -1;
+	const idx = (pal - 100) % 13;
+	return idx === 12 ? -1 : idx;
+}
+// The preview's body palette from the chosen tone (humans only) and team (Salem's Server only).
+function umiroApplyLook(model) {
+	const doram = model.entity.job === UMIRO_DORAM;
+	model.entity.bodypalette = umiroLook(umiroIsSalem() ? (window.__umiroTeam | 0) : 0, doram ? -1 : window.__umiroSkin);
+}
+function umiroAddTeamPicker(root, model) {
+	if (!umiroIsSalem() || root.querySelector('#umiro_team')) return;
+	window.__umiroTeam = 0;
+	const box = document.createElement('div');
+	box.id = 'umiro_team';
+	// Above the character, in the space under the gender buttons (Salem's red circle), in the creation window's own coordinates.
+	box.style.cssText = 'position:absolute;left:430px;top:98px;width:150px;z-index:5;font:bold 12px Arial,sans-serif;color:#333;display:flex;align-items:center;gap:4px;';
+	const word = document.createElement('span');
+	word.textContent = 'Team:';
+	word.title = 'What each team does';
+	word.setAttribute('role', 'button');
+	word.setAttribute('tabindex', '0');
+	word.dataset.umiroTeamHelp = '1';
+	word.style.cssText = 'cursor:help;text-decoration:underline dotted;';
+	const dot = document.createElement('span');
+	dot.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid #9ca3af;flex:none;';
+	const sel = document.createElement('select');
+	sel.setAttribute('aria-label', 'Team');
+	sel.style.cssText = 'font:12px Arial,sans-serif;max-width:112px;padding:1px;border:1px solid #9ca3af;border-radius:2px;background:#fff;color:#111;';
+	UMIRO_TEAMS.forEach(([label], i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = label; sel.appendChild(o); });
+	const show = () => {
+		const t = window.__umiroTeam | 0;
+		dot.style.background = UMIRO_TEAMS[t][1] || 'transparent';
+	};
+	sel.addEventListener('mousedown', (e) => e.stopPropagation());
+	sel.addEventListener('change', () => { window.__umiroTeam = Number(sel.value) | 0; show(); umiroApplyLook(model); });
+	// The explanation: yellow, like the job names, until a click anywhere else.
+	let tip = null;
+	const hide = () => { if (tip) tip.style.display = 'none'; };
+	const open = (e) => {
+		e.stopPropagation();
+		const host = root.querySelector('#charcreate_v4') || root;
+		if (!tip) {
+			tip = document.createElement('div');
+			tip.className = 'umiro-team-tip';
+			tip.style.cssText = 'position:absolute;left:14px;top:30px;width:396px;max-height:370px;overflow:auto;z-index:30;padding:6px 8px;background:#1f2937;color:#fcd34d;' +
+				'font:11px/1.35 Arial,sans-serif;border:1px solid #fcd34d;border-radius:3px;text-align:left;';
+			tip.innerHTML = '<div style="font-weight:bold;margin-bottom:4px">Teams (Salem&#39;s Server)</div>' +
+				UMIRO_TEAM_HELP.map((t) => '<p style="margin:0 0 5px">- ' + t.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</p>').join('');
+			tip.addEventListener('mousedown', (ev) => ev.stopPropagation());
+			tip.addEventListener('click', (ev) => ev.stopPropagation());
+			host.appendChild(tip);
+		}
+		tip.style.display = 'block';
+	};
+	word.addEventListener('mousedown', (e) => e.stopPropagation());
+	word.addEventListener('click', open);
+	word.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') open(e); });
+	const away = (e) => { if (!box.isConnected) { document.removeEventListener('pointerdown', away, true); return; } if (tip && !tip.contains(e.target) && e.target !== word) hide(); };
+	document.addEventListener('pointerdown', away, true);
+	box.appendChild(word); box.appendChild(dot); box.appendChild(sel);
+	(root.querySelector('#charcreate_v4') || root).appendChild(box);
+	show();
+}
 // The world the game page was opened for (umiro.html?world=...): the tone is written to the new character on that world.
 function umiroWorld() {
-	try { const m = /[?&]world=(odin|loki|salem)(&|$)/.exec(window.location.search); return m ? m[1] : null; } catch (e) { return null; }
+	try { const m = /[?&]world=(odin|loki|salem|odinre)(&|$)/.exec(window.location.search); return m ? m[1] : null; } catch (e) { return null; }
 }
 function umiroIsSalem() { return umiroWorld() === 'salem'; }
 // CCC.4: what each job picture on the creation window stands for (the pictures are part of Gravity's panel, so a see-through box
@@ -119,7 +205,7 @@ function umiroAddSkinPicker(root, model) {
 	const buttons = [];
 	const pick = (tone) => {
 		window.__umiroSkin = tone;
-		model.entity.bodypalette = tone >= 0 ? 100 + tone : 0;
+		umiroApplyLook(model);
 		buttons.forEach((b, i) => {
 			const on = i === tone;
 			b.style.boxShadow = on ? '0 0 0 2px #ffffff, 0 0 0 3px #6b7280' : 'none';
@@ -146,6 +232,7 @@ function umiroAddSkinPicker(root, model) {
 	};
 	UMIRO_SKIN_TONES.forEach(([label, color], i) => add(i, label, color));
 	(root.querySelector('#charcreate_v4') || root).appendChild(box);
+	umiroAddTeamPicker(root, model); // Salem's Server only (Teams, 2026-12-28)
 	pick(UMIRO_SKIN_DEFAULT);
 	// D: Onyx, after the last Hair Color square (roBrowser's own click handler reads "100" from the label and sets hair palette 100).
 	const rows = root.querySelectorAll('.hair_colors .haircolor_row');
@@ -164,7 +251,7 @@ function umiroAddSkinPicker(root, model) {
 		radio.addEventListener('change', mark);
 		rows[rows.length - 1].appendChild(onyx);
 	}
-	// Humans only: a Doram has neither the skin tones nor Onyx (and keeps its own colours).
+	// Humans only: a Doram has neither the skin tones nor Onyx (and keeps its own colours); it can still pick a team on Salem's Server.
 	let wasDoram = null;
 	const raceWatch = setInterval(() => {
 		if (!box.isConnected) { clearInterval(raceWatch); return; }
@@ -174,7 +261,7 @@ function umiroAddSkinPicker(root, model) {
 		box.style.display = doram ? 'none' : '';
 		if (onyx) onyx.style.display = doram ? 'none' : '';
 		if (doram) {
-			model.entity.bodypalette = 0;
+			umiroApplyLook(model); // a Doram keeps its own skin, and a team on Salem's Server
 			if (model.entity.headpalette === UMIRO_ONYX) model.entity.headpalette = 0;
 		} else {
 			pick(window.__umiroSkin >= 0 ? window.__umiroSkin : UMIRO_SKIN_DEFAULT);
@@ -192,7 +279,7 @@ patch('src/UI/Components/CharCreate/CharCreateCommon.js', [
   ['				_race = \'human\';\n				_gender = \'male\';\n				updateRace();\n				cleanup();\n',
    '				_race = \'human\';\n				_gender = \'male\';\n				updateRace();\n				cleanup();\n				// umiRO (Salem, CCC.2): female first\n				updateCharacterGenericGrid(\'gender\', 0)();\n				const umiroFemale = root.querySelector(\'#female\');\n				if (umiroFemale) umiroFemale.checked = true;\n'],
   ['			if (_model.entity.job === RACE.DORAM && !isDoramMakeable()) {\n				return;\n			}\n',
-   '			if (_model.entity.job === RACE.DORAM && !isDoramMakeable()) {\n				return;\n			}\n			// umiRO: the tone goes to the portal once the server has made the character (CharEngine.onCreationSuccess).\n			window.__umiroSkinPending = umiroWorld() && window.__umiroSkin >= 0 && _model.entity.job !== RACE.DORAM ? { name: charname, tone: window.__umiroSkin, world: umiroWorld() } : null;\n'],
+   '			if (_model.entity.job === RACE.DORAM && !isDoramMakeable()) {\n				return;\n			}\n			// umiRO: the tone goes to the portal once the server has made the character (CharEngine.onCreationSuccess).\n			// (Teams on Salem\'s Server: the team too, and a Doram with a team; tone null = the class\'s own skin.)\n			window.__umiroSkinPending = umiroWorld() && ((window.__umiroSkin >= 0 && _model.entity.job !== RACE.DORAM) || (umiroIsSalem() && window.__umiroTeam > 0)) ? { name: charname, tone: _model.entity.job !== RACE.DORAM && window.__umiroSkin >= 0 ? window.__umiroSkin : null, team: umiroIsSalem() ? (window.__umiroTeam | 0) : 0, world: umiroWorld() } : null;\n'],
   // E: the Doram's description (both creation window layouts).
   ["			root.querySelector('.doram_desc').textContent = DB.getMessage(3022 - 1);\n",
    "			root.querySelector('.doram_desc').textContent = '???'; // umiRO (Salem, 2026-12-28): ~~DB.getMessage(3022 - 1)~~\n"],
@@ -211,8 +298,9 @@ patch('src/Renderer/Entity/EntityView.js', [
    `function UpdateHeadPalette(pal) {
 	this._headpalette = pal;
 
-	// umiRO: a human with a skin tone (body palette 100 to 111) has it on the face too
-	const umiroSkin = this._bodypalette >= 100 && this._bodypalette <= 111 && !DB.isDoram(this._job) ? this._bodypalette : 0;
+	// umiRO: a human with a skin tone (body palette 100 to 203: 100 + team x 13 + tone, tone 12 = none) has it on the face too
+	const umiroIdx = this._bodypalette >= 100 && this._bodypalette <= 203 ? (this._bodypalette - 100) % 13 : 12;
+	const umiroSkin = umiroIdx < 12 && !DB.isDoram(this._job) ? 100 + umiroIdx : 0;
 
 	// Using internal palette stored in sprite
 	if (pal <= 0 && !umiroSkin) {
@@ -256,10 +344,11 @@ patch('src/Engine/CharEngine.js', [
 		method: 'POST',
 		credentials: 'same-origin',
 		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ world: pending.world, name: pending.name, tone: pending.tone })
+		body: JSON.stringify({ world: pending.world, name: pending.name, tone: pending.tone, team: pending.team | 0 })
 	})
-		.then((res) => {
-			if (res.ok) pkt.charinfo.bodypalette = 100 + pending.tone;
+		.then((res) => (res.ok ? res.json() : null))
+		.then((out) => {
+			if (out && out.clothesColor) pkt.charinfo.bodypalette = out.clothesColor;
 		})
 		.catch(() => {})
 		.then(show);

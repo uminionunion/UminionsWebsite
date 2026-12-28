@@ -25,13 +25,14 @@
 	</style>
 	<script src="umiro-worlds.js"></script>
 	<script>
-		// umiRO launcher: ?world=odin, ?world=loki or ?world=salem picks the world; everything else is fixed here, so this page
+		// umiRO launcher: ?world=odin, ?world=loki, ?world=salem (or ?world=odinre) picks the world; everything else is fixed here, so this page
 		// never needs a Config.local.js. Opened inside the Button024 window on uminion.com (same site, so the
 		// Uminion login cookie reaches the game bridge).
 		(function () {
 			var params = new URLSearchParams(location.search);
 			var asked = params.get('world');
-			var id = asked === 'loki' || asked === 'salem' ? asked : 'odin';
+			// ?world=odinre: Athena's renewal server (Chapters 5 to 7; OneeeMorePatchhh), opened by Athena's card for those episodes.
+			var id = asked === 'loki' || asked === 'salem' || asked === 'odinre' ? asked : 'odin';
 			var world = window.UMIRO_WORLDS[id];
 			var base = location.pathname.replace(/[^/]*$/, ''); // "/umiro/play/"
 			var wsScheme = location.protocol === 'https:' ? 'wss://' : 'ws://';
@@ -60,7 +61,7 @@
 				},
 				leave: function () { return this.send({ type: 'umiro:leave' }); },
 				world: function (next) {
-					if (!window.UMIRO_WORLDS[next] || next === id) return false;
+					if (!window.UMIRO_WORLDS[next] || next === id || (next === 'odin' && id === 'odinre')) return false;
 					if (this.send({ type: 'umiro:world', world: next })) return true;
 					location.search = '?world=' + next;
 					return true;
