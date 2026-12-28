@@ -399,3 +399,9 @@ Chapter 5, Episode 4) and that mail to Salem reaches the admin.
 - **Change the revive price:** `REVIVE_TOKENS` and `REVIVE_STEP` in `portal/server.mjs`, `F_UmiRevivePrice` in `umiro_athena.txt` and
   `UMIRO_REVIVE_TOKENS` in `UmiroGame.tsx` (keep the three the same).
 - **Change the 100 hours:** `REVIVE_HOURS` in `portal/server.mjs` and `INTERVAL 100 HOUR` in `umiro_athena.txt`.
+
+## Character slots for Union Tokens (Salem, 2026-12-28)
+
+Athena's Server starts each account with 1 character slot, and a bought slot counts on both of its servers. More slots are bought one at a time with this world's Union Tokens: 100 for the first extra slot, then double each
+time (200, 400, 800, 1,600), up to 6 slots. Buy them from the Union Token Exchanger in Prontera ("Buy a character slot") while Union Tokens are on. A slot is for this world only, for every character of the account here.
+The character server holds each account to its slots. How it works: umiro/README.md, "Round 8".

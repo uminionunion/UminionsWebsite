@@ -9275,11 +9275,15 @@ quick, visible ones first, the biggest last.
   toasts (V4.01.01).
 - **Done when:** those parts look like the website.
 
-#### [ ] Quest 169: More character slots, unlocked with unionTokens or unionDollars (Salem, 2026-12-27)
+#### [x] Quest 169: More character slots, unlocked with unionTokens or unionDollars (Salem, 2026-12-27)
 - **What:** each world has two character slots for now. A third is ready in the code, commented out: UMIRO_CHAR_SLOTS in
   umiro/client/robrowser/patch-umiro-ui.mjs, the third card in the same file's CSS, and chars_per_account in umiro/rathena/entrypoint.sh.
   Let players unlock it (and later more) with unionTokens or unionDollars. Never have the Union pay anything for it.
 - **Done when:** a player can unlock a third slot, and the price is Salem's.
+- **Done (Salem, 2026-12-28):** "up to a max of 6" on Loki's, Salem's and Athena's, "Each Character Slot costs double than the
+  last", the first extra one "100 tokens" (100, 200, 400, 800, 1,600), bought with that world's Union Tokens from Salem outside
+  Payon's weapon shop or the Union Token Exchanger in Prontera. The character server holds each account to its slots. umiro/README.md,
+  "Round 8".
 
 #### [ ] Quest 170: A place to save game clips and rewatch them (Replay comes back) (Salem, 2026-12-27)
 - **What:** the login box had roBrowser's Replay button (a player for recorded game sessions); it is hidden in V4.01.01. Build a place
@@ -9575,6 +9579,16 @@ quick, visible ones first, the biggest last.
   with unionDollars, one way (never turned back into unionDollars or money), each world's tokens stay on that world, and what is logged
   about each purchase and for how long (7 days, 90 days with an error). Link it from each Union Token exchange in the game.
 - **Done when:** Salem has approved the wording and it is live before Union Tokens are on.
+
+#### [ ] Quest 197: Athena's rates line once its renewal episodes open (Salem, 2026-12-28; when renewal is implemented)
+- **What (Salem):** add it "as a quest to tackle it on for when renewal gets implemented". Athena's card in the umiRO window says
+  "preRenewal: Rates 1x / 1x / 1x ... - Classic" (`UMIRO_WORLD_RATES.odin` in `includes/uhub/src/features/umiro/UmiroGame.tsx`), and
+  since OneeeMorePatchhh Chapters 5 to 7 run on Athena's renewal server (`umiro/README-athena.md`, "Athena's two servers").
+- **When:** when Athena's opens its first renewal episode (Chapter 5, Episode 1) for players.
+- **How:** with Salem, word the line for both servers, for example one line for the classic server and one for the renewal server, or a
+  line that follows the episode the member picked in the dropdown (`account.athena.world` in the window: `odin` or `odinre`). The bright
+  gray rule words (`RULE_WORDS`) already cover "Renewal".
+- **Done when:** Salem has approved the wording and Athena's card says which rules each part runs.
 
 ## 28. UmiMatch Goal and Functional Specification
 

@@ -1,0 +1,87 @@
+//===== umiRO: character slots for Union Tokens (Salem, 2026-12-28) ===============================================================
+//= Salem: "they should be able to purchase up to as many character slots as theyd like (up to a max of 6. can only have 6 max character
+//= slots in Loki, Salem, and Athena. Each Character Slot costs double than the last)"; the first extra slot: "100 tokens".
+//= Each world has its own slots (Athena's 1, Loki's 1, Salem's 2: umiro_world_info 'char_slots'). A member buys more, one at a time,
+//= with that world's own Union Tokens: 100 for the first extra slot, then 200, 400, 800, 1,600, until the world has 6 for them. The
+//= count is per account (all of its characters on that world share the slots) and kept in umiro_char_slots, in the database
+//= umiro_world_info names as 'athena_db' (the world's own; for Athena's two servers the classic one's, so a slot bought on either counts
+//= on both). The character server reads it each time the member comes to the character screen (rathena/tools/umiro_slots.hpp) and
+//= holds them to it; the game page shows the slots it says (client/robrowser/patch-umiro-ui.mjs).
+//= Sold by: Salem outside Payon's weapon shop on Salem's Server ("Buy with Union Tokens"), and the Union Token Exchanger in Prontera on
+//= Loki's and Athena's (while Union Tokens are on there, as for the exchange itself).
+//==================================================================================================================
+
+// The most character slots a member can have on a world.
+function	script	F_UmiSlotMax	{
+	return 6;
+}
+
+// What the next slot costs after `getarg(0)` bought ones: 100 Union Tokens, then double each time.
+function	script	F_UmiSlotPrice	{
+	return 100 * pow(2, getarg(0));
+}
+
+// The database that keeps the bought slots (umiro_world_info 'athena_db'; the world's own when there's no row).
+function	script	F_UmiSlotDb	{
+	if (query_sql("SELECT `v` FROM `umiro_world_info` WHERE `k` = 'athena_db'", .@v$) > 0 && .@v$[0] != "") return "`" + .@v$[0] + "`.";
+	return "";
+}
+
+// This world's own slots (UMIRO_CHARS_PER_ACCOUNT).
+function	script	F_UmiSlotBase	{
+	if (query_sql("SELECT `v` FROM `umiro_world_info` WHERE `k` = 'char_slots'", .@v$) < 1) return 1;
+	return atoi(.@v$[0]);
+}
+
+// Slots this account bought on this world (getarg(0) = account id).
+function	script	F_UmiSlotBought	{
+	if (query_sql("SELECT `bought` FROM " + callfunc("F_UmiSlotDb") + "`umiro_char_slots` WHERE `account_id` = " + getarg(0), .@b) < 1) return 0;
+	return .@b[0];
+}
+
+// The talk for buying a slot. getarg(0) = the NPC's name as it shows in its messages. Ends the talk.
+function	script	F_UmiBuySlot	{
+	.@who$ = "[" + getarg(0) + "]";
+	.@aid = getcharid(3);
+	.@bought = callfunc("F_UmiSlotBought", .@aid);
+	.@have = callfunc("F_UmiSlotBase") + .@bought;
+	.@max = callfunc("F_UmiSlotMax");
+	mes .@who$;
+	if (.@have >= .@max) {
+		mes "You have " + .@max + " character slots on this world, the most there can be.";
+		close;
+	}
+	.@price = callfunc("F_UmiSlotPrice", .@bought);
+	mes "You have " + .@have + " character slot" + (.@have == 1 ? "" : "s") + " on this world. Slot " + (.@have + 1) + " costs ^0000FF" + .@price + " Union Tokens^000000.";
+	mes "Each slot costs double the one before, up to " + .@max + " slots. A slot is for this world only, for every character of your account here.";
+	mes "You have " + countitem(1500001) + " Union Tokens with you.";
+	next;
+	if (select("Buy slot " + (.@have + 1) + " for " + .@price + " Union Tokens:Not now") == 2) close;
+	mes .@who$;
+	if (countitem(1500001) < .@price) {
+		mes "Slot " + (.@have + 1) + " takes " + .@price + " Union Tokens, and you have " + countitem(1500001) + " with you. Nothing was taken.";
+		close;
+	}
+	// The slot first, only from the count shown (two talks at once can't both buy it), then the tokens.
+	.@db$ = callfunc("F_UmiSlotDb");
+	query_sql "INSERT INTO " + .@db$ + "`umiro_char_slots` (`account_id`, `bought`, `last_at`) VALUES (" + .@aid + ", 1, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE `last_at` = IF(`bought` = " + .@bought + ", UTC_TIMESTAMP(), `last_at`), `bought` = IF(`bought` = " + .@bought + ", `bought` + 1, `bought`)";
+	if (callfunc("F_UmiSlotBought", .@aid) != .@bought + 1) {
+		mes "Your slots changed just now, so nothing was taken. Talk to me again.";
+		close;
+	}
+	delitem 1500001, .@price;
+	logmes "umiRO character slot: account " + .@aid + " bought slot " + (.@have + 1) + " for " + .@price + " Union Tokens";
+	query_sql "INSERT INTO " + .@db$ + "`umiro_char_slot_log` (`account_id`, `char_name`, `slot`, `tokens`, `at`) VALUES (" + .@aid + ", '" + escape_sql(strcharinfo(0)) + "', " + (.@have + 1) + ", " + .@price + ", UTC_TIMESTAMP())";
+	mes "Done: slot " + (.@have + 1) + " is yours on this world.";
+	mes "Log out to the character screen to see it." + (.@have + 1 < .@max ? " The next one costs " + callfunc("F_UmiSlotPrice", .@bought + 1) + " Union Tokens." : "");
+	close;
+}
+
+-	script	umiro_char_slots	-1,{
+	end;
+OnInit:
+	.@db$ = callfunc("F_UmiSlotDb");
+	query_sql "CREATE TABLE IF NOT EXISTS " + .@db$ + "`umiro_char_slots` (`account_id` INT UNSIGNED NOT NULL PRIMARY KEY, `bought` INT UNSIGNED NOT NULL DEFAULT 0, `last_at` DATETIME NULL) ENGINE=InnoDB";
+	query_sql "CREATE TABLE IF NOT EXISTS " + .@db$ + "`umiro_char_slot_log` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, `account_id` INT UNSIGNED NOT NULL, `char_name` VARCHAR(30) NOT NULL, `slot` INT NOT NULL, `tokens` INT UNSIGNED NOT NULL, `at` DATETIME NOT NULL, KEY (`account_id`)) ENGINE=InnoDB";
+	end;
+}

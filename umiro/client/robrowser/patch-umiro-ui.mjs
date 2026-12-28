@@ -30,6 +30,8 @@ const root = process.argv[2] || '/src';
 // rathena/entrypoint.sh as chars_per_account); change both together. More slots, unlocked with unionTokens or unionDollars, is a quest.
 // ~~export const UMIRO_CHAR_SLOTS = 2;~~ (V4.01.01: two on every world)
 export const UMIRO_CHAR_SLOTS = Object.freeze({ odin: 1, loki: 1, salem: 2, odinre: 1 }); // odinre: Athena's renewal server (OneeeMorePatchhh)
+// Salem (2026-12-28): "up to a max of 6" on Loki, Salem and Athena, bought with Union Tokens (rathena/npc/umiro_char_slots.txt).
+export const UMIRO_MAX_SLOTS = 6;
 
 function patch(file, edits) {
   const p = path.join(root, file);
@@ -52,9 +54,15 @@ function append(file, text) {
 // ---- 1, 2, 3: the character screen
 patch('src/UI/Components/CharSelect/CharSelectCommon.js', [
   ["import DB from 'DB/DBManager.js';\n", `import DB from 'DB/DBManager.js';
-// umiRO: character slots per world (umiro/client/robrowser/patch-umiro-ui.mjs; more is a quest, unlocked with unionTokens or unionDollars)
+// umiRO: character slots per world (umiro/client/robrowser/patch-umiro-ui.mjs). Salem (2026-12-28): more can be bought with Union Tokens,
+// up to 6; the character server says how many this account has (its "producible" slots, kept by CharEngine in __umiroServerSlots).
 const UMIRO_SLOTS_BY_WORLD = ${JSON.stringify(UMIRO_CHAR_SLOTS)};
-function umiroCharSlots() { return (window.umiroBridge && UMIRO_SLOTS_BY_WORLD[window.umiroBridge.worldId]) || 2; }
+const UMIRO_MAX_SLOTS = ${UMIRO_MAX_SLOTS};
+function umiroCharSlots() {
+	const server = window.__umiroServerSlots | 0;
+	if (server > 0) return Math.min(server, UMIRO_MAX_SLOTS);
+	return (window.umiroBridge && UMIRO_SLOTS_BY_WORLD[window.umiroBridge.worldId]) || 2;
+}
 `],
   [`			if (gridLayout) {
 				moveCursorTo(value);
@@ -83,13 +91,17 @@ function umiroCharSlots() { return (window.umiroBridge && UMIRO_SLOTS_BY_WORLD[w
 		const jobIcons = root.querySelectorAll('.job_icon');
 		// umiRO: this world's slots (Athena's and Loki's 1, Salem's 2), and one more shown greyed out with "Locked" over it (Salem's BBB:
 		// "the third character slot should still be here; but be locked"). More slots, unlocked with unionTokens or unionDollars, is a quest.
+		// Salem (2026-12-28): the Locked slot can be bought with Union Tokens (100, then double each time), until there are 6.
+		const umiroLocked = umiroCharSlots() < UMIRO_MAX_SLOTS;
 		charCanvases.forEach((card, n) => {
-			card.style.display = n > umiroCharSlots() ? 'none' : '';
-			card.classList.toggle('umiro-locked', n === umiroCharSlots());
-			card.setAttribute('aria-disabled', n === umiroCharSlots() ? 'true' : 'false');
+			card.style.display = n > umiroCharSlots() || (n === umiroCharSlots() && !umiroLocked) ? 'none' : '';
+			card.classList.toggle('umiro-locked', umiroLocked && n === umiroCharSlots());
+			card.setAttribute('aria-disabled', umiroLocked && n === umiroCharSlots() ? 'true' : 'false');
+			if (umiroLocked && n === umiroCharSlots()) card.title = window.umiroBridge && window.umiroBridge.worldId === 'salem' ? 'Buy this slot with Union Tokens from Salem outside the Payon weapon shop.' : 'Buy this slot with Union Tokens from the Union Token Exchanger in Prontera.';
+			else card.removeAttribute('title');
 		});
 		const umiroList = root.querySelector('.char_list');
-		if (umiroList) umiroList.style.maxWidth = ((umiroCharSlots() + 1) * 165) + 'px';
+		if (umiroList) umiroList.style.maxWidth = (Math.min(umiroCharSlots() + (umiroLocked ? 1 : 0), 4) * 165) + 'px'; // four to a row
 `],
   [`	function moveCursorToGrid(index) {
 `, `	function moveCursorToGrid(index) {
@@ -98,8 +110,9 @@ function umiroCharSlots() { return (window.umiroBridge && UMIRO_SLOTS_BY_WORLD[w
 ]);
 append('src/UI/Components/CharSelect/CharSelectV4/CharSelectV4.css', `/* umiRO (Salem, 2026-12-27): Salem's Server has two character slots; Athena's and Loki's one (CharSelectCommon hides the second). */
 /* ~~nth-child(n+3) { display: none; } max-width: 330px~~ BBB (Salem): one more slot shows, locked (CharSelectCommon decides which). */
-#CharSelectV4 .char_list .char_canvas:nth-child(n+4) { display: none; }
-#CharSelectV4 .char_list { max-width: 495px; }
+/* Salem (2026-12-28): up to 6 slots, bought with Union Tokens, and the Locked one after them: seven cards at most, four to a row. */
+#CharSelectV4 .char_list .char_canvas:nth-child(n+8) { display: none; }
+#CharSelectV4 .char_list { max-width: 660px; }
 #CharSelectV4 .char_list .char_canvas.umiro-locked { position: relative; opacity: .55; filter: grayscale(.7); pointer-events: none; cursor: not-allowed; }
 #CharSelectV4 .char_list .char_canvas.umiro-locked::after { content: 'Locked'; position: absolute; inset: 0; display: flex; align-items: center;
   justify-content: center; color: #000; font-weight: 900; font-size: 22px; letter-spacing: 1px; text-shadow: 0 0 6px rgba(255,255,255,.9); z-index: 5; }
@@ -107,6 +120,14 @@ append('src/UI/Components/CharSelect/CharSelectV4/CharSelectV4.css', `/* umiRO (
    (README Quest 169). To show it, change n+3 above to
    n+4 and max-width to 495px, and set UMIRO_CHAR_SLOTS to 3 (patch-umiro-ui.mjs) and chars_per_account to 3 (rathena/entrypoint.sh).
 #CharSelectV4 .char_list .char_canvas:nth-child(3) { display: block; } */`);
+
+// Salem (2026-12-28): the character server says how many slots this account has on this world (its own plus the ones bought with Union
+// Tokens; rathena/tools/umiro_slots.hpp). It sends it as the "producible" slots of HC_ACCEPT_ENTER2 (0x082d), which roBrowser reads into
+// dummy1_beginbilling; other packets leave that 0.
+patch('src/Engine/CharEngine.js', [
+  ['function onConnectionAccepted(pkt) {\n\tpkt.sex = Session.Sex;\n',
+   'function onConnectionAccepted(pkt) {\n\tpkt.sex = Session.Sex;\n\tif (typeof window !== \'undefined\' && (pkt.dummy1_beginbilling | 0) > 0) window.__umiroServerSlots = pkt.dummy1_beginbilling | 0; // umiRO slots\n'],
+]);
 
 // ---- BB (Salem, 2026-12-27): on Loki's Server nobody picks a name. The name box shows "Anonymous" and can't be changed; the umiRO
 // portal writes the member's own "AnonymousN" into the creation message on its way to Loki's character server (portal/server.mjs,

@@ -179,6 +179,12 @@ the terms of use and privacy policy will say (root README, Quest 196).
 | The log | `umiro_token_log` (login database): asked, paid, refused, waiting, tokens handed over, with who, which world, how much, when and why. Admin Hub → umiRO → Union Tokens shows it, with All, Paid, Failed or errors, and Waiting. |
 | Paying with tokens | StorytellingSalem's team change (24 tokens), once tokens are on; Athena's revive takes Athena's own tokens. |
 
+## Character slots for Union Tokens (Salem, 2026-12-28)
+
+Salem's Server starts each account with 2 character slots. More slots are bought one at a time with this world's Union Tokens: 100 for the first extra slot, then double each
+time (200, 400, 800, 1,600), up to 6 slots. Buy them from Salem outside Payon's weapon shop: "Buy with Union Tokens", then "A character slot". A slot is for this world only, for every character of the account here.
+The character server holds each account to its slots. How it works: umiro/README.md, "Round 8".
+
 ## Reviving Athena's characters with Union Tokens
 
 When a character dies on Athena's last episode, its member can revive it in the umiRO window for Union Tokens (100, then 10 more each

@@ -42,6 +42,12 @@ RUN sed -i 's|^#include "umiro_skull.hpp"$|#include "umiro_skull.hpp"\n#include 
  && sed -i 's|^int32 skill_calc_heal(block_list \*src, block_list \*target, uint16 skill_id, uint16 skill_lv, bool heal) {$|static int32 skill_calc_heal_base(block_list *src, block_list *target, uint16 skill_id, uint16 skill_lv, bool heal);\nint32 skill_calc_heal(block_list *src, block_list *target, uint16 skill_id, uint16 skill_lv, bool heal) { return umiro_team_heal(src, target, skill_calc_heal_base(src, target, skill_id, skill_lv, heal), skill_id, heal); } // umiRO teams\nstatic int32 skill_calc_heal_base(block_list *src, block_list *target, uint16 skill_id, uint16 skill_lv, bool heal) {|' src/map/skill.cpp \
  && grep -q '#include "umiro_teams.hpp"' src/map/battle.cpp && grep -q "umiro_team_damage(src, bl, flag" src/map/battle.cpp \
  && grep -q '#include "umiro_teams.hpp"' src/map/skill.cpp && grep -q "umiro_team_heal(src, target, skill_calc_heal_base" src/map/skill.cpp
+# umiRO's character slots per account and world (tools/umiro_slots.hpp; Salem, 2026-12-28): each world's own slots plus the ones bought
+# with Union Tokens, at most 6, held by the character server itself.
+COPY tools/umiro_slots.hpp src/char/umiro_slots.hpp
+RUN sed -i 's|^#include "int_guild.hpp"$|#include "int_guild.hpp"\n#include "umiro_slots.hpp"|' src/char/char_logif.cpp \
+ && sed -i 's|^\(\t\t\tsd->char_slots = MIN_CHARS;/\* cap to minimum \*/\)$|\1\n\t\tsd->char_slots = umiro_char_slots(sd->account_id, sd->char_slots); // umiRO slots|' src/char/char_logif.cpp \
+ && grep -q '#include "umiro_slots.hpp"' src/char/char_logif.cpp && grep -q "sd->char_slots = umiro_char_slots(sd->account_id, sd->char_slots);" src/char/char_logif.cpp
 RUN if [ "${MODE}" = "prere" ]; then PRERE=yes; else PRERE=no; fi \
  && sed -i 's/^#define MAX_MAP_PER_SERVER 1500 /#define MAX_MAP_PER_SERVER 2000 /' src/common/mmo.hpp \
  && grep -q "MAX_MAP_PER_SERVER 2000" src/common/mmo.hpp \

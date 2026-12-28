@@ -478,9 +478,9 @@ one of the new lands. If something goes wrong, `@episode back` closes the newest
 After merging, in hPanel → VPS → Web Console (Terminal):
 
 ```
-cd /docker/uminionclassicv001/umiro
+cd /docker/uminionclassicv001/umiro   # umiRO is its own Docker setup: "docker compose" in the top folder never touches it
 C="docker compose -f docker-compose.umiro.yml --env-file .env"
-echo "UMIRO_ODINRE_SERVER_PASSWORD=$(tr -dc A-Za-z0-9 </dev/urandom | head -c 20)" >> .env   # Athena's renewal server's own login (once)
+grep -q UMIRO_ODINRE_SERVER_PASSWORD .env || echo "UMIRO_ODINRE_SERVER_PASSWORD=$(tr -dc A-Za-z0-9 </dev/urandom | head -c 20)" >> .env   # Athena's renewal server's own login (once)
 $C build umiro-odin umiro-odinre umiro-loki umiro-salem umiro-portal umiro-client
 $C up -d
 $C logs --tail 5 umiro-db-setup umiro-odinre
@@ -489,6 +489,62 @@ $C logs --tail 5 umiro-db-setup umiro-odinre
 The first build of `umiro-odinre` compiles the game once more (20 to 40 minutes). `umiro-db-setup` makes the new database and stops
 (exit 0 is right). Then check `https://www.uminion.com/umiro/api/status`: Athena's card shows `"servers"` with `classic` and `renewal`
 both online. The episodes that were open stay open (the classic server writes them as switches the first time it starts).
+
+## Round 8 (Salem 2026-12-28, 13:52 UTC): character slots for Union Tokens
+
+Salem: "they should be able to purchase up to as many character slots as theyd like (up to a max of 6. can only have 6 max character
+slots in Loki, Salem, and Athena. Each Character Slot costs double than the last)", "it uses their uhub account to make the donation
+transaction with unionDollars for unionTokens", and the first extra slot costs "100 tokens".
+
+- **What a member gets:** each world starts with its own slots (Athena's 1, Loki's 1, Salem's 2). More are bought one at a time with
+  that world's Union Tokens: 100 for the first extra slot, then 200, 400, 800 and 1,600. Six is the most on every world. A slot is for
+  one world and every character of the account there. On Athena's a slot counts on both of its servers. The tokens come from
+  unionDollars on the member's uHub account, as before (the exchanger, "unionDollars to Union Tokens" below).
+- **Where:** Salem outside Payon's weapon shop on Salem's Server ("Buy with Union Tokens" → "A character slot"); the Union Token
+  Exchanger in Prontera on Loki's and Athena's ("Buy a character slot"), while Union Tokens are on there.
+- **The script:** `rathena/npc/umiro_char_slots.txt` (`F_UmiBuySlot`). The count is per account, in the table `umiro_char_slots` of
+  the database that `umiro_world_info` names as `athena_db` (Athena's classic database for both of Athena's servers). Every purchase
+  is in `umiro_char_slot_log` there, and in the world's log (`logmes`). Two talks at once can't both buy the same slot.
+- **The character server holds it:** before this round the slot limits were the game page's only, since rAthena's own
+  `chars_per_account` isn't used by this rAthena version. `rathena/tools/umiro_slots.hpp`, patched into `char_logif.cpp` by the
+  Dockerfile, sets each account's slots (the world's own plus the bought ones, at most 6) every time it comes to the character screen,
+  so a character in a slot past them is refused by the server itself.
+- **The game page:** the character server sends the slot count ("producible" slots, packet 0x082d). `patch-umiro-ui.mjs` keeps it
+  and shows that many cards, four to a row, with the Locked card after them until there are 6. Holding the pointer over Locked says
+  where to buy the slot.
+- **Loki's names:** a member's first character on Loki's is AnonymousN, as before. The second one is "AnonymousN 2", then
+  "AnonymousN 3" (`anonymousName` in `portal/server.mjs`). The character server takes only letters, digits and spaces in names, so
+  it's a space.
+- **Moving between Athena's servers** counts the bought slots too (`moveAthenaChars` in `portal/server.mjs`).
+- **Test:** `tests/e2e-slots.mjs` buys every slot on Loki's, Salem's and Athena's, and checks the prices, the stop at 6, the
+  refusal before buying, the new slot after, and Athena's renewal server seeing the classic server's slots.
+- **Quest 197** (root README): Athena's rates line, once its renewal episodes are in use.
+- **Quest 169** (root README, more slots) is done this way.
+
+The VPS update for this round is the same as for OneeeMorePatchhh, right above: build the four worlds, the portal and the game page,
+then `$C up -d`.
+
+## Round 9, minatureModifications (Salem 2026-12-28, 14:43 UTC): the window, skin tones, the team list
+
+- **The window:** Loki's PvP line is "8PM-8AM" (~~"EveryNight: 8PM-8AM"~~, it didn't fit); Loki's note is "Max lvl 255/70 (An
+  Easy-Medium Server)"; Salem's PvP days are "Su Tu We Th" under "PVP:" and its dot; Athena's PvP head is "PVP: Ch 2, Ep 16" and its dot
+  on one line (~~"PVP Opens ..."~~ took two); Athena's unlocks read "Chapter 1," / "Episode 3," / "unlocks at:" / "250ppl" (`nameLines`);
+  "Athena's episode:" and its dropdown sit on the right of the "*2=100ppl online at once." row (left) on a computer, and under it on a
+  phone. All in `includes/uhub/src/features/umiro/UmiroGame.tsx`.
+- **Loading screen:** "OPENING: umiRO" (the name in its own lowercase "umi"; `client/play/umiro.html`).
+- **Skin tones:** White and Olive are gone from the picker (Olive made the character disappear when turned; "white shouldnt exist").
+  "Fair" is now called **Ukrainian** (same colours). **Caramel** now has Tan's colours (it looked too much like Brown) and is the
+  default, and Tan's own square is gone. The tone numbers stay the same, so characters keep theirs (`TONES` in
+  `client/skin-palettes.mjs`, `UMIRO_SKIN_TONES` in `client/robrowser/patch-skin-tone.mjs`).
+- **Clothes changing with a skin tone:** Salem's check (`check-skin.mjs`) showed this build's Caramel changes the Novice's skin entries
+  only. The browser had kept the palettes an earlier version made (the game page stored every file for a day), which is why the
+  tones tried before still dyed the clothes and the new ones didn't. umiRO's own palettes now carry `UMIRO_LOOKS_VERSION` (2) in their
+  address and in roBrowser's stored-file name, so every browser fetches them again once, and the game page's server sends them as
+  no-cache. Raise `UMIRO_LOOKS_VERSION` whenever `skin-palettes.mjs` changes what they look like.
+- **Team list (Salem's Server):** the browser's own dropdown closed as soon as it opened (the creation window puts the focus back in the
+  name box on every click). The team list is now the window's own: a button that opens the eight teams, which stays open until a team
+  is picked or a click lands elsewhere (`umiroAddTeamPicker` in `patch-skin-tone.mjs`).
+- Character slots for Union Tokens (round 8, just above) go out in this same push.
 
 ## umiRO on the development server
 
@@ -1784,6 +1840,7 @@ Everything below is inside `umiro/` unless the path says otherwise.
 | --- | --- |
 | `e2e-athena-dropdown.mjs` | Athena's two servers (OneeeMorePatchhh): every episode's switch in many mixes (all on, one server only, many off, random off, all on again), the dropdown, picking, playing, closing an episode on a player, a closed server, characters moving between the servers with their items, and `@episode`. |
 | `e2e-tokens.mjs` | Union Tokens on Loki's and Athena's (OneeeMorePatchhh): the exchanger, the Admin Hub switch, $1 = 10 tokens after the website takes the dollars, and the log. |
+| `e2e-slots.mjs` | Character slots for Union Tokens (round 8): buying every slot on Loki's, Salem's and Athena's, 100 then double, 6 at most, the character server's refusal before and its new slot after, Athena's two servers sharing them. |
 | `e2e-play.mjs` | Makes an account through the portal, checks the bridge refuses what it should, then on each world: login → new character → select → enter the map → the welcome message arrives. Speaks the real game protocol over the WebSocket. Round 152: the Uminion login is accepted (with or without the "u"); a wrong password, a locked login and a second use of a one-time pass are refused; new Salem and Loki characters start in the Izlude Academy. |
 | `e2e-salem-npcs.mjs` | Walks Salem's custom content as a player (and, with a GM login, as a Game Master): talks to the NPCs, waits for their own words, checks map changes, buys houses, plays the lottery, fishes, runs events. About 950 lines. |
 | `e2e-salem-deep.mjs` | The deep play test (round 126): Game Master testers of many classes run every quest giver, walk all 100 Wilds lands, change class from Novice to fourth class, check the level and stat caps and one level at a time, mount, attack from hiding and cloaking, and break Emperiums on official and new castles. Local only: it makes its testers Game Masters in the test database. |
@@ -3517,7 +3574,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_payon_salem.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 295 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 298 lines.
 - **What it says it does:** umiRO Salem: Salem, outside the Payon weapon shop (round 153) Salem (2026-12-26): "make it that one can only receive unionTokens rewards or items from a character named "Salem" outside the payon weapon shop. Lets also allow this character, "Salem", be able to exchange 1 unionDollar for 10 unionTokens. This way if a user has any unionDollars, the option to convert unionDollars to unionTokens is doable" 1. Union Tokens earned anywhere (quests, bounties, the riddle, bosses, events, prizes by mail, the Union Gift Box) are no longer put in the bag. F_UmiOwe adds them to what Salem keeps for that character (table umiro_token_owed, one row per character: tokens are never shared between characters or accounts). The player collects them here. 2. Everything bought with Union Tokens is bought here: the Union Exchange's supplies, the Quartermaster's goods, the Union Tailor's costumes, the Guild Registrar's Emperium, the Union Smith's cape, the Orchard Keeper's hat, the Shore Warden's charm, the Peak Hermit's wings and the Union Artisan's ring. Those NPCs now send players here. Services paid in tokens (the Skill Trainer) stay where they are: they hand out no item. 3. unionDollars -> Union Tokens: 1 unionDollar  10 Union Tokens, one way, whole dollars, 1 to 100 at a time. Salem shows the amount and asks the player to confirm, then writes a row in umiro_ud_exchange. The umiRO portal (umiro/portal/server.mjs, processExchanges) asks the website to take the dollars from the member's own unionDollars with the member's own login, and writes the answer back ('paid' or 'refused'). Salem hands the tokens over once the row says 'paid' (credited  1 marks them handed over). Nothing is ever paid by the Union. Full story: umiro/README.md Part 1, "unionDollars to Union Tokens". 4. On/off switch for 3 (Salem, 2026-12-27: "Switch off until i say switch on"): the saved server variable $umiro_ud_swap. OneeeMorePatchhh (Salem, 2026-12-28): the exchange is on whenever Union Tokens are on (F_UmiTokensOn, npc/umiro_tokens.txt: by itself when Athena's Server opens the third classes, or earlier by the Admin Hub switch); $umiro_ud_swap still turns it on early. 0 or unset  off (the start): Salem offers no exchange. 1  on. A Game Master switches it at Salem ("(GM) unionDollar exchange is ..."). Tokens earned in the game, collecting them and buying with them work the same either way, and an exchange the website already finished is still handed over. Steps: umiro/README.md, "Switching the unionDollar exchange on or off".
 - **NPCs you can see:** Salem (payon 141,158, look 4_M_KNIGHT_GOLD)
 - **Functions other scripts can call (`callfunc`):** `F_UmiOwe`, `F_UmiOweAid`, `F_UmiOwed`

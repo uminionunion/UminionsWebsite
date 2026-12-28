@@ -75,7 +75,7 @@ export const UMIRO_WORLD_NOTES: Record<WorldId, Folded> = {
   // moved into Athena's "i" box (UMIRO_ATHENA_INFO_EXTRA).
   odin: { short: 'Max lvl of: 99/70 (Really Hard & Slow [Chapters & Episodes progress very-slowly- over MONTHS!])' },
   // Salem (2026-12-28, A.3): ~~"Max lvl 255/70 (Easy-Medium Server [with faster lvling] & UpToDate with latest Class&Job releases)."~~
-  loki: { short: 'Max lvl 255/70 (Easy-Medium Server)' },
+  loki: { short: 'Max lvl 255/70 (An Easy-Medium Server)' }, // Salem (2026-12-28): ~~(Easy-Medium Server)~~
   // Salem (2026-12-28, D4): no "[It's Recommended to Start Here:]" here any more; the yellow label over the Play button says it.
   // Salem (2026-12-28, A.5): ~~"Max lvl 255/70 (A Medium-Hard Server that's UpToDate with the latest Class&Job releases.)"~~
   salem: { short: 'Max lvl 255/70 (A Medium-Hard Server)' },
@@ -105,6 +105,7 @@ const PLAY_BUTTON_STYLE: Record<WorldId, { button: React.CSSProperties; text: Re
 // font is still wayy too large. lets lower it one more font each": 2 (~~2.5~~).
 export const UMIRO_TEXT_SCALE = { computer: 2, phone: 1.5 };
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_TWO = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']; // Salem's PvP days (2026-12-28)
 const DARK = '#9ca3af'; // the rates line's dark gray (text-gray-400)
 const BRIGHT = '#d1d5db'; // the episode line's bright gray (text-gray-300)
 const GREEN = '#86efac'; // "Online" (text-green-300)
@@ -232,8 +233,10 @@ const WoePvpRow = ({ world, fs, icon, woeFor, wideRow = false }: { world: WorldS
     void now;
     // Salem (2026-12-28, A.2, A.6, A.8): Loki's and Salem's on one line each (kept from wrapping), Athena's in two.
     // ~~`Every Night, 8PM-8AM.`~~ ~~"Sun, Tue, Wed, Thu"~~ ~~'Then on Weekends; Midnight to Midnight.'~~
-    if (p.rule === 'nightly') pvp = [`EveryNight: ${tight(p.nextStart, false)}-${tight(p.nextEnd, false)}`];
-    else if (p.rule === 'days') pvp = [days.replace(/, ([^,]+)$/, ', & $1')];
+    // Salem (2026-12-28, minatureModifications): "8PM-8AM" alone (~~`EveryNight: 8PM-8AM`~~ didn't fit), and Salem's days as
+    // "Su Tu We Th" (~~"Sun, Tue, Wed, & Thurs"~~).
+    if (p.rule === 'nightly') pvp = [`${tight(p.nextStart, false)}-${tight(p.nextEnd, false)}`];
+    else if (p.rule === 'days') pvp = [(p.days ?? []).map(d => DAY_TWO[d]).join(' ')];
     else if (p.rule === 'weekends') pvp = ['Weekends;', 'Midnight to Midnight.'];
     else pvp = ['Then on Weekends;', 'Midnight to Midnight.'];
   }
@@ -245,8 +248,9 @@ const WoePvpRow = ({ world, fs, icon, woeFor, wideRow = false }: { world: WorldS
       {/* Salem (2026-12-28, CC.1): no gap inside a group (the WoE lines, the PvP lines), like Athena's groups: margin 0 on every line. */}
       <div data-umiro-woe-group={world.id}>{woe.map((line, i) => <p key={i} className={wideRow && (line.startsWith('WoE: Tuesdays') || line.startsWith('WoE- Becomes') || line.startsWith('During: Ch')) ? 'whitespace-nowrap' : ''} style={{ margin: 0 }}>{i === 0 && woeDot && <span className="mr-1 inline-block rounded-full align-middle" style={{ ...icon(10), background: w?.active ? GREEN_DOT : DARK_DOT }} data-umiro-woe-dot={w?.active ? 'on' : 'off'} />}{line}</p>)}</div>
       {p && (
-        <div className="min-w-0 text-right" data-umiro-pvp={world.id} data-umiro-pvp-on={p.on ? 'yes' : 'no'}>
-          <p style={{ margin: 0 }}><span style={PLATINUM_TEXT} data-umiro-pvp-head>{p.rule === 'locked' ? `PVP Opens ${shortStep(p.opensAt)}` : 'PVP:'}</span> <span className="ml-1 inline-block rounded-full align-middle" style={{ ...icon(10), background: p.on ? GREEN_DOT : BRIGHT }} /></p>
+        <div className="flex-none text-right" data-umiro-pvp={world.id} data-umiro-pvp-on={p.on ? 'yes' : 'no'}>
+          {/* Salem (2026-12-28, DD): "PVP: Ch 2, Ep 16" and its dot on one line (~~"PVP Opens Ch 2, Ep 16"~~, which took two). */}
+          <p className="whitespace-nowrap" style={{ margin: 0 }}><span style={PLATINUM_TEXT} data-umiro-pvp-head>{p.rule === 'locked' ? `PVP: ${shortStep(p.opensAt)}` : 'PVP:'}</span> <span className="ml-1 inline-block rounded-full align-middle" style={{ ...icon(10), background: p.on ? GREEN_DOT : BRIGHT }} /></p>
           {pvp.filter(Boolean).map((line, i) => <p key={i} className={p.rule === 'nightly' || p.rule === 'days' ? 'whitespace-nowrap' : ''} style={{ margin: 0 }}><span style={PLATINUM_TEXT} data-umiro-pvp-line>{line}</span></p>)}
         </div>
       )}
@@ -254,6 +258,11 @@ const WoePvpRow = ({ world, fs, icon, woeFor, wideRow = false }: { world: WorldS
   );
 };
 
+/** "Chapter 1, Episode 3" as two lines, each ending in a comma: "Chapter 1," and "Episode 3,". */
+export const nameLines = (name: string): [string, string] => {
+  const m = /^(.*?,)\s*(.+)$/.exec(name || '');
+  return m ? [m[1], `${m[2]},`] : [`${name},`, ''];
+};
 /** F.3, F.4: Athena's Server's step on the left; its next two unlocks on the right (Salem's connections 1 to 5, README Part 9). */
 const AthenaSteps = ({ world, fs, icon }: { world: WorldStatus; fs: Sizer; icon: Sizer }) => {
   const players = world.unlocks?.players ?? null;
@@ -265,12 +274,15 @@ const AthenaSteps = ({ world, fs, icon }: { world: WorldStatus; fs: Sizer; icon:
   // (UMIRO_AGE_NOTES.odin), and "Latest Chapter/Episode & Classes" moved down beside the second unlock, left of it.
   const stepLine = world.episode;
   const right: React.ReactNode[] = first ? [
-    <span key="a" style={{ color: firstColor }} data-umiro-unlock={first.step} data-umiro-unlock-reached={first.reached ? 'yes' : 'no'}><Dot color={first.reached ? GREEN_DOT : DARK} icon={icon} />{first.name},</span>,
+    // Salem (2026-12-28, EE): "Chapter 1," and "Episode 3," on lines of their own (~~"Chapter 1, Episode" then "3,"~~).
+    <span key="a" style={{ color: firstColor }} data-umiro-unlock={first.step} data-umiro-unlock-reached={first.reached ? 'yes' : 'no'}><Dot color={first.reached ? GREEN_DOT : DARK} icon={icon} />{nameLines(first.name)[0]}</span>,
+    <span key="a2" style={{ color: firstColor }}>{nameLines(first.name)[1]}</span>,
     <span key="b" style={{ color: firstColor }}>unlocks at:</span>,
     <span key="c" style={{ color: firstColor }}>{first.need.toLocaleString()}ppl*<sup>2</sup></span>,
     '',
     ...(second ? [
-      <span key="d" style={{ color: secondColor }} data-umiro-unlock={second.step}>{first.reached && <Dot color={second.reached ? GREEN_DOT : DARK} icon={icon} />}{second.name},</span>,
+      <span key="d" style={{ color: secondColor }} data-umiro-unlock={second.step}>{first.reached && <Dot color={second.reached ? GREEN_DOT : DARK} icon={icon} />}{nameLines(second.name)[0]}</span>,
+      <span key="d2" style={{ color: secondColor }}>{nameLines(second.name)[1]}</span>,
       <span key="e" style={{ color: secondColor }}>unlocks at:</span>,
       <span key="f" style={{ color: secondColor }}>{second.need.toLocaleString()}ppl</span>,
     ] : []),
@@ -279,8 +291,8 @@ const AthenaSteps = ({ world, fs, icon }: { world: WorldStatus; fs: Sizer; icon:
   // unlock, then "Latest Chapter/Episode & Classes" (left) beside the second unlock (right). ~~One left group of five lines (the step,
   // "Latest ...", the 18+ lines) beside both unlocks~~.
   const line = { margin: 0 };
-  const yellow = right.slice(0, 3);
-  const blue = right.slice(4);
+  const yellow = right.slice(0, 4);
+  const blue = right.slice(5);
   return (
     // Both sides share the width, and the right side wraps (~~'minmax(0, 1fr) auto'~~ squeezed the left side at the bigger text).
     <div className="mb-1 grid gap-x-3 gap-y-4" style={{ gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)' }} data-umiro-athena-steps>
@@ -326,7 +338,7 @@ export const WOE_LIVE_BOX: React.CSSProperties = {
   backgroundImage: 'linear-gradient(45deg, rgba(167,116,0,.30) 0%, rgba(220,176,0,.26) 22%, rgba(255,226,122,.22) 48%, rgba(255,247,200,.18) 62%, rgba(255,214,51,.24) 80%, rgba(201,154,26,.30) 100%)',
   border: '1px solid #ffd633', color: WOE_LIVE_TEXT,
 };
-const AthenaPicker = ({ athena, fs, onChanged }: { athena: AthenaForMember; fs: Sizer; onChanged: () => void }) => {
+const AthenaPicker = ({ athena, fs, onChanged, count = null }: { athena: AthenaForMember; fs: Sizer; onChanged: () => void; count?: React.ReactNode }) => {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [sure, setSure] = useState<number | null>(null);
@@ -357,15 +369,17 @@ const AthenaPicker = ({ athena, fs, onChanged }: { athena: AthenaForMember; fs: 
   };
   // Salem (2026-12-28, OneeeMorePatchhh): every episode in the list, each one open or closed on its own switch (~~only the episodes
   // up to the world's step, "Play an earlier episode"~~). A closed one shows but can't be picked.
-  if (!athena.steps.length && !athena.dead.length) return null;
+  if (!athena.steps.length && !athena.dead.length) return <>{count}</>;
   const closedPick = athena.choice > 0 && athena.choiceOpen === false;
   return (
-    <div className="mt-2" style={fs(12)} data-umiro-athena-picker>
+    <div style={fs(12)} data-umiro-athena-picker>
+      <div className="flex flex-wrap items-start justify-between gap-x-3 lg:flex-nowrap" data-umiro-athena-count-row>
+      <div className="min-w-0 lg:flex-1">{count}</div>
       {athena.steps.length > 0 && (
-        <label className="flex flex-wrap items-center gap-2 text-gray-300">
+        <label className="mt-1 ml-auto flex flex-none flex-col items-end gap-1 text-right text-gray-300" data-umiro-athena-episode-box>
           <span>Athena's episode:</span>
           <select value={athena.choice} disabled={busy} onChange={e => { void pick(Number(e.target.value)); }}
-            className="rounded border border-white/20 bg-[#0b1220] px-2 py-1 text-white" style={fs(12)} data-umiro-athena-episode>
+            className="rounded border border-white/20 bg-[#0b1220] px-2 py-1 text-white" style={{ ...fs(12), maxWidth: '14em' }} data-umiro-athena-episode>
             <option value={0}>The newest open episode</option>
             {athena.steps.map(x => (
               <option key={x.step} value={x.step} disabled={x.open === false && x.step !== athena.choice} data-umiro-athena-step={x.step} data-umiro-athena-open={x.open === false ? 'no' : 'yes'}>
@@ -375,6 +389,7 @@ const AthenaPicker = ({ athena, fs, onChanged }: { athena: AthenaForMember; fs: 
           </select>
         </label>
       )}
+      </div>
       {closedPick && <p className="mt-1 text-amber-200" data-umiro-athena-closed>The episode you picked is closed for now. Pick another one to play.</p>}
       {athena.dead.map(d => {
         const price = athena.revivePrice ?? UMIRO_REVIVE_TOKENS;
@@ -615,8 +630,10 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
                       ? UMIRO_WORLD_NOTES.salem.short
                       : <More text={UMIRO_WORLD_NOTES[world.id]} />}
                   </p>
-                  {world.id === 'odin' && <AthenaCount world={world} fs={fs} icon={icon} />}
-                  {world.id === 'odin' && account?.athena && <AthenaPicker athena={account.athena} fs={fs} onChanged={() => { void loadAccount(); }} />}
+                  {/* Salem (2026-12-28, CC): the episode dropdown on the right of the "*2=100ppl online at once." row (~~below it~~). */}
+                  {world.id === 'odin' && (account?.athena
+                    ? <AthenaPicker athena={account.athena} fs={fs} onChanged={() => { void loadAccount(); }} count={<AthenaCount world={world} fs={fs} icon={icon} />} />
+                    : <AthenaCount world={world} fs={fs} icon={icon} />)}
                 </div>
               ))}
               </div>

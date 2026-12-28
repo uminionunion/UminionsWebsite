@@ -338,11 +338,21 @@ async function loadAthenaReached() {
     athenaReached = rows.map(r => Number(r.step));
   } catch { /* next minute */ }
 }
-/** "AnonymousN" for a member: their number for good, made the first time (Loki's Server). */
+/** "AnonymousN" for a member: their number for good, made the first time (Loki's Server). A member with more than one character
+ * there (slots bought with Union Tokens; Salem, 2026-12-28) gets "AnonymousN 2", "AnonymousN 3" and so on for the others (a space: the
+ * character server takes only letters, digits and spaces in names), since two
+ * characters can't share a name. */
 export async function anonymousName(memberId) {
   await db().query(`INSERT IGNORE INTO ${loginTable('umiro_anon')} (uminion_user_id, made_at) VALUES (?, UTC_TIMESTAMP())`, [memberId]);
   const [[row]] = await db().query(`SELECT n FROM ${loginTable('umiro_anon')} WHERE uminion_user_id = ?`, [memberId]);
-  return `${ANON_PREFIX}${row.n}`;
+  const base = `${ANON_PREFIX}${row.n}`;
+  try {
+    const [taken] = await db().query(`SELECT name FROM ${worldTable('loki', 'char')} WHERE name = ? OR name LIKE ?`, [base, `${base} %`]);
+    const names = new Set(taken.map(r => r.name));
+    if (!names.has(base)) return base;
+    for (let k = 2; k <= 15; k++) if (!names.has(`${base} ${k}`)) return `${base} ${k}`;
+  } catch { /* the plain name; the character server says if it's taken */ }
+  return base;
 }
 /** Notes the first time Athena's next step's count is reached (the dot stays green even if fewer people are on later). */
 async function noteAthenaMilestone(odin) {
@@ -641,7 +651,13 @@ export async function moveAthenaChars(accountId, from, to, step) {
     } catch { return { status: 200, body: { moved, stayed } }; } // that server hasn't made its tables yet: nothing to move
     if (!chars.length) return { status: 200, body: { moved, stayed } };
     let slots = 1;
-    try { const [[v]] = await conn.query(`SELECT v FROM ${worldTable(to, 'umiro_world_info')} WHERE k = 'char_slots'`); slots = Number(v?.v || 1); } catch {
+    try {
+      const [[v]] = await conn.query(`SELECT v FROM ${worldTable(to, 'umiro_world_info')} WHERE k = 'char_slots'`);
+      slots = Number(v?.v || 1);
+      // Slots bought with Union Tokens count on both of Athena's servers (npc/umiro_char_slots.txt; Salem, 2026-12-28), at most 6.
+      const [[b]] = await conn.query(`SELECT bought FROM ${odinTable('umiro_char_slots')} WHERE account_id = ?`, [accountId]).catch(() => [[null]]);
+      slots = Math.min(6, slots + Number(b?.bought || 0));
+    } catch {
       return { status: 503, body: { error: `Athena's ${to === 'odinre' ? 'renewal' : 'classic'} server hasn't started yet. Try again in a few minutes.` } };
     }
     await ensureStash(conn, from);

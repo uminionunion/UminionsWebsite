@@ -71,3 +71,9 @@ own mailbox for Salem. See `umiro/README.md`, "Mail to Salem".
 - **More slots:** `UMIRO_CHARS_PER_ACCOUNT` for `umiro-loki` and `UMIRO_CHAR_SLOTS.loki`, together; see "Anonymous names" for names.
 - **Change rates:** `rathena/worlds/loki/conf/battle_conf.txt` (rebuild Loki), and the window's rates line `UMIRO_WORLD_RATES.loki`.
 - **A Loki-only script:** put it in `rathena/npc/` and add `npc: npc/custom/umiro/<file>` to `rathena/worlds/loki/scripts.conf`.
+
+## Character slots for Union Tokens (Salem, 2026-12-28)
+
+Loki's Server starts each account with 1 character slot. A second character is named "AnonymousN 2", a third "AnonymousN 3". More slots are bought one at a time with this world's Union Tokens: 100 for the first extra slot, then double each
+time (200, 400, 800, 1,600), up to 6 slots. Buy them from the Union Token Exchanger in Prontera ("Buy a character slot") while Union Tokens are on. A slot is for this world only, for every character of the account here.
+The character server holds each account to its slots. How it works: umiro/README.md, "Round 8".

@@ -42,6 +42,9 @@ function patch(file, edits) {
   console.log(`[umiRO skin tone] patched ${file}`);
 }
 
+// Raise this whenever umiRO's palettes (skin-palettes.mjs) change, so every browser fetches them again (see the FileManager patch).
+export const UMIRO_LOOKS_VERSION = 2; // 2: minatureModifications, 2026-12-28
+
 export const PICKER = `
 /* ---- umiRO: skin tone picker on the creation screen (umiro/client/robrowser/patch-skin-tone.mjs) ----
    CCC.1 (Salem, 2026-12-27): on every world, inside the creation window, in the empty space under the name box, laid out like the
@@ -49,8 +52,12 @@ export const PICKER = `
 const UMIRO_SKIN_DEFAULT = 3; // Caramel (Salem, 2026-12-28: "Caramel Colour be the default skin tone for everyone to start with")
 const UMIRO_ONYX = 100;        // hair palette for Onyx (skin-palettes.mjs ONYX_HAIR)
 const UMIRO_DORAM = 4218;      // roBrowser's RACE.DORAM
+// The tone numbers stay as they were (characters keep theirs); the third item hides a tone from the picker.
+// Salem (2026-12-28, minatureModifications): ~~White~~ and ~~Olive~~ taken out ("white shouldnt exist"; Olive made the character
+// disappear when turned); "Fair" is now called "Ukrainian" (same colours); "Tan" is now called "Caramel" and is the default: Caramel
+// takes Tan's colours (skin-palettes.mjs TONES[3]), so it no longer looks like Brown, and Tan's own square is gone.
 const UMIRO_SKIN_TONES = [
-	['White', '#f6e3d6'], ['Fair', '#efc9a6'], ['Tan', '#d9a477'], ['Caramel', '#bf8452'], ['Golden yellow', '#e7c25a'], ['Olive', '#a99a5b'],
+	['White', '#f6e3d6', true], ['Ukrainian', '#efc9a6'], ['Tan', '#d9a477', true], ['Caramel', '#d9a477'], ['Golden yellow', '#e7c25a'], ['Olive', '#a99a5b', true],
 	['Brown', '#8a5a3b'], ['Black', '#4a2f22'], ['Pink', '#f2a6c0'], ['Purple', '#9b72c9'], ['Green', '#7fb36a'], ['Blue', '#6f97d6']
 ];
 // Teams on Salem's Server (Salem, 2026-12-28; rathena/npc/salem/salem_teams.txt). The body palette carries tone and team:
@@ -101,15 +108,65 @@ function umiroAddTeamPicker(root, model) {
 	word.style.cssText = 'cursor:help;text-decoration:underline dotted;';
 	const dot = document.createElement('span');
 	dot.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid #9ca3af;flex:none;';
+	// Salem (2026-12-28, minatureModifications): the browser's own dropdown closed at once (the creation window puts the focus back in
+	// the name box on every click), so the team list is the window's own: a button that opens a list of the eight teams, which stays
+	// open until a team is picked or a click lands elsewhere. A hidden <select> keeps the value (and lets scripts set it).
 	const sel = document.createElement('select');
-	sel.setAttribute('aria-label', 'Team');
-	sel.style.cssText = 'font:12px Arial,sans-serif;max-width:112px;padding:1px;border:1px solid #9ca3af;border-radius:2px;background:#fff;color:#111;';
+	sel.setAttribute('aria-hidden', 'true');
+	sel.tabIndex = -1;
+	sel.style.display = 'none';
 	UMIRO_TEAMS.forEach(([label], i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = label; sel.appendChild(o); });
+	const pickBox = document.createElement('div');
+	pickBox.style.cssText = 'position:relative;flex:1;min-width:0;';
+	const btn = document.createElement('button');
+	btn.type = 'button';
+	btn.className = 'umiro-team-button';
+	btn.setAttribute('aria-label', 'Team');
+	btn.setAttribute('aria-haspopup', 'listbox');
+	btn.setAttribute('aria-expanded', 'false');
+	btn.style.cssText = 'width:112px;display:flex;justify-content:space-between;align-items:center;font:12px Arial,sans-serif;padding:1px 4px;border:1px solid #9ca3af;' +
+		'border-radius:2px;background:#fff;color:#111;cursor:pointer;text-align:left;touch-action:manipulation;';
+	const btnText = document.createElement('span');
+	btnText.style.cssText = 'overflow:hidden;white-space:nowrap;text-overflow:ellipsis;';
+	const caret = document.createElement('span');
+	caret.textContent = '\u25be';
+	caret.style.cssText = 'margin-left:4px;flex:none;';
+	btn.appendChild(btnText); btn.appendChild(caret);
+	const list = document.createElement('div');
+	list.className = 'umiro-team-list';
+	list.setAttribute('role', 'listbox');
+	list.style.cssText = 'display:none;position:absolute;left:0;top:100%;width:132px;z-index:40;background:#fff;border:1px solid #6b7280;border-radius:2px;' +
+		'box-shadow:0 2px 6px rgba(0,0,0,.35);padding:2px 0;';
+	const options = UMIRO_TEAMS.map(([label, colour], i) => {
+		const o = document.createElement('button');
+		o.type = 'button';
+		o.setAttribute('role', 'option');
+		o.dataset.umiroTeam = String(i);
+		o.style.cssText = 'display:flex;align-items:center;gap:5px;width:100%;padding:3px 6px;border:0;background:transparent;color:#111;font:12px Arial,sans-serif;' +
+			'text-align:left;cursor:pointer;touch-action:manipulation;';
+		const sw = document.createElement('span');
+		sw.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid #9ca3af;flex:none;background:' + (colour || 'transparent') + ';';
+		const tx = document.createElement('span');
+		tx.textContent = label;
+		o.appendChild(sw); o.appendChild(tx);
+		o.addEventListener('mouseenter', () => { o.style.background = '#e5e7eb'; });
+		o.addEventListener('mouseleave', () => { o.style.background = 'transparent'; });
+		list.appendChild(o);
+		return o;
+	});
+	pickBox.appendChild(btn); pickBox.appendChild(list);
 	const show = () => {
 		const t = window.__umiroTeam | 0;
 		dot.style.background = UMIRO_TEAMS[t][1] || 'transparent';
+		btnText.textContent = UMIRO_TEAMS[t][0];
+		options.forEach((o, i) => { o.setAttribute('aria-selected', i === t ? 'true' : 'false'); o.style.fontWeight = i === t ? 'bold' : 'normal'; });
 	};
-	sel.addEventListener('mousedown', (e) => e.stopPropagation());
+	const setTeam = (t) => { sel.value = String(t); window.__umiroTeam = t | 0; show(); umiroApplyLook(model); };
+	const openList = (on) => { list.style.display = on ? 'block' : 'none'; btn.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+	// Every press inside stays inside: the creation window never sees it (so it can't take the focus or close the list).
+	[btn, list].forEach((el) => ['mousedown', 'pointerdown', 'touchstart', 'mouseup', 'pointerup'].forEach((t) => el.addEventListener(t, (e) => e.stopPropagation())));
+	btn.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); openList(list.style.display === 'none'); });
+	options.forEach((o, i) => o.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); setTeam(i); openList(false); }));
 	sel.addEventListener('change', () => { window.__umiroTeam = Number(sel.value) | 0; show(); umiroApplyLook(model); });
 	// The explanation: yellow, like the job names, until a click anywhere else.
 	let tip = null;
@@ -133,9 +190,14 @@ function umiroAddTeamPicker(root, model) {
 	word.addEventListener('mousedown', (e) => e.stopPropagation());
 	word.addEventListener('click', open);
 	word.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') open(e); });
-	const away = (e) => { if (!box.isConnected) { document.removeEventListener('pointerdown', away, true); return; } if (tip && !tip.contains(e.target) && e.target !== word) hide(); };
+	const away = (e) => {
+		if (!box.isConnected) { document.removeEventListener('pointerdown', away, true); return; }
+		const path = typeof e.composedPath === 'function' ? e.composedPath() : [e.target];
+		if (tip && !path.includes(tip) && !path.includes(word)) hide();
+		if (!path.includes(pickBox)) openList(false); // a click elsewhere closes the team list
+	};
 	document.addEventListener('pointerdown', away, true);
-	box.appendChild(word); box.appendChild(dot); box.appendChild(sel);
+	box.appendChild(word); box.appendChild(dot); box.appendChild(pickBox); box.appendChild(sel);
 	(root.querySelector('#charcreate_v4') || root).appendChild(box);
 	show();
 }
@@ -206,8 +268,8 @@ function umiroAddSkinPicker(root, model) {
 	const pick = (tone) => {
 		window.__umiroSkin = tone;
 		umiroApplyLook(model);
-		buttons.forEach((b, i) => {
-			const on = i === tone;
+		buttons.forEach((b) => {
+			const on = Number(b.dataset.umiroSkin) === tone;
 			b.style.boxShadow = on ? '0 0 0 2px #ffffff, 0 0 0 3px #6b7280' : 'none';
 			b.setAttribute('aria-checked', on ? 'true' : 'false');
 		});
@@ -230,7 +292,7 @@ function umiroAddSkinPicker(root, model) {
 		buttons.push(b);
 		grid.appendChild(b);
 	};
-	UMIRO_SKIN_TONES.forEach(([label, color], i) => add(i, label, color));
+	UMIRO_SKIN_TONES.forEach(([label, color, hidden], i) => { if (!hidden) add(i, label, color); });
 	(root.querySelector('#charcreate_v4') || root).appendChild(box);
 	umiroAddTeamPicker(root, model); // Salem's Server only (Teams, 2026-12-28)
 	pick(UMIRO_SKIN_DEFAULT);
@@ -272,6 +334,21 @@ function umiroAddSkinPicker(root, model) {
 
 // Only when run as a program (tests import PICKER to try it in a browser page).
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+// minatureModifications (Salem, 2026-12-28): Salem saw Caramel, Brown, Black, Golden yellow, Green and Blue still dye the clothes after
+// the fix, while the tones never tried before (Purple, Pink) were right: the game page keeps every file it fetched (in the browser's
+// own cache and roBrowser's stored copy, ResourceCache) for a day, so the palettes made by an earlier version stayed. umiRO's own
+// palettes (bodies 100 to 203, Onyx hair 100, faces _s100 to _s111) now carry UMIRO_LOOKS_VERSION in their address and in roBrowser's
+// cache name, so a new version is fetched once; raise it whenever skin-palettes.mjs changes what they look like. The game page's
+// server (umiro-client.mjs) also sends them as no-cache from now on.
+patch('src/Core/FileManager.js', [
+  ['		const namespace = FileManager.getCacheNamespace();\n		const normalizedPath = ResourceCache.normalizePath(filename);\n',
+   '		// umiRO: its own palettes are fetched again for each UMIRO_LOOKS_VERSION (umiro/client/robrowser/patch-skin-tone.mjs)\n' +
+   '		const umiroLooks = /_(?:1\\d\\d|20[0-3]|s1\\d\\d)\\.pal$/i.test(filename);\n' +
+   '		if (umiroLooks) url += (url.indexOf(\'?\') < 0 ? \'?\' : \'&\') + \'umiro-looks=' + UMIRO_LOOKS_VERSION + '\';\n' +
+   '		const namespace = FileManager.getCacheNamespace() + (umiroLooks ? \'|umiro-looks-' + UMIRO_LOOKS_VERSION + '\' : \'\');\n' +
+   '		const normalizedPath = ResourceCache.normalizePath(filename);\n'],
+]);
+
 patch('src/UI/Components/CharCreate/CharCreateCommon.js', [
   ['export function createCharCreate(config) {', PICKER + '\nexport function createCharCreate(config) {'],
   ['	Component.init = function init() {\n		const root = this.getRoot();\n',

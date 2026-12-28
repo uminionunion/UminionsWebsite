@@ -11,9 +11,11 @@
 // colours. ~~Skin shades found by colour (warm, light, not too vivid)~~: that picked a Novice's tan clothes and missed its skin.
 // Only if entries 128 to 135 hold nothing skin-like (a sprite drawn another way) does the colour test decide, as before.
 export const SKIN_FIRST = 100;
-// White, Fair, Tan, Caramel, Golden yellow, Olive, Brown, Black, Pink, Purple, Green, Blue: the lightest shade of each.
+// White, Fair, Tan, Caramel, Golden yellow, Olive, Brown, Black, Pink, Purple, Green, Blue: the lightest shade of each. The numbers stay
+// (characters keep theirs). Salem (2026-12-28, minatureModifications): Caramel takes Tan's colours (~~[198, 138, 82]~~, too close to
+// Brown) and is the default; the picker calls Fair "Ukrainian" and no longer offers White, Tan or Olive (patch-skin-tone.mjs).
 export const TONES = [
-  [255, 236, 222], [250, 218, 190], [222, 174, 128], [198, 138, 82], [246, 214, 112], [196, 170, 116],
+  [255, 236, 222], [250, 218, 190], [222, 174, 128], [222, 174, 128], [246, 214, 112], [196, 170, 116],
   [150, 96, 62], [92, 58, 40], [255, 168, 196], [178, 120, 226], [120, 206, 120], [118, 166, 240],
 ];
 const BODY = '\u00b8\u00f6'; // 몸 in CP949, as the browser's path spells it
