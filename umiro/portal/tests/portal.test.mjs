@@ -8,11 +8,21 @@ import { createRequire } from 'node:module';
 import {
   WORLDS, woeScheduleFor, buildTargetMap, wsTargetFromPath, gameUsernameFor, checkGamePassword, readTokenCookie, woeStatus, zonedTimeToUtc, parseIdList,
   LOGIN_PORTS, readLoginPacket, rewriteLoginPacket, refuseLoginPacket, newGameKey,
+  racesForWorld,
 } from '../lib.mjs';
 
 const require = createRequire(import.meta.url);
 const WebSocket = require('ws');
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
+
+test('Races by world (Salem, 2026-12-28, MiniPatchOneMore): all on Salem and Loki; Athena three until Chapter 7, Episode 1', () => {
+  assert.deepEqual(racesForWorld('salem'), { races: [3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], powers: true });
+  assert.deepEqual(racesForWorld('loki').races.length, 14);
+  assert.deepEqual(racesForWorld('odin', new Set([11, 201])), { races: [3, 6, 7], powers: false }); // the classic server never plays Ch7
+  assert.deepEqual(racesForWorld('odinre', new Set([11, 151])), { races: [3, 6, 7], powers: false });
+  assert.deepEqual(racesForWorld('odinre', new Set([201])), { races: [3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], powers: true });
+  assert.deepEqual(racesForWorld('elsewhere'), { races: [], powers: false });
+});
 
 test('WoE: Tuesdays and Saturdays, 5:30 to 7:30 PM Eastern, in winter and in summer time', () => {
   // Saturday Dec 26, 2026: 5:30 PM EST = 22:30 UTC.

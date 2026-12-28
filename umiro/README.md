@@ -546,6 +546,69 @@ then `$C up -d`.
   is picked or a click lands elsewhere (`umiroAddTeamPicker` in `patch-skin-tone.mjs`).
 - Character slots for Union Tokens (round 8, just above) go out in this same push.
 
+## Round 10, MiniPatchOneMore (Salem 2026-12-28, 18:38 to 19:51 UTC): races, harder monsters, launcher fixes, uHub buttons
+
+- **"Skin Tone" is now "Race:".** Each colour is a race with its own powers. Salem's Server and Loki's Server have every race; Athena's
+  Server shows only **Caramel (LeaveMeAlone)**, **Brown (ChocolateBears)** and **Black (OnyxShadows)**, as colours with no powers, until
+  **Chapter 7, Episode 1** (one life); there every race and every power counts, and only Earthlings found guilds. Before that, anyone
+  founds a guild with an Emperium on Athena's. Teams stay on Salem's Server only.
+- **The races** (Salem's words in `npc/umiro_races.txt`; the creation screen shows each one when the pointer rests on its square):
+
+| # | Race (colour) | What it does |
+|---|---|---|
+| 1 | Ghost (locked) | 1 Union Token after the character is made (Salem in Payon; the Union Token Exchanger on Loki's and Athena's). A level 10 Cloak; double magic damage taken while cloaked; double damage attacking out of Cloak. |
+| 3 | LeaveMeAlone (Caramel, default) | +0.01% ASPD a level; walks faster (like Increase AGI 7); 1 in 20 physical or ranged hits on them cast a level 4 Stone Curse on the attacker (not in WoE; not in towns during PvP). |
+| 4 | LightningFolk (golden yellow) | +1.25 AGI and +1.25 LUK a level. |
+| 6 | ChocolateBears (brown) | +1% HP a level; immune to poison, stun, freeze and stone; sleep lasts 3x and nothing wakes them; a level 1 Land Protector with no gemstones. |
+| 7 | OnyxShadows (black) | +1% VIT and +1% SP a level, +1.25% DEF and MDEF a level; a level 1 Guillotine Fist with no prerequisites. |
+| 8 | Dragons (pink) | +2.25 STR and +2.25 INT a level; +15 HP and SP a level every 6 seconds while sitting; a Talkie Box with no trap, one at a time. |
+| 9 | Minotaurs (purple) | +1.25 INT and +1.25% MATK a level; a level 7 Bash. |
+| 10 | HumanDruids (darker green) | +1.25 DEX and +1% ranged damage a level; a level 1 Spider Web with no cobweb (not in towns; one at a time; 4x the wait); a Professor who knows Spider Web keeps up to 6. |
+| 11 | MerFolk (blue) | A level 2 Deluge around them, free; it washes out Fire Walls near them; a level 1 Water Ball. |
+| 12 | The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!! (red) | +1.25 STR a level; a level 2 Fire Wall behind them as they walk (half the SP; not in towns or within 20 cells of a portal); immune to Spider Web; freeze lasts twice as long. |
+| 13 | AlienFolk (bright orange) | Physical attacks from people do nothing to them during PvP (not in WoE); ranged and magic still hurt. |
+| 14 | GlacialFolk (deep navy blue) | A level 2 Storm Gust around them every 6 seconds (not in towns); +0.25% MATK and MDEF a level; a level 2 Ice Wall behind them as they walk (half the SP; not in WoE, towns, or within 20 cells of a portal). |
+| 15 | Earthlings (very light green) | Everything hurts twice as much; poison, stun, freeze and stone last twice as long; ASPD 0.01% slower a level; +3.25 LUK and +1.25% crit damage a level; only Earthlings found guilds with an Emperium; born carrying one. |
+| 16 | The Kind HolyUndeadFolk (dark gray) | A level 3 Heal that heals from 8 AM to 8 PM and hurts from 8 PM to 8 AM (Eastern); immune to poison, stone and sleep; a level 5 Enchant Poison. |
+| 17 | The-FreshWater-RiverAquaPpl (aqua) | Immune to freeze; +0.1% ASPD a level; a level 2 Frost Diver (1 second cast, 10 second wait, not in WoE); a class that knows Frost Diver does double damage with it. |
+
+- **How it is built:** the look (body palette) is now 100 + team x 19 + race, race 18 = none, 251 the last (~~x 13~~: 18 races need
+  19 steps); `client/skin-palettes.mjs` makes the palettes, and each world changed its saved looks once at start-up (`entrypoint.sh`,
+  `look_version` 2; White, Tan and Olive characters became LeaveMeAlone). At log-in `npc/umiro_races.txt` writes the race to the
+  character variable `umi_race` and whether its powers count to `umi_races_live`; the stats and race skills are a bonus script; the
+  walls and auras run on a 3-second timer. The game server's own rules (damage, immunities, durations, skill items, cooldowns, cast
+  times, the night Heal, guilds) are `tools/umiro_races.hpp`, patched into rAthena by the Dockerfile, with three script commands in
+  `tools/umiro_races_script.inc`. The portal says which races each world offers (`GET /umiro/api/races`, `racesForWorld` in
+  `portal/lib.mjs`) and saves the creation screen's pick. Salem's Union Mirror changes the race any time (not Ghost, which is bought).
+- **Monsters above level 10 are 10 times harder** on Salem's and Loki's Servers (HP and attack x10, `UMIRO_MOB_HARDER: "10"` in
+  `docker-compose.umiro.yml`, `umiro_mob_harder` in `tools/umiro_races.hpp`); level 10 and below stay the same. The Emperium keeps its
+  own HP (it's the castle's prize; 10x would make each War of Emperium break take ten times as long); castle guardians are 10x. Athena's keeps the
+  episodes' own monsters. Set it to "1" to switch it off.
+- **Turning the character on the creation screen:** pressing the left or right arrow many times made the character disappear (the
+  direction went below -8); it now stays between 0 and 7. The first look is drawn when the screen opens, so it no longer starts as
+  Ghost's colour.
+- **Doram team colours:** the Doram's palette name (묘족) isn't its body's file name (`summoner_<sex>.spr`), so no team palette was made
+  for it; `skin-palettes.mjs` now reads the summoner's body.
+- **Team words:** the team explanation is in the bright-gray platinum font, each team's name in its own colours (Onyx white with a black
+  edge, Fire Loki's red from the bottom up, Water Athena's blue to sky blue, Gold the WoE gold, Earth light to dark green, Pink rose to
+  magenta, Ghost light purple to purple).
+- **The window:** "*2=100ppl online at once." moved down into the small print at the bottom, in the same size; Salem's WoE reads
+  "WoE: Every- Day-" / "From 5:30PM-7:30PM".
+- **The uHub:** on phones the top-left button is now the umiRO double sword (like button 25: it closes the uHub and opens the umiRO
+  window), and the old Home button (the profile picture) takes turns with Front Page in the bottom-left slot, every 8.9 seconds
+  (`MOBILE_BOTTOM_LEFT_ROTATE_MS`; another entry goes in by raising `MOBILE_BOTTOM_LEFT_ENTRIES`). On computers a big umiRO double sword
+  sits right of the cover. Both in `includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx`.
+- **Which code is ours:** `itemAndSprite_List/code-origins.md` compares the original rAthena and roBrowser files with what umiRO
+  changes, file by file and line by line (`itemAndSprite_List/tools/compare-code.py`), and `itemAndSprite_List/umiro-naming-plan.md` is
+  the plan for umiRO's own names (nothing renamed yet).
+- **Not exactly as asked (yet):** the Red race's Fire Wall is left out of towns altogether (Salem: it should hurt monsters there but not
+  people); a Professor's Spider Webs keep their usual time (Salem: double); the MerFolk wash out Fire Walls within 3 cells of themselves.
+  Quest 198 in the main README.
+- **Tests:** `tests/e2e-salem-deep.mjs` part `races` (stats, race skills, the Dragons' rest, the walls and auras, AlienFolk and Earthlings
+  in PvP, the night Heal, guilds, the Earthling's Emperium, Ghost for a Union Token, monsters x10), part `skins` (every race at the
+  Mirror, every other tester female with its own hairstyle, a class change, a skill and a quest each), part `creation`;
+  `tests/e2e-athena-races.mjs` (Athena's three races, Chapter 7, Episode 1, guilds); `portal/tests` (`racesForWorld`).
+
 ## umiRO on the development server
 
 The local preview (http://localhost:4002, `local-preview/launch.ps1`) runs the same umiRO as the VPS: after the preview is up, run
@@ -3234,11 +3297,12 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_classes.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 185 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 190 lines.
 - **What it says it does:** umiRO Salem: class upgrades Every class line on Salem gets an upgrade of its own, always on, that grows with the class's tier: tier 1 first class (Swordsman, Magician ... Taekwon, Gunslinger, Ninja, Summoner), tier 2 second class, tier 3 transcendent second class, tier 4 third class, tier 5 fourth class. A Novice gets +1 to every stat; a Super Novice line counts as tier 2 (Expanded Super Novice 4, Hyper Novice 5). Each upgrade is: + tier to the line's main stat, its signature skills hit 4% harder per tier (20% for a fourth class), and one perk of its own (more HP, healing, critical, ranged damage and so on, also per tier). The Class Mentor in Union Town (130,136) shows a character's own upgrade and every line's. How it works: F_UmiClassLine finds the line and tier, F_UmiClassApply turns that line's template into a timed bonus (bonus_script) renewed every minute while the character is online, from log-in on.
 - **NPCs you can see:** Class Mentor (umi_town 130,136, look 4_M_JOB_KNIGHT2)
 - **Hidden NPCs (no spot on a map; timers, templates or shops):** `Salem Class Upgrades`, `Salem Fourth Trial Count#umi`
 - **Functions other scripts can call (`callfunc`):** `F_UmiClassLine`, `F_UmiClassInfo`, `F_UmiClassApply`
+- **Server-wide saved values (`$` variables, kept across restarts):** `$umi_race_rule`, `$umi_team_rule`
 - **Timers and triggers:** `OnInit`, `OnPCBaseLvUpEvent`, `OnPCJobLvUpEvent`, `OnPCLoginEvent`
 
 ### `npc/salem/salem_clock.txt`
@@ -3574,7 +3638,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_payon_salem.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 298 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 301 lines.
 - **What it says it does:** umiRO Salem: Salem, outside the Payon weapon shop (round 153) Salem (2026-12-26): "make it that one can only receive unionTokens rewards or items from a character named "Salem" outside the payon weapon shop. Lets also allow this character, "Salem", be able to exchange 1 unionDollar for 10 unionTokens. This way if a user has any unionDollars, the option to convert unionDollars to unionTokens is doable" 1. Union Tokens earned anywhere (quests, bounties, the riddle, bosses, events, prizes by mail, the Union Gift Box) are no longer put in the bag. F_UmiOwe adds them to what Salem keeps for that character (table umiro_token_owed, one row per character: tokens are never shared between characters or accounts). The player collects them here. 2. Everything bought with Union Tokens is bought here: the Union Exchange's supplies, the Quartermaster's goods, the Union Tailor's costumes, the Guild Registrar's Emperium, the Union Smith's cape, the Orchard Keeper's hat, the Shore Warden's charm, the Peak Hermit's wings and the Union Artisan's ring. Those NPCs now send players here. Services paid in tokens (the Skill Trainer) stay where they are: they hand out no item. 3. unionDollars -> Union Tokens: 1 unionDollar  10 Union Tokens, one way, whole dollars, 1 to 100 at a time. Salem shows the amount and asks the player to confirm, then writes a row in umiro_ud_exchange. The umiRO portal (umiro/portal/server.mjs, processExchanges) asks the website to take the dollars from the member's own unionDollars with the member's own login, and writes the answer back ('paid' or 'refused'). Salem hands the tokens over once the row says 'paid' (credited  1 marks them handed over). Nothing is ever paid by the Union. Full story: umiro/README.md Part 1, "unionDollars to Union Tokens". 4. On/off switch for 3 (Salem, 2026-12-27: "Switch off until i say switch on"): the saved server variable $umiro_ud_swap. OneeeMorePatchhh (Salem, 2026-12-28): the exchange is on whenever Union Tokens are on (F_UmiTokensOn, npc/umiro_tokens.txt: by itself when Athena's Server opens the third classes, or earlier by the Admin Hub switch); $umiro_ud_swap still turns it on early. 0 or unset  off (the start): Salem offers no exchange. 1  on. A Game Master switches it at Salem ("(GM) unionDollar exchange is ..."). Tokens earned in the game, collecting them and buying with them work the same either way, and an exchange the website already finished is still handed over. Steps: umiro/README.md, "Switching the unionDollar exchange on or off".
 - **NPCs you can see:** Salem (payon 141,158, look 4_M_KNIGHT_GOLD)
 - **Functions other scripts can call (`callfunc`):** `F_UmiOwe`, `F_UmiOweAid`, `F_UmiOwed`
@@ -3739,8 +3803,8 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_skin.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 55 lines.
-- **What it says it does:** umiRO Salem: skin tones New characters choose a skin tone on the character creation screen (round 150, Salem's answer of Dec 24): umiRO's browser client adds a "Skin tone" bar of 12 swatches under the creation window (umiro/client/robrowser/patch-skin-tone.mjs), and once the server has made the character, the umiRO portal writes the tone to it (POST /umiro/api/skin; the 2022 game's creation message has no place for a tone). The Union Mirror in Union Town (138,142; the Union Gate in Prontera and Izlude leads there) still offers the tones to anyone who picked none, and lets anyone change theirs later. A character who arrives with a tone from the creation screen is told so at its first log-in. How it works: a skin tone is a body palette (the "clothes color" look, LOOK_CLOTHES_COLOR), numbers 100 to 111. The umiRO browser client makes those palettes itself from each class's own sprite colours (umiro/client/skin-palettes.mjs), recolouring only the skin shades, so no new game files are needed. The tone is only a look: quests, job changes, skills and stats ignore it (checked by tests/e2e-salem-deep.mjs). A clothes dye from the Union Stylist uses the same look slot, so it replaces the tone; the Mirror puts the tone back. Salem's max_cloth_color (worlds/salem/conf/battle_conf.txt) is 111 to allow them. Teams (Salem 2026-12-28, salem_teams.txt): the look also carries the team, 100 + team x 13 + tone (tone 12  none), so the No Team tones stay 100 to 111 and the Mirror keeps the team when it changes the tone. max_cloth_color is now 203.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 59 lines.
+- **What it says it does:** umiRO Salem: skin tones New characters choose a skin tone on the character creation screen (round 150, Salem's answer of Dec 24): umiRO's browser client adds a "Skin tone" bar of 12 swatches under the creation window (umiro/client/robrowser/patch-skin-tone.mjs), and once the server has made the character, the umiRO portal writes the tone to it (POST /umiro/api/skin; the 2022 game's creation message has no place for a tone). The Union Mirror in Union Town (138,142; the Union Gate in Prontera and Izlude leads there) still offers the tones to anyone who picked none, and lets anyone change theirs later. A character who arrives with a tone from the creation screen is told so at its first log-in. How it works: a skin tone is a body palette (the "clothes color" look, LOOK_CLOTHES_COLOR), numbers 100 to 111. The umiRO browser client makes those palettes itself from each class's own sprite colours (umiro/client/skin-palettes.mjs), recolouring only the skin shades, so no new game files are needed. The tone is only a look: quests, job changes, skills and stats ignore it (checked by tests/e2e-salem-deep.mjs). A clothes dye from the Union Stylist uses the same look slot, so it replaces the tone; the Mirror puts the tone back. Salem's max_cloth_color (worlds/salem/conf/battle_conf.txt) is 111 to allow them. Teams (Salem 2026-12-28, salem_teams.txt): the look also carries the team, 100 + team x 19 + race (race 18  none; MiniPatchOneMore, ~~x 13~~), so the No Team tones stay 100 to 111 and the Mirror keeps the team when it changes the tone. max_cloth_color is now 203.
 - **NPCs you can see:** Union Mirror (umi_town 138,142, look 4_F_TELEPORTER)
 - **Functions other scripts can call (`callfunc`):** `F_UmiSkinTones`
 - **Timers and triggers:** `OnPCLoginEvent`
@@ -3772,8 +3836,8 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_teams.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 121 lines.
-- **What it says it does:** umiRO Salem: Teams Salem (2026-12-28): a "Team:" choice on the character creation screen, on Salem's Server only. No Team is the default and dyes nothing. The seven teams dye the clothes (never the skin) and carry the rules below. umiro/README-salem.md "Teams" has the full table and how to change it. 0 No Team       1 Onyx (Black)   2 Fire (Red)   3 Water (Blue)   4 Lightning (Gold)   5 Earth (Green) 6 Power (Pink)  7 Ghost (Purple) How it works: - The look. The team and the skin tone share the body palette (the "clothes color" look): 100 + team x 13 + tone, where tone is 0 to 11 (salem_skin.txt's 12 tones) and 12 means no tone (Doram, or a human who chose the class's own colours). So the No Team tones stay 100 to 111, and the last number is 100 + 7 x 13 + 12  203 (Salem's max_cloth_color). umiRO's browser client draws the palettes itself (umiro/client/skin-palettes.mjs): the tone on the skin, the team's colour on the clothes. - The team. At log-in this script reads the team from the look into the character variable umi_team, which the game server's team rules read (umiro/rathena/tools/umiro_teams.hpp: damage between teams, the same team can't hurt each other outside the War of Emperium, heals). $umi_team_rule  1 switches those rules on, and only this world sets it. - The team's other boosts are stat bonuses given here at log-in (HP, SP, recovery, speed, item heals, magic defense). - Changing team: StorytellingSalem, the Lottery Salesman in Prontera (salem_lottery.txt), for 100 /TeamRankings points (or, once Union Tokens are on, 24 Union Tokens: F_UmiTokensOn in npc/umiro_tokens.txt). - /TeamRankings (also @teamrankings): who has destroyed the most players of the other teams. A kill of another team's player is +1. Killing a No Team player with a ranged attack or magic outside the War of Emperium is -1 (never below 0); with a physical killing blow it changes nothing. Kills of your own team (only possible in the War of Emperium) and kills by No Team players count nothing. The points are in the table umiro_team_kills.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 122 lines.
+- **What it says it does:** umiRO Salem: Teams Salem (2026-12-28): a "Team:" choice on the character creation screen, on Salem's Server only. No Team is the default and dyes nothing. The seven teams dye the clothes (never the skin) and carry the rules below. umiro/README-salem.md "Teams" has the full table and how to change it. 0 No Team       1 Onyx (Black)   2 Fire (Red)   3 Water (Blue)   4 Lightning (Gold)   5 Earth (Green) 6 Power (Pink)  7 Ghost (Purple) How it works: - The look. The team and the race share the body palette (the "clothes color" look): 100 + team x 19 + race (~~x 13 + tone~~), where race is 0 to 17 (npc/umiro_races.txt's races) and 18 means none (Doram, or a human with the class's own colours). So the No Team races are 100 to 117, and the last number is 100 + 7 x 19 + 18  251 (Salem's max_cloth_color; MiniPatchOneMore, ~~x 13, 203~~). umiRO's browser client draws the palettes itself (umiro/client/skin-palettes.mjs): the tone on the skin, the team's colour on the clothes. - The team. At log-in this script reads the team from the look into the character variable umi_team, which the game server's team rules read (umiro/rathena/tools/umiro_teams.hpp: damage between teams, the same team can't hurt each other outside the War of Emperium, heals). $umi_team_rule  1 switches those rules on, and only this world sets it. - The team's other boosts are stat bonuses given here at log-in (HP, SP, recovery, speed, item heals, magic defense). - Changing team: StorytellingSalem, the Lottery Salesman in Prontera (salem_lottery.txt), for 100 /TeamRankings points (or, once Union Tokens are on, 24 Union Tokens: F_UmiTokensOn in npc/umiro_tokens.txt). - /TeamRankings (also @teamrankings): who has destroyed the most players of the other teams. A kill of another team's player is +1. Killing a No Team player with a ranged attack or magic outside the War of Emperium is -1 (never below 0); with a physical killing blow it changes nothing. Kills of your own team (only possible in the War of Emperium) and kills by No Team players count nothing. The points are in the table umiro_team_kills.
 - **Hidden NPCs (no spot on a map; timers, templates or shops):** `Salem Teams#umi`
 - **Functions other scripts can call (`callfunc`):** `F_UmiTeams`, `F_UmiTeamOfLook`, `F_UmiTeamLook`, `F_UmiTeamApply`, `F_UmiTeamSet`
 - **Database tables (in `umiro_salem`, made by the script with CREATE TABLE IF NOT EXISTS):** `umiro_team_kills`

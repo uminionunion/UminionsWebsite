@@ -38,9 +38,9 @@ multi_level_up: no
 multi_level_up_base: 0
 multi_level_up_job: 0
 
-// Skin tones (round 133, npc/salem/salem_skin.txt): body palettes 100 to 111, made by the umiRO browser client.
-// Teams (npc/salem/salem_teams.txt): 100 + team x 13 + tone, up to 100 + 7 x 13 + 12.
-max_cloth_color: 203
+// Races (MiniPatchOneMore, npc/umiro_races.txt; were skin tones, round 133) and Teams (npc/salem/salem_teams.txt): body palette
+// 100 + team x 19 + race (race 18 = none), up to 100 + 7 x 19 + 18 = 251, made by the umiRO browser client.
+max_cloth_color: 251
 // Onyx hair on the creation screen (Salem, 2026-12-28): hair palette 100 (client/skin-palettes.mjs ONYX_HAIR). The game keeps a hair
 // colour up to this number when a character logs in (rAthena's default is 8, which would turn Onyx back to colour 8).
 max_hair_color: 100

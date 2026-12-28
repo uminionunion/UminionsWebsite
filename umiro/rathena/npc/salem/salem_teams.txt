@@ -5,9 +5,9 @@
 //=   0 No Team       1 Onyx (Black)   2 Fire (Red)   3 Water (Blue)   4 Lightning (Gold)   5 Earth (Green)
 //=   6 Power (Pink)  7 Ghost (Purple)
 //= How it works:
-//= - The look. The team and the skin tone share the body palette (the "clothes color" look): 100 + team x 13 + tone, where tone is
-//=   0 to 11 (salem_skin.txt's 12 tones) and 12 means no tone (Doram, or a human who chose the class's own colours). So the
-//=   No Team tones stay 100 to 111, and the last number is 100 + 7 x 13 + 12 = 203 (Salem's max_cloth_color). umiRO's browser
+//= - The look. The team and the race share the body palette (the "clothes color" look): 100 + team x 19 + race (~~x 13 + tone~~), where race is
+//=   0 to 17 (npc/umiro_races.txt's races) and 18 means none (Doram, or a human with the class's own colours). So the
+//=   No Team races are 100 to 117, and the last number is 100 + 7 x 19 + 18 = 251 (Salem's max_cloth_color; MiniPatchOneMore, ~~x 13, 203~~). umiRO's browser
 //=   client draws the palettes itself (umiro/client/skin-palettes.mjs): the tone on the skin, the team's colour on the clothes.
 //= - The team. At log-in this script reads the team from the look into the character variable umi_team, which the game server's
 //=   team rules read (umiro/rathena/tools/umiro_teams.hpp: damage between teams, the same team can't hurt each other outside the
@@ -40,15 +40,15 @@ function	script	F_UmiTeams	{
 // The team of a clothes color look (getarg 0): 0 to 7.
 function	script	F_UmiTeamOfLook	{
 	.@c = getarg(0);
-	if (.@c < 100 || .@c > 203) return 0;
-	return (.@c - 100) / 13;
+	if (.@c < 100 || .@c > 251) return 0;
+	return (.@c - 100) / 19; // MiniPatchOneMore: 18 races, so x 19 (~~x 13, 203~~)
 }
 
-// The look for a team (getarg 0) and a skin tone (getarg 1: 1 to 12, or 0 for none).
+// The look for a team (getarg 0) and a race (getarg 1: 1 to 18, the race's number + 1, or 0 for none).
 function	script	F_UmiTeamLook	{
 	.@t = getarg(0); .@s = getarg(1);
 	if (.@t == 0 && .@s == 0) return 0;
-	return 100 + .@t * 13 + (.@s ? .@s - 1 : 12);
+	return 100 + .@t * 19 + (.@s ? .@s - 1 : 18);
 }
 
 // Gives the attached player its team's stat bonuses (a timed bonus kept while logged in; a team change clears the old one first).
@@ -63,12 +63,13 @@ function	script	F_UmiTeamApply	{
 function	script	F_UmiTeamSet	{
 	.@t = getarg(0);
 	.@look = getlook(LOOK_CLOTHES_COLOR);
-	.@tone = (.@look >= 100 && .@look <= 203 && (.@look - 100) % 13 < 12) ? (.@look - 100) % 13 + 1 : 0;
+	.@tone = (.@look >= 100 && .@look <= 251 && (.@look - 100) % 19 < 18) ? (.@look - 100) % 19 + 1 : 0;
 	setlook LOOK_CLOTHES_COLOR, callfunc("F_UmiTeamLook", .@t, .@tone);
 	umi_team = .@t;
 	// The other timed bonuses (class upgrade, weather) come back within a minute; there is no way to take off only the old team's.
 	bonus_script_clear;
 	callfunc "F_UmiTeamApply";
+	callfunc "F_UmiRaceApply"; // the race's bonuses go back too (npc/umiro_races.txt)
 	return;
 }
 

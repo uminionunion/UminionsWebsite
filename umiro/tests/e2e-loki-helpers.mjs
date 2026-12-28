@@ -39,8 +39,12 @@ assert.ok(made.json?.username, JSON.stringify(made.json));
 // A Game Master only so it can go from town to town with @warp; the Healer counts a Game Master's heals like anyone's.
 execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', 'umiro_login', '-e',
   `UPDATE login SET group_id = 99 WHERE userid = '${made.json.username.replace(/'/g, '')}'`]);
-const name = `Lk${Date.now().toString(36).slice(-6)}`;
-const { mc } = await playWorld(LOKI, made.json.username, name, { keepOpen: true, slot: null, cookie });
+const asked = `Lk${Date.now().toString(36).slice(-6)}`;
+const { mc, cid } = await playWorld(LOKI, made.json.username, asked, { keepOpen: true, slot: null, cookie });
+// Loki names every character "AnonymousN" (Salem, 2026-12-27), and the game reads chat as "<name> : <text>", so the test talks under
+// the name the server gave.
+const name = execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', 'umiro_loki', '-e',
+  `SELECT name FROM \`char\` WHERE char_id = ${Number(cid)}`], { encoding: 'utf8' }).trim() || asked;
 const tick = setInterval(() => { if (mc.ws.readyState === 1) mc.ws.send(Buffer.concat([u16(0x0360), u32(Date.now())])); }, 10000);
 try {
   assert.equal(await gmWarp(mc, name, 'prontera', 160, 190), 'prontera');

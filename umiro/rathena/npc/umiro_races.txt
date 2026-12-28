@@ -1,0 +1,214 @@
+//===== umiRO: races (Salem, 2026-12-28, MiniPatchOneMore) ==========================================================================
+//= Salem: "lets change 'Skin Tone' to 'Race:'"; "All these skin tones are for Salem's Server and Loki's Server. Teams are only for
+//= Salem's Server". Then (19:34 UTC): "Lets have in Athena's Server only three options for Races for Chapter 1, Episode 1:
+//= "Caramel(LeaveMeAlone), BrownBears, and BlackOnyx" All the other Races get unlocked at Chapter 7 Episode 1 when one life starts.
+//= ... The Special Effects of Caramel, Brown, and Onyx, do not exist in athena until Chapter 7 Episode 1. This includes not being able to
+//= create guilds with emperiums (as in, anyone, can create guilds with empperiums, until Chapter 7 Episode 1 ...)".
+//= Loaded on every world (worlds/*/scripts.conf). The powers count for a character where umi_races_live is 1 (F_UmiRaceLive): always on
+//= Salem's and Loki's Servers; on Athena's only while the character plays Chapter 7, Episode 1 (step 201). Elsewhere on Athena the
+//= race is only a colour. Which races the creation screen offers: umiro/portal/server.mjs racesFor (Athena: Caramel, Brown and Black
+//= until Chapter 7, Episode 1 is switched on, then all of them on the renewal server).
+//= A character's race is the colour it picked on the creation screen: the body palette (the "clothes color" look) is
+//= 100 + team x 19 + race (race 18 = none; umiro/client/skin-palettes.mjs). At log-in this script writes the race's number + 1 to the
+//= character variable umi_race, which the game server's own code reads (rathena/tools/umiro_races.hpp: damage rules, how long some
+//= status changes last, race skills without items, cooldowns, cast times, the night heal, who may found a guild). Here: each race's
+//= stat bonuses and skills (a timed bonus kept while logged in, worked out again at every level), the walls and auras left as they
+//= walk (every 3 seconds), the Earthling's Emperium, and buying the locked Ghost race for 1 Union Token.
+//= The races (number: name, what it does; Salem's words in umiro/README-races.md):
+//=   1 Ghost (locked, 1 Union Token): level 10 Cloak; double magic damage taken while cloaked; double damage attacking out of Cloak.
+//=   3 LeaveMeAlone (the default): +0.01% ASPD per level; walks faster (like Increase AGI 7); 1 in 20 physical or ranged hits on
+//=     them cast a level 4 Stone Curse on the attacker (not in WoE; not in towns during PvP).
+//=   4 LightningFolk: +1.25 AGI and +1.25 LUK per level.
+//=   6 ChocolateBears: +1% HP per level; immune to poison, stun, freeze and stone; sleep lasts 3x and nothing wakes them; a level 1
+//=     Land Protector with no gemstones.
+//=   7 OnyxShadows: +1% VIT and +1% SP per level, +1.25% DEF and MDEF per level; a level 1 Guillotine Fist with no prerequisites.
+//=   8 Dragons: +2.25 STR and +2.25 INT per level; +15 HP and SP recovery per level while sitting; a Talkie Box with no trap.
+//=   9 Minotaurs: +1.25 INT and +1.25% MATK per level; a level 7 Bash.
+//=  10 HumanDruids: +1.25 DEX and +1% ranged damage per level; a level 1 Spider Web with no cobweb (not in towns; one at a time;
+//=     4x cooldown; a Professor who knows Spider Web keeps up to 6 and the class's own cooldown).
+//=  11 MerFolk: a level 2 Deluge always around them (no SP) that washes out Fire Walls; a level 1 Water Ball.
+//=  12 The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!: +1.25 STR per level; a level 2 Fire Wall behind them as they walk (half SP;
+//=     not in towns or within 20 cells of a portal); immune to Spider Web; freeze lasts twice as long.
+//=  13 AlienFolk: immune to physical attacks from people during PvP (not in WoE).
+//=  14 GlacialFolk: a level 2 Storm Gust around them (not in towns); +0.25% MATK and MDEF per level; a level 2 Ice Wall behind them
+//=     as they walk (half SP; not in WoE, towns, or within 20 cells of a portal).
+//=  15 Earthlings: everything hurts twice as much; poison, stun, freeze and stone last twice as long; ASPD 0.01% slower per level;
+//=     +3.25 LUK and +1.25% crit damage per level; only Earthlings found guilds with an Emperium; they start with one.
+//=  16 The Kind HolyUndeadFolk: a level 3 Heal that heals from 8 AM to 8 PM and hurts from 8 PM to 8 AM (Eastern); immune to poison,
+//=     stone and sleep; a level 5 Enchant Poison.
+//=  17 The-FreshWater-RiverAquaPpl: immune to freeze; +0.1% ASPD per level; a level 2 Frost Diver (1 second cast, 10 second wait,
+//=     not in WoE; a class that knows Frost Diver uses its own and does double damage with it).
+//= 0 White, 2 Tan and 5 Olive are no longer offered (the game servers moved those characters to LeaveMeAlone once, entrypoint.sh).
+//=================================================================================================================================
+
+// The races' names, by number (the same list as umiro/client/skin-palettes.mjs RACES).
+function	script	F_UmiRaceNames	{
+	setarray $@umi_race$[0], "White", "Ghost", "Tan", "LeaveMeAlone", "LightningFolk", "Olive", "ChocolateBears", "OnyxShadows", "Dragons",
+		"Minotaurs", "HumanDruids", "MerFolk", "The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!", "AlienFolk", "GlacialFolk", "Earthlings",
+		"The Kind HolyUndeadFolk", "The-FreshWater-RiverAquaPpl";
+	return;
+}
+
+// The race of a clothes color look (getarg 0): 0 to 17, or -1 for none.
+function	script	F_UmiRaceOfLook	{
+	.@c = getarg(0);
+	if (.@c < 100 || .@c > 251) return -1;
+	.@r = (.@c - 100) % 19;
+	return (.@r < 18) ? .@r : -1;
+}
+
+// Each race's stat bonuses and skills (a bonus script, worked out again whenever the character's stats are: BaseLevel is the level
+// at that moment). Skills by number: 5 Bash, 15 Frost Diver, 28 Heal, 86 Water Ball, 125 Talkie Box, 135 Cloak, 138 Enchant Poison,
+// 271 Guillotine Fist, 288 Land Protector, 405 Spider Web, 16 Stone Curse.
+function	script	F_UmiRaceBonus	{
+	switch (getarg(0)) {
+	case 1: return "{ skill 135,10; }";
+	case 3: return "{ bonus bAspdRate,BaseLevel/100; bonus bSpeedRate,25; .@m$ = strcharinfo(3); if (!getmapflag(.@m$,mf_gvg) && !getmapflag(.@m$,mf_gvg_castle) && !(getmapflag(.@m$,mf_town) && getmapflag(.@m$,mf_pvp))) bonus5 bAutoSpellWhenHit,16,4,50,BF_WEAPON,1; }";
+	case 4: return "{ bonus bAgi,BaseLevel*125/100; bonus bLuk,BaseLevel*125/100; }";
+	case 6: return "{ bonus bMaxHPrate,BaseLevel; bonus2 bResEff,Eff_Poison,10000; bonus2 bResEff,Eff_Stun,10000; bonus2 bResEff,Eff_Freeze,10000; bonus2 bResEff,Eff_Stone,10000; skill 288,1; }";
+	case 7: return "{ bonus bVit,readparam(bVit)*BaseLevel/100; bonus bMaxSPrate,BaseLevel; bonus bDefRate,BaseLevel*125/100; bonus bMdefRate,BaseLevel*125/100; skill 271,1; }";
+	case 8: return "{ bonus bStr,BaseLevel*225/100; bonus bInt,BaseLevel*225/100; skill 125,1; }";
+	case 9: return "{ bonus bInt,BaseLevel*125/100; bonus bMatkRate,BaseLevel*125/100; skill 5,7; }";
+	case 10: return "{ bonus bDex,BaseLevel*125/100; bonus bLongAtkRate,BaseLevel; skill 405,1; }";
+	case 11: return "{ skill 86,1; }";
+	case 12: return "{ bonus bStr,BaseLevel*125/100; }";
+	case 14: return "{ bonus bMatkRate,BaseLevel/4; bonus bMdefRate,BaseLevel/4; }";
+	case 15: return "{ bonus bAspdRate,-(BaseLevel/100); bonus bLuk,BaseLevel*325/100; bonus bCritAtkRate,BaseLevel*125/100; }";
+	case 16: return "{ bonus2 bResEff,Eff_Poison,10000; bonus2 bResEff,Eff_Stone,10000; bonus2 bResEff,Eff_Sleep,10000; skill 28,3; skill 138,5; }";
+	case 17: return "{ bonus2 bResEff,Eff_Freeze,10000; bonus bAspdRate,BaseLevel/10; skill 15,2; }";
+	}
+	return "";
+}
+
+// Gives the attached player its race's bonuses (kept while logged in; the next log-in gives them again).
+function	script	F_UmiRaceApply	{
+	if (!$umi_race_rule || umi_race <= 0) return;
+	.@code$ = callfunc("F_UmiRaceBonus", umi_race - 1);
+	if (.@code$ != "") bonus_script .@code$, 86400, BSF_REM_ON_LOGOUT|BSF_FORCE_REPLACE;
+	recalculatestat;
+	return;
+}
+
+// Changes the attached player's race to getarg(0) (0 to 17): the look keeps its team, the old race's bonuses go, the new ones come.
+function	script	F_UmiRaceSet	{
+	.@r = getarg(0);
+	.@look = getlook(LOOK_CLOTHES_COLOR);
+	.@team = (.@look >= 100 && .@look <= 251) ? (.@look - 100) / 19 : 0;
+	setlook LOOK_CLOTHES_COLOR, 100 + .@team * 19 + .@r;
+	umi_race = .@r + 1;
+	umi_skin = .@r + 1; // Salem's Union Mirror remembers it the same way
+	// There is no way to take off only the old race's bonus, so all timed bonuses go: the team's comes back now, the class upgrade's and
+	// the weather's within two minutes (salem_classes.txt, salem_weather.txt).
+	bonus_script_clear;
+	if ($umi_team_rule) callfunc "F_UmiTeamApply";
+	callfunc "F_UmiRaceApply";
+	callfunc "F_UmiRaceTicks";
+	return;
+}
+
+// Starts the attached player's 3-second race tick (the walls and auras, the Dragons' rest), if it isn't running.
+function	script	F_UmiRaceTicks	{
+	if (@umi_rticking || !$umi_race_rule || umi_race <= 0) return;
+	@umi_rticking = 1;
+	@umi_rmap$ = "";
+	addtimer 3000, "umiro_races::OnRaceTick";
+	return;
+}
+
+// The talk for buying the Ghost race. getarg(0) = the NPC's name as it shows in its messages. Ends the talk.
+function	script	F_UmiBuyGhost	{
+	.@who$ = "[" + getarg(0) + "]";
+	callfunc "F_UmiRaceNames";
+	mes .@who$;
+	if (!$umi_race_rule || !umi_races_live) { mes "The races' powers open on Athena's Server at Chapter 7, Episode 1."; close; }
+	if ((eaclass() & EAJ_BASEMASK) == EAJ_SUMMONER) { mes "A Doram has its own fur and no race."; close; }
+	if (umi_race == 2) { mes "You are Ghost already."; close; }
+	mes "The Ghost race costs ^0000FF1 Union Token^000000. Ghosts can cast a level 10 Cloak, take double magic damage while cloaked, and deal double damage attacking out of Cloak.";
+	if (umi_race > 0) mes "You'll stop being " + $@umi_race$[umi_race - 1] + ".";
+	mes "You have " + countitem(1500001) + " Union Tokens with you.";
+	next;
+	if (select("Become Ghost for 1 Union Token:Not now") == 2) close;
+	mes .@who$;
+	if (countitem(1500001) < 1) { mes "The Ghost race takes 1 Union Token, and you have none with you. Nothing was taken."; close; }
+	delitem 1500001, 1;
+	callfunc "F_UmiRaceSet", 1;
+	logmes "umiRO race: " + strcharinfo(0) + " became Ghost for 1 Union Token";
+	mes "Done: you are Ghost now. It shows on the character screen too.";
+	close;
+}
+
+// 1 where the races' powers count for the attached player: Salem's and Loki's Servers always; Athena's while it plays Chapter 7,
+// Episode 1 (step 201, F_UmiPlayStep in umiro_episode_gate.txt).
+function	script	F_UmiRaceLive	{
+	if ($@umi_race_world$ != "odin") return 1;
+	return (callfunc("F_UmiPlayStep") >= 201);
+}
+
+-	script	umiro_races	-1,{
+OnInit:
+	$umi_race_rule = 1; // the game server's race rules (tools/umiro_races.hpp) look at characters whose umi_races_live is 1
+	$@umi_race_world$ = "";
+	query_sql "SELECT `v` FROM `umiro_world_info` WHERE `k` = 'world'", $@umi_race_world$;
+	end;
+
+OnPCLoginEvent:
+	if (!$umi_race_rule) end;
+	// On Athena's Server, Athena's own log-in check (npc/umiro_athena.txt) reads the episode the member picked first.
+	if ($@umi_race_world$ == "odin") sleep2 1500;
+	.@r = callfunc("F_UmiRaceOfLook", getlook(LOOK_CLOTHES_COLOR));
+	umi_races_live = callfunc("F_UmiRaceLive");
+	umi_race = (umi_races_live && .@r >= 0) ? .@r + 1 : 0;
+	if (.@r < 0 || !umi_races_live) end;
+	// Earthlings are born carrying an Emperium (Salem: "All Earthlings, when born ... are born carrying +1 Emperium").
+	if (.@r == 15 && !umi_emp_born && BaseLevel == 1) {
+		getitem 714, 1;
+		umi_emp_born = 1;
+		dispbottom "[Earthlings] You were born carrying an Emperium: only Earthlings can found a guild with one.", 0xA0F0A0;
+	}
+	callfunc "F_UmiRaceApply";
+	callfunc "F_UmiRaceTicks";
+	end;
+
+// Every 3 seconds while logged in: the walls and auras the races leave as they walk.
+OnRaceTick:
+	if (!$umi_race_rule || umi_race <= 0) { @umi_rticking = 0; end; }
+	addtimer 3000, strnpcinfo(3) + "::OnRaceTick";
+	.@r = umi_race - 1;
+	getmapxy(.@map$, .@x, .@y, BL_PC);
+	if (.@map$ != @umi_rmap$) { // a new map: work the bonuses out again there (LeaveMeAlone's Stone Curse depends on the map)
+		@umi_rmap$ = .@map$;
+		@umi_rx = .@x; @umi_ry = .@y; @umi_dx = -99; @umi_dy = -99;
+		recalculatestat;
+		end;
+	}
+	if (Hp < 1) end;
+	@umi_rtick++;
+	.@moved = (.@x != @umi_rx || .@y != @umi_ry);
+	.@town = getmapflag(.@map$, mf_town);
+	.@woe = getmapflag(.@map$, mf_gvg) || getmapflag(.@map$, mf_gvg_castle);
+	switch (.@r) {
+	case 8: // Dragons: +15 HP and SP recovery per level while sitting
+		if (umiro_issit() && @umi_rtick % 2 == 0) heal BaseLevel * 15, BaseLevel * 15;
+		break;
+	case 11: // MerFolk: a level 2 Deluge around them, no SP; it washes out Fire Walls
+		if (distance(.@x, .@y, @umi_dx, @umi_dy) >= 3 || @umi_rtick % 20 == 0) {
+			umiro_groundskill 286, 2, .@x, .@y;
+			@umi_dx = .@x; @umi_dy = .@y;
+		}
+		umiro_clearunits 18, 3;
+		break;
+	case 12: // the Red race: a level 2 Fire Wall behind them, half its SP (40 / 2)
+		if (.@moved && !.@town && Sp >= 20 && !umiro_nearwarp(20)) {
+			if (umiro_groundskill(18, 2, @umi_rx, @umi_ry)) heal 0, -20;
+		}
+		break;
+	case 14: // GlacialFolk: a level 2 Storm Gust around them; a level 2 Ice Wall behind them, half its SP (20 / 2)
+		if (!.@town && @umi_rtick % 2 == 0) umiro_groundskill 89, 2, .@x, .@y;
+		if (.@moved && !.@town && !.@woe && Sp >= 10 && !umiro_nearwarp(20)) {
+			if (umiro_groundskill(87, 2, @umi_rx, @umi_ry)) heal 0, -10;
+		}
+		break;
+	}
+	@umi_rx = .@x; @umi_ry = .@y;
+	end;
+}

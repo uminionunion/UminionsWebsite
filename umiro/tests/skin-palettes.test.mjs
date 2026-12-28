@@ -6,10 +6,11 @@ import { skinRequest, skinPalette, isSkin, TONES, SKIN_FIRST } from '../client/s
 const enc = (s) => encodeURI(s); // the browser sends the CP949 bytes of the path as Latin-1 characters, URL-encoded
 const palUrl = (n, sex = '\u00b3\u00b2') => '/' + enc(`data/palette/\u00b8\u00f6/\u00b0\u00cb\u00bb\u00e7_${sex}_${n}.pal`); // 검사_남
 
-test('only palettes 100 to 111 are skin tones', () => {
+test('only palettes 100 to 117 are No Team races (MiniPatchOneMore; ~~100 to 111~~)', () => {
   assert.equal(skinRequest(palUrl(1)), null);
   assert.equal(skinRequest(palUrl(99)), null);
-  assert.equal(skinRequest(palUrl(112)), null);
+  assert.equal(skinRequest(palUrl(118)), null);
+  assert.equal(skinRequest(palUrl(117)).tone, 17);
   const r = skinRequest(palUrl(103));
   assert.equal(r.tone, 3);
   assert.equal(r.sprite, 'data/sprite/\u00c0\u00ce\u00b0\u00a3\u00c1\u00b7/\u00b8\u00f6\u00c5\u00eb/\u00b3\u00b2/\u00b0\u00cb\u00bb\u00e7_\u00b3\u00b2.spr');
@@ -35,7 +36,7 @@ test('each tone recolours the skin shades, keeps shading, and nothing else', () 
     assert.deepEqual([...out.subarray(80, 83)], [40, 60, 200]);
     assert.deepEqual([...out.subarray(84, 87)], [200, 30, 30]);
   }
-  assert.equal(TONES.length, 12);
+  assert.equal(TONES.length, 18); // MiniPatchOneMore: 18 races (~~12 tones~~)
   assert.equal(SKIN_FIRST, 100);
 });
 
@@ -187,27 +188,32 @@ test('round 6: the skin is the colours every first class draws with, wherever ea
   assert.equal(TEAM_COLOURS.length, 8);
 });
 
-test('Teams: one look carries the team and the skin tone (100 + team x 13 + tone, 12 = none); Doram bodies take the team only', async () => {
-  const { lookOf, lookParts, LAST_LOOK } = await import('../client/skin-palettes.mjs');
+test('Teams: one look carries the team and the race (100 + team x 19 + race, 18 = none; MiniPatchOneMore); Doram bodies take the team only', async () => {
+  const { lookOf, lookParts, LAST_LOOK, TONES, RACES } = await import('../client/skin-palettes.mjs');
   const { creationLook } = await import('../portal/lib.mjs');
-  assert.equal(lookOf(0, 3), 103, 'No Team keeps the tones at 100 to 111');
+  assert.equal(TONES.length, 18); assert.equal(RACES.length, 18);
+  assert.equal(lookOf(0, 3), 103, 'No Team keeps the races at 100 to 117');
   assert.equal(lookOf(0, null), 0, 'nothing chosen: the class\'s own colours');
-  assert.equal(lookOf(3, 3), 142, 'Water with Caramel');
-  assert.equal(lookOf(7, null), 203, 'Ghost with no tone is the last number');
-  assert.equal(LAST_LOOK, 203);
-  for (let t = 0; t < 8; t++) for (const tone of [null, 0, 5, 11]) {
+  assert.equal(lookOf(3, 3), 160, 'Water with LeaveMeAlone');
+  assert.equal(lookOf(7, null), 251, 'Ghost Team with no race is the last number');
+  assert.equal(LAST_LOOK, 251);
+  for (let t = 0; t < 8; t++) for (const tone of [null, 0, 5, 11, 12, 17]) {
     assert.equal(creationLook(t, tone), lookOf(t, tone), `portal and client agree (${t}, ${tone})`);
     if (lookOf(t, tone)) assert.deepEqual(lookParts(lookOf(t, tone)), { team: t, tone });
   }
-  assert.equal(lookParts(99), null); assert.equal(lookParts(204), null);
+  assert.equal(lookParts(99), null); assert.equal(lookParts(252), null);
   const human = (n) => `/data/palette/\u00b8\u00f6/\u00c3\u00ca\u00ba\u00b8\u00c0\u00da_\u00bf\u00a9_${n}.pal`;
   const doram = (n) => `/data/palette/\u00b5\u00b5\u00b6\u00f7\u00c1\u00b7/body/x_\u00bf\u00a9_${n}.pal`;
-  assert.deepEqual([skinRequest(human(142)).team, skinRequest(human(142)).tone], [3, 3]);
-  assert.equal(skinRequest(human(112)), null, 'no team and no tone: nothing to make');
-  assert.equal(skinRequest(human(164)).tone, null, 'Gold with the class\'s own skin');
-  assert.equal(skinRequest(doram(103)), null, 'a Doram has no skin tone');
-  const d = skinRequest(doram(164));
+  assert.deepEqual([skinRequest(human(160)).team, skinRequest(human(160)).tone], [3, 3]);
+  assert.equal(skinRequest(human(118)), null, 'no team and no race: nothing to make');
+  assert.equal(skinRequest(human(112)).tone, 12, 'the Red race');
+  assert.equal(skinRequest(human(194)).tone, null, 'Gold with the class\'s own skin');
+  assert.equal(skinRequest(doram(103)), null, 'a Doram has no race colour');
+  const d = skinRequest(doram(194));
   assert.ok(d.doram && d.team === 4 && d.tone === null && d.sprite.includes('\u00b5\u00b5\u00b6\u00f7\u00c1\u00b7'), 'a Doram with Gold, from its own sprite');
+  // MiniPatchOneMore H: the summoner's palettes are named 묘족, its body sprite summoner_<sex>.spr.
+  const miao = skinRequest(`/data/palette/\u00b5\u00b5\u00b6\u00f7\u00c1\u00b7/body/\u00b9\u00a6\u00c1\u00b7_\u00bf\u00a9_194.pal`);
+  assert.equal(miao.sprite, 'data/sprite/\u00b5\u00b5\u00b6\u00f7\u00c1\u00b7/\u00b8\u00f6\u00c5\u00eb/\u00bf\u00a9/summoner_\u00bf\u00a9.spr');
 });
 
 test("OneeeMorePatchhh: Salem's real Novice (female) and hair-style-2 head: only the arms', legs' and face's skin take the tone", async () => {

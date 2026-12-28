@@ -24,7 +24,7 @@ const { talk, chat, gmWarp, findMapMove } = await import('./e2e-salem-npcs.mjs')
 
 const SALEM = { name: 'Salem', login: 2630, char: 2631, map: 2632 };
 const NPC = new URL('../rathena/npc/salem/', import.meta.url);
-const ONLY = (process.env.UMIRO_DEEP_ONLY || 'quests,wilds,jobs,mounts,hidden,woe,weather,classes,skins,wanderers,festival,treasure,today,name,creation,weapons,teams').split(',');
+const ONLY = (process.env.UMIRO_DEEP_ONLY || 'quests,wilds,jobs,mounts,hidden,woe,weather,classes,skins,wanderers,festival,treasure,today,name,creation,weapons,teams,races').split(',');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const u16 = (n) => { const b = Buffer.alloc(2); b.writeUInt16LE(n); return b; };
 const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return b; };
@@ -474,7 +474,13 @@ async function warrior(tag, guild) {
   const idx = await waitItem(t, 1502005, from);
   equip(t, idx, 0x22);
   await sleep(600);
+  // MiniPatchOneMore: on Salem's Server only Earthlings found guilds (npc/umiro_races.txt), so the guild master is one (race 15).
+  await t.cmd('@set umi_race 16', 500);
   await t.cmd(`@guild ${guild}`, 1500);
+  await t.cmd('@set umi_race 0', 500); // back to no race (an Earthling takes double damage)
+  // Castle guardians are 10x harder since MiniPatchOneMore and fell the test's knight; the test is about who takes the castle, so the
+  // guardians leave the testers alone (@monsterignore).
+  await t.cmd('@monsterignore', 500);
   await t.cmd('@guildlevelup 5', 1000);
   t.guild = guild;
   return t;
@@ -492,6 +498,10 @@ async function breakEmperium(t, map, x, y, castleName) {
   const timer = setInterval(() => attack(t, emp, true), 3000);
   try {
     await waitFor(t.mc, (b) => b.includes(want), 240000, `"${want}"`);
+  } catch (e) {
+    const d = hitDamage(t.mc.buf, t.aid, emp, from);
+    let died = false; for (let i = from; i + 7 <= t.mc.buf.length; i++) if (t.mc.buf.readUInt16LE(i) === 0x0080 && t.mc.buf.readUInt32LE(i + 2) === t.aid && t.mc.buf[i + 6] === 1) died = true;
+    throw new Error(`${e.message.slice(0, 160)} (hits on the Emperium ${d.hits} for ${d.total}; tester ${died ? 'fell' : 'standing'}, HP ${lastPar(t.mc.buf, 5)}, guild ${t.guild}; text "${t.mc.buf.toString('latin1', from).replace(/[^ -~]+/g, ' ').replace(/ {2,}/g, ' ').slice(-200)}")`);
   } finally { clearInterval(timer); stopAttack(t); }
   const dmg = hitDamage(t.mc.buf, t.aid, emp, from);
   return { secs: Math.round((Date.now() - started) / 1000), hits: dmg.hits };
@@ -788,7 +798,12 @@ async function startPart() {
 // ---------------------------------------------------------------- 9. skin tones
 async function skinsPart() {
   let ok = true;
-  const tones = ['White', 'Fair', 'Tan', 'Caramel', 'Golden yellow', 'Olive', 'Brown', 'Black', 'Pink', 'Purple', 'Green', 'Blue'];
+  // MiniPatchOneMore (Salem, 2026-12-28): the Mirror offers the 14 races (Ghost is bought); every other tester is female, each with
+  // its own hairstyle (Salem: "thoroughly test all the characters females different hairstyles").
+  const races = [[3, 'LeaveMeAlone'], [4, 'LightningFolk'], [6, 'ChocolateBears'], [7, 'OnyxShadows'], [8, 'Dragons'], [9, 'Minotaurs'],
+    [10, 'HumanDruids'], [11, 'MerFolk'], [12, 'The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!'], [13, 'AlienFolk'], [14, 'GlacialFolk'],
+    [15, 'Earthlings'], [16, 'The Kind HolyUndeadFolk'], [17, 'The-FreshWater-RiverAquaPpl']];
+  const tones = races.map((r) => r[1]);
   // Each tone with a first class, a job change at the Job Master, a skill on a monster and a quest giver.
   // (Merchants are covered by the quest giver part; Mammonite on a summoned plant often doesn't go off, a test quirk.)
   const classes = [['Swordsman', 5, 'Bash', 10], ['Magician', 19, 'Fire Bolt', 5], ['Thief', 52, 'Envenom', 5], ['Magician', 14, 'Cold Bolt', 5]];
@@ -796,22 +811,28 @@ async function skinsPart() {
   const done = [];
   for (let k = 0; k < tones.length; k++) {
     const [job, skill, skillName, skillLv] = classes[k % classes.length];
-    const t = await tester(`Sk${k}`);
-    const told = t.mc.buf.includes('Choose your skin tone at the Union Mirror');
+    const sex = k % 2 ? 'M' : 'F';
+    const t = await tester(`Sk${k}`, 0, { sex });
+    const told = t.mc.buf.includes('Choose your race at the Union Mirror');
+    // A hairstyle of its own (ZC_SPRITE_CHANGE2 0x01d7, look 1 = hair).
+    let hf = t.mc.buf.length;
+    await t.cmd(`@hairstyle ${k + 2}`, 900);
+    let hair;
+    for (let i = hf; i + 9 <= t.mc.buf.length; i++) if (t.mc.buf.readUInt16LE(i) === 0x01d7 && t.mc.buf.readUInt32LE(i + 2) === t.aid && t.mc.buf[i + 6] === 1) hair = t.mc.buf.readUInt16LE(i + 7);
     assert.equal(await gmWarp(t.mc, t.charName, 'umi_town', 138, 140), 'umi_town');
     let from = t.mc.buf.length;
     let r = await talk(t.mc, 'Union Mirror', [tones[k]]);
     let look;
     await sleep(400);
     for (let i = from; i + 9 <= t.mc.buf.length; i++) if (t.mc.buf.readUInt16LE(i) === 0x01d7 && t.mc.buf.readUInt32LE(i + 2) === t.aid && t.mc.buf[i + 6] === 7) look = t.mc.buf.readUInt16LE(i + 7);
-    const picked = r.said.some((x) => x.startsWith(`There you are: ${tones[k]}.`)) && look === 100 + k;
+    const picked = r.said.some((x) => x.startsWith(`There you are: ${tones[k]}.`)) && look === 100 + races[k][0];
     // Job change.
     await jobMaster(t, job, 0, 9);
     await t.cmd('@allskill', 1000); await t.cmd('@blvl 30'); await t.cmd('@allstats'); await t.cmd('@zeny 100000'); // SP and zeny for the skill
     // The tone stays after the job change (the Mirror still names it).
     assert.equal(await gmWarp(t.mc, t.charName, 'umi_town', 138, 140), 'umi_town');
     r = await talk(t.mc, 'Union Mirror', ['Not now']);
-    const kept = r.said.some((x) => x.startsWith(`Your skin tone is ${tones[k]}.`));
+    const kept = r.said.some((x) => x.startsWith(`Your race is ${tones[k]}.`));
     // A skill on a monster.
     let hit = 0, fired = false, plants = new Set();
     for (let round = 0; round < 5 && !fired; round++) { // more sets of plants, elsewhere, if the first stood out of reach (5: Dec 26)
@@ -850,7 +871,7 @@ async function skinsPart() {
       // NPC window still open).
       const ops = new Map();
       for (let i = Math.max(from, t.mc.buf.length - 4000); i + 2 <= t.mc.buf.length; i++) { const op = t.mc.buf.readUInt16LE(i); if ([0x0291, 0x07e6, 0x0a3e, 0x00b4, 0x00b5, 0x00b7, 0x0110, 0x0b1a, 0x01de, 0x0087, 0x0086, 0x0080, 0x0088, 0x01d7, 0x00b0].includes(op)) ops.set(op.toString(16), (ops.get(op.toString(16)) || 0) + 1); }
-      note('Skin tones debug', `${tones[k]} ${skillName}: ${plants.size} plants, failures ${fails.slice(0, 3).join(' ')}, HP ${lastPar(t.mc.buf, 5)}, job ${lastPar(t.mc.buf, 19)}, Bash level ${skillLevelOf(t.mc.buf, skill)}, packets ${JSON.stringify(Object.fromEntries(ops))}, text "${t.mc.buf.toString('latin1', Math.max(from, t.mc.buf.length - 1500)).replace(/[^ -~]+/g, ' ').replace(/ {2,}/g, ' ').slice(-200)}"`);
+      note('Races debug', `${tones[k]} ${skillName}: ${plants.size} plants, failures ${fails.slice(0, 3).join(' ')}, HP ${lastPar(t.mc.buf, 5)}, job ${lastPar(t.mc.buf, 19)}, Bash level ${skillLevelOf(t.mc.buf, skill)}, packets ${JSON.stringify(Object.fromEntries(ops))}, text "${t.mc.buf.toString('latin1', Math.max(from, t.mc.buf.length - 1500)).replace(/[^ -~]+/g, ' ').replace(/ {2,}/g, ' ').slice(-200)}"`);
     }
     // A quest giver.
     const g = givers[(k * 37) % givers.length];
@@ -861,11 +882,11 @@ async function skinsPart() {
     await waitItem(t, g.item, from);
     r = await talk(t.mc, g.name, ['Here you go'], { timeout: 10000 });
     const quest = r.said.some((x) => x.startsWith('Thank you!'));
-    done.push(`${tones[k]} ${job}: ${[told ? 'told' : 'NOT told', picked ? 'picked' : 'NOT picked', kept ? 'kept after job change' : 'LOST', hit ? `${skillName} hit` : fired ? `${skillName} fired (missed)` : `${skillName} did NOT fire`, quest ? 'quest done' : 'quest FAILED'].join(', ')}`);
-    if (!told || !picked || !kept || !fired || !quest) ok = false;
+    done.push(`${tones[k]} ${sex === 'F' ? 'female' : 'male'} ${job}, hairstyle ${hair}: ${[told ? 'told' : 'NOT told', picked ? 'picked' : 'NOT picked', kept ? 'kept after job change' : 'LOST', hit ? `${skillName} hit` : fired ? `${skillName} fired (missed)` : `${skillName} did NOT fire`, quest ? 'quest done' : 'quest FAILED'].join(', ')}`);
+    if (!told || !picked || !kept || !fired || !quest || hair !== k + 2) ok = false;
     t.mc.ws.close();
   }
-  note('Skin tones', done.join('; '));
+  note('Races at the Mirror', done.join('; '));
   return ok;
 }
 
@@ -1241,19 +1262,22 @@ async function creationPart() {
   const charName = `DpCre${Date.now().toString(36).slice(-5)}`;
   const first = await playWorld(SALEM, made.json.username, charName, { slot: null, cookie }); // made, in and out again
   await sleep(1500);
-  const wrong = await api('/umiro/api/skin', { method: 'POST', body: { world: 'odin', name: charName, tone: 3 }, origin: ORIGIN, cookie });
-  const bad = await api('/umiro/api/skin', { method: 'POST', body: { world: 'salem', name: charName, tone: 12 }, origin: ORIGIN, cookie });
+  // Athena's classic server offers only Caramel, Brown and Black (MiniPatchOneMore), so LightningFolk (4) is refused there.
+  const wrong = await api('/umiro/api/skin', { method: 'POST', body: { world: 'odin', name: charName, tone: 4 }, origin: ORIGIN, cookie });
+  // MiniPatchOneMore: White (0) is no longer offered and Ghost (1) is bought in the game, so both are refused here.
+  const bad = await api('/umiro/api/skin', { method: 'POST', body: { world: 'salem', name: charName, tone: 0 }, origin: ORIGIN, cookie });
+  const ghost = await api('/umiro/api/skin', { method: 'POST', body: { world: 'salem', name: charName, tone: 1 }, origin: ORIGIN, cookie });
   const other = await api('/umiro/api/skin', { method: 'POST', body: { world: 'salem', name: charName, tone: 3 }, origin: ORIGIN, cookie: 'token=tok-2-uSomeoneElse' });
   const set = await api('/umiro/api/skin', { method: 'POST', body: { world: 'salem', name: charName, tone: 3 }, origin: ORIGIN, cookie });
   const again = await api('/umiro/api/skin', { method: 'POST', body: { world: 'salem', name: charName, tone: 5 }, origin: ORIGIN, cookie });
   const back = await playWorld(SALEM, made.json.username, charName, { keepOpen: true, slot: first.slot, cookie });
   await sleep(2500);
-  const told = back.mc.buf.includes('Your skin tone from the creation screen: Caramel');
+  const told = back.mc.buf.includes('Your race from the creation screen: LeaveMeAlone');
   back.mc.ws.close();
   const look = execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', 'umiro_salem', '-e',
     `SELECT clothes_color FROM \`char\` WHERE name = '${charName}'`], { encoding: 'utf8' }).trim();
-  note('Creation skin tone', `Odin refused (${wrong.status}), tone 12 refused (${bad.status}), someone else's character refused (${other.status}), Caramel saved (${set.status}), a second change refused (${again.status}); the character's look is ${look}; told at log-in: ${told ? 'yes' : 'NO'}`);
-  return wrong.status === 400 && bad.status === 400 && other.status !== 200 && set.status === 200 && again.status === 409 && look === '103' && told;
+  note('Creation race', `Athena refused (${wrong.status}), White refused (${bad.status}), Ghost refused (${ghost.status}), someone else's character refused (${other.status}), LeaveMeAlone saved (${set.status}), a second change refused (${again.status}); the character's look is ${look}; told at log-in: ${told ? 'yes' : 'NO'}`);
+  return wrong.status === 400 && bad.status === 400 && ghost.status === 400 && other.status !== 200 && set.status === 200 && (again.status === 409 || again.status === 429) && look === '103' && told; // 429: the member's few tries a minute ran out first
 }
 
 // ---------------------------------------------------------------- 13. Today in Salem (round 147)
@@ -1509,7 +1533,176 @@ async function teamsPart() {
   return ok;
 }
 
-const parts = { start: startPart, tokens: tokensPart, tokens2: tokens2Part, quests: questPart, wilds: wildsPart, jobs: jobsPart, mounts: mountsPart, hidden: hiddenPart, woe: woePart, weather: weatherPart, classes: classesPart, skins: skinsPart, wanderers: wanderersPart, festival: festivalPart, treasure: treasurePart, today: todayPart, name: namePart, creation: creationPart, weapons: weaponsPart, teams: teamsPart };
+// ---------------------------------------------------------------- races (Salem, 2026-12-28, MiniPatchOneMore)
+// The races' powers on Salem's Server (npc/umiro_races.txt and rathena/tools/umiro_races.hpp): stat bonuses, race skills, the
+// Dragons' rest, the walls and auras left while walking, AlienFolk's PvP shield, Earthlings' double damage, Emperium and guilds, the
+// Kind HolyUndeadFolk's day and night Heal, Ghost for 1 Union Token at Salem in Payon, monsters above level 10 made 10x harder, and
+// races being on Salem's and Loki's Servers only.
+function statBonus(buf, type, from = 0) { // ZC_COUPLESTATUS 0x0141: type, base, bonus
+  let v;
+  for (let i = from; i + 14 <= buf.length; i++) if (buf.readUInt16LE(i) === 0x0141 && buf.readUInt32LE(i + 2) === type) v = buf.readInt32LE(i + 10);
+  return v;
+}
+function unitsBy(buf, aid, from = 0) { // ground effects the tester laid (ZC_SKILL_ENTRY5 0x09ca: len, unit id, creator, x, y, unit kind)
+  const kinds = new Set(); let n = 0;
+  for (let i = from; i + 26 <= buf.length; i++) if (buf.readUInt16LE(i) === 0x09ca && buf.readUInt32LE(i + 8) === aid) { n++; kinds.add(buf.readUInt32LE(i + 20)); }
+  return { n, kinds: [...kinds] };
+}
+async function racesPart() {
+  const db = (q, base = 'umiro_salem') => execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', base, '-e', q]).toString().trim();
+  let ok = true;
+  const check = (label, cond) => { note('Races', `${cond ? 'ok' : 'WRONG'}: ${label}`); if (!cond) ok = false; };
+  const pick = async (t, name) => {
+    assert.equal(await gmWarp(t.mc, t.charName, 'umi_town', 138, 140), 'umi_town');
+    const r = await talk(t.mc, 'Union Mirror', [name]);
+    await sleep(800);
+    return r.said.some((x) => x.startsWith(`There you are: ${name}.`));
+  };
+  const hpOf = (t, from = 0) => lastPar(t.mc.buf, 5, from);
+
+  // 1. Stats and race skills, at level 99.
+  const a = await tester('RcA', 0, { sex: 'F' });
+  await a.cmd('@blvl 98', 1200);
+  const speed0 = lastPar(a.mc.buf, 0) ?? 150;
+  await pick(a, 'MerFolk'); // a race with no HP bonus, to read the plain max HP at level 99
+  const hp0 = lastPar(a.mc.buf, 6);
+  let f = a.mc.buf.length;
+  check(`ChocolateBears picked`, await pick(a, 'ChocolateBears'));
+  const hp1 = lastPar(a.mc.buf, 6, f);
+  check(`ChocolateBears: max HP ${hp0} -> ${hp1} at level 99 (+99%)`, hp1 >= Math.floor(hp0 * 1.9) && hp1 <= Math.ceil(hp0 * 2.1));
+  check(`ChocolateBears: Land Protector level ${skillLevelOf(a.mc.buf, 288)}`, skillLevelOf(a.mc.buf, 288) === 1);
+  f = a.mc.buf.length; await pick(a, 'LightningFolk');
+  check(`LightningFolk: AGI +${statBonus(a.mc.buf, 14, f)}, LUK +${statBonus(a.mc.buf, 18, f)} (+123 each at level 99)`, statBonus(a.mc.buf, 14, f) >= 123 && statBonus(a.mc.buf, 18, f) >= 123);
+  check(`LightningFolk: max HP back to ${lastPar(a.mc.buf, 6, f)} (the bears' bonus went)`, lastPar(a.mc.buf, 6, f) === hp0);
+  f = a.mc.buf.length; await pick(a, 'Dragons');
+  check(`Dragons: STR +${statBonus(a.mc.buf, 13, f)}, INT +${statBonus(a.mc.buf, 16, f)} (+222 at level 99), Talkie Box ${skillLevelOf(a.mc.buf, 125)}`, statBonus(a.mc.buf, 13, f) >= 222 && statBonus(a.mc.buf, 16, f) >= 222 && skillLevelOf(a.mc.buf, 125) >= 1);
+  // The Dragons' rest: +15 HP per level every 6 seconds while sitting.
+  assert.equal(await gmWarp(a.mc, a.charName, 'prt_fild08', 200, 200), 'prt_fild08');
+  // Basic Skill: a Novice sits from Basic Skill level 3. (@heal -5000 fells the tester, and the fallen don't sit.)
+  await a.cmd('@allskill', 900); await a.cmd('@heal -400 0', 900);
+  const low = hpOf(a), top = lastPar(a.mc.buf, 6);
+  a.mc.ws.send(Buffer.concat([u16(0x0437), u32(0), Buffer.from([2])])); // sit
+  await sleep(7500);
+  const rested = hpOf(a);
+  a.mc.ws.send(Buffer.concat([u16(0x0437), u32(0), Buffer.from([3])])); // stand
+  check(`Dragons sitting: HP ${low} -> ${rested} of ${top} in 7.5 s (+1,485 every 6 s, up to full)`, rested >= Math.min(top, low + 1485) && rested - low > 200);
+  f = a.mc.buf.length; await pick(a, 'Minotaurs');
+  check(`Minotaurs: Bash level ${skillLevelOf(a.mc.buf, 5)}, INT +${statBonus(a.mc.buf, 16, f)}`, skillLevelOf(a.mc.buf, 5) === 7 && statBonus(a.mc.buf, 16, f) >= 123);
+  await pick(a, 'OnyxShadows');
+  check(`OnyxShadows: Guillotine Fist level ${skillLevelOf(a.mc.buf, 271)}`, skillLevelOf(a.mc.buf, 271) === 1);
+  f = a.mc.buf.length; await pick(a, 'HumanDruids');
+  check(`HumanDruids: Spider Web level ${skillLevelOf(a.mc.buf, 405)}, DEX +${statBonus(a.mc.buf, 17, f)}`, skillLevelOf(a.mc.buf, 405) === 1 && statBonus(a.mc.buf, 17, f) >= 123);
+  await pick(a, 'The Kind HolyUndeadFolk');
+  check(`HolyUndeadFolk: Heal level ${skillLevelOf(a.mc.buf, 28)}, Enchant Poison level ${skillLevelOf(a.mc.buf, 138)}`, skillLevelOf(a.mc.buf, 28) >= 3 && skillLevelOf(a.mc.buf, 138) >= 5);
+  await pick(a, 'The-FreshWater-RiverAquaPpl');
+  check(`AquaPpl: Frost Diver level ${skillLevelOf(a.mc.buf, 15)}`, skillLevelOf(a.mc.buf, 15) >= 2);
+  await pick(a, 'MerFolk');
+  check(`MerFolk: Water Ball level ${skillLevelOf(a.mc.buf, 86)}`, skillLevelOf(a.mc.buf, 86) >= 1);
+  f = a.mc.buf.length; await pick(a, 'LeaveMeAlone');
+  const speed1 = lastPar(a.mc.buf, 0, f);
+  check(`LeaveMeAlone: walk speed ${speed0} -> ${speed1} (faster is lower)`, speed1 !== undefined && speed1 < speed0);
+
+  // 2. The walls and auras left while walking, on a field (not a town), away from portals.
+  const walk = (t, x, y) => t.mc.ws.send(Buffer.concat([u16(0x035f), Buffer.from([x >> 2, ((x & 3) << 6) | (y >> 4), (y & 0xf) << 4])]));
+  const walking = async (t, name, sp = true) => {
+    await pick(t, name);
+    assert.equal(await gmWarp(t.mc, t.charName, 'prt_fild08', 200, 200), 'prt_fild08');
+    await t.cmd('@heal 0 9999', 600);
+    const from = t.mc.buf.length, sp0 = lastPar(t.mc.buf, 7);
+    for (const [x, y] of [[205, 200], [210, 200], [210, 205], [205, 205], [200, 205]]) { walk(t, x, y); await sleep(3200); }
+    return { ...unitsBy(t.mc.buf, t.aid, from), sp0, sp1: lastPar(t.mc.buf, 7, from) };
+  };
+  let w = await walking(a, 'The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!');
+  check(`FireHorses walking: ${w.n} ground effects laid (Fire Wall), SP ${w.sp0} -> ${w.sp1}`, w.n > 0 && w.sp1 < w.sp0);
+  w = await walking(a, 'GlacialFolk');
+  check(`GlacialFolk walking: ${w.n} ground effects laid (Storm Gust, Ice Wall)`, w.n > 1);
+  w = await walking(a, 'MerFolk');
+  check(`MerFolk walking: ${w.n} ground effects laid (Deluge)`, w.n > 0);
+  // ... and none in a town.
+  await pick(a, 'The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!');
+  assert.equal(await gmWarp(a.mc, a.charName, 'prontera', 150, 150), 'prontera');
+  f = a.mc.buf.length;
+  for (const [x, y] of [[155, 150], [160, 150], [160, 155]]) { walk(a, x, y); await sleep(3200); }
+  check(`FireHorses walking in Prontera: ${unitsBy(a.mc.buf, a.aid, f).n} Fire Walls (should be 0)`, unitsBy(a.mc.buf, a.aid, f).n === 0);
+
+  // 3. PvP: AlienFolk take no physical damage from people; Earthlings take double.
+  const b = await tester('RcB', 0, { sex: 'F' });
+  await a.cmd('@blvl 1', 300); await a.cmd('@allstats', 900);
+  await b.cmd('@blvl 99', 900); await b.cmd('@allstats', 900); // sturdy enough for several swings
+  assert.equal(await gmWarp(a.mc, a.charName, 'prt_fild08', 170, 370), 'prt_fild08');
+  assert.equal(await gmWarp(b.mc, b.charName, 'prt_fild08', 171, 370), 'prt_fild08');
+  await a.cmd('@pvpon', 1500);
+  const swing = async (ms = 3500) => { const from = a.mc.buf.length; attack(a, b.aid, true); await sleep(ms); stopAttack(a); await sleep(300); return hitDamage(a.mc.buf, a.aid, b.aid, from); };
+  await pick(a, 'LeaveMeAlone'); await gmWarp(a.mc, a.charName, 'prt_fild08', 170, 370);
+  await swing(2000); // the first swing after PvP starts never lands
+  // The damage rules read the race from the character variable umi_race (race + 1), so it is set straight here, without a walk to the
+  // Mirror (a tester who comes back to the field isn't hit by the next swing).
+  await b.cmd('@set umi_race 14', 600); // AlienFolk
+  let h = await swing();
+  check(`AlienFolk hit by a person in PvP: ${h.hits} hits for ${h.total} (should be 0)`, h.hits > 0 && h.total === 0);
+  // A short round each, the tester healed in between (a long one can fell a level 50 tester and end the swings).
+  // A fallen tester takes no heal, so @alive first; short rounds (double damage can fell even a level 99 tester in a few seconds).
+  const fresh = async () => { await b.cmd('@alive', 600); await b.cmd('@heal 99999 0', 600); };
+  const measured = async (race) => { await b.cmd(`@set umi_race ${race}`, 600); await fresh(); await swing(1200); await fresh(); return swing(1800); };
+  const plain = await measured(10); // Minotaurs
+  const earth = await measured(16); // Earthlings
+  const per = (x) => (x.hits ? x.total / x.hits : 0);
+  check(`Earthlings take double: ${per(plain).toFixed(1)} a hit as a Minotaur, ${per(earth).toFixed(1)} as an Earthling`, per(plain) > 0 && per(earth) >= per(plain) * 1.5);
+  await a.cmd('@pvpoff', 900);
+
+  // 4. The Kind HolyUndeadFolk's Heal heals from 8 AM to 8 PM (Eastern) and hurts from 8 PM to 8 AM.
+  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false }).format(new Date())) % 24;
+  const night = hour >= 20 || hour < 8;
+  await pick(a, 'The Kind HolyUndeadFolk'); await a.cmd('@jobchange 0', 900);
+  await gmWarp(a.mc, a.charName, 'prt_fild08', 170, 370); await gmWarp(b.mc, b.charName, 'prt_fild08', 171, 370);
+  await b.cmd('@heal 99999 0', 600); await b.cmd('@heal -200 0', 900); await a.cmd('@heal 0 999', 500);
+  const hb = hpOf(b), bf = b.mc.buf.length;
+  useSkill(a, 28, 3, b.aid);
+  await sleep(2500);
+  const ha = hpOf(b, bf);
+  check(`HolyUndeadFolk's Heal at ${hour}:00 Eastern: HP ${hb} -> ${ha} (should ${night ? 'go down' : 'go up'})`, ha !== undefined && (night ? ha < hb : ha > hb));
+
+  // 5. Earthlings: born carrying an Emperium; only they found guilds.
+  const gname = `RcG${Date.now().toString(36).slice(-5)}`;
+  f = b.mc.buf.length;
+  await pick(b, 'Minotaurs'); await b.cmd(`@guild ${gname}x`, 1500);
+  const refused = b.mc.buf.subarray(f).toString('latin1').includes('Only Earthlings can found a guild');
+  check(`a Minotaur can't found a guild (${refused ? 'told' : 'NOT told'}; ${db(`SELECT COUNT(*) FROM guild WHERE name = '${gname}x'`)} made)`, refused && db(`SELECT COUNT(*) FROM guild WHERE name = '${gname}x'`) === '0');
+  await pick(b, 'Earthlings'); await b.cmd(`@guild ${gname}`, 2500);
+  check(`an Earthling founds a guild (${db(`SELECT COUNT(*) FROM guild WHERE name = '${gname}'`)} made)`, db(`SELECT COUNT(*) FROM guild WHERE name = '${gname}'`) === '1');
+  const c = await tester('RcC', 0, { sex: 'F' }); // level 1
+  await pick(c, 'Earthlings');
+  c.mc.ws.close(); await sleep(1500);
+  const back = await playWorld(SALEM, c.username, c.charName, { keepOpen: true, slot: c.slot, cookie: c.cookie });
+  await sleep(3000);
+  back.mc.ws.close(); await sleep(2500);
+  check(`a new Earthling is born carrying an Emperium (${db(`SELECT IFNULL(SUM(amount), 0) FROM inventory WHERE char_id = ${c.cid} AND nameid = 714`)} in the bag)`, db(`SELECT IFNULL(SUM(amount), 0) FROM inventory WHERE char_id = ${c.cid} AND nameid = 714`) === '1');
+
+  // 6. Ghost for 1 Union Token at Salem outside the Payon weapon shop: a level 10 Cloak.
+  await b.cmd('@item 1500001 1', 900);
+  assert.equal(await gmWarp(b.mc, b.charName, 'payon', 141, 155), 'payon');
+  const g = await talk(b.mc, 'Salem', ['Buy with Union Tokens', 'The Ghost race (1 token)', 'Become Ghost for 1 Union Token'], { timeout: 20000 });
+  await sleep(1200);
+  check(`Ghost bought for 1 Union Token: "${g.said.slice(-1)}", Cloak level ${skillLevelOf(b.mc.buf, 135)}`, g.said.some((x) => x.startsWith('Done: you are Ghost')) && skillLevelOf(b.mc.buf, 135) === 10);
+
+  // 7. Monsters above level 10 are 10x harder on Salem's and Loki's Servers (not on Athena's).
+  const mobHp = (id) => Number(execFileSync('docker', ['exec', 'umiro-umiro-salem-1', 'sh', '-c', `awk '/^  - Id: ${id}$/{f=1} f&&/^    Hp: /{print $2; exit}' db/re/mob_db.yml`]).toString().trim());
+  const shown = async (id) => { const from = b.mc.buf.length; await b.cmd(`@mobinfo ${id}`, 1200); const m = b.mc.buf.subarray(from).toString('latin1').match(/HP:\s*([\d,]+)/); return m ? Number(m[1].replace(/,/g, '')) : undefined; };
+  const orc = await shown(1023), poring = await shown(1002);
+  check(`Orc Warrior (level 24) HP ${orc} on Salem's (the database says ${mobHp(1023)}: x10)`, orc === mobHp(1023) * 10);
+  check(`Poring (level 1) HP ${poring} on Salem's (unchanged ${mobHp(1002)})`, poring === mobHp(1002));
+  const env = (svc) => execFileSync('docker', ['exec', svc, 'sh', '-c', 'echo "${UMIRO_MOB_HARDER:-unset}"']).toString().trim();
+  check(`harder monsters: Loki ${env('umiro-umiro-loki-1')}, Athena ${env('umiro-umiro-odin-1')} and ${env('umiro-umiro-odinre-1')}`, env('umiro-umiro-loki-1') === '10' && env('umiro-umiro-odin-1') === 'unset' && env('umiro-umiro-odinre-1') === 'unset');
+  const rule = (base) => db("SELECT IFNULL((SELECT value FROM mapreg WHERE varname = '$umi_race_rule'), 0)", base);
+  // Athena's servers load the races too (19:34 UTC), with the powers only for characters playing Chapter 7, Episode 1
+  // (tests/e2e-athena-races.mjs).
+  check(`races are on: Salem ${rule('umiro_salem')}, Loki ${rule('umiro_loki')}, Athena ${rule('umiro_odin')} and ${rule('umiro_odinre')}`, rule('umiro_salem') === '1' && rule('umiro_loki') === '1' && rule('umiro_odin') === '1' && rule('umiro_odinre') === '1');
+  db(`DELETE FROM guild WHERE name = '${gname}'`);
+  a.mc.ws.close(); b.mc.ws.close();
+  return ok;
+}
+
+const parts = { start: startPart, tokens: tokensPart, tokens2: tokens2Part, quests: questPart, wilds: wildsPart, jobs: jobsPart, mounts: mountsPart, hidden: hiddenPart, woe: woePart, weather: weatherPart, classes: classesPart, skins: skinsPart, wanderers: wanderersPart, festival: festivalPart, treasure: treasurePart, today: todayPart, name: namePart, creation: creationPart, weapons: weaponsPart, teams: teamsPart, races: racesPart };
 let allOk = true;
 for (const name of ONLY) {
   const started = Date.now();

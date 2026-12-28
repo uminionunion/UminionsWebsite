@@ -502,7 +502,7 @@ test('umiRO window, second round (Salem, 2026-12-27): words, sizes, buttons, WoE
     'This is a Very Heavily Customized Game with PVP also enabled 90% of the week.', 'join usss here at Athena',
     'data-umiro-fold="open"', '&lt;&lt;&lt;', // ~~'data-umiro-recommended'~~ round 6 (D4): the yellow label says it
     // H: WoE on the left, PvP on the right.
-    "'WoE: Tuesdays & Saturdays'", 'WoE: Every- Day- From', "'WoE- Becomes Unlocked'", 'PVP:', // round 6 (5A to 5C)
+    "'WoE: Tuesdays & Saturdays'", "'WoE: Every- Day-'", "'WoE- Becomes Unlocked'", 'PVP:', // round 6 (5A to 5C)
     // F.3, F.4 and Note 4: Athena's steps and the count.
     'data-umiro-athena-group="latest"', "odin: '(18+only. Semi-Moderated-around: Chapter/&Episode Upgrades.)'", // round 6 (D1, D2, 7C)
     'ppl*<sup>2</sup>', 'logged on now at once.', 'data-umiro-athena-count="half"', 'data-umiro-athena-count="reached"',
@@ -630,7 +630,7 @@ test('umiRO round three (Salem, 2026-12-27, V4.01.02): renewal steps, switches, 
   for (const w of ['odin', 'loki', 'salem']) {
     assert.match(await read(`umiro/rathena/worlds/${w}/conf/packet_conf.txt`), /^stall_time: 21600$/m, `${w} waits 6 hours`);
     // ~~111 everywhere~~ OneeeMorePatchhh: Salem's Server goes to 203 for its Teams (100 + team x 13 + tone).
-    assert.match(await read(`umiro/rathena/worlds/${w}/conf/battle_conf.txt`), w === 'salem' ? /^max_cloth_color: 203$/m : /^max_cloth_color: 111$/m, `${w} takes the skin tones`);
+    assert.match(await read(`umiro/rathena/worlds/${w}/conf/battle_conf.txt`), w === 'odin' ? /^max_cloth_color: 117$/m : /^max_cloth_color: 251$/m, `${w} takes the races (MiniPatchOneMore: 100 + team x 19 + race, up to 251; Athena 100 to 117, no teams)`);
   }
   assert.match(await read('umiro/itemAndSprite_List/README.md'), /## Music and sounds: what to change, and where/);
   assert.match(await read('umiro/rathena/tools/list-client-files.py'), /music-and-sounds\.md/);
@@ -707,7 +707,7 @@ test('umiRO window, round six (Salem, 2026-12-28, 05:14 UTC): 18+ notes, Athena\
   assert.ok(win.includes("loki: { short: 'Max lvl 255/70 (An Easy-Medium Server)' }"), 'Loki\'s note (A.3, AA)');
   // A.1: "Tue 5:30PM" (~~dayBare~~).
   assert.match(win, /\['WoE: Tuesdays & Saturdays', w \? \(w\.active \? `Live now, until \$\{tight\(w\.currentEnd\)\}` : `Next WoE: \$\{dayTight\(w\.nextStart\)\}`\)/);
-  assert.match(win, /`WoE: Every- Day- From \$\{tight\(start\)\}-\$\{tight\(end\)\}`/);
+  assert.match(win, /\['WoE: Every- Day-', `From \$\{tight\(start\)\}-\$\{tight\(end\)\}`\]/); // MiniPatchOneMore A
   assert.match(win, /\['WoE- Becomes Unlocked', `During: \$\{shortStep\(w\.opensAt\)\}`\]/);
   // A.2, A.6: one line each.
   // minatureModifications: "8PM-8AM" alone, and "Su Tu We Th".
@@ -718,7 +718,7 @@ test('umiRO window, round six (Salem, 2026-12-28, 05:14 UTC): 18+ notes, Athena\
   assert.match(win, /`PVP: \$\{shortStep\(p\.opensAt\)\}`/); // DD (~~PVP Opens~~)
   assert.match(win, /<p className="whitespace-nowrap" style=\{\{ margin: 0 \}\}><span style=\{PLATINUM_TEXT\} data-umiro-pvp-head>/);
   assert.match(win, /nameLines\(first\.name\)\[1\]/); // EE
-  assert.match(win, /count=\{<AthenaCount world=\{world\} fs=\{fs\} icon=\{icon\} \/>\}/); // CC
+  assert.match(win, /<AthenaCount key="count" world=\{x\} fs=\{fs\} icon=\{icon\} small \/>/); // MiniPatchOneMore: count in the small print
   assert.ok(win.includes("pvp = ['Then on Weekends;', 'Midnight to Midnight.'];"), 'A.8: two lines');
   // A.9: Athena's advice in its "i" box; A.10: Log In and Sign Up first, then the words.
   assert.match(win, /world\.id === 'odin' && <p className="mt-1" data-umiro-info-extra><More text=\{UMIRO_ATHENA_INFO_EXTRA\} \/><\/p>/);
@@ -846,8 +846,8 @@ test('umiRO character slots for Union Tokens (Salem, 2026-12-28): 100 then doubl
   assert.ok(docker.includes('sd->char_slots = umiro_char_slots(sd->account_id, sd->char_slots);'));
   for (const w of ['odin', 'loki', 'salem'])
     assert.match(await read(`umiro/rathena/worlds/${w}/scripts.conf`), /npc: npc\/custom\/umiro\/umiro_char_slots\.txt/, w);
-  assert.match(await read('umiro/rathena/npc/umiro_token_exchange.txt'), /select\("Exchange unionDollars:Buy a character slot:Not now"\)/);
-  assert.match(await read('umiro/rathena/npc/salem/salem_payon_salem.txt'), /A character slot \(100 tokens, then double\):Nothing/);
+  assert.match(await read('umiro/rathena/npc/umiro_token_exchange.txt'), /select\("Exchange unionDollars:Buy a character slot:Not now", \(umi_races_live \? "Become the Ghost race \(1 token\)" : ""\)\)/);
+  assert.match(await read('umiro/rathena/npc/salem/salem_payon_salem.txt'), /A character slot \(100 tokens, then double\):The Ghost race \(1 token\):Nothing/);
   const ui = await read('umiro/client/robrowser/patch-umiro-ui.mjs');
   assert.match(ui, /export const UMIRO_MAX_SLOTS = 6;/);
   assert.ok(ui.includes('window.__umiroServerSlots = pkt.dummy1_beginbilling | 0;'));

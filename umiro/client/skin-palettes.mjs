@@ -16,8 +16,17 @@ export const SKIN_FIRST = 100;
 // Brown) and is the default; the picker calls Fair "Ukrainian" and no longer offers White, Tan or Olive (patch-skin-tone.mjs).
 export const TONES = [
   [255, 236, 222], [250, 218, 190], [222, 174, 128], [222, 174, 128], [246, 214, 112], [196, 170, 116],
-  [150, 96, 62], [92, 58, 40], [255, 168, 196], [178, 120, 226], [120, 206, 120], [118, 166, 240],
+  [150, 96, 62], [92, 58, 40], [255, 168, 196], [178, 120, 226], [70, 150, 76], [118, 166, 240],
+  // MiniPatchOneMore (Salem, 2026-12-28): the races added after Blue: Red, Bright Orange, Deep Navy Blue, light light green, Dark Gray,
+  // Aqua; and Green (10) is a darker green (~~[120, 206, 120]~~) now that light green is its own race.
+  [222, 58, 50], [255, 142, 30], [44, 66, 150], [190, 246, 170], [112, 112, 118], [140, 230, 240],
 ];
+// Each tone's race (Salem, 2026-12-28, MiniPatchOneMore), and whether it is hidden (White, Tan, Olive) or locked (Ghost: 1 Union Token).
+export const RACES = ['White', 'Ghost', 'Tan', 'LeaveMeAlone', 'LightningFolk', 'Olive', 'ChocolateBears', 'OnyxShadows', 'Dragons',
+  'Minotaurs', 'HumanDruids', 'MerFolk', 'The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!', 'AlienFolk', 'GlacialFolk', 'Earthlings',
+  'The Kind HolyUndeadFolk', 'The-FreshWater-RiverAquaPpl'];
+export const HIDDEN_RACES = [0, 2, 5];
+export const LOCKED_RACES = [1];
 const BODY = '\u00b8\u00f6'; // 몸 in CP949, as the browser's path spells it
 const SPRITE = 'data/sprite/\u00c0\u00ce\u00b0\u00a3\u00c1\u00b7/\u00b8\u00f6\u00c5\u00eb/'; // 인간족/몸통/
 const PAL = new RegExp(`^data/palette/${BODY}/(.+)_(\u00b3\u00b2|\u00bf\u00a9)_(\\d+)\\.pal$`, 'i'); // _남_ or _여_
@@ -25,17 +34,20 @@ const PAL = new RegExp(`^data/palette/${BODY}/(.+)_(\u00b3\u00b2|\u00bf\u00a9)_(
 const DORAM = '\u00b5\u00b5\u00b6\u00f7\u00c1\u00b7'; // 도람족
 const DORAM_PAL = new RegExp(`^data/palette/${DORAM}/body/(.+)_(\u00b3\u00b2|\u00bf\u00a9)_(\\d+)\\.pal$`, 'i');
 const DORAM_SPRITE = `data/sprite/${DORAM}/\u00b8\u00f6\u00c5\u00eb/`; // 도람족/몸통/
+const DORAM_PAL_NAME = '\u00b9\u00a6\u00c1\u00b7'; // 묘족, the Doram summoner's palette name
 
 // ---- Teams on Salem's Server (Salem, 2026-12-28; rathena/npc/salem/salem_teams.txt) ----------------------------------------------
-// The body palette number carries the skin tone and the team: 100 + team x 13 + tone, tone 0 to 11, 12 = no tone (Doram, or the
-// class's own skin). So 100 to 111 are the No Team tones as before, and 203 is the last. A team dyes the clothes only.
-export const TEAM_STRIDE = 13;
-export const NO_TONE = 12;
-export const LAST_LOOK = SKIN_FIRST + 7 * TEAM_STRIDE + NO_TONE; // 203
+// The body palette number carries the race (skin tone) and the team: 100 + team x 19 + race, race 0 to 17, 18 = none (Doram, or the
+// class's own skin). So 100 to 117 are the No Team races, and 251 is the last. A team dyes the clothes only.
+// MiniPatchOneMore (Salem, 2026-12-28): 18 races, so the stride is 19 (~~13~~) and 251 is the last look (~~203~~). The game servers
+// change the looks saved before once (rathena/entrypoint.sh, look_version 2).
+export const TEAM_STRIDE = 19;
+export const NO_TONE = 18;
+export const LAST_LOOK = SKIN_FIRST + 7 * TEAM_STRIDE + NO_TONE; // 251
 // No Team, Onyx (Black), Fire (Red), Water (Blue), Lightning (Gold), Earth (Green), Power (Pink), Ghost (Purple).
 export const TEAMS = ['No Team', 'Onyx', 'Fire', 'Water', 'Lightning', 'Earth', 'Power', 'Ghost'];
 export const TEAM_COLOURS = [null, [34, 34, 40], [214, 40, 40], [40, 96, 224], [232, 180, 36], [44, 164, 72], [244, 112, 184], [138, 64, 208]];
-/** The body palette number for a team (0 to 7) and a tone (0 to 11, or null for none); 0 when neither. */
+/** The body palette number for a team (0 to 7) and a race (0 to 17, or null for none); 0 when neither. */
 export function lookOf(team, tone) {
   const t = Number(team) || 0;
   if (!t && (tone === null || tone === undefined)) return 0;
@@ -49,7 +61,7 @@ export function lookParts(n) {
   return { team, tone: idx === NO_TONE ? null : idx };
 }
 
-/** For a skin-tone or team palette request: the tone (0 to 11, or null), the team, the body sprite and whether it's a Doram. */
+/** For a skin-tone or team palette request: the race (0 to 17, or null), the team, the body sprite and whether it's a Doram. */
 export function skinRequest(url) {
   let path;
   try { path = decodeURIComponent(new URL(url, 'http://x').pathname); } catch { return null; }
@@ -61,7 +73,10 @@ export function skinRequest(url) {
   if (!parts || (parts.tone === null && !parts.team)) return null;
   if (d && !parts.team) return null; // a Doram has no skin tone, only a team
   // Not lowercased: the client server's own lookup ignores case, and lowercasing the CP949 bytes (read as Latin-1) would change them.
-  return { tone: d ? null : parts.tone, team: parts.team, doram: !!d, sprite: `${d ? DORAM_SPRITE : SPRITE}${hit[2]}/${hit[1]}_${hit[2]}.spr` };
+  // A Doram's palettes are named after 묘족 ("miao"), but its body sprite is summoner_<sex>.spr (roBrowser's JobNameTable). Salem
+  // (2026-12-28, MiniPatchOneMore H): the Doram showed no team colours because this looked for 묘족_<sex>.spr, which doesn't exist.
+  const cls = d && hit[1] === DORAM_PAL_NAME ? 'summoner' : hit[1];
+  return { tone: d ? null : parts.tone, team: parts.team, doram: !!d, sprite: `${d ? DORAM_SPRITE : SPRITE}${hit[2]}/${cls}_${hit[2]}.spr` };
 }
 
 /** Is this colour a skin shade? Warm (hue 8 to 40 degrees), red >= green >= blue, light enough, not grey, not vivid. */

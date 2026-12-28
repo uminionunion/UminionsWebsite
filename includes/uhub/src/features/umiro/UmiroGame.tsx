@@ -214,7 +214,8 @@ const WoePvpRow = ({ world, fs, icon, woeFor, wideRow = false }: { world: WorldS
     const start = w?.active && w.currentEnd ? new Date(new Date(w.currentEnd).getTime() - 2 * 3600_000).toISOString() : w?.nextStart ?? null;
     const end = w?.active ? w.currentEnd : w?.nextEnd ?? null;
     // Salem (2026-12-28, 5B): one line. ~~['WoE: Every- Day-', 'From 5:30 PM-7:30 PM your time.']~~
-    woe = [w ? `WoE: Every- Day- From ${tight(start)}-${tight(end)}` : `WoE: Every- Day- ${woeFor(world)}`];
+    // Salem (2026-12-28, MiniPatchOneMore A): "WoE: Every- Day-" then "From 5:30PM-7:30PM" (~~one line, which broke inside the time~~).
+    woe = w ? ['WoE: Every- Day-', `From ${tight(start)}-${tight(end)}`] : [`WoE: Every- Day- ${woeFor(world)}`];
   } else if (w?.opensAt) {
     // Salem (2026-12-28, 5C): two lines. ~~['WoE- Becomes: Unlocked;', 'During: Chapter 1, Episode 4.']~~
     woe = ['WoE- Becomes Unlocked', `During: ${shortStep(w.opensAt)}`];
@@ -306,19 +307,21 @@ const AthenaSteps = ({ world, fs, icon }: { world: WorldStatus; fs: Sizer; icon:
 };
 
 /** Note 4: under Athena's note, "*²=100ppl online at once." and, from half the count up, how many are on now. */
-const AthenaCount = ({ world, fs, icon }: { world: WorldStatus; fs: Sizer; icon: Sizer }) => {
+// Salem (2026-12-28, MiniPatchOneMore): in the window's small print at the bottom, the same size as the lines there (~~under Athena's
+// note, where it didn't fit~~).
+const AthenaCount = ({ world, fs, icon, small = false }: { world: WorldStatus; fs: Sizer; icon: Sizer; small?: boolean }) => {
   const players = world.unlocks?.players ?? 0;
   const first = (world.unlocks?.next ?? ATHENA_FIRST_STEPS)[0];
   if (!first) return null;
   const need = first.need.toLocaleString();
   const mark = <>*<sup>2</sup>={need}ppl online at once</>;
   if (first.reached || players >= first.need) {
-    return <p className="mt-1" style={{ ...fs(12), color: GREEN }} data-umiro-athena-count="reached"><Dot color={GREEN_DOT} icon={icon} />{mark} = {players.toLocaleString()} out of {need} logged on now at once.</p>;
+    return <p className={small ? 'mt-2 text-xs' : 'mt-1'} style={{ ...(small ? {} : fs(12)), color: GREEN }} data-umiro-athena-count="reached"><Dot color={GREEN_DOT} icon={icon} />{mark} = {players.toLocaleString()} out of {need} logged on now at once.</p>;
   }
   if (players >= first.need / 2) {
-    return <p className="mt-1" style={{ ...fs(12), color: BRIGHT }} data-umiro-athena-count="half">{mark} = <span style={{ color: GREEN }}>{players.toLocaleString()} out of {need}</span> logged on now at once.</p>;
+    return <p className={small ? 'mt-2 text-xs' : 'mt-1'} style={{ ...(small ? {} : fs(12)), color: BRIGHT }} data-umiro-athena-count="half">{mark} = <span style={{ color: GREEN }}>{players.toLocaleString()} out of {need}</span> logged on now at once.</p>;
   }
-  return <p className="mt-1" style={{ ...fs(12), color: DARK }} data-umiro-athena-count="below">{mark}.</p>;
+  return <p className={small ? 'mt-2 text-xs text-gray-500' : 'mt-1'} style={small ? {} : { ...fs(12), color: DARK }} data-umiro-athena-count="below">{mark}.</p>;
 };
 
 // Athena's Server for the signed-in member (Salem, 2026-12-27): play an earlier episode (the list shows once Episode 2 is open, newest
@@ -631,9 +634,8 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
                       : <More text={UMIRO_WORLD_NOTES[world.id]} />}
                   </p>
                   {/* Salem (2026-12-28, CC): the episode dropdown on the right of the "*2=100ppl online at once." row (~~below it~~). */}
-                  {world.id === 'odin' && (account?.athena
-                    ? <AthenaPicker athena={account.athena} fs={fs} onChanged={() => { void loadAccount(); }} count={<AthenaCount world={world} fs={fs} icon={icon} />} />
-                    : <AthenaCount world={world} fs={fs} icon={icon} />)}
+                  {/* MiniPatchOneMore: the count moved to the small print at the bottom; the dropdown keeps its place on the right. */}
+                  {world.id === 'odin' && account?.athena && <AthenaPicker athena={account.athena} fs={fs} onChanged={() => { void loadAccount(); }} />}
                 </div>
               ))}
               </div>
@@ -667,6 +669,7 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
             </div>
 
             <p className="mt-3 text-xs text-gray-500" data-umiro-devices>Plays on computers and phones. On a phone, turn it sideways for the most room: on-screen controls (a joystick to walk, an attack button and your skill bar) appear the first time you touch the game. The first visit downloads the game's pictures and maps.</p>
+            {worlds.filter(x => x.id === 'odin').map(x => <AthenaCount key="count" world={x} fs={fs} icon={icon} small />)}
             <p className="mt-2 text-xs text-gray-500" data-umiro-fan-note>*This is a Fan Server, filled with customization; &amp; no association tied to iRO nor Gravity.</p>
           </>
         )}

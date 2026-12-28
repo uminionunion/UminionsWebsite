@@ -136,7 +136,10 @@ S_Goods:
 	mes "[Salem]";
 	mes "What would you like? You carry ^0000FF" + F_InsertComma(countitem(1500001)) + "^000000 Union Tokens.";
 	next;
-	switch (select("Supplies (potions, wings, charms, berries):Union goods (scroll, gift box, crown):Costumes (60 tokens each):Emperium (30 tokens):Union Badge Cape (20 Sentry Badges + 30 tokens):Union Apple Hat (100 Apples + 20 tokens):Union Shell Charm (50 Clam Shells + 15 tokens):Union Wings (10 Peak Feathers + 50 tokens):Union Masterwork Ring (Shell Ring, Lantern + 30 tokens):A character slot (100 tokens, then double):Nothing")) {
+	switch (select("Supplies (potions, wings, charms, berries):Union goods (scroll, gift box, crown):Costumes (60 tokens each):Emperium (30 tokens):Union Badge Cape (20 Sentry Badges + 30 tokens):Union Apple Hat (100 Apples + 20 tokens):Union Shell Charm (50 Clam Shells + 15 tokens):Union Wings (10 Peak Feathers + 50 tokens):Union Masterwork Ring (Shell Ring, Lantern + 30 tokens):A character slot (100 tokens, then double):The Ghost race (1 token):Nothing")) {
+	case 11: // Salem (2026-12-28, MiniPatchOneMore): the locked Ghost race for 1 Union Token (npc/umiro_races.txt)
+		callfunc "F_UmiBuyGhost", "Salem";
+		end;
 	case 10: // Salem (2026-12-28): character slots for Union Tokens, up to 6 on this world (npc/umiro_char_slots.txt)
 		callfunc "F_UmiBuySlot", "Salem";
 		end;

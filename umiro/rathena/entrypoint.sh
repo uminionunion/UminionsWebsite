@@ -52,7 +52,16 @@ sql "$LOGIN_DB" -e "INSERT INTO login (account_id, userid, user_pass, sex, email
 # worlds): a database trigger refuses that name, in any letter case, to any account below group 99. The client then shows
 # "character creation denied". Salem's choice, Dec 24.
 # A few facts about this world for its scripts (npc/umiro_admin.txt, npc/umiro_athena.txt).
-sql "$WORLD_DB" -e "CREATE TABLE IF NOT EXISTS umiro_world_info (k VARCHAR(32) NOT NULL PRIMARY KEY, v VARCHAR(64) NOT NULL) ENGINE=InnoDB; REPLACE INTO umiro_world_info (k, v) VALUES ('server_account', '$UMIRO_SERVER_ACCOUNT_ID'), ('char_slots', '${UMIRO_CHARS_PER_ACCOUNT:-2}'), ('athena_db', '$(sqlq "${UMIRO_ATHENA_DB:-$WORLD_DB}")')"
+sql "$WORLD_DB" -e "CREATE TABLE IF NOT EXISTS umiro_world_info (k VARCHAR(32) NOT NULL PRIMARY KEY, v VARCHAR(64) NOT NULL) ENGINE=InnoDB; REPLACE INTO umiro_world_info (k, v) VALUES ('server_account', '$UMIRO_SERVER_ACCOUNT_ID'), ('char_slots', '${UMIRO_CHARS_PER_ACCOUNT:-2}'), ('athena_db', '$(sqlq "${UMIRO_ATHENA_DB:-$WORLD_DB}")'), ('world', '$(sqlq "$UMIRO_WORLD")')"
+# Races (Salem, 2026-12-28, MiniPatchOneMore): the look went from 100 + team x 13 + tone (tone 12 = none) to 100 + team x 19 + race
+# (race 18 = none), and White, Tan and Olive (0, 2, 5) are no longer offered: those characters become LeaveMeAlone (3), the default.
+# Done once per world (look_version 2 in umiro_world_info), on Salem's and Loki's Servers only; Athena's characters keep their looks.
+if [ "$UMIRO_WORLD" = salem ] || [ "$UMIRO_WORLD" = loki ]; then
+  if [ "$(sql "$WORLD_DB" -e "SELECT v FROM umiro_world_info WHERE k = 'look_version'")" != 2 ]; then
+    echo "[umiRO] races: moving the saved looks to the 19-step numbering (once)"
+    sql "$WORLD_DB" -e "UPDATE \`char\` SET clothes_color = 100 + FLOOR((clothes_color - 100) / 13) * 19 + CASE (clothes_color - 100) % 13 WHEN 12 THEN 18 WHEN 0 THEN 3 WHEN 2 THEN 3 WHEN 5 THEN 3 ELSE (clothes_color - 100) % 13 END WHERE clothes_color BETWEEN 100 AND 203; UPDATE char_reg_num SET value = 4 WHERE \`key\` = 'umi_skin' AND value IN (1, 3, 6); REPLACE INTO umiro_world_info (k, v) VALUES ('look_version', '2')"
+  fi
+fi
 # Character slots bought with Union Tokens (npc/umiro_char_slots.txt; read by the character server, tools/umiro_slots.hpp), made here
 # before the character server first asks for them. Athena's two servers share the classic server's table.
 sql "${UMIRO_ATHENA_DB:-$WORLD_DB}" -e "CREATE TABLE IF NOT EXISTS umiro_char_slots (account_id INT UNSIGNED NOT NULL PRIMARY KEY, bought INT UNSIGNED NOT NULL DEFAULT 0, last_at DATETIME NULL) ENGINE=InnoDB"

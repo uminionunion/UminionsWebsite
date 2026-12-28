@@ -597,6 +597,8 @@ async function gmFishing(gm) {
     log('GM: Union Peak: Peak Patrol, Boss Hour with the Peak Warden, The Peak\'s Secret steps 1 and 2, and the Peak Gate down');
     // War of Emperium standings: a test guild gets a castle, a war ends, the Herald lists it, and it wins the week.
     const guild = `Umi${Date.now().toString(36).slice(-6)}`;
+    chat(mc, gm.charName, '@set umi_race 16'); // MiniPatchOneMore: only Earthlings found guilds on Salem's Server
+    await new Promise((res) => setTimeout(res, 500));
     chat(mc, gm.charName, `@guild ${guild}`);
     await new Promise((res) => setTimeout(res, 1500));
     assert.equal(await gmWarp(mc, gm.charName, 'umi_event', 114, 96), 'umi_event');

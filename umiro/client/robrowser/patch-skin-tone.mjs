@@ -43,13 +43,13 @@ function patch(file, edits) {
 }
 
 // Raise this whenever umiRO's palettes (skin-palettes.mjs) change, so every browser fetches them again (see the FileManager patch).
-export const UMIRO_LOOKS_VERSION = 2; // 2: minatureModifications, 2026-12-28
+export const UMIRO_LOOKS_VERSION = 3; // 2: minatureModifications; 3: MiniPatchOneMore (races, look numbers x19), 2026-12-28
 
 export const PICKER = `
 /* ---- umiRO: skin tone picker on the creation screen (umiro/client/robrowser/patch-skin-tone.mjs) ----
    CCC.1 (Salem, 2026-12-27): on every world, inside the creation window, in the empty space under the name box, laid out like the
    Hair Color picker. ~~A bar under the window, Salem's Server only~~ (V4.0.0 to V4.01.01). */
-const UMIRO_SKIN_DEFAULT = 3; // Caramel (Salem, 2026-12-28: "Caramel Colour be the default skin tone for everyone to start with")
+const UMIRO_SKIN_DEFAULT = 3; // LeaveMeAlone, the old Caramel square (Salem: "Caramel" is the default; MiniPatchOneMore renames it LeaveMeAlone)
 const UMIRO_ONYX = 100;        // hair palette for Onyx (skin-palettes.mjs ONYX_HAIR)
 const UMIRO_DORAM = 4218;      // roBrowser's RACE.DORAM
 // The tone numbers stay as they were (characters keep theirs); the third item hides a tone from the picker.
@@ -57,9 +57,44 @@ const UMIRO_DORAM = 4218;      // roBrowser's RACE.DORAM
 // disappear when turned); "Fair" is now called "Ukrainian" (same colours); "Tan" is now called "Caramel" and is the default: Caramel
 // takes Tan's colours (skin-palettes.mjs TONES[3]), so it no longer looks like Brown, and Tan's own square is gone.
 const UMIRO_SKIN_TONES = [
-	['White', '#f6e3d6', true], ['Ukrainian', '#efc9a6'], ['Tan', '#d9a477', true], ['Caramel', '#d9a477'], ['Golden yellow', '#e7c25a'], ['Olive', '#a99a5b', true],
-	['Brown', '#8a5a3b'], ['Black', '#4a2f22'], ['Pink', '#f2a6c0'], ['Purple', '#9b72c9'], ['Green', '#7fb36a'], ['Blue', '#6f97d6']
+	// [name, square colour, hidden, locked, what the race does (shown when the pointer rests on the square)]
+	['White', '#f6e3d6', true], ['Ghost', '#efc9a6', false, true, 'Locked: 1 Union Token. Can cast a level 10 Cloak; takes double magic damage while cloaked and deals double damage attacking out of Cloak.'],
+	['Tan', '#d9a477', true],
+	['LeaveMeAlone', '#d9a477', false, false, '+0.01% attack speed per level, walks faster (like Increase AGI 7), and 1 in 20 physical or ranged hits on them turn the attacker to stone (level 4 Stone Curse; not in WoE or in towns).'],
+	['LightningFolk', '#e7c25a', false, false, '+1.25 AGI and +1.25 LUK per level.'],
+	['Olive', '#a99a5b', true],
+	['ChocolateBears', '#8a5a3b', false, false, '+1% HP per level; immune to poison, stun, freeze and stone; sleep lasts 3x longer and nothing wakes them; a level 1 Land Protector with no gemstones.'],
+	['OnyxShadows', '#4a2f22', false, false, '+1% VIT and +1% SP per level, +1.25% DEF and MDEF per level, and a level 1 Guillotine Fist with no prerequisites.'],
+	['Dragons', '#f2a6c0', false, false, '+2.25 STR and +2.25 INT per level, +15 HP and SP recovery per level while sitting, and a Talkie Box with no trap (one at a time).'],
+	['Minotaurs', '#9b72c9', false, false, '+1.25 INT and +1.25% MATK per level, and a level 7 Bash.'],
+	['HumanDruids', '#2e7834', false, false, '+1.25 DEX and +1% ranged damage per level, and a level 1 Spider Web with no cobweb (fields, dungeons and PvP; one web at a time, 4x cooldown).'],
+	['MerFolk', '#6f97d6', false, false, 'A level 2 Deluge always around them (no SP) that washes out Fire Walls, and a level 1 Water Ball.'],
+	['The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!', '#d6342e', false, false, '+1.25 STR per level, a level 2 Fire Wall behind them as they walk (half SP), immune to Spider Web; freeze lasts twice as long.'],
+	['AlienFolk', '#ff8c1a', false, false, 'Immune to physical attacks from people during PvP (not in WoE); range and magic still hurt them.'],
+	['GlacialFolk', '#243880', false, false, 'A level 2 Storm Gust around them, +0.25% MATK and MDEF per level, and a level 2 Ice Wall behind them as they walk (half SP; not in WoE or towns).'],
+	['Earthlings', '#b0f0a0', false, false, 'Everything hurts twice as much and poison, stun, freeze and stone last twice as long; ASPD 0.01% slower per level; +3.25 LUK and +1.25% crit damage per level. Only Earthlings can found guilds from an Emperium, and they start with one.'],
+	['The Kind HolyUndeadFolk', '#606064', false, false, 'A level 3 Heal that heals from 8 AM to 8 PM and hurts from 8 PM to 8 AM; immune to poison, stone and sleep; a level 5 Enchant Poison.'],
+	['The-FreshWater-RiverAquaPpl', '#82e0ec', false, false, 'Immune to freeze, +0.1% ASPD per level, and a level 2 Frost Diver (1 second cast, 10 second delay; not in WoE).']
 ];
+// Races (Salem, 2026-12-28, MiniPatchOneMore): "Skin Tone" is now "Race:", first on Salem's and Loki's Servers ("All these skin tones are
+// for Salem's Server and Loki's Server"). The numbers stay those of the tones (characters keep theirs); White, Tan and Olive are
+// hidden; Ghost (Fair's colours) is locked behind 1 Union Token (rathena/npc/umiro_races.txt); the race's powers live in the game
+// server (umiro_races.txt and tools/umiro_races.hpp). The body palette is 100 + team x 19 + race, race 18 = none (skin-palettes.mjs).
+const UMIRO_RACE_GHOST = 1;
+// Then (19:34 UTC) Athena's Server too: "only three options for Races for Chapter 1, Episode 1: "Caramel(LeaveMeAlone), BrownBears, and
+// BlackOnyx" All the other Races get unlocked at Chapter 7 Episode 1", colours only until then. Which races a world offers comes from
+// the portal (GET /umiro/api/races, umiro/portal/lib.mjs racesForWorld); until it answers, the list below.
+function umiroHasRaces() { return !!umiroWorld(); }
+const UMIRO_RACES_ATHENA_FIRST = [3, 6, 7];
+const UMIRO_ATHENA_COLOUR_NAMES = { 3: 'Caramel (LeaveMeAlone)', 6: 'Brown (ChocolateBears)', 7: 'Black (OnyxShadows)' };
+function umiroRaceOffer() {
+	if (window.__umiroRaceOffer) return window.__umiroRaceOffer;
+	const w = umiroWorld();
+	return w === 'salem' || w === 'loki' ? { races: null, powers: true } : { races: UMIRO_RACES_ATHENA_FIRST, powers: false };
+}
+function umiroRaceOffered(tone) { const o = umiroRaceOffer(); if (tone === UMIRO_RACE_GHOST) return o.powers; /* shown locked */ return !o.races || o.races.indexOf(tone) >= 0; }
+function umiroRaceName(tone) { return !umiroRaceOffer().powers && UMIRO_ATHENA_COLOUR_NAMES[tone] ? UMIRO_ATHENA_COLOUR_NAMES[tone] : UMIRO_SKIN_TONES[tone][0]; }
+function umiroRaceAbout(tone) { return umiroRaceOffer().powers ? UMIRO_SKIN_TONES[tone][4] : "A colour only on Athena's Server; the race's powers open at Chapter 7, Episode 1."; }
 // Teams on Salem's Server (Salem, 2026-12-28; rathena/npc/salem/salem_teams.txt). The body palette carries tone and team:
 // 100 + team x 13 + tone, tone 12 = none (skin-palettes.mjs lookOf). A team dyes the clothes only.
 const UMIRO_TEAMS = [
@@ -77,15 +112,29 @@ const UMIRO_TEAM_HELP = [
 	'PinkTeam: Deals Double physical and range dmg on every team except purple team. (becomes quadruple damage if a weather event is happening anywhere on the same field they are at (except for purple team)). Pink Team deals normal dmg against PurpleTeam. Pink Team Is immune to greenTeams and purpleTeams Magic. Cannot be healed by others (only by self or by potions). Gets Hurt when healed by others. (doesnt get hurt when healing themselves). Deals half the magical damage against PurpleTeam. PinkTeam deals zero physical & range dmg against NoTeams. (Can deal regular magic dmg on NoTeams).',
 	'GhostTeam (PurpleTeam): deals triple the magical damage on every team except noTeams. 5x the magical dmg on pinkTeam. Has Two Times the Max SP. and no matter how much MagicalDefense they have or are wearing; its always 0. Magical Attacks have no effect and deal 0dmg on BlueTeam. PhysicalAttacks have no effect and deal 0dmg on RedTeam (But magical attacks and range does deal dmg). and Range Attacks have no effect and deal 0 dmg on GoldTeam (but physical attacks and magic does deal dmg). PurpleTeam takes regular physical range and magical damage from NoTeams.'
 ];
+// Each team's words in the explanation (Salem, 2026-12-28, MiniPatchOneMore I): No Team in the window's platinum; Onyx white with a
+// black border; Fire in Loki's red (dark at the bottom to bright at the top); Water in Athena's blue to sky blue; Gold in umiRadio's
+// WoE gold; Earth light green to green to dark green; Pink rose to magenta; Ghost light purple to purple.
+const UMIRO_GRAD = (g) => 'background-image:' + g + ';-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;';
+const UMIRO_TEAM_TEXT = [
+	UMIRO_GRAD('linear-gradient(45deg,#9aa0a6 0%,#c9ced4 25%,#eef1f4 50%,#ffffff 60%,#d5d9de 80%,#aeb3b8 100%)'),
+	'color:#fff;-webkit-text-stroke:0.6px #000;paint-order:stroke fill;text-shadow:0 0 1px #000,0 0 1px #000;',
+	UMIRO_GRAD('linear-gradient(to top,#7a0000,#ff2b2b)'),
+	UMIRO_GRAD('linear-gradient(to top,#1e90ff,#bfe3ff)'),
+	UMIRO_GRAD('linear-gradient(45deg,#8a5a00 0%,#c99700 22%,#ffd84d 48%,#fff3b0 62%,#f5c400 80%,#b07d00 100%)'),
+	UMIRO_GRAD('linear-gradient(to bottom,#bbf7d0,#22c55e,#15803d)'),
+	UMIRO_GRAD('linear-gradient(to right,#ff6fa1,#ff00ff)'),
+	UMIRO_GRAD('linear-gradient(to right,#e9d5ff,#9333ea)'),
+];
 function umiroLook(team, tone) {
 	if (!team && !(tone >= 0)) return 0;
-	return 100 + team * 13 + (tone >= 0 ? tone : 12);
+	return 100 + team * 19 + (tone >= 0 ? tone : 18);
 }
 // The tone (0 to 11) a body palette carries, or -1 (skin-palettes.mjs lookParts).
 function umiroToneOf(pal) {
-	if (!(pal >= 100 && pal <= 203)) return -1;
-	const idx = (pal - 100) % 13;
-	return idx === 12 ? -1 : idx;
+	if (!(pal >= 100 && pal <= 251)) return -1;
+	const idx = (pal - 100) % 19;
+	return idx === 18 ? -1 : idx;
 }
 // The preview's body palette from the chosen tone (humans only) and team (Salem's Server only).
 function umiroApplyLook(model) {
@@ -177,10 +226,11 @@ function umiroAddTeamPicker(root, model) {
 		if (!tip) {
 			tip = document.createElement('div');
 			tip.className = 'umiro-team-tip';
-			tip.style.cssText = 'position:absolute;left:14px;top:30px;width:396px;max-height:370px;overflow:auto;z-index:30;padding:6px 8px;background:#1f2937;color:#fcd34d;' +
-				'font:11px/1.35 Arial,sans-serif;border:1px solid #fcd34d;border-radius:3px;text-align:left;';
-			tip.innerHTML = '<div style="font-weight:bold;margin-bottom:4px">Teams (Salem&#39;s Server)</div>' +
-				UMIRO_TEAM_HELP.map((t) => '<p style="margin:0 0 5px">- ' + t.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</p>').join('');
+			// Salem (2026-12-28, MiniPatchOneMore I): the window's bright-gray platinum text (~~yellow~~), and each team in its own colours.
+			tip.style.cssText = 'position:absolute;left:14px;top:30px;width:396px;max-height:370px;overflow:auto;z-index:30;padding:6px 8px;background:#1f2937;color:#e5e7eb;' +
+				'font:12px/1.4 Arial,sans-serif;border:1px solid #c9ced4;border-radius:3px;text-align:left;';
+			tip.innerHTML = '<div style="font-weight:bold;margin-bottom:4px;' + UMIRO_TEAM_TEXT[0] + '">Teams (Salem&#39;s Server)</div>' +
+				UMIRO_TEAM_HELP.map((t, i) => '<p data-umiro-team-text="' + i + '" style="margin:0 0 5px;' + (UMIRO_TEAM_TEXT[i] || UMIRO_TEAM_TEXT[0]) + '">- ' + t.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</p>').join('');
 			tip.addEventListener('mousedown', (ev) => ev.stopPropagation());
 			tip.addEventListener('click', (ev) => ev.stopPropagation());
 			host.appendChild(tip);
@@ -251,21 +301,30 @@ function umiroAddSkinPicker(root, model) {
 	if (!umiroWorld() || root.querySelector('#umiro_skin')) return;
 	umiroAddJobNames(root);
 	window.__umiroSkin = -1;
+	const races = umiroHasRaces(); // every umiRO world (Athena's: three as colours until Chapter 7, Episode 1)
 	const box = document.createElement('div');
 	box.id = 'umiro_skin';
 	box.setAttribute('role', 'radiogroup');
-	box.setAttribute('aria-label', 'Skin Tone');
+	box.setAttribute('aria-label', 'Race');
 	// Under the name box (#char_name), in the creation window's own coordinates (794 x 422), so it moves and scales with the window.
 	box.style.cssText = 'position:absolute;left:430px;top:290px;width:172px;z-index:5;font:bold 12px Arial,sans-serif;color:#333;';
 	const title = document.createElement('div');
-	title.textContent = 'Skin Tone';
-	title.style.cssText = 'margin:0 0 2px 2px;';
+	title.textContent = 'Race:';
+	title.style.cssText = 'margin:0 0 2px 2px;line-height:1.2;word-break:break-word;';
 	box.appendChild(title);
 	const grid = document.createElement('div');
 	grid.style.cssText = 'display:flex;flex-wrap:wrap;width:168px;';
 	box.appendChild(grid);
 	const buttons = [];
 	const pick = (tone) => {
+		if (!races) { window.__umiroSkin = -1; umiroApplyLook(model); return; }
+		if (UMIRO_SKIN_TONES[tone] && UMIRO_SKIN_TONES[tone][3]) { // locked (Ghost): say how to unlock it, keep the race picked before
+			title.textContent = 'Race: ' + UMIRO_SKIN_TONES[tone][0] + ' is locked: 1 Union Token from ' + (umiroIsSalem() ? 'Salem outside the Payon weapon shop' : 'the Union Token Exchanger in Prontera') + ', after the character is made.';
+			title.dataset.umiroLocked = '1';
+			return;
+		}
+		if (!umiroRaceOffered(tone)) tone = UMIRO_SKIN_DEFAULT; // not offered on this world (yet)
+		delete title.dataset.umiroLocked;
 		window.__umiroSkin = tone;
 		umiroApplyLook(model);
 		buttons.forEach((b) => {
@@ -273,12 +332,12 @@ function umiroAddSkinPicker(root, model) {
 			b.style.boxShadow = on ? '0 0 0 2px #ffffff, 0 0 0 3px #6b7280' : 'none';
 			b.setAttribute('aria-checked', on ? 'true' : 'false');
 		});
-		title.textContent = 'Skin Tone: ' + UMIRO_SKIN_TONES[tone][0];
+		title.textContent = 'Race: ' + umiroRaceName(tone);
 	};
-	const add = (tone, label, color) => {
+	const add = (tone, label, color, locked, about) => {
 		const b = document.createElement('button');
 		b.type = 'button';
-		b.title = label;
+		b.title = label + (about ? ': ' + about : '');
 		b.setAttribute('role', 'radio');
 		b.setAttribute('aria-label', label);
 		b.dataset.umiroSkin = String(tone);
@@ -287,15 +346,38 @@ function umiroAddSkinPicker(root, model) {
 		const size = finger ? 22 : 18;
 		b.style.cssText = 'width:' + size + 'px;height:' + size + 'px;margin:2px;padding:0;border:1px solid #9ca3af;border-radius:2px;cursor:pointer;touch-action:manipulation;' +
 			(color ? 'background:' + color + ';' : 'background:linear-gradient(135deg,#e5e7eb 50%,#9ca3af 50%);');
+		if (locked) { // a small padlock on the square
+			b.dataset.umiroLocked = '1';
+			b.style.position = 'relative';
+			b.innerHTML = '<span style="position:absolute;right:-3px;bottom:-4px;font:9px/1 Arial,sans-serif;">\u{1F512}</span>';
+		}
 		b.addEventListener('mousedown', (e) => { e.stopPropagation(); });
 		b.addEventListener('click', (e) => { e.stopPropagation(); pick(tone); });
 		buttons.push(b);
 		grid.appendChild(b);
 	};
-	UMIRO_SKIN_TONES.forEach(([label, color, hidden], i) => { if (!hidden) add(i, label, color); });
+	if (races) UMIRO_SKIN_TONES.forEach(([label, color, hidden, locked, about], i) => { if (!hidden) add(i, label, color, locked, about); });
+	else box.style.display = 'none';
+	// Only the races this world offers show; Athena's names and words say they are colours until Chapter 7, Episode 1.
+	const offer = () => buttons.forEach((b) => {
+		const t = Number(b.dataset.umiroSkin);
+		b.style.display = umiroRaceOffered(t) ? '' : 'none';
+		b.title = umiroRaceName(t) + ': ' + umiroRaceAbout(t);
+		b.setAttribute('aria-label', umiroRaceName(t));
+	});
+	offer();
+	try {
+		fetch('/umiro/api/races?world=' + encodeURIComponent(umiroWorld()), { credentials: 'same-origin' }).then((r) => r.ok ? r.json() : null).then((j) => {
+			if (!j || !Array.isArray(j.races)) return;
+			window.__umiroRaceOffer = { races: j.races, powers: !!j.powers };
+			offer();
+			pick(window.__umiroSkin >= 0 && umiroRaceOffered(window.__umiroSkin) ? window.__umiroSkin : UMIRO_SKIN_DEFAULT);
+		}).catch(() => {});
+	} catch (e) { /* the list above stays */ }
 	(root.querySelector('#charcreate_v4') || root).appendChild(box);
 	umiroAddTeamPicker(root, model); // Salem's Server only (Teams, 2026-12-28)
 	pick(UMIRO_SKIN_DEFAULT);
+	window.__umiroSkinReady = true;
 	// D: Onyx, after the last Hair Color square (roBrowser's own click handler reads "100" from the label and sets hair palette 100).
 	const rows = root.querySelectorAll('.hair_colors .haircolor_row');
 	let onyx = null;
@@ -320,7 +402,7 @@ function umiroAddSkinPicker(root, model) {
 		const doram = model.entity.job === UMIRO_DORAM;
 		if (doram === wasDoram) return;
 		wasDoram = doram;
-		box.style.display = doram ? 'none' : '';
+		box.style.display = doram || !races ? 'none' : '';
 		if (onyx) onyx.style.display = doram ? 'none' : '';
 		if (doram) {
 			umiroApplyLook(model); // a Doram keeps its own skin, and a team on Salem's Server
@@ -343,7 +425,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
 patch('src/Core/FileManager.js', [
   ['		const namespace = FileManager.getCacheNamespace();\n		const normalizedPath = ResourceCache.normalizePath(filename);\n',
    '		// umiRO: its own palettes are fetched again for each UMIRO_LOOKS_VERSION (umiro/client/robrowser/patch-skin-tone.mjs)\n' +
-   '		const umiroLooks = /_(?:1\\d\\d|20[0-3]|s1\\d\\d)\\.pal$/i.test(filename);\n' +
+   '		const umiroLooks = /_(?:1\\d\\d|2[0-4]\\d|25[01]|s1\\d\\d)\\.pal$/i.test(filename);\n' +
    '		if (umiroLooks) url += (url.indexOf(\'?\') < 0 ? \'?\' : \'&\') + \'umiro-looks=' + UMIRO_LOOKS_VERSION + '\';\n' +
    '		const namespace = FileManager.getCacheNamespace() + (umiroLooks ? \'|umiro-looks-' + UMIRO_LOOKS_VERSION + '\' : \'\');\n' +
    '		const normalizedPath = ResourceCache.normalizePath(filename);\n'],
@@ -356,7 +438,19 @@ patch('src/UI/Components/CharCreate/CharCreateCommon.js', [
   ['				_race = \'human\';\n				_gender = \'male\';\n				updateRace();\n				cleanup();\n',
    '				_race = \'human\';\n				_gender = \'male\';\n				updateRace();\n				cleanup();\n				// umiRO (Salem, CCC.2): female first\n				updateCharacterGenericGrid(\'gender\', 0)();\n				const umiroFemale = root.querySelector(\'#female\');\n				if (umiroFemale) umiroFemale.checked = true;\n'],
   ['			if (_model.entity.job === RACE.DORAM && !isDoramMakeable()) {\n				return;\n			}\n',
-   '			if (_model.entity.job === RACE.DORAM && !isDoramMakeable()) {\n				return;\n			}\n			// umiRO: the tone goes to the portal once the server has made the character (CharEngine.onCreationSuccess).\n			// (Teams on Salem\'s Server: the team too, and a Doram with a team; tone null = the class\'s own skin.)\n			window.__umiroSkinPending = umiroWorld() && ((window.__umiroSkin >= 0 && _model.entity.job !== RACE.DORAM) || (umiroIsSalem() && window.__umiroTeam > 0)) ? { name: charname, tone: _model.entity.job !== RACE.DORAM && window.__umiroSkin >= 0 ? window.__umiroSkin : null, team: umiroIsSalem() ? (window.__umiroTeam | 0) : 0, world: umiroWorld() } : null;\n'],
+   '			if (_model.entity.job === RACE.DORAM && !isDoramMakeable()) {\n				return;\n			}\n			// umiRO: the tone goes to the portal once the server has made the character (CharEngine.onCreationSuccess).\n			// (Teams on Salem\'s Server: the team too, and a Doram with a team; tone null = the class\'s own skin.)\n			window.__umiroSkinPending = umiroWorld() && ((umiroHasRaces() && window.__umiroSkin >= 0 && _model.entity.job !== RACE.DORAM) || (umiroIsSalem() && window.__umiroTeam > 0)) ? { name: charname, tone: umiroHasRaces() && _model.entity.job !== RACE.DORAM && window.__umiroSkin >= 0 ? window.__umiroSkin : null, team: umiroIsSalem() ? (window.__umiroTeam | 0) : 0, world: umiroWorld() } : null;\n'],
+  // Salem (2026-12-28, MiniPatchOneMore C, G): turning the preview left past two full turns made the character disappear for good:
+  // roBrowser counted the direction down without end, and the drawing code can't draw below -8. Kept between 0 and 7 now.
+  ['				_model.entity.direction += value;\n',
+   '				_model.entity.direction = (((_model.entity.direction + value) % 8) + 8) % 8; // umiRO: always 0 to 7\n'],
+  ['					_model.entity.direction = _model.entity.direction + 1;\n',
+   '					_model.entity.direction = (_model.entity.direction + 1) % 8; // umiRO: always 0 to 7\n'],
+  ['					_model.entity.direction = _model.entity.direction - 1;\n',
+   '					_model.entity.direction = (_model.entity.direction + 7) % 8; // umiRO: always 0 to 7\n'],
+  // MiniPatchOneMore E: the window opening sets the preview character afresh, so the chosen look (LeaveMeAlone first) goes on again
+  // (~~the character showed its class's own pale colours until a square was clicked~~).
+  ['				headpalette: 0,\n				action: 0,\n				direction: 4\n			});\n',
+   '				headpalette: 0,\n				action: 0,\n				direction: 4\n			});\n			if (umiroWorld() && window.__umiroSkinReady) { umiroApplyLook(_model); setTimeout(() => umiroApplyLook(_model), 400); }\n'],
   // E: the Doram's description (both creation window layouts).
   ["			root.querySelector('.doram_desc').textContent = DB.getMessage(3022 - 1);\n",
    "			root.querySelector('.doram_desc').textContent = '???'; // umiRO (Salem, 2026-12-28): ~~DB.getMessage(3022 - 1)~~\n"],
@@ -375,9 +469,9 @@ patch('src/Renderer/Entity/EntityView.js', [
    `function UpdateHeadPalette(pal) {
 	this._headpalette = pal;
 
-	// umiRO: a human with a skin tone (body palette 100 to 203: 100 + team x 13 + tone, tone 12 = none) has it on the face too
-	const umiroIdx = this._bodypalette >= 100 && this._bodypalette <= 203 ? (this._bodypalette - 100) % 13 : 12;
-	const umiroSkin = umiroIdx < 12 && !DB.isDoram(this._job) ? 100 + umiroIdx : 0;
+	// umiRO: a human with a race (body palette 100 to 251: 100 + team x 19 + race, race 18 = none) has its colour on the face too
+	const umiroIdx = this._bodypalette >= 100 && this._bodypalette <= 251 ? (this._bodypalette - 100) % 19 : 18;
+	const umiroSkin = umiroIdx < 18 && !DB.isDoram(this._job) ? 100 + umiroIdx : 0;
 
 	// Using internal palette stored in sprite
 	if (pal <= 0 && !umiroSkin) {

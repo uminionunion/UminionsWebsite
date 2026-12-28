@@ -358,15 +358,35 @@ export function rewriteMakeCharName(buf, name) {
 }
 
 // ---------------------------------------------------------------- Teams (Salem's Server only, Salem 2026-12-28)
-// The creation screen's team and skin tone share one look, the body palette: 100 + team x 13 + tone, tone 0 to 11 or 12 for none
-// (a Doram, or no tone picked). So the No Team tones stay 100 to 111 and 203 is the last (Salem's max_cloth_color).
+// The creation screen's team and race share one look, the body palette: 100 + team x 19 + race, race 0 to 17 or 18 for none
+// (a Doram, or no race picked). So the No Team races are 100 to 117 and 251 is the last (Salem's max_cloth_color).
 // rathena/npc/salem/salem_teams.txt reads the team back from the look; client/skin-palettes.mjs lookOf is the same formula.
 export const UMIRO_TEAMS = Object.freeze(['No Team', 'Onyx', 'Fire', 'Water', 'Lightning', 'Earth', 'Power', 'Ghost']);
+// MiniPatchOneMore (Salem, 2026-12-28): 18 races (0 to 17), so 100 + team x 19 + race, 18 = none, and 251 is the last (~~x 13, 203~~).
+export const UMIRO_RACES = Object.freeze(['White', 'Ghost', 'Tan', 'LeaveMeAlone', 'LightningFolk', 'Olive', 'ChocolateBears', 'OnyxShadows',
+  'Dragons', 'Minotaurs', 'HumanDruids', 'MerFolk', 'The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!', 'AlienFolk', 'GlacialFolk',
+  'Earthlings', 'The Kind HolyUndeadFolk', 'The-FreshWater-RiverAquaPpl']);
+// White, Tan and Olive are no longer offered; Ghost is unlocked in the game for 1 Union Token (rathena/npc/umiro_races.txt).
+export const UMIRO_RACES_PICKABLE = Object.freeze([3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
+// Athena's Server (Salem, 2026-12-28): "only three options for Races for Chapter 1, Episode 1: "Caramel(LeaveMeAlone), BrownBears, and
+// BlackOnyx" All the other Races get unlocked at Chapter 7 Episode 1 when one life starts." 3 = LeaveMeAlone (Caramel), 6 =
+// ChocolateBears (Brown), 7 = OnyxShadows (Black); colours only there until Chapter 7, Episode 1 (rathena/npc/umiro_races.txt).
+export const UMIRO_RACES_ATHENA_FIRST = Object.freeze([3, 6, 7]);
+export const ATHENA_RACES_STEP = 201; // Chapter 7, Episode 1
+/** The races a world's creation screen offers, and whether their powers count there: Salem's and Loki's all of them with powers;
+ *  Athena's classic server Caramel, Brown and Black as colours; Athena's renewal server the same until Chapter 7, Episode 1 is
+ *  switched on (athenaOpen: the Set of open steps), then all of them with powers. */
+export function racesForWorld(world, athenaOpen = new Set()) {
+  if (world === 'salem' || world === 'loki') return { races: [...UMIRO_RACES_PICKABLE], powers: true };
+  if (world === 'odinre' && athenaOpen.has(ATHENA_RACES_STEP)) return { races: [...UMIRO_RACES_PICKABLE], powers: true };
+  if (world === 'odin' || world === 'odinre') return { races: [...UMIRO_RACES_ATHENA_FIRST], powers: false };
+  return { races: [], powers: false };
+}
 export function creationLook(team = 0, tone = null) {
   const t = Number(team) || 0;
   const none = tone === null || tone === undefined;
   if (!t && none) return 0;
-  return 100 + t * 13 + (none ? 12 : Number(tone));
+  return 100 + t * 19 + (none ? 18 : Number(tone));
 }
 
 // ---------------------------------------------------------------- Union Tokens: on or off (Salem, 2026-12-28, OneeeMorePatchhh)
