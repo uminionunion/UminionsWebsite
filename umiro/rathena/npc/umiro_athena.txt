@@ -26,7 +26,7 @@
 // The step a class opens at on Athena's Server (job ids: rAthena's src/common/mmo.hpp).
 function	script	F_UmiJobStep	{
 	.@c = getarg(0);
-	if (.@c >= 4252) return 172;                // fourth classes (Chapter 2, Episode 17)
+	if (.@c >= 4252) return 172;                // fourth classes (Chapter 6, Episode 1)
 	if (.@c == 4218 || .@c == 4220) return 162; // Summoner (Doram)
 	if (.@c >= 4054) return 141;                // third classes and the expanded classes (renewal begins)
 	if (.@c >= 4046 && .@c <= 4049) return 103; // TaeKwon, Star Gladiator, Soul Linker

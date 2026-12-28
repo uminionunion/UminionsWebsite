@@ -26,52 +26,57 @@ Server" is umiRO's own and does not come from it or point to it. `umiro/includes
 | Current step | the database (`mapreg` rows `$umi_episode`, `$umi_chapter`) | Chapter 1, Episode 1 |
 | Steps and their lands, classes and castles | `rathena/worlds/odin/episode-gate.txt` | 31 steps |
 | People needed for each step | `umiro/portal/lib.mjs` `ATHENA_UNLOCKS` | 100 ... 67,000 |
-| Steps that are built and tested (their switch can be turned on) | `umiro/portal/lib.mjs` `ATHENA_READY_STEPS` | every step, Chapter 1, Episode 2 to Chapter 1, Episode 20 (2026-12-28) |
+| Steps that are built and tested (their switch can be turned on) | `umiro/portal/lib.mjs` `ATHENA_READY_STEPS` | every step, Chapter 1, Episode 2 to Chapter 7, Episode 1 (2026-12-28) |
 | Opening steps by itself | `UMIRO_ATHENA_AUTO_OPEN=1` in the portal's environment | off |
-| PvP | `rathena/npc/umiro_pvp_odin.txt` and `umiro/portal/lib.mjs` `PVP_RULES` | from Chapter 2, Episode 16 |
+| PvP | `rathena/npc/umiro_pvp_odin.txt` and `umiro/portal/lib.mjs` `PVP_RULES` | from Chapter 5, Episode 4 |
 | Earlier episodes, one life, the Auctioneer | `rathena/npc/umiro_athena.txt` | built |
-| Fourth classes | `rathena/npc/umiro_fourth_trial.txt` | from Chapter 2, Episode 17 |
+| Fourth classes | `rathena/npc/umiro_fourth_trial.txt` | from Chapter 6, Episode 1 |
 
 ## The steps (Chapters and Episodes)
 
-A step is written as a number: `episode × 10 + chapter`. Chapter 1, Episode 1 is 11; Chapter 2, Episode 16 is 162. Every step is
-named "Chapter X, Episode Y", chapter first (Salem: keep the "Chapter 1 Episode 1" style, not Gravity's "Episode 6, Chapter 1"); an
-episode Gravity never split has only Chapter 1 (`athenaStepName` in `lib.mjs`, `F_UmiEpisodeName` in the game).
+A step has a number and a name. The **number** is Gravity's: `Gravity's episode × 10 + Gravity's chapter` (Thanatos Tower, Gravity's
+Episode 10, Chapter 3, is 103). The code keeps these numbers (`episode-gate.txt`, the item list, the class steps, the switches), so
+nothing in the game's rules changed when the names did. The **name** is umiRO's own (Salem, 2026-12-28, "Letsupgrade"): seven
+chapters, each with its own episodes, "Chapter X, Episode Y", chapter first. ~~Gravity's numbers turned round, "Chapter 3, Episode
+10"~~. The names come from one table in two places that a test keeps equal: `ATHENA_STEP_NAMES` in `umiro/portal/lib.mjs` (the window
+and the Admin Hub) and `F_UmiEpisodeNames` in `rathena/npc/umiro_episode_gate.txt` (the game). To rename a step, change both. A Game
+Master moves the world with `@episode <chapter> [episode]` (umiRO's names: `@episode 2 1` = Chapter 2, Episode 1) or `@episode step
+<number>` (`@episode step 103`), and the Episode Keeper asks for the chapter, then the episode.
 
 | Step | Name | Opens at (people online at once) | What opens |
 |---|---|---|---|
 | 11 | Chapter 1, Episode 1 | the start | everything `episode-gate.txt` doesn't list: the first towns (Prontera, Geffen, Payon, Morroc, Alberta, Izlude, Al De Baran ...), the first classes and the 2-1 classes |
 | 21 | Chapter 1, Episode 2 | 100 | Lutie and the Toy Factory |
 | 31 | Chapter 1, Episode 3 | 250 | Comodo and the 2-2 classes |
-| 41 | Chapter 1, Episode 4 | 500 | War of Emperium (the first castles) and Super Novice |
-| 51 | Chapter 1, Episode 5 | 750 | Juno and Magma Dungeon |
-| 61 | Chapter 1, Episode 6 | 1,000 | Amatsu |
-| 62 | Chapter 2, Episode 6 | 2,500 | Gonryun |
-| 63 | Chapter 3, Episode 6 | 5,000 | Louyang |
-| 71 | Chapter 1, Episode 7 | 7,500 | Umbala |
-| 81 | Chapter 1, Episode 8 | 10,000 | Niflheim |
-| 91 | Chapter 1, Episode 9 | 12,500 | Rebirth: the transcendent classes |
-| 92 | Chapter 2, Episode 9 | 15,000 | Ayothaya |
-| 101 | Chapter 1, Episode 10 | 17,500 | Einbroch and the airship |
-| 102 | Chapter 2, Episode 10 | 20,000 | Lighthalzen |
-| 103 | Chapter 3, Episode 10 | 21,000 | Thanatos Tower, TaeKwon, Star Gladiator, Soul Linker |
-| 104 | Chapter 4, Episode 10 | 22,000 | Hugel, Ninja, Gunslinger |
-| 111 | Chapter 1, Episode 11 | 23,000 | Rachel and the Schwarzwald castles |
-| 112 | Chapter 2, Episode 11 | 24,000 | Veins and the Arunafeltz castles |
-| 113 | Chapter 3, Episode 11 | 25,000 | Nameless Island |
-| 121 | Chapter 1, Episode 12 | 28,000 | Moscovia |
-| 122 | Chapter 2, Episode 12 | 33,000 | the first memorial dungeons |
-| 131 | Chapter 1, Episode 13 | 37,000 | Manuk and Splendide |
-| 132 | Chapter 2, Episode 13 | 42,000 | Nidhoggur's Nest and the battlegrounds |
-| 133 | Chapter 3, Episode 13 | 50,000 | Brasilis and El Dicastes: the last classic step |
-| 141 | Chapter 1, Episode 14 | 52,000 | **Renewal begins**: Mora, Bifrost, Dewata and the third classes |
-| 142 | Chapter 2, Episode 14 | 54,000 | Eclage, Malaya and Malangdo |
-| 151 | Chapter 1, Episode 15 | 56,000 | the Training Edition castles (the last castles) |
-| 162 | Chapter 2, Episode 16 | 58,000 | Verus, Lasagna (Summoner) and Rock Ridge; **PvP starts** (weekends) |
-| 172 | Chapter 2, Episode 17 | 61,000 | Harboro and the **fourth classes** |
-| 181 | Chapter 1, Episode 18 | 63,000 | Wolfvill and the Oz lands |
-| 191 | Chapter 1, Episode 19 | 65,000 | the Ice Castle |
-| 201 | Chapter 1, Episode 20 | 67,000 | Herosria, the newest lands umiRO has; **one life** starts |
+| 41 | Chapter 2, Episode 1 | 500 | War of Emperium (the first castles) and Super Novice |
+| 51 | Chapter 2, Episode 2 | 750 | Juno and Magma Dungeon |
+| 61 | Chapter 2, Episode 3 | 1,000 | Amatsu |
+| 62 | Chapter 2, Episode 4 | 1,250 | Gonryun |
+| 63 | Chapter 2, Episode 5 | 1,500 | Louyang |
+| 71 | Chapter 2, Episode 6 | 1,750 | Umbala |
+| 81 | Chapter 2, Episode 7 | 2,000 | Niflheim |
+| 91 | Chapter 2, Episode 8 | 2,250 | Rebirth: the transcendent classes |
+| 92 | Chapter 3, Episode 1 | 2,500 | Ayothaya |
+| 101 | Chapter 3, Episode 2 | 5,000 | Einbroch and the airship |
+| 102 | Chapter 3, Episode 3 | 7,500 | Lighthalzen |
+| 103 | Chapter 3, Episode 4 | 10,000 | Thanatos Tower, TaeKwon, Star Gladiator, Soul Linker |
+| 104 | Chapter 4, Episode 1 | 12,500 | Hugel, Ninja, Gunslinger |
+| 111 | Chapter 4, Episode 2 | 15,000 | Rachel and the Schwarzwald castles |
+| 112 | Chapter 4, Episode 3 | 17,500 | Veins and the Arunafeltz castles |
+| 113 | Chapter 4, Episode 4 | 20,000 | Nameless Island |
+| 121 | Chapter 4, Episode 5 | 21,000 | Moscovia |
+| 122 | Chapter 4, Episode 6 | 22,000 | the first memorial dungeons |
+| 131 | Chapter 4, Episode 7 | 23,000 | Manuk and Splendide |
+| 132 | Chapter 4, Episode 8 | 24,000 | Nidhoggur's Nest and the battlegrounds |
+| 133 | Chapter 4, Episode 9 | 25,000 | Brasilis and El Dicastes: the last classic step |
+| 141 | Chapter 5, Episode 1 | 30,000 | **Renewal begins**: Mora, Bifrost, Dewata and the third classes |
+| 142 | Chapter 5, Episode 2 | 32,500 | Eclage, Malaya and Malangdo |
+| 151 | Chapter 5, Episode 3 | 35,000 | the Training Edition castles (the last castles) |
+| 162 | Chapter 5, Episode 4 | 37,500 | Verus, Lasagna (Summoner) and Rock Ridge; **PvP starts** (weekends) |
+| 172 | Chapter 6, Episode 1 | 42,000 | Harboro and the **fourth classes** |
+| 181 | Chapter 6, Episode 2 | 45,000 | Wolfvill and the Oz lands |
+| 191 | Chapter 6, Episode 3 | 47,500 | the Ice Castle |
+| 201 | Chapter 7, Episode 1 | 50,000 | Herosria, the newest lands umiRO has; **one life** starts |
 
 "People online at once" counts everyone playing Athena's at the same moment, in every episode. The umiRO portal looks every minute
 (`worldStatus` and `noteAthenaMilestone` in `portal/server.mjs`); the first time a count is reached it is written to
@@ -89,7 +94,7 @@ Admin Hub → Site + traffic → ⚔ umiRO shows one On/Off switch for every ste
 - The portal writes the request into `umiro_odin.umiro_requests`; `npc/umiro_episode_gate.txt` reads that table every minute
   (`OnTimer60000`) and calls `F_UmiEpisodeSet`, which writes `$umi_episode` and `$umi_chapter`, shows or hides the job-change NPCs of
   the step, opens or closes castles, and announces it to everyone.
-- In the game a Game Master can do the same with `@episode`, `@episode next`, `@episode back` or `@episode <episode> [chapter]`, or the
+- In the game a Game Master can do the same with `@episode`, `@episode next`, `@episode back`, `@episode <chapter> [episode]` (umiRO's names) or `@episode step <number>`, or the
   Episode Keeper by the Prontera fountain.
 - Renewal steps (141 on) only open when Athena's runs renewal rules (below). The portal and the game both refuse otherwise
   (`checkre(0)` in `F_UmiEpisodeSet`).
@@ -97,10 +102,10 @@ Admin Hub → Site + traffic → ⚔ umiRO shows one On/Off switch for every ste
 ### Every step is built and tested; adding a new one
 
 Salem (2026-12-27): "After each commit, the next episode gets built and tested with its toggle"; then (2026-12-28) "go all the way
-till ... Chapter 1, Episode 20". Every step from Chapter 1, Episode 2 to Chapter 1, Episode 20 is now built and tested
+till ... Chapter 1, Episode 20". Every step from Chapter 1, Episode 2 to Chapter 7, Episode 1 is now built and tested
 (`ATHENA_READY_STEPS` in `portal/lib.mjs` is every step in `ATHENA_UNLOCKS`). The test `umiro/tests/e2e-athena-switches.mjs` walks
 them: it turns every ready step On with the Admin Hub's switch, in order, and in the game checks one of the step's lands (a player may
-stay), one of its job-change NPCs (it shows) and the War of Emperium (open from Chapter 1, Episode 4); then it turns them Off one at a
+stay), one of its job-change NPCs (it shows) and the War of Emperium (open from Chapter 2, Episode 1); then it turns them Off one at a
 time, newest first, and checks that each land closes again, a player standing in it goes to Prontera and its job NPC hides. It also
 checks that a step can't open before the one before it, that only the newest step can be turned Off, and that a renewal step can't
 open on classic rules. What each step opens is read from the world itself, so the test needs no change for a new step. Run the
@@ -116,10 +121,10 @@ When Gravity releases a newer episode (Salem's next counts: 69,000, 73,000, 75,0
 
 **Classes and their steps** (Salem, 2026-12-28: third and fourth classes "released during their appropriate chapters and episodes";
 one life "doesnt start till last episode"): first and second classes from the start; the 2-2 classes Chapter 1, Episode 3; Super
-Novice Chapter 1, Episode 4; transcendent classes (Lord Knight and the rest) Chapter 1, Episode 9; TaeKwon, Star Gladiator and Soul
-Linker Chapter 3, Episode 10; Ninja and Gunslinger Chapter 4, Episode 10; third classes (Rune Knight and the rest) and the expanded
-classes (Kagerou, Oboro, Rebellion, Super Novice Expanded) Chapter 1, Episode 14; Doram (Summoner) Chapter 2, Episode 16; fourth classes
-(Dragon Knight and the rest, through the Fourth Class Mentor) Chapter 2, Episode 17; one life starts at Chapter 1, Episode 20, the last
+Novice Chapter 2, Episode 1; transcendent classes (Lord Knight and the rest) Chapter 2, Episode 8; TaeKwon, Star Gladiator and Soul
+Linker Chapter 3, Episode 4; Ninja and Gunslinger Chapter 4, Episode 1; third classes (Rune Knight and the rest) and the expanded
+classes (Kagerou, Oboro, Rebellion, Super Novice Expanded) Chapter 5, Episode 1; Doram (Summoner) Chapter 5, Episode 4; fourth classes
+(Dragon Knight and the rest, through the Fourth Class Mentor) Chapter 6, Episode 1; one life starts at Chapter 7, Episode 1, the last
 step, after all of them. Each class's job-change NPCs show at its step (`job-script:` lines in `episode-gate.txt`), and a character of
 a later class can't play an earlier episode (`F_UmiJobStep`).
 
@@ -143,7 +148,7 @@ rAthena is built either with classic (pre-renewal) rules or with renewal rules: 
 differ, and renewal adds the third and fourth classes. It is a build setting (`MODE` in `rathena/Dockerfile`), not a switch inside a
 running world. Athena's is built classic today. Everything a character owns is kept in the database, which is the same for both.
 
-### Switching Athena's Server to renewal (when Chapter 1, Episode 14 is near)
+### Switching Athena's Server to renewal (when Chapter 5, Episode 1 is near)
 
 1. Back up the database first (`umiro/README.md`, "Everyday commands": the `mariadb-dump` line).
 2. On the VPS, in `umiro/.env`, add `UMIRO_ATHENA_MODE=renewal`.
@@ -152,7 +157,7 @@ running world. Athena's is built classic today. Everything a character owns is k
 4. Check: the Admin Hub's Athena box says "Rules: renewal", the step 141 switch is no longer marked "needs renewal rules first", and a
    character logs in fine. Athena's log (`$C logs umiro-odin | grep "episode switch"`) should show "669 later job NPCs" and
    "job NPCs checked", and no "infinity loop" (fixed 2026-12-28 with `freeloop` in `rathena/entrypoint.sh`).
-5. Then open Chapter 1, Episode 14 with its switch.
+5. Then open Chapter 5, Episode 1 with its switch.
 
 To go back to classic: set `UMIRO_ATHENA_MODE=prere` and repeat step 3 (only before step 141 is opened: renewal lands and classes
 can't run on classic rules).
@@ -219,7 +224,7 @@ connects to pieces that already exist, so the dropdown, the rules and the databa
 
 ## PvP on Athena's
 
-None until Chapter 2, Episode 16 (step 162, `ATHENA_PVP_STEP` in `lib.mjs`), the step after the last castles open; then on weekends,
+None until Chapter 5, Episode 4 (step 162, `ATHENA_PVP_STEP` in `lib.mjs`), the step after the last castles open; then on weekends,
 on fields and dungeons (never in towns, never next to the Auctioneer in the Clock Tower). `npc/umiro_pvp_odin.txt` turns the maps' PvP
 on and off; the window's green light comes from `pvpStatus` in `lib.mjs`.
 
@@ -252,13 +257,13 @@ test it any time with `@onelife on` (and `@onelife off`).
 ## Fourth classes
 
 `npc/umiro_fourth_trial.txt`, the Fourth Class Mentor by the Prontera fountain: a third class at base 200 / job 70 defeats 300
-monsters of level 150 or more, then becomes its fourth class. On Athena's it opens at Chapter 2, Episode 17 (renewal rules). It stands
+monsters of level 150 or more, then becomes its fourth class. On Athena's it opens at Chapter 6, Episode 1 (renewal rules). It stands
 in for Gravity's long fourth-class story, which is a quest.
 
 ## Mail to Salem and the welcome message
 
 Same on all three worlds: see `umiro/README.md`, "Mail to Salem". On login, Athena's welcome says there's no PvP yet (it opens at
-Chapter 2, Episode 16) and that mail to Salem reaches the admin.
+Chapter 5, Episode 4) and that mail to Salem reaches the admin.
 
 ## Adding, changing or taking out a part
 

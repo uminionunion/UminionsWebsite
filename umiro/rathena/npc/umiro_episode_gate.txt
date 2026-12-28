@@ -9,7 +9,7 @@
 //= What happens when the step changes: later maps send players (not GMs) back to Prontera, players standing in a land that just
 //= closed are sent back too, the job-change NPCs of the new step appear, and the War of Emperium starts only from its step
 //= (umiro_woe_fe.txt asks F_UmiEpisodeWoeOpen). Only group 99 (account 1, StorytellingSalem) may change it:
-//=   the "Episode Keeper" by the Prontera fountain, or @episode / @episode next / @episode back / @episode <episode> [chapter].
+//=   the "Episode Keeper" by the Prontera fountain, or @episode / @episode next / @episode back / @episode <chapter> [episode] / @episode step <number>.
 //===================================================================================================
 
 // The world's current step (episode*10 + chapter).
@@ -29,10 +29,36 @@ function	script	F_UmiPlayStep	{
 	return .@now;
 }
 
-// "Chapter 3, Episode 10" for a step (umiRO's own way of naming them, as in "Chapter 1, Episode 1").
+// umiRO's own Chapters and Episodes (Salem, 2026-12-28, "Letsupgrade"). A step's number stays Gravity's (episode*10 + chapter:
+// 103 = Gravity's Episode 10, Chapter 3, Thanatos Tower), because episode-gate.txt, the item list and the class steps use Gravity's
+// numbers; only the name is umiRO's. The same table as ATHENA_STEP_NAMES in umiro/portal/lib.mjs (a test keeps them equal):
+// step, umiRO chapter, umiRO episode. ~~"Chapter " + (step % 10) + ", Episode " + (step / 10)~~ (Gravity's numbers turned round).
+// F_UmiEpisodeNames(0, step) = "Chapter C, Episode E"; F_UmiEpisodeNames(1, chapter, episode) = the step (0 when there is none).
+function	script	F_UmiEpisodeNames	{
+	setarray .@t[0],
+		11,1,1, 21,1,2, 31,1,3,
+		41,2,1, 51,2,2, 61,2,3, 62,2,4, 63,2,5, 71,2,6, 81,2,7, 91,2,8,
+		92,3,1, 101,3,2, 102,3,3, 103,3,4,
+		104,4,1, 111,4,2, 112,4,3, 113,4,4, 121,4,5, 122,4,6, 131,4,7, 132,4,8, 133,4,9,
+		141,5,1, 142,5,2, 151,5,3, 162,5,4,
+		172,6,1, 181,6,2, 191,6,3,
+		201,7,1;
+	.@n = getarraysize(.@t);
+	for (.@i = 0; .@i < .@n; .@i += 3) {
+		if (getarg(0) == 0 && .@t[.@i] == getarg(1)) return "Chapter " + .@t[.@i + 1] + ", Episode " + .@t[.@i + 2];
+		if (getarg(0) == 1 && .@t[.@i + 1] == getarg(1) && .@t[.@i + 2] == getarg(2, 0)) return .@t[.@i]; // getarg(2, 0): the script language checks both sides of &&
+	}
+	return getarg(0) == 0 ? "Step " + getarg(1) : 0;
+}
+
+// "Chapter 3, Episode 4" for step 103 (umiRO's name for a step).
 function	script	F_UmiEpisodeName	{
-	.@s = getarg(0);
-	return "Chapter " + (.@s % 10) + ", Episode " + (.@s / 10);
+	return callfunc("F_UmiEpisodeNames", 0, getarg(0));
+}
+
+// The step umiRO calls "Chapter <getarg(0)>, Episode <getarg(1)>", or 0 when there is none.
+function	script	F_UmiEpisodeStepOf	{
+	return callfunc("F_UmiEpisodeNames", 1, getarg(0), getarg(1));
 }
 
 // 1 while the War of Emperium is open in this world's episode (always 1 in a world with no step for it).
@@ -49,7 +75,7 @@ function	script	F_UmiEpisodeSet	{
 	for (.@i = 0; .@i < .@n; .@i++)
 		if (callfunc("F_UmiEpisodeSteps", .@i) == .@to) .@known = 1;
 	if (!.@known) return 0;
-	// Renewal episodes (Chapter 1, Episode 14 on) need the world built with renewal rules (README-athena.md, "Switching Athena's
+	// Renewal episodes (Chapter 5, Episode 1 on) need the world built with renewal rules (README-athena.md, "Switching Athena's
 	// Server to renewal"); checkre(0) is 1 in a renewal build.
 	if (.@to >= 141 && !checkre(0)) {
 		if (playerattached()) dispbottom "[Episode switch] " + callfunc("F_UmiEpisodeName", .@to) + " needs this world on renewal rules first (README-athena.md).";
@@ -126,12 +152,13 @@ OnSweep:
 
 // @episode                   shows the step
 // @episode next | back       one step forward or back
-// @episode <episode> [chap]  that step (chapter 1 when left out)
+// @episode <chapter> [ep]   that step, umiRO's names (episode 1 when left out): @episode 2 1 = Chapter 2, Episode 1
+// @episode step <number>     by the step's number (Gravity's episode*10 + chapter, as in episode-gate.txt)
 OnCommand:
 	.@now = callfunc("F_UmiEpisodeNow");
 	if (.@atcmd_numparameters == 0) {
 		dispbottom "This world is at " + callfunc("F_UmiEpisodeName", .@now) + " (step " + .@now + "). War of Emperium: " + (callfunc("F_UmiEpisodeWoeOpen") ? "open" : "opens at " + callfunc("F_UmiEpisodeName", callfunc("F_UmiEpisodeSteps", -1))) + ".";
-		dispbottom "Use @episode next, @episode back, or @episode <episode> [chapter].";
+		dispbottom "Use @episode next, @episode back, @episode <chapter> [episode], or @episode step <number>.";
 		end;
 	}
 	.@to = 0;
@@ -149,11 +176,14 @@ OnCommand:
 			end;
 		}
 		.@to = callfunc("F_UmiEpisodeSteps", .@at);
+	} else if (.@atcmd_parameters$[0] == "step") {
+		.@to = atoi(.@atcmd_parameters$[1]); // @episode step 103: by the step's number (tests and the README use it)
 	} else {
-		.@to = atoi(.@atcmd_parameters$[0]) * 10 + (.@atcmd_numparameters > 1 ? atoi(.@atcmd_parameters$[1]) : 1);
+		// @episode <chapter> [episode], umiRO's names: @episode 2 1 = Chapter 2, Episode 1 (~~@episode <Gravity episode> [chapter]~~).
+		.@to = callfunc("F_UmiEpisodeStepOf", atoi(.@atcmd_parameters$[0]), (.@atcmd_numparameters > 1 ? atoi(.@atcmd_parameters$[1]) : 1));
 	}
 	if (!callfunc("F_UmiEpisodeSet", .@to, strcharinfo(0))) {
-		dispbottom "This world has no step " + callfunc("F_UmiEpisodeName", .@to) + ". Steps run from Chapter 1, Episode 1 to " + callfunc("F_UmiEpisodeName", callfunc("F_UmiEpisodeSteps", .@n - 1)) + ".";
+		dispbottom "This world has no such step. Steps run from Chapter 1, Episode 1 to " + callfunc("F_UmiEpisodeName", callfunc("F_UmiEpisodeSteps", .@n - 1)) + ".";
 		end;
 	}
 	dispbottom "Done: " + callfunc("F_UmiEpisodeName", .@to) + ".";
@@ -191,11 +221,17 @@ prontera,163,192,4	script	Episode Keeper	4_M_SAGE_A,{
 		.@to = callfunc("F_UmiEpisodeSteps", .@at - 1);
 		break;
 	case 3:
-		mes "Episode number (1 to " + (callfunc("F_UmiEpisodeSteps", .@n - 1) / 10) + ")?";
+		// umiRO's names: Chapter first, then the Episode inside it (~~Gravity's episode number, then its chapter~~).
+		.@last$ = callfunc("F_UmiEpisodeName", callfunc("F_UmiEpisodeSteps", .@n - 1));
+		mes "Chapter (1 to " + .@last$ + ")?";
+		input .@c, 1, 99;
+		mes "Episode inside Chapter " + .@c + "?";
 		input .@e, 1, 99;
-		mes "Chapter (1 when the episode has no chapters)?";
-		input .@c, 1, 9;
-		.@to = .@e * 10 + .@c;
+		.@to = callfunc("F_UmiEpisodeStepOf", .@c, .@e);
+		if (!.@to) {
+			mes "There is no Chapter " + .@c + ", Episode " + .@e + ". Steps run from Chapter 1, Episode 1 to " + .@last$ + ".";
+			close;
+		}
 		break;
 	default:
 		close;

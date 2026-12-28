@@ -6,7 +6,7 @@
 //=      and job level 70 talks to the Fourth Class Mentor in Prontera;
 //=   2. defeats 300 monsters of level 150 or more (counted for that character);
 //=   3. comes back with no mount, cart or falcon and no skill points left, and becomes the fourth class.
-//= Loki's and Salem's Servers: open from the start. Athena's Server: from Chapter 2, Episode 17 (step 172), which needs renewal rules.
+//= Loki's and Salem's Servers: open from the start. Athena's Server: from Chapter 6, Episode 1 (step 172), which needs renewal rules.
 //==================================================================================================================
 -	script	UmiFourthTrial	-1,{
 	// Third class (job id) -> fourth class (job id, or an EAJ_ constant turned into the job id for the character's sex with roclass).
@@ -20,7 +20,7 @@
 		EAJ_SKY_EMPEROR, EAJ_SOUL_ASCETIC, -4304, -4305, -4306, -4307, -4308; // negative: the job id itself
 	mes "[Fourth Class Mentor]";
 	if ($umi_episode && ($umi_episode * 10 + $umi_chapter) < 172) {
-		mes "Fourth classes come to this world at Chapter 2, Episode 17. Until then, keep training.";
+		mes "Fourth classes come to this world at " + callfunc("F_UmiEpisodeName", 172) + ". Until then, keep training.";
 		close;
 	}
 	for (.@i = 0; .@i < getarraysize(.@from); .@i++) if (Class == .@from[.@i]) break;
