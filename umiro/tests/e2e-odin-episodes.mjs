@@ -85,7 +85,7 @@ try {
   check(r.last === 'prontera', `at Episode 1, a WoE castle sends a player back (moves: ${r.moves.join(' -> ')})`);
   await gmWarp(p.mc, p.charName, 'prontera', 160, 190).catch(() => ''); // ordinary players can't @warp; the recall already put P in Prontera
   const k1 = await talk(p.mc, 'Episode Keeper', []);
-  check(k1.said.some((x) => x.includes('This world is at Chapter 1, Episode 1')) && k1.said.some((x) => x.includes('War of Emperium: opens at Chapter 1, Episode 4')), `the Keeper tells a player the step and when WoE opens: ${JSON.stringify(k1.said).slice(0, 200)}`);
+  check(k1.said.some((x) => x.includes('This world is at Chapter 1, Episode 1')) && k1.said.some((x) => x.includes('War of Emperium: opens at Chapter 2, Episode 1')), `the Keeper tells a player the step and when WoE opens: ${JSON.stringify(k1.said).slice(0, 200)}`);
 
   // 5. A Game Master opens the next step with the Episode Keeper: Episode 2, then @episode 3 (Comodo and the 2-2 classes).
   const gf = gm.mc.buf.length;
@@ -106,20 +106,20 @@ try {
   check(movesSince(p.mc, from).slice(-1)[0] === 'prontera' && textSince(p.mc, from).includes('This land just closed'), 'moving back to Episode 2 sends a player in Comodo to Prontera');
 
   // 7. Episode 4 opens the War of Emperium; Episode 10 Chapter 3 (Thanatos Tower) is a chapter step.
-  await gm.cmd('@episode 4', 2500);
+  await gm.cmd('@episode 2 1', 2500); // umiRO's Chapter 2, Episode 1 (Gravity's Episode 4)
   from = gm.mc.buf.length;
   await gm.cmd('@episode', 1500);
   check(textSince(gm.mc, from).includes('War of Emperium: open.'), 'at Episode 4 the War of Emperium is open');
   r = await bring(gm, p, 'prtg_cas01', 99, 32);
   check(r.last === 'prtg_cas01', `at Episode 4 a player may enter a WoE castle (moves: ${r.moves.join(' -> ')})`);
   from = gm.mc.buf.length;
-  await gm.cmd('@episode 10 3', 2500);
-  check(textSince(gm.mc, from).includes('Done: Chapter 3, Episode 10'), '@episode 10 3 moves Odin to Chapter 3, Episode 10');
+  await gm.cmd('@episode 3 4', 2500); // Thanatos Tower: umiRO's Chapter 3, Episode 4 (Gravity's 10.3)
+  check(textSince(gm.mc, from).includes('Done: Chapter 3, Episode 4'), '@episode 3 4 moves Odin to Chapter 3, Episode 4');
   from = gm.mc.buf.length;
-  await gm.cmd('@episode 10 7', 1500);
-  check(textSince(gm.mc, from).includes('This world has no step Chapter 7, Episode 10'), 'a step Odin does not have is refused');
+  await gm.cmd('@episode 8 1', 1500);
+  check(textSince(gm.mc, from).includes('This world has no such step'), 'a step Odin does not have is refused');
   r = await bring(gm, p, 'hugel', 96, 145);
-  check(r.last === 'prontera', `at Chapter 3, Episode 10, Hugel (Chapter 4) still sends a player back (moves: ${r.moves.join(' -> ')})`);
+  check(r.last === 'prontera', `at Chapter 3, Episode 4, Hugel (Chapter 4, Episode 1) still sends a player back (moves: ${r.moves.join(' -> ')})`);
 
   // 8. Ordinary players can't use @episode or move the world with the Keeper.
   from = p.mc.buf.length;
@@ -131,16 +131,16 @@ try {
   await sleep(16000);
   const st = await api('/umiro/api/status');
   const odin = (st.json?.worlds || []).find((w) => w.id === 'odin') || {};
-  check(odin.episode === 'Chapter 3, Episode 10' && !odin.woe?.opensAt, `the game window shows Odin at "${odin.episode}" with WoE open`);
+  check(odin.episode === 'Chapter 3, Episode 4' && !odin.woe?.opensAt, `the game window shows Odin at "${odin.episode}" with WoE open`);
   await gm.cmd('@episode 1 1', 2500);
   await sleep(16000); // the portal keeps its answer for 15 seconds
   const st2 = await api('/umiro/api/status');
   const odin2 = (st2.json?.worlds || []).find((w) => w.id === 'odin') || {};
-  check(odin2.episode === 'Chapter 1, Episode 1' && odin2.woe?.opensAt === 'Chapter 1, Episode 4', `back at the start the game window says WoE opens at "${odin2.woe?.opensAt}"`);
+  check(odin2.episode === 'Chapter 1, Episode 1' && odin2.woe?.opensAt === 'Chapter 2, Episode 1', `back at the start the game window says WoE opens at "${odin2.woe?.opensAt}"`);
 } catch (e) {
   check(false, `stopped: ${String(e.stack || e).slice(0, 400)}`);
 } finally {
-  await gm.cmd(`@episode ${startEp} ${startCh}`, 2500);
+  await gm.cmd(`@episode ${startCh} ${startEp}`, 2500);
   log(`Odin put back at ${startLine}`);
   gm.mc.ws.close(); p.mc.ws.close();
   log('---- summary'); for (const l of results) log(l);

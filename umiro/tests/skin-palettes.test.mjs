@@ -130,3 +130,45 @@ test('the face\'s colours find the body\'s skin wherever it sits, and the face k
   assert.deepEqual([...toned.subarray(40, 43)], [250, 220, 90], 'hair kept');
   assert.deepEqual([...toned.subarray(240, 243)], [40, 60, 120], 'eye kept');
 });
+
+test('round 6: the skin is the colours every first class draws with, wherever each sprite keeps them; filler and clothes stay', async () => {
+  const { sprUsage, sharedSkinColours, firstClassBodies } = await import('../client/skin-palettes.mjs');
+  // A version 2.1 sprite: one frame drawing each entry in `draw` 10 times (run-length zeros between), then its 1,024-byte palette.
+  const sprite = (colours, draw) => {
+    const px = []; for (const i of draw) { for (let k = 0; k < 10; k++) px.push(i); px.push(0, 2); }
+    const head = Buffer.from([0x53, 0x50, 1, 2, 1, 0, 0, 0]); // "SP", version 2.1, 1 indexed frame, 0 rgba
+    const frame = Buffer.alloc(6); frame.writeUInt16LE(16, 0); frame.writeUInt16LE(16, 2); frame.writeUInt16LE(px.length, 4);
+    const pal = Buffer.alloc(1024);
+    for (let i = 128; i < 136; i++) { pal[i * 4] = 255; pal[i * 4 + 2] = 255; } // ff00ff filler, as on the VPS
+    for (const [i, c] of Object.entries(colours)) { pal[i * 4] = c[0]; pal[i * 4 + 1] = c[1]; pal[i * 4 + 2] = c[2]; }
+    return Buffer.concat([head, frame, Buffer.from(px), pal]);
+  };
+  const skin = [[255, 231, 206], [239, 198, 165], [206, 156, 123], [165, 115, 90]];
+  const clothes = [[60, 80, 200], [150, 40, 160], [40, 140, 60], [230, 230, 230], [180, 130, 40], [90, 120, 60]];
+  const bodies = [];
+  // Novice: skin at 40 to 43, tan clothes (skin-like!) at 10 to 12
+  const tan = [[214, 165, 115], [190, 140, 95], [160, 115, 75]];
+  bodies.push(sprite({ 40: skin[0], 41: skin[1], 42: skin[2], 43: skin[3], 10: tan[0], 11: tan[1], 12: tan[2] }, [10, 11, 12, 40, 41, 42, 43]));
+  // six other first classes: the same skin at other entries (a step or two off), their own clothes
+  clothes.forEach((c, k) => {
+    const at = 60 + k * 8;
+    const cols = { [at]: skin[0].map((v) => v - (k % 2)), [at + 1]: skin[1], [at + 2]: skin[2], [at + 3]: skin[3], [at + 4]: c, [at + 5]: c.map((v) => v * 0.7 | 0) };
+    bodies.push(sprite(cols, [at, at + 1, at + 2, at + 3, at + 4, at + 5]));
+  });
+  assert.equal(sprUsage(bodies[0])[40], 10, 'pixel counts read from the frame');
+  assert.equal(sprUsage(bodies[0])[128], 0, 'the filler is never drawn');
+  const shared = sharedSkinColours(bodies);
+  assert.equal(shared.length, 4, 'the four skin colours, not the Novice\'s tan clothes');
+  const out = skinPalette(bodies[0], 3, null, shared); // Caramel
+  assert.deepEqual([...out.subarray(160, 163)], TONES[3], 'skin entry 40 is Caramel');
+  assert.deepEqual([...out.subarray(40, 43)], tan[0], 'the tan clothes (entry 10) stay');
+  assert.deepEqual([...out.subarray(512, 515)], [255, 0, 255], 'the filler (entry 128) stays');
+  // the face, by the same colours: a head palette with skin at 30 to 33 and hair at 5 to 7 that differs between dyes
+  const head = Buffer.alloc(1024), dyeB = Buffer.alloc(1024);
+  skin.forEach((c, k) => { head.set(c, (30 + k) * 4); dyeB.set(c, (30 + k) * 4); });
+  [[250, 220, 160], [230, 200, 140], [200, 170, 120]].forEach((c, k) => { head.set(c, (5 + k) * 4); dyeB.set([120, 60, 200], (5 + k) * 4); });
+  const face = headSkinPalette(head, 7, head, dyeB, shared); // Black
+  assert.deepEqual([...face.subarray(120, 123)], TONES[7], 'face skin toned');
+  assert.deepEqual([...face.subarray(20, 23)], [250, 220, 160], 'blonde hair (skin-coloured!) kept: it changes between dyes');
+  assert.equal(firstClassBodies('\u00bf\u00a9').length, 7);
+});

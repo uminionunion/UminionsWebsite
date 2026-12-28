@@ -304,7 +304,7 @@ connections and errors. The portal writes each world's state every minute to `um
 |---|---|---|
 | Loki's Server | every night, 8 PM to 8 AM Eastern, on **every map but Prontera and the Clock Tower's first floor** (towns too; round 3) | `rathena/npc/umiro_pvp_loki.txt` |
 | Salem's Server | all day Sunday, Tuesday, Wednesday and Thursday (Eastern), on every field and dungeon, towns never; **red skull** holders can fight and be fought anywhere but War of Emperium, any day (round 3, README-salem.md); a Game Master can force today on or off at the Field Watch | `rathena/npc/salem/salem_wanderers.txt` (F_UmiPvpDay), `npc/umiro_skull.txt` |
-| Athena's Server | none until the step after the last castles open (~~Episode 11, Chapter 3~~ **Chapter 2, Episode 16**, round 3); then weekends only, all day Saturday and Sunday, never in the Clock Tower's first floor | `rathena/npc/umiro_pvp_odin.txt` |
+| Athena's Server | none until the step after the last castles open (~~Episode 11, Chapter 3~~ **Chapter 5, Episode 4**, round 3); then weekends only, all day Saturday and Sunday, never in the Clock Tower's first floor | `rathena/npc/umiro_pvp_odin.txt` |
 
 ~~Cities always stay safe~~ Cities stay safe on Salem's and Athena's (but red skulls on Salem's); Loki's towns but Prontera are PvP at
 night. Castles keep their War of Emperium rules. The fields and dungeons are Salem's list
@@ -373,7 +373,7 @@ one of the new lands. If something goes wrong, `@episode back` closes the newest
 
 ## Round 4 (V4.01.03 MinatureUpgrade, Salem 2026-12-28): what changed
 
-- **Athena's Server, Chapter 1, Episode 4** (the War of Emperium's first castles, the guild dungeons, Turtle Island, Super Novice) is
+- **Athena's Server, Chapter 2, Episode 1** (the War of Emperium's first castles, the guild dungeons, Turtle Island, Super Novice) is
   built and tested: its Admin Hub switch can be turned On once Episodes 2 and 3 are On, and turned Off again one step at a time
   (`ATHENA_READY_STEPS` in `portal/lib.mjs`; the test `tests/e2e-athena-switches.mjs` does the whole walk).
 - **Logging out:** 6 hours after logging in, input or not (~~6 hours with no input~~); they can log straight back in.
@@ -398,12 +398,12 @@ one of the new lands. If something goes wrong, `@episode back` closes the newest
   in two hair dyes are the face, and the body entries with those colours are the skin (then the skin row, entries 128 to 135, if the
   face gives too few). Caramel first, humans only.
   `client/skin-palettes.mjs`, `client/robrowser/patch-skin-tone.mjs`; this README, "Skin tones"; check on the VPS with
-  `rathena/tools/check-skin-palette.py`.
-- **Athena's Server, every step:** every switch from Chapter 1, Episode 5 to Chapter 1, Episode 20 is built and tested (on in order,
-  off one at a time; `tests/e2e-athena-switches.mjs`). The third and expanded classes open with Chapter 1, Episode 14, the Doram with
-  Chapter 2, Episode 16, the fourth classes with Chapter 2, Episode 17; one life starts at Chapter 1, Episode 20 (README-athena.md).
+  ~~`rathena/tools/check-skin-palette.py`~~ (round 6: `docker exec $(docker ps -qf name=umiro-client) node /app/check-skin.mjs`).
+- **Athena's Server, every step:** every switch from Chapter 2, Episode 2 to Chapter 7, Episode 1 is built and tested (on in order,
+  off one at a time; `tests/e2e-athena-switches.mjs`). The third and expanded classes open with Chapter 5, Episode 1, the Doram with
+  Chapter 5, Episode 4, the fourth classes with Chapter 6, Episode 1; one life starts at Chapter 7, Episode 1 (README-athena.md).
   Tested 2026-12-28: the 23 classic steps on classic rules and the 8 renewal steps on renewal rules, each with a land a player may
-  stay in, its job NPC where it has one, the War of Emperium from Chapter 1, Episode 4, and off one at a time sending players home.
+  stay in, its job NPC where it has one, the War of Emperium from Chapter 2, Episode 1, and off one at a time sending players home.
 - **A fix for renewal rules:** on renewal rules Athena's switch script didn't load ("infinity loop": 669 later job NPCs passed the
   game's loop limit); `freeloop` in the generated `F_UmiEpisodeJobs` (`rathena/entrypoint.sh`) fixes it. Classic rules (193 job NPCs)
   were never affected, so the live server is fine today.
@@ -417,6 +417,38 @@ one of the new lands. If something goes wrong, `@episode back` closes the newest
   right beside the swords. All in `includes/uhub/src/features/umiro/UmiroGame.tsx`.
 - **Quests 192 to 194:** a background picture behind each server's title (each title row is 480 x 132 on a computer 1,600 wide,
   356 x 138 on a phone), fonts for everything, and background pictures for everything (at the end).
+
+## Round 6, tinierPatch (Salem 2026-12-28, "Letsupgrade"): umiRO's own Chapters and Episodes
+
+- **Athena's steps have umiRO's own names and new counts:** seven chapters, each with its own episodes, from Chapter 1, Episode 2
+  (100 people online at once) to Chapter 7, Episode 1 (Herosria, 50,000; one life starts there). The classic steps are Chapters 1 to 4,
+  renewal is Chapters 5 to 7. ~~Gravity's numbers turned round, Chapter 1, Episode 4 to Chapter 1, Episode 20, 500 to 67,000 people~~.
+  The whole list: root README, Quest 175, and README-athena.md, "The steps".
+- **Inside, nothing moved:** each step keeps its number from Gravity's episodes (Thanatos Tower is still step 103), so the lands, the
+  classes, the items, the War of Emperium (step 41) and PvP (step 162) open exactly where they did. Only the names and counts changed:
+  `ATHENA_STEP_NAMES` and `ATHENA_UNLOCKS` in `portal/lib.mjs`, and `F_UmiEpisodeNames` in `rathena/npc/umiro_episode_gate.txt`
+  (a test keeps the game's names and the window's equal).
+- **For a Game Master:** `@episode <chapter> [episode]` now takes umiRO's names (`@episode 2 1` = Chapter 2, Episode 1; ~~`@episode 4`~~),
+  `@episode step 103` takes a step's number, and the Episode Keeper asks for the chapter, then the episode.
+- **Players' characters and the world's step stay as they are:** the database keeps the step's number, so a world at Gravity's
+  Episode 3 shows "Chapter 1, Episode 3" before and after.
+
+## Round 6, AnotherTinyOne (Salem 2026-12-28, 05:14 UTC list): classes guide, skin, the window, renewal
+
+- **Classes (A):** README-athena.md, "Classes: when each one opens, and how": every class with its step, its job-change quest, how it
+  opens and closes, how to move or take one out, and the test. The last step opens no class; it only switches on one life.
+- **Skin tones (B, C):** found from the colours every first class shares (the real art keeps no skin row; Salem's check showed
+  `ff00ff` filler there). New checker inside the game page's container: `docker exec $(docker ps -qf name=umiro-client) node
+  /app/check-skin.mjs` ("Skin tones", Round 6).
+- **The window (D1 to D7, D9):** Athena's "18+ ..." lines and Loki's and Salem's 18+ texts are now notes behind a faded "18+" above each
+  world's Online and "i" (hover, or tap on a phone; `UMIRO_AGE_NOTES`, `AgeNote`); Athena's lines in two rows (the step beside the first
+  unlock, "Latest Chapter/Episode & Classes" beside the second); the "Recommended to start here:" label at the left with its point out
+  of its left side, and no repeat of it in Salem's note; shorter War of Emperium and PvP lines ("WoE: Tuesdays & Saturdays" / "Next
+  WoE: Tue 5:30", "WoE: Every- Day- From 5:30PM-7:30PM", "WoE- Becomes Unlocked" / "During: Ch 2, Ep 1", "Every Night, 8PM-8AM.",
+  "Sun, Tue, Wed, Thu", "PVP Opens Ch 5, Ep 4" / "Then on Weekends; Midnight to Midnight."); the title a few pixels up to meet the
+  swords' middle. All in `includes/uhub/src/features/umiro/UmiroGame.tsx`.
+- **Renewal rules (D8):** Athena's world on renewal rules loads its episode switch (the round 5 fix), and on renewal rules every
+  renewal switch walks on and off, the episode test passes, and players log in and play.
 
 ## umiRO on the development server
 
@@ -1449,18 +1481,22 @@ Only group 99 can do this (Uminion account 1 is group 99 in every world; `GM_UMI
 
 - **The Episode Keeper** by the Prontera fountain (`prontera 163,192`). Anyone can read the world's step, when the War of Emperium
   opens and what comes next. A Game Master also gets: **Open the next step**, **Go back one step**, **Choose an episode and
-  chapter** (two numbers), then a yes/no.
-- **`@episode`** (group 99 only): `@episode` shows the step; `@episode next` and `@episode back` move one step; `@episode 10 3`
-  goes to Episode 10, Chapter 3 (the chapter is 1 when left out).
+  chapter** (the chapter, then the episode inside it, umiRO's names), then a yes/no.
+- **`@episode`** (group 99 only): `@episode` shows the step; `@episode next` and `@episode back` move one step; `@episode 3 4`
+  goes to Chapter 3, Episode 4 (umiRO's names, Salem 2026-12-28; the episode is 1 when left out; ~~`@episode 10 3` = Gravity's Episode
+  10, Chapter 3~~); `@episode step 103` goes to step 103 by its number.
 
-When the step changes, everyone hears "[Episode switch] Chapter 3, Episode 10 is now open". Players standing in a land that just
+When the step changes, everyone hears "[Episode switch] Chapter 3, Episode 4 is now open". Players standing in a land that just
 closed (only when moving back) are sent to Prontera. The step is kept in the world's database (`mapreg` `$umi_episode`,
 `$umi_chapter`), so a restart keeps it, and the game window's Odin card shows it at once (the portal reads it).
 
 **Chapters.** umiRO says "Chapter C, Episode E" (as in "Chapter 1, Episode 1"). A chapter is one part of an episode, the way Gravity
 released some episodes in parts: Episode 10 has four (10.1 Einbroch, 10.2 Lighthalzen, 10.3 Thanatos and the TaeKwon classes, 10.4
-Hugel), Episode 11 three, and so on. An episode with no parts has only Chapter 1. Inside the code a step is one number,
-episode × 10 + chapter: Chapter 1 Episode 1 = 11, Episode 4 = 41, Chapter 3 Episode 10 = 103.
+Hugel), Episode 11 three, and so on. An episode with no parts has only Chapter 1. Inside the code a step is one number made
+from Gravity's numbers, episode × 10 + chapter: Gravity's Episode 1 = 11, Episode 4 = 41, Episode 10 part 3 = 103. Players never see
+Gravity's numbers: since 2026-12-28 each step has umiRO's own name, seven chapters with their own episodes (Gravity's Episode 4 is
+"Chapter 2, Episode 1", Thanatos Tower is "Chapter 3, Episode 4"; the whole list is in README-athena.md, "The steps", and root README
+Quest 175). In this part, "Episode 4" and "10.3" mean Gravity's.
 
 ### How each episode and chapter takes over in the code
 
@@ -1488,7 +1524,7 @@ episode × 10 + chapter: Chapter 1 Episode 1 = 11, Episode 4 = 41, Chapter 3 Epi
    players can't walk into them before then. `npc/umiro_welcome.txt` tells players on Odin that WoE opens in Episode 4.
 5. **The portal** (`portal/server.mjs`, `episodeFromMapreg` in `portal/lib.mjs`) reads `$umi_episode`, `$umi_chapter` and
    `$umi_episode_woe` from Odin's database for the game window: Odin's card shows "Chapter 3, Episode 10", and until Episode 4 its
-   WoE line says "WoE opens at Chapter 1, Episode 4".
+   WoE line says "WoE opens at Chapter 2, Episode 1".
 
 **To move a land or class to another step**, move its line under another `episode:` line, then rebuild and restart Odin (the file
 is part of the image):
@@ -1530,15 +1566,15 @@ Most renewal-era lands aren't in a pre-renewal world at all; they are listed so 
 | --- | --- | --- |
 | `2-2/` | Crusader, Monk, Sage, Rogue, Alchemist, Bard and Dancer | Episode 3 (Gravity never said which episode; umiRO opens them with Comodo, where the Bard and Dancer guilds are. The Sage's guild is in Juno, which opens at Episode 5) |
 | `novice/supernovice` | Super Novice | Episode 4 |
-| `valkyrie`, `2-1a/`, `2-2a/` | rebirth and the transcendent jobs | Chapter 1, Episode 9 |
-| `1-1e/taekwon`, `2-1e/`, `2-2e/` | TaeKwon, Star Gladiator, Soul Linker | Chapter 3, Episode 10 |
-| `1-1e/ninja`, `1-1e/gunslinger` | Ninja and Gunslinger | Chapter 4, Episode 10 |
-| `3-1/`, `3-2/` | the third classes: Rune Knight, Warlock, Ranger, Arch Bishop, Mechanic, Guillotine Cross, Royal Guard, Sorcerer, Minstrel, Wanderer, Sura, Genetic, Shadow Chaser | Chapter 1, Episode 14 (renewal begins; Salem 2026-12-28) |
-| `2e/`, `novice/supernovice_ex` | the expanded classes: Kagerou, Oboro, Rebellion, Super Novice Expanded | Chapter 1, Episode 14 |
-| `doram/` | Doram (Summoner) | Chapter 2, Episode 16 |
-| (umiRO's own `npc/umiro_fourth_trial.txt`) | the fourth classes: Dragon Knight and the rest | Chapter 2, Episode 17 |
+| `valkyrie`, `2-1a/`, `2-2a/` | rebirth and the transcendent jobs | Chapter 2, Episode 8 |
+| `1-1e/taekwon`, `2-1e/`, `2-2e/` | TaeKwon, Star Gladiator, Soul Linker | Chapter 3, Episode 4 |
+| `1-1e/ninja`, `1-1e/gunslinger` | Ninja and Gunslinger | Chapter 4, Episode 1 |
+| `3-1/`, `3-2/` | the third classes: Rune Knight, Warlock, Ranger, Arch Bishop, Mechanic, Guillotine Cross, Royal Guard, Sorcerer, Minstrel, Wanderer, Sura, Genetic, Shadow Chaser | Chapter 5, Episode 1 (renewal begins; Salem 2026-12-28) |
+| `2e/`, `novice/supernovice_ex` | the expanded classes: Kagerou, Oboro, Rebellion, Super Novice Expanded | Chapter 5, Episode 1 |
+| `doram/` | Doram (Summoner) | Chapter 5, Episode 4 |
+| (umiRO's own `npc/umiro_fourth_trial.txt`) | the fourth classes: Dragon Knight and the rest | Chapter 6, Episode 1 |
 
-One life starts at Chapter 1, Episode 20, the last step, after every class above has opened. Check the paths in the image before
+One life starts at Chapter 7, Episode 1, the last step, after every class above has opened. Check the paths in the image before
 relying on them: `docker exec umiro-umiro-odin-1 grep -n "jobs/" npc/scripts_jobs.conf npc/pre-re/scripts_jobs.conf npc/re/scripts_jobs.conf`.
 > **Round 149:** the Job Master and the Fourth Class Guide are no longer loaded on Loki or Salem (Salem's choice: no instant job
 > changer). The files stay in the repository for reference (`npc/umiro_fourth.txt` maps each transcendent third class to its fourth
@@ -1569,13 +1605,14 @@ is down, is fixed: `episode:` in `portal/lib.mjs`'s `WORLDS`, `desc:` in `client
 
 ## Worked examples
 
-**Open Comodo and the 2-2 classes on a live Odin.** As StorytellingSalem, type `@episode 3` (or talk to the Episode Keeper twice:
+**Open Comodo and the 2-2 classes on a live Odin.** As StorytellingSalem, type `@episode 1 3` (or talk to the Episode Keeper twice:
 "Open the next step" to Episode 2, then to Episode 3). Everyone hears it, Comodo lets players in, and the 2-2 job NPCs appear.
 
-**Start the War of Emperium.** `@episode 4`. The next Tuesday or Saturday at 5:30 PM Eastern the war starts on Odin's castles.
+**Start the War of Emperium.** `@episode 2 1` (Chapter 2, Episode 1). The next Tuesday or Saturday at 5:30 PM Eastern the war starts on Odin's castles.
 
-**Schwarzwald one part at a time.** `@episode 10 1` (Einbroch), later `@episode next` for Lighthalzen (10.2), Thanatos and the
-TaeKwon classes (10.3), and Hugel with Ninja and Gunslinger (10.4).
+**Schwarzwald one part at a time.** `@episode 3 2` (Einbroch, Chapter 3, Episode 2), later `@episode next` for Lighthalzen
+(Chapter 3, Episode 3), Thanatos and the TaeKwon classes (Chapter 3, Episode 4), and Hugel with Ninja and Gunslinger (Chapter 4,
+Episode 1).
 
 **Undo a step.** `@episode back`. Players standing in a land that just closed go to Prontera; a running War of Emperium ends if the
 step goes back before Episode 4.
@@ -1592,8 +1629,8 @@ and restart Odin.
 2. `umiro/tests/e2e-odin-episodes.mjs` plays it through on a running Odin (a Game Master and an ordinary player): Comodo and a WoE
    castle send the player back at Episode 1, a Game Master may visit, the Monk job NPC is hidden, the Keeper tells the player when
    WoE opens, the Keeper and `@episode next` move Odin to Episodes 2 and 3, Comodo then lets the player stay and the Monk NPC is
-   there, `@episode back` sends a player in Comodo to Prontera, Episode 4 opens WoE and the castles, `@episode 10 3` works and Hugel
-   (10.4) stays closed, a step Odin doesn't have is refused, an ordinary player can't move the world, and the game window shows the
+   there, `@episode back` sends a player in Comodo to Prontera, Episode 4 opens WoE and the castles, `@episode 3 4` (Thanatos) works and
+   Hugel (Chapter 4, Episode 1) stays closed, a step Odin doesn't have is refused, an ordinary player can't move the world, and the game window shows the
    step. It puts Odin back where it found it.
 
 # Part 3: The code, part by part
@@ -2171,10 +2208,26 @@ test is now only used when entries 128 to 135 hold nothing skin-like. The face i
 head's palette with the tone too: `data/palette/머리/머리<style>_<sex>_<hair>_s<100 + tone>.pal` (hair 0 = the head sprite's own
 colours, 100 = Onyx, others = Gravity's hair dye), made by the client server (`headSkinRequest`, `headSkinPalette`); a change of body
 palette refreshes the head's (`EntityView.js`, patched by `patch-skin-tone.mjs`). Players see it on every character with a tone, in
-the creation window, the character screen and the game. To check the skin row on the real data, run
-`python3 umiro/rathena/tools/check-skin-palette.py /root/umiro-client-data` on the VPS: it prints entries 128 to 135 of a few bodies and
-a head, how many look like skin, and which body entries the face's colours pick (what umiRO tones). The face palette keeps the hair:
-entries that differ between the style's two dyes are hair and never change (`headSkinPalette` with the dyes). Dyeing clothes is Quest 191.
+the creation window, the character screen and the game. The face palette keeps the hair: entries that differ between the style's two
+dyes are hair and never change (`headSkinPalette` with the dyes). Dyeing clothes is Quest 191.
+
+**Round 6 (Salem 2026-12-28, after the round 5 check on the VPS):** Salem ran the round 5 checker on the real game data, and entries
+128 to 135 of the Novice, Swordman and Magician bodies are all `ff00ff` (filler Gravity never draws with), and the head's dye palettes
+gave no face colours, so on the real art round 5 still fell back to the colour test and dyed the Novice's clothes. The skin is now
+found from **the colours every class shares**: every first class (Novice, Swordman, Magician, Archer, Acolyte, Merchant, Thief) wears
+different clothes but has the same skin, so the warm, light colours that most of their body sprites of one sex actually draw with
+(counted from each sprite's pixels, `sprUsage`) are the skin (`sharedSkinColours`, `firstClassBodies` in `client/skin-palettes.mjs`;
+the client server works them out once per sex). A body's skin entries are the entries it draws with that have one of those colours;
+the face's are the head's entries with those colours that aren't hair. Then, only if those find nothing: the face's colours, entries
+128 to 135, the colour test. The old checker (`rathena/tools/check-skin-palette.py`) is gone; the new one runs inside the game page's
+container, reads the game data exactly as the game does and uses the same code, so it shows what players get. On the VPS, in Hostinger's
+terminal, from any folder:
+```
+docker exec $(docker ps -qf name=umiro-client) node /app/check-skin.mjs
+```
+For each sex it prints which first-class bodies it read, the skin colours they share, the entries the Novice draws with, every entry
+Caramel changes on the Novice (these should be its skin only) and every face entry it changes on hair style 2. (The round 5 command
+failed from `/root` because it was a path inside the site folder: `cd /docker/uminionclassicv001` first for any `umiro/...` path.)
 How it works: a tone is a body palette, the "clothes colour" look, numbers 100 to 111 (`max_cloth_color: 111` in Salem's
 `battle_conf.txt`; the Union Stylist's dyes stay at the official 0 to 7). When the browser asks for palette 100 to 111 of a class,
 the umiRO client server makes it on the spot from that class's own sprite colours, turning only the skin shades (found by colour:

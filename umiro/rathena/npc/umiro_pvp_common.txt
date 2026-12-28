@@ -1,7 +1,7 @@
 //===== umiRO: PvP hours on Loki's Server and Athena's Server (Salem, 2026-12-27) ===================================
 //= Loki's Server (umiro_pvp_loki.txt): PvP on every map every night, 8 PM to 8 AM Eastern (the server's clock): every field, dungeon
 //=   and town, except Prontera and the auctioneer's room (the Clock Tower's first floor, c_tower1) (Salem, 2026-12-27).
-//= Athena's Server, the odin world (umiro_pvp_odin.txt): no PvP until the step after the last castles open (Chapter 2, Episode 16),
+//= Athena's Server, the odin world (umiro_pvp_odin.txt): no PvP until the step after the last castles open (Chapter 5, Episode 4),
 //=   then weekends only (all day Saturday and Sunday).
 //= Salem's Server keeps its own PvP days (salem/salem_wanderers.txt). Towns stay safe on Salem's and Athena's; castles keep their own War of
 //= Emperium rules. The umiRO portal shows the same hours in the game window (umiro/portal/lib.mjs PVP_RULES): change both together.

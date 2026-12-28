@@ -23,7 +23,7 @@ OnPCLoginEvent:
 	else if (.world_db$ == "umiro_salem")
 		.@pvp$ = "PvP is on in the fields and dungeons on Sundays, Tuesdays, Wednesdays and Thursdays; towns never, except for players with a red skull.";
 	else
-		.@pvp$ = "There is no PvP yet: it opens at Chapter 2, Episode 16.";
+		.@pvp$ = "There is no PvP yet: it opens at Chapter 5, Episode 4."; // step 162 (~~Chapter 2, Episode 16~~, Salem 2026-12-28)
 	dispbottom "[umiRO] Welcome! " + .@pvp$, 0x86EFAC;
 	dispbottom "[umiRO] To talk to the admin or report anything, send in-game mail to Salem (Admin and GameMaster reach Salem too).", 0x86EFAC;
 	end;

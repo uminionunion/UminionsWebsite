@@ -9315,44 +9315,47 @@ quick, visible ones first, the biggest last.
 - **What:** today Athena's Server (the odin world) shows its next two steps and how many people are online at once, and when a step's
   count is reached the Admin Hub's umiRO page shows a green light and an "Open" button for Salem (umiro/README.md "Athena's Server:
   unlocks by people online at once"). This quest makes the step open by itself once its count is reached, with no button. Salem's
-  counts, and the steps they open, classic first, then renewal (Salem, 2026-12-28: "the whole list ... with renewals next to the episode
-  numbers"; ~~Gravity's "Episode 6 Chapter 1" naming~~). Every step is built and tested (2026-12-28):
-  - 100: Chapter 1, Episode 2 (classic), Lutie and the Toy Factory
-  - 250: Chapter 1, Episode 3 (classic), Comodo and the 2-2 classes
-  - 500: Chapter 1, Episode 4 (classic), War of Emperium and Super Novice
-  - 750: Chapter 1, Episode 5 (classic), Juno and Magma Dungeon
-  - 1,000: Chapter 1, Episode 6 (classic), Amatsu
-  - 2,500: Chapter 2, Episode 6 (classic), Gonryun
-  - 5,000: Chapter 3, Episode 6 (classic), Louyang
-  - 7,500: Chapter 1, Episode 7 (classic), Umbala
-  - 10,000: Chapter 1, Episode 8 (classic), Niflheim
-  - 12,500: Chapter 1, Episode 9 (classic), Rebirth: transcendent classes
-  - 15,000: Chapter 2, Episode 9 (classic), Ayothaya
-  - 17,500: Chapter 1, Episode 10 (classic), Einbroch and the airship
-  - 20,000: Chapter 2, Episode 10 (classic), Lighthalzen
-  - 21,000: Chapter 3, Episode 10 (classic), Thanatos Tower, TaeKwon, Star Gladiator, Soul Linker
-  - 22,000: Chapter 4, Episode 10 (classic), Hugel, Ninja, Gunslinger
-  - 23,000: Chapter 1, Episode 11 (classic), Rachel and the Schwarzwald castles
-  - 24,000: Chapter 2, Episode 11 (classic), Veins and the last castles
-  - 25,000: Chapter 3, Episode 11 (classic), Nameless Island
-  - 28,000: Chapter 1, Episode 12 (classic), Moscovia
-  - 33,000: Chapter 2, Episode 12 (classic), the first memorial dungeons
-  - 37,000: Chapter 1, Episode 13 (classic), Manuk and Splendide
-  - 42,000: Chapter 2, Episode 13 (classic), Nidhoggur's Nest and battlegrounds
-  - 50,000: Chapter 3, Episode 13 (classic), Brasilis and El Dicastes (the last classic step)
-  - 52,000: Chapter 1, Episode 14 (renewal), Renewal begins: Mora, Bifrost, Dewata and the third classes
-  - 54,000: Chapter 2, Episode 14 (renewal), Eclage, Malaya and Malangdo
-  - 56,000: Chapter 1, Episode 15 (renewal), the Training Edition castles (the last castles)
-  - 58,000: Chapter 2, Episode 16 (renewal), Verus, Lasagna and Rock Ridge; Athena's PvP starts (weekends)
-  - 61,000: Chapter 2, Episode 17 (renewal), Harboro and the fourth classes
-  - 63,000: Chapter 1, Episode 18 (renewal), Wolfvill and the Oz lands
-  - 65,000: Chapter 1, Episode 19 (renewal), the Ice Castle
-  - 67,000: Chapter 1, Episode 20 (renewal), Herosria (the newest lands umiRO has); one life starts (Quest 177)
-  - Next (Salem's counts, waiting for Gravity's next episodes): 69,000, 73,000, 75,000, 78,000, 80,000, then every 1,000 to 100,000.
-  The counts live in umiro/portal/lib.mjs ATHENA_UNLOCKS; the steps and their lands in umiro/rathena/worlds/odin/episode-gate.txt.
-  Every step is named "Chapter X, Episode Y" (Salem: not Gravity's "Episode 6, Chapter 1").
+  counts, and the steps they open, classic first, then renewal, in umiRO's own Chapters and Episodes (Salem, 2026-12-28,
+  "Letsupgrade"; ~~Gravity's numbers, "Chapter 1, Episode 4" to "Chapter 1, Episode 20", with counts from 500 to 67,000~~). Every step is
+  built and tested (2026-12-28). The step number beside each is Gravity's (episode*10 + chapter), which the code keeps:
+  - 100: Chapter 1, Episode 2 (classic), Lutie and the Toy Factory (step 21)
+  - 250: Chapter 1, Episode 3 (classic), Comodo and the 2-2 classes (step 31)
+  - 500: Chapter 2, Episode 1 (classic), War of Emperium and Super Novice (step 41)
+  - 750: Chapter 2, Episode 2 (classic), Juno and Magma Dungeon (step 51)
+  - 1,000: Chapter 2, Episode 3 (classic), Amatsu (step 61)
+  - 1,250: Chapter 2, Episode 4 (classic), Gonryun (step 62)
+  - 1,500: Chapter 2, Episode 5 (classic), Louyang (step 63)
+  - 1,750: Chapter 2, Episode 4 (classic), Umbala (step 71)
+  - 2,000: Chapter 2, Episode 7 (classic), Niflheim (step 81)
+  - 2,250: Chapter 2, Episode 8 (classic), Rebirth and the transcendent classes (step 91)
+  - 2,500: Chapter 3, Episode 1 (classic), Ayothaya (step 92)
+  - 5,000: Chapter 3, Episode 2 (classic), Einbroch and the airship (step 101)
+  - 7,500: Chapter 3, Episode 3 (classic), Lighthalzen (step 102)
+  - 10,000: Chapter 3, Episode 4 (classic), Thanatos Tower, TaeKwon, Star Gladiator, Soul Linker (step 103)
+  - 12,500: Chapter 4, Episode 1 (classic), Hugel, Ninja, Gunslinger (step 104)
+  - 15,000: Chapter 4, Episode 2 (classic), Rachel and the Schwarzwald castles (step 111)
+  - 17,500: Chapter 4, Episode 3 (classic), Veins and the last classic castles (step 112)
+  - 20,000: Chapter 4, Episode 4 (classic), Nameless Island (step 113)
+  - 21,000: Chapter 4, Episode 5 (classic), Moscovia (step 121)
+  - 22,000: Chapter 4, Episode 6 (classic), the first memorial dungeons (step 122)
+  - 23,000: Chapter 4, Episode 7 (classic), Manuk and Splendide (step 131)
+  - 24,000: Chapter 4, Episode 8 (classic), Nidhoggur's Nest and battlegrounds (step 132)
+  - 25,000: Chapter 4, Episode 9 (classic), Brasilis and El Dicastes, the last classic step (step 133)
+  - 30,000: Chapter 5, Episode 1 (renewal), Mora, Bifrost, Dewata and the third classes (step 141)
+  - 32,500: Chapter 5, Episode 2 (renewal), Eclage, Malaya and Malangdo (step 142)
+  - 35,000: Chapter 5, Episode 3 (renewal), the Training Edition castles, the last castles (step 151)
+  - 37,500: Chapter 5, Episode 4 (renewal), Verus, Lasagna and Rock Ridge; Athena's PvP starts on weekends (step 162)
+  - 42,000: Chapter 6, Episode 1 (renewal), Harboro and the fourth classes (step 172)
+  - 45,000: Chapter 6, Episode 2 (renewal), Wolfvill and the Oz lands (step 181)
+  - 47,500: Chapter 6, Episode 3 (renewal), the Ice Castle (step 191)
+  - 50,000: Chapter 7, Episode 1 (renewal), Herosria; one life starts here (step 201, Quest 177)
+  - Next: waiting for Gravity's next episodes; Salem picks their counts (~~69,000, 73,000, 75,000, 78,000, 80,000, then every 1,000 to
+    100,000~~, from the old list).
+  The counts live in umiro/portal/lib.mjs ATHENA_UNLOCKS, the names in ATHENA_STEP_NAMES there and in F_UmiEpisodeNames
+  (umiro/rathena/npc/umiro_episode_gate.txt; a test keeps the two equal), and the steps and their lands in
+  umiro/rathena/worlds/odin/episode-gate.txt (by Gravity's numbers). Every step is named "Chapter X, Episode Y".
 - **Built in V4.01.02 (round 3):** the Admin Hub has an On/Off switch for every step (a step can be turned on once it is built and
-  tested, `ATHENA_READY_STEPS`; every step from Chapter 1, Episode 2 to Chapter 1, Episode 20 is, round 5), and opening by itself is built but off: set
+  tested, `ATHENA_READY_STEPS`; every step from Chapter 1, Episode 2 to Chapter 7, Episode 1 is, round 5), and opening by itself is built but off: set
   `UMIRO_ATHENA_AUTO_OPEN=1` (full steps in umiro/README-athena.md, "Opening steps by itself"). Salem keeps it a toggle for now.
 - **Done when:** Salem turns opening by itself on (every step up to Herosria is built and tested since round 5).
 
@@ -9381,7 +9384,7 @@ quick, visible ones first, the biggest last.
 
 #### [x] Quest 177: Athena's Server: the last episode is one life (Salem, 2026-12-27)
 - **What:** Athena's text says: "Where you can only ever create one character. And when this (Athena's Server) reaches the last chapter
-  and episode? when your character dies? it: "dies."" ~~From the last classic step (Episode 13 Chapter 3, at 50,000 people online at once)~~ From the last step (Chapter 1, Episode 20,
+  and episode? when your character dies? it: "dies."" ~~From the last classic step (Episode 13 Chapter 3, at 50,000 people online at once)~~ From the last step (Chapter 7, Episode 1,
   Herosria, at 67,000 people online at once) a character that dies is gone:
   - Exactly 100 hours after the death, everything the character had (equipped gear, weapons, items and everything in storage) is put up
     for auction at the auction NPC on the first floor inside the Clock Tower in Al De Baran. There is never PvP next to the auctioneer
@@ -9389,7 +9392,7 @@ quick, visible ones first, the biggest last.
   - Within those 100 hours, choosing the character on the character screen shows a different-coloured "unavailable: dead. Revive?
     =100uniTokens". Paying 100 Union Tokens revives the character within the window, and nothing goes to auction.
   - ~~Open question for Salem: two character slots?~~ Salem: Athena's 1, Loki's 1, Salem's 2.
-- **Built in V4.01.02 (round 3):** the last step is Chapter 1, Episode 20 now. Revive in the umiRO window: 100 Union Tokens, then 10 more
+- **Built in V4.01.02 (round 3):** the last step is Chapter 7, Episode 1 now. Revive in the umiRO window: 100 Union Tokens, then 10 more
   each time (taken from the member's Salem's Server characters). With one slot, 100 hours (or deleting the dead character) sends
   everything to the Auctioneer in the Clock Tower (24-hour lots from the sell price, winners by mail, unsold to StorytellingSalem);
   with another slot, nothing goes to auction and the character waits to be revived. `@onelife on` tests it. Tested: the auction from
@@ -9411,7 +9414,7 @@ quick, visible ones first, the biggest last.
 - **What:** Loki's and Salem's Servers have every fourth class, and the Fourth Class Mentor in Prontera
   (`umiro/rathena/npc/umiro_fourth_trial.txt`) makes them after a short trial (base 200, job 70, 300 monsters of level 150 or more),
   because rAthena has no fourth-class quest. Gravity's own is a long story. Write umiRO's own fourth-class story for each class line, in
-  umiRO's words, and replace the trial. On Athena's it opens at Chapter 2, Episode 17.
+  umiRO's words, and replace the trial. On Athena's it opens at Chapter 6, Episode 1.
 - **Done when:** each fourth class is reached through umiRO's own story.
 
 #### [ ] Quest 181: A development copy of umiRO the same as the live one, to work on in VS Code (Salem, 2026-12-27, CC)

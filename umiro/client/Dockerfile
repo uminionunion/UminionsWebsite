@@ -40,7 +40,7 @@ COPY --from=remoteclient /app /app
 COPY --from=robrowser /src/dist/Web /robrowser
 COPY play/ /robrowser/
 # umiRO's launcher: the remote client plus custom map aliases (map-aliases.txt) and Salem's game text (umiro-text.mjs).
-COPY umiro-client.mjs map-aliases.mjs map-aliases.txt umiro-text.mjs house-maps.mjs wilds.mjs castles.mjs skin-palettes.mjs house-art.mjs house-art-list.mjs /app/
+COPY umiro-client.mjs map-aliases.mjs map-aliases.txt umiro-text.mjs house-maps.mjs wilds.mjs castles.mjs skin-palettes.mjs house-art.mjs house-art-list.mjs check-skin.mjs /app/
 WORKDIR /app
 # The game data folder is mounted at /app/resources (data.grf, rdata.grf, DATA.INI, and BGM/ for music). Since 2026-12-27 also the
 # client's loose System/ folder (item, map and quest info files the browser asks for as System/...) and loose data/ folder, read

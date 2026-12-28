@@ -12,7 +12,10 @@
 #
 # The world's current step is kept in the game database (mapreg $umi_episode and $umi_chapter), so a restart keeps it.
 # Account 1 (StorytellingSalem) and other Game Masters of group 99 change it in game: talk to the "Episode Keeper" by the
-# Prontera fountain, or type @episode (shows it), @episode next, @episode back, or @episode 10 3 (Episode 10, Chapter 3).
+# Prontera fountain, or type @episode (shows it), @episode next, @episode back, @episode 3 4 (umiRO's Chapter 3, Episode 4) or
+# @episode step 103. The "episode: E.C" lines below are Gravity's numbers (the step's number, 10.3 = step 103); players see umiRO's own
+# names (Salem, 2026-12-28): the table in umiro/portal/lib.mjs ATHENA_STEP_NAMES and npc/umiro_episode_gate.txt F_UmiEpisodeNames.
+# Every class and when it opens: umiro/README-athena.md, "Classes: when each one opens, and how".
 # Nothing needs a rebuild to move Odin forward. Editing THIS file (to move a land to another step) needs a restart of Odin.
 #
 # Dates follow iRO's update history (umiRO's knowledge notes, episodes.md). Where Gravity never said which episode a class came
@@ -161,8 +164,8 @@ map-prefix: dic_
 # Renewal-era lands. Most are not in a pre-renewal world at all; they are listed so a renewal world with this file stays true too.
 # Classes of the renewal era (Salem, 2026-12-28: third and fourth classes "released during their appropriate chapters and episodes"):
 # the third classes (Rune Knight, Warlock ... Sura, Wanderer) and the expanded classes (Kagerou, Oboro, Rebellion, Super Novice
-# Expanded) with Chapter 1, Episode 14, where renewal begins; the Doram (Summoner) with Chapter 2, Episode 16; the fourth classes with
-# Chapter 2, Episode 17 (umiRO's own Fourth Class Mentor, npc/umiro_fourth_trial.txt, opens there). npc/umiro_athena.txt's
+# Expanded) with Chapter 5, Episode 1, where renewal begins; the Doram (Summoner) with Chapter 5, Episode 4; the fourth classes with
+# Chapter 6, Episode 1 (umiRO's own Fourth Class Mentor, npc/umiro_fourth_trial.txt, opens there). npc/umiro_athena.txt's
 # F_UmiJobStep keeps characters of a class out of an earlier episode the same way.
 episode: 14.1
 job-script: 3-1/

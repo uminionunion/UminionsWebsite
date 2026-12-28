@@ -6,7 +6,7 @@
 //      password"; the umiRO portal checks it with the website and makes the game account on the first game login),
 //   3. opens the browser game (roBrowser, /umiro/play/umiro.html?world=...) in a frame filling the window.
 // Loaded only when opened (React.lazy in MainUhubFeatureV001ForMyProfileModal.tsx), like Snake.
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Info, Maximize2, Swords, X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { showUhubToast } from '../../lib/uhub-toast';
@@ -36,17 +36,24 @@ export const UMIRO_PLAY_URL = (world: WorldId) => `/umiro/play/umiro.html?world=
 type Folded = { short: string; rest?: string; gap?: string };
 // F.1, F.2: the line under each world's name. Athena's Server shows its own step and unlocks instead (AthenaSteps).
 export const UMIRO_WORLD_ABOUT: Record<'loki' | 'salem', Folded> = {
-  loki: { short: "Latest Chapter/Episode & Classes (18+only; Not Moderated [There's", gap: ' ', rest: " no one to report to but a rarely checked mailbox. Please only report illegal stuff/bugs/racism&other-isms; thanks.])" },
+  // Salem (2026-12-28, 7A): the 18+ part is now the "18+" label's note by the title (UMIRO_AGE_NOTES). ~~(18+only; Not Moderated [There's
+  // no one to report to ...])~~ after "Classes".
+  loki: { short: 'Latest Chapter/Episode & Classes' },
   salem: {
-    short: 'umiRO customs: [new maps, quests, mounts,NPCs, & more] Latest Chapter/Episode & Classes (18+only; Semi-Moderated ["We\'re all just trying to have fun" -vibes. Try not to be rude/mean/toxic; [keep that for the Loki Server]. Everyone else start here; try',
-    rest: ' to have fun and/or build something here; then go release your demons under some anonymous name in Loki during their 8pm-8am all-Map-pvpHours. Duck out in here; build up in here. Release your rage over at Loki. Ppl are inclined to report toxic folk. Keep your uglyness over at Loki. Build, lvlUp, Connect, here. "Have Fun & Keep the Posvibes up Yall!!"])',
+    // Salem (2026-12-28, 7B): the 18+ part is now the "18+" label's note by the title (UMIRO_AGE_NOTES), so it no longer repeats here.
+    short: 'umiRO customs: [new maps, quests, mounts,NPCs, &',
+    rest: ' more] Latest Chapter/Episode & Classes',
   },
 };
 // GG (Salem, 2026-12-27): on computers, Salem's line folds earlier, right after "NPCs, &", so it takes less room (phones keep the fold
 // after "try"). Pressing "..." shows the same whole text either way.
-export const UMIRO_SALEM_ABOUT_COMPUTER: Folded = {
-  short: 'umiRO customs: [new maps, quests, mounts,NPCs, &',
-  rest: UMIRO_WORLD_ABOUT.salem.short.slice('umiRO customs: [new maps, quests, mounts,NPCs, &'.length) + (UMIRO_WORLD_ABOUT.salem.rest ?? ''),
+export const UMIRO_SALEM_ABOUT_COMPUTER: Folded = UMIRO_WORLD_ABOUT.salem; // both fold after "NPCs, &" now (round 6)
+// Salem (2026-12-28, 7A to 7C): a faded "18+" by each world's Online and "i"; hovering it (or tapping it on a phone) shows this note in
+// the yellow label's look. Loki's and Salem's were the end of their about lines; Athena's was the end of its left group.
+export const UMIRO_AGE_NOTES: Record<WorldId, string> = {
+  loki: "(18+only; Not Moderated [There's no one to report to but a rarely checked mailbox. Please only report illegal stuff/bugs/racism&other-isms; thanks.])",
+  salem: '(18+only; Semi-Moderated ["We\'re all just trying to have fun" -vibes. Try not to be rude/mean/toxic; [keep that for the Loki Server]. Everyone else start here; try to have fun and/or build something here; then go release your demons under some anonymous name in Loki during their 8pm-8am all-Map-pvpHours. Duck out in here; build up in here. Release your rage over at Loki. Ppl are inclined to report toxic folk. Keep your uglyness over at Loki. Build, lvlUp, Connect, here. "Have Fun & Keep the Posvibes up Yall!!"])',
+  odin: '(18+only. Semi-Moderated-around: Chapter/&Episode Upgrades.)',
 };
 // EE (Salem, 2026-12-27): on phones, a line above the worlds and "World 1:" to "World 3:" before each world's name.
 export const UMIRO_PICK_LINE = 'Pick a Server (World) to Start Playing:';
@@ -64,7 +71,8 @@ export const UMIRO_WORLD_NOTES: Record<WorldId, Folded> = {
     rest: " you're really into HardCoreMode. It's Really Recommended to start with Salem's Server, get a hang of the everything while you build overTime. Get out your frustrations and innerDemons over at Loki's Server (especially around Loki's pvp times). and: THEN, when you are EXPERIENCED, AND GOT THE HANG OF IT ALL, join usss here at Athena. Where you can only ever create one character. And when this (Athena's Server) reaches the last chapter and episode? when your character dies? it: \"dies.\"",
   },
   loki: { short: 'Max lvl 255/70 (Easy-Medium Server [with faster lvling] & UpToDate with latest Class&Job releases).' },
-  salem: { short: "Max lvl 255/70 ([It's Recommended to Start Here:] A Medium-Hard Server that's UpToDate with the latest Class&Job releases.)" },
+  // Salem (2026-12-28, D4): no "[It's Recommended to Start Here:]" here any more; the yellow label over the Play button says it.
+  salem: { short: "Max lvl 255/70 (A Medium-Hard Server that's UpToDate with the latest Class&Job releases.)" },
 };
 // J.1: moved from under Salem's Play button to the bottom of its "i" box. (Salem's PvP days today: Sunday, Tuesday, Wednesday, Thursday.)
 export const UMIRO_SALEM_INFO_EXTRA = 'This is a Very Heavily Customized Game with PVP also enabled 90% of the week.';
@@ -105,16 +113,42 @@ const RatesLine = ({ text }: { text: string }) => (
 // the character creation screen (patch-skin-tone.mjs, .umiro-job-tip: #1f2937 with #fcd34d words and border, bold).
 export const UMIRO_START_HERE = 'Recommended to start here:';
 const JOB_TIP_YELLOW = '#fcd34d';
+// Salem (2026-12-28, D3): the label sits at the left and its point comes out of its left side, down at the button's left end
+// (~~centred, with the point in the middle~~).
+const TIP_LEFT = '0.9em';
 const StartHere = ({ fs }: { fs: Sizer }) => (
-  <div className="mb-2 flex justify-center" data-umiro-start-here>
+  <div className="mb-2 flex justify-start" data-umiro-start-here>
     <span className="relative inline-block whitespace-nowrap font-bold" style={{ ...fs(11), padding: '0.15em 0.55em', background: '#1f2937', color: JOB_TIP_YELLOW, border: `1px solid ${JOB_TIP_YELLOW}`, borderRadius: 3 }}>
       {UMIRO_START_HERE}
       {/* the point: a yellow triangle under the label, with a dark one inside it so it looks like the label's own border */}
-      <span aria-hidden className="absolute left-1/2" style={{ top: '100%', transform: 'translateX(-50%)', width: 0, height: 0, borderLeft: '0.45em solid transparent', borderRight: '0.45em solid transparent', borderTop: `0.45em solid ${JOB_TIP_YELLOW}` }} />
-      <span aria-hidden className="absolute left-1/2" style={{ top: 'calc(100% - 1.5px)', transform: 'translateX(-50%)', width: 0, height: 0, borderLeft: '0.36em solid transparent', borderRight: '0.36em solid transparent', borderTop: '0.36em solid #1f2937' }} />
+      <span aria-hidden className="absolute" data-umiro-start-point style={{ left: TIP_LEFT, top: '100%', transform: 'translateX(-50%)', width: 0, height: 0, borderLeft: '0.45em solid transparent', borderRight: '0.45em solid transparent', borderTop: `0.45em solid ${JOB_TIP_YELLOW}` }} />
+      <span aria-hidden className="absolute" style={{ left: TIP_LEFT, top: 'calc(100% - 1.5px)', transform: 'translateX(-50%)', width: 0, height: 0, borderLeft: '0.36em solid transparent', borderRight: '0.36em solid transparent', borderTop: '0.36em solid #1f2937' }} />
     </span>
   </div>
 );
+/** Salem (2026-12-28, 7A to 7C): the faded "18+" above the Online and "i"; hover it (or tap it) for the world's note, in the yellow label's look. */
+const AgeNote = ({ world, fs }: { world: WorldId; fs: Sizer }) => {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  // A tap or click opens it (a hover already did on a computer); a tap or click anywhere else closes it.
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [open]);
+  return (
+    <span ref={box} className="absolute" style={{ right: '1.3em', bottom: '100%' }} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} data-umiro-age={world}>
+      <button type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-label="18+ note" className="cursor-pointer border-0 p-0 font-bold shadow-none"
+        style={{ ...fs(11), background: 'transparent', color: '#4b5563', opacity: 0.85, lineHeight: 1 }}>18+</button>
+      {open && (
+        <span className="absolute right-0 z-20 block font-bold" style={{ ...fs(11), top: '100%', marginTop: '0.4em', width: 'max-content', maxWidth: 'min(18em, 80vw)', padding: '0.3em 0.55em', background: '#1f2937', color: JOB_TIP_YELLOW, border: `1px solid ${JOB_TIP_YELLOW}`, borderRadius: 3, whiteSpace: 'normal', textAlign: 'left' }} data-umiro-age-note={world}>
+          {UMIRO_AGE_NOTES[world]}
+        </span>
+      )}
+    </span>
+  );
+};
 // ~~const GOLD_DOT = '#fbbf24'; // bright gold: War of Emperium is on (bg-amber-400)~~ Salem (2026-12-28): "lets change gold bulletin to
 // greenBulletin. gold doesnt look as good as i thought." The WoE dot is the PvP light's green while War of Emperium is on (GREEN_DOT).
 
@@ -129,6 +163,12 @@ const More = ({ text }: { text: Folded }) => {
 };
 /** "8:00 PM" in the viewer's own time zone. */
 const clock = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '');
+// Salem (2026-12-28, 5A to 6C): shorter times ("they'll figure it out"): "5:30PM", "8PM", or "5:30" with no AM or PM.
+const tight = (iso: string | null, keepMinutes = true) => clock(iso).replace(/\s+/g, '').replace(/\.?([AaPp])\.?[Mm]\.?/, (_m, a) => `${a.toUpperCase()}M`).replace(keepMinutes ? /$^/ : /:00(?=[AP]M|$)/, '');
+const bare = (iso: string | null) => tight(iso).replace(/[AP]M$/, '');
+const dayBare = (iso: string | null) => (iso ? `${new Date(iso).toLocaleDateString(undefined, { weekday: 'short' })} ${bare(iso)}` : '');
+/** "Ch 2, Ep 1" for "Chapter 2, Episode 1". */
+const shortStep = (name?: string | null) => (name || '').replace(/Chapter (\d+), Episode (\d+)/, 'Ch $1, Ep $2');
 const shown = (id: WorldId) => UMIRO_DISPLAY_NAMES[id];
 // Messages the game (inside the frame, /umiro/play/umiro.html) sends this window: a toast to show in the site's colours, leave the
 // game (back to the worlds), or switch to another world from the game's login box. Only this site's own page is listened to.
@@ -153,38 +193,45 @@ const ATHENA_FIRST_STEPS: UnlockStep[] = [
 ];
 
 /** H.1 to H.3: War of Emperium on the left, PvP on the right (its light green while PvP is on), all in the viewer's own time. */
-const WoePvpRow = ({ world, fs, icon, woeFor }: { world: WorldStatus; fs: Sizer; icon: Sizer; woeFor: (w: WorldStatus) => string }) => {
+const WoePvpRow = ({ world, fs, icon, woeFor, wideRow = false }: { world: WorldStatus; fs: Sizer; icon: Sizer; woeFor: (w: WorldStatus) => string; wideRow?: boolean }) => {
   const w = world.woe;
   const p = world.pvp;
   let woe: string[];
   if (world.id === 'salem') {
     const start = w?.active && w.currentEnd ? new Date(new Date(w.currentEnd).getTime() - 2 * 3600_000).toISOString() : w?.nextStart ?? null;
     const end = w?.active ? w.currentEnd : w?.nextEnd ?? null;
-    woe = ['WoE: Every- Day-', w ? `${w.active ? 'Live now! ' : ''}From ${clock(start)}-${clock(end)} your time.` : woeFor(world)];
+    // Salem (2026-12-28, 5B): one line. ~~['WoE: Every- Day-', 'From 5:30 PM-7:30 PM your time.']~~
+    woe = [w ? `WoE: Every- Day- From ${tight(start)}-${tight(end)}` : `WoE: Every- Day- ${woeFor(world)}`];
   } else if (w?.opensAt) {
-    woe = ['WoE- Becomes: Unlocked;', `During: ${w.opensAt}.`];
+    // Salem (2026-12-28, 5C): two lines. ~~['WoE- Becomes: Unlocked;', 'During: Chapter 1, Episode 4.']~~
+    woe = ['WoE- Becomes Unlocked', `During: ${shortStep(w.opensAt)}`];
   } else {
-    woe = ['WoE: Tuesdays and Saturdays', w ? (w.active ? `WoE live now, until ${localTime(w.currentEnd)} your time` : `Next WoE: ${localTime(w.nextStart)} your time`) : woeFor(world)];
+    // Salem (2026-12-28, 5A): "WoE: Tuesdays & Saturdays" on one line, then "Next WoE: Tue 5:30". ~~"... your time"~~
+    woe = ['WoE: Tuesdays & Saturdays', w ? (w.active ? `Live now, until ${bare(w.currentEnd)}` : `Next WoE: ${dayBare(w.nextStart)}`) : woeFor(world)];
   }
   let pvp: string[] = [];
   if (p) {
     const days = (p.days ?? []).map(d => DAY_NAMES[d]).join(', ');
     const now = p.on ? `On now, until ${localTime(p.currentEnd)} your time` : p.nextStart ? `Next: ${localTime(p.nextStart)} your time` : '';
-    if (p.rule === 'nightly') pvp = [`Every night, ${clock(p.nextStart)} to ${clock(p.nextEnd)} your time`, 'Every map but Prontera', p.on ? now : ''];
-    else if (p.rule === 'days') pvp = [`${days}, all day (Eastern)`, now];
-    else if (p.rule === 'weekends') pvp = ['Weekends, all day (Eastern)', now];
-    else pvp = [`Opens at ${p.opensAt}, then weekends`];
+    // Salem (2026-12-28, 6A to 6C): fewer lines ("they'll figure it out"). ~~"Every night, 8:00 PM to 8:00 AM your time", "Every map but
+    // Prontera", "On now, until ..."~~; ~~"Sun, Tue, Wed, Thu, all day (Eastern)"~~; ~~"Opens at Chapter 2, Episode 16, then weekends"~~.
+    // Athena's weekends run midnight to midnight: Saturday 12:00 AM to Monday 12:00 AM, Eastern (npc/umiro_pvp_odin.txt).
+    void now;
+    if (p.rule === 'nightly') pvp = [`Every Night, ${tight(p.nextStart, false)}-${tight(p.nextEnd, false)}.`];
+    else if (p.rule === 'days') pvp = [days];
+    else if (p.rule === 'weekends') pvp = ['Weekends; Midnight to Midnight.'];
+    else pvp = ['Then on Weekends; Midnight to Midnight.'];
   }
   // Salem (2026-12-27): a dot by the WoE lines, dark gray, bright gold while WoE is on. Athena's has none until its War of Emperium
-  // opens (Chapter 1, Episode 4): then take its id out of the line below so it shows there too.
+  // opens (Chapter 2, Episode 1): then take its id out of the line below so it shows there too.
   const woeDot = world.id !== 'odin'; // ~~world.id !== 'odin'~~ -> true once Athena's War of Emperium is open
   return (
     <div className={`mb-3 flex justify-between gap-3 ${w?.active ? 'font-bold' : 'text-amber-200/80'}`} style={{ ...fs(12), ...(w?.active ? { color: WOE_LIVE_TEXT } : {}) }} data-umiro-world-woe={world.id}>
       {/* Salem (2026-12-28, CC.1): no gap inside a group (the WoE lines, the PvP lines), like Athena's groups: margin 0 on every line. */}
-      <div data-umiro-woe-group={world.id}>{woe.map((line, i) => <p key={i} style={{ margin: 0 }}>{i === 0 && woeDot && <span className="mr-1 inline-block rounded-full align-middle" style={{ ...icon(10), background: w?.active ? GREEN_DOT : DARK_DOT }} data-umiro-woe-dot={w?.active ? 'on' : 'off'} />}{line}</p>)}</div>
+      <div data-umiro-woe-group={world.id}>{woe.map((line, i) => <p key={i} className={wideRow && (line.startsWith('WoE: Tuesdays') || line.startsWith('WoE- Becomes') || line.startsWith('During: Ch')) ? 'whitespace-nowrap' : ''} style={{ margin: 0 }}>{i === 0 && woeDot && <span className="mr-1 inline-block rounded-full align-middle" style={{ ...icon(10), background: w?.active ? GREEN_DOT : DARK_DOT }} data-umiro-woe-dot={w?.active ? 'on' : 'off'} />}{line}</p>)}</div>
       {p && (
-        <div className="text-right" data-umiro-pvp={world.id} data-umiro-pvp-on={p.on ? 'yes' : 'no'}>
-          <p className="whitespace-nowrap" style={{ margin: 0 }}><span style={PLATINUM_TEXT}>PVP:</span> <span className="ml-1 inline-block rounded-full align-middle" style={{ ...icon(10), background: p.on ? GREEN_DOT : BRIGHT }} /></p>
+        <div className="min-w-0 text-right" data-umiro-pvp={world.id} data-umiro-pvp-on={p.on ? 'yes' : 'no'}>
+          <p style={{ margin: 0 }}><span style={PLATINUM_TEXT} data-umiro-pvp-head>{p.rule === 'locked' ? `PVP Opens ${shortStep(p.opensAt)}` : 'PVP:'}</span> <span className="ml-1 inline-block rounded-full align-middle" style={{ ...icon(10), background: p.on ? GREEN_DOT : BRIGHT }} /></p>
           {pvp.filter(Boolean).map((line, i) => <p key={i} style={{ margin: 0 }}><span style={PLATINUM_TEXT} data-umiro-pvp-line>{line}</span></p>)}
         </div>
       )}
@@ -199,7 +246,10 @@ const AthenaSteps = ({ world, fs, icon }: { world: WorldStatus; fs: Sizer; icon:
   // The first unlock's words turn green once half its count is online (or it was reached); its dot only once the count is reached.
   const firstColor = first && (first.reached || (players ?? 0) >= first.need / 2) ? GREEN : DARK;
   const secondColor = second && first?.reached && (second.reached || (players ?? 0) >= second.need / 2) ? GREEN : DARK;
-  const left = [world.episode, 'Latest Chapter/Episode & Classes', '(18+only. Semi-', 'Moderated-around:', 'Chapter/&Episode Upgrades.'];
+  // Salem (2026-12-28, D1, D2, 7C): "(18+only. Semi-Moderated-around: Chapter/&Episode Upgrades.)" is now the "18+" label's note
+  // (UMIRO_AGE_NOTES.odin), and "Latest Chapter/Episode & Classes" moved down beside the second unlock, left of it.
+  const stepLine = world.episode;
+  const latestLine = 'Latest Chapter/Episode & Classes';
   const right: React.ReactNode[] = first ? [
     <span key="a" style={{ color: firstColor }} data-umiro-unlock={first.step} data-umiro-unlock-reached={first.reached ? 'yes' : 'no'}><Dot color={first.reached ? GREEN_DOT : DARK} icon={icon} />{first.name},</span>,
     <span key="b" style={{ color: firstColor }}>unlocks at:</span>,
@@ -211,26 +261,19 @@ const AthenaSteps = ({ world, fs, icon }: { world: WorldStatus; fs: Sizer; icon:
       <span key="f" style={{ color: secondColor }}>{second.need.toLocaleString()}ppl</span>,
     ] : []),
   ] : [];
-  // Salem (2026-12-28): three groups, each kept together on its own lines: the left text (brown), the first unlock (yellow) and the
-  // second unlock (blue). ~~One grid row per line, left and right side by side~~: the rows put gaps inside the groups ("the lines in
-  // between dont make them look good when they're divided by rows"). Each group's lines follow each other with no gap; on the right,
-  // the first unlock sits at the top and the second at the bottom, beside the left text's last line.
+  // Salem (2026-12-28): groups kept together on their own lines, no gaps inside them. Round 6 (D2): two rows: the step beside the first
+  // unlock, then "Latest Chapter/Episode & Classes" (left) beside the second unlock (right). ~~One left group of five lines (the step,
+  // "Latest ...", the 18+ lines) beside both unlocks~~.
   const line = { margin: 0 };
   const yellow = right.slice(0, 3);
   const blue = right.slice(4);
   return (
-    // ~~'minmax(0, 1fr) auto'~~ with a no-wrap right side: "Chapter 1, Episode 2," (round 3's naming) is long enough at three times the
-    // size to squeeze the left side to a letter or two per line. Both sides share the width now, and the right side wraps.
-    <div className="mb-1 grid gap-x-3" style={{ gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)' }} data-umiro-athena-steps>
-      <div className="min-w-0 break-words text-gray-300" style={fs(14)} data-umiro-athena-group="text">
-        {/* Salem (2026-12-28): no gap inside this group either ("break it from the row its on"; ~~the gap before "Chapter/&Episode
-            Upgrades."~~ was the rows' doing). */}
-        {left.map((t, i) => <p key={i} style={line}>{t}</p>)}
-      </div>
-      <div className="flex min-w-0 flex-col justify-between gap-4 break-words text-right" style={fs(12)}>
-        <div data-umiro-athena-group="first">{yellow.map((t, i) => <p key={i} style={line}>{t}</p>)}</div>
-        {blue.length > 0 && <div data-umiro-athena-group="second">{blue.map((t, i) => <p key={i} style={line}>{t}</p>)}</div>}
-      </div>
+    // Both sides share the width, and the right side wraps (~~'minmax(0, 1fr) auto'~~ squeezed the left side at the bigger text).
+    <div className="mb-1 grid gap-x-3 gap-y-4" style={{ gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)' }} data-umiro-athena-steps>
+      <p className="min-w-0 break-words text-gray-300" style={{ ...fs(14), ...line }} data-umiro-athena-group="text">{stepLine}</p>
+      <div className="min-w-0 break-words text-right" style={fs(12)} data-umiro-athena-group="first">{yellow.map((t, i) => <p key={i} style={line}>{t}</p>)}</div>
+      <p className="min-w-0 break-words text-gray-300" style={{ ...fs(14), ...line }} data-umiro-athena-group="latest">{latestLine}</p>
+      {blue.length > 0 ? <div className="min-w-0 break-words text-right" style={fs(12)} data-umiro-athena-group="second">{blue.map((t, i) => <p key={i} style={line}>{t}</p>)}</div> : <span />}
     </div>
   );
 };
@@ -468,7 +511,8 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
               <p className="m-0 justify-self-center tracking-[0.12em] text-amber-400" style={{ ...fs(12), margin: 0 }} data-umiro-top-label>umiRO</p>
               <span />
               <Swords className="shrink-0 justify-self-center text-amber-400" style={icon(32)} aria-hidden data-umiro-top-swords />
-              <h2 className="font-black text-white" style={{ ...fs(24), margin: 0 }} data-umiro-top-title>umiRO · uminion.com's Private RagnarokOnline Server*</h2>
+              {/* Salem (2026-12-28, D9): a few pixels up, so its middle meets the swords' middle. */}
+              <h2 className="font-black text-white" style={{ ...fs(24), margin: 0, position: 'relative', top: '-0.09em' }} data-umiro-top-title>umiRO · uminion.com's Private RagnarokOnline Server*</h2>
             </div>
 
             {/* Salem (2026-12-27): the War of Emperium box moved into each world's white "i" button. It still shows here while a war is on.
@@ -491,7 +535,8 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
                 <div key={world.id} className="rounded-xl border border-white/10 bg-[#111827] p-3" data-umiro-world={world.id}>
                   <div className="mb-1 flex items-center justify-between gap-2">
                     <h3 className="font-black text-white" style={fs(20)}>{scale < UMIRO_TEXT_SCALE.computer && <span className="mr-2 text-amber-300" data-umiro-world-number>{UMIRO_WORLD_NUMBER[world.id]}</span>}{shown(world.id)}</h3>
-                    <span className="flex shrink-0 items-center gap-2">
+                    <span className="relative flex shrink-0 items-center gap-2">
+                      <AgeNote world={world.id} fs={fs} />
                       <span className={`flex items-center gap-1 ${world.online ? 'text-green-300' : 'text-gray-400'}`} style={fs(12)}>
                         <span className={`inline-block rounded-full ${world.online ? 'bg-green-400' : 'bg-gray-500'}`} style={icon(10)} />
                         {/* ~~`Online${world.players !== null ? ` · ${world.players} playing` : ''}`~~ Salem (2026-12-27): the player count comes back once people are playing. */}
@@ -516,7 +561,7 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
                     ? <AthenaSteps world={world} fs={fs} icon={icon} />
                     : <p className="text-gray-300" style={fs(14)} data-umiro-about={world.id}><More text={world.id === 'salem' && scale >= UMIRO_TEXT_SCALE.computer ? UMIRO_SALEM_ABOUT_COMPUTER : UMIRO_WORLD_ABOUT[world.id]} /></p>}
                   <p className="text-gray-400" style={fs(12)} data-umiro-rates={world.id}><RatesLine text={UMIRO_WORLD_RATES[world.id]} /></p>
-                  <WoePvpRow world={world} fs={fs} icon={icon} woeFor={woeFor} />
+                  <WoePvpRow world={world} fs={fs} icon={icon} woeFor={woeFor} wideRow={scale >= UMIRO_TEXT_SCALE.computer} />
                   {world.id === 'salem' && <StartHere fs={fs} />}
                   <button
                     type="button"
@@ -529,8 +574,10 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
                     <span style={PLAY_BUTTON_STYLE[world.id].text}>Play on {shown(world.id)}</span>
                   </button>
                   <p className="mt-2 text-gray-400" style={fs(12)} data-umiro-note={world.id}>
+                    {/* Salem (2026-12-28, D4): ~~[<span data-umiro-recommended>It's Recommended to Start Here</span>:]~~ in Salem's note; the
+                        yellow label over Salem's Play button says it now (StartHere). */}
                     {world.id === 'salem'
-                      ? <>Max lvl 255/70 ([<span className="font-bold underline" style={{ color: BRIGHT }} data-umiro-recommended>It's Recommended to Start Here</span>:] A Medium-Hard Server that's UpToDate with the latest Class&amp;Job releases.)</>
+                      ? UMIRO_WORLD_NOTES.salem.short
                       : <More text={UMIRO_WORLD_NOTES[world.id]} />}
                   </p>
                   {world.id === 'odin' && <AthenaCount world={world} fs={fs} icon={icon} />}

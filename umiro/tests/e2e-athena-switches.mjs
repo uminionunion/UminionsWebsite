@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 
 const { api, playWorld, log, PASSWORD, ORIGIN } = await import('./e2e-play.mjs');
-const { chat, gmWarp, findUnit, findMapMove } = await import('./e2e-salem-npcs.mjs');
+const { chat, talk, gmWarp, findUnit, findMapMove } = await import('./e2e-salem-npcs.mjs');
 
 const ATHENA = { name: 'Odin', login: 2610, char: 2611, map: 2612 };
 const ADMIN = process.env.UMIRO_ADMIN_COOKIE || 'token=tok-1-StorytellingSalem';
@@ -29,7 +29,8 @@ const results = [];
 let failed = 0;
 const check = (ok, line) => { results.push(`${ok ? 'PASS' : 'FAIL'}: ${line}`); log(`${ok ? 'PASS' : 'FAIL'}: ${line}`); if (!ok) failed++; };
 const sh = (cmd) => execFileSync('docker', ['exec', CONTAINER, 'sh', '-c', cmd], { encoding: 'latin1', maxBuffer: 64 << 20 });
-const stepName = (s) => `Chapter ${s % 10}, Episode ${Math.floor(s / 10)}`;
+// umiRO's names for the steps (Salem, 2026-12-28; ~~Gravity's numbers turned round~~), the same table the world uses.
+const { episodeStepName: stepName } = await import('../portal/lib.mjs');
 
 // ---- What each step opens, read from the world's generated episode switch.
 const gate = sh('cat npc/custom/umiro/generated_episode_gate.txt');
@@ -141,7 +142,7 @@ log(`Athena's Server was at ${startLine}; rules from the world: ${rules.length} 
 try {
   let a = null;
   for (let tries = 0; tries < 3 && !a?.steps?.find((x) => x.step === FROM)?.open; tries++) {
-    await gm.cmd(`@episode ${Math.floor(FROM / 10)} ${FROM % 10}`, 2500);
+    await gm.cmd(`@episode step ${FROM}`, 2500);
     a = await adminSteps();
   }
   check(a?.steps?.find((x) => x.step === FROM)?.open, `the Admin Hub shows Athena's at ${stepName(FROM)}`);
@@ -176,6 +177,9 @@ try {
     } else log(`${stepName(s)}: no land of its own in this world (memorial dungeons only, or lands this world's rules don't have)`);
     const [seen, which] = await jobShown(gm, s);
     if (seen !== null) check(seen, `at ${stepName(s)} its job NPC ${which} is there`);
+    // Back to Prontera first: standing by a job NPC can start its talk (Thanatos' Alchemist Spirit does), and a GM in a talk can't use
+    // commands. ~~@episode right where the job NPC stands~~.
+    await gmWarp(gm.mc, gm.charName, 'prontera', 156, 191).catch(() => null);
     await gm.cmd('@alive', 500); // the job NPC's room can hold monsters too
     let woe = '';
     for (let tries = 0; tries < 3 && !/War of Emperium:/.test(woe); tries++) { // a busy world can answer late
@@ -184,6 +188,20 @@ try {
       woe = textSince(gm.mc, from);
     }
     check(woe.includes('War of Emperium: open.') === (s >= 41), `at ${stepName(s)} the War of Emperium is ${s >= 41 ? 'open' : 'not open yet'}`);
+    // Salem (2026-12-28): the fourth classes for all open at Chapter 6, Episode 1 (step 172) and one life at Chapter 7, Episode 1
+    // (step 201). The Fourth Class Mentor in Prontera turns everyone away the step before and guides them from its step on.
+    if (s === 162 || s === 172) {
+      await gmWarp(gm.mc, gm.charName, 'prontera', 156, 191).catch(() => null);
+      const t = await talk(gm.mc, 'Fourth Class Mentor', []).catch((e) => ({ said: [String(e.message)] }));
+      const closed = t.said.some((x) => x.includes(`Fourth classes come to this world at ${stepName(172)}`));
+      check(s === 162 ? closed : !closed && t.said.some((x) => x.includes('to their fourth class')), `at ${stepName(s)} the Fourth Class Mentor ${s === 162 ? `says the fourth classes come at ${stepName(172)}` : 'guides players to their fourth class'} (${JSON.stringify(t.said).slice(0, 160)})`);
+    }
+    if (s === 191 || s === 201) {
+      from = gm.mc.buf.length;
+      await gm.cmd('@onelife', 2000);
+      const said = textSince(gm.mc, from);
+      check(s === 191 ? said.includes('One life on Athena\'s Server: off') : said.includes('One life on Athena\'s Server: on (the last episode is open)'), `at ${stepName(s)} one life is ${s === 191 ? 'still off' : 'on'} (${said.replace(/[^ -~]+/g, ' ').trim().slice(-120)})`);
+    }
   }
   a = await adminSteps();
   const top = ready[ready.length - 1];
@@ -224,7 +242,7 @@ try {
 } catch (e) {
   check(false, `stopped: ${String(e.stack || e).slice(0, 400)}`);
 } finally {
-  await gm.cmd(`@episode ${startEp} ${startCh}`, 2500);
+  await gm.cmd(`@episode ${startCh} ${startEp}`, 2500);
   log(`Athena's Server put back at ${startLine}`);
   gm.mc.ws.close(); p.mc.ws.close();
   log('---- summary'); for (const l of results) log(l);

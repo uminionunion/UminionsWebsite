@@ -21,9 +21,29 @@ export function episodeFromMapreg(rows = []) {
   return { step, name: episodeStepName(step), woeStep, woeOpen: !woeStep || step >= woeStep };
 }
 
-/** "Chapter 3, Episode 10" for step 103, umiRO's way of naming steps (as in "Chapter 1, Episode 1"). */
+/** umiRO's own Chapters and Episodes for Athena's steps (Salem, 2026-12-28, "Letsupgrade"): a step's number stays Gravity's
+ *  (episode*10 + chapter: 103 = Gravity's Episode 10, Chapter 3, Thanatos Tower), because episode-gate.txt, the item list and the
+ *  class steps are built from Gravity's numbers; only the name players see is umiRO's: [step, umiRO chapter, umiRO episode].
+ *  ~~`Chapter ${step % 10}, Episode ${Math.floor(step / 10)}`~~ (Gravity's numbers turned round: "Chapter 3, Episode 10").
+ *  The world names its steps from the same table (F_UmiEpisodeName in rathena/npc/umiro_episode_gate.txt); a test keeps them equal. */
+export const ATHENA_STEP_NAMES = Object.freeze([
+  [11, 1, 1], [21, 1, 2], [31, 1, 3],
+  [41, 2, 1], [51, 2, 2], [61, 2, 3], [62, 2, 4], [63, 2, 5], [71, 2, 6], [81, 2, 7], [91, 2, 8],
+  [92, 3, 1], [101, 3, 2], [102, 3, 3], [103, 3, 4],
+  [104, 4, 1], [111, 4, 2], [112, 4, 3], [113, 4, 4], [121, 4, 5], [122, 4, 6], [131, 4, 7], [132, 4, 8], [133, 4, 9],
+  [141, 5, 1], [142, 5, 2], [151, 5, 3], [162, 5, 4],
+  [172, 6, 1], [181, 6, 2], [191, 6, 3],
+  [201, 7, 1],
+].map(([step, chapter, episode]) => Object.freeze({ step, chapter, episode })));
+const STEP_NAME = new Map(ATHENA_STEP_NAMES.map((n) => [n.step, `Chapter ${n.chapter}, Episode ${n.episode}`]));
+
+/** "Chapter 3, Episode 4" for step 103 (Thanatos Tower): umiRO's name for a step (ATHENA_STEP_NAMES). */
 export function episodeStepName(step) {
-  return `Chapter ${step % 10}, Episode ${Math.floor(step / 10)}`;
+  return STEP_NAME.get(Number(step)) || `Step ${step}`;
+}
+/** The step umiRO calls "Chapter <chapter>, Episode <episode>", or 0 when there is none. */
+export function stepOfName(chapter, episode) {
+  return (ATHENA_STEP_NAMES.find((n) => n.chapter === Number(chapter) && n.episode === Number(episode)) || {}).step || 0;
 }
 
 /** A world's WoE schedule in the shape woeStatus() takes. */
@@ -187,8 +207,8 @@ export function parseIdList(text, fallback = [1]) {
 // Thursday (npc/salem/salem_wanderers.txt F_UmiPvpDay; a Game Master can force today on or off, mapreg $umi_pvp_force_day/_force).
 // Athena's Server (odin): no PvP until the step after the last castles open, then weekends only. Salem (2026-12-27): Athena's carries on
 // past classic into the renewal episodes, so "the last castles" are renewal's last ones (the Training Edition castles, te_/teg_, at
-// Chapter 1, Episode 15 = step 151), and PvP opens at the step after them: Chapter 2, Episode 16 (step 162).
-// ~~export const ATHENA_PVP_STEP = 113;~~ (classic's last castles were Chapter 2, Episode 11)
+// Chapter 5, Episode 3 = step 151), and PvP opens at the step after them: Chapter 5, Episode 4 (step 162).
+// ~~export const ATHENA_PVP_STEP = 113;~~ (classic's last castles were Chapter 4, Episode 3)
 export const ATHENA_PVP_STEP = 162;
 export const PVP_RULES = Object.freeze({
   loki: Object.freeze({ rule: 'nightly', days: Object.freeze([0, 1, 2, 3, 4, 5, 6]), start: '20:00', end: '08:00' }),
@@ -247,22 +267,24 @@ export function pvpStatus(worldId, now = new Date(), { step = 11, force = 0, for
 // only has to be reached once. Opening the step is Salem's choice: the Admin Hub's umiRO page shows a green light and an "Open"
 // button (README Part 9, quest for opening steps automatically). Steps are episode*10 + chapter, as in episode-gate.txt.
 export const ATHENA_UNLOCKS = Object.freeze([
-  [21, 100, 'Lutie and the Toy Factory'], [31, 250, 'Comodo and the 2-2 classes'], [41, 500, 'War of Emperium and Super Novice'],
-  [51, 750, 'Juno and Magma Dungeon'], [61, 1000, 'Amatsu'], [62, 2500, 'Gonryun'], [63, 5000, 'Louyang'], [71, 7500, 'Umbala'],
-  [81, 10000, 'Niflheim'], [91, 12500, 'Rebirth: transcendent classes'], [92, 15000, 'Ayothaya'], [101, 17500, 'Einbroch and the airship'],
-  [102, 20000, 'Lighthalzen'], [103, 21000, 'Thanatos Tower, TaeKwon, Star Gladiator, Soul Linker'], [104, 22000, 'Hugel, Ninja, Gunslinger'],
-  [111, 23000, 'Rachel and the Schwarzwald castles'], [112, 24000, 'Veins and the last castles'], [113, 25000, 'Nameless Island'],
-  [121, 28000, 'Moscovia'], [122, 33000, 'the first memorial dungeons'], [131, 37000, 'Manuk and Splendide'],
-  [132, 42000, "Nidhoggur's Nest and battlegrounds"], [133, 50000, 'Brasilis and El Dicastes (the last classic step)'],
+  // Salem (2026-12-28, "Letsupgrade"): the counts and umiRO's chapters (names: ATHENA_STEP_NAMES). ~~Old counts: Chapter 2, Episode 1
+  // = 500 ... 50,000 at the last classic step, 52,000 to 67,000 for renewal~~.
+  [21, 100, 'Lutie and the Toy Factory'], [31, 250, 'Comodo and the 2-2 classes'],
+  [41, 500, 'War of Emperium and Super Novice'], [51, 750, 'Juno and Magma Dungeon'], [61, 1000, 'Amatsu'], [62, 1250, 'Gonryun'],
+  [63, 1500, 'Louyang'], [71, 1750, 'Umbala'], [81, 2000, 'Niflheim'], [91, 2250, 'Rebirth: transcendent classes'],
+  [92, 2500, 'Ayothaya'], [101, 5000, 'Einbroch and the airship'], [102, 7500, 'Lighthalzen'],
+  [103, 10000, 'Thanatos Tower, TaeKwon, Star Gladiator, Soul Linker'],
+  [104, 12500, 'Hugel, Ninja, Gunslinger'], [111, 15000, 'Rachel and the Schwarzwald castles'], [112, 17500, 'Veins and the last castles'],
+  [113, 20000, 'Nameless Island'], [121, 21000, 'Moscovia'], [122, 22000, 'the first memorial dungeons'], [131, 23000, 'Manuk and Splendide'],
+  [132, 24000, "Nidhoggur's Nest and battlegrounds"], [133, 25000, 'Brasilis and El Dicastes (the last classic step)'],
   // Salem (2026-12-27): "renewal is the next chapters after classic ... we keep going till fully updated and present." Athena's world
-  // has to be rebuilt as a renewal world before Chapter 1, Episode 14 opens (umiro/README.md "Athena's Server: classic to renewal").
-  [141, 52000, 'Renewal begins: Mora, Bifrost, Dewata and the third classes'], [142, 54000, 'Eclage, Malaya and Malangdo'],
-  [151, 56000, 'the Training Edition castles (the last castles)'], [162, 58000, 'Verus, Lasagna and Rock Ridge; PvP on weekends'],
-  [172, 61000, 'Harboro and the fourth classes'], [181, 63000, 'Wolfvill and the Oz lands'], [191, 65000, 'the Ice Castle'],
-  [201, 67000, 'Herosria (the newest lands umiRO has)'],
-  // Salem's next counts are waiting for Gravity's next episodes: 69,000, 73,000, 75,000, 78,000, 80,000, then every 1,000 to 100,000.
+  // has to be rebuilt as a renewal world before Chapter 5, Episode 1 opens (README-athena.md "Switching Athena's Server to renewal").
+  [141, 30000, 'Renewal begins: Mora, Bifrost, Dewata and the third classes'], [142, 32500, 'Eclage, Malaya and Malangdo'],
+  [151, 35000, 'the Training Edition castles (the last castles)'], [162, 37500, 'Verus, Lasagna and Rock Ridge; PvP on weekends'],
+  [172, 42000, 'Harboro and the fourth classes'], [181, 45000, 'Wolfvill and the Oz lands'], [191, 47500, 'the Ice Castle'],
+  [201, 50000, 'Herosria (the newest lands umiRO has)'],
+  // Salem's next counts are waiting for Gravity's next episodes.
 ].map(([step, need, lands]) => Object.freeze({ step, need, lands })));
-const CHAPTERED = new Set([6, 9, 10, 11, 12, 13, 14, 16, 17]);
 /** The last step there is: from it on, a character on Athena's Server that dies is gone (Quest 177, the one-life rule). */
 export const ATHENA_LAST_STEP = 201;
 // From here on Athena's steps are renewal episodes (Mora, Bifrost, Dewata and the third classes first): the world runs renewal rules.
@@ -272,9 +294,10 @@ export const ATHENA_RENEWAL_STEP = 141;
  *  (~~[21, 31]~~, ~~[21, 31, 41]~~, one more per update). */
 export const ATHENA_READY_STEPS = Object.freeze(ATHENA_UNLOCKS.map((u) => u.step));
 
-/** "Chapter 1, Episode 2", "Chapter 3, Episode 10". Salem (2026-12-27): umiRO's own way, the "Chapter 1 Episode 1" style, for every
- *  step (~~Gravity's "Episode 6, Chapter 1"~~, ~~"Episode 2" alone for episodes Gravity didn't split~~). The same as the world's own
- *  name for its step (episodeStepName), so the window, the Admin Hub and the game all say it one way. */
+/** "Chapter 1, Episode 2", "Chapter 3, Episode 4". Salem (2026-12-27): umiRO's own way, the "Chapter 1 Episode 1" style, for every
+ *  step (~~Gravity's "Episode 6, Chapter 1"~~, ~~"Episode 2" alone for episodes Gravity didn't split~~); Salem (2026-12-28): umiRO's own
+ *  chapters too (ATHENA_STEP_NAMES). The same as the world's own name for its step (episodeStepName), so the window, the Admin Hub
+ *  and the game all say it one way. */
 export function athenaStepName(step) {
   return episodeStepName(step);
 }
