@@ -21,7 +21,8 @@ item_rate_adddrop: 100
 item_rate_treasure: 100
 
 // Skin tones on the creation screen (Salem, 2026-12-27, CCC.1): body palettes 100 to 111 (client/skin-palettes.mjs).
-max_cloth_color: 111
+// Races (MiniPatchOneMore): 100 + race, race 0 to 17 (Athena has no teams); were skin tones 100 to 111.
+max_cloth_color: 117
 // Onyx hair on the creation screen (Salem, 2026-12-28): hair palette 100 (client/skin-palettes.mjs ONYX_HAIR). The game keeps a hair
 // colour up to this number when a character logs in (rAthena's default is 8, which would turn Onyx back to colour 8).
 max_hair_color: 100

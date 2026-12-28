@@ -10,46 +10,50 @@
 //= only the skin shades, so no new game files are needed. The tone is only a look: quests, job changes, skills and stats ignore
 //= it (checked by tests/e2e-salem-deep.mjs). A clothes dye from the Union Stylist uses the same look slot, so it replaces the
 //= tone; the Mirror puts the tone back. Salem's max_cloth_color (worlds/salem/conf/battle_conf.txt) is 111 to allow them.
-//= Teams (Salem 2026-12-28, salem_teams.txt): the look also carries the team, 100 + team x 13 + tone (tone 12 = none), so the
+//= Teams (Salem 2026-12-28, salem_teams.txt): the look also carries the team, 100 + team x 19 + race (race 18 = none; MiniPatchOneMore, ~~x 13~~), so the
 //= No Team tones stay 100 to 111 and the Mirror keeps the team when it changes the tone. max_cloth_color is now 203.
 //==================================================================
 
+//= MiniPatchOneMore (Salem, 2026-12-28): the tones are races now (npc/umiro_races.txt): the Mirror offers the races a new character
+//= can pick (not White, Tan or Olive, and Ghost only after it's bought for 1 Union Token), and the look is 100 + team x 19 + race.
+//==================================================================
+
 function	script	F_UmiSkinTones	{
-	setarray $@umi_skin$[0], "White", "Fair", "Tan", "Caramel", "Golden yellow", "Olive", "Brown", "Black", "Pink", "Purple", "Green", "Blue";
+	callfunc "F_UmiRaceNames";
+	copyarray $@umi_skin$[0], $@umi_race$[0], getarraysize($@umi_race$);
 	return;
 }
 
 umi_town,138,142,4	script	Union Mirror#umi	4_F_TELEPORTER,{
 	callfunc "F_UmiSkinTones";
 	mes "[Union Mirror]";
-	if (umi_skin) mes "Your skin tone is ^0000FF" + $@umi_skin$[umi_skin - 1] + "^000000. Pick another any time.";
-	else mes "Choose the skin tone your character will wear. It's only a look: quests, job changes and skills work the same for every tone.";
+	if ((eaclass() & EAJ_BASEMASK) == EAJ_SUMMONER) { mes "A Doram has its own fur and no race. A Doram can still pick a team."; close; }
+	if (umi_skin) mes "Your race is ^0000FF" + $@umi_skin$[umi_skin - 1] + "^000000. Pick another any time.";
+	else mes "Choose your character's race. Each race has its own strengths (the creation screen shows them when you rest the pointer on a race).";
+	if (umi_race == 2) mes "If you pick another race you stop being Ghost, and Ghost costs 1 Union Token again.";
 	next;
-	for (.@i = 0; .@i < getarraysize($@umi_skin$); .@i++) .@menu$ = .@menu$ + $@umi_skin$[.@i] + ":";
-	.@pick = select(.@menu$ + "The class's own colours:Not now");
-	if (.@pick > getarraysize($@umi_skin$) + 1) close;
+	// The races on offer: the ones the creation screen shows (Ghost only once bought: npc/umiro_races.txt F_UmiBuyGhost).
+	setarray .@offer[0], 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17;
+	.@menu$ = "";
+	for (.@i = 0; .@i < getarraysize(.@offer); .@i++) .@menu$ = .@menu$ + $@umi_skin$[.@offer[.@i]] + ":";
+	.@pick = select(.@menu$ + "Not now");
+	if (.@pick > getarraysize(.@offer)) close;
+	.@race = .@offer[.@pick - 1];
 	mes "[Union Mirror]";
-	if (.@pick == getarraysize($@umi_skin$) + 1) {
-		umi_skin = 0;
-		setlook LOOK_CLOTHES_COLOR, callfunc("F_UmiTeamLook", callfunc("F_UmiTeamOfLook", getlook(LOOK_CLOTHES_COLOR)), 0);
-		mes "Back to your class's own colours.";
-		close;
-	}
-	umi_skin = .@pick;
-	setlook LOOK_CLOTHES_COLOR, callfunc("F_UmiTeamLook", callfunc("F_UmiTeamOfLook", getlook(LOOK_CLOTHES_COLOR)), .@pick);
-	mes "There you are: " + $@umi_skin$[.@pick - 1] + ". It shows on the character screen too.";
+	callfunc "F_UmiRaceSet", .@race;
+	mes "There you are: " + $@umi_skin$[.@race] + ". It shows on the character screen too.";
 	close;
 
 OnPCLoginEvent:
-	// A tone chosen on the creation screen (the portal wrote it to the character's look): remember it like the Mirror does.
+	// A race chosen on the creation screen (the portal wrote it to the character's look): remember it like the Mirror does.
 	.@look = getlook(LOOK_CLOTHES_COLOR);
-	if (!umi_skin && .@look >= 100 && .@look <= 203 && (.@look - 100) % 13 < 12) {
+	if (!umi_skin && .@look >= 100 && .@look <= 251 && (.@look - 100) % 19 < 18) {
 		callfunc "F_UmiSkinTones";
-		umi_skin = (.@look - 100) % 13 + 1;
-		dispbottom "[Union Mirror] Your skin tone from the creation screen: " + $@umi_skin$[umi_skin - 1] + ". Change it any time at the Union Mirror in Union Town.", 0xFFCC88;
+		umi_skin = (.@look - 100) % 19 + 1;
+		dispbottom "[Union Mirror] Your race from the creation screen: " + $@umi_skin$[umi_skin - 1] + ". Change it any time at the Union Mirror in Union Town.", 0xFFCC88;
 		end;
 	}
 	if (!umi_skin && BaseLevel == 1 && getlook(LOOK_CLOTHES_COLOR) == 0)
-		dispbottom "[Union Mirror] Welcome! Choose your skin tone at the Union Mirror in Union Town; the Union Gate in Prontera or Izlude takes you there.", 0xFFCC88;
+		dispbottom "[Union Mirror] Welcome! Choose your race at the Union Mirror in Union Town; the Union Gate in Prontera or Izlude takes you there.", 0xFFCC88;
 	end;
 }

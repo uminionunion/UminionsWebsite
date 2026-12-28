@@ -29,8 +29,9 @@ max_extended_parameter: 99
 max_summoner_parameter: 99
 max_fourth_parameter: 99
 
-// Skin tones on the creation screen (Salem, 2026-12-27, CCC.1): body palettes 100 to 111 (client/skin-palettes.mjs).
-max_cloth_color: 111
+// Races on the creation screen (Salem, 2026-12-28, MiniPatchOneMore; were skin tones, CCC.1): body palettes 100 + race, race 0 to 17
+// (client/skin-palettes.mjs). Loki has no teams, but the same numbering as Salem's (100 + team x 19 + race) is allowed up to 251.
+max_cloth_color: 251
 // Onyx hair on the creation screen (Salem, 2026-12-28): hair palette 100 (client/skin-palettes.mjs ONYX_HAIR). The game keeps a hair
 // colour up to this number when a character logs in (rAthena's default is 8, which would turn Onyx back to colour 8).
 max_hair_color: 100

@@ -7,6 +7,7 @@
 //   POST /umiro/api/session-login -> the member already signed in to Uminion logs in to the game without typing it again (Salem, 2026-12-27)
 //   POST /umiro/api/athena/episode -> play an earlier episode of Athena's Server  { step }  (0 = the newest; Salem, 2026-12-27)
 //   POST /umiro/api/athena/revive  -> bring back a character that died on Athena's last episode, for 100 Union Tokens  { charId }
+//   GET  /umiro/api/races?world=odin -> the races that world's creation screen offers, and whether their powers count (public)
 //   GET  /umiro/api/skulls?world=salem -> names of players on Salem's Server with a red skull now (the game page draws it) (public)
 //   WS   /umiro/ws/<world>:<port>  -> WebSocket <-> TCP bridge for the browser game client (roBrowser), allow-listed
 // Who is signed in is asked of the uHub API (/api/auth/me) with the member's own Uminion login cookie, so this service needs
@@ -24,7 +25,7 @@ import { WebSocketServer } from 'ws';
 import mysql from 'mysql2/promise';
 import {
   WORLDS, buildTargetMap, wsTargetFromPath, gameUsernameFor, checkGamePassword, readTokenCookie, woeStatus, woeScheduleFor, parseIdList, episodeFromMapreg, episodeStepName,
-  pvpStatus, athenaUnlocks, athenaStepName, ATHENA_STEPS, athenaWorldOf, athenaNewestOpen, athenaJobStep, ATHENA_UNLOCKS, ATHENA_READY_STEPS, ATHENA_LAST_STEP, ATHENA_RENEWAL_STEP, ANON_PREFIX, rewriteMakeCharName,
+  pvpStatus, athenaUnlocks, athenaStepName, ATHENA_STEPS, athenaWorldOf, athenaNewestOpen, athenaJobStep, ATHENA_UNLOCKS, ATHENA_READY_STEPS, ATHENA_LAST_STEP, ATHENA_RENEWAL_STEP, ANON_PREFIX, rewriteMakeCharName, UMIRO_RACES_PICKABLE, racesForWorld,
   LOGIN_PORTS, LOGIN_CLIENT_PACKETS, readLoginPacket, rewriteLoginPacket, refuseLoginPacket, newGameKey, UMIRO_TEAMS, creationLook,
   TOKENS_AUTO_STEP, tokensOn, TOKEN_LOG_DAYS, TOKEN_ERROR_LOG_DAYS,
 } from './lib.mjs';
@@ -101,17 +102,21 @@ export async function memberFromRequest(req) {
 }
 
 // ---------------------------------------------------------------- skin tone and team from the creation screen
-/** Skin tones (12 of them, 0 to 11) on every world; teams (1 to 7) on Salem's Server only (Salem, 2026-12-28). Both go in one look,
- *  clothes_color = creationLook(team, tone) (lib.mjs): 100 + team x 13 + tone, tone 12 = none (Doram). The character must be this
+/** Races (MiniPatchOneMore: 15 to pick, on Salem's and Loki's Servers only); teams (1 to 7) on Salem's Server only (Salem, 2026-12-28). Both go in one look,
+ *  clothes_color = creationLook(team, tone) (lib.mjs): 100 + team x 19 + race, race 18 = none (Doram; MiniPatchOneMore, ~~x 13~~). The character must be this
  *  member's, offline (still on the character screen, so the map server can't save over it) and still level 1 with no look yet
  *  (only just made). salem_teams.txt reads the team from the look at log-in. */
 export async function setCreationSkin(memberId, body) {
   const tone = body?.tone === null || body?.tone === undefined ? null : Number(body.tone);
   const team = body?.team === undefined || body?.team === null ? 0 : Number(body.team);
   const name = typeof body?.name === 'string' ? body.name : '';
-  // ~~Salem only~~ Salem (2026-12-27, CCC.1): skin tones on every world's creation screen.
+  // ~~Salem only~~ Salem (2026-12-27, CCC.1): skin tones on every world's creation screen. MiniPatchOneMore (Salem, 2026-12-28): races
+  // on Salem's and Loki's Servers ("All these skin tones are for Salem's Server and Loki's Server"), and on Athena's three of them until
+  // Chapter 7, Episode 1 (below); Ghost is unlocked in the game.
   if (!['odin', 'loki', 'salem', 'odinre'].includes(body?.world)) return { status: 400, body: { error: 'Which world?' } };
-  if (tone !== null && (!Number.isInteger(tone) || tone < 0 || tone > 11)) return { status: 400, body: { error: 'Pick one of the 12 skin tones.' } };
+  // Athena's Server (19:34 UTC): Caramel, Brown and Black until Chapter 7, Episode 1, then every race (racesForWorld in lib.mjs).
+  const offered = tone === null ? null : racesForWorld(body.world, body.world === 'odinre' ? await readAthenaOpen() : new Set()).races;
+  if (tone !== null && (!Number.isInteger(tone) || !offered.includes(tone))) return { status: 400, body: { error: tone === 1 ? 'Ghost is unlocked in the game for 1 Union Token.' : (body.world === 'odin' || body.world === 'odinre') && UMIRO_RACES_PICKABLE.includes(tone) ? "That race opens on Athena's Server at Chapter 7, Episode 1." : 'Pick one of the races.' } };
   if (!Number.isInteger(team) || team < 0 || team >= UMIRO_TEAMS.length) return { status: 400, body: { error: 'Pick one of the teams.' } };
   if (team && body.world !== 'salem') return { status: 400, body: { error: "Teams are only on Salem's Server." } };
   if (!name || name.length > 23) return { status: 400, body: { error: 'Which character?' } };
@@ -1035,6 +1040,13 @@ export async function handle(req, res) {
     if (url.pathname === '/umiro/api/skulls') {
       if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
       return send(res, 200, { world: 'salem', names: url.searchParams.get('world') === 'salem' ? await skullNames() : [] });
+    }
+    if (url.pathname === '/umiro/api/races') {
+      // The races a world's creation screen offers (Salem, 2026-12-28, MiniPatchOneMore; Athena's: three until Chapter 7, Episode 1).
+      if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
+      const world = url.searchParams.get('world');
+      if (!['odin', 'loki', 'salem', 'odinre'].includes(world)) return send(res, 400, { error: 'Which world?' });
+      return send(res, 200, { world, ...racesForWorld(world, world === 'odinre' ? await readAthenaOpen() : new Set()) });
     }
     if (url.pathname === '/umiro/api/skin') {
       // Salem's skin tone from the character creation screen (Salem, Dec 24: "at the game's creation screen"). The 2022 game's

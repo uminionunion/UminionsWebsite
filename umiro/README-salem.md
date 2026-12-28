@@ -203,3 +203,12 @@ stay on that world), only while none of their Athena's characters is in the game
   `patch-umiro-ui.mjs` and rebuild the client.
 - **Change the 48 hours:** `UMIRO_SKULL_SECONDS` in `umiro_skull.hpp` (rebuild the worlds) and the texts in `umiro_skull.txt`.
 - **Change PvP days:** `F_UmiPvpDay` (`npc/salem/salem_wanderers.txt`) **and** `PVP_RULES.salem` in `portal/lib.mjs`.
+
+## Races and harder monsters on Salem's Server (Salem, 2026-12-28, MiniPatchOneMore)
+
+- Salem's has every race and every race power, and teams. The race is picked on the creation screen or any time at the Union Mirror in
+  Union Town (`npc/salem/salem_skin.txt`; a Doram has no race); Ghost is bought for 1 Union Token from Salem outside the Payon weapon
+  shop ("The Ghost race (1 token)" in Salem's goods). The look is 100 + team x 19 + race. The full race list is in `README.md`, round 10.
+- Monsters above level 10 are 10 times harder (HP and attack; `UMIRO_MOB_HARDER: "10"` in `docker-compose.umiro.yml`).
+- A changed class upgrade now gives the team's and the race's bonuses back at once (`salem_classes.txt`; before, the team's waited for
+  the next log-in).

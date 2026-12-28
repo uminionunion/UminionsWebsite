@@ -130,6 +130,9 @@ services:
     environment:
       <<: *world-env
       UMIRO_WORLD: loki
+      # Salem (2026-12-28, MiniPatchOneMore): "lets make alllll monsters above lvl 10, 10x harder": HP and attack x10 for every monster
+      # above level 10 (rathena/tools/umiro_races.hpp, umiro_mob_harder). Not on Athena's servers, which stay true to the episodes. 1 = off.
+      UMIRO_MOB_HARDER: "10"
       UMIRO_CHARS_PER_ACCOUNT: "1" # Salem (2026-12-27): Athena's 1, Loki's 1, Salem's 2 (also client/robrowser/patch-umiro-ui.mjs)
       UMIRO_SERVER_NAME: Loki
       UMIRO_SERVER_ACCOUNT_ID: "2"
@@ -152,6 +155,9 @@ services:
     environment:
       <<: *world-env
       UMIRO_WORLD: salem
+      # Salem (2026-12-28, MiniPatchOneMore): "lets make alllll monsters above lvl 10, 10x harder": HP and attack x10 for every monster
+      # above level 10 (rathena/tools/umiro_races.hpp, umiro_mob_harder). Not on Athena's servers, which stay true to the episodes. 1 = off.
+      UMIRO_MOB_HARDER: "10"
       UMIRO_CHARS_PER_ACCOUNT: "2" # Salem (2026-12-27): Athena's 1, Loki's 1, Salem's 2 (also client/robrowser/patch-umiro-ui.mjs)
       UMIRO_SERVER_NAME: Salem
       UMIRO_SERVER_ACCOUNT_ID: "3"

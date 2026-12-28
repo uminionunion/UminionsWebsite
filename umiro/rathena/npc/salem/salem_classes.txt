@@ -134,7 +134,12 @@ function	script	F_UmiClassApply	{
 		" bonus2 bExpAddRace,RC_All,5; }", " bonus2 bDropAddRace,RC_All,5; }";
 	.@b$ = delchar(.@b$, getstrlen(.@b$) - 1) + .@season$[callfunc("F_UmiSeason")];
 	if (@umi_cls$ != .@b$) {
-		if (@umi_cls$ != "") bonus_script_clear;
+		if (@umi_cls$ != "") {
+			bonus_script_clear;
+			// MiniPatchOneMore: the team's and the race's bonuses go back at once (before, the team's waited for the next log-in).
+			if ($umi_team_rule) callfunc "F_UmiTeamApply";
+			if ($umi_race_rule) callfunc "F_UmiRaceApply";
+		}
 		@umi_cls$ = .@b$;
 	}
 	bonus_script .@b$, 120, BSF_FORCE_REPLACE|BSF_REM_ON_LOGOUT;

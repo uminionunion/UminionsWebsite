@@ -77,3 +77,10 @@ own mailbox for Salem. See `umiro/README.md`, "Mail to Salem".
 Loki's Server starts each account with 1 character slot. A second character is named "AnonymousN 2", a third "AnonymousN 3". More slots are bought one at a time with this world's Union Tokens: 100 for the first extra slot, then double each
 time (200, 400, 800, 1,600), up to 6 slots. Buy them from the Union Token Exchanger in Prontera ("Buy a character slot") while Union Tokens are on. A slot is for this world only, for every character of the account here.
 The character server holds each account to its slots. How it works: umiro/README.md, "Round 8".
+
+## Races and harder monsters on Loki's Server (Salem, 2026-12-28, MiniPatchOneMore)
+
+- Loki's has every race and every race power (no teams). The race is picked on the creation screen; Ghost is bought for 1 Union Token
+  at the Union Token Exchanger in Prontera. The full race list is in `README.md`, round 10 (`npc/umiro_races.txt`,
+  `tools/umiro_races.hpp`).
+- Monsters above level 10 are 10 times harder (HP and attack; `UMIRO_MOB_HARDER: "10"` in `docker-compose.umiro.yml`).

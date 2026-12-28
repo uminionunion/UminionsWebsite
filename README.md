@@ -9590,6 +9590,25 @@ quick, visible ones first, the biggest last.
   gray rule words (`RULE_WORDS`) already cover "Renewal".
 - **Done when:** Salem has approved the wording and Athena's card says which rules each part runs.
 
+#### [ ] Quest 198: The last details of three races (Salem, 2026-12-28, MiniPatchOneMore)
+- **What (Salem):** the Red race's Fire Wall "hurts monsters in towns but not ppl"; a Professor or Scholar who knows Spider Web keeps
+  6 webs "with double duration"; the MerFolk's Deluge "washes out Fire Walls".
+- **Where it stands:** the Red race lays no Fire Wall in towns at all; a Professor's 6 webs last the usual time; the MerFolk wash out
+  Fire Walls within 3 cells of themselves (`npc/umiro_races.txt` OnRaceTick, `umiro/rathena/tools/umiro_races.hpp`).
+- **How:** a town Fire Wall that skips players needs a check in rAthena's Fire Wall hit (skill.cpp, `UNT_FIREWALL`) for the caster's
+  race and the map's town flag; the webs' time is the unit group's `limit` at `skill_unitsetting` for `PF_SPIDERWEB`; the wash-out can
+  look for Fire Walls under each Deluge cell instead of around the player.
+- **Done when:** each works in `tests/e2e-salem-deep.mjs` part `races` and Salem has tried them.
+
+#### [ ] Quest 199: umiRO's own names and code (Salem, 2026-12-28; long-running)
+- **What (Salem):** know all the code that came from the original projects, compare it with ours, and move everything over time to
+  umiRO's own versions and names (umiRO_data001.xyz, umiRO_data002.jpg, ...).
+- **Where it stands:** `umiro/itemAndSprite_List/code-origins.md` (rAthena 1c33058: 11 of 4,938 files changed; roBrowserLegacy: 17 of
+  1,661) and `umiro/itemAndSprite_List/umiro-naming-plan.md` (the steps and a first mapping table; nothing renamed yet). Rerun
+  `umiro/itemAndSprite_List/tools/compare-code.py` after each change.
+- **How:** follow the plan's order: our own art and sounds first (Quests 155 to 164), then the engine code rewritten piece by piece.
+- **Done when:** the report shows no original file left unchanged that umiRO needs.
+
 ## 28. UmiMatch Goal and Functional Specification
 
 *Merged into this README on 2026-12-26 (V4.0.2 umiRO-Implemented). Until then it was its own file, `umimatch-goal.md` (first heading: "UmiMatch Goal & Functional Specification"). The text is unchanged; only its headings moved one level down and its links now point inside this README.*

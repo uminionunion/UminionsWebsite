@@ -405,3 +405,16 @@ Chapter 5, Episode 4) and that mail to Salem reaches the admin.
 Athena's Server starts each account with 1 character slot, and a bought slot counts on both of its servers. More slots are bought one at a time with this world's Union Tokens: 100 for the first extra slot, then double each
 time (200, 400, 800, 1,600), up to 6 slots. Buy them from the Union Token Exchanger in Prontera ("Buy a character slot") while Union Tokens are on. A slot is for this world only, for every character of the account here.
 The character server holds each account to its slots. How it works: umiro/README.md, "Round 8".
+
+## Races on Athena's Server (Salem, 2026-12-28, MiniPatchOneMore)
+
+Salem: "Lets have in Athena's Server only three options for Races for Chapter 1, Episode 1: "Caramel(LeaveMeAlone), BrownBears, and
+BlackOnyx" All the other Races get unlocked at Chapter 7 Episode 1 when one life starts."
+
+- The creation screen offers **Caramel (LeaveMeAlone)**, **Brown (ChocolateBears)** and **Black (OnyxShadows)**, as colours only. Once
+  Chapter 7, Episode 1 is switched on, the renewal server's creation screen offers every race (`racesForWorld` in `portal/lib.mjs`).
+- The races' powers count only for a character playing Chapter 7, Episode 1 (`F_UmiRaceLive` in `npc/umiro_races.txt`, character
+  variable `umi_races_live`). Before that, and in every other episode, anyone founds a guild with an Emperium; in Chapter 7, Episode 1
+  only Earthlings do. Athena's has no teams.
+- Athena's monsters stay the episodes' own (the 10x harder monsters are on Salem's and Loki's only). The full race list is in
+  `README.md`, round 10. Test: `tests/e2e-athena-races.mjs`.

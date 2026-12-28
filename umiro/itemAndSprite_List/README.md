@@ -77,6 +77,27 @@ browser client changes (`umiro/client/`), the portal (`umiro/portal/`), and the 
 (the server) and roBrowser (the browser client) are free open-source projects, pinned to one version each and changed by umiRO's
 patches (each patch file says what it changes). Making more of them umiRO's own, piece by piece, is part of README Quest 183.
 
+## Which code is original and which is ours (2026-12-28, MiniPatchOneMore)
+
+Salem (2026-12-28): "I want you to create a list of all the code we brought in as originals including folders ... Are we able to
+compare how many lines of code we changed and are different and are the same?"
+
+- [code-origins.md](code-origins.md): every file of rAthena, roBrowserLegacy and roBrowserLegacy-RemoteClient-JS, compared with the
+  copy umiRO runs (unchanged, changed, removed, ours), lines kept and changed, common lines counted apart, and our own code by folder.
+- [umiro-naming-plan.md](umiro-naming-plan.md): the plan for umiRO's own names (`umiRO_data001.xyz`). Nothing renamed yet.
+- `tools/compare-code.py`: makes code-origins.md. To run it again (on a machine with the built images and clean copies of the
+  pinned commits; nothing is started, nothing is downloaded):
+
+```
+python3 umiro/itemAndSprite_List/tools/compare-code.py \
+  --rathena-clean /path/to/rathena --rathena-image umiro-world:loki \
+  --robrowser-clean /path/to/roBrowserLegacy --robrowser-ours /path/to/patched-roBrowserLegacy \
+  --remoteclient-clean /path/to/roBrowserLegacy-RemoteClient-JS --remoteclient-image umiro-client:latest
+```
+
+  The clean copies are git checkouts of the commits the Dockerfiles pin. The patched roBrowser is a clean copy after the three
+  `umiro/client/robrowser/patch-*.mjs` files ran on it. Add `--mapping-sample 50` to print the proposed name table.
+
 ## Salem's changes
 
 (Write here: the name and id from a list above, and what it should become. Claude moves each to "Done" once it's made.)
