@@ -109,7 +109,7 @@ try {
   await gm.cmd('@episode 4', 2500);
   from = gm.mc.buf.length;
   await gm.cmd('@episode', 1500);
-  check(textSince(gm.mc, from).includes('War of Emperium: open'), 'at Episode 4 the War of Emperium is open');
+  check(textSince(gm.mc, from).includes('War of Emperium: open.'), 'at Episode 4 the War of Emperium is open');
   r = await bring(gm, p, 'prtg_cas01', 99, 32);
   check(r.last === 'prtg_cas01', `at Episode 4 a player may enter a WoE castle (moves: ${r.moves.join(' -> ')})`);
   from = gm.mc.buf.length;

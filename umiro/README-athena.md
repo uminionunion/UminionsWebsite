@@ -5,8 +5,13 @@ each later Chapter and Episode as more people play at once, all the way through 
 every part of Athena's Server, where its code is, and how to add, change or take out each part. The master README is
 [umiro/README.md](README.md); the quests still to do for this world are in [quests/README-athena-quests.md](quests/README-athena-quests.md).
 
-Names: players see **Athena's Server**. Inside the code, the database and the Docker files it is still called `odin` (`umiro-odin`,
-`umiro_odin`, `worlds/odin/`), because renaming those would mean moving a live database. `umiro/includes/uhub/src/features/umiro/umiro-names.ts`
+Names: players see **Athena's Server**. It was called Odin until Salem renamed it on 2026-12-27; inside the code, the database and the
+Docker files it is still called `odin` (`umiro-odin`, `umiro_odin`, `worlds/odin/`), because renaming those would mean moving a live
+database. Renaming them too is an optional quest near the very end of the list (root README, Quest 189).
+
+**Athena's Server is umiRO's own.** It has no tie to athenaRO or to any earlier "Athena" server or package (eAthena, jAthena and the
+like). The game itself runs on rAthena, an open-source server program whose name comes from the older eAthena, but the name "Athena's
+Server" is umiRO's own and does not come from it or point to it. `umiro/includes/uhub/src/features/umiro/umiro-names.ts`
 (and `client/play/umiro-worlds.js` for the game page) turn `odin` into "Athena's Server" wherever players read it.
 
 ## At a glance
@@ -21,7 +26,7 @@ Names: players see **Athena's Server**. Inside the code, the database and the Do
 | Current step | the database (`mapreg` rows `$umi_episode`, `$umi_chapter`) | Chapter 1, Episode 1 |
 | Steps and their lands, classes and castles | `rathena/worlds/odin/episode-gate.txt` | 31 steps |
 | People needed for each step | `umiro/portal/lib.mjs` `ATHENA_UNLOCKS` | 100 ... 67,000 |
-| Steps that are built and tested (their switch can be turned on) | `umiro/portal/lib.mjs` `ATHENA_READY_STEPS` | Chapter 1, Episode 2 and Chapter 1, Episode 3 |
+| Steps that are built and tested (their switch can be turned on) | `umiro/portal/lib.mjs` `ATHENA_READY_STEPS` | Chapter 1, Episodes 2, 3 and 4 (Episode 4 added 2026-12-28: the War of Emperium's first castles, the guild dungeons, Turtle Island, Super Novice) |
 | Opening steps by itself | `UMIRO_ATHENA_AUTO_OPEN=1` in the portal's environment | off |
 | PvP | `rathena/npc/umiro_pvp_odin.txt` and `umiro/portal/lib.mjs` `PVP_RULES` | from Chapter 2, Episode 16 |
 | Earlier episodes, one life, the Auctioneer | `rathena/npc/umiro_athena.txt` | built |
@@ -91,7 +96,8 @@ Admin Hub → Site + traffic → ⚔ umiRO shows one On/Off switch for every ste
 
 ### Making the next step "built and tested" (one more each update)
 
-Salem (2026-12-27): "After each commit, the next episode gets built and tested with its toggle." For the next step (today Chapter 1, Episode 4):
+Salem (2026-12-27): "After each commit, the next episode gets built and tested with its toggle." For the next step (today Chapter 1, Episode 5;
+Chapter 1, Episode 4 was added on 2026-12-28):
 
 1. Read its block in `rathena/worlds/odin/episode-gate.txt`: every `map-prefix:` (its lands), `job-script:` (its job-change NPCs) and
    `war-of-emperium:` line (castles). Compare with the step's real content (rAthena's `npc/pre-re/` or `npc/re/` scripts for that land).
@@ -100,6 +106,11 @@ Salem (2026-12-27): "After each commit, the next episode gets built and tested w
    turn it Off again and check the lands close and players go to Prontera.
 3. Add the step to `ATHENA_READY_STEPS` in `portal/lib.mjs`, add a line to the test `uhub-api/tests/umiro-button024.test.mjs`
    (`ATHENA_READY_STEPS` is checked there), and note it in the testing record of `umiro/README.md` (Part 5).
+4. Add the step to `STEPS` in `umiro/tests/e2e-athena-switches.mjs` (one of its lands, one of its job-change NPCs if it has any, and
+   `woe: true` if the War of Emperium opens with it) and run that test against a test copy. It turns every ready step On with the
+   Admin Hub's switch, in order, checks each one in the game, then turns them Off one at a time, newest first, and checks that each
+   land closes and players standing in it go to Prontera. It also checks that a step can't open before the one before it, that only
+   the newest step can be turned Off, and that the next step that isn't built yet can't open.
 
 ### Opening steps by itself (automatic opening)
 

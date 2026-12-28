@@ -93,7 +93,7 @@ episode: 10.2
 map-prefix: lighthalzen
 map-prefix: lhz_
 episode: 10.3
-# Chapter 3 - Noghalt: Thanatos Tower, Abyss Lake; TaeKwon Kid, Star Gladiator and Soul Linker (Sep 2005)
+# Chapter 3 - Noghalt: Thanatos Tower, Abyss Lake; TaeKwon, Star Gladiator and Soul Linker (Sep 2005)
 map-prefix: tha_
 map-prefix: thana
 map-prefix: abyss_

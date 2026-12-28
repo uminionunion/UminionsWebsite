@@ -49,8 +49,9 @@ export const config = {
   // After /umiro/api/login says yes, the game's own login message may follow within this time (for Uminion names and passwords
   // too long for the game's 23-character boxes).
   loginTicketMs: Number(env.LOGIN_TICKET_MS || 120_000),
-  // Salem (2026-12-27): logged out after 6 hours with no input (the game's keep-alive messages don't count); they can log back in.
-  idleLogoutMs: Number(env.UMIRO_IDLE_LOGOUT_MS || 6 * 3600_000),
+  // Salem (2026-12-27): logged out 6 hours after logging in, input or not; they can log back in at once. (~~6 hours with no input~~,
+  // Salem 2026-12-28: "the count 6hrs from after logging in part".)
+  sessionLogoutMs: Number(env.UMIRO_SESSION_LOGOUT_MS || 6 * 3600_000),
 };
 
 let pool = null;
@@ -861,9 +862,6 @@ export async function processExchanges(fetchImpl = fetch) {
 }
 
 // ---------------------------------------------------------------- WebSocket <-> TCP bridge
-// The game's own keep-alive messages (they come every few seconds while the game is open, input or not): 0x0187 ping, 0x007e and
-// 0x0360 time requests, 0x0b1c ping. Anything else counts as input for the 6-hour logout.
-export const KEEPALIVE_PACKETS = new Set([0x0187, 0x007e, 0x0360, 0x0b1c]);
 const socketsPerMember = new Map();
 export function attachBridge(server, targets = buildTargetMap(config.hosts)) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1 << 20, perMessageDeflate: false });
@@ -933,21 +931,21 @@ export function attachBridge(server, targets = buildTargetMap(config.hosts)) {
       const lokiChar = target.world === 'loki' && Number(key.split(':')[1]) === WORLDS.find(w => w.id === 'loki').charPort;
       let chain = Promise.resolve();
       // Staying logged in (Salem, 2026-12-27, note002): a player stays in the game while the tab is open, even in the background or
-      // away from the computer (vending shops), and is taken out after 6 hours with nothing from them but the game's own keep-alive
-      // messages. The bridge also pings the browser every 30 seconds so nothing between them closes a quiet connection.
-      let lastInput = Date.now();
-      const idleTimer = setInterval(() => {
-        if (closed) { clearInterval(idleTimer); return; }
-        if (Date.now() - lastInput > config.idleLogoutMs) {
-          void logEvent('info', target.world, `${sessionMember?.username ?? 'A player'} was logged out after ${Math.round(config.idleLogoutMs / 3600000)} hours with no input.`);
-          clearInterval(idleTimer); close(); return;
+      // away from the computer (vending shops), and is taken out 6 hours after this connection opened (logging in to a world opens
+      // it), input or not (Salem, 2026-12-28; ~~6 hours with no input~~). Logging back in starts a new 6 hours. The bridge also pings
+      // the browser every 30 seconds so nothing between them closes a quiet connection.
+      const loggedInAt = Date.now();
+      const sessionTimer = setInterval(() => {
+        if (closed) { clearInterval(sessionTimer); return; }
+        if (Date.now() - loggedInAt >= config.sessionLogoutMs) {
+          void logEvent('info', target.world, `${sessionMember?.username ?? 'A player'} was logged out ${Math.round(config.sessionLogoutMs / 3600000)} hours after logging in (they can log back in).`);
+          clearInterval(sessionTimer); close(); return;
         }
         try { if (ws.readyState === ws.OPEN) ws.ping(); } catch { /* closing */ }
       }, 30_000);
-      idleTimer.unref?.();
+      sessionTimer.unref?.();
       ws.on('message', data => {
         const chunk = Buffer.isBuffer(data) ? data : Buffer.from(data);
-        if (chunk.length >= 2 && !KEEPALIVE_PACKETS.has(chunk.readUInt16LE(0))) lastInput = Date.now();
         if (lokiChar) {
           chain = chain.then(async () => {
             let out = chunk;

@@ -74,19 +74,22 @@ const PLAY_BUTTON_STYLE: Record<WorldId, { button: React.CSSProperties; text: Re
   loki: { button: { background: '#000', border: '1px solid #3f0000' }, text: { backgroundImage: 'linear-gradient(to top, #7a0000, #ff2b2b)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextStroke: '1px #000' } },
   // Athena: bright blue at the bottom to a cloudy heavenly white at the top, white letters outlined in black.
   odin: { button: { backgroundImage: 'linear-gradient(to top, #1e90ff, #f4f8ff)', border: '1px solid #9cc9ff' }, text: { color: '#fff', WebkitTextStroke: '1px #000', paintOrder: 'stroke fill' } },
-  // Salem: cloudy white coming in from the left, black from the right; black letters.
-  salem: { button: { backgroundImage: 'linear-gradient(to right, #f4f8ff, #000)', border: '1px solid #555' }, text: { color: '#000' } },
+  // Salem: black coming in from the left, cloudy white from the right; black letters. Salem (2026-12-28): "is backwards. black should
+  // start from left and go right. while white should start right and go left." (~~cloudy white from the left, black from the right~~)
+  salem: { button: { backgroundImage: 'linear-gradient(to right, #000, #f4f8ff)', border: '1px solid #555' }, text: { color: '#000' } },
 };
 // Salem (2026-12-27): "Triple each font": every size in the window (but the fine print at the bottom) is 3 times its old size on
 // computers. On phones, 1.5 times, so the cards still fit. Change UMIRO_TEXT_SCALE to try another size.
-export const UMIRO_TEXT_SCALE = { computer: 3, phone: 1.5 };
+// Salem (2026-12-28): "this font is way too large. lets see one size smaller all around": 2.5 on computers (~~3~~).
+export const UMIRO_TEXT_SCALE = { computer: 2.5, phone: 1.5 };
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DARK = '#9ca3af'; // the rates line's dark gray (text-gray-400)
 const BRIGHT = '#d1d5db'; // the episode line's bright gray (text-gray-300)
 const GREEN = '#86efac'; // "Online" (text-green-300)
 const GREEN_DOT = '#4ade80'; // the dot by "Online" (bg-green-400)
 const DARK_DOT = '#4b5563'; // a dark gray dot (bg-gray-600)
-const GOLD_DOT = '#fbbf24'; // bright gold: War of Emperium is on (bg-amber-400)
+// ~~const GOLD_DOT = '#fbbf24'; // bright gold: War of Emperium is on (bg-amber-400)~~ Salem (2026-12-28): "lets change gold bulletin to
+// greenBulletin. gold doesnt look as good as i thought." The WoE dot is the PvP light's green while War of Emperium is on (GREEN_DOT).
 
 /** The first part of a long text with "..." after it; "..." shows the rest, followed by "<<<", which folds it again. */
 const More = ({ text }: { text: Folded }) => {
@@ -150,7 +153,7 @@ const WoePvpRow = ({ world, fs, icon, woeFor }: { world: WorldStatus; fs: Sizer;
   const woeDot = world.id !== 'odin'; // ~~world.id !== 'odin'~~ -> true once Athena's War of Emperium is open
   return (
     <div className={`mb-3 flex justify-between gap-3 ${w?.active ? 'font-bold' : 'text-amber-200/80'}`} style={{ ...fs(12), ...(w?.active ? { color: WOE_LIVE_TEXT } : {}) }} data-umiro-world-woe={world.id}>
-      <div>{woe.map((line, i) => <p key={i}>{i === 0 && woeDot && <span className="mr-1 inline-block rounded-full align-middle" style={{ ...icon(10), background: w?.active ? GOLD_DOT : DARK_DOT }} data-umiro-woe-dot={w?.active ? 'on' : 'off'} />}{line}</p>)}</div>
+      <div>{woe.map((line, i) => <p key={i}>{i === 0 && woeDot && <span className="mr-1 inline-block rounded-full align-middle" style={{ ...icon(10), background: w?.active ? GREEN_DOT : DARK_DOT }} data-umiro-woe-dot={w?.active ? 'on' : 'off'} />}{line}</p>)}</div>
       {p && (
         <div className="text-right" data-umiro-pvp={world.id} data-umiro-pvp-on={p.on ? 'yes' : 'no'}>
           <p className="whitespace-nowrap">PVP: <span className="ml-1 inline-block rounded-full align-middle" style={{ ...icon(10), background: p.on ? GREEN_DOT : BRIGHT }} /></p>
@@ -180,17 +183,26 @@ const AthenaSteps = ({ world, fs, icon }: { world: WorldStatus; fs: Sizer; icon:
       <span key="f" style={{ color: secondColor }}>{second.need.toLocaleString()}ppl</span>,
     ] : []),
   ] : [];
-  const rows = Math.max(left.length, right.length);
+  // Salem (2026-12-28): three groups, each kept together on its own lines: the left text (brown), the first unlock (yellow) and the
+  // second unlock (blue). ~~One grid row per line, left and right side by side~~: the rows put gaps inside the groups ("the lines in
+  // between dont make them look good when they're divided by rows"). Each group's lines follow each other with no gap; on the right,
+  // the first unlock sits at the top and the second at the bottom, beside the left text's last line.
+  const line = { margin: 0 };
+  const yellow = right.slice(0, 3);
+  const blue = right.slice(4);
   return (
     // ~~'minmax(0, 1fr) auto'~~ with a no-wrap right side: "Chapter 1, Episode 2," (round 3's naming) is long enough at three times the
     // size to squeeze the left side to a letter or two per line. Both sides share the width now, and the right side wraps.
     <div className="mb-1 grid gap-x-3" style={{ gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)' }} data-umiro-athena-steps>
-      {Array.from({ length: rows }, (_, i) => (
-        <React.Fragment key={i}>
-          <p className="min-w-0 break-words text-gray-300" style={fs(14)}>{left[i] ?? ''}</p>
-          <p className="break-words text-right" style={fs(12)}>{right[i] ?? ''}</p>
-        </React.Fragment>
-      ))}
+      <div className="min-w-0 break-words text-gray-300" style={fs(14)} data-umiro-athena-group="text">
+        {/* Salem (2026-12-28): no gap inside this group either ("break it from the row its on"; ~~the gap before "Chapter/&Episode
+            Upgrades."~~ was the rows' doing). */}
+        {left.map((t, i) => <p key={i} style={line}>{t}</p>)}
+      </div>
+      <div className="flex min-w-0 flex-col justify-between gap-4 break-words text-right" style={fs(12)}>
+        <div data-umiro-athena-group="first">{yellow.map((t, i) => <p key={i} style={line}>{t}</p>)}</div>
+        {blue.length > 0 && <div data-umiro-athena-group="second">{blue.map((t, i) => <p key={i} style={line}>{t}</p>)}</div>}
+      </div>
     </div>
   );
 };
@@ -456,10 +468,11 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
                         {/* ~~`Online${world.players !== null ? ` · ${world.players} playing` : ''}`~~ Salem (2026-12-27): the player count comes back once people are playing. */}
                         {statusFailed && !status ? 'Checking…' : world.online ? 'Online' : 'Offline'}
                       </span>
-                      {/* Salem (C): no background behind the "i", like the window's X. */}
+                      {/* Salem (C): no background behind the "i", like the window's X. Salem (2026-12-28): one circle only, the one drawn
+                          round the "i" itself; the button's own ring is gone ("the outside one should be transparent"). */}
                       <button type="button" onClick={() => setInfoOpen(open => (open === world.id ? null : world.id))} aria-expanded={infoOpen === world.id} aria-label={`War of Emperium on ${shown(world.id)}`} title="War of Emperium"
-                        className="flex items-center justify-center rounded-full border border-white p-0 text-white shadow-none hover:text-amber-300"
-                        style={{ ...icon(24), background: 'transparent', backgroundColor: 'transparent', boxShadow: 'none' }} data-umiro-info={world.id}>
+                        className="flex items-center justify-center rounded-full border-0 p-0 text-white shadow-none hover:text-amber-300"
+                        style={{ ...icon(24), background: 'transparent', backgroundColor: 'transparent', boxShadow: 'none', border: '0 solid transparent' }} data-umiro-info={world.id}>
                         <Info style={icon(16)} />
                       </button>
                     </span>

@@ -481,9 +481,9 @@ test('umiRO window, second round (Salem, 2026-12-27): words, sizes, buttons, WoE
   assert.ok(!/uppercase[^"]*">umiRO</.test(win), 'the umiRO label is not shown in capitals');
   // C: the "i" has no background.
   assert.match(win, /data-umiro-info=\{world\.id\}/);
-  assert.match(win, /background: 'transparent', backgroundColor: 'transparent', boxShadow: 'none' \}\} data-umiro-info/);
+  assert.match(win, /background: 'transparent', backgroundColor: 'transparent', boxShadow: 'none', border: '0 solid transparent' \}\} data-umiro-info/);
   // D: three times the old sizes on computers.
-  assert.match(win, /UMIRO_TEXT_SCALE = \{ computer: 3, phone: 1\.5 \}/);
+  assert.match(win, /UMIRO_TEXT_SCALE = \{ computer: 2\.5, phone: 1\.5 \}/);
   // F, G, J: Salem's words, with "..." and "<<<".
   for (const piece of [
     "Latest Chapter/Episode & Classes (18+only; Not Moderated [There's", 'rarely checked mailbox',
@@ -502,7 +502,7 @@ test('umiRO window, second round (Salem, 2026-12-27): words, sizes, buttons, WoE
   // I: each world's Play button.
   assert.match(win, /linear-gradient\(to top, #7a0000, #ff2b2b\)/);
   assert.match(win, /linear-gradient\(to top, #1e90ff, #f4f8ff\)/);
-  assert.match(win, /linear-gradient\(to right, #f4f8ff, #000\)/);
+  assert.match(win, /linear-gradient\(to right, #000, #f4f8ff\)/);
   // Portal: PvP hours and Athena's unlocks.
   const lib = await import(new URL('../../umiro/portal/lib.mjs', import.meta.url));
   const sun4pm = new Date('2026-12-27T21:00:00Z');
@@ -546,11 +546,11 @@ test('umiRO window, second round (Salem, 2026-12-27): words, sizes, buttons, WoE
 
 test('umiRO round three (Salem, 2026-12-27, V4.01.02): renewal steps, switches, earlier episodes, one life, Loki names, red skull, mail to Salem, slots', async () => {
   const lib = await import(new URL('../../umiro/portal/lib.mjs', import.meta.url));
-  // Athena's steps go on into renewal; renewal steps need renewal rules; Episodes 2 and 3 are built and tested.
+  // Athena's steps go on into renewal; renewal steps need renewal rules; Episodes 2, 3 and 4 are built and tested (Episode 4 in round 4).
   assert.deepEqual(lib.ATHENA_UNLOCKS.filter(u => u.step >= lib.ATHENA_RENEWAL_STEP).map(u => u.step), [141, 142, 151, 162, 172, 181, 191, 201]);
   assert.equal(lib.ATHENA_PVP_STEP, 162);
   assert.equal(lib.ATHENA_LAST_STEP, 201);
-  assert.deepEqual([...lib.ATHENA_READY_STEPS], [21, 31]);
+  assert.deepEqual([...lib.ATHENA_READY_STEPS], [21, 31, 41]);
   assert.equal(lib.athenaStepName(21), 'Chapter 1, Episode 2');
   assert.equal(lib.athenaStepName(172), 'Chapter 2, Episode 17');
   assert.equal(lib.athenaStepName(201), 'Chapter 1, Episode 20');
@@ -611,8 +611,10 @@ test('umiRO round three (Salem, 2026-12-27, V4.01.02): renewal steps, switches, 
   assert.match(skin, /updateCharacterGenericGrid\(\\'gender\\', 0\)\(\)/);
   for (const job of ['Swordman', 'Archer', 'Acolyte', 'Summoner']) assert.ok(skin.includes(`['${job}'`), job);
   assert.match(portal, /if \(!\['odin', 'loki', 'salem'\]\.includes\(body\?\.world\)\)/);
-  assert.match(portal, /KEEPALIVE_PACKETS = new Set\(\[0x0187, 0x007e, 0x0360, 0x0b1c\]\)/);
-  assert.match(portal, /idleLogoutMs: Number\(env\.UMIRO_IDLE_LOGOUT_MS \|\| 6 \* 3600_000\)/);
+  // Salem (2026-12-28): 6 hours after logging in, input or not (no longer 6 hours with no input).
+  assert.match(portal, /sessionLogoutMs: Number\(env\.UMIRO_SESSION_LOGOUT_MS \|\| 6 \* 3600_000\)/);
+  assert.match(portal, /Date\.now\(\) - loggedInAt >= config\.sessionLogoutMs/);
+  assert.doesNotMatch(portal, /lastInput/);
   for (const w of ['odin', 'loki', 'salem']) {
     assert.match(await read(`umiro/rathena/worlds/${w}/conf/packet_conf.txt`), /^stall_time: 21600$/m, `${w} waits 6 hours`);
     assert.match(await read(`umiro/rathena/worlds/${w}/conf/battle_conf.txt`), /^max_cloth_color: 111$/m, `${w} takes the skin tones`);
