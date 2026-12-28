@@ -14,6 +14,7 @@ const { createApp, resolveCorsOrigins } = await import('./src/app.js');
 const { readAliases, aliasUrl } = await import('./map-aliases.mjs');
 const { overlayKey, withOverlay, luaOverlayKey, withLuaOverlay } = await import('./umiro-text.mjs');
 const { HOUSE_MAPS } = await import('./house-maps.mjs');
+// umiRO's own palettes go out as no-cache (Salem, 2026-12-28: a day's caching kept an older version's colours; patch-skin-tone.mjs).
 const { skinRequest, skinPalette, onyxRequest, onyxPalette, headSkinRequest, headSkinPalette, faceColours, faceReference, firstClassBodies, sharedSkinColours, headSkinRow, skinRowHead } = await import('./skin-palettes.mjs');
 const { WILD_HOUSES, ROOM_DOORS } = await import('./house-art-list.mjs');
 const { parseRsw, parseGat, buildingAtDoor, pickFor, withHouseArt } = await import('./house-art.mjs');
@@ -140,7 +141,7 @@ for (const [map, [official]] of Object.entries(HOUSE_MAPS)) aliases.set(map, off
       const shared = skin.doram ? null : await sharedFor(skin.sprite.split('/').slice(-2, -1)[0]);
       const pal = skinPalette(await Client.getFile(skin.sprite).catch(() => null), skin.tone, face, shared, skin.team);
       if (!pal) { res.writeHead(404); return res.end(); }
-      res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': pal.length, 'cache-control': 'max-age=86400', 'access-control-allow-origin': '*' });
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': pal.length, 'cache-control': 'no-cache', 'access-control-allow-origin': '*' });
       return res.end(req.method === 'HEAD' ? undefined : pal);
     }
     // The face with the skin tone (skin-palettes.mjs): the head's palette (its own colours, a hair dye or Onyx) with entries 128 to 135 toned.
@@ -150,7 +151,7 @@ for (const [map, [official]] of Object.entries(HOUSE_MAPS)) aliases.set(map, off
       const base = face.onyx ? onyxPalette(await get(face.onyx.a), await get(face.onyx.b)) : await get(face.sprite || face.palette);
       const pal = headSkinPalette(base, face.tone, await get(face.dyes.a), await get(face.dyes.b), await sharedFor(face.sex));
       if (!pal) { res.writeHead(404); return res.end(); }
-      res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': pal.length, 'cache-control': 'max-age=86400', 'access-control-allow-origin': '*' });
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': pal.length, 'cache-control': 'no-cache', 'access-control-allow-origin': '*' });
       return res.end(req.method === 'HEAD' ? undefined : pal);
     }
     // Onyx hair (skin-palettes.mjs): hair palette 100 is made from the style's own dye palettes 1 and 2.
@@ -158,7 +159,7 @@ for (const [map, [official]] of Object.entries(HOUSE_MAPS)) aliases.set(map, off
     if (onyx) {
       const pal = onyxPalette(await Client.getFile(onyx.a).catch(() => null), await Client.getFile(onyx.b).catch(() => null));
       if (!pal) { res.writeHead(404); return res.end(); }
-      res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': pal.length, 'cache-control': 'max-age=86400', 'access-control-allow-origin': '*' });
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': pal.length, 'cache-control': 'no-cache', 'access-control-allow-origin': '*' });
       return res.end(req.method === 'HEAD' ? undefined : pal);
     }
     const artMap = (req.method === 'GET' || req.method === 'HEAD') ? houseArtMap(req.url) : null;

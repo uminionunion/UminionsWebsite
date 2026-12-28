@@ -4,7 +4,7 @@
 //= npc/umiro_tokens.txt). The player confirms, one row goes into this world's umiro_ud_exchange, the umiRO portal asks uminion.com to take
 //= the dollars with the member's own login, and the tokens are handed over only once the website says the dollars were taken ('paid').
 //= Every step is logged for the admin (Admin Hub → umiRO → Union Tokens). Tokens that don't fit in the bag wait here to be collected.
-//= These tokens stay on this world.
+//= These tokens stay on this world. They also buy character slots here (npc/umiro_char_slots.txt).
 //==================================================================================================================
 
 prontera,162,190,4	script	Union Token Exchanger#umi	4_M_05,{
@@ -19,8 +19,11 @@ prontera,162,190,4	script	Union Token Exchanger#umi	4_M_05,{
 	.@w = 0;
 	query_sql "SELECT COUNT(*) FROM `umiro_ud_exchange` WHERE `char_id` = " + getcharid(0) + " AND `state` IN ('asked','sending','unsure')", .@w;
 	if (.@w) { mes "Your last exchange is still waiting for the website. Ask me again in a minute."; close; }
+	mes "Union Tokens also buy character slots here (Salem, 2026-12-28): up to " + callfunc("F_UmiSlotMax") + " on this world, each costing double the one before.";
 	next;
-	if (select("Exchange unionDollars:Not now") == 2) close;
+	.@pick = select("Exchange unionDollars:Buy a character slot:Not now");
+	if (.@pick == 2) callfunc "F_UmiBuySlot", "Union Token Exchanger";
+	if (.@pick == 3) close;
 	mes "[Union Token Exchanger]";
 	mes "How many unionDollars? (1 to 100)";
 	.@d = 0;

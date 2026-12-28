@@ -53,6 +53,9 @@ sql "$LOGIN_DB" -e "INSERT INTO login (account_id, userid, user_pass, sex, email
 # "character creation denied". Salem's choice, Dec 24.
 # A few facts about this world for its scripts (npc/umiro_admin.txt, npc/umiro_athena.txt).
 sql "$WORLD_DB" -e "CREATE TABLE IF NOT EXISTS umiro_world_info (k VARCHAR(32) NOT NULL PRIMARY KEY, v VARCHAR(64) NOT NULL) ENGINE=InnoDB; REPLACE INTO umiro_world_info (k, v) VALUES ('server_account', '$UMIRO_SERVER_ACCOUNT_ID'), ('char_slots', '${UMIRO_CHARS_PER_ACCOUNT:-2}'), ('athena_db', '$(sqlq "${UMIRO_ATHENA_DB:-$WORLD_DB}")')"
+# Character slots bought with Union Tokens (npc/umiro_char_slots.txt; read by the character server, tools/umiro_slots.hpp), made here
+# before the character server first asks for them. Athena's two servers share the classic server's table.
+sql "${UMIRO_ATHENA_DB:-$WORLD_DB}" -e "CREATE TABLE IF NOT EXISTS umiro_char_slots (account_id INT UNSIGNED NOT NULL PRIMARY KEY, bought INT UNSIGNED NOT NULL DEFAULT 0, last_at DATETIME NULL) ENGINE=InnoDB"
 UMIRO_MAIL_ALIASES="Salem uSalem Admin uAdmin GameMaster uGameMaster"
 UMIRO_RESERVED_SQL="'storytellingsalem'"; for alias in $UMIRO_MAIL_ALIASES; do UMIRO_RESERVED_SQL="$UMIRO_RESERVED_SQL,'$(echo "$alias" | tr 'A-Z' 'a-z')'"; done
 sql "$WORLD_DB" -e "DROP TRIGGER IF EXISTS umiro_reserved_name"

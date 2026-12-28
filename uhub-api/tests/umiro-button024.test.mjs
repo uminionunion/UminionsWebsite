@@ -614,7 +614,7 @@ test('umiRO round three (Salem, 2026-12-27, V4.01.02): renewal steps, switches, 
   // 100 hours, no music requests.
   assert.match(win, /export const WOE_LIVE_TEXT = '#fcd34d';/);
   assert.ok(!/data-umiro-woe="live"[^>]*red/.test(win) && !win.includes("'font-bold text-red-300'"), 'live WoE is never red');
-  assert.match(ui, /card\.classList\.toggle\('umiro-locked', n === umiroCharSlots\(\)\)/);
+  assert.match(ui, /card\.classList\.toggle\('umiro-locked', umiroLocked && n === umiroCharSlots\(\)\)/); // until 6 slots (Salem, 2026-12-28)
   assert.match(ui, /content: 'Locked'/);
   assert.match(ui, /window\.umiroNoMusic\) return;/);
   assert.match(await read('umiro/client/play/umiro.html'), /window\.umiroNoMusic = true;/);
@@ -704,16 +704,21 @@ test('umiRO window, round six (Salem, 2026-12-28, 05:14 UTC): 18+ notes, Athena\
   assert.match(win, /TIP_LEFT = '0\.9em'/); assert.match(win, /flex justify-start" data-umiro-start-here/, 'start-here at the left, its point from the left side');
   // Salem 2026-12-28 A.3, A.5: the notes end after the server's kind.
   assert.ok(win.includes("salem: { short: 'Max lvl 255/70 (A Medium-Hard Server)' }"), 'Salem\'s note (A.5)');
-  assert.ok(win.includes("loki: { short: 'Max lvl 255/70 (Easy-Medium Server)' }"), 'Loki\'s note (A.3)');
+  assert.ok(win.includes("loki: { short: 'Max lvl 255/70 (An Easy-Medium Server)' }"), 'Loki\'s note (A.3, AA)');
   // A.1: "Tue 5:30PM" (~~dayBare~~).
   assert.match(win, /\['WoE: Tuesdays & Saturdays', w \? \(w\.active \? `Live now, until \$\{tight\(w\.currentEnd\)\}` : `Next WoE: \$\{dayTight\(w\.nextStart\)\}`\)/);
   assert.match(win, /`WoE: Every- Day- From \$\{tight\(start\)\}-\$\{tight\(end\)\}`/);
   assert.match(win, /\['WoE- Becomes Unlocked', `During: \$\{shortStep\(w\.opensAt\)\}`\]/);
   // A.2, A.6: one line each.
-  assert.match(win, /`EveryNight: \$\{tight\(p\.nextStart, false\)\}-\$\{tight\(p\.nextEnd, false\)\}`/);
-  assert.match(win, /else if \(p\.rule === 'days'\) pvp = \[days\.replace\(\/, \(\[\^,\]\+\)\$\/, ', & \$1'\)\];/);
+  // minatureModifications: "8PM-8AM" alone, and "Su Tu We Th".
+  assert.match(win, /pvp = \[`\$\{tight\(p\.nextStart, false\)\}-\$\{tight\(p\.nextEnd, false\)\}`\];/);
+  assert.match(win, /else if \(p\.rule === 'days'\) pvp = \[\(p\.days \?\? \[\]\)\.map\(d => DAY_TWO\[d\]\)\.join\(' '\)\];/);
+  assert.ok(win.includes("const DAY_TWO = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];"));
   assert.match(win, /className=\{p\.rule === 'nightly' \|\| p\.rule === 'days' \? 'whitespace-nowrap' : ''\}/);
-  assert.match(win, /`PVP Opens \$\{shortStep\(p\.opensAt\)\}`/);
+  assert.match(win, /`PVP: \$\{shortStep\(p\.opensAt\)\}`/); // DD (~~PVP Opens~~)
+  assert.match(win, /<p className="whitespace-nowrap" style=\{\{ margin: 0 \}\}><span style=\{PLATINUM_TEXT\} data-umiro-pvp-head>/);
+  assert.match(win, /nameLines\(first\.name\)\[1\]/); // EE
+  assert.match(win, /count=\{<AthenaCount world=\{world\} fs=\{fs\} icon=\{icon\} \/>\}/); // CC
   assert.ok(win.includes("pvp = ['Then on Weekends;', 'Midnight to Midnight.'];"), 'A.8: two lines');
   // A.9: Athena's advice in its "i" box; A.10: Log In and Sign Up first, then the words.
   assert.match(win, /world\.id === 'odin' && <p className="mt-1" data-umiro-info-extra><More text=\{UMIRO_ATHENA_INFO_EXTRA\} \/><\/p>/);
@@ -826,4 +831,29 @@ test("umiRO OneeeMorePatchhh: Athena's two servers, every episode its own switch
   assert.match(admin, /Each episode switches on or off by itself, in any order\./);
   assert.match(await read('umiro/client/play/umiro.html'), /asked === 'odinre' \? asked : 'odin'/);
   assert.match(await read('umiro/tests/e2e-athena-dropdown.mjs'), /many off, some on/);
+});
+
+test('umiRO character slots for Union Tokens (Salem, 2026-12-28): 100 then double, 6 at most, the character server holds accounts to them', async () => {
+  const slots = await read('umiro/rathena/npc/umiro_char_slots.txt');
+  for (const piece of ['return 6;', 'return 100 * pow(2, getarg(0));', '`bought` = IF(`bought` = " + .@bought + ", `bought` + 1, `bought`)',
+    'delitem 1500001, .@price;', 'the most there can be.', 'Nothing was taken.', 'Log out to the character screen to see it.'])
+    assert.ok(slots.includes(piece), piece);
+  const hpp = await read('umiro/rathena/tools/umiro_slots.hpp');
+  assert.match(hpp, /#define UMIRO_MAX_SLOTS 6/);
+  assert.match(hpp, /'athena_db'/);
+  const docker = await read('umiro/rathena/Dockerfile');
+  assert.ok(docker.includes('COPY tools/umiro_slots.hpp src/char/umiro_slots.hpp'));
+  assert.ok(docker.includes('sd->char_slots = umiro_char_slots(sd->account_id, sd->char_slots);'));
+  for (const w of ['odin', 'loki', 'salem'])
+    assert.match(await read(`umiro/rathena/worlds/${w}/scripts.conf`), /npc: npc\/custom\/umiro\/umiro_char_slots\.txt/, w);
+  assert.match(await read('umiro/rathena/npc/umiro_token_exchange.txt'), /select\("Exchange unionDollars:Buy a character slot:Not now"\)/);
+  assert.match(await read('umiro/rathena/npc/salem/salem_payon_salem.txt'), /A character slot \(100 tokens, then double\):Nothing/);
+  const ui = await read('umiro/client/robrowser/patch-umiro-ui.mjs');
+  assert.match(ui, /export const UMIRO_MAX_SLOTS = 6;/);
+  assert.ok(ui.includes('window.__umiroServerSlots = pkt.dummy1_beginbilling | 0;'));
+  assert.ok(ui.includes('Buy this slot with Union Tokens from Salem outside the Payon weapon shop.'));
+  const server = await read('umiro/portal/server.mjs');
+  assert.ok(server.includes("SELECT bought FROM ${odinTable('umiro_char_slots')} WHERE account_id = ?"));
+  assert.ok(server.includes('return `${base} ${k}`;'), "a member's second Loki character: AnonymousN 2");
+  assert.match(await read('umiro/tests/e2e-slots.mjs'), /each slot costs double the one before/);
 });
