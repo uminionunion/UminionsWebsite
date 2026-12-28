@@ -19,8 +19,15 @@ How everything fits together: [../README.md](../README.md).
 | 170 to 172 | Game clips (Replay), more languages, umiRO's own English words | open | README Part 9 |
 | 174 | Check every "Ragnarok Online" wording | open | README Part 9 |
 | 181 | A development copy the same as the live one, for VS Code | open | a second compose project on the VPS |
+| 178 | Every new character starts with a black skin tone; the other tones unlock with unionTokens or unionDollars (settled: the characters' skin tone) | open | `client/robrowser/patch-skin-tone.mjs`, `setCreationSkin` in `portal/server.mjs` |
+| 189 (optional, near the end) | Rename `odin` to `athena` inside the code and database | open | every `odin` in `umiro/` and the `umiro_odin` database |
+| 190 (the last) | Read every welcome message players get when they log in, on all three worlds | open | the `OnPCLoginEvent` parts of the npc scripts (root README, Quest 190) |
 
 Done in V4.01.02 for every world: skin tones on the creation screen under the name box, the window opens on female, job names when
-pointing at the job pictures, one locked slot shown, staying logged in with the tab in the background (out after 6 hours with no input),
+pointing at the job pictures, one locked slot shown, staying logged in with the tab in the background (out 6 hours after logging in, then they log back in),
 mail to Salem (Salem, uSalem, Admin, uAdmin, GameMaster, uGameMaster), the welcome message with each world's PvP, live War of Emperium
 in gold.
+
+Round 4 (V4.01.03, Salem, 2026-12-28): Caramel skin tone first on the creation screen and the tones now change the character, Onyx hair
+(humans only), the Doram's description "???", logged out 6 hours after logging in (~~6 hours with no input~~), "TaeKwon" (~~TaeKwon Kid~~), the
+window's text one size smaller on computers, Athena's lines closer together, the WoE dot green while WoE is live (~~gold~~).

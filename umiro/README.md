@@ -285,13 +285,15 @@ connections and errors. The portal writes each world's state every minute to `um
 ## The umiRO window, second round (Salem, 2026-12-27)
 
 - **Names and words:** always "umiRO" (never "UMIRO"); the worlds are "Loki's Server", "Salem's Server" and "Athena's Server" (the odin
-  world inside). Each card's words are Salem's (`UmiroGame.tsx` UMIRO_WORLD_ABOUT, UMIRO_WORLD_RATES, UMIRO_WORLD_NOTES). Long texts show
+  world inside: Odin was renamed Athena's Server on 2026-12-27; Athena's Server is umiRO's own, with no tie to athenaRO or to earlier
+  "Athena" server packages such as eAthena; README-athena.md says more, and renaming `odin` inside the code is Quest 189). Each card's words are Salem's (`UmiroGame.tsx` UMIRO_WORLD_ABOUT, UMIRO_WORLD_RATES, UMIRO_WORLD_NOTES). Long texts show
   their first part with "..." after it; "..." opens the rest, followed by "<<<", which folds it again (closing the window folds them too).
-- **Text size:** every size in the window but the fine print is three times its old size on computers (1.5 times on phones), set by
+- **Text size:** every size in the window but the fine print is 2.5 times its old size on computers (1.5 times on phones; Salem
+  2026-12-28 "one size smaller all around", ~~three times~~), set by
   UMIRO_TEXT_SCALE in `UmiroGame.tsx`. At that size the three cards sit side by side on screens 1,500 pixels wide or more, and one under
   the other on narrower ones.
 - **Play buttons:** Loki's black with red letters (dark red to bright red, bottom to top, outlined in black); Athena's bright blue to a
-  cloudy white (bottom to top) with white letters outlined in black; Salem's cloudy white from the left into black from the right, with
+  cloudy white (bottom to top) with white letters outlined in black; Salem's black from the left into cloudy white on the right (~~white from the left~~, Salem 2026-12-28), with
   black letters.
 - **WoE and PvP row:** each card shows its War of Emperium on the left and its PvP hours on the right, in the player's own time. The PvP
   light is bright gray, and bright green while PvP is on.
@@ -346,8 +348,8 @@ one of the new lands. If something goes wrong, `@episode back` closes the newest
   minute. The names are kept from players (the `umiro_reserved_name` trigger; a name a player had taken before stays theirs, and the
   world's log says so). Each world has its own mailbox. The **welcome message** on login says so, with that world's PvP rules.
 - **Staying logged in:** a player stays in the game while the tab is open, also in the background, away from the computer or vending,
-  and is logged out after **6 hours with no input** (the game's own keep-alive messages don't count; `idleLogoutMs` and
-  `KEEPALIVE_PACKETS` in `portal/server.mjs`). The worlds wait 6 hours for a quiet connection (`stall_time: 21600` in each world's
+  and is logged out **6 hours after logging in**, input or not; they can log straight back in, which starts a new 6 hours
+  (`sessionLogoutMs` in `portal/server.mjs`, `UMIRO_SESSION_LOGOUT_MS` to change it; Salem 2026-12-28, ~~6 hours with no input~~). The worlds wait 6 hours for a quiet connection (`stall_time: 21600` in each world's
   `conf/packet_conf.txt`; rAthena's 60 seconds dropped players whose browser tab was in the background), and the portal pings the
   browser every 30 seconds so nothing in between closes it.
 - **Character screen:** each world shows its slots and one more, greyed out with "Locked" over it (Athena's 1 + 1, Loki's 1 + 1,
@@ -356,7 +358,7 @@ one of the new lands. If something goes wrong, `@episode back` closes the newest
   is written to the new character by the portal (`/umiro/api/skin`, every world; each world's `max_cloth_color: 111`). The window opens
   on female. Pointing at a job picture shows its job's name. (`patch-skin-tone.mjs`.)
 - **War of Emperium live** shows in gold, on a light see-through gold gradient from umiRadio's colours (`WOE_LIVE_TEXT`,
-  `WOE_LIVE_BOX` in `UmiroGame.tsx`), never red. Loki and Salem's WoE line has a dot: dark gray, bright gold while WoE is on.
+  `WOE_LIVE_BOX` in `UmiroGame.tsx`), never red. Loki and Salem's WoE line has a dot: dark gray, green while WoE is on (~~bright gold~~, Salem 2026-12-28).
 - **Phones:** a "Pick a Server (World) to Start Playing:" card above the worlds, and "World 1:" (Loki's), "World 2:" (Salem's),
   "World 3:" (Athena's) before their names. On computers Salem's line folds after "NPCs, &".
 - **Slots:** Athena's 1, Loki's 1, Salem's 2 (`UMIRO_CHARS_PER_ACCOUNT` per world in `docker-compose.umiro.yml`, and
@@ -368,6 +370,26 @@ one of the new lands. If something goes wrong, `@episode back` closes the newest
 - **Admin Hub → ⚔ umiRO:** a switch per Athena's step, and a Players list (sign-ups, who is on, Loki's Anonymous numbers, bans).
 - Each world's own changes: README-athena.md (earlier episodes, one life, Auctioneer, renewal switch), README-loki.md (anonymous names,
   night PvP), README-salem.md (red skull).
+
+## Round 4 (V4.01.03 MinatureUpgrade, Salem 2026-12-28): what changed
+
+- **Athena's Server, Chapter 1, Episode 4** (the War of Emperium's first castles, the guild dungeons, Turtle Island, Super Novice) is
+  built and tested: its Admin Hub switch can be turned On once Episodes 2 and 3 are On, and turned Off again one step at a time
+  (`ATHENA_READY_STEPS` in `portal/lib.mjs`; the test `tests/e2e-athena-switches.mjs` does the whole walk).
+- **Logging out:** 6 hours after logging in, input or not (~~6 hours with no input~~); they can log straight back in.
+- **Job names:** "TaeKwon" (~~TaeKwon Kid~~).
+- **The window:** text one size smaller on computers (`UMIRO_TEXT_SCALE` 2.5, ~~3~~); Athena's lines in three groups (the text, the
+  first unlock at the top right, the second unlock at the bottom right) instead of rows; the WoE dot green while WoE is live
+  (~~gold~~); the circled "i" has one circle (~~a ring round it too~~); Salem's Play button runs black on the left to white on the
+  right (~~white to black~~).
+- **Creation screen (every world):** Caramel is the skin tone everyone starts on, and the "Class's own colours" square is gone; the
+  tones now change the character (roBrowser never dyed a Novice, which the creation preview and every new character are); Onyx
+  (pitch-black) hair after the last Hair Color square; humans only, so a Doram has neither; the Doram's description reads "???"
+  (`patch-skin-tone.mjs`, `skin-palettes.mjs` `onyxPalette`, each world's `max_hair_color: 100`; this README, "Skin tones").
+- **READMEs:** README-athena.md says Athena's Server is umiRO's own (no tie to athenaRO or eAthena); README-salem.md explains the red
+  skull step by step, how to check it with two players and which code to change for each change.
+- **Quests:** 178 settled (characters' skin tone); 188 (check the red skull with two players), 189 (optional, near the end: rename
+  `odin` to `athena` in the code), 190 (the last: read every welcome message).
 
 ## umiRO on the development server
 
@@ -1482,7 +1504,7 @@ Most renewal-era lands aren't in a pre-renewal world at all; they are listed so 
 | `2-2/` | Crusader, Monk, Sage, Rogue, Alchemist, Bard and Dancer | Episode 3 (Gravity never said which episode; umiRO opens them with Comodo, where the Bard and Dancer guilds are. The Sage's guild is in Juno, which opens at Episode 5) |
 | `novice/supernovice` | Super Novice | Episode 4 |
 | `valkyrie`, `2-1a/`, `2-2a/` | rebirth and the transcendent jobs | Chapter 1, Episode 9 |
-| `1-1e/taekwon`, `2-1e/`, `2-2e/` | TaeKwon Kid, Star Gladiator, Soul Linker | Chapter 3, Episode 10 |
+| `1-1e/taekwon`, `2-1e/`, `2-2e/` | TaeKwon, Star Gladiator, Soul Linker | Chapter 3, Episode 10 |
 | `1-1e/ninja`, `1-1e/gunslinger` | Ninja and Gunslinger | Chapter 4, Episode 10 |
 
 Check the paths in the image before relying on them: `docker exec umiro-umiro-odin-1 grep -n "jobs/" npc/scripts_jobs.conf
@@ -2098,6 +2120,15 @@ sends `POST /umiro/api/skin { world, name, tone }` to the portal, which writes `
 (only the member's own character, still level 1, offline and with no tone yet). The game greets it at its first log-in ("Your skin
 tone from the creation screen: Caramel"). If the request fails, the character is still made with its class's colours, and the Union
 Mirror still offers the tones.
+**Round 4 (V4.01.03, Salem 2026-12-28):** the creation screen's picker (every world, humans only) has the 12 tones and no "Class's
+own colours" square (~~a first square that kept the class's colours~~: "that should 100% not say that"), and opens on **Caramel** for
+everyone, so every new human character gets a tone. A click now changes the preview: roBrowser never gave a Novice (job 0, the
+creation preview and every new character) a body palette, because Gravity's clients never dye a Novice; `patch-skin-tone.mjs` lets a
+Novice take umiRO's palettes 100 and up (`ActorResourcePaths.getBodyPalPath`), in the creation window and in the game. A Doram has no
+picker ("skin tones are for humans") and its description reads "???". **Onyx** hair: a black square after the Hair Color picker's last
+square (humans only) picks hair palette 100, which the umiRO client server makes from the style's own dye palettes 1 and 2 (the shades
+that differ between them are the hair; they turn near-black with a faint blue shine; `onyxRequest`/`onyxPalette` in
+`skin-palettes.mjs`); each world's `max_hair_color: 100` keeps it when the character logs in.
 How it works: a tone is a body palette, the "clothes colour" look, numbers 100 to 111 (`max_cloth_color: 111` in Salem's
 `battle_conf.txt`; the Union Stylist's dyes stay at the official 0 to 7). When the browser asks for palette 100 to 111 of a class,
 the umiRO client server makes it on the spot from that class's own sprite colours, turning only the skin shades (found by colour:

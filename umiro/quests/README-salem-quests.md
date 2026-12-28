@@ -7,6 +7,7 @@ our own"). Quests for every world are in [README-all-worlds-quests.md](README-al
 | Quest | What | State | Connects to |
 |---|---|---|---|
 | 179 | NPC shops pay 10% less for each repeat sale of an item (24 hours, down to 1 zeny), resell what they buy (up to 10,000), refill daily | open | Salem's shops, rAthena's market shops |
+| 188 | Check the red skull with two real players (steps in README-salem.md "Checking it with two players") | open | `rathena/tools/umiro_skull.hpp`, `npc/umiro_skull.txt` |
 | 182 | The red skull's own look | open | `client/robrowser/patch-umiro-ui.mjs` part 9, itemAndSprite_List |
 | 158, 159 | Union Town, Union Market, Union Hall and the other custom maps get maps of their own | open | `rathena/worlds/salem/custom-maps.txt`, `client/map-aliases.txt` |
 | 160 | Wild houses get buildings of their own | open | `client/house-art.mjs`, `client/house-maps.mjs` |

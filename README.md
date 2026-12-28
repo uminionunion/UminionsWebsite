@@ -8395,14 +8395,19 @@ optional extras. ~~Quest 118 at the top of the optional extras~~ (out of date, 1
 
 Added by Salem on 2026-12-12. These are "second or third look" quests: read up, decide, and only then change anything.
 
-#### [ ] Quest 178: A black default skin, with other skins unlocked by unionTokens and unionDollars (Salem, 2026-12-27, DD: "at the top of the optional quests")
+#### [ ] Quest 178: A black default skin tone for characters, with other tones unlocked by unionTokens and unionDollars (Salem, 2026-12-27, DD: "at the top of the optional quests")
 - **What (Salem):** "i want the default skin to be black with other skin options to be locked behind unionTokens and/or unionDollars of
   sorts." The default look (skin) is black; other skins can be unlocked with unionTokens and/or unionDollars.
-- **To settle with Salem first:** which "skin" this means: the look of the site and the umiRO window (a black theme, with other themes
-  to unlock), or players' characters (a black skin tone by default, which Quests 185 and 186 also cover), or both. Unlocking spends
-  unionTokens or unionDollars, so the prices and what each unlock gives are Salem's to set; "Never have the union pay anything without
-  my permission" still holds.
-- **Done when:** the default skin is black and the others unlock the way Salem chose.
+- **Settled (Salem, 2026-12-28):** "character's skin tone". ~~the look of the site and the umiRO window, or players' characters, or
+  both~~. Every new character on every world starts with ~~a black~~ the Caramel skin tone (Salem, 2026-12-28: "Caramel Colour be the
+  default skin tone for everyone to start with"; the creation screen's picker opens on it, Quest 185), and the other tones in the picker are locked until the player unlocks them with
+  unionTokens and/or unionDollars. Unlocking spends unionTokens or unionDollars, so the prices and what each unlock gives are Salem's to
+  set; "Never have the union pay anything without my permission" still holds.
+- **Code to change:** the picker is `umiro/client/robrowser/patch-skin-tone.mjs` (swatches, which one is picked first); the tone is
+  written to the new character by the portal's `/umiro/api/skin` (`setCreationSkin` in `umiro/portal/server.mjs`), which would check
+  the account's unlocks before it writes a locked tone; the unlocks would live in a table in the shared `umiro_login` database, and the
+  Union Tokens are taken the way the revive takes them (`reviveAthena` in the same file).
+- **Done when:** a new character's skin tone is Caramel by default and the other tones unlock the way Salem chose.
 
 #### [ ] Quest 26: Admin roles granted by username → move to the VPS env / database (optional; 1-E; moved here by Salem, 2026-12-16)
 - **Why it moved here (Salem, 2026-12-16):** "skip 26. Put 26 with optionals." Salem holds all these admin names and more, so the usernames are fine
@@ -9310,44 +9315,44 @@ quick, visible ones first, the biggest last.
 - **What:** today Athena's Server (the odin world) shows its next two steps and how many people are online at once, and when a step's
   count is reached the Admin Hub's umiRO page shows a green light and an "Open" button for Salem (umiro/README.md "Athena's Server:
   unlocks by people online at once"). This quest makes the step open by itself once its count is reached, with no button. Salem's
-  counts, and the classic steps they open (Gravity numbers the big steps Episodes and splits some into Chapters):
-  - 100: Episode 2, Lutie and the Toy Factory
-  - 250: Episode 3, Comodo and the 2-2 classes
-  - 500: Episode 4, War of Emperium (the first castles) and Super Novice
-  - 750: Episode 5, Juno and Magma Dungeon
-  - 1,000: Episode 6 Chapter 1, Amatsu
-  - 2,500: Episode 6 Chapter 2, Gonryun
-  - 5,000: Episode 6 Chapter 3, Louyang
-  - 7,500: Episode 7, Umbala
-  - 10,000: Episode 8, Niflheim
-  - 12,500: Episode 9 Chapter 1, Rebirth (the transcendent classes)
-  - 15,000: Episode 9 Chapter 2, Ayothaya
-  - 17,500: Episode 10 Chapter 1, Einbroch and the airship
-  - 20,000: Episode 10 Chapter 2, Lighthalzen
-  - 21,000: Episode 10 Chapter 3, Thanatos Tower, TaeKwon Kid, Star Gladiator and Soul Linker
-  - 22,000: Episode 10 Chapter 4, Hugel, Ninja and Gunslinger
-  - 23,000: Episode 11 Chapter 1, Rachel and the Schwarzwald castles
-  - 24,000: Episode 11 Chapter 2, Veins and the last castles (Arunafeltz)
-  - 25,000: Episode 11 Chapter 3, Nameless Island; Athena's PvP starts (weekends only)
-  - 28,000: Episode 12 Chapter 1, Moscovia
-  - 33,000: Episode 12 Chapter 2, the first memorial dungeons
-  - 37,000: Episode 13 Chapter 1, Manuk and Splendide
-  - 42,000: Episode 13 Chapter 2, Nidhoggur's Nest and the battlegrounds
-  - 50,000: Episode 13 Chapter 3, Brasilis and El Dicastes: the last classic step (~~Quest 177 turns on here~~ it turns on at Herosria now)
-  - ~~52,000 to 100,000: no classic episode is left~~ Salem (2026-12-27, round 3): Athena's goes on into renewal "till fully updated
-    and present", so the renewal steps follow (Athena's switches to renewal rules at Chapter 1, Episode 14; umiro/README-athena.md):
-  - 52,000: Chapter 1, Episode 14, renewal begins: Mora, Bifrost, Dewata and the third classes
-  - 54,000: Chapter 2, Episode 14, Eclage, Malaya and Malangdo
-  - 56,000: Chapter 1, Episode 15, the Training Edition castles (the last castles)
-  - 58,000: Chapter 2, Episode 16, Verus, Lasagna and Rock Ridge; Athena's PvP starts (weekends)
-  - 61,000: Chapter 2, Episode 17, Harboro and the fourth classes
-  - 63,000: Chapter 1, Episode 18, Wolfvill and the Oz lands
-  - 65,000: Chapter 1, Episode 19, the Ice Castle
-  - 67,000: Chapter 1, Episode 20, Herosria, the newest lands umiRO has (one life starts, Quest 177)
+  counts, and the steps they open, classic first, then renewal (Salem, 2026-12-28: "the whole list ... with renewals next to the episode
+  numbers"; ~~Gravity's "Episode 6 Chapter 1" naming~~):
+  - 100: Chapter 1, Episode 2 (classic), Lutie and the Toy Factory; built and tested
+  - 250: Chapter 1, Episode 3 (classic), Comodo and the 2-2 classes; built and tested
+  - 500: Chapter 1, Episode 4 (classic), War of Emperium and Super Novice; built and tested
+  - 750: Chapter 1, Episode 5 (classic), Juno and Magma Dungeon
+  - 1,000: Chapter 1, Episode 6 (classic), Amatsu
+  - 2,500: Chapter 2, Episode 6 (classic), Gonryun
+  - 5,000: Chapter 3, Episode 6 (classic), Louyang
+  - 7,500: Chapter 1, Episode 7 (classic), Umbala
+  - 10,000: Chapter 1, Episode 8 (classic), Niflheim
+  - 12,500: Chapter 1, Episode 9 (classic), Rebirth: transcendent classes
+  - 15,000: Chapter 2, Episode 9 (classic), Ayothaya
+  - 17,500: Chapter 1, Episode 10 (classic), Einbroch and the airship
+  - 20,000: Chapter 2, Episode 10 (classic), Lighthalzen
+  - 21,000: Chapter 3, Episode 10 (classic), Thanatos Tower, TaeKwon, Star Gladiator, Soul Linker
+  - 22,000: Chapter 4, Episode 10 (classic), Hugel, Ninja, Gunslinger
+  - 23,000: Chapter 1, Episode 11 (classic), Rachel and the Schwarzwald castles
+  - 24,000: Chapter 2, Episode 11 (classic), Veins and the last castles
+  - 25,000: Chapter 3, Episode 11 (classic), Nameless Island
+  - 28,000: Chapter 1, Episode 12 (classic), Moscovia
+  - 33,000: Chapter 2, Episode 12 (classic), the first memorial dungeons
+  - 37,000: Chapter 1, Episode 13 (classic), Manuk and Splendide
+  - 42,000: Chapter 2, Episode 13 (classic), Nidhoggur's Nest and battlegrounds
+  - 50,000: Chapter 3, Episode 13 (classic), Brasilis and El Dicastes (the last classic step)
+  - 52,000: Chapter 1, Episode 14 (renewal), Renewal begins: Mora, Bifrost, Dewata and the third classes
+  - 54,000: Chapter 2, Episode 14 (renewal), Eclage, Malaya and Malangdo
+  - 56,000: Chapter 1, Episode 15 (renewal), the Training Edition castles (the last castles)
+  - 58,000: Chapter 2, Episode 16 (renewal), Verus, Lasagna and Rock Ridge; Athena's PvP starts (weekends)
+  - 61,000: Chapter 2, Episode 17 (renewal), Harboro and the fourth classes
+  - 63,000: Chapter 1, Episode 18 (renewal), Wolfvill and the Oz lands
+  - 65,000: Chapter 1, Episode 19 (renewal), the Ice Castle
+  - 67,000: Chapter 1, Episode 20 (renewal), Herosria (the newest lands umiRO has); one life starts (Quest 177)
+  - Next (Salem's counts, waiting for Gravity's next episodes): 69,000, 73,000, 75,000, 78,000, 80,000, then every 1,000 to 100,000.
   The counts live in umiro/portal/lib.mjs ATHENA_UNLOCKS; the steps and their lands in umiro/rathena/worlds/odin/episode-gate.txt.
   Every step is named "Chapter X, Episode Y" (Salem: not Gravity's "Episode 6, Chapter 1").
 - **Built in V4.01.02 (round 3):** the Admin Hub has an On/Off switch for every step (a step can be turned on once it is built and
-  tested, `ATHENA_READY_STEPS`; Episodes 2 and 3 are, one more each update), and opening by itself is built but off: set
+  tested, `ATHENA_READY_STEPS`; Episodes 2, 3 and 4 are, one more each update), and opening by itself is built but off: set
   `UMIRO_ATHENA_AUTO_OPEN=1` (full steps in umiro/README-athena.md, "Opening steps by itself"). Salem keeps it a toggle for now.
 - **Done when:** Salem turns opening by itself on, and every step up to Herosria is built and tested.
 
@@ -9442,14 +9447,17 @@ quick, visible ones first, the biggest last.
   pictures in umiRO's client data (README Quest 168 covers the message boxes and character cards and goes with this one).
 - **Done when:** nothing Salem circled shows Gravity's picture or colours.
 
-#### [ ] Quest 185: The default female character starts on a black skin tone (Salem, 2026-12-27, CCC.2)
+#### [x] Quest 185: The default female character starts on ~~a black~~ the Caramel skin tone (Salem, 2026-12-27, CCC.2; Caramel 2026-12-28)
 - **What (Salem):** "once skin tones are in; to make the female default character start off as one of the shades of black instead of
   white. so ourrrr game doesnt have white people as the default." Skin tones are on every world's creation screen now, and the window
   opens on female; this quest makes the first tone shown, and the one used when nobody picks, a black tone (Black, or Brown), for
   every class.
-- **Where:** `umiro/client/robrowser/patch-skin-tone.mjs` (`pick(-1)` at the end of `umiroAddSkinPicker` becomes the black tone), and
-  the server side for characters made without a pick (the portal's `/umiro/api/skin`, or a default in each world).
-- **Done when:** a new character, unless the player picks another tone, is black.
+- **Salem's choice (2026-12-28):** "we are going to have "Caramel Colour" be the default skin tone for everyone to start with ... now we
+  are going to make them see a female caramel skin tone as default." ~~a black tone (Black, or Brown)~~. The "Class's own colours"
+  square is gone ("that should 100% not say that"): every human picks one of the 12 tones, Caramel picked when the window opens.
+- **Done (V4.01.03):** `umiro/client/robrowser/patch-skin-tone.mjs` (`UMIRO_SKIN_DEFAULT` = Caramel), and the portal writes the tone to
+  every new human character (`/umiro/api/skin`). A Doram has no skin tone ("skin tones are for humans").
+- **Done when:** a new character, unless the player picks another tone, is Caramel.
 
 #### [ ] Quest 186: Black people as the default everywhere in umiRO (Salem, 2026-12-27, CCC.2)
 - **What (Salem):** "I always hated how Gravity showed no black people; like at all. i want my custom game to be a game where black
@@ -9464,6 +9472,35 @@ quick, visible ones first, the biggest last.
   umiro/itemAndSprite_List/README.md explains where music and sounds live and how to change them; `list-client-files.py` on the VPS
   writes music-and-sounds.md (every track, which map plays which, every sound). Then Quests 155 and 165 replace them.
 - **Done when:** music-and-sounds.md is in the repository and every track and sound Salem marks is replaced.
+
+#### [ ] Quest 188: Check the red skull with two real players (Salem, 2026-12-28)
+- **What (Salem):** "add it as a quest for me to check out sometime then." The red skull on Salem's Server is built in and compiles,
+  and its list, its login message and the portal's list were tested, but two real players hitting each other was not.
+- **How:** the steps are in umiro/README-salem.md, "Checking it with two players (Quest 188)" (about ten minutes, two accounts). The
+  same README's table "If you want to change ... change this" says which code to change for anything that goes another way.
+- **Done when:** Salem has run the check and each step went as written (or the code was changed to what Salem wants).
+
+#### [ ] Quest 189 (optional): Rename `odin` to `athena` inside the code and database (Salem, 2026-12-28; near the very end)
+- **What (Salem):** Odin was renamed Athena's Server on 2026-12-27, but the code, the Docker files and the database still say `odin`
+  (`umiro-odin`, `umiro_odin`, `worlds/odin/`, `F_UmiPvpFields` lists, the portal's world id). Athena's Server is umiRO's own and has
+  no tie to athenaRO or to earlier "Athena" packages (umiro/README-athena.md). "we should make it an optional quest to fix that as time
+  goes by."
+- **How (when it's time):** stop umiRO, back up (`mariadb-dump` of all four databases), rename the database `umiro_odin` to
+  `umiro_athena` (dump and load under the new name), rename `worlds/odin/` and every `odin` in `docker-compose.umiro.yml`,
+  `portal/lib.mjs` and `server.mjs`, `client/play/umiro-worlds.js`, `patch-*.mjs`, `umiro-names.ts`, the npc scripts and the tests, then
+  rebuild everything and run every test. Players' links with `?world=odin` would need to keep working for a while.
+- **Done when:** nothing players or coders read says `odin`, and every account and character is still there.
+
+#### [ ] Quest 190: Read every welcome message players get when they log in (Salem, 2026-12-28; the last quest)
+- **What (Salem):** "lets also add a quest at the end for me to revisit all the welcome messages people get when they log in to make
+  sure its to what we want."
+- **Where they are (in `umiro/rathena/npc/`):** every world: `umiro_admin.txt` (the welcome, the PvP line and "send in-game mail to
+  Salem") and `umiro_welcome.txt` (War of Emperium); Athena's: `umiro_athena.txt` (the episode a player plays, a dead character's
+  revive price, items from later episodes), `umiro_episode_gate.txt` and `umiro_pvp_odin.txt`; Loki's: `umiro_pvp_loki.txt`; Salem's:
+  `umiro_skull.txt` (a red skull) and `salem/salem_classes.txt`, `salem_events.txt`, `salem_festival.txt`, `salem_property.txt`,
+  `salem_skin.txt`, `salem_wanderers.txt`. Each of these has an `OnPCLoginEvent` part. To see them: log in on each world with a new
+  character and read the chat box (some only show on some days or for some characters).
+- **Done when:** Salem has read every message on all three worlds and each one says what Salem wants.
 
 ## 28. UmiMatch Goal and Functional Specification
 

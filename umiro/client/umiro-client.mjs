@@ -14,7 +14,7 @@ const { createApp, resolveCorsOrigins } = await import('./src/app.js');
 const { readAliases, aliasUrl } = await import('./map-aliases.mjs');
 const { overlayKey, withOverlay, luaOverlayKey, withLuaOverlay } = await import('./umiro-text.mjs');
 const { HOUSE_MAPS } = await import('./house-maps.mjs');
-const { skinRequest, skinPalette } = await import('./skin-palettes.mjs');
+const { skinRequest, skinPalette, onyxRequest, onyxPalette } = await import('./skin-palettes.mjs');
 const { WILD_HOUSES, ROOM_DOORS } = await import('./house-art-list.mjs');
 const { parseRsw, parseGat, buildingAtDoor, pickFor, withHouseArt } = await import('./house-art.mjs');
 
@@ -124,6 +124,14 @@ for (const [map, [official]] of Object.entries(HOUSE_MAPS)) aliases.set(map, off
     const skin = (req.method === 'GET' || req.method === 'HEAD') ? skinRequest(req.url) : null;
     if (skin) {
       const pal = skinPalette(await Client.getFile(skin.sprite).catch(() => null), skin.tone);
+      if (!pal) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': pal.length, 'cache-control': 'max-age=86400', 'access-control-allow-origin': '*' });
+      return res.end(req.method === 'HEAD' ? undefined : pal);
+    }
+    // Onyx hair (skin-palettes.mjs): hair palette 100 is made from the style's own dye palettes 1 and 2.
+    const onyx = (req.method === 'GET' || req.method === 'HEAD') ? onyxRequest(req.url) : null;
+    if (onyx) {
+      const pal = onyxPalette(await Client.getFile(onyx.a).catch(() => null), await Client.getFile(onyx.b).catch(() => null));
       if (!pal) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': pal.length, 'cache-control': 'max-age=86400', 'access-control-allow-origin': '*' });
       return res.end(req.method === 'HEAD' ? undefined : pal);

@@ -22,7 +22,8 @@ export function skinRequest(url) {
   if (!m) return null;
   const tone = Number(m[3]) - SKIN_FIRST;
   if (!(tone >= 0 && tone < TONES.length)) return null;
-  return { tone, sprite: `${SPRITE}${m[2]}/${m[1]}_${m[2]}.spr`.toLowerCase() };
+  // Not lowercased: the client server's own lookup ignores case, and lowercasing the CP949 bytes (read as Latin-1) would change them.
+  return { tone, sprite: `${SPRITE}${m[2]}/${m[1]}_${m[2]}.spr` };
 }
 
 /** Is this colour a skin shade? Warm (hue 8 to 40 degrees), red >= green >= blue, light enough, not grey, not vivid. */
@@ -48,6 +49,46 @@ export function skinPalette(spr, tone) {
     out[i * 4] = Math.min(255, Math.round(tr * k));
     out[i * 4 + 1] = Math.min(255, Math.round(tg * k));
     out[i * 4 + 2] = Math.min(255, Math.round(tb * k));
+  }
+  return out;
+}
+
+// ---- Onyx hair (Salem, 2026-12-28: "pitchblack hair too (called; "Onyx")"), humans only ----------------------------------------
+// The creation window's Onyx square asks for hair palette 100: data/palette/머리/머리<style>_<sex>_100.pal. Gravity's files give each
+// style its dye palettes 1 to 8, which differ from each other only in the hair's shades. This server reads two of them, finds the
+// shades that differ (the hair), and turns those to near-black, keeping their light and shade with a faint blue shine; the face and
+// everything else stay as they are. No new game file is needed.
+export const ONYX_HAIR = 100;
+const HEAD = '\u00b8\u00d3\u00b8\u00ae'; // 머리 in CP949
+const HAIR_PAL = new RegExp(`^data/palette/${HEAD}/${HEAD}(\\d+)_(\u00b3\u00b2|\u00bf\u00a9)_(\\d+)\\.pal$`, 'i');
+
+/** For an Onyx hair palette request, the two dye palettes to compare; null for anything else (Doram hair is in another folder). */
+export function onyxRequest(url) {
+  let p;
+  try { p = decodeURIComponent(new URL(url, 'http://x').pathname); } catch { return null; }
+  const m = p.replace(/^\/+/, '').replace(/\\/g, '/').match(HAIR_PAL);
+  if (!m || Number(m[3]) !== ONYX_HAIR) return null;
+  const base = `data/palette/${HEAD}/${HEAD}${m[1]}_${m[2]}_`;
+  return { a: `${base}1.pal`, b: `${base}2.pal` };
+}
+
+/** Palette `a` with every shade that differs between `a` and `b` (the hair) turned to onyx, as a 1,024-byte .pal file. */
+export function onyxPalette(a, b) {
+  if (!a || !b || a.length < 1024 || b.length < 1024) return null;
+  const out = Buffer.from(a.subarray(0, 1024));
+  const hair = [];
+  for (let i = 1; i < 256; i++) {
+    const k = i * 4;
+    if (a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2]) hair.push(i);
+  }
+  if (!hair.length) return out;
+  const lum = (i) => 0.299 * a[i * 4] + 0.587 * a[i * 4 + 1] + 0.114 * a[i * 4 + 2];
+  const light = Math.max(1, ...hair.map(lum));
+  for (const i of hair) {
+    const k = lum(i) / light; // 0 (darkest) to 1 (lightest shade of this hair)
+    out[i * 4] = Math.round(10 + 46 * k);
+    out[i * 4 + 1] = Math.round(10 + 48 * k);
+    out[i * 4 + 2] = Math.round(14 + 60 * k);
   }
   return out;
 }
