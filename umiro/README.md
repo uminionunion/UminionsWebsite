@@ -398,7 +398,7 @@ one of the new lands. If something goes wrong, `@episode back` closes the newest
   in two hair dyes are the face, and the body entries with those colours are the skin (then the skin row, entries 128 to 135, if the
   face gives too few). Caramel first, humans only.
   `client/skin-palettes.mjs`, `client/robrowser/patch-skin-tone.mjs`; this README, "Skin tones"; check on the VPS with
-  `rathena/tools/check-skin-palette.py`.
+  ~~`rathena/tools/check-skin-palette.py`~~ (round 6: `docker exec $(docker ps -qf name=umiro-client) node /app/check-skin.mjs`).
 - **Athena's Server, every step:** every switch from Chapter 2, Episode 2 to Chapter 7, Episode 1 is built and tested (on in order,
   off one at a time; `tests/e2e-athena-switches.mjs`). The third and expanded classes open with Chapter 5, Episode 1, the Doram with
   Chapter 5, Episode 4, the fourth classes with Chapter 6, Episode 1; one life starts at Chapter 7, Episode 1 (README-athena.md).
@@ -432,6 +432,23 @@ one of the new lands. If something goes wrong, `@episode back` closes the newest
   `@episode step 103` takes a step's number, and the Episode Keeper asks for the chapter, then the episode.
 - **Players' characters and the world's step stay as they are:** the database keeps the step's number, so a world at Gravity's
   Episode 3 shows "Chapter 1, Episode 3" before and after.
+
+## Round 6, AnotherTinyOne (Salem 2026-12-28, 05:14 UTC list): classes guide, skin, the window, renewal
+
+- **Classes (A):** README-athena.md, "Classes: when each one opens, and how": every class with its step, its job-change quest, how it
+  opens and closes, how to move or take one out, and the test. The last step opens no class; it only switches on one life.
+- **Skin tones (B, C):** found from the colours every first class shares (the real art keeps no skin row; Salem's check showed
+  `ff00ff` filler there). New checker inside the game page's container: `docker exec $(docker ps -qf name=umiro-client) node
+  /app/check-skin.mjs` ("Skin tones", Round 6).
+- **The window (D1 to D7, D9):** Athena's "18+ ..." lines and Loki's and Salem's 18+ texts are now notes behind a faded "18+" above each
+  world's Online and "i" (hover, or tap on a phone; `UMIRO_AGE_NOTES`, `AgeNote`); Athena's lines in two rows (the step beside the first
+  unlock, "Latest Chapter/Episode & Classes" beside the second); the "Recommended to start here:" label at the left with its point out
+  of its left side, and no repeat of it in Salem's note; shorter War of Emperium and PvP lines ("WoE: Tuesdays & Saturdays" / "Next
+  WoE: Tue 5:30", "WoE: Every- Day- From 5:30PM-7:30PM", "WoE- Becomes Unlocked" / "During: Ch 2, Ep 1", "Every Night, 8PM-8AM.",
+  "Sun, Tue, Wed, Thu", "PVP Opens Ch 5, Ep 4" / "Then on Weekends; Midnight to Midnight."); the title a few pixels up to meet the
+  swords' middle. All in `includes/uhub/src/features/umiro/UmiroGame.tsx`.
+- **Renewal rules (D8):** Athena's world on renewal rules loads its episode switch (the round 5 fix), and on renewal rules every
+  renewal switch walks on and off, the episode test passes, and players log in and play.
 
 ## umiRO on the development server
 
@@ -2191,10 +2208,26 @@ test is now only used when entries 128 to 135 hold nothing skin-like. The face i
 head's palette with the tone too: `data/palette/머리/머리<style>_<sex>_<hair>_s<100 + tone>.pal` (hair 0 = the head sprite's own
 colours, 100 = Onyx, others = Gravity's hair dye), made by the client server (`headSkinRequest`, `headSkinPalette`); a change of body
 palette refreshes the head's (`EntityView.js`, patched by `patch-skin-tone.mjs`). Players see it on every character with a tone, in
-the creation window, the character screen and the game. To check the skin row on the real data, run
-`python3 umiro/rathena/tools/check-skin-palette.py /root/umiro-client-data` on the VPS: it prints entries 128 to 135 of a few bodies and
-a head, how many look like skin, and which body entries the face's colours pick (what umiRO tones). The face palette keeps the hair:
-entries that differ between the style's two dyes are hair and never change (`headSkinPalette` with the dyes). Dyeing clothes is Quest 191.
+the creation window, the character screen and the game. The face palette keeps the hair: entries that differ between the style's two
+dyes are hair and never change (`headSkinPalette` with the dyes). Dyeing clothes is Quest 191.
+
+**Round 6 (Salem 2026-12-28, after the round 5 check on the VPS):** Salem ran the round 5 checker on the real game data, and entries
+128 to 135 of the Novice, Swordman and Magician bodies are all `ff00ff` (filler Gravity never draws with), and the head's dye palettes
+gave no face colours, so on the real art round 5 still fell back to the colour test and dyed the Novice's clothes. The skin is now
+found from **the colours every class shares**: every first class (Novice, Swordman, Magician, Archer, Acolyte, Merchant, Thief) wears
+different clothes but has the same skin, so the warm, light colours that most of their body sprites of one sex actually draw with
+(counted from each sprite's pixels, `sprUsage`) are the skin (`sharedSkinColours`, `firstClassBodies` in `client/skin-palettes.mjs`;
+the client server works them out once per sex). A body's skin entries are the entries it draws with that have one of those colours;
+the face's are the head's entries with those colours that aren't hair. Then, only if those find nothing: the face's colours, entries
+128 to 135, the colour test. The old checker (`rathena/tools/check-skin-palette.py`) is gone; the new one runs inside the game page's
+container, reads the game data exactly as the game does and uses the same code, so it shows what players get. On the VPS, in Hostinger's
+terminal, from any folder:
+```
+docker exec $(docker ps -qf name=umiro-client) node /app/check-skin.mjs
+```
+For each sex it prints which first-class bodies it read, the skin colours they share, the entries the Novice draws with, every entry
+Caramel changes on the Novice (these should be its skin only) and every face entry it changes on hair style 2. (The round 5 command
+failed from `/root` because it was a path inside the site folder: `cd /docker/uminionclassicv001` first for any `umiro/...` path.)
 How it works: a tone is a body palette, the "clothes colour" look, numbers 100 to 111 (`max_cloth_color: 111` in Salem's
 `battle_conf.txt`; the Union Stylist's dyes stay at the official 0 to 7). When the browser asks for palette 100 to 111 of a class,
 the umiRO client server makes it on the spot from that class's own sprite colours, turning only the skin shades (found by colour:

@@ -486,17 +486,18 @@ test('umiRO window, second round (Salem, 2026-12-27): words, sizes, buttons, WoE
   assert.match(win, /UMIRO_TEXT_SCALE = \{ computer: 2, phone: 1\.5 \}/);
   // F, G, J: Salem's words, with "..." and "<<<".
   for (const piece of [
-    "Latest Chapter/Episode & Classes (18+only; Not Moderated [There's", 'rarely checked mailbox',
-    'umiRO customs: [new maps, quests, mounts,NPCs, & more]', 'Everyone else start here; try', 'Keep the Posvibes up Yall!!',
+    // round 6 (7A, 7B): the 18+ parts are the "18+" notes now (UMIRO_AGE_NOTES); the about lines keep the rest.
+    "(18+only; Not Moderated [There's no one to report to", 'rarely checked mailbox',
+    "short: 'umiRO customs: [new maps, quests, mounts,NPCs, &'", "rest: ' more] Latest Chapter/Episode & Classes'", 'Everyone else start here; try', 'Keep the Posvibes up Yall!!',
     'Renewal: Rates 100x / 100x / 10x (base EXP / job EXP / drops). Little-to-Medium Customizations',
     'Renewal: Rates 50x / 50x / 10x (base EXP / job EXP / drops) Very-Heavy-in-Customizations.',
     'preRenewal: Rates 1x / 1x / 1x (base EXP / job EXP / drops) - Classic. Very Very Very-Tiiiiiiny-Modifications. Just a Real, Core, Hard: Game.',
     'This is a Very Heavily Customized Game with PVP also enabled 90% of the week.', 'join usss here at Athena',
-    'data-umiro-fold="open"', '&lt;&lt;&lt;', 'data-umiro-recommended',
+    'data-umiro-fold="open"', '&lt;&lt;&lt;', // ~~'data-umiro-recommended'~~ round 6 (D4): the yellow label says it
     // H: WoE on the left, PvP on the right.
-    "'WoE: Tuesdays and Saturdays'", "'WoE: Every- Day-'", "'WoE- Becomes: Unlocked;'", 'PVP:',
+    "'WoE: Tuesdays & Saturdays'", 'WoE: Every- Day- From', "'WoE- Becomes Unlocked'", 'PVP:', // round 6 (5A to 5C)
     // F.3, F.4 and Note 4: Athena's steps and the count.
-    "'Latest Chapter/Episode & Classes', '(18+only. Semi-', 'Moderated-around:', 'Chapter/&Episode Upgrades.'",
+    "const latestLine = 'Latest Chapter/Episode & Classes';", "odin: '(18+only. Semi-Moderated-around: Chapter/&Episode Upgrades.)'", // round 6 (D1, D2, 7C)
     'ppl*<sup>2</sup>', 'logged on now at once.', 'data-umiro-athena-count="half"', 'data-umiro-athena-count="reached"',
   ]) assert.ok(win.includes(piece), piece);
   // I: each world's Play button.
@@ -629,7 +630,7 @@ test('umiRO round three (Salem, 2026-12-27, V4.01.02): renewal steps, switches, 
 test('umiRO window, round five layout (Salem, 2026-12-28): groups with no gaps, platinum PvP, bright rule words, start here, top row, Quests 192 to 194', async () => {
   const win = await readFile(new URL('../../includes/uhub/src/features/umiro/UmiroGame.tsx', import.meta.url), 'utf8');
   const readme = await readFile(new URL('../../README.md', import.meta.url), 'utf8');
-  assert.match(win, /data-umiro-woe-group=\{world\.id\}>\{woe\.map\(\(line, i\) => <p key=\{i\} style=\{\{ margin: 0 \}\}>/, 'WoE lines have no gap between them');
+  assert.match(win, /data-umiro-woe-group=\{world\.id\}>\{woe\.map\(\(line, i\) => <p key=\{i\} className=\{[^\n]*?style=\{\{ margin: 0 \}\}>/, 'WoE lines have no gap between them');
   assert.match(win, /<p key=\{i\} style=\{\{ margin: 0 \}\}><span style=\{PLATINUM_TEXT\} data-umiro-pvp-line>/, 'PvP lines have no gap and are platinum');
   assert.match(win, /backgroundClip: 'text'/, 'platinum is a gradient in the letters');
   assert.match(win, /RULE_WORDS = \/\(preRenewal\|Renewal\|Classic\)\//, 'Renewal, preRenewal and Classic are picked out');
@@ -638,7 +639,7 @@ test('umiRO window, round five layout (Salem, 2026-12-28): groups with no gaps, 
   assert.match(win, /\{world\.id === 'salem' && <StartHere fs=\{fs\} \/>\}\s*<button/, 'the label sits right above Salem\'s Play button');
   assert.match(win, /#fcd34d/, 'the job-name yellow');
   assert.match(win, /data-umiro-top-label>umiRO<\/p>\s*<span \/>\s*<Swords/, 'umiRO sits over the swords, alone on the top row');
-  assert.match(win, /data-umiro-top-swords \/>\s*<h2[^>]*data-umiro-top-title>umiRO · uminion\.com's Private RagnarokOnline Server\*<\/h2>/, 'the title is right beside the swords');
+  assert.match(win, /data-umiro-top-swords \/>\s*(\{\/\*[^]*?\*\/\}\s*)?<h2[^>]*data-umiro-top-title>umiRO · uminion\.com's Private RagnarokOnline Server\*<\/h2>/, 'the title is right beside the swords');
   assert.match(win, /UMIRO_TEXT_SCALE = \{ computer: 2, phone: 1\.5 \}/, 'Salem: "This font size works"');
   for (const q of ['Quest 192: A background picture behind each server\'s title', 'Quest 193: Update the fonts of everything', 'Quest 194: Background pictures for everything in the umiRO window']) assert.ok(readme.includes(q), q);
   assert.ok(readme.includes('**480 x 132 pixels**'), 'Quest 192 gives the title rows\' size');
@@ -671,4 +672,29 @@ test('Athena\'s steps in umiRO\'s own Chapters and Episodes (Salem, 2026-12-28, 
   assert.deepEqual(world, lib.ATHENA_STEP_NAMES.map(n => [n.step, lib.episodeStepName(n.step)]), 'the game and the window name every step the same way');
   assert.match(gate, /@episode <chapter> \[ep\]/, '@episode takes umiRO\'s chapter, then episode');
   assert.match(gate, /\.@atcmd_parameters\$\[0\] == "step"/, '@episode step <number>');
+});
+
+test('umiRO window, round six (Salem, 2026-12-28, 05:14 UTC): 18+ notes, Athena\'s two rows, start-here point, short WoE and PvP lines, title', async () => {
+  const win = await readFile(new URL('../../includes/uhub/src/features/umiro/UmiroGame.tsx', import.meta.url), 'utf8');
+  assert.match(win, /loki: "\(18\+only; Not Moderated \[There's no one to report to but a rarely checked mailbox\./, 'Loki\'s 18+ note');
+  assert.match(win, /salem: '\(18\+only; Semi-Moderated \["We\\'re all just trying to have fun" -vibes\..*Posvibes up Yall!!"\]\)'/, 'Salem\'s 18+ note, whole');
+  assert.match(win, /odin: '\(18\+only\. Semi-Moderated-around: Chapter\/&Episode Upgrades\.\)'/, 'Athena\'s 18+ note');
+  assert.match(win, /loki: \{ short: 'Latest Chapter\/Episode & Classes' \}/, 'Loki\'s about line no longer carries the 18+ text');
+  assert.ok(!/salem: \{\s*\/\/[^\n]*\n\s*short: 'umiRO customs[^']*18\+only/.test(win), 'nor Salem\'s');
+  assert.match(win, /<AgeNote world=\{world\.id\} fs=\{fs\} \/>/, 'the 18+ label on every world');
+  assert.match(win, />18\+<\/button>/);
+  assert.match(win, /onMouseEnter=\{\(\) => setOpen\(true\)\}/, 'hover shows it');
+  assert.match(win, /addEventListener\('pointerdown', away\)/, 'a tap elsewhere hides it');
+  assert.match(win, /data-umiro-athena-group="text">\{stepLine\}<\/p>\s*<div[^>]*data-umiro-athena-group="first">/, 'the step beside the first unlock');
+  assert.match(win, /data-umiro-athena-group="latest">\{latestLine\}<\/p>\s*\{blue\.length/, '"Latest ..." beside the second unlock');
+  assert.match(win, /TIP_LEFT = '0\.9em'/); assert.match(win, /flex justify-start" data-umiro-start-here/, 'start-here at the left, its point from the left side');
+  assert.ok(win.includes(`salem: { short: "Max lvl 255/70 (A Medium-Hard Server that's UpToDate with the latest Class&Job releases.)" }`), 'Salem\'s note without the repeat');
+  assert.match(win, /\['WoE: Tuesdays & Saturdays', w \? \(w\.active \? `Live now, until \$\{bare\(w\.currentEnd\)\}` : `Next WoE: \$\{dayBare\(w\.nextStart\)\}`\)/);
+  assert.match(win, /`WoE: Every- Day- From \$\{tight\(start\)\}-\$\{tight\(end\)\}`/);
+  assert.match(win, /\['WoE- Becomes Unlocked', `During: \$\{shortStep\(w\.opensAt\)\}`\]/);
+  assert.match(win, /`Every Night, \$\{tight\(p\.nextStart, false\)\}-\$\{tight\(p\.nextEnd, false\)\}\.`/);
+  assert.match(win, /else if \(p\.rule === 'days'\) pvp = \[days\];/);
+  assert.match(win, /`PVP Opens \$\{shortStep\(p\.opensAt\)\}`/);
+  assert.ok(win.includes("'Then on Weekends; Midnight to Midnight.'"));
+  assert.match(win, /top: '-0\.09em' \}\} data-umiro-top-title/, 'the title a few pixels up');
 });

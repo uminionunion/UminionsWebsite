@@ -119,14 +119,7 @@ When Gravity releases a newer episode (Salem's next counts: 69,000, 73,000, 75,0
    give its classes their step in `F_UmiJobStep` (`npc/umiro_athena.txt`) if it brings classes.
 3. Run `e2e-athena-switches.mjs` on a renewal test world from the step before it, and the site's tests (`uhub-api/tests/umiro-button024.test.mjs`).
 
-**Classes and their steps** (Salem, 2026-12-28: third and fourth classes "released during their appropriate chapters and episodes";
-one life "doesnt start till last episode"): first and second classes from the start; the 2-2 classes Chapter 1, Episode 3; Super
-Novice Chapter 2, Episode 1; transcendent classes (Lord Knight and the rest) Chapter 2, Episode 8; TaeKwon, Star Gladiator and Soul
-Linker Chapter 3, Episode 4; Ninja and Gunslinger Chapter 4, Episode 1; third classes (Rune Knight and the rest) and the expanded
-classes (Kagerou, Oboro, Rebellion, Super Novice Expanded) Chapter 5, Episode 1; Doram (Summoner) Chapter 5, Episode 4; fourth classes
-(Dragon Knight and the rest, through the Fourth Class Mentor) Chapter 6, Episode 1; one life starts at Chapter 7, Episode 1, the last
-step, after all of them. Each class's job-change NPCs show at its step (`job-script:` lines in `episode-gate.txt`), and a character of
-a later class can't play an earlier episode (`F_UmiJobStep`).
+**Classes and their steps:** the full guide is the next part, "Classes: when each one opens, and how".
 
 ### Opening steps by itself (automatic opening)
 
@@ -253,6 +246,77 @@ test it any time with `@onelife on` (and `@onelife off`).
   24 hours, starting at the item's sell price. A bid takes the zeny at once; the next bid must be 5% higher. When someone bids more,
   the zeny comes back by in-game mail. When a lot ends, the winner gets it by mail; the zeny spent leaves the game; a lot nobody bid on
   goes by mail to StorytellingSalem. PvP is never on in `c_tower1`.
+
+## Classes: when each one opens, and how
+
+Salem (2026-12-28): "classes are the goal. and shouldnt really be part of any last steps ... quests all the way to fourth classes gotta
+be implemented into these episodes when its toggleable on and tested and toggleable off." So every class opens with its own step,
+through its job-change quest, and closes again when that step is turned off. The last step, Chapter 7, Episode 1, opens no class: it
+only switches on one life, after every class (fourth classes included) is already open.
+
+| Classes | Opens at (umiRO's name) | Step | What opens them | Where |
+|---|---|---|---|---|
+| First classes (Swordman, Magician, Archer, Acolyte, Merchant, Thief), the 2-1 classes (Knight, Wizard, Hunter, Priest, Blacksmith, Assassin) | Chapter 1, Episode 1 (from the start) | 11 | rAthena's official job-change quests, never hidden | `npc/jobs/1-1/`, `npc/jobs/2-1/` (rAthena) |
+| 2-2 classes (Crusader, Sage, Bard, Dancer, Monk, Alchemist, Rogue) | Chapter 1, Episode 3 | 31 | their job quests' NPCs show | `job-script: 2-2/` |
+| Super Novice | Chapter 2, Episode 1 | 41 | its job quest's NPCs show | `job-script: novice/supernovice` |
+| Transcendent classes (Lord Knight and the rest) and baby classes | Chapter 2, Episode 8 | 91 | Valkyrie Hall's rebirth quest and the transcendent job NPCs show | `job-script: valkyrie`, `2-1a/`, `2-2a/` |
+| TaeKwon, Star Gladiator, Soul Linker | Chapter 3, Episode 4 | 103 | their job quests' NPCs show | `job-script: 1-1e/taekwon`, `2-1e/`, `2-2e/` |
+| Ninja, Gunslinger | Chapter 4, Episode 1 | 104 | their job quests' NPCs show | `job-script: 1-1e/ninja`, `1-1e/gunslinger` |
+| Third classes (Rune Knight and the rest) and the expanded classes (Kagerou, Oboro, Rebellion, Super Novice Expanded, Star Emperor, Soul Reaper) | Chapter 5, Episode 1 (renewal rules) | 141 | their job quests' NPCs show | `job-script: 3-1/`, `3-2/`, `2e/`, `novice/supernovice_ex` |
+| Doram (Summoner) | Chapter 5, Episode 4 (renewal rules) | 162 | the Doram's job NPCs show | `job-script: doram/` |
+| Fourth classes, for every third and expanded class | Chapter 6, Episode 1 (renewal rules) | 172 | the Fourth Class Mentor in Prontera starts guiding players | `npc/umiro_fourth_trial.txt` |
+| (One life, no class) | Chapter 7, Episode 1 | 201 | a character that dies on Athena's is gone unless revived | `F_UmiOneLife` in `npc/umiro_athena.txt` |
+
+### How a class opens and closes
+
+1. **The quest is the official one.** Every class but the fourth classes changes job through rAthena's own job-change quest, the same
+   as on Loki's and Salem's: the NPCs, the tests and the items are rAthena's scripts in `npc/jobs/` (classic) or `npc/re/jobs/`
+   (renewal). umiRO doesn't rewrite them.
+2. **The step decides whether its NPCs are there.** `worlds/odin/episode-gate.txt` lists each class's scripts with a `job-script:`
+   line under its step (`episode: E.C` there is Gravity's numbering, the step's number). When Athena's world starts,
+   `rathena/entrypoint.sh` reads those lines, finds every NPC defined in those scripts, and writes them into
+   `F_UmiEpisodeJobs` (`npc/custom/umiro/generated_episode_gate.txt` inside the world). The world loads every job script, then hides
+   the NPCs of steps that aren't open yet (`disablenpc`). The log line "episode switch knows ... later job NPCs" counts them (193 on
+   classic rules, 669 on renewal rules).
+3. **Turning a step on shows them; turning it off hides them again.** `F_UmiEpisodeSet` (`npc/umiro_episode_gate.txt`) calls
+   `F_UmiEpisodeJobs` with the new step every time the step moves, forward or back, from the Admin Hub's switch, the Episode Keeper
+   or `@episode`. Nothing needs a restart.
+4. **A class can't be played in an episode before it.** A player who picks an earlier episode in the umiRO window, with a character
+   of a class that opens later, is told the class opens at that step and sent back to the character screen (`F_UmiJobStep` and
+   `OnPCLoginEvent` in `npc/umiro_athena.txt`). Those numbers have to match the table above.
+5. **Fourth classes are umiRO's own trial.** rAthena at the commit umiRO uses (1c33058) has no fourth-class job quest, so the Fourth
+   Class Mentor (`npc/umiro_fourth_trial.txt`, Prontera 155,193, the same NPC on all three worlds) stands in: a third or expanded class
+   at base 200 / job 70 defeats 300 monsters of level 150 or more and becomes its fourth class. On Athena's it turns everyone away
+   before step 172 ("Fourth classes come to this world at Chapter 6, Episode 1"). When rAthena adds Gravity's fourth-class quest, it
+   can replace the Mentor: add its folder as a `job-script:` line under `episode: 17.2` and take the Mentor's line out of
+   `worlds/*/scripts.conf`.
+6. **Renewal classes need renewal rules.** Third, expanded, Doram and fourth classes only exist on renewal rules, so Athena's world
+   has to be switched to renewal before Chapter 5, Episode 1 ("Switching Athena's Server to renewal" above). The switch refuses steps
+   141 and up on classic rules.
+
+### Changing when a class opens, or taking one out
+
+- **Open a class at another step:** move its `job-script:` line in `worlds/odin/episode-gate.txt` under that step's `episode:` line,
+  and change its number in `F_UmiJobStep` (`npc/umiro_athena.txt`) to the same step; for the fourth classes, also the `172` in
+  `npc/umiro_fourth_trial.txt`. Then rebuild and restart Athena's (`$C build umiro-odin && $C up -d umiro-odin`) and run the switch
+  test below.
+- **Take a class out of Athena's for now:** move its `job-script:` line under a step that hasn't opened yet (its NPCs stay hidden), or
+  under the last step. To take it out for good, also take its scripts out of the world: in `rathena/entrypoint.sh` the job scripts are
+  loaded from rAthena's `npc/scripts_jobs.conf`; put the class's lines in the world's own `scripts.conf` as `delnpc:` entries
+  (rAthena's way to unload a script).
+- **Put one back:** undo the line you moved, rebuild and restart.
+- **Loki's and Salem's** have no switch: every class is open from the start there (Loki's newest classes, Salem's with umiRO's own class
+  upgrades). Nothing here changes them.
+
+### Testing it
+
+`node umiro/tests/e2e-athena-switches.mjs` (umiro/README.md, "Tests") turns every step on in order and off one at a time in a running
+world. At each step it checks one of the step's job NPCs is there (Summoner at Chapter 1, Episode 3; Esseray at Chapter 2, Episode 1;
+Assassin Cross in Valkyrie Hall at Chapter 2, Episode 8; the Alchemist Spirit at Chapter 3, Episode 4; Akagi at Chapter 4, Episode 1;
+a third-class guild NPC at Chapter 5, Episode 1; the Doram's at Chapter 5, Episode 4), that the Fourth Class Mentor turns players away
+at Chapter 5, Episode 4 and guides them at Chapter 6, Episode 1, that one life is off at Chapter 6, Episode 3 and on at Chapter 7,
+Episode 1, and, turning each step off, that its job NPC is hidden again. For the renewal steps, run it on renewal rules with
+`UMIRO_SWITCH_FROM=133`. Last run 2026-12-28: every classic step (241 checks) and every renewal step (189 checks) passed.
 
 ## Fourth classes
 
