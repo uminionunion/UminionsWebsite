@@ -14,7 +14,7 @@ const { createApp, resolveCorsOrigins } = await import('./src/app.js');
 const { readAliases, aliasUrl } = await import('./map-aliases.mjs');
 const { overlayKey, withOverlay, luaOverlayKey, withLuaOverlay } = await import('./umiro-text.mjs');
 const { HOUSE_MAPS } = await import('./house-maps.mjs');
-const { skinRequest, skinPalette, onyxRequest, onyxPalette } = await import('./skin-palettes.mjs');
+const { skinRequest, skinPalette, onyxRequest, onyxPalette, headSkinRequest, headSkinPalette, faceColours, faceReference } = await import('./skin-palettes.mjs');
 const { WILD_HOUSES, ROOM_DOORS } = await import('./house-art-list.mjs');
 const { parseRsw, parseGat, buildingAtDoor, pickFor, withHouseArt } = await import('./house-art.mjs');
 
@@ -123,7 +123,20 @@ for (const [map, [official]] of Object.entries(HOUSE_MAPS)) aliases.set(map, off
     // Skin tones (skin-palettes.mjs): body palettes 100 to 111 are made from the class's own sprite colours.
     const skin = (req.method === 'GET' || req.method === 'HEAD') ? skinRequest(req.url) : null;
     if (skin) {
-      const pal = skinPalette(await Client.getFile(skin.sprite).catch(() => null), skin.tone);
+      // The face's colours (hair style 2's two dyes) tell which of the body's entries are skin (skin-palettes.mjs skinEntries).
+      const ref = faceReference(skin);
+      const face = faceColours(await Client.getFile(ref.a).catch(() => null), await Client.getFile(ref.b).catch(() => null));
+      const pal = skinPalette(await Client.getFile(skin.sprite).catch(() => null), skin.tone, face);
+      if (!pal) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': pal.length, 'cache-control': 'max-age=86400', 'access-control-allow-origin': '*' });
+      return res.end(req.method === 'HEAD' ? undefined : pal);
+    }
+    // The face with the skin tone (skin-palettes.mjs): the head's palette (its own colours, a hair dye or Onyx) with entries 128 to 135 toned.
+    const face = (req.method === 'GET' || req.method === 'HEAD') ? headSkinRequest(req.url) : null;
+    if (face) {
+      const get = (f) => Client.getFile(f).catch(() => null);
+      const base = face.onyx ? onyxPalette(await get(face.onyx.a), await get(face.onyx.b)) : await get(face.sprite || face.palette);
+      const pal = headSkinPalette(base, face.tone, await get(face.dyes.a), await get(face.dyes.b));
       if (!pal) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': pal.length, 'cache-control': 'max-age=86400', 'access-control-allow-origin': '*' });
       return res.end(req.method === 'HEAD' ? undefined : pal);

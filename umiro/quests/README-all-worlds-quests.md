@@ -21,7 +21,10 @@ How everything fits together: [../README.md](../README.md).
 | 181 | A development copy the same as the live one, for VS Code | open | a second compose project on the VPS |
 | 178 | Every new character starts with a black skin tone; the other tones unlock with unionTokens or unionDollars (settled: the characters' skin tone) | open | `client/robrowser/patch-skin-tone.mjs`, `setCreationSkin` in `portal/server.mjs` |
 | 189 (optional, near the end) | Rename `odin` to `athena` inside the code and database | open | every `odin` in `umiro/` and the `umiro_odin` database |
-| 190 (the last) | Read every welcome message players get when they log in, on all three worlds | open | the `OnPCLoginEvent` parts of the npc scripts (root README, Quest 190) |
+| 190 (at the end) | Read every welcome message players get when they log in, on all three worlds | open | the `OnPCLoginEvent` parts of the npc scripts (root README, Quest 190) |
+| 192 | A background picture behind each server's title (each title row is 480 x 132 on a 1,600-wide computer screen, 356 x 138 on a phone) | open | `UmiroGame.tsx`, each card's title row (root README, Quest 192) |
+| 193 | Update the fonts of everything (the window and the game's windows) | open | `UmiroGame.tsx`, `patch-umiro-ui.mjs`, `patch-skin-tone.mjs` (root README, Quest 193) |
+| 194 (at the end) | Background pictures for everything in the umiRO window | open | `UmiroGame.tsx` (root README, Quest 194) |
 
 Done in V4.01.02 for every world: skin tones on the creation screen under the name box, the window opens on female, job names when
 pointing at the job pictures, one locked slot shown, staying logged in with the tab in the background (out 6 hours after logging in, then they log back in),

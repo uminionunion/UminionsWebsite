@@ -267,8 +267,10 @@ const CHAPTERED = new Set([6, 9, 10, 11, 12, 13, 14, 16, 17]);
 export const ATHENA_LAST_STEP = 201;
 // From here on Athena's steps are renewal episodes (Mora, Bifrost, Dewata and the third classes first): the world runs renewal rules.
 export const ATHENA_RENEWAL_STEP = 141;
-/** Steps whose lands and job NPCs have been checked in a test world, so the Admin Hub's toggle for them is live (one more per update). */
-export const ATHENA_READY_STEPS = Object.freeze([21, 31, 41]);
+/** Steps whose lands and job NPCs have been checked in a test world, so the Admin Hub's toggle for them is live. Salem (2026-12-28):
+ *  "go all the way till ... Chapter 1, Episode 20": every step, each walked On and Off by tests/e2e-athena-switches.mjs
+ *  (~~[21, 31]~~, ~~[21, 31, 41]~~, one more per update). */
+export const ATHENA_READY_STEPS = Object.freeze(ATHENA_UNLOCKS.map((u) => u.step));
 
 /** "Chapter 1, Episode 2", "Chapter 3, Episode 10". Salem (2026-12-27): umiRO's own way, the "Chapter 1 Episode 1" style, for every
  *  step (~~Gravity's "Episode 6, Chapter 1"~~, ~~"Episode 2" alone for episodes Gravity didn't split~~). The same as the world's own

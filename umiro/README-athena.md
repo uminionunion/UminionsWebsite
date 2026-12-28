@@ -26,7 +26,7 @@ Server" is umiRO's own and does not come from it or point to it. `umiro/includes
 | Current step | the database (`mapreg` rows `$umi_episode`, `$umi_chapter`) | Chapter 1, Episode 1 |
 | Steps and their lands, classes and castles | `rathena/worlds/odin/episode-gate.txt` | 31 steps |
 | People needed for each step | `umiro/portal/lib.mjs` `ATHENA_UNLOCKS` | 100 ... 67,000 |
-| Steps that are built and tested (their switch can be turned on) | `umiro/portal/lib.mjs` `ATHENA_READY_STEPS` | Chapter 1, Episodes 2, 3 and 4 (Episode 4 added 2026-12-28: the War of Emperium's first castles, the guild dungeons, Turtle Island, Super Novice) |
+| Steps that are built and tested (their switch can be turned on) | `umiro/portal/lib.mjs` `ATHENA_READY_STEPS` | every step, Chapter 1, Episode 2 to Chapter 1, Episode 20 (2026-12-28) |
 | Opening steps by itself | `UMIRO_ATHENA_AUTO_OPEN=1` in the portal's environment | off |
 | PvP | `rathena/npc/umiro_pvp_odin.txt` and `umiro/portal/lib.mjs` `PVP_RULES` | from Chapter 2, Episode 16 |
 | Earlier episodes, one life, the Auctioneer | `rathena/npc/umiro_athena.txt` | built |
@@ -94,23 +94,34 @@ Admin Hub → Site + traffic → ⚔ umiRO shows one On/Off switch for every ste
 - Renewal steps (141 on) only open when Athena's runs renewal rules (below). The portal and the game both refuse otherwise
   (`checkre(0)` in `F_UmiEpisodeSet`).
 
-### Making the next step "built and tested" (one more each update)
+### Every step is built and tested; adding a new one
 
-Salem (2026-12-27): "After each commit, the next episode gets built and tested with its toggle." For the next step (today Chapter 1, Episode 5;
-Chapter 1, Episode 4 was added on 2026-12-28):
+Salem (2026-12-27): "After each commit, the next episode gets built and tested with its toggle"; then (2026-12-28) "go all the way
+till ... Chapter 1, Episode 20". Every step from Chapter 1, Episode 2 to Chapter 1, Episode 20 is now built and tested
+(`ATHENA_READY_STEPS` in `portal/lib.mjs` is every step in `ATHENA_UNLOCKS`). The test `umiro/tests/e2e-athena-switches.mjs` walks
+them: it turns every ready step On with the Admin Hub's switch, in order, and in the game checks one of the step's lands (a player may
+stay), one of its job-change NPCs (it shows) and the War of Emperium (open from Chapter 1, Episode 4); then it turns them Off one at a
+time, newest first, and checks that each land closes again, a player standing in it goes to Prontera and its job NPC hides. It also
+checks that a step can't open before the one before it, that only the newest step can be turned Off, and that a renewal step can't
+open on classic rules. What each step opens is read from the world itself, so the test needs no change for a new step. Run the
+classic steps on a classic test world, and the renewal steps (`UMIRO_SWITCH_FROM=133`) on a renewal one.
 
-1. Read its block in `rathena/worlds/odin/episode-gate.txt`: every `map-prefix:` (its lands), `job-script:` (its job-change NPCs) and
-   `war-of-emperium:` line (castles). Compare with the step's real content (rAthena's `npc/pre-re/` or `npc/re/` scripts for that land).
-2. In a test world, open the steps in order up to it (Admin Hub switches, or `@episode`), and check: the world announces it; its lands
-   no longer send players back; its job NPCs show (the gate log line says how many it showed); the step before still works; then
-   turn it Off again and check the lands close and players go to Prontera.
-3. Add the step to `ATHENA_READY_STEPS` in `portal/lib.mjs`, add a line to the test `uhub-api/tests/umiro-button024.test.mjs`
-   (`ATHENA_READY_STEPS` is checked there), and note it in the testing record of `umiro/README.md` (Part 5).
-4. Add the step to `STEPS` in `umiro/tests/e2e-athena-switches.mjs` (one of its lands, one of its job-change NPCs if it has any, and
-   `woe: true` if the War of Emperium opens with it) and run that test against a test copy. It turns every ready step On with the
-   Admin Hub's switch, in order, checks each one in the game, then turns them Off one at a time, newest first, and checks that each
-   land closes and players standing in it go to Prontera. It also checks that a step can't open before the one before it, that only
-   the newest step can be turned Off, and that the next step that isn't built yet can't open.
+When Gravity releases a newer episode (Salem's next counts: 69,000, 73,000, 75,000, 78,000, 80,000, then every 1,000 to 100,000):
+
+1. Add its block to `rathena/worlds/odin/episode-gate.txt`: `episode: E.C`, then a `map-prefix:` line for each of its lands and a
+   `job-script:` line for each class it brings (rAthena's `npc/re/jobs/...`).
+2. Add `[step, count, 'its lands']` to `ATHENA_UNLOCKS` in `portal/lib.mjs`, move `ATHENA_LAST_STEP` (where one life starts) to it, and
+   give its classes their step in `F_UmiJobStep` (`npc/umiro_athena.txt`) if it brings classes.
+3. Run `e2e-athena-switches.mjs` on a renewal test world from the step before it, and the site's tests (`uhub-api/tests/umiro-button024.test.mjs`).
+
+**Classes and their steps** (Salem, 2026-12-28: third and fourth classes "released during their appropriate chapters and episodes";
+one life "doesnt start till last episode"): first and second classes from the start; the 2-2 classes Chapter 1, Episode 3; Super
+Novice Chapter 1, Episode 4; transcendent classes (Lord Knight and the rest) Chapter 1, Episode 9; TaeKwon, Star Gladiator and Soul
+Linker Chapter 3, Episode 10; Ninja and Gunslinger Chapter 4, Episode 10; third classes (Rune Knight and the rest) and the expanded
+classes (Kagerou, Oboro, Rebellion, Super Novice Expanded) Chapter 1, Episode 14; Doram (Summoner) Chapter 2, Episode 16; fourth classes
+(Dragon Knight and the rest, through the Fourth Class Mentor) Chapter 2, Episode 17; one life starts at Chapter 1, Episode 20, the last
+step, after all of them. Each class's job-change NPCs show at its step (`job-script:` lines in `episode-gate.txt`), and a character of
+a later class can't play an earlier episode (`F_UmiJobStep`).
 
 ### Opening steps by itself (automatic opening)
 
@@ -139,7 +150,8 @@ running world. Athena's is built classic today. Everything a character owns is k
 3. Rebuild and restart Athena's and the portal (the portal reads the same setting to allow renewal steps):
    `$C build umiro-odin && $C up -d umiro-odin umiro-portal`.
 4. Check: the Admin Hub's Athena box says "Rules: renewal", the step 141 switch is no longer marked "needs renewal rules first", and a
-   character logs in fine.
+   character logs in fine. Athena's log (`$C logs umiro-odin | grep "episode switch"`) should show "669 later job NPCs" and
+   "job NPCs checked", and no "infinity loop" (fixed 2026-12-28 with `freeloop` in `rathena/entrypoint.sh`).
 5. Then open Chapter 1, Episode 14 with its switch.
 
 To go back to classic: set `UMIRO_ATHENA_MODE=prere` and repeat step 3 (only before step 141 is opened: renewal lands and classes

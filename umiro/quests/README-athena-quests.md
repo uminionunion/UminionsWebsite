@@ -7,7 +7,7 @@ This page lists the ones about Athena's Server, in the order to do them, with wh
 
 | Quest | What | State | Connects to |
 |---|---|---|---|
-| Next step each update | Make the next Chapter and Episode "built and tested" (today Chapter 1, Episode 5; Episode 4 done 2026-12-28) and add it to `ATHENA_READY_STEPS` | one per update | `rathena/worlds/odin/episode-gate.txt`, `portal/lib.mjs`, README-athena.md "Making the next step built and tested" |
+| Next step | Every step to Chapter 1, Episode 20 is built and tested (2026-12-28); a newer Gravity episode goes in as README-athena.md says | when Gravity releases one | `episode-gate.txt`, `portal/lib.mjs` |
 | 189 (optional, near the end) | Rename `odin` to `athena` inside the code and database (Athena's Server is umiRO's own: no tie to athenaRO or eAthena) | open | README-athena.md, root README Quest 189 |
 | 175 | Athena's opens its next step by itself at its count | built, off (Salem keeps it a toggle) | `UMIRO_ATHENA_AUTO_OPEN`, `noteAthenaMilestone` in `portal/server.mjs` |
 | 176 | A separate running copy of Athena's for each earlier episode | the dropdown and rules are built in one shared copy; the copies are left | README-athena.md "Separate copies of Athena's for each episode" (eight steps) |

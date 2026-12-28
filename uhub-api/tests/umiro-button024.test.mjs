@@ -483,7 +483,7 @@ test('umiRO window, second round (Salem, 2026-12-27): words, sizes, buttons, WoE
   assert.match(win, /data-umiro-info=\{world\.id\}/);
   assert.match(win, /background: 'transparent', backgroundColor: 'transparent', boxShadow: 'none', border: '0 solid transparent' \}\} data-umiro-info/);
   // D: three times the old sizes on computers.
-  assert.match(win, /UMIRO_TEXT_SCALE = \{ computer: 2\.5, phone: 1\.5 \}/);
+  assert.match(win, /UMIRO_TEXT_SCALE = \{ computer: 2, phone: 1\.5 \}/);
   // F, G, J: Salem's words, with "..." and "<<<".
   for (const piece of [
     "Latest Chapter/Episode & Classes (18+only; Not Moderated [There's", 'rarely checked mailbox',
@@ -546,11 +546,11 @@ test('umiRO window, second round (Salem, 2026-12-27): words, sizes, buttons, WoE
 
 test('umiRO round three (Salem, 2026-12-27, V4.01.02): renewal steps, switches, earlier episodes, one life, Loki names, red skull, mail to Salem, slots', async () => {
   const lib = await import(new URL('../../umiro/portal/lib.mjs', import.meta.url));
-  // Athena's steps go on into renewal; renewal steps need renewal rules; Episodes 2, 3 and 4 are built and tested (Episode 4 in round 4).
+  // Athena's steps go on into renewal; renewal steps need renewal rules; every step is built and tested (Episode 4 in round 4, the rest in round 5).
   assert.deepEqual(lib.ATHENA_UNLOCKS.filter(u => u.step >= lib.ATHENA_RENEWAL_STEP).map(u => u.step), [141, 142, 151, 162, 172, 181, 191, 201]);
   assert.equal(lib.ATHENA_PVP_STEP, 162);
   assert.equal(lib.ATHENA_LAST_STEP, 201);
-  assert.deepEqual([...lib.ATHENA_READY_STEPS], [21, 31, 41]);
+  assert.deepEqual([...lib.ATHENA_READY_STEPS], lib.ATHENA_UNLOCKS.map(u => u.step)); // round 5: every step to Chapter 1, Episode 20
   assert.equal(lib.athenaStepName(21), 'Chapter 1, Episode 2');
   assert.equal(lib.athenaStepName(172), 'Chapter 2, Episode 17');
   assert.equal(lib.athenaStepName(201), 'Chapter 1, Episode 20');
@@ -624,4 +624,22 @@ test('umiRO round three (Salem, 2026-12-27, V4.01.02): renewal steps, switches, 
   // READMEs: one per world, one quest README per world plus one for all three, and the itemAndSprite_List.
   for (const f of ['README-athena.md', 'README-loki.md', 'README-salem.md', 'quests/README-athena-quests.md', 'quests/README-loki-quests.md', 'quests/README-salem-quests.md', 'quests/README-all-worlds-quests.md', 'itemAndSprite_List/README.md', 'itemAndSprite_List/items.md'])
     assert.ok((await read(`umiro/${f}`)).length > 200, f);
+});
+
+test('umiRO window, round five layout (Salem, 2026-12-28): groups with no gaps, platinum PvP, bright rule words, start here, top row, Quests 192 to 194', async () => {
+  const win = await readFile(new URL('../../includes/uhub/src/features/umiro/UmiroGame.tsx', import.meta.url), 'utf8');
+  const readme = await readFile(new URL('../../README.md', import.meta.url), 'utf8');
+  assert.match(win, /data-umiro-woe-group=\{world\.id\}>\{woe\.map\(\(line, i\) => <p key=\{i\} style=\{\{ margin: 0 \}\}>/, 'WoE lines have no gap between them');
+  assert.match(win, /<p key=\{i\} style=\{\{ margin: 0 \}\}><span style=\{PLATINUM_TEXT\} data-umiro-pvp-line>/, 'PvP lines have no gap and are platinum');
+  assert.match(win, /backgroundClip: 'text'/, 'platinum is a gradient in the letters');
+  assert.match(win, /RULE_WORDS = \/\(preRenewal\|Renewal\|Classic\)\//, 'Renewal, preRenewal and Classic are picked out');
+  assert.match(win, /<RatesLine text=\{UMIRO_WORLD_RATES\[world\.id\]\} \/>/, 'the rates line shows them bright gray');
+  assert.match(win, /UMIRO_START_HERE = 'Recommended to start here:'/);
+  assert.match(win, /\{world\.id === 'salem' && <StartHere fs=\{fs\} \/>\}\s*<button/, 'the label sits right above Salem\'s Play button');
+  assert.match(win, /#fcd34d/, 'the job-name yellow');
+  assert.match(win, /data-umiro-top-label>umiRO<\/p>\s*<span \/>\s*<Swords/, 'umiRO sits over the swords, alone on the top row');
+  assert.match(win, /data-umiro-top-swords \/>\s*<h2[^>]*data-umiro-top-title>umiRO · uminion\.com's Private RagnarokOnline Server\*<\/h2>/, 'the title is right beside the swords');
+  assert.match(win, /UMIRO_TEXT_SCALE = \{ computer: 2, phone: 1\.5 \}/, 'Salem: "This font size works"');
+  for (const q of ['Quest 192: A background picture behind each server\'s title', 'Quest 193: Update the fonts of everything', 'Quest 194: Background pictures for everything in the umiRO window']) assert.ok(readme.includes(q), q);
+  assert.ok(readme.includes('**480 x 132 pixels**'), 'Quest 192 gives the title rows\' size');
 });

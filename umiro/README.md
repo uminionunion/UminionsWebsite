@@ -288,8 +288,8 @@ connections and errors. The portal writes each world's state every minute to `um
   world inside: Odin was renamed Athena's Server on 2026-12-27; Athena's Server is umiRO's own, with no tie to athenaRO or to earlier
   "Athena" server packages such as eAthena; README-athena.md says more, and renaming `odin` inside the code is Quest 189). Each card's words are Salem's (`UmiroGame.tsx` UMIRO_WORLD_ABOUT, UMIRO_WORLD_RATES, UMIRO_WORLD_NOTES). Long texts show
   their first part with "..." after it; "..." opens the rest, followed by "<<<", which folds it again (closing the window folds them too).
-- **Text size:** every size in the window but the fine print is 2.5 times its old size on computers (1.5 times on phones; Salem
-  2026-12-28 "one size smaller all around", ~~three times~~), set by
+- **Text size:** every size in the window but the fine print is 2 times its old size on computers (1.5 times on phones; Salem
+  2026-12-28, one size smaller twice: ~~three times~~, ~~2.5 times~~), set by
   UMIRO_TEXT_SCALE in `UmiroGame.tsx`. At that size the three cards sit side by side on screens 1,500 pixels wide or more, and one under
   the other on narrower ones.
 - **Play buttons:** Loki's black with red letters (dark red to bright red, bottom to top, outlined in black); Athena's bright blue to a
@@ -390,6 +390,33 @@ one of the new lands. If something goes wrong, `@episode back` closes the newest
   skull step by step, how to check it with two players and which code to change for each change.
 - **Quests:** 178 settled (characters' skin tone); 188 (check the red skull with two players), 189 (optional, near the end: rename
   `odin` to `athena` in the code), 190 (the last: read every welcome message).
+
+## Round 5 (Salem 2026-12-28): what changed
+
+- **Skin tones that colour the skin:** the tone now changes the skin's own colours on the body and the face, and leaves the clothes as
+  they are (~~the colour test, which dyed a Novice's clothes~~). The skin is found from the face: a head's colours that stay the same
+  in two hair dyes are the face, and the body entries with those colours are the skin (then the skin row, entries 128 to 135, if the
+  face gives too few). Caramel first, humans only.
+  `client/skin-palettes.mjs`, `client/robrowser/patch-skin-tone.mjs`; this README, "Skin tones"; check on the VPS with
+  `rathena/tools/check-skin-palette.py`.
+- **Athena's Server, every step:** every switch from Chapter 1, Episode 5 to Chapter 1, Episode 20 is built and tested (on in order,
+  off one at a time; `tests/e2e-athena-switches.mjs`). The third and expanded classes open with Chapter 1, Episode 14, the Doram with
+  Chapter 2, Episode 16, the fourth classes with Chapter 2, Episode 17; one life starts at Chapter 1, Episode 20 (README-athena.md).
+  Tested 2026-12-28: the 23 classic steps on classic rules and the 8 renewal steps on renewal rules, each with a land a player may
+  stay in, its job NPC where it has one, the War of Emperium from Chapter 1, Episode 4, and off one at a time sending players home.
+- **A fix for renewal rules:** on renewal rules Athena's switch script didn't load ("infinity loop": 669 later job NPCs passed the
+  game's loop limit); `freeloop` in the generated `F_UmiEpisodeJobs` (`rathena/entrypoint.sh`) fixes it. Classic rules (193 job NPCs)
+  were never affected, so the live server is fine today.
+- **The window:** text one more size smaller on computers (2 times, ~~2.5~~; Salem: "This font size works").
+- **Quest 191 (optional):** adding dyes to clothes, after skin tones.
+- **The window, Salem's 03:26 UTC list (CC.1 to CC.5):** no gap inside the War of Emperium and PvP groups (every line `margin: 0`, like
+  Athena's groups); the PvP lines in platinum (UnionRadio's platinum, as a gradient in the letters; `PLATINUM_TEXT`) so gold is War of
+  Emperium's, with the same green and bright gray dots; "Renewal", "preRenewal" and "Classic" in the rates lines in bright gray
+  (`RatesLine`); a yellow "Recommended to start here:" label pointing down at Salem's Play button, the look of the job names on the
+  character creation screen (`StartHere`); the top row: the small umiRO over the two swords, on the same row as the X, and the title
+  right beside the swords. All in `includes/uhub/src/features/umiro/UmiroGame.tsx`.
+- **Quests 192 to 194:** a background picture behind each server's title (each title row is 480 x 132 on a computer 1,600 wide,
+  356 x 138 on a phone), fonts for everything, and background pictures for everything (at the end).
 
 ## umiRO on the development server
 
@@ -1506,10 +1533,13 @@ Most renewal-era lands aren't in a pre-renewal world at all; they are listed so 
 | `valkyrie`, `2-1a/`, `2-2a/` | rebirth and the transcendent jobs | Chapter 1, Episode 9 |
 | `1-1e/taekwon`, `2-1e/`, `2-2e/` | TaeKwon, Star Gladiator, Soul Linker | Chapter 3, Episode 10 |
 | `1-1e/ninja`, `1-1e/gunslinger` | Ninja and Gunslinger | Chapter 4, Episode 10 |
+| `3-1/`, `3-2/` | the third classes: Rune Knight, Warlock, Ranger, Arch Bishop, Mechanic, Guillotine Cross, Royal Guard, Sorcerer, Minstrel, Wanderer, Sura, Genetic, Shadow Chaser | Chapter 1, Episode 14 (renewal begins; Salem 2026-12-28) |
+| `2e/`, `novice/supernovice_ex` | the expanded classes: Kagerou, Oboro, Rebellion, Super Novice Expanded | Chapter 1, Episode 14 |
+| `doram/` | Doram (Summoner) | Chapter 2, Episode 16 |
+| (umiRO's own `npc/umiro_fourth_trial.txt`) | the fourth classes: Dragon Knight and the rest | Chapter 2, Episode 17 |
 
-Check the paths in the image before relying on them: `docker exec umiro-umiro-odin-1 grep -n "jobs/" npc/scripts_jobs.conf
-npc/pre-re/scripts_jobs.conf`. On a renewal world, 3rd-job quests are in `npc/re/jobs/3-1/` and `3-2/`; add `job-script:` lines for
-them (for example `job-script: 3-1/`) under the step they should open at.
+One life starts at Chapter 1, Episode 20, the last step, after every class above has opened. Check the paths in the image before
+relying on them: `docker exec umiro-umiro-odin-1 grep -n "jobs/" npc/scripts_jobs.conf npc/pre-re/scripts_jobs.conf npc/re/scripts_jobs.conf`.
 > **Round 149:** the Job Master and the Fourth Class Guide are no longer loaded on Loki or Salem (Salem's choice: no instant job
 > changer). The files stay in the repository for reference (`npc/umiro_fourth.txt` maps each transcendent third class to its fourth
 > class, because at this commit rAthena's Job Master can't find the first fourth classes); class changes are by the official job quests.
@@ -2129,6 +2159,22 @@ picker ("skin tones are for humans") and its description reads "???". **Onyx** h
 square (humans only) picks hair palette 100, which the umiRO client server makes from the style's own dye palettes 1 and 2 (the shades
 that differ between them are the hair; they turn near-black with a faint blue shine; `onyxRequest`/`onyxPalette` in
 `skin-palettes.mjs`); each world's `max_hair_color: 100` keeps it when the character logs in.
+**Round 5 (Salem 2026-12-28: the tone "is changing the dye of the clothes; not the skin ... do the skin tone"):** the skin is found by
+the face's own colours first. The client server reads hair style 2's dyes 1 and 2 for the body's sex (`faceReference`); the colours that
+are the same in both and skin-coloured are the face (`faceColours`), because hair dye only changes the hair. Gravity paints the body's
+skin with the face's colours (they meet at the neck), so every body entry within a few steps of a face colour is skin (`skinEntries`
+with `face`). If that finds fewer than three entries, the skin is found by its place, not its colour. Gravity's character sprites keep the skin's eight shades in one row of the palette, entries 128 to 135, in
+body and head sprites alike (the row RO palette tools rewrite to make skin-tone palettes); `skinEntries` in `client/skin-palettes.mjs`
+takes those eight entries (and any other entry with exactly one of their colours) and `recolourSkin` turns them to the tone, keeping
+each shade's light. ~~Shades found by colour (warm, light, not vivid)~~ picked a Novice's tan clothes and missed its skin; the colour
+test is now only used when entries 128 to 135 hold nothing skin-like. The face is in the head sprite, so the client now asks for the
+head's palette with the tone too: `data/palette/머리/머리<style>_<sex>_<hair>_s<100 + tone>.pal` (hair 0 = the head sprite's own
+colours, 100 = Onyx, others = Gravity's hair dye), made by the client server (`headSkinRequest`, `headSkinPalette`); a change of body
+palette refreshes the head's (`EntityView.js`, patched by `patch-skin-tone.mjs`). Players see it on every character with a tone, in
+the creation window, the character screen and the game. To check the skin row on the real data, run
+`python3 umiro/rathena/tools/check-skin-palette.py /root/umiro-client-data` on the VPS: it prints entries 128 to 135 of a few bodies and
+a head, how many look like skin, and which body entries the face's colours pick (what umiRO tones). The face palette keeps the hair:
+entries that differ between the style's two dyes are hair and never change (`headSkinPalette` with the dyes). Dyeing clothes is Quest 191.
 How it works: a tone is a body palette, the "clothes colour" look, numbers 100 to 111 (`max_cloth_color: 111` in Salem's
 `battle_conf.txt`; the Union Stylist's dyes stay at the official 0 to 7). When the browser asks for palette 100 to 111 of a class,
 the umiRO client server makes it on the spot from that class's own sprite colours, turning only the skin shades (found by colour:

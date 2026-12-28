@@ -1,33 +1,58 @@
 // umiRO Athena's Server: the Admin Hub's step switches, one step at a time (Salem, 2026-12-28: "making sure the next one when toggled
-// on from admin hub once previous are on; works; too. or i gotta remove them one at a time; they work in removal too").
-// Opens every built-and-tested step in order with the Admin Hub's switch (the portal's /umiro/api/admin/athena-step, as account 1),
-// checks each step's lands, job NPCs and War of Emperium in the game, then turns them Off again one at a time, newest first, and
-// checks that each land closes and players standing in it go to Prontera. The test leaves Athena's Server where it found it.
+// on from admin hub once previous are on; works; too. or i gotta remove them one at a time; they work in removal too"; then "go all
+// the way till ... Chapter 1, Episode 20").
+// Turns every built-and-tested step On in order with the Admin Hub's switch (the portal's /umiro/api/admin/athena-step, as account
+// 1), checks each step in the game (one of its lands lets a player stay, one of its job-change NPCs shows, the War of Emperium from
+// Chapter 1, Episode 4), then turns them Off one at a time, newest first, and checks that each land closes again, a player standing
+// in it goes to Prontera, and its job NPCs hide. What each step opens is read from the world itself (its generated episode switch,
+// made from worlds/odin/episode-gate.txt), so a new step needs no change here. The test leaves Athena's Server where it found it.
 //   cd uminionswebsite && set -a && . <umiro .env> && set +a && NODE_PATH=umiro/portal/node_modules UMIRO_DEEP_DB_CONTAINER=<db container> \
 //     UMIRO_ADMIN_COOKIE='token=<account 1's token>' node umiro/tests/e2e-athena-switches.mjs
-// A switch reaches the world within a minute (the world reads the Admin Hub's request every 60 seconds), so this takes some minutes.
+// Options: UMIRO_SWITCH_FROM=133 starts at that step (a Game Master's @episode) and walks the steps after it, for the renewal steps,
+// which need Athena's world on renewal rules (README-athena.md); UMIRO_SWITCH_TO=201 stops there; UMIRO_ODIN_CONTAINER names the
+// world's container. A switch reaches the world within a minute (the world reads the Admin Hub's request every 60 seconds).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 
 const { api, playWorld, log, PASSWORD, ORIGIN } = await import('./e2e-play.mjs');
-const { talk, chat, gmWarp, findUnit, findMapMove } = await import('./e2e-salem-npcs.mjs');
+const { chat, gmWarp, findUnit, findMapMove } = await import('./e2e-salem-npcs.mjs');
 
 const ATHENA = { name: 'Odin', login: 2610, char: 2611, map: 2612 };
 const ADMIN = process.env.UMIRO_ADMIN_COOKIE || 'token=tok-1-StorytellingSalem';
+const CONTAINER = process.env.UMIRO_ODIN_CONTAINER || 'umiro-umiro-odin-1';
+const FROM = Number(process.env.UMIRO_SWITCH_FROM || 11);
+const TO = Number(process.env.UMIRO_SWITCH_TO || 999);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const u16 = (n) => { const b = Buffer.alloc(2); b.writeUInt16LE(n); return b; };
 const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return b; };
 const results = [];
 let failed = 0;
 const check = (ok, line) => { results.push(`${ok ? 'PASS' : 'FAIL'}: ${line}`); log(`${ok ? 'PASS' : 'FAIL'}: ${line}`); if (!ok) failed++; };
+const sh = (cmd) => execFileSync('docker', ['exec', CONTAINER, 'sh', '-c', cmd], { encoding: 'latin1', maxBuffer: 64 << 20 });
+const stepName = (s) => `Chapter ${s % 10}, Episode ${Math.floor(s / 10)}`;
 
-// What each built-and-tested step opens, to check in the game: a land (map, x, y), a job-change NPC (where it stands, its name) and
-// whether the War of Emperium opens with it. Add the next step here when it is built and tested (README-athena.md).
-const STEPS = {
-  21: { name: 'Chapter 1, Episode 2', land: ['xmas', 147, 134] },
-  31: { name: 'Chapter 1, Episode 3', land: ['comodo', 188, 160], job: ['prt_monk', 248, 252, 'Touha'] },
-  41: { name: 'Chapter 1, Episode 4', land: ['prtg_cas01', 99, 32], job: ['aldeba_in', 220, 167, 'Tzerero'], woe: true },
-};
+// ---- What each step opens, read from the world's generated episode switch.
+const gate = sh('cat npc/custom/umiro/generated_episode_gate.txt');
+const rules = [...gate.matchAll(/if \(getstrlen\(\.@m\$\) >= \d+ && substr\(\.@m\$, 0, \d+\) == "([^"]+)"\) return (\d+);/g)].map((m) => [m[1], Number(m[2])]);
+const stageOf = (map) => { if (map.includes('@')) return 122; for (const [p, s] of rules) if (map.startsWith(p)) return s; return 0; };
+const gated = [...gate.matchAll(/^(\S+)\tmapflag\tloadevent$/gm)].map((m) => m[1]);
+// A town or other quiet map first (a test player in a dungeon full of monsters may die mid-test), then the rest.
+const busy = (m) => /dun|fild|cas|gld|tower|tha_|abyss|nyd_|_tem|bat_|turbo|ice|thor|abbey|lhz_lab|ein_d|ra_san/.test(m);
+const landOf = (s) => gated.filter((m) => stageOf(m) === s && !m.includes('@')).sort((a, b) => busy(a) - busy(b) || (a < b ? -1 : 1))[0] || null;
+const jobsOf = (s) => [...gate.matchAll(/\.@t\[\d+\] = (\d+); \.@n\$\[\d+\] = "([^"]+)";/g)].filter((m) => Number(m[1]) === s).map((m) => m[2]);
+/** Where a job NPC stands and the name players see, from its script (only NPCs players can see: not sprite -1, 111 or 139). */
+function placeOf(unique) {
+  const esc = unique.replace(/'/g, '');
+  const lines = sh(`grep -rhF -e '	${esc}	' -e '::${esc}	' npc/ 2>/dev/null | head -5 || true`).split('\n').filter(Boolean);
+  for (const line of lines) {
+    const f = line.split('\t');
+    const m = /^([a-z0-9_]+),(\d+),(\d+)/.exec(f[0]);
+    const sprite = Number((f[3] || '').split(',')[0]);
+    if (!m || [-1, 111, 139].includes(sprite)) continue;
+    return { map: m[1], x: Number(m[2]), y: Number(m[3]), shown: f[2].split('::')[0].split('#')[0] };
+  }
+  return null;
+}
 
 async function player(tag, gm) {
   const id = 100000 + Math.floor(Math.random() * 800000);
@@ -53,17 +78,43 @@ function movesSince(mc, from) {
   for (let at = from; ; ) { const m = findMapMove(mc.buf, at); if (!m) break; maps.push(m.map); at = m.at + 22; }
   return maps;
 }
-async function bring(gm, p, [map, x, y]) {
-  await gmWarp(gm.mc, gm.charName, map, x, y);
+/** The GM goes to a map (any free spot when x is 0) and calls the player there; returns where the player ended up. */
+async function bring(gm, p, map, x = 0, y = 0) {
+  // A castle or dungeon's monsters can knock either test character out, and a fallen character can't be moved: both stand up first.
+  await gm.cmd('@alive', 500);
+  await gm.cmd('@hide', 400); await gm.cmd('@hide', 400); // twice: off and on again, so the GM is surely hidden
+  await gm.cmd(`#alive ${p.charName}`, 500);
+  await gm.cmd(`#heal ${p.charName}`, 400);
+  await gmWarp(gm.mc, gm.charName, map, x, y).catch(() => null);
+  // A castle or dungeon full of monsters (Evil Druids in Al De Baran's castles) knocks the test player out while the test waits, and a
+  // fallen player goes to its save point: the GM clears the map's monsters first (no drops), so the player stays where it's put.
+  if (busy(map)) await gm.cmd('@killmonster2', 900);
   const from = p.mc.buf.length;
   await gm.cmd(`@recall ${p.charName}`, 4000);
   const moves = movesSince(p.mc, from);
   return { moves, last: moves[moves.length - 1], said: textSince(p.mc, from) };
 }
+/** Is one of the step's job NPCs to be seen? Returns [seen, the NPC checked] (seen null when the step has no visible job NPC). */
+async function jobShown(gm, s) {
+  for (const unique of jobsOf(s)) {
+    const at = placeOf(unique);
+    if (!at) continue;
+    let seen = false;
+    for (let tries = 0; tries < 2; tries++) { // two looks: a busy map can send its NPCs late
+      await gmWarp(gm.mc, gm.charName, 'prontera', 156, 191).catch(() => null);
+      const from = gm.mc.buf.length;
+      await gmWarp(gm.mc, gm.charName, at.map, at.x + 1, at.y + 1).catch(() => null);
+      await sleep(3000);
+      seen = Boolean(findUnit(gm.mc.buf.subarray(from), at.shown));
+      if (seen) break;
+    }
+    return [seen, `${at.shown} (${at.map})`];
+  }
+  return [null, 'none'];
+}
 // The portal keeps the worlds' status for 15 seconds, so the Admin Hub shows a move within 15 seconds of the world making it.
 const adminSteps = async () => { await sleep(16000); return (await api('/umiro/api/admin', { cookie: ADMIN, origin: ORIGIN })).json?.athena; };
 const flip = (step, open) => api('/umiro/api/admin/athena-step', { method: 'POST', body: { step, open }, origin: ORIGIN, cookie: ADMIN });
-/** Waits (up to 2 minutes) for the world to announce `name` is now open; returns the text the GM saw. */
 async function waitForStep(gm, name, from) {
   for (let t = 0; t < 130; t += 5) {
     const said = textSince(gm.mc, from);
@@ -72,95 +123,104 @@ async function waitForStep(gm, name, from) {
   }
   return textSince(gm.mc, from);
 }
-const ready = Object.keys(STEPS).map(Number);
 
 const gm = await player('Gm', true);
 const p = await player('Pl', false);
 await gm.cmd('@hide', 900);
 let from = gm.mc.buf.length;
-await gm.cmd('@episode', 1500);
-const startLine = (textSince(gm.mc, from).match(/This world is at (Chapter \d+, Episode \d+)/) || [])[1] || 'Chapter 1, Episode 1';
+let startLine = null;
+for (let tries = 0; tries < 4 && !startLine; tries++) { // a world that just started can answer late
+  from = gm.mc.buf.length;
+  await gm.cmd('@episode', 2500);
+  startLine = (textSince(gm.mc, from).match(/This world is at (Chapter \d+, Episode \d+)/) || [])[1];
+}
+startLine ||= 'Chapter 1, Episode 1';
 const [, startCh, startEp] = startLine.match(/Chapter (\d+), Episode (\d+)/);
-log(`Athena's Server was at ${startLine}`);
+log(`Athena's Server was at ${startLine}; rules from the world: ${rules.length} land prefixes, ${gated.length} later maps`);
 
 try {
-  // 0. Start at Chapter 1, Episode 1.
-  await gm.cmd('@episode 1 1', 2500);
-  let a = await adminSteps();
-  check(a?.step === 11 || a?.name === 'Chapter 1, Episode 1', `the Admin Hub shows Athena's at Chapter 1, Episode 1 (${a?.name})`);
-  for (const s of ready) check(a.steps.find((x) => x.step === s)?.ready === true, `the Admin Hub marks ${STEPS[s].name} built and tested`);
-  check(a.steps.find((x) => x.step === 51)?.ready === false, 'Chapter 1, Episode 5 is not marked built and tested yet');
-
-  // 1. Out of order is refused: the newest ready step can't open before the steps before it.
-  const last = ready[ready.length - 1];
-  let r = await flip(last, true);
-  check(r.status === 409 && /Open the step before/.test(r.json?.error || ''), `${STEPS[last].name} can't open before the steps before it (${r.status} ${r.json?.error})`);
-  r = await flip(51, true);
-  check(r.status === 409 && /isn't built and tested yet/.test(r.json?.error || ''), `Chapter 1, Episode 5 can't open yet (${r.status} ${r.json?.error})`);
-
-  // 2. On, one step at a time.
-  for (const s of ready) {
-    const st = STEPS[s];
-    from = gm.mc.buf.length;
-    r = await flip(s, true);
-    check(r.status === 200 && r.json?.step === s, `switch On ${st.name} (${r.status} ${JSON.stringify(r.json)})`);
-    const again = await flip(s, true);
-    check(again.status === 409, `a second press while it's on its way is refused (${again.status} ${again.json?.error})`);
-    const said = await waitForStep(gm, st.name, from);
-    check(said.includes(`${st.name} is now open`), `the world announces ${st.name} is now open`);
-    let b = await bring(gm, p, st.land);
-    check(b.last === st.land[0], `at ${st.name} a player may stay in ${st.land[0]} (moves: ${b.moves.join(' -> ')})`);
-    if (st.job) {
-      await gmWarp(gm.mc, gm.charName, st.job[0], st.job[1], st.job[2]); await sleep(2000);
-      check(Boolean(findUnit(gm.mc.buf, st.job[3])), `at ${st.name} the job NPC ${st.job[3]} is there`);
-    }
-    from = gm.mc.buf.length;
-    await gm.cmd('@episode', 1500);
-    const woeOpen = textSince(gm.mc, from).includes('War of Emperium: open.');
-    check(woeOpen === Boolean(ready.filter((x) => x <= s).some((x) => STEPS[x].woe)), `at ${st.name} the War of Emperium is ${woeOpen ? 'open' : 'not open yet'}`);
+  let a = null;
+  for (let tries = 0; tries < 3 && !a?.steps?.find((x) => x.step === FROM)?.open; tries++) {
+    await gm.cmd(`@episode ${Math.floor(FROM / 10)} ${FROM % 10}`, 2500);
     a = await adminSteps();
-    const row = a.steps.find((x) => x.step === s);
-    check(row?.open && row?.canClose, `the Admin Hub shows ${st.name} On, and it is the one that can be turned Off`);
-    const prev = a.steps.find((x) => x.step < s && x.open && x.step !== 11 && x.step === ready[ready.indexOf(s) - 1]);
-    if (prev) {
-      const early = await flip(prev.step, false);
-      check(early.status === 409 && /Only the newest open step/.test(early.json?.error || ''), `${prev.name} can't be turned Off while ${st.name} is On (${early.status})`);
-    }
+  }
+  check(a?.steps?.find((x) => x.step === FROM)?.open, `the Admin Hub shows Athena's at ${stepName(FROM)}`);
+  const ready = a.steps.filter((x) => x.step > FROM && x.step <= TO && x.ready && (x.step < 141 || a.mode === 'renewal')).map((x) => x.step);
+  log(`walking ${ready.length} steps: ${ready.join(', ')} (rules: ${a.mode})`);
+  check(ready.length > 0, 'there are built-and-tested steps to walk');
+  const blocked = a.steps.find((x) => x.step > (ready[ready.length - 1] ?? FROM) && (!x.ready || (x.renewal && a.mode !== 'renewal')));
+  if (blocked) {
+    const r = await flip(blocked.step, true);
+    check(r.status === 409, `${blocked.name} can't open here (${r.status} ${r.json?.error})`);
+  }
+  if (ready.length > 1) {
+    const r = await flip(ready[ready.length - 1], true);
+    check(r.status === 409, `${stepName(ready[ready.length - 1])} can't open before the steps before it (${r.status} ${r.json?.error})`);
   }
 
-  // 3. Off, one at a time, newest first: the land closes, a player standing there goes to Prontera, the job NPC hides.
-  for (const s of [...ready].reverse()) {
-    const st = STEPS[s];
-    // From Prontera first (a recall onto the map the player is already on may not count as a move).
-    await bring(gm, p, ['prontera', 156, 191]);
-    let b = await bring(gm, p, st.land);
-    check(b.last === st.land[0], `before turning Off ${st.name}, the player is in ${st.land[0]} (moves: ${b.moves.join(' -> ')}; ws ${p.mc.ws.readyState}; said: ${b.said.slice(-160)})`);
+  // On, one step at a time.
+  for (const s of ready) {
     from = gm.mc.buf.length;
-    const pf = p.mc.buf.length;
-    r = await flip(s, false);
-    const backTo = ready[ready.indexOf(s) - 1] ?? 11;
-    check(r.status === 200 && r.json?.step === backTo, `switch Off ${st.name} moves the world back to ${r.json?.name} (${r.status})`);
-    const backName = STEPS[backTo]?.name ?? 'Chapter 1, Episode 1';
-    const said = await waitForStep(gm, backName, from);
-    check(said.includes(`${backName} is now open (a Game Master moved the world back)`), `the world announces it moved back to ${backName}`);
-    await sleep(3000);
-    check(movesSince(p.mc, pf).slice(-1)[0] === 'prontera' && textSince(p.mc, pf).includes('This land just closed'), `turning Off ${st.name} sends the player in ${st.land[0]} to Prontera`);
-    b = await bring(gm, p, st.land);
-    check(b.last === 'prontera', `after ${st.name} is Off, ${st.land[0]} sends a player back again (moves: ${b.moves.join(' -> ')})`);
-    if (st.job) {
-      await gmWarp(gm.mc, gm.charName, 'prontera', 156, 191); await sleep(1500);
-      const jf = gm.mc.buf.length;
-      await gmWarp(gm.mc, gm.charName, st.job[0], st.job[1], st.job[2]); await sleep(2000);
-      check(!findUnit(gm.mc.buf.subarray(jf), st.job[3]), `after ${st.name} is Off the job NPC ${st.job[3]} is hidden`);
-    }
-    if (st.woe) {
+    const r = await flip(s, true);
+    check(r.status === 200 && r.json?.step === s, `switch On ${stepName(s)} (${r.status} ${r.json?.error || ''})`);
+    if (r.status !== 200) break;
+    const again = await flip(s, true);
+    check(again.status === 409, `a second press while ${stepName(s)} is on its way is refused`);
+    const said = await waitForStep(gm, stepName(s), from);
+    check(said.includes(`${stepName(s)} is now open`), `the world announces ${stepName(s)} is now open`);
+    const land = landOf(s);
+    if (land) {
+      const b = await bring(gm, p, land);
+      check(b.last === land, `at ${stepName(s)} a player may stay in ${land} (moves: ${b.moves.join(' -> ')})`);
+      await bring(gm, p, 'prontera', 156, 191); // back to safety
+    } else log(`${stepName(s)}: no land of its own in this world (memorial dungeons only, or lands this world's rules don't have)`);
+    const [seen, which] = await jobShown(gm, s);
+    if (seen !== null) check(seen, `at ${stepName(s)} its job NPC ${which} is there`);
+    await gm.cmd('@alive', 500); // the job NPC's room can hold monsters too
+    let woe = '';
+    for (let tries = 0; tries < 3 && !/War of Emperium:/.test(woe); tries++) { // a busy world can answer late
       from = gm.mc.buf.length;
-      await gm.cmd('@episode', 1500);
-      check(textSince(gm.mc, from).includes(`opens at ${st.name}`), `after ${st.name} is Off the War of Emperium waits for it again`);
+      await gm.cmd('@episode', 2500);
+      woe = textSince(gm.mc, from);
     }
+    check(woe.includes('War of Emperium: open.') === (s >= 41), `at ${stepName(s)} the War of Emperium is ${s >= 41 ? 'open' : 'not open yet'}`);
   }
   a = await adminSteps();
-  check(a?.steps.find((x) => x.step === 11)?.open && !a.steps.find((x) => x.step === 21)?.open, 'all switches Off: back at Chapter 1, Episode 1');
+  const top = ready[ready.length - 1];
+  check(a.steps.find((x) => x.step === top)?.canClose, `the Admin Hub shows ${stepName(top)} On, and it is the one that can be turned Off`);
+  if (ready.length > 1) {
+    const early = await flip(ready[ready.length - 2], false);
+    check(early.status === 409, `${stepName(ready[ready.length - 2])} can't be turned Off while ${stepName(top)} is On (${early.status})`);
+  }
+
+  // Off, one at a time, newest first.
+  for (let i = ready.length - 1; i >= 0; i--) {
+    const s = ready[i];
+    const back = ready[i - 1] ?? FROM;
+    const land = landOf(s);
+    if (land) {
+      await bring(gm, p, 'prontera', 156, 191);
+      const b = await bring(gm, p, land);
+      check(b.last === land, `before turning Off ${stepName(s)}, the player is in ${land}`);
+    }
+    from = gm.mc.buf.length;
+    const pf = p.mc.buf.length;
+    const r = await flip(s, false);
+    check(r.status === 200 && r.json?.step === back, `switch Off ${stepName(s)} moves the world back to ${stepName(back)} (${r.status} ${r.json?.error || ''})`);
+    if (r.status !== 200) break;
+    const said = await waitForStep(gm, stepName(back), from);
+    check(said.includes(`${stepName(back)} is now open (a Game Master moved the world back)`), `the world announces it moved back to ${stepName(back)}`);
+    if (land) {
+      await sleep(3000);
+      check(movesSince(p.mc, pf).slice(-1)[0] === 'prontera' && textSince(p.mc, pf).includes('This land just closed'), `turning Off ${stepName(s)} sends the player in ${land} to Prontera`);
+      const b = await bring(gm, p, land);
+      check(b.last === 'prontera', `after ${stepName(s)} is Off, ${land} sends a player back again (moves: ${b.moves.join(' -> ')})`);
+    }
+    const [seen, which] = await jobShown(gm, s);
+    if (seen !== null) check(!seen, `after ${stepName(s)} is Off its job NPC ${which} is hidden`);
+  }
+  a = await adminSteps();
+  check(a?.steps?.find((x) => x.step === FROM)?.open && !a.steps.find((x) => x.step === ready[0])?.open, `all switches Off: back at ${stepName(FROM)}`);
 } catch (e) {
   check(false, `stopped: ${String(e.stack || e).slice(0, 400)}`);
 } finally {

@@ -230,6 +230,9 @@ if [ -f "$WORLD_DIR/episode-gate.txt" ]; then
     echo "// Job-change NPCs from later steps: loaded, but hidden until their step opens (F_UmiEpisodeJobs, called by umiro_episode_gate)."
     echo "function	script	F_UmiEpisodeJobs	{"
     echo "	.@now = getarg(0);"
+    # A renewal world has hundreds of later job NPCs (third, expanded, Doram and fourth classes): without freeloop the loop below
+    # passes rAthena's loop limit ("infinity loop"), and the switch script stops loading.
+    echo "	freeloop(1);"
     jobnpcs="$(printf '%s\n' "$entries" | awk -F'\t' '$1 == "J" { print $2 "\t" $3 }' | while IFS="$(printf '\t')" read -r st j; do
       grep -h "^npc: npc/\(${ERA}/\)\{0,1\}jobs/${j}" npc/scripts_jobs.conf "npc/${ERA}/scripts_jobs.conf" 2>/dev/null \
         | sed 's/^npc: //' | tr -d '\r' | while read -r f; do
@@ -247,6 +250,7 @@ if [ -f "$WORLD_DIR/episode-gate.txt" ]; then
     echo "		if (!getnpcid(0, .@n\$[.@i])) continue;"
     echo "		if (.@t[.@i] <= .@now) enablenpc .@n\$[.@i]; else disablenpc .@n\$[.@i];"
     echo "	}"
+    echo "	freeloop(0);"
     echo "	return getarraysize(.@n\$);"
     echo "}"
   } > "$gate"
