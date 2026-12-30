@@ -1016,7 +1016,7 @@ console.log('[init-data] MillionPixel tables verified.');
 require('./init-v306.cjs')(db);
 // README 22.002 (security sweep and batches 2-4, 2026-12-16): every table/column change after V3.06 is in scripts/init-sweep-batches.cjs.
 require('./init-sweep-batches.cjs')(db, dataDir);
-// README section 32 (V5.01.01 ItBegins): UnionWaterfall#11 (TheWaterfallButton's job board) tables and the business switches on users.
+// README-UnionWaterfall11.md (V5.01.01 ItBegins): UnionWaterfall#11 (TheWaterfallButton's job board) tables and the business switches on users.
 require('./init-waterfall.cjs')(db);
 
 db.close();

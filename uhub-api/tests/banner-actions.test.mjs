@@ -89,7 +89,7 @@ test('ads invoke the actual shared button dispatcher independently of the visibl
     getBanState: () => banState, showBanNotice: text => events.push(['notice', text]), UMIMATCH_BAN_TEXT: 'banned from UmiMatch',
     hasNoUmiMatch: user => Number(user?.is_limited_admin) === 1, // 22.039: lib/umimatch-access.ts stand-in
     featuresOpenNow: () => open, mayUseMillionPixel: (id, o) => id === 1 || o.millionPixel, mayUseGardenBux: (id, o) => id === 1 || (Boolean(id) && o.gardenBux),
-    refreshFeaturesOpen: async () => open, setIsGardenBuxOpen: value => events.push(['gardenbux', value]), setIsWaterfallOpen: value => events.push(['waterfall', value]), // README 32
+    refreshFeaturesOpen: async () => open, setIsGardenBuxOpen: value => events.push(['gardenbux', value]), setIsWaterfallOpen: value => events.push(['waterfall', value]), // README-UnionWaterfall11.md
     ownButtonPress: () => undefined, // 22.060: no button file (10,000buttons/) has its own job yet
   };
   const banState = { umimatchBanned: false };
@@ -121,16 +121,21 @@ test('ads invoke the actual shared button dispatcher independently of the visibl
   assert.deepEqual(events, [], 'the bee stays shut while the switch is off');
   // 22.042 (Salem): the Million-Pixel switch opens the palm tree (4) and the bee (14) for everyone, banners too; the wrench is button 24.
   open.millionPixel = true; open.gardenBux = true;
+  actions.banner(20); // README-UnionWaterfall11.md (v5.01.02): button 20 on page 2 = TheWaterfallButton (it was 24 in V5.01.01)
+  assert.deepEqual(events.at(-1), ['waterfall', true]);
   actions.banner(4);
   assert.equal(events.at(-1)[1], 'Million-Pixel#23');
   actions.banner(4);
   assert.equal(events.at(-1)[1], 'UnionNews#14');
   actions.banner(14);
   assert.deepEqual(events.at(-1), ['gardenbux', true]);
+  const eventsBefore24 = events.length;
   actions.banner(24);
-  // ~~assert.deepEqual(events.at(-1), ['external', 'https://github.com/uminionunion/UminionsWebsite', '_blank', 'noopener,noreferrer']);~~ (out of date,
-  // README 32 V5.01.01: button 24 is TheWaterfallButton now; the GitHub code page is the "Code" button on page 1)
-  assert.deepEqual(events.at(-1), ['waterfall', true]);
+  // ~~assert.deepEqual(events.at(-1), ['external', 'https://github.com/uminionunion/UminionsWebsite', '_blank', 'noopener,noreferrer']);~~
+  // (out of date, umiRO 2026-12-23: Salem turned button 24 into the umiRO window, so banners to 24 open it too)
+  // ~~assert.deepEqual(events.at(-1), ['umiro', true]);~~ (out of date, Salem 2026-12-25: umiRO is not part of the uHub; it opens
+  // from the front page's "Play umiRO?" button, and button 24 is a plain button that opens nothing)
+  assert.equal(events.length, eventsBefore24, 'a banner to button 24 opens nothing now');
   open.millionPixel = false; open.gardenBux = false;
   events.length = 0;
   globals.user = null;

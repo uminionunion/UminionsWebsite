@@ -1,10 +1,10 @@
-// README section 32 (V5.01.01 ItBegins): UnionWaterfall#11 (TheWaterfallButton's job board).
+// README-UnionWaterfall11.md (V5.01.01 ItBegins): UnionWaterfall#11 (TheWaterfallButton's job board).
 //   1. The pure rules: pay reader + floor ($30.22/hr and/or $62,500/yr), link cleaning, private addresses, tiers, the grids' order, tile scrubbing.
 //   2. End to end on a real server with a throwaway database (deleted at the end): posting, rejection + umiMail with Contest, contest → admin
 //      decides, limits (100 posts / 100 applies per 3 hours), bans, tiles, seen/clicks/traffic, businesses (verify, waiting postings, the
 //      10-per-title rule, applying inside, anonymous candidate + Reveal), paid tiers (off by default, then unionDollars once per key),
 //      examples on the development server only, and the production server showing none.
-//   3. The browser side is wired: phone rotation, button 24, the umiMail Contest button, Admin Hub, Traffic page 22, adminHelp.
+//   3. The browser side is wired: phone rotation, button 20 (v5.01.02; was 24), the umiMail Contest button, Admin Hub, Traffic page 22, adminHelp.
 // Build first (`npm run build` here; `npm.cmd run build` in includes/uhub), then: node --experimental-vm-modules --test tests/waterfall-v501.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -347,6 +347,22 @@ test('UnionWaterfall#11 end to end (development server: examples on)', async () 
     const page2 = await json(`/api/waterfall/people/9/posts?offset=${page1.next}`, { user: 7 });
     assert.equal(page2.jobs.length, 3);
     assert.equal(page2.more, false, 'the endless grid ends where the 14 days end');
+    // W.002 (Salem, Dec 30): the member's switch hides their job shares from their profile (and the U$ button there)
+    assert.equal((await json('/api/waterfall/people/5/visible', { user: 7 })).visible, true);
+    assert.equal((await json('/api/waterfall/me', { user: 5 })).hideShares, false, 'off by default');
+    assert.equal((await call('/api/waterfall/settings', { user: 5, method: 'PUT', body: { hideShares: 'yes' } })).status, 400);
+    assert.equal((await call('/api/waterfall/settings', { method: 'PUT', body: { hideShares: true } })).status, 401);
+    assert.equal((await call('/api/waterfall/settings', { user: 5, method: 'PUT', body: { hideShares: true } })).status, 200);
+    assert.equal(db.prepare('SELECT waterfall_hide_shares AS h FROM users WHERE id = 5').get().h, 1);
+    assert.equal((await json('/api/waterfall/me', { user: 5 })).hideShares, true);
+    assert.equal((await json('/api/waterfall/people/5/visible', { user: 7 })).visible, false, 'no U$ button for others');
+    const hiddenGrid = await json('/api/waterfall/people/5/posts', { user: 7 });
+    assert.deepEqual([hiddenGrid.hidden, hiddenGrid.jobs.length, hiddenGrid.more], [true, 0, false], 'others see nothing');
+    assert.ok((await json('/api/waterfall/people/5/posts', { user: 5 })).jobs.length >= 10, 'the member still sees their own');
+    assert.ok((await json('/api/waterfall/feed/jobs?seed=hide1&source=ziprecruiter')).jobs.some(j => j.url && j.url.startsWith('https://www.ziprecruiter.com/job/')),
+      'the jobs stay on the board (only the profile hides them)');
+    assert.equal((await call('/api/waterfall/settings', { user: 5, method: 'PUT', body: { hideShares: false } })).status, 200);
+    assert.ok((await json('/api/waterfall/people/5/posts', { user: 7 })).jobs.length >= 10, 'switched back on');
 
     // ---- paid tiers: off by default; on → unionDollars, once per key ----
     const key = 'tier-key-0001';
@@ -403,23 +419,34 @@ test('UnionWaterfall#11 on the production server: no examples, and the examples 
   }
 });
 
-test('the browser side is wired: phone rotation, button 24, umiMail Contest, Admin Hub, Traffic page 22, adminHelp, README', async () => {
+test('the browser side is wired: phone rotation, button 20, umiMail Contest, Admin Hub, Traffic page 22, adminHelp, README', async () => {
   const src = file => readFile(path.join(uhubSrc, file), 'utf8');
   const hub = await src('features/profile/MainUhubFeatureV001ForMyProfileModal.tsx');
   assert.match(hub, /MOBILE_BOTTOM_ROTATION = \['pantry', 'waterfall', 'soon'\]/, 'Food Pantry → TheWaterfallButton → Coming Soon');
   assert.match(hub, /openWaterfall: \(\) => setIsWaterfallOpen\(true\)/);
   assert.match(hub, /<WaterfallModal /);
   const profileModal = await src('features/profile/MainUhubFeatureV001ForUserProfileModal.tsx');
-  assert.match(profileModal, /currentUser && !isOwnProfile && !waterfallSharesOpen/, 'the U$ shows on someone else\'s profile');
+  assert.match(profileModal, /currentUser && !isOwnProfile && waterfallSharesVisible && !waterfallSharesOpen/, 'the U$ shows on someone else\'s profile');
   assert.match(profileModal, /absolute bottom-3 left-3/, 'bottom left');
   assert.match(profileModal, /import\('\.\.\/waterfall\/WaterfallProfileShares'\)/, 'loaded only when pressed');
   const shares = await src('features/waterfall/WaterfallProfileShares.tsx');
   assert.match(shares, /\/api\/waterfall\/people\/\$\{memberId\}\/posts\?offset=/);
   assert.match(shares, /grid grid-cols-3/);
   assert.doesNotMatch(shares, /createPortal/, 'stays inside the profile window');
+  assert.match(profileModal, /\/api\/waterfall\/people\/\$\{user\.id\}\/visible/, 'the U$ button waits for the member\'s switch');
+  assert.match(profileModal, /waterfallSharesVisible && !waterfallSharesOpen/);
+  const hidePanel = await src('features/waterfall/WaterfallRightPanel.tsx');
+  assert.match(hidePanel, /role="switch" aria-checked=\{!!me\.hideShares\}/, 'the hide switch');
+  assert.match(hidePanel, /\/api\/waterfall\/settings/);
   const actions = await src('features/custom-buttons/custom-button-actions.ts');
-  assert.match(actions, /page === 2 && buttonNumber === 24\) \{\s*ctx\.openWaterfall\?\.\(\);/);
-  const own = await src('features/custom-buttons/10,000buttons/1-1000/Button00024.tsx');
+  assert.match(actions, /page === 2 && buttonNumber === 20\) \{\s*ctx\.openWaterfall\?\.\(\);/, 'v5.01.02: button 20 opens the board');
+  assert.doesNotMatch(actions, /buttonNumber === 24\) \{\s*ctx\.openWaterfall/, 'button 24 is left as it is on main');
+  const grid = await src('features/custom-buttons/CustomButtonGrid.tsx');
+  assert.match(grid, /page === 2 && slot === 20\) return <UDollarLogo /, 'button 20 shows the pink U$');
+  assert.doesNotMatch(grid, /^\s*if \(page === 2 && slot === 24\) return/m, 'button 24 stays a plain button');
+  const old24 = await src('features/custom-buttons/10,000buttons/1-1000/Button00024.tsx');
+  assert.doesNotMatch(old24, /openWaterfall/, 'Button00024.tsx is back as it was');
+  const own = await src('features/custom-buttons/10,000buttons/1-1000/Button00020.tsx');
   assert.match(own, /export const press: OwnButtonPress/);
   const logo = await src('features/waterfall/UDollarLogo.tsx');
   assert.match(logo, /linearGradient/);

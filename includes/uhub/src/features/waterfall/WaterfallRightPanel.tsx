@@ -1,4 +1,4 @@
-// README section 32 (V5.01.01): the right panel of TheWaterfallButton's window (Salem: like the uHome-Hub chat rooms' right panel, but
+// README-UnionWaterfall11.md (V5.01.01): the right panel of TheWaterfallButton's window (Salem: like the uHome-Hub chat rooms' right panel, but
 // for sharing work instead of "who is logged in").
 //   1. Share work: a link OR a picture (one is required; the phone camera too); pay, company, location, company website and title are
 //      optional. "Business Posting" makes every field required and needs the business card (section 4).
@@ -43,6 +43,18 @@ export default function WaterfallRightPanel({ me, loggedIn, onNeedLogin, onChang
   const [cv, setCv] = useState('');
   const [isAi, setIsAi] = useState(false);
   const [visible, setVisible] = useState(true);
+  const [savingHide, setSavingHide] = useState(false);
+  const toggleHide = async () => {
+    if (!me) return;
+    setSavingHide(true);
+    try {
+      const answer = await putJson<{ hideShares: boolean }>('/api/waterfall/settings', { hideShares: !me.hideShares });
+      trackWaterfall('hide shares');
+      showUhubToast(answer.hideShares ? 'Your job shares are hidden from your profile.' : 'Your job shares show on your profile again (last 14 days).');
+      onChanged();
+    } catch (problem) { showUhubToast((problem as Error).message, { tone: 'orange' }); }
+    finally { setSavingHide(false); }
+  };
   // 4. business card
   const [bizName, setBizName] = useState('');
   const [bizLocation, setBizLocation] = useState('');
@@ -157,6 +169,17 @@ export default function WaterfallRightPanel({ me, loggedIn, onNeedLogin, onChang
       {loggedIn && <button type="button" onClick={onOpenThreads} className="inline-flex items-center justify-center gap-1 rounded border border-pink-400/60 py-1 text-xs text-pink-100" data-waterfall-messages>
         <MessageSquare className="h-3.5 w-3.5" /> Messages{me?.threadsWithNews ? ` (${me.threadsWithNews})` : ''}
       </button>}
+
+      {/* W.002 (Salem, Dec 30): the member's switch that hides their job shares from their profile (the U$ grid and its button go away there).
+          The anonymous tile never lists job shares, so nothing ties the tile to the member either way. */}
+      {loggedIn && me && <div className="flex items-center justify-between gap-2 rounded border border-gray-800 bg-black/60 px-2 py-1.5" data-waterfall-hide-shares-row>
+        <span className="text-xs leading-tight">Hide my job shares from my profile<span className="block text-[10px] text-gray-400">Your tile below never shows them either way.</span></span>
+        <button type="button" role="switch" aria-checked={!!me.hideShares} aria-label="Hide my job shares from my profile" disabled={savingHide}
+          onClick={() => void toggleHide()} data-waterfall-hide-shares
+          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-60 ${me.hideShares ? 'bg-pink-500' : 'bg-gray-600'}`}>
+          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${me.hideShares ? 'left-[1.375rem]' : 'left-0.5'}`} />
+        </button>
+      </div>}
 
       {/* 3. your tile */}
       {loggedIn && <section className={section} aria-label="Your tile">

@@ -205,11 +205,12 @@ export interface Users {
   is_limited_admin?: Generated<number>; // 1 = a high-high admin who reaches ONLY the switches above (regional stores 1–30 stay closed)
   is_banned_from_unionradio?: Generated<number>; // 1 = may listen/watch, but not share, vote or comment on UnionRadio#15 / unionTV#15
   is_new_user: Boolean;
-  // README section 32 (V5.01.01): UnionWaterfall#11 business tiers (scripts/init-waterfall.cjs; kept true by waterfall.ts).
+  // README-UnionWaterfall11.md (V5.01.01): UnionWaterfall#11 business tiers (scripts/init-waterfall.cjs; kept true by waterfall.ts).
   is_business_user?: Generated<number>; // 1 = a business user id 1 verified
   is_high_business_user?: Generated<number>; // 1 = High Business ($20 a month in unionDollars) running now
   is_high_high_business_user?: Generated<number>; // 1 = High-High Business ($100 a week) running now
   is_high_high_high_business_user?: Generated<number>; // 1 = High-High-High Business ($100 a day) running now
+  waterfall_hide_shares?: Generated<number>; // W.002: 1 = job shares hidden from the profile U$ grid (README-UnionWaterfall11.md)
   signed_up_at?: string | null; // 13.045: sign-up time (UTC) for "came back after 1/7/30 days"; NULL for older accounts
 }
 
@@ -996,7 +997,7 @@ export interface DB {
   UserInventoryItems: UserInventoryItems; // 22.038
   UserInventoryLedger: UserInventoryLedger; // 22.038
   GardenBuxPosts: GardenBuxPosts; // 22.041 TheGardenBux
-  WaterfallPosts: WaterfallPosts; // README 32 (V5.01.01) UnionWaterfall#11
+  WaterfallPosts: WaterfallPosts; // README-UnionWaterfall11.md (V5.01.01) UnionWaterfall#11
   WaterfallApplications: WaterfallApplications;
   WaterfallProfiles: WaterfallProfiles;
   WaterfallBusinesses: WaterfallBusinesses;
@@ -1148,7 +1149,7 @@ export interface GardenBuxAdminLog {
 export interface PushDevices { id: Generated<number>; user_id: number; token: string; platform: 'android' | 'ios'; created_at: Generated<string>; last_seen_at: Generated<string>; }
 export interface PushPreferences { user_id: number; umimail: Generated<number>; direct_messages: Generated<number>; chat_replies: Generated<number>; updated_at: Generated<string>; }
 
-// ---- README section 32 (V5.01.01 ItBegins): UnionWaterfall#11 tables, created in scripts/init-waterfall.cjs ----
+// ---- README-UnionWaterfall11.md (V5.01.01 ItBegins): UnionWaterfall#11 tables, created in scripts/init-waterfall.cjs ----
 export interface WaterfallPosts {
   id: Generated<number>; user_id: number | null; kind: string; source: string; url: string | null; url_host: string | null; picture_url: string | null;
   title: string | null; company: string | null; location: string | null; company_website: string | null; description: string | null;

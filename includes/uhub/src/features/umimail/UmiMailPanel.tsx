@@ -7,7 +7,7 @@ import { Mail, Star, Send, Trash2, Ban, Reply, PenSquare, Inbox } from 'lucide-r
 import { setUmiMailUnread } from '../../lib/umimail';
 import { MILLION_PIXEL_LINK, requestOpenPlace } from '../../lib/product-share'; // 22.050 (Salem): the welcome umiMail's button
 
-// README 32 (V5.01.01): the Contest button of a rejected UnionWaterfall#11 posting (uhub-api/server/waterfall.ts CONTEST_LINK_PREFIX).
+// README-UnionWaterfall11.md (V5.01.01): the Contest button of a rejected UnionWaterfall#11 posting (uhub-api/server/waterfall.ts CONTEST_LINK_PREFIX).
 const WATERFALL_CONTEST_PREFIX = 'waterfall-contest:';
 function WaterfallContestButton({ postId }: { postId: number }) {
   const [state, setState] = React.useState<'ready' | 'busy' | 'done' | string>('ready');
@@ -153,7 +153,7 @@ export default function UmiMailPanel() {
               <p className="mb-2 text-[10px] text-gray-500">{keptUntil(open)}</p>
               <div className="whitespace-pre-wrap break-words rounded border border-gray-800 bg-black/60 p-2 text-sm text-gray-100">{open.body || '(no words)'}</div>
               {/* 22.050 (Salem): "after the last sentence, there should be a button that when clicked, clicks the millionpixelButton" */}
-              {/* README 32 (V5.01.01, Salem): a rejected UnionWaterfall#11 posting's umiMail ends with a Contest button. Pressing it puts the
+              {/* README-UnionWaterfall11.md (V5.01.01, Salem): a rejected UnionWaterfall#11 posting's umiMail ends with a Contest button. Pressing it puts the
                   posting back up and tells user id 1 (Admin Hub → UnionWaterfall#11). The link is never opened as an address. */}
               {open.link && open.link.startsWith(WATERFALL_CONTEST_PREFIX)
                 ? <WaterfallContestButton postId={Number(open.link.slice(WATERFALL_CONTEST_PREFIX.length))} />

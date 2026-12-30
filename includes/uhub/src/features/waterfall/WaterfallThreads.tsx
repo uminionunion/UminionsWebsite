@@ -1,4 +1,4 @@
-// README section 32 (V5.01.01): Messages between verified businesses and people looking for work. The candidate shows as
+// README-UnionWaterfall11.md (V5.01.01): Messages between verified businesses and people looking for work. The candidate shows as
 // "Candidate W-XXXX" (no name, no gender) until they themselves press "Show my name". Every new message also sends a umiMail notice.
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';

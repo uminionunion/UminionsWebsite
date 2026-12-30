@@ -117,7 +117,7 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
     ],
   },
   {
-    // README section 32 (V5.01.01 ItBegins): UnionWaterfall#11, TheWaterfallButton's job board.
+    // README-UnionWaterfall11.md (V5.01.01 ItBegins): UnionWaterfall#11, TheWaterfallButton's job board.
     id: 'waterfall-admin', section: 'Admin Hub: Members + reports', title: 'UnionWaterfall#11 (TheWaterfallButton)', where: 'Admin Hub → Members + reports → U$ UnionWaterfall#11', who: ['userOne'], covers: ['U$ UnionWaterfall#11'],
     what: 'The job board for $30.22+/hr and/or $62,500+/yr work. Contested: postings the server rejected (no pay found, or under the floor) whose poster pressed Contest; they are back up until you decide. Businesses: business cards waiting to be verified (their postings stay hidden until you verify them). Also reports, bans (ban, 7 days, 30 days), recently rejected postings and the log of every action. On the development server only: put back or remove the example tiles and postings.',
     collects: ['Each posting (link or cleaned picture, what was typed, the pay found and where), applies, tiles (no names, genders, pictures or locations), business cards, conversations, bans, reports, and every admin action (WaterfallAdminLog). Who looked at what is kept 7 days, daily totals 400 days.'],
@@ -354,7 +354,7 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
       'Traffic → page 20 also shows these tickets as "From TheGardenBux", apart from "Bought (paid orders)".',
     ] }] },
   { id: 't22', section: 'Traffic', title: 'Traffic 22: UnionWaterfall#11', where: 'Traffic → page 22', who: ['traffic'], covers: ['UnionWaterfall#11'],
-    what: 'UnionWaterfall#11 (README section 32) for the past day, week, 30, 90 days and year: postings shared, live and rejected, posters, applies and appliers, button clicks; live jobs per job site; why postings were rejected; tiles, businesses, contested postings, bans, reports, conversations and paid tiers; the week\'s top contributors; the admin log.',
+    what: 'UnionWaterfall#11 (README-UnionWaterfall11.md) for the past day, week, 30, 90 days and year: postings shared, live and rejected, posters, applies and appliers, button clicks; live jobs per job site; why postings were rejected; tiles, businesses, contested postings, bans, reports, conversations and paid tiers; the week\'s top contributors; the admin log.',
     collects: ['Postings, applies and admin actions with the member (like the store records).', 'Button clicks and server steps as daily counts only (no accounts).'] },
   {
     id: 'gardenbux', section: 'TheGardenBux', title: 'TheGardenBux (button 14)', where: 'Page 1 of the 10,000 buttons → button 14 (the bumblebee on green)', who: ['userOne'],

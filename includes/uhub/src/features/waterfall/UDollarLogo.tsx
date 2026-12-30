@@ -1,6 +1,6 @@
-// README section 32 (V5.01.01, Salem): TheWaterfallButton's own logo: "a U combined with a Cash Dollar Sign (so we are creating a new logo.
+// README-UnionWaterfall11.md (V5.01.01, Salem): TheWaterfallButton's own logo: "a U combined with a Cash Dollar Sign (so we are creating a new logo.
 // a combination of a U with a Cash Dollar Sign in that there is a Cash Dollar Sign inside the U). and its colored in a gradient pink".
-// One drawing used everywhere (phones' bottom bar, desktop button 24, the window's title). The background stays the button's own; only the
+// One drawing used everywhere (phones' bottom bar, desktop button 20 (v5.01.02; was 24), the window's title). The background stays the button's own; only the
 // U$ is pink. Each copy gets its own gradient id, so two logos on one page never share (and lose) a gradient.
 import React, { useId } from 'react';
 

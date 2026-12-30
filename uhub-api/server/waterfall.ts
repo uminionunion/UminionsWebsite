@@ -1,5 +1,5 @@
-// README section 32 (V5.01.01 ItBegins, Salem 2026-12-28) + README-UnionWaterfall11.md: UnionWaterfall#11, the job board behind
-// TheWaterfallButton (pink U$ logo: phones' bottom bar rotation, desktop button 24 on button page 2).
+// README-UnionWaterfall11.md (V5.01.01 ItBegins, Salem 2026-12-28) + README-UnionWaterfall11.md: UnionWaterfall#11, the job board behind
+// TheWaterfallButton (pink U$ logo: phones' bottom bar rotation, desktop button 20 on button page 2 (v5.01.02, was 24)).
 //
 //   Goal (Salem): "No board today promises that a job is real, that an applicant is real, or that anyone will answer." Free for everyone;
 //   for people first (signed-in members most of all), AI agents welcome after them; only work that pays $30.22+/hr and/or $62,500+/yr.
@@ -59,7 +59,7 @@ const dayOf = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 10);
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 const asId = (value: unknown) => { const n = Number(value); return Number.isInteger(n) && n > 0 ? n : null; };
 const isProduction = () => String(process.env.UMINION_ENVIRONMENT || '').trim().toLowerCase() === 'production';
-/** Rows marked is_example are shown everywhere except production (README 32). */
+/** Rows marked is_example are shown everywhere except production (README-UnionWaterfall11.md). */
 const showExamples = () => !isProduction();
 const uploadDirectory = () => path.join(process.env.DATA_DIRECTORY || path.join(process.cwd(), 'data'), 'uploads', 'waterfall');
 
@@ -329,12 +329,38 @@ router.get('/api/waterfall/feed/workers', authenticateOptional, async (req: Requ
 // member (a person or a business) put on UnionWaterfall#11, newest first, only the last 14 days. Logged-in viewers only. Anonymous
 // "Looking for Workers" tiles are NEVER listed here: a tile has no name on it, ever.
 export const PROFILE_SHARES_DAYS = 14;
+// W.002 (Salem, Dec 30): a member can hide their job shares from their profile (the U$ button goes away there too). The anonymous tile never
+// lists shares at all, so nothing ties a tile to a member either way.
+export async function sharesHidden(userId: number) {
+  const row = await db.selectFrom('users').select('waterfall_hide_shares').where('id', '=', userId).executeTakeFirst();
+  return Number(row?.waterfall_hide_shares || 0) === 1;
+}
+router.put('/api/waterfall/settings', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const userId = Number(req.user?.userId) || 0;
+    if (typeof req.body?.hideShares !== 'boolean') return fail(res, 400, 'Say whether to hide your job shares.');
+    await db.updateTable('users').set({ waterfall_hide_shares: req.body.hideShares ? 1 : 0 } as any).where('id', '=', userId).execute();
+    noteWaterfall(req.body.hideShares ? 'shares_hidden' : 'shares_shown');
+    res.json({ hideShares: req.body.hideShares });
+  } catch (error) { traceError(error, req, 'settings'); fail(res, 500, 'Could not save that.'); }
+});
+/** Whether the profile shows the U$ button: the member has not hidden their shares (their own profile always "sees" its own). */
+router.get('/api/waterfall/people/:userId/visible', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const memberId = Number(req.params.userId);
+    if (!Number.isInteger(memberId) || memberId <= 0) return fail(res, 400, 'Pick a member.');
+    res.set('Cache-Control', 'no-store, private').json({ visible: Number(req.user?.userId) === memberId || !(await sharesHidden(memberId)) });
+  } catch (error) { traceError(error, req, 'shares visible'); fail(res, 500, 'Could not check.'); }
+});
 router.get('/api/waterfall/people/:userId/posts', requireAuth, async (req: Request, res: Response) => {
   try {
     const viewerId = Number(req.user?.userId) || 0;
     const memberId = Number(req.params.userId);
     if (!Number.isInteger(memberId) || memberId <= 0) return fail(res, 400, 'Pick a member.');
     const offset = Math.max(0, Math.min(3000, Number(req.query.offset) || 0));
+    if (viewerId !== memberId && await sharesHidden(memberId)) {
+      return res.set('Cache-Control', 'no-store, private').json({ jobs: [], more: false, next: 0, days: PROFILE_SHARES_DAYS, hidden: true });
+    }
     let query = db.selectFrom('WaterfallPosts').selectAll().where('user_id', '=', memberId).where('status', 'in', ['live', 'contested'])
       .where('created_at', '>=', ago(PROFILE_SHARES_DAYS * 86_400_000));
     if (!showExamples()) query = query.where('is_example', '=', 0);
@@ -413,7 +439,7 @@ router.get('/api/waterfall/me', requireAuth, async (req: Request, res: Response)
       business: business ? { ...businessCard(business), status: business.status, tierUntil: tierNow(business) === 'free' ? null : business.tier_until,
         allowance: await businessAllowance(userId, '') } : null,
       ban: ban ? { kind: ban.kind, until: ban.until, text: banText(ban) } : null, paidTiersOpen: settings.waterfallBusinessPaidTiers === true,
-      tiers: BUSINESS_TIERS, floor: PAY_FLOOR_TEXT, threadsWithNews: unread, mine,
+      tiers: BUSINESS_TIERS, floor: PAY_FLOOR_TEXT, threadsWithNews: unread, mine, hideShares: await sharesHidden(userId),
     });
   } catch (error) { traceError(error, req, 'me'); fail(res, 500, 'Could not load your corner of the board.'); }
 });

@@ -1,4 +1,4 @@
-// README section 32 (V5.01.01): UnionWaterfall#11's numbers for the Traffic window (page 22 "UnionWaterfall#11", every Traffic viewer,
+// README-UnionWaterfall11.md (V5.01.01): UnionWaterfall#11's numbers for the Traffic window (page 22 "UnionWaterfall#11", every Traffic viewer,
 // watch only) and its logs.
 //
 //   Kept for good, in database.sqlite: every posting (WaterfallPosts, with why it was rejected), applies (WaterfallApplications), tiles,
@@ -23,7 +23,7 @@ export function noteWaterfall(kind: string, value = 0) {
 // The window's buttons, sent by the browser beacon (lib/site-monitor.ts trackWaterfall) as kind 'waterfall'. Only these names count.
 export const WATERFALL_ACTIONS = new Set([
   'open', 'close', 'tab work', 'tab workers', 'search', 'load more', 'apply', 'open link', 'open screenshot', 'open cv', 'post link', 'post picture',
-  'post business', 'save tile', 'open traffic', 'message', 'reveal', 'contest', 'report', 'buy tier', 'open threads', 'camera', 'ticker', 'profile shares',
+  'post business', 'save tile', 'open traffic', 'message', 'reveal', 'contest', 'report', 'buy tier', 'open threads', 'camera', 'ticker', 'profile shares', 'hide shares',
 ]);
 export function noteWaterfallClick(name: unknown) {
   const value = typeof name === 'string' ? name.trim().toLowerCase().slice(0, 40) : '';

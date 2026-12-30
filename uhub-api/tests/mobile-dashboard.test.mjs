@@ -64,8 +64,8 @@ test('mobile and desktop share login status colors, confirmation and click behav
 test('circled custom buttons use shared SVG icons rather than platform emoji', () => {
   // 13.041: the button faces moved to custom-buttons/CustomButtonGrid.tsx (buttonFace). Old version of this test: in git.
   const face = findNode(node => ts.isFunctionDeclaration(node) && node.name?.text === 'buttonFace');
-  // README 32 (V5.01.01): ~~'Wrench'~~ → 'UDollarLogo' (button 24 = TheWaterfallButton). 'ImageIcon' stays only in an old comment line.
-  const icons = ['BookOpen', 'TreePalm', 'Skull', 'ShipWheel', 'Ship', 'Star', 'KeyRound', 'UDollarLogo', 'Projector', 'ImageIcon', 'SkipForward', 'SkipBack', 'Heart'];
+  const icons = ['BookOpen', 'TreePalm', 'Skull', 'ShipWheel', 'Ship', 'Star', 'KeyRound', 'Projector', // umiRO 2026-12-23: ~~'Wrench'~~ → 'Swords' (button 24); Salem 2026-12-25: ~~'Swords'~~ (umiRO left the uHub)
+     'ImageIcon', 'SkipForward', 'SkipBack', 'Heart'];
   for (const icon of icons) assert.ok(face.getText(tree).includes(`<${icon}`), `Missing shared ${icon} SVG`);
   for (const oldGlyph of ['🕮', '🏝', '☸', '🗝', '🛠', '📽', '⏭', '⏮']) assert.ok(!face.getText(tree).includes(oldGlyph));
   const helper = name => findNode(node => ts.isVariableDeclaration(node) && node.name.getText(tree) === name).getText(tree);
@@ -89,7 +89,10 @@ test('circled custom buttons use shared SVG icons rather than platform emoji', (
   }
   const page2 = compile(`const ${helper('isPreviousPageButton')}; const ${helper('isNextPageButton')}; ${face.getText(tree)};
     slot => buttonFace(2, slot, { isButton18Active: false, areProfileSurfacesOpaque: true, areFeatureIconsActive: {} })`, { ...globals });
-  assert.equal(page2(24).type, 'UDollarLogo', 'README 32: button 24 is TheWaterfallButton (~~22.042: the wrench~~)');
+  // ~~assert.equal(page2(24).type, 'Wrench', '22.042: the wrench is button 24');~~ (out of date, umiRO 2026-12-23)
+  // ~~assert.equal(page2(24).type, 'Swords', 'umiRO: button 24 is the crossed swords');~~ (out of date, Salem 2026-12-25: umiRO
+  // opens from the front page's "Play umiRO?" button; button 24 is a plain button that shows its number)
+  assert.equal(page2(24), 24, 'button 24 is a plain button');
 });
 
 test('mobile account rows keep status beneath mute and editing outside the identity grid', async () => {
@@ -168,7 +171,7 @@ test('mobile viewport follows breakpoint changes and removes its listener on unm
   assert.equal(listener, undefined);
 });
 
-// README 32 (V5.01.01): ~~rotating Find a Pantry / Coming Soon~~ → Find a Pantry → TheWaterfallButton → Coming Soon (the hub's bottomSlot).
+// README-UnionWaterfall11.md (V5.01.01): ~~rotating Find a Pantry / Coming Soon~~ → Find a Pantry → TheWaterfallButton → Coming Soon (the hub's bottomSlot).
 test('mobile footer orders Front Page, Stores, rotating Find a Pantry / TheWaterfallButton / Coming Soon and More', () => {
   const nav = findNode(node => ts.isJsxElement(node) && node.openingElement.tagName.getText(tree) === 'nav' && node.openingElement.getText(tree).includes('Mobile sections'));
   const createElement = (type, props, ...children) => ({ type, props: { ...props, children } });
@@ -176,7 +179,7 @@ test('mobile footer orders Front Page, Stores, rotating Find a Pantry / TheWater
     React: { createElement }, Megaphone: 'Megaphone', Anvil: 'Anvil', ShoppingCart: 'ShoppingCart', MoreHorizontal: 'MoreHorizontal',
     isAdmin: false, canAdminHub: false, canTraffic: false, isAdminHubOpen: false, // 22.034: the buttons follow canAdminHub / canTraffic
     setIsAdminHubOpen: () => {}, Shield: 'Shield', isTrafficOpen: false, setIsTrafficOpen: () => {}, Activity: 'Activity', // 13.056 (Salem J): members get no Admin button
-    UDollarLogo: 'UDollarLogo', setIsWaterfallOpen: value => { waterfallOpened = value; }, // README 32
+    UDollarLogo: 'UDollarLogo', setIsWaterfallOpen: value => { waterfallOpened = value; }, // README-UnionWaterfall11.md
   });
   let waterfallOpened = false;
   let section = 'front';
@@ -206,7 +209,7 @@ test('mobile footer orders Front Page, Stores, rotating Find a Pantry / TheWater
   assert.equal(lion.props.children[1].props.children[0], 'Find a Pantry');
   lion.props.onClick();
   assert.deepEqual(banners, [5], 'The lion slot launches Find-a-Pantry like button 5');
-  // README 32 (V5.01.01): the second step is TheWaterfallButton (pink U$), which opens UnionWaterfall#11.
+  // README-UnionWaterfall11.md (V5.01.01): the second step is TheWaterfallButton (pink U$), which opens UnionWaterfall#11.
   const waterfall = renderNav('waterfall').props.children.flat().filter(node => node?.type === 'button')[2];
   assert.equal(waterfall.props.id, 'uhub-mobile-coming-soon-footer');
   assert.equal(waterfall.props.children[0].type, 'UDollarLogo');
@@ -220,7 +223,7 @@ test('mobile footer orders Front Page, Stores, rotating Find a Pantry / TheWater
     React: { createElement }, Megaphone: 'Megaphone', Anvil: 'Anvil', ShoppingCart: 'ShoppingCart', MoreHorizontal: 'MoreHorizontal',
     isAdmin: true, canAdminHub: true, canTraffic: true, isAdminHubOpen: false, // 22.034
     setIsAdminHubOpen: value => { adminOpened = value; }, Shield: 'Shield', isTrafficOpen: false, setIsTrafficOpen: value => { trafficOpened = value; }, Activity: 'Activity',
-    UDollarLogo: 'UDollarLogo', setIsWaterfallOpen: () => {}, // README 32
+    UDollarLogo: 'UDollarLogo', setIsWaterfallOpen: () => {}, // README-UnionWaterfall11.md
   })('front', () => {}, () => {}, () => {}, new Set(), 'soon', () => {}).props.children.flat().filter(node => node?.type === 'button');
   // 13.058 (Salem CC): and a sixth, Traffic, right of Admin (opens the Traffic window itself). ~~5 buttons~~ (out of date)
   assert.equal(adminNav.length, 6);

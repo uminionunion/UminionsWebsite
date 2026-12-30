@@ -1,4 +1,4 @@
-// README section 32 (V5.01.01): reading a shared job link SAFELY, to find its pay, company, location and title.
+// README-UnionWaterfall11.md (V5.01.01): reading a shared job link SAFELY, to find its pay, company, location and title.
 //
 // Salem: "id like ways to safely and securly analyze if links and images offer work thats $30.22+ and or $62,500+".
 // A link a member shares is untrusted, so the server only reads it under these rules (all of them, every time):
@@ -9,7 +9,7 @@
 //   * at most 3 redirects, and each new address is checked again the same way;
 //   * at most 1.5 MB is read, for at most 6 seconds; only text/html pages; no cookies are sent and none are kept;
 //   * nothing from the page is ever shown as HTML: only short, cleaned words (title, company, location, pay) are kept.
-// Many big job sites refuse robots; then nothing is found and the post is judged by what the member typed (README 32: Contest).
+// Many big job sites refuse robots; then nothing is found and the post is judged by what the member typed (README-UnionWaterfall11.md: Contest).
 // Switch: Admin Hub → Site settings → "UnionWaterfall#11 reads shared links" (waterfallReadLinks). WATERFALL_NO_FETCH=1 turns it off
 // for tests.
 import https from 'https';

@@ -244,7 +244,8 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "signed_up_at",
       "token_version",
       "unionradio_takeover",
-      "username"
+      "username",
+      "waterfall_hide_shares"
     ],
     "user_stores": [
       "badge_url",

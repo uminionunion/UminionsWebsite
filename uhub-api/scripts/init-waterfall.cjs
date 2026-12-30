@@ -1,4 +1,4 @@
-// README section 32 (V5.01.01 ItBegins, 2026-12-29): every table and column UnionWaterfall#11 (TheWaterfallButton's job board) needs.
+// README-UnionWaterfall11.md (V5.01.01 ItBegins, 2026-12-29): every table and column UnionWaterfall#11 (TheWaterfallButton's job board) needs.
 // Called by init-data.cjs at every start, after init-sweep-batches.cjs. Everything here is "add only when missing", so running it again
 // is harmless. Undo: older code ignores these tables and columns; drop them by hand (sqlite-web) only if UnionWaterfall#11 is taken out
 // for good (README-UnionWaterfall11.md "How to undo").
@@ -20,6 +20,8 @@ module.exports = function initWaterfall(db) {
     addColumn('users', 'is_high_business_user', 'INTEGER NOT NULL DEFAULT 0');
     addColumn('users', 'is_high_high_business_user', 'INTEGER NOT NULL DEFAULT 0');
     addColumn('users', 'is_high_high_high_business_user', 'INTEGER NOT NULL DEFAULT 0');
+    // W.002 (Salem, Dec 30): 1 = the member hides their job shares from their profile's U$ grid (and the U$ button there).
+    addColumn('users', 'waterfall_hide_shares', 'INTEGER NOT NULL DEFAULT 0');
 
     // One job: a shared link, a shared picture (screenshot / photo of a flyer) or a business's own posting.
     // status: live | rejected (under the pay floor or no pay found; the poster got a umiMail with Contest) | contested (waits for user id 1)

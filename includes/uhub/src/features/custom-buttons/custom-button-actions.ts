@@ -31,13 +31,18 @@ export interface CustomButtonContext {
   setBroadcastView: Setter<string>;
   setIsQuadrantsModalOpen: (open: boolean) => void;
   openRadio?: (tab: 'air' | 'schedule' | 'archive' | 'favorites' | 'mine') => void; // 13.059 (button 15)
+  openWaterfall?: () => void; // README-UnionWaterfall11.md (v5.01.02): button 20 on page 2 = TheWaterfallButton (UnionWaterfall#11)
   openGardenBux?: () => void; // 22.041 (button 14 for user id 1)
-  openWaterfall?: () => void; // README 32 (V5.01.01): button 24 on page 2 = TheWaterfallButton (UnionWaterfall#11)
 }
 
 /** Runs button `buttonNumber` as if it were clicked on button page `page`. */
 export const runCustomButton = (buttonNumber: number | string, page: number, ctx: CustomButtonContext) => {
   const { user } = ctx;
+  // README-UnionWaterfall11.md (v5.01.02, Salem): button 20 on page 2 = TheWaterfallButton (it was button 24 in V5.01.01).
+  if (page === 2 && buttonNumber === 20) {
+    ctx.openWaterfall?.();
+    return;
+  }
   if (typeof buttonNumber === 'string') {
     if (isPreviousPageButton(buttonNumber)) ctx.setCustomizableButtonPage(Math.max(1, page - 1));
     else if (isNextPageButton(buttonNumber)) ctx.setCustomizableButtonPage(Math.min(CUSTOM_BUTTON_PAGE_COUNT, page + 1));
@@ -81,13 +86,10 @@ export const runCustomButton = (buttonNumber: number | string, page: number, ctx
     13: 'https://github.com/uminionunion/UminionsWebsite/discussions/13',
     // ~~14: 'https://github.com/uminionunion/UminionsWebsite',~~ (out of date, 22.042: moved to button 24, page 2)
   };
-  // 22.042 (Salem): the wrench (GitHub link) is button 24 now, on button page 2, so 14 can be the bee for everyone.
-  // ~~if (page === 2 && buttonNumber === 24) { window.open('https://github.com/uminionunion/UminionsWebsite', …); return; }~~ (out of date,
-  // README 32 V5.01.01: Salem circled button 24 for TheWaterfallButton; the GitHub code page stays the "Code" button on button page 1.)
-  if (page === 2 && buttonNumber === 24) {
-    ctx.openWaterfall?.();
-    return;
-  }
+  // ~~22.042 (Salem): the wrench (GitHub link) is button 24 now, on button page 2, so 14 can be the bee for everyone.~~
+  // (out of date: button 24 was the wrench, then the umiRO window for a day. Salem, 2026-12-25: umiRO is not part of the uHub;
+  // it opens from the front page's "Play umiRO?" button. Button 24 is a plain custom button again. The GitHub link is the
+  // "Code" button at the top of button page 1.)
   if (page === 1 && externalLinks[buttonNumber]) {
     window.open(externalLinks[buttonNumber], '_blank', 'noopener,noreferrer');
     return;

@@ -1,4 +1,4 @@
-// README section 32 (V5.01.01 ItBegins, Salem 2026-12-28): UnionWaterfall#11, TheWaterfallButton's job board.
+// README-UnionWaterfall11.md (V5.01.01 ItBegins, Salem 2026-12-28): UnionWaterfall#11, TheWaterfallButton's job board.
 // The PURE rules (no database, no network), so they can be tested alone and changed in one place:
 //   * the pay floor ($30.22 an hour and/or $62,500 a year) and the pay reader,
 //   * cleaning ("sanitizing") a job link before anyone can click it, and which job site it is,
@@ -184,7 +184,7 @@ export const TIER_AT = { blue10: 10, purple25: 25, gold100: 100 } as const;
 /** Approved contributions in the last 7 days (Salem: "a week; even first week counts") → the tile's tier. */
 export const contributorTier = (weekCount: number): ContributorTier =>
   weekCount >= TIER_AT.gold100 ? 'gold100' : weekCount >= TIER_AT.purple25 ? 'purple25' : weekCount >= TIER_AT.blue10 ? 'blue10' : 'base';
-/** The users table's own "special" switches each tier turns on (README 32: they stay on once earned; Salem can flip them by hand). */
+/** The users table's own "special" switches each tier turns on (README-UnionWaterfall11.md: they stay on once earned; Salem can flip them by hand). */
 export const TIER_USER_COLUMN: Record<Exclude<ContributorTier, 'base'>, 'is_special_user' | 'is_special_special_user' | 'is_special_special_special_user'> = {
   blue10: 'is_special_user', purple25: 'is_special_special_user', gold100: 'is_special_special_special_user',
 };

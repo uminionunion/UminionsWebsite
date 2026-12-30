@@ -31,7 +31,7 @@ const KNOWN = {
   'unionradio.ts POST /api/unionradio/cover': 'streamed',
   'gardenbux.ts POST /api/gardenbux/posts/:id/comments': 'fileupload', // 22.046: one comment picture, 15 MB, JPG/PNG/WebP/HEIC through safe-picture.ts
   'gardenbux.ts POST /api/gardenbux/posts': 'streamed',
-  // README 32 (V5.01.01): UnionWaterfall#11. One job picture (15 MB) / a business logo + background (15 MB each), JPG/PNG/WebP/HEIC through safe-picture.ts.
+  // README-UnionWaterfall11.md (V5.01.01): UnionWaterfall#11. One job picture (15 MB) / a business logo + background (15 MB each), JPG/PNG/WebP/HEIC through safe-picture.ts.
   'waterfall.ts POST /api/waterfall/posts': 'fileupload',
   'waterfall.ts POST /api/waterfall/business': 'fileupload', // 22.041 TheGardenBux: 1-30 pictures/videos, pictures 15 MB, videos 2 GB, sanitizeUploadedMedia
   // 22.022 (v3.6.01): the store folder is checked too. Shipping photos (21.026, 1-5 pictures, 15 MB each through safe-picture.ts) and

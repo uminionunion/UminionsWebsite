@@ -1876,7 +1876,7 @@ img.uhub-skeleton { font-size: 0; }
   gap: 0;
 }
 
-/* README section 32 (V5.01.01 ItBegins): TheWaterfallButton (UnionWaterfall#11). The button keeps the bar's own dark background; only the
+/* README-UnionWaterfall11.md (V5.01.01 ItBegins): TheWaterfallButton (UnionWaterfall#11). The button keeps the bar's own dark background; only the
    U$ logo and its words are pink (Salem: "instead of the background being pink, its a ... Cash Dollar Sign that's Pink"). */
 .uhub-root .uhub-mobile-navigation .uhub-waterfall-footer-button { border-color: #f472b6 !important; color: #fbcfe8 !important; }
 .uhub-root .uhub-waterfall-text {

@@ -1,4 +1,4 @@
-// README section 32 (V5.01.01): Admin Hub → "UnionWaterfall#11" (user id 1). Salem: contested postings come here; if the posting is under
+// README-UnionWaterfall11.md (V5.01.01): Admin Hub → "UnionWaterfall#11" (user id 1). Salem: contested postings come here; if the posting is under
 // $30.22/hr and/or $62,500/yr, user id 1 can take it down and ban the poster from UnionWaterfall#11 (ban, 7 days, 30 days). Businesses wait
 // here to be verified (their first posting does not go through until then). Reports, bans and every action (the log) too.
 // The server (uhub-api/server/waterfall.ts, /api/waterfall/admin*) checks user id 1 on every call; hiding this button is only looks.

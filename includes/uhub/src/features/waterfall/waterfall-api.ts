@@ -1,4 +1,4 @@
-// README section 32 (V5.01.01): the browser side of UnionWaterfall#11. The server (uhub-api/server/waterfall.ts) decides everything;
+// README-UnionWaterfall11.md (V5.01.01): the browser side of UnionWaterfall#11. The server (uhub-api/server/waterfall.ts) decides everything;
 // these are only its answers' shapes and one fetch helper.
 export type Job = {
   id: number; kind: 'link' | 'picture' | 'business'; source: string; sourceName: string; colour: string; textColour: string;
@@ -15,7 +15,7 @@ export type Me = {
   contributionsThisWeek: number; tier: ContributorTier; tierName: string; postsLeft: number; appliesLeft: number;
   business: null | { name: string; location: string; website: string; logo_url: string | null; background_url: string | null; verified: boolean; tier: string; tierName: string;
     status: 'waiting' | 'verified' | 'refused'; tierUntil: string | null; allowance: { tier: string; allowed: number; per: string; used: number; left: number } };
-  ban: null | { kind: string; until: string | null; text: string }; paidTiersOpen: boolean; floor: string; threadsWithNews: number;
+  ban: null | { kind: string; until: string | null; text: string }; paidTiersOpen: boolean; floor: string; threadsWithNews: number; hideShares: boolean;
   tiers: Record<string, { name: string; priceCents: number; per: string | null; posts: number; postsPer: string; featured: boolean }>;
   mine: { id: number; kind: string; title: string | null; company: string | null; status: string; reason: string | null; url_host: string | null; pay_text: string | null; created_at: string; views: number; clicks: number; applies: number }[];
 };

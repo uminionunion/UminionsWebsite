@@ -1,6 +1,6 @@
-// README section 32 (V5.01.01 ItBegins) + README-UnionWaterfall11.md: TheWaterfallButton's window, UnionWaterfall#11.
+// README-UnionWaterfall11.md (V5.01.01 ItBegins) + README-UnionWaterfall11.md: TheWaterfallButton's window, UnionWaterfall#11.
 // Opened like Button 18's Snake window (a window over the uHub), from the phones' bottom-bar rotation (Food Pantry → TheWaterfallButton →
-// Coming Soon) and from desktop button 24 (button page 2). Loaded only when opened.
+// Coming Soon) and from desktop button 20 (button page 2; v5.01.02, was 24). Loaded only when opened.
 //   Top left: Salem's words about the board. Two tabs, each an endless grid of rows of three: "Looking for Work" (jobs) and
 //   "Looking for Workers" (anonymous tiles). A search box filters by words (never by name, gender or picture: tiles have none).
 //   Right: WaterfallRightPanel (share a link / picture, traffic, your tile, business card, your postings). On phones the right panel is

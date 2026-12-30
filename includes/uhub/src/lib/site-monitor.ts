@@ -126,7 +126,7 @@ export function trackMillionPixel(action: string) {
 export function trackGardenBux(action: string) {
   push({ k: 'garden', n: action });
 }
-/** README section 32 (V5.01.01): a UnionWaterfall#11 button was used (only the names in waterfall-stats.ts WATERFALL_ACTIONS are counted). */
+/** README-UnionWaterfall11.md (V5.01.01): a UnionWaterfall#11 button was used (only the names in waterfall-stats.ts WATERFALL_ACTIONS are counted). */
 export function trackWaterfall(action: string) {
   push({ k: 'waterfall', n: action });
 }

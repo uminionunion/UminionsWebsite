@@ -11,7 +11,7 @@ import UDollarLogo from './UDollarLogo';
 import { JobTile, TileSkeleton } from './WaterfallTiles';
 import { call, postJson, type Job } from './waterfall-api';
 
-type Page = { jobs: Job[]; more: boolean; next: number; days: number };
+type Page = { jobs: Job[]; more: boolean; next: number; days: number; hidden?: boolean };
 
 export function WaterfallProfileSharesGrid({ memberId, username, onClose }: { memberId: number; username: string; onClose: () => void }) {
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -20,6 +20,7 @@ export function WaterfallProfileSharesGrid({ memberId, username, onClose }: { me
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [picture, setPicture] = useState<Job | null>(null);
+  const [hidden, setHidden] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
@@ -33,6 +34,7 @@ export function WaterfallProfileSharesGrid({ memberId, username, onClose }: { me
       setJobs(list => (from ? [...list, ...page.jobs] : page.jobs));
       setMore(page.more);
       setNext(page.next);
+      setHidden(!!page.hidden);
       setError('');
     } catch (problem) { setError((problem as Error).message || 'Could not load these job shares.'); setMore(false); }
     finally { busy.current = false; setLoading(false); }
@@ -76,7 +78,8 @@ export function WaterfallProfileSharesGrid({ memberId, username, onClose }: { me
       </div>
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto p-2 sm:p-3">
         {error && <p role="alert" className="mb-2 text-sm text-orange-300">{error}</p>}
-        {!loading && !error && !jobs.length && <p className="p-4 text-center text-sm text-gray-400">No job shares from {username} in the last 14 days.</p>}
+        {hidden && <p className="p-4 text-center text-sm text-gray-400" data-waterfall-profile-shares-hidden>{username} keeps their job shares private.</p>}
+        {!loading && !error && !hidden && !jobs.length && <p className="p-4 text-center text-sm text-gray-400">No job shares from {username} in the last 14 days.</p>}
         <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
           {jobs.map((job, i) => <JobTile key={`${job.id}-${i}`} job={job} loggedIn onApply={j => void apply(j)} onOpenPicture={j => { trackWaterfall('open screenshot'); setPicture(j); }} />)}
           {loading && Array.from({ length: jobs.length ? 3 : 9 }, (_, i) => <TileSkeleton key={`s${i}`} />)}

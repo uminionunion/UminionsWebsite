@@ -1,11 +1,11 @@
-# UnionWaterfall#11 · TheWaterfallButton (README section 32)
+# UnionWaterfall#11 · TheWaterfallButton
 
 > **The goal:** No board today promises that a job is real, that an applicant is real, or that anyone will answer. A board that fixes those
 > three, and puts full-time jobs and same-day shifts in one app, beats everything out there.
 
 This file is the whole guide to **TheWaterfallButton** (also called **UnionWaterfall#11's Button**) on uminion.com: what it is, how it was
 built, how to change it, how to undo it, how to find problems, and the work still to come. Any future coder or AI agent should be able to
-read this file alone and keep the board running. README.md section 32 points here; CLAUDE.md has a short line for it.
+read this file alone and keep the board running. It has its own change log (section 17); README.md is not touched for it, and CLAUDE.md has one pointer line.
 
 - Version: **V5.01.01 ItBegins**, branch `V5.01.X-UnionWaterfall_EnteredTheScene` (made from `V.3.09.X-AppVersion001`, so it has no umiRO code).
 - Salem's words for the board: *"We have about 50,000+ ppl in our union. all of them are looking for work $30.22hr+ and or $62,500year+"*.
@@ -30,6 +30,7 @@ read this file alone and keep the board running. README.md section 32 points her
 14. Optional Quests
 15. Questions still open for Salem
 16. The 1,000 ideas (the research, word for word)
+17. Change log (this board's own: W.001, W.002, …)
 
 ---
 
@@ -38,10 +39,11 @@ read this file alone and keep the board running. README.md section 32 points her
 - **Phones (the uHub's bottom bar):** the slot between Stores and More turns every 7.6 seconds through three buttons, over and over:
   **Food Pantry** (blue, opens Find-a-Pantry#13) → **TheWaterfallButton** (the pink U$ logo, "Find Work") → **Coming Soon** → Food Pantry …
   Code: `useRotatingFeatureSlot` + `MOBILE_BOTTOM_ROTATION` in `includes/uhub/src/features/profile/MainUhubFeatureV001ForMyProfileModal.tsx`.
-- **Computers:** **button 24** on button page 2 of the 10,000 buttons (Salem's pink circle) shows the pink U$ and opens the same window.
-  It used to be the wrench (GitHub link); the GitHub code page is still the **Code** button at the top of button page 1.
+- **Computers:** **button 20** on button page 2 of the 10,000 buttons shows the pink U$ and opens the same window (v5.01.02, Salem: moved from
+  button 24, Salem's first pink circle, so this branch never clashes with `main`, where button 24 is a plain button again). Button 24 is left
+  exactly as it is on `main`. The GitHub code page is the **Code** button at the top of button page 1.
   Code: `features/custom-buttons/CustomButtonGrid.tsx` (the face), `custom-button-actions.ts` (the job), and the button's own file
-  `features/custom-buttons/10,000buttons/1-1000/Button00024.tsx` (its own `press`).
+  `features/custom-buttons/10,000buttons/1-1000/Button00020.tsx` (its own `press`).
 - **The logo:** a U with a $ inside it, in a pink gradient (`features/waterfall/UDollarLogo.tsx`). Only the logo and its words are pink; the
   button keeps the bar's own dark background (Salem: "instead of the background being pink, its a ... Cash Dollar Sign that's Pink").
 - **The window** (like Button 18's Snake window, but a whole job board): `features/waterfall/WaterfallModal.tsx`, loaded only when opened.
@@ -57,6 +59,8 @@ read this file alone and keep the board running. README.md section 32 points her
   job shares and job pictures** from UnionWaterfall#11, newest first, **only the last 14 days**. So when someone likes one posting, they can
   see the other postings of the same person or business. Rejected and waiting postings are not shown, and the anonymous "Looking for
   Workers" tile is **never** shown on a profile (a tile has no name on it, ever). Apply, the eye icon and Report work there like on the board.
+  **Members can switch it off (W.002):** "Hide my job shares from my profile" in the right panel; then the U$ button is not shown on their
+  profile and nobody else gets their shares there (the jobs stay on the board).
   Code: `features/waterfall/WaterfallProfileShares.tsx` (loaded only when pressed) + the button in
   `features/profile/MainUhubFeatureV001ForUserProfileModal.tsx`; route `GET /api/waterfall/people/:userId/posts`.
 
@@ -65,7 +69,7 @@ read this file alone and keep the board running. README.md section 32 points her
 | Salem asked | Built | Where |
 |---|---|---|
 | A. A pink U$ button, rotating Food Pantry → TheWaterfallButton → Coming Soon on phones | Yes, 7.6 s per step | hub file, `UDollarLogo.tsx`, `index.css` (`.uhub-waterfall-*`) |
-| A. Desktop: button 24 | Yes | grid + actions + `Button00024.tsx` |
+| A. Desktop: button 24 | Yes in V5.01.01; moved to **button 20** in v5.01.02 (Salem) | grid + actions + `Button00020.tsx` |
 | B.1 The button opens a window, like Button 18's Snake game | Yes | `WaterfallModal.tsx` |
 | B.2 A "Quests" and "Optional Quests" section with the goal as the caption, in this README | Yes | sections 12 and 14 |
 | C. Help people find work and post work, people and AI, people first, signed-in members most | Yes: AI-shared jobs and AI tiles always come after people's | `waterfall-rules.ts` `orderJobs`, `orderWorkers` |
@@ -97,6 +101,7 @@ read this file alone and keep the board running. README.md section 32 points her
 | High Business $20/month = 25 a month; High-High $100/week = 25 a week; High-High-High $100/day = the 5th, 15th, 25th … places, at least 100 times a day | Built, paid in unionDollars, **switched off** until user id 1 turns it on (Admin Hub → Site settings) | `BUSINESS_TIERS`, `/business/tier` |
 | Same set-up on production and the development server; examples of every tier on the development server only | Yes (section 6) | `waterfall-examples.ts` |
 | (Dec 30) On a member's profile, bottom left, the same U$; pressed by someone else = 3x3 endless grid of that person's or business's job shares and pictures, last 14 days | Yes; logged-in viewers only; inside the profile window; never the anonymous tile | `WaterfallProfileShares.tsx`, `GET /api/waterfall/people/:userId/posts` (`PROFILE_SHARES_DAYS = 14`) |
+| (Dec 30, W.002) A switch for members to hide their job shares from their profile (and from their UnionWaterfall profile) | Yes; the anonymous tile never lists shares anyway | `WaterfallRightPanel.tsx`, `PUT /api/waterfall/settings`, `users.waterfall_hide_shares` |
 
 ## 3. How it works: the rules (`uhub-api/server/waterfall-rules.ts`, no database, no network)
 
@@ -160,10 +165,11 @@ right after TheGardenBux (`startWaterfallHousekeeping()` runs 5 s after the star
 | `WaterfallDaily` | daily totals per tile / job / member: views, clicks, contributions, top-3 and featured showings; 400 days |
 | `WaterfallThreads`, `WaterfallMessages` | business ↔ candidate conversations (revealed or not) |
 | `WaterfallBans`, `WaterfallReports`, `WaterfallAdminLog` | bans (ban / suspend7 / suspend30), reports, every user id 1 action |
-| `users` | four new switches: `is_business_user`, `is_high_business_user`, `is_high_high_business_user`, `is_high_high_high_business_user` |
+| `users` | five new switches: `is_business_user`, `is_high_business_user`, `is_high_high_business_user`, `is_high_high_high_business_user`, and (W.002) `waterfall_hide_shares` |
 
 Routes (`/api/waterfall/...`): `GET feed/jobs`, `GET feed/workers` (anyone), `POST seen` (anyone), `POST profiles/:id/open` (anyone),
-`GET me`, `GET traffic`, `GET people/:userId/posts` (a member's job shares of the last 14 days, for the profile U$ button), `PUT profile`, `POST posts`, `POST posts/:id/contest|delete|apply`, `POST report`, `POST business`,
+`GET me`, `GET traffic`, `GET people/:userId/posts` (a member's job shares of the last 14 days, for the profile U$ button), `GET people/:userId/visible` and
+`PUT settings` (the hide switch, W.002), `PUT profile`, `POST posts`, `POST posts/:id/contest|delete|apply`, `POST report`, `POST business`,
 `POST business/tier`, `GET|POST threads`, `GET threads/:id`, `POST threads/:id/messages|reveal` (members), `GET info` (the window's words),
 and for user id 1 only: `GET admin`, `POST admin/posts/:id/decide|remove`, `POST admin/businesses/:id/verify`, `POST admin/users/:id/ban`,
 `POST admin/bans/:id/lift`, `POST admin/reports/:id/handled`, `POST admin/examples` (development only). Traffic: `GET /api/monitor/waterfall`.
@@ -210,7 +216,7 @@ examples". **Production:** never added (the housekeeping and the route both chec
 ## 8. How to undo it
 
 - **Hide the button only** (keep everything else): in the hub file set `MOBILE_BOTTOM_ROTATION` back to `['pantry', 'soon']`, and in
-  `custom-button-actions.ts` / `CustomButtonGrid.tsx` / `Button00024.tsx` put the wrench lines back (they are kept as `~~ ~~` comments). Rebuild
+  `custom-button-actions.ts` / `CustomButtonGrid.tsx` delete the two "button 20" lines each, and put `Button00020.tsx` back to plain (as its neighbours). Rebuild
   `includes/uhub` and commit `dist/`.
 - **Take it all out:** revert the commit "V5.01.01 ItBegins". The tables stay in the database and are ignored by older code; drop them by hand
   (uhub-sqlite-web) only if you are sure: the twelve `Waterfall*` tables and, optionally, the four `is_*business_user` columns (SQLite keeps
@@ -249,8 +255,9 @@ examples". **Production:** never added (the housekeeping and the route both chec
 and the grids' order, and then on a real throwaway server: examples, posting, rejection + umiMail Contest, contest → admin, limits, bans,
 tiles (scrubbed, anonymous), seen / clicks / traffic, businesses (verify, waiting, 10 per title, inside apply, anonymous candidate, Reveal),
 paid tiers (off, then once per key, ledger + paper copy), the profile U$ grid (logged in only, 14 days, newest first, never rejected
-postings or the anonymous tile, pages of 27), Traffic page 22, and a production server with no examples. Older tests that expected
-the wrench on button 24 now expect the U$ (`banner-actions`, `gardenbux-22041`, `million-pixel-22042`, `mobile-dashboard`); `upload-inventory`
+postings or the anonymous tile, pages of 27), the hide switch (W.002), Traffic page 22, and a production server with no examples. Older tests that expected
+the wrench on button 24 now say what `main` says about it (button 24 is a plain button), and `banner-actions` checks that a banner to button 20
+opens the board (`banner-actions`, `gardenbux-22041`, `million-pixel-22042`, `mobile-dashboard`); `upload-inventory`
 lists the two new upload routes; `admin-help-22034` (22 Traffic pages) and `round4-13056` (the quiet seen beacon) know about page 22.
 Whole suite on Dec 30: 270 of 270 passed.
 
@@ -262,8 +269,8 @@ Whole suite on Dec 30: 270 of 270 passed.
 > full-time jobs and same-day shifts in one app, beats everything out there.*
 
 The work to come, in batches that build on this foundation, in priority order. The numbers in brackets are the ideas in section 16 (they never
-change). Quest IDs (W1-1 …) are permanent; do one batch at a time, after Salem gives the go-ahead. Mark a quest done here with its README
-section 32 entry number.
+change). Quest IDs (W1-1 …) are permanent; do one batch at a time, after Salem gives the go-ahead. Mark a quest done here with its change-log
+entry number (section 17: W.003, W.004 …).
 
 ### Batch W1 · Real jobs (trust first)
 - **W1-1 Live-job check + "last confirmed open"** [1, 2, 91]: recheck every shared link once a day with the safe reader (section 3); hide a job
@@ -345,7 +352,7 @@ Hired and Vettery grew too fast on one-off hire fees and were absorbed.
 HiringCafe is the new upstart. Employers can't post there: it reads company career pages directly and rechecks daily that each job is still open.
 Incredible Health flips it: hospitals apply to nurses.
 
-What is built for later (README section 32): `BUSINESS_TIERS` in `waterfall-rules.ts` (High Business $20 a month = 25 postings a month;
+What is built for later (W.001): `BUSINESS_TIERS` in `waterfall-rules.ts` (High Business $20 a month = 25 postings a month;
 High-High Business $100 a week = 25 a week; High-High-High Business $100 a day = the 5th, 15th, 25th … places, at least 100 times a day),
 paid in unionDollars, OFF until Site settings → "UnionWaterfall#11 paid business tiers". Ideas for later: [31, 32, 33, 34, 35, 58, 75, 81, 82,
 83, 92] and section 16 "Money model and pricing (866 to 891)". Members (people looking for work) never pay [35].
@@ -390,8 +397,7 @@ paid in unionDollars, OFF until Site settings → "UnionWaterfall#11 paid busine
 8. **Pictures:** until W1-2, a screenshot needs the pay typed in, or it is rejected (with Contest).
 9. **Who can write to people looking for work:** verified businesses only (members can open and read tiles). Fine?
 10. **Logged-out visitors** can browse both tabs (not post, apply or message). Fine?
-11. **Profile U$ grid:** it shows a member's job shares to every logged-in member who opens their profile. Should members get a switch to
-    hide their shares from their profile? (Their anonymous tile is never shown there either way.)
+11. ~~**Profile U$ grid:** should members get a switch to hide their shares from their profile?~~ Answered Dec 30 (Salem: yes): built as W.002.
 
 ---
 
@@ -1584,3 +1590,91 @@ Each line is one idea and what inspired it. The list grows every research round;
 999. **Developer sandbox** with fake data.
 1000. **Public developer docs and SDKs** so anyone can build on the board.
 
+---
+
+## 17. Change log (this board's own: W.001, W.002, …)
+
+Salem (Dec 30): the job board has its own README, so its change log lives here, not in README.md section 13 or CLAUDE.md's change log.
+Those two shared files are left alone, apart from one pointer bullet in CLAUDE.md's "Architecture in one screen", so that merging this
+branch with `main` has as little as possible to clash. Add the next entry as W.003, W.004 … at the top, with how to undo it.
+
+### Shared files this board still touches (for merging with `main`)
+
+Everything else is in the board's own files (`waterfall*.ts`, `features/waterfall/`, `init-waterfall.cjs`, this README, its test). These
+shared files need a few lines each, because the board has to be reachable and has to live inside the site's own systems:
+
+| Shared file | Why | Lines |
+|---|---|---|
+| `CLAUDE.md` | one pointer to this README, so every new Claude session knows where the board lives | 2 |
+| `app-web/privacy-policy.html` | the privacy page must say what the board collects (tiles, shares, pictures, messages) | ~7 |
+| `CustomButtonGrid.tsx`, `custom-button-actions.ts`, `Button00020.tsx` | button 20 shows the U$ and opens the board (button 24 lines are now word for word `main`'s) | ~10 |
+| `MainUhubFeatureV001ForMyProfileModal.tsx` | the phones' bottom rotation and opening the window | ~30 |
+| `MainUhubFeatureV001ForUserProfileModal.tsx` | the profile U$ button | ~30 |
+| `AdminHub.tsx`, `TrafficModal.tsx`, `HealthPages.tsx`, `admin-help-pages.ts`, `SiteSettingsPanel.tsx`, `UmiMailPanel.tsx` | Admin Hub panel, Traffic page 22, adminHelp, two Site settings switches, the umiMail Contest button | a few each |
+| `index.css`, `lib/site-monitor.ts`, `lib/site-settings.ts` | the pink button styles, the click counter, the two settings | a few each |
+| `uhub-api/server/index.ts`, `monitor.ts`, `site-settings.ts`, `soft-delete.ts`, `db-types.ts` (+ `schema-expected.ts`, made from it), `scripts/init-data.cjs` | start the board's routes, count its traffic, its settings, removals into DeletedContent, its tables in the schema guard | a few each |
+| 7 older tests | they checked the old button 24 / Traffic page count / quiet routes / upload list | a few each |
+
+A test merge with `main` (Dec 30, after v5.01.02) leaves **one** file for git to ask about: `uhub-api/tests/mobile-dashboard.test.mjs`, the
+phone-footer test, because `main` rewrote that same test for its own new bottom-left button while this board turns the bottom slot. The answer
+is to keep both sides' lines. Every other shared file combines by itself: button 24 is word for word `main`'s, the board is on button 20, and
+the board's lines in the hub file, `AdminHub.tsx` and the tests sit where `main` did not write. `dist/` always differs and is rebuilt after a merge.
+
+### W.003 v5.01.02 LittlePatch: button 24 → button 20 (Dec 30)
+
+- **Salem:** "Lets move it from button 24 to button 20 for now then so theres no issue." Button 20 on page 2 was a plain button on this branch
+  and on `main`. Now: `CustomButtonGrid.tsx` (face + title for page 2 slot 20), `custom-button-actions.ts` (page 2 button 20 opens the board),
+  `Button00020.tsx` (its own `press`). Button 24's lines in the grid, the actions and `Button00024.tsx` are word for word `main`'s (a plain
+  button), and so are the button 24 lines of `banner-actions`, `gardenbux-22041`, `million-pixel-22042` and `mobile-dashboard`.
+- **Fewer clashes:** the board's lines in the hub file and `AdminHub.tsx` moved off the lines `main` changed (the Admin Hub panel has its own
+  open state instead of a new entry in the shared panel list). The phone rotation is unchanged.
+- **Undo:** put the "button 20" lines back on 24 as in W.001 (or remove them to have no desktop button). Rebuild `includes/uhub`, commit `dist/`.
+- **Tests:** `waterfall-v501.test.mjs` checks button 20 and that button 24 is left alone; `banner-actions` checks a banner to 20 opens the board.
+  Whole suite: 270 of 270.
+
+### W.002 Hide-my-job-shares switch + the notes moved here (Dec 30, committed with W.003 in v5.01.02 LittlePatch)
+
+- **The switch (Salem: "members should have a toggle switch to hide their job shares from their profile"):** in TheWaterfallButton's right
+  panel, above "Your tile", **"Hide my job shares from my profile"** (`WaterfallRightPanel.tsx`, `role="switch"`). On: the U$ button is not
+  shown on that member's profile (`GET /api/waterfall/people/:userId/visible` answers false), and the grid route answers
+  `{ hidden: true, jobs: [] }` to everyone else. The member still sees their own. The jobs stay on the board itself; only the profile hides
+  them. Saved in `users.waterfall_hide_shares` (0/1, added by `init-waterfall.cjs`), set by `PUT /api/waterfall/settings { hideShares }`,
+  shown in `GET /api/waterfall/me` as `hideShares`. **The anonymous tile ("Your tile", the CV profile made in TheWaterfallButton) never lists
+  job shares at all**, switch on or off, because listing them there would tie a nameless tile to a member.
+- **Notes moved:** README.md section 32 and the CLAUDE.md change-log line from W.001 were taken out; their words are below (W.001).
+- **Undo:** delete the switch block in `WaterfallRightPanel.tsx`, the `waterfallSharesVisible` lines in
+  `MainUhubFeatureV001ForUserProfileModal.tsx`, and the `sharesHidden` / `settings` / `visible` pieces in `waterfall.ts`; the column can stay
+  (ignored). Rebuild `includes/uhub` and commit `dist/`.
+- **Tests:** `waterfall-v501.test.mjs` (switch off by default, 400 on a bad body, 401 logged out, hidden for others, own still visible, board
+  unchanged, back on).
+
+### W.001 V5.01.01 ItBegins (Dec 29–30, commit dc215148, branch `V5.01.X-UnionWaterfall_EnteredTheScene`, made from `V.3.09.X-AppVersion001`)
+
+Salem: build "TheWaterfallButton" that launches a window that "helps people find work. and helps people post work", for $30.22+/hr and/or
+$62,500+/yr work, people first, AI agents welcome, free. Built:
+
+- **The button:** the pink U$ logo (`features/waterfall/UDollarLogo.tsx`). Phones: the bottom-bar slot now turns Food Pantry → TheWaterfallButton
+  ("Find Work") → Coming Soon (`MOBILE_BOTTOM_ROTATION` in the hub file). Computers: button 24 on button page 2 (was the GitHub wrench; the GitHub
+  code page is still the "Code" button on page 1), in `CustomButtonGrid.tsx`, `custom-button-actions.ts` and `Button00024.tsx`.
+- **The window** (`features/waterfall/WaterfallModal.tsx`): Salem's words top left; tabs "Looking for Work" / "Looking for Workers", each an
+  endless grid of rows of three; search by words; the right panel (share a link or picture, the traffic button beside the scrolling
+  "apply on the company's website" note, Messages, your anonymous tile, your business card, your postings).
+- **Server** (`uhub-api/server/waterfall*.ts`, tables in `scripts/init-waterfall.cjs`): the pay floor and reader, link cleaning, safe link reading
+  (public addresses only, pinned, 3 redirects, 1.5 MB, 6 s), rejection → umiMail with Contest → back up + user id 1 decides + ban / 7 / 30 days;
+  100 shares and 100 applies per 3 hours; contributions (10+ / 25+ / 100+ a week: blue / purple / gold tiles, top-3 and 5th-place showings, the
+  users table's special switches); businesses (card, verification by user id 1, waiting postings, 10 a month, 10 per job title a year, inside
+  applies, anonymous candidates with "Show my name"); paid business tiers in unionDollars, **switched off** (Site settings); examples of every
+  tier on the development server only.
+- **Admin + logs:** Admin Hub → "U$ UnionWaterfall#11" (contested, businesses, reports, bans, recently rejected, log, examples), Traffic page 22,
+  adminHelp pages, two Site settings switches, the umiMail Contest button, error traces.
+- **Profile U$ button (Salem, Dec 30):** bottom left of someone else's profile (`MainUhubFeatureV001ForUserProfileModal.tsx`), opens a 3x3 endless grid
+  of that member's (person or business) job shares and pictures from the last 14 days (`features/waterfall/WaterfallProfileShares.tsx`,
+  `GET /api/waterfall/people/:userId/posts`, logged-in viewers only, never the anonymous tile).
+- **Tests:** `uhub-api/tests/waterfall-v501.test.mjs`; four older tests now expect the U$ on button 24 instead of the wrench; `upload-inventory`,
+  `admin-help-22034` and `round4-13056` know about the new routes and Traffic page 22. Whole suite: 270 of 270 passed.
+- **Pay floor detail:** an hourly pay is held to $30.22/hr and a yearly pay to $62,500/yr ($30.21/hr fails even though it tops $62,500 over
+  2,080 hours); a daily, weekly or monthly pay may meet either.
+
+**Undo:** revert the commit "V5.01.01 ItBegins" (the `Waterfall*` tables and the four `is_*business_user` columns stay, ignored, until dropped
+by hand). To hide only the button: put the `~~ ~~` commented wrench lines back and set `MOBILE_BOTTOM_ROTATION` to `['pantry', 'soon']`, then
+rebuild `includes/uhub` and commit `dist/`. Details: section 8 above.
