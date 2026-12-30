@@ -128,6 +128,8 @@ import { showUmiMatchNotification } from '../umimatch/umimatch-notify'; // 13.04
 import { hasNoUmiMatch } from '@/lib/umimatch-access'; // 22.039
 
 const SnakeGame = React.lazy(() => import('./SnakeGame'));
+const WaterfallModal = React.lazy(() => import('../waterfall/WaterfallModal')); // README 32 (V5.01.01): TheWaterfallButton → UnionWaterfall#11
+import UDollarLogo from '../waterfall/UDollarLogo'; // README 32: the pink U$ on the phones' bottom-bar rotation
 const GardenBuxModal = React.lazy(() => import('../gardenbux/GardenBuxModal')); // 22.041 (button 14; 22.042: everyone once the Million-Pixel switch is on)
 import { featuresOpenNow, refreshFeaturesOpen, mayUseMillionPixel, mayUseGardenBux } from '../../lib/features-open'; // 22.042; 22.050: mayUseMillionPixel; 22.052: mayUseGardenBux
 import { peekSharedPost, clearSharedPost, peekSharedChat } from '../../lib/post-share'; // 22.052 (Salem): shared MemeBox / TheGardenBux posts; 22.053: chatrooms
@@ -169,6 +171,20 @@ const useAlternatingFeatureSlot = (intervalMs: number, enabled: boolean) => {
   }, [intervalMs, enabled]);
   return showFeature;
 };
+// README section 32 (V5.01.01, Salem): the phones' bottom slot turns through THREE: Food Pantry → TheWaterfallButton → Coming Soon → Food
+// Pantry … over and over (same 7.6 s step as before). The top slot keeps its two (UmiMatch / Coming Soon) with the hook above.
+// ~~const showBottomAnvilFeature = useAlternatingFeatureSlot(MOBILE_BOTTOM_ANVIL_ROTATE_MS, isMobile);~~ (out of date: two-step)
+export const MOBILE_BOTTOM_ROTATION = ['pantry', 'waterfall', 'soon'] as const;
+const useRotatingFeatureSlot = (intervalMs: number, enabled: boolean) => {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    setStep(0);
+    if (!enabled) return;
+    const timer = window.setInterval(() => setStep(current => (current + 1) % MOBILE_BOTTOM_ROTATION.length), intervalMs);
+    return () => window.clearInterval(timer);
+  }, [intervalMs, enabled]);
+  return MOBILE_BOTTOM_ROTATION[step];
+};
 
 // Quest 25 (2026-12-12): the stores window (QuadrantsModal) moved to its own file, ./QuadrantsModal.tsx.
 
@@ -176,7 +192,7 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   const { user, logout } = useAuth();
   const isMobile = useMobileViewport();
   const showTopAnvilFeature = useAlternatingFeatureSlot(MOBILE_TOP_ANVIL_ROTATE_MS, isMobile);
-  const showBottomAnvilFeature = useAlternatingFeatureSlot(MOBILE_BOTTOM_ANVIL_ROTATE_MS, isMobile);
+  const bottomSlot = useRotatingFeatureSlot(MOBILE_BOTTOM_ANVIL_ROTATE_MS, isMobile); // README 32: pantry → waterfall → soon
   const [mobileSection, setMobileSection] = useState<'front' | 'hub' | 'stores' | 'features' | 'more'>('front');
   const [mobileFooterOpen, setMobileFooterOpen] = useState(false);
   const [mobileAboutOpen, setMobileAboutOpen] = useState(false);
@@ -260,6 +276,10 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   const [isButton18Active, setIsButton18Active] = useState(false);
   const [isSnakeModalOpen, setIsSnakeModalOpen] = useState(false);
   const [isGardenBuxOpen, setIsGardenBuxOpen] = useState(false); // 22.041
+  const [isWaterfallOpen, setIsWaterfallOpen] = useState(false); // README 32 (V5.01.01): TheWaterfallButton's window (UnionWaterfall#11)
+  // README 32: Log In / Sign Up from inside the window closes it (the sign-in window sits under it) and opens it again once signed in.
+  const waterfallAfterLogin = useRef(false);
+  useEffect(() => { if (user && waterfallAfterLogin.current) { waterfallAfterLogin.current = false; setIsWaterfallOpen(true); } }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [openSitePage, setOpenSitePage] = useState<SitePageKey | null>(null);
   const aboutPage = useSitePage('about', customizableButtonPage === 715);
   const termsPage = useSitePage('terms', customizableButtonPage === 715);
@@ -1808,6 +1828,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
     setAreProfileSurfacesOpaque, setAreFeatureIconsActive, setMobileSection, setCenterView, setBroadcastView, setIsQuadrantsModalOpen,
     openRadio, // 13.059 (Salem B.2.6): button 15
     openGardenBux: () => setIsGardenBuxOpen(true), // 22.041 (button 14; 22.042: everyone once open)
+    openWaterfall: () => setIsWaterfallOpen(true), // README 32 (V5.01.01): button 24 on page 2 = TheWaterfallButton
   });
   // 22.042: ask whether the Million-Pixel switch is on as the hub opens, so the palm tree / bee (and banners to them) work on the first tap.
   useEffect(() => { if (isOpen) { featuresOpenNow(); void refreshFeaturesOpen(); } }, [isOpen]);
@@ -2002,8 +2023,11 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
     <nav className="uhub-mobile-navigation" aria-label="Mobile sections">
       <button type="button" aria-current={mobileSection === 'front' ? 'page' : undefined} onClick={() => { setMobileSection('front'); setCenterView('broadcasts'); setBroadcastView('UnionNews#14'); }}><Megaphone /><span>Front Page</span></button>
       <button type="button" aria-current={mobileSection === 'stores' ? 'page' : undefined} onClick={() => setMobileSection('stores')}><ShoppingCart /><span>Stores</span></button>
-      {showBottomAnvilFeature
+      {/* README 32 (V5.01.01): ~~showBottomAnvilFeature ? Find a Pantry : Coming Soon~~ (two-step, out of date) → three-step rotation. */}
+      {bottomSlot === 'pantry'
         ? <button id="uhub-mobile-coming-soon-footer" type="button" title="Find a Pantry" style={{ backgroundColor: '#2563eb', borderColor: '#2563eb', color: '#ffffff' }} onClick={() => activateBannerButton(5)}><span className="uhub-mobile-lion-icon" aria-hidden="true">𓃮</span><span>Find a Pantry</span></button>
+        : bottomSlot === 'waterfall'
+        ? <button id="uhub-mobile-coming-soon-footer" type="button" title="TheWaterfallButton: UnionWaterfall#11 job board" className="uhub-waterfall-footer-button" onClick={() => setIsWaterfallOpen(true)} data-mobile-waterfall><UDollarLogo size={26} /><span className="uhub-waterfall-text">Find Work</span></button>
         : <button id="uhub-mobile-coming-soon-footer" type="button" disabled><Anvil /><span>Coming Soon</span></button>}
       <button type="button" aria-current={mobileSection === 'more' ? 'page' : undefined} onClick={() => setMobileSection('more')}><MoreHorizontal /><span>More</span></button>
       {/* 13.056 (Salem J): top admins (like user id 1) get the Admin Hub on phones too, right of More. Members never see it. */}
@@ -2196,6 +2220,8 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
 
         {isSnakeModalOpen && <React.Suspense fallback={null}><SnakeGame onClose={closeSnakeGame} /></React.Suspense>}
         {isGardenBuxOpen && user && <React.Suspense fallback={null}><GardenBuxModal userId={user.id} onClose={() => setIsGardenBuxOpen(false)} /></React.Suspense>}
+        {/* README 32 (V5.01.01): TheWaterfallButton's window; open to everyone (logged-out visitors can look, members post and apply) */}
+        {isWaterfallOpen && <React.Suspense fallback={null}><WaterfallModal onClose={() => setIsWaterfallOpen(false)} onOpenAuthModal={mode => { setIsWaterfallOpen(false); waterfallAfterLogin.current = true; onOpenAuthModal(mode); }} /></React.Suspense>}
 
         {isAddProductModalOpen && (
   <MainUhubFeatureV001ForAddProductModal 

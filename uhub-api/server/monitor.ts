@@ -34,6 +34,7 @@ import { addUnionRadioStatsRoutes } from './unionradio-stats.js';
 import { addSalesStatsRoutes } from './store/sales-stats.js'; // 21.028
 import { addMillionPixelStatsRoutes, noteMillionPixelClick } from './million-pixel-stats.js'; // 22.038
 import { addGardenBuxStatsRoutes, noteGardenBuxClick } from './gardenbux-stats.js'; // 22.041 (Salem): Traffic page 21 TheGardenBux
+import { addWaterfallStatsRoutes, noteWaterfallClick } from './waterfall-stats.js'; // README 32 (V5.01.01): Traffic page 22 UnionWaterfall#11
 import { addErrorTraceRoutes, newRequestId, recordTrace, startTraceCleanup } from './error-trace.js'; // 21.031
 import { addExtraRoutes, backupsInfo, containerReadings, noteAnswerForAlerts, noteAuthAnswer, noteCheckResult, noteMemberRequest, openAlertCount, runAlertRules, sampleContainers } from './monitor-extras.js';
 
@@ -178,7 +179,7 @@ let lastCpu = process.cpuUsage();
 let lastCpuAt = Date.now();
 let lastCgroupCpu: { usec: number; at: number } | null = null;
 let ioRef: SocketIOServer | null = null;
-const QUIET_ROUTES = new Set(['/api/unionradio/presence', '/api/monitor/beacon', '/api/umimail/unread', '/api/features-open']); // 22.042: + the palm tree / bee open check (every 2 min) // 13.058: + umiMail's unread check // 13.056: totals only, no raw rows
+const QUIET_ROUTES = new Set(['/api/unionradio/presence', '/api/monitor/beacon', '/api/umimail/unread', '/api/features-open', '/api/waterfall/seen']); // 22.042: + the palm tree / bee open check (every 2 min) // 13.058: + umiMail's unread check // 13.056: totals only, no raw rows
 let presence: () => Record<string, number> = () => ({});
 let uploadsBytes: number | null = null;
 let uploadsCountedAt: number | null = null;
@@ -381,7 +382,7 @@ const onlineSessions = new Map<string, { at: number; device: string }>();
 const sessionsToday = { day: '', seen: new Set<string>() };
 const clickKeysToday = { day: '', seen: new Set<string>() };
 const beaconHits = new Map<string, { minute: number; n: number }>();
-const KINDS = new Set(['click', 'view', 'vital', 'error', 'funnel', 'memebox', 'memeview', 'pixel', 'garden']); // 22.041: + TheGardenBux buttons; // 13.046: + MemeBox buttons and views; 22.038: + Million-Pixel buttons
+const KINDS = new Set(['click', 'view', 'vital', 'error', 'funnel', 'memebox', 'memeview', 'pixel', 'garden', 'waterfall']); // README 32: + UnionWaterfall#11 buttons; // 22.041: + TheGardenBux buttons; // 13.046: + MemeBox buttons and views; 22.038: + Million-Pixel buttons
 // 13.045: funnel steps the page may report (once per visit per day).
 const FUNNEL_STEPS = new Set(['opened uHub']);
 const funnelToday = { day: '', seen: new Set<string>() };
@@ -427,6 +428,7 @@ router.post('/api/monitor/beacon', (req: Request, res: Response) => {
       if (kind === 'memebox' || kind === 'memeview') { noteMemeBoxEvent(kind, e.n, session); continue; } // 13.046: memebox-stats.ts
       if (kind === 'pixel') { noteMillionPixelClick(e.n); continue; } // 22.038: million-pixel-stats.ts
       if (kind === 'garden') { noteGardenBuxClick(e.n); continue; } // 22.041: gardenbux-stats.ts
+      if (kind === 'waterfall') { noteWaterfallClick(e.n); continue; } // README 32: waterfall-stats.ts
       if (kind === 'funnel') {
         const step = short(e.n, 40);
         if (!FUNNEL_STEPS.has(step) || !session) continue;
@@ -772,6 +774,7 @@ export function monitorRouter(app: Express) {
   addSalesStatsRoutes(router, authenticate); // 21.028 (Salem): Store sales page, user id 1 only
   addMillionPixelStatsRoutes(router, authenticate); // 22.038 (Salem): Million-Pixel page 20, user id 1 only
   addGardenBuxStatsRoutes(router, authenticate); // 22.041 (Salem): TheGardenBux page 21, every Traffic viewer (watch only)
+  addWaterfallStatsRoutes(router, authenticate); // README 32 (V5.01.01): UnionWaterfall#11 page 22, every Traffic viewer (watch only)
   addErrorTraceRoutes(router, authenticate); // 21.031 (Salem A): Error traces pages, user id 1 only
   return router;
 }

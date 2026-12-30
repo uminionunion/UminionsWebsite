@@ -64,7 +64,8 @@ test('mobile and desktop share login status colors, confirmation and click behav
 test('circled custom buttons use shared SVG icons rather than platform emoji', () => {
   // 13.041: the button faces moved to custom-buttons/CustomButtonGrid.tsx (buttonFace). Old version of this test: in git.
   const face = findNode(node => ts.isFunctionDeclaration(node) && node.name?.text === 'buttonFace');
-  const icons = ['BookOpen', 'TreePalm', 'Skull', 'ShipWheel', 'Ship', 'Star', 'KeyRound', 'Wrench', 'Projector', 'ImageIcon', 'SkipForward', 'SkipBack', 'Heart'];
+  // README 32 (V5.01.01): ~~'Wrench'~~ → 'UDollarLogo' (button 24 = TheWaterfallButton). 'ImageIcon' stays only in an old comment line.
+  const icons = ['BookOpen', 'TreePalm', 'Skull', 'ShipWheel', 'Ship', 'Star', 'KeyRound', 'UDollarLogo', 'Projector', 'ImageIcon', 'SkipForward', 'SkipBack', 'Heart'];
   for (const icon of icons) assert.ok(face.getText(tree).includes(`<${icon}`), `Missing shared ${icon} SVG`);
   for (const oldGlyph of ['🕮', '🏝', '☸', '🗝', '🛠', '📽', '⏭', '⏮']) assert.ok(!face.getText(tree).includes(oldGlyph));
   const helper = name => findNode(node => ts.isVariableDeclaration(node) && node.name.getText(tree) === name).getText(tree);
@@ -88,7 +89,7 @@ test('circled custom buttons use shared SVG icons rather than platform emoji', (
   }
   const page2 = compile(`const ${helper('isPreviousPageButton')}; const ${helper('isNextPageButton')}; ${face.getText(tree)};
     slot => buttonFace(2, slot, { isButton18Active: false, areProfileSurfacesOpaque: true, areFeatureIconsActive: {} })`, { ...globals });
-  assert.equal(page2(24).type, 'Wrench', '22.042: the wrench is button 24');
+  assert.equal(page2(24).type, 'UDollarLogo', 'README 32: button 24 is TheWaterfallButton (~~22.042: the wrench~~)');
 });
 
 test('mobile account rows keep status beneath mute and editing outside the identity grid', async () => {
@@ -167,19 +168,22 @@ test('mobile viewport follows breakpoint changes and removes its listener on unm
   assert.equal(listener, undefined);
 });
 
-test('mobile footer orders Front Page, Stores, rotating Find a Pantry / Coming Soon and More', () => {
+// README 32 (V5.01.01): ~~rotating Find a Pantry / Coming Soon~~ → Find a Pantry → TheWaterfallButton → Coming Soon (the hub's bottomSlot).
+test('mobile footer orders Front Page, Stores, rotating Find a Pantry / TheWaterfallButton / Coming Soon and More', () => {
   const nav = findNode(node => ts.isJsxElement(node) && node.openingElement.tagName.getText(tree) === 'nav' && node.openingElement.getText(tree).includes('Mobile sections'));
   const createElement = (type, props, ...children) => ({ type, props: { ...props, children } });
-  const render = compile(`function navigation(mobileSection, setMobileSection, setCenterView, setBroadcastView, unreadChatrooms, showBottomAnvilFeature, activateBannerButton) { return (${nav.getText(tree)}); }; navigation`, {
+  const render = compile(`function navigation(mobileSection, setMobileSection, setCenterView, setBroadcastView, unreadChatrooms, bottomSlot, activateBannerButton) { return (${nav.getText(tree)}); }; navigation`, {
     React: { createElement }, Megaphone: 'Megaphone', Anvil: 'Anvil', ShoppingCart: 'ShoppingCart', MoreHorizontal: 'MoreHorizontal',
     isAdmin: false, canAdminHub: false, canTraffic: false, isAdminHubOpen: false, // 22.034: the buttons follow canAdminHub / canTraffic
     setIsAdminHubOpen: () => {}, Shield: 'Shield', isTrafficOpen: false, setIsTrafficOpen: () => {}, Activity: 'Activity', // 13.056 (Salem J): members get no Admin button
+    UDollarLogo: 'UDollarLogo', setIsWaterfallOpen: value => { waterfallOpened = value; }, // README 32
   });
+  let waterfallOpened = false;
   let section = 'front';
   let center = 'settings';
   let broadcast = 'UnionRadio#15';
   const banners = [];
-  const renderNav = (showFeature = false) => render(section, value => { section = value; }, value => { center = value; }, value => { broadcast = value; }, new Set([1]), showFeature, value => banners.push(value));
+  const renderNav = (slot = 'soon') => render(section, value => { section = value; }, value => { center = value; }, value => { broadcast = value; }, new Set([1]), slot, value => banners.push(value));
   const buttons = renderNav().props.children.flat().filter(node => node?.type === 'button');
   assert.equal(buttons.length, 4);
   assert.equal(buttons.filter(node => node.props['aria-current'] === 'page').length, 1);
@@ -195,21 +199,29 @@ test('mobile footer orders Front Page, Stores, rotating Find a Pantry / Coming S
   buttons[0].props.onClick();
   assert.equal(center, 'broadcasts');
   assert.equal(broadcast, 'UnionNews#14');
-  const lion = renderNav(true).props.children.flat().filter(node => node?.type === 'button')[2];
+  const lion = renderNav('pantry').props.children.flat().filter(node => node?.type === 'button')[2];
   assert.equal(lion.props.id, 'uhub-mobile-coming-soon-footer');
   assert.equal(lion.props.disabled, undefined);
   assert.equal(lion.props.style.backgroundColor, '#2563eb');
   assert.equal(lion.props.children[1].props.children[0], 'Find a Pantry');
   lion.props.onClick();
   assert.deepEqual(banners, [5], 'The lion slot launches Find-a-Pantry like button 5');
+  // README 32 (V5.01.01): the second step is TheWaterfallButton (pink U$), which opens UnionWaterfall#11.
+  const waterfall = renderNav('waterfall').props.children.flat().filter(node => node?.type === 'button')[2];
+  assert.equal(waterfall.props.id, 'uhub-mobile-coming-soon-footer');
+  assert.equal(waterfall.props.children[0].type, 'UDollarLogo');
+  assert.equal(waterfall.props.children[1].props.children[0], 'Find Work');
+  waterfall.props.onClick();
+  assert.equal(waterfallOpened, true);
   // 13.056 (Salem J): top admins get a fifth button, Admin, right of More; it opens the Admin Hub.
   let adminOpened = false;
   let trafficOpened = false;
-  const adminNav = compile(`function navigation(mobileSection, setMobileSection, setCenterView, setBroadcastView, unreadChatrooms, showBottomAnvilFeature, activateBannerButton) { return (${nav.getText(tree)}); }; navigation`, {
+  const adminNav = compile(`function navigation(mobileSection, setMobileSection, setCenterView, setBroadcastView, unreadChatrooms, bottomSlot, activateBannerButton) { return (${nav.getText(tree)}); }; navigation`, {
     React: { createElement }, Megaphone: 'Megaphone', Anvil: 'Anvil', ShoppingCart: 'ShoppingCart', MoreHorizontal: 'MoreHorizontal',
     isAdmin: true, canAdminHub: true, canTraffic: true, isAdminHubOpen: false, // 22.034
     setIsAdminHubOpen: value => { adminOpened = value; }, Shield: 'Shield', isTrafficOpen: false, setIsTrafficOpen: value => { trafficOpened = value; }, Activity: 'Activity',
-  })('front', () => {}, () => {}, () => {}, new Set(), false, () => {}).props.children.flat().filter(node => node?.type === 'button');
+    UDollarLogo: 'UDollarLogo', setIsWaterfallOpen: () => {}, // README 32
+  })('front', () => {}, () => {}, () => {}, new Set(), 'soon', () => {}).props.children.flat().filter(node => node?.type === 'button');
   // 13.058 (Salem CC): and a sixth, Traffic, right of Admin (opens the Traffic window itself). ~~5 buttons~~ (out of date)
   assert.equal(adminNav.length, 6);
   assert.equal(adminNav[4].props.children[1].props.children[0], 'Admin');

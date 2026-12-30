@@ -205,6 +205,11 @@ export interface Users {
   is_limited_admin?: Generated<number>; // 1 = a high-high admin who reaches ONLY the switches above (regional stores 1–30 stay closed)
   is_banned_from_unionradio?: Generated<number>; // 1 = may listen/watch, but not share, vote or comment on UnionRadio#15 / unionTV#15
   is_new_user: Boolean;
+  // README section 32 (V5.01.01): UnionWaterfall#11 business tiers (scripts/init-waterfall.cjs; kept true by waterfall.ts).
+  is_business_user?: Generated<number>; // 1 = a business user id 1 verified
+  is_high_business_user?: Generated<number>; // 1 = High Business ($20 a month in unionDollars) running now
+  is_high_high_business_user?: Generated<number>; // 1 = High-High Business ($100 a week) running now
+  is_high_high_high_business_user?: Generated<number>; // 1 = High-High-High Business ($100 a day) running now
   signed_up_at?: string | null; // 13.045: sign-up time (UTC) for "came back after 1/7/30 days"; NULL for older accounts
 }
 
@@ -991,6 +996,18 @@ export interface DB {
   UserInventoryItems: UserInventoryItems; // 22.038
   UserInventoryLedger: UserInventoryLedger; // 22.038
   GardenBuxPosts: GardenBuxPosts; // 22.041 TheGardenBux
+  WaterfallPosts: WaterfallPosts; // README 32 (V5.01.01) UnionWaterfall#11
+  WaterfallApplications: WaterfallApplications;
+  WaterfallProfiles: WaterfallProfiles;
+  WaterfallBusinesses: WaterfallBusinesses;
+  WaterfallTierPayments: WaterfallTierPayments;
+  WaterfallSeen: WaterfallSeen;
+  WaterfallDaily: WaterfallDaily;
+  WaterfallThreads: WaterfallThreads;
+  WaterfallMessages: WaterfallMessages;
+  WaterfallBans: WaterfallBans;
+  WaterfallReports: WaterfallReports;
+  WaterfallAdminLog: WaterfallAdminLog;
   GardenBuxMedia: GardenBuxMedia; // 22.041
   GardenBuxVotes: GardenBuxVotes; // 22.041
   GardenBuxRewards: GardenBuxRewards; // 22.041
@@ -1130,3 +1147,32 @@ export interface GardenBuxAdminLog {
 // 22.058 (v3.7): phone notifications (server/push.ts).
 export interface PushDevices { id: Generated<number>; user_id: number; token: string; platform: 'android' | 'ios'; created_at: Generated<string>; last_seen_at: Generated<string>; }
 export interface PushPreferences { user_id: number; umimail: Generated<number>; direct_messages: Generated<number>; chat_replies: Generated<number>; updated_at: Generated<string>; }
+
+// ---- README section 32 (V5.01.01 ItBegins): UnionWaterfall#11 tables, created in scripts/init-waterfall.cjs ----
+export interface WaterfallPosts {
+  id: Generated<number>; user_id: number | null; kind: string; source: string; url: string | null; url_host: string | null; picture_url: string | null;
+  title: string | null; company: string | null; location: string | null; company_website: string | null; description: string | null;
+  pay_low_cents: number | null; pay_high_cents: number | null; pay_unit: string | null; pay_hourly_cents: number | null; pay_yearly_cents: number | null;
+  pay_text: string | null; pay_found_in: string | null; status: Generated<string>; reason: string | null; job_title_key: string | null;
+  posted_by_ai: Generated<number>; is_example: Generated<number>; example_look: string | null; views: Generated<number>; clicks: Generated<number>;
+  applies: Generated<number>; contested_at: string | null; contest_note: string | null; decided_at: string | null; decided_by: number | null;
+  created_at: Generated<string>; updated_at: string | null;
+}
+export interface WaterfallApplications { id: Generated<number>; post_id: number; user_id: number; method: string; thread_id: number | null; created_at: Generated<string>; }
+export interface WaterfallProfiles {
+  id: Generated<number>; user_id: number | null; code: string; headline: string; experience_json: string | null; cv_text: string | null; skills: string | null;
+  is_ai: Generated<number>; visible: Generated<number>; is_example: Generated<number>; example_week: Generated<number>; created_at: Generated<string>; updated_at: string | null;
+}
+export interface WaterfallBusinesses {
+  id: Generated<number>; user_id: number | null; name: string; location: string; website: string; logo_url: string | null; background_url: string | null;
+  status: Generated<string>; verified_at: string | null; verified_by: number | null; refused_reason: string | null; tier: Generated<string>; tier_until: string | null;
+  is_example: Generated<number>; created_at: Generated<string>; updated_at: string | null;
+}
+export interface WaterfallTierPayments { id: Generated<number>; user_id: number; tier: string; cents: number; starts_at: string; ends_at: string; request_key: string; created_at: Generated<string>; }
+export interface WaterfallSeen { day: string; viewer: string; target_kind: string; target_id: number; action: Generated<string>; }
+export interface WaterfallDaily { day: string; target_kind: string; target_id: number; views: Generated<number>; clicks: Generated<number>; contributions: Generated<number>; top3: Generated<number>; featured: Generated<number>; }
+export interface WaterfallThreads { id: Generated<number>; business_user_id: number; worker_user_id: number; profile_id: number | null; post_id: number | null; revealed: Generated<number>; created_at: Generated<string>; last_at: Generated<string>; }
+export interface WaterfallMessages { id: Generated<number>; thread_id: number; from_user_id: number; body: string; created_at: Generated<string>; }
+export interface WaterfallBans { id: Generated<number>; user_id: number; kind: string; until: string | null; reason: string | null; banned_by: number | null; created_at: Generated<string>; lifted_at: string | null; lifted_by: number | null; }
+export interface WaterfallReports { id: Generated<number>; post_id: number | null; profile_id: number | null; reporter_id: number; reason: string | null; status: Generated<string>; created_at: Generated<string>; handled_at: string | null; }
+export interface WaterfallAdminLog { id: Generated<number>; admin_id: number | null; action: string; post_id: number | null; target_user_id: number | null; detail: string | null; created_at: Generated<string>; }

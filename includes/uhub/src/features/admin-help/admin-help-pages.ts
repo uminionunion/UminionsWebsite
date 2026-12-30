@@ -117,6 +117,18 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
     ],
   },
   {
+    // README section 32 (V5.01.01 ItBegins): UnionWaterfall#11, TheWaterfallButton's job board.
+    id: 'waterfall-admin', section: 'Admin Hub: Members + reports', title: 'UnionWaterfall#11 (TheWaterfallButton)', where: 'Admin Hub → Members + reports → U$ UnionWaterfall#11', who: ['userOne'], covers: ['U$ UnionWaterfall#11'],
+    what: 'The job board for $30.22+/hr and/or $62,500+/yr work. Contested: postings the server rejected (no pay found, or under the floor) whose poster pressed Contest; they are back up until you decide. Businesses: business cards waiting to be verified (their postings stay hidden until you verify them). Also reports, bans (ban, 7 days, 30 days), recently rejected postings and the log of every action. On the development server only: put back or remove the example tiles and postings.',
+    collects: ['Each posting (link or cleaned picture, what was typed, the pay found and where), applies, tiles (no names, genders, pictures or locations), business cards, conversations, bans, reports, and every admin action (WaterfallAdminLog). Who looked at what is kept 7 days, daily totals 400 days.'],
+    howTo: [
+      { title: 'Decide a contested posting', steps: ['Open Contested.', 'Open the link or the picture and look for the pay.', 'Press Keep it up when it pays $30.22+/hr and/or $62,500+/yr, or Take it down when it does not.', 'If it was clearly under the floor, also press Suspend 7 days, Suspend 30 days or Ban.'] },
+      { title: 'Verify a business', steps: ['Open Businesses (waiting ones come first).', 'Open its website and check that it is a real business.', 'Press Verify: its waiting postings go live and its card shows the green Verified check. Or press Not a real business and write why (they are told).'] },
+      { title: 'Lift a ban', steps: ['Open Bans.', 'Press Lift next to the member.'] },
+    ],
+    notes: ['Site settings → Posting has the two UnionWaterfall#11 switches: reading shared links (on) and paid business tiers (off until you switch it on).'],
+  },
+  {
     id: 'radio-mod', section: 'Admin Hub: Members + reports', title: 'UnionRadio#15 moderation', where: 'Admin Hub → UnionRadio#15 moderation', who: ['radio'], covers: ['UnionRadio#15 moderation'],
     what: 'Take bad UnionRadio#15 and unionTV#15 entries off the site, and ban the logged-in member who recorded one, even when they posted it anonymously. An anonymous entry never shows who posted it. Logged-out visitors (no account) can only be deleted.',
     collects: ['Nothing new from members. Every delete, ban and lifted ban is written to RadioModerationLog (who did it, when, the entry, its score, the reason) and the UnionRadio log (Traffic page 15).'],
@@ -341,6 +353,9 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
       'Anything in red names the reward or ledger row to look at (possible fraud or a bug).',
       'Traffic → page 20 also shows these tickets as "From TheGardenBux", apart from "Bought (paid orders)".',
     ] }] },
+  { id: 't22', section: 'Traffic', title: 'Traffic 22: UnionWaterfall#11', where: 'Traffic → page 22', who: ['traffic'], covers: ['UnionWaterfall#11'],
+    what: 'UnionWaterfall#11 (README section 32) for the past day, week, 30, 90 days and year: postings shared, live and rejected, posters, applies and appliers, button clicks; live jobs per job site; why postings were rejected; tiles, businesses, contested postings, bans, reports, conversations and paid tiers; the week\'s top contributors; the admin log.',
+    collects: ['Postings, applies and admin actions with the member (like the store records).', 'Button clicks and server steps as daily counts only (no accounts).'] },
   {
     id: 'gardenbux', section: 'TheGardenBux', title: 'TheGardenBux (button 14)', where: 'Page 1 of the 10,000 buttons → button 14 (the bumblebee on green)', who: ['userOne'],
     what: 'A second MemeBox: members share a post of up to 30 pictures or videos and vote up or down (their own post too; every post starts at +1 with its owner\'s vote). The first time a post reaches +10, +20, +30 … its owner gets 1 Black ticket (1 PixelTicket) in My Inventory and a umiMail; each mark pays once, at most 100 per member. Posts show one at a time and move on by themselves like MemeBox posts. −5 only hides a post (members can tap it to show it or go to the next post), −10 reports it to user id 1 for moderation, −30 removes it. The bee is greyed out for members until you open it with the Million-Pixel switch (Admin Hub → Store → Switches), which opens Million-Pixel#23 at the same time. The wrench (GitHub) is button 24 now, on button page 2.',

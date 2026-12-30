@@ -89,7 +89,7 @@ test('ads invoke the actual shared button dispatcher independently of the visibl
     getBanState: () => banState, showBanNotice: text => events.push(['notice', text]), UMIMATCH_BAN_TEXT: 'banned from UmiMatch',
     hasNoUmiMatch: user => Number(user?.is_limited_admin) === 1, // 22.039: lib/umimatch-access.ts stand-in
     featuresOpenNow: () => open, mayUseMillionPixel: (id, o) => id === 1 || o.millionPixel, mayUseGardenBux: (id, o) => id === 1 || (Boolean(id) && o.gardenBux),
-    refreshFeaturesOpen: async () => open, setIsGardenBuxOpen: value => events.push(['gardenbux', value]),
+    refreshFeaturesOpen: async () => open, setIsGardenBuxOpen: value => events.push(['gardenbux', value]), setIsWaterfallOpen: value => events.push(['waterfall', value]), // README 32
     ownButtonPress: () => undefined, // 22.060: no button file (10,000buttons/) has its own job yet
   };
   const banState = { umimatchBanned: false };
@@ -128,7 +128,9 @@ test('ads invoke the actual shared button dispatcher independently of the visibl
   actions.banner(14);
   assert.deepEqual(events.at(-1), ['gardenbux', true]);
   actions.banner(24);
-  assert.deepEqual(events.at(-1), ['external', 'https://github.com/uminionunion/UminionsWebsite', '_blank', 'noopener,noreferrer']);
+  // ~~assert.deepEqual(events.at(-1), ['external', 'https://github.com/uminionunion/UminionsWebsite', '_blank', 'noopener,noreferrer']);~~ (out of date,
+  // README 32 V5.01.01: button 24 is TheWaterfallButton now; the GitHub code page is the "Code" button on page 1)
+  assert.deepEqual(events.at(-1), ['waterfall', true]);
   open.millionPixel = false; open.gardenBux = false;
   events.length = 0;
   globals.user = null;

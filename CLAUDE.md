@@ -58,6 +58,10 @@ we make, update the "Change log" and any section below that the change affects.*
   (`watchVideoMuted()` = airing video starts muted in the takeover spots). Recordings are stored as AAC `.m4a`. **Logs: own volume `/app/logs`
   (`LOGS_DIRECTORY`)**, media diagnostics table `media_debug` (Traffic page 16). My stuff + account delete `server/my-stuff.ts`.
   **Quest 40 guard: `UMINION_ENVIRONMENT` (production / preview) must match the data volume's `.uminion-environment` mark or the API won't start.**
+- UnionWaterfall#11 / TheWaterfallButton (README 32, V5.01.01): the job board. Guide = [README-UnionWaterfall11.md](README-UnionWaterfall11.md).
+  Server `uhub-api/server/waterfall.ts` (+ `waterfall-rules.ts` pure rules, `waterfall-links.ts` safe link reading, `waterfall-stats.ts` Traffic
+  page 22, `waterfall-examples.ts` development-only examples), tables `scripts/init-waterfall.cjs`; browser `features/waterfall/`; phones' bottom
+  rotation `MOBILE_BOTTOM_ROTATION`, desktop button 24 (page 2). Paid business tiers OFF until Site settings; examples never in production.
 - Phone notifications (22.058): `uhub-api/server/push.ts` (`notifyPhonesLater(userIds, kind, message)` for any new kind; add a switch to
   `PushPreferences` + `PUSH_KINDS`); app side `lib/native-push.ts`; app plugins reached through `window.Capacitor.Plugins` (`nativePlugin`).
 - Pantry Finder: `includes/pantry-finder` (also imported directly into uHub) + `pantry-api` (port 4000, own SQLite).
@@ -175,6 +179,14 @@ we make, update the "Change log" and any section below that the change affects.*
   The launcher rebuilds `includes/pantry-finder/dist` with line-ending noise: `git checkout -- includes/pantry-finder/dist`.
 
 ## Change log (newest first; full entries with undo steps in README.md section 13)
+
+- 32.001 2026-12-29 — **V5.01.01 ItBegins** (branch `V5.01.X-UnionWaterfall_EnteredTheScene`, from `V.3.09.X-AppVersion001`, no umiRO):
+  TheWaterfallButton / UnionWaterfall#11 job board ($30.22+/hr and/or $62,500+/yr): pink U$ button (phones' bottom rotation Food Pantry →
+  TheWaterfallButton → Coming Soon; desktop button 24, was the GitHub wrench), window with "Looking for Work" / "Looking for Workers" endless
+  3-wide grids, right panel (share link or picture, traffic + ticker, anonymous tile, business card), pay floor + safe link reading, rejection
+  umiMail with Contest, admin decide/ban, contributions tiers (users.is_special_*), businesses + verification + anonymous candidates, paid tiers
+  OFF, development examples, Admin Hub panel, Traffic page 22, adminHelp, profile U$ button (bottom left of someone else's profile → their job
+  shares, last 14 days, `WaterfallProfileShares.tsx`). Guide README-UnionWaterfall11.md; test `waterfall-v501.test.mjs`.
 
 - 22.063 2026-12-23 — **v3.07.04 TitleUpdate**: User id 1's new product goes to the store picked (00–30; others unchanged: top admins 00, high-high
   01–30; PATCH sets store_type from the number); Add Product list has Store #00 for user id 1. Logout forgets this browser's WooCommerce

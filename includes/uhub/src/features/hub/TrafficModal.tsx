@@ -21,7 +21,8 @@ const PAGE_TITLES = ['Traffic', 'Endpoints + uptime', 'Errors + logs', 'Speed', 
   'Store sales', // 21.028: + page 17 (~~user id 1 only~~ 22.039: every Traffic viewer)
   'Error traces', 'Error trace detail', // 21.031: + pages 18–19 (~~user id 1 only~~ 22.039: every Traffic viewer)
   'Million-Pixel', // 22.038: + page 20 (~~user id 1 only~~ 22.039: every Traffic viewer)
-  'TheGardenBux']; // 22.041: + page 21 (every Traffic viewer, watch only)
+  'TheGardenBux', // 22.041: + page 21 (every Traffic viewer, watch only)
+  'UnionWaterfall#11']; // README 32 (V5.01.01): + page 22 (every Traffic viewer, watch only)
 const UMIMATCH_PAGE = PAGE_TITLES.indexOf('UmiMatch'); // 22.039: hidden from uA (user id 10)
 
 type Period = { label: string; days: number; hits: number; mobile: number; logged: number; visitors: number };

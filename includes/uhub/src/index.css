@@ -1875,3 +1875,28 @@ img.uhub-skeleton { font-size: 0; }
   padding: 2px;
   gap: 0;
 }
+
+/* README section 32 (V5.01.01 ItBegins): TheWaterfallButton (UnionWaterfall#11). The button keeps the bar's own dark background; only the
+   U$ logo and its words are pink (Salem: "instead of the background being pink, its a ... Cash Dollar Sign that's Pink"). */
+.uhub-root .uhub-mobile-navigation .uhub-waterfall-footer-button { border-color: #f472b6 !important; color: #fbcfe8 !important; }
+.uhub-root .uhub-waterfall-text {
+  background-image: linear-gradient(45deg, #831843 0%, #db2777 28%, #f9a8d4 52%, #fce7f3 62%, #ec4899 80%, #9d174d 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent !important; font-weight: 700;
+}
+/* the window's own pink buttons (Apply, Share it, the chosen tab) */
+.uhub-root .uhub-waterfall-apply {
+  background-image: linear-gradient(45deg, #9d174d 0%, #db2777 28%, #f9a8d4 52%, #fce7f3 62%, #ec4899 80%, #be185d 100%) !important;
+  border: 1px solid #f9a8d4;
+}
+.uhub-root .uhub-waterfall-apply:hover { filter: brightness(1.08); }
+/* a High-High-High business posting at the 5th, 15th, 25th … place: a soft gold glow */
+.uhub-root .uhub-waterfall-featured { box-shadow: 0 0 0 2px #facc15, 0 0 14px rgba(250, 204, 21, .55); }
+/* Salem: "make it turn like a stock clicker" — the note scrolls right to left, slowly, and stops while touched or hovered */
+.uhub-root .uhub-waterfall-ticker { white-space: nowrap; position: relative; }
+.uhub-root .uhub-waterfall-ticker > span { display: inline-block; padding-left: 100%; animation: uhub-waterfall-ticker 22s linear infinite; }
+.uhub-root .uhub-waterfall-ticker:hover > span, .uhub-root .uhub-waterfall-ticker:active > span { animation-play-state: paused; }
+@keyframes uhub-waterfall-ticker { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .uhub-root .uhub-waterfall-ticker { white-space: normal; }
+  .uhub-root .uhub-waterfall-ticker > span { animation: none; padding-left: 0; }
+}

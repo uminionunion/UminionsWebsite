@@ -32,6 +32,7 @@ export interface CustomButtonContext {
   setIsQuadrantsModalOpen: (open: boolean) => void;
   openRadio?: (tab: 'air' | 'schedule' | 'archive' | 'favorites' | 'mine') => void; // 13.059 (button 15)
   openGardenBux?: () => void; // 22.041 (button 14 for user id 1)
+  openWaterfall?: () => void; // README 32 (V5.01.01): button 24 on page 2 = TheWaterfallButton (UnionWaterfall#11)
 }
 
 /** Runs button `buttonNumber` as if it were clicked on button page `page`. */
@@ -81,8 +82,10 @@ export const runCustomButton = (buttonNumber: number | string, page: number, ctx
     // ~~14: 'https://github.com/uminionunion/UminionsWebsite',~~ (out of date, 22.042: moved to button 24, page 2)
   };
   // 22.042 (Salem): the wrench (GitHub link) is button 24 now, on button page 2, so 14 can be the bee for everyone.
+  // ~~if (page === 2 && buttonNumber === 24) { window.open('https://github.com/uminionunion/UminionsWebsite', …); return; }~~ (out of date,
+  // README 32 V5.01.01: Salem circled button 24 for TheWaterfallButton; the GitHub code page stays the "Code" button on button page 1.)
   if (page === 2 && buttonNumber === 24) {
-    window.open('https://github.com/uminionunion/UminionsWebsite', '_blank', 'noopener,noreferrer');
+    ctx.openWaterfall?.();
     return;
   }
   if (page === 1 && externalLinks[buttonNumber]) {

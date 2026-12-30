@@ -10,6 +10,7 @@ import { Mail } from 'lucide-react'; // 13.058 (Salem N): the gear turns into a 
 import { useUmiMailUnread } from '../../lib/umimail';
 import { hasNoUmiMatch, UMIMATCH_BUTTON } from '@/lib/umimatch-access'; // 22.039
 import { useFeaturesOpen, mayUseMillionPixel, mayUseGardenBux, type FeaturesOpen } from '../../lib/features-open'; // 22.042
+import UDollarLogo from '../waterfall/UDollarLogo'; // README 32 (V5.01.01): TheWaterfallButton's pink U$
 import { Users, Code, Settings, Heart, TreePalm, Skull, ShipWheel, Ship, Star, BookOpen, KeyRound, Wrench, Projector, Image as ImageIcon, SkipForward, SkipBack } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { CUSTOM_BUTTON_PAGE_COUNT, customButtonSlots, isNextPageButton, isPreviousPageButton, type CustomButtonSlot } from './custom-button-pages';
@@ -176,6 +177,7 @@ function buttonTitle(page: number, slot: number | string) {
   if (isNextPageButton(slot)) return 'Next button page';
   if (page === 1 && slot === 8) return 'Toggle transparency';
   if (page === 1 && slot === 15) return 'Go-Live! / unionTV#15 (click again to switch)';
+  if (page === 2 && slot === 24) return 'TheWaterfallButton: UnionWaterfall#11 job board ($30.22+/hr and/or $62,500+/yr)'; // README 32
   return `Custom ${slot}`;
 }
 
@@ -209,7 +211,9 @@ function buttonFace(page: number, slot: number | string, p: CustomButtonGridProp
   if (page === 715 && slot === 9998) return <GroupIcon />;
   if (page === 715 && slot === 9999) return <GroupIcon withChat />;
   if (page === 715 && slot === 10000) return '🐾';
-  if (page === 2 && slot === 24) return <Wrench />; // 22.042 (Salem): the wrench (GitHub link) moved here from button 14
+  // ~~if (page === 2 && slot === 24) return <Wrench />;~~ (out of date, README 32 V5.01.01: Salem's pink circle on button 24 = TheWaterfallButton.
+  // The GitHub code page is still the "Code" button at the top of button page 1.)
+  if (page === 2 && slot === 24) return <UDollarLogo size={22} title="TheWaterfallButton" />; // README 32 (V5.01.01): UnionWaterfall#11
   return slot;
 }
 
