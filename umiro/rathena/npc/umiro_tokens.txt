@@ -37,3 +37,96 @@ OnMinute55:
 	$@umi_tokens_on = atoi(.@v$);
 	end;
 }
+
+//===== umiRO: unionTokens bought on uminion, spent in the game (Salem, 2026-12-30, V4.01.10 MiiiiniPatch) ==========================
+//= Salem: "when they pay; and our database confirmed they paid; then the database can release such unionTokens into their uminion user's
+//= inventory (like where the pixelTickets go). and when there's X amount unionTokens there? they show up in RO as they have X amount of
+//= unionTokens." / "the unionToken they had, gets spent, got logged it got spent; user acquires item; logs show user acquired item; umiMail
+//= sends them and user id 1 admin that purchases went through; and the unionTokens go to the uminionUnionTokenWallet".
+//= - umiro_web_tokens: how many unionTokens each account has on uminion.com. The umiRO portal writes it while the member has the game open
+//=   (umiro/portal/server.mjs syncWebTokens, from GET /api/uniontokens as the member), and again after each purchase.
+//= - F_UmiTokens: the Union Tokens a player can spend = the ones in their bag (item 1500001, this world's own) + the ones on uminion.com.
+//= - F_UmiPayTokens: pays a price, the bag's tokens first, the rest from uminion.com. The uminion part is a row in umiro_token_spend that
+//=   the portal sends to the website (POST /api/uniontokens/umiro-spend as the member); the NPC waits for the answer (up to 30 seconds).
+//=   The bag's part is reported the same way, so every unionToken purchase is logged on the website and goes to the
+//=   uminionUnionTokenWallet. Not enough: logged too, and the umiRO window opens the store's checkout with the next pack size up
+//=   (3 → 5, 8 → 10, 21 → 25, 90 → 100): the NPC says "[umiRO buy N]" on its own line, which the game page hides and passes to the window
+//=   (client/robrowser/patch-umiro-ui.mjs part 11).
+//= Used by: character slots (umiro_char_slots.txt, 1 token each), the Union Mirror (salem/salem_skin.txt, 100 tokens), the Ghost race
+//= (umiro_races.txt F_UmiBuyGhost, 1 token). Ghost on the creation screen is paid by the portal itself (server.mjs setCreationSkin).
+//==================================================================================================================
+
+// unionTokens this account has on uminion.com (as the portal last wrote them; 0 when the member hasn't opened the game from uminion.com).
+function	script	F_UmiWebTokens	{
+	.@n = 0;
+	query_sql "SELECT IFNULL((SELECT `balance` FROM `umiro_web_tokens` WHERE `account_id` = " + getcharid(3) + "), 0)", .@n;
+	return .@n;
+}
+
+// All the Union Tokens the player can spend: the bag's + uminion.com's.
+function	script	F_UmiTokens	{
+	return countitem(1500001) + callfunc("F_UmiWebTokens");
+}
+
+// "You have N Union Tokens (X with you, Y on uminion.com)."
+function	script	F_UmiTokensText	{
+	.@bag = countitem(1500001);
+	.@web = callfunc("F_UmiWebTokens");
+	return "You have " + (.@bag + .@web) + " Union Token" + (.@bag + .@web == 1 ? "" : "s") + " (" + .@bag + " with you, " + .@web + " on uminion.com).";
+}
+
+// F_UmiPayTokens(<tokens>, "<what>", "<npc name>") -> 1 when paid. Writes the NPC's lines itself when it can't be paid (no close).
+function	script	F_UmiPayTokens	{
+	.@price = getarg(0);
+	.@what$ = getarg(1);
+	.@who$ = "[" + getarg(2) + "]";
+	.@bag = countitem(1500001);
+	.@web = callfunc("F_UmiWebTokens");
+	.@aid = getcharid(3);
+	.@cid = getcharid(0);
+	.@name$ = escape_sql(strcharinfo(0));
+	if (.@bag + .@web < .@price) {
+		// Logged on the website as "not enough", and the umiRO window offers the next pack size up.
+		query_sql "INSERT INTO `umiro_token_spend` (`account_id`, `char_id`, `char_name`, `tokens`, `have`, `what`, `source`) VALUES (" + .@aid + ", " + .@cid + ", '" + .@name$ + "', " + .@price + ", " + (.@bag + .@web) + ", '" + escape_sql(.@what$) + "', 'short')";
+		mes .@who$;
+		mes .@what$ + " costs ^0000FF" + .@price + " Union Token" + (.@price == 1 ? "" : "s") + "^000000. " + callfunc("F_UmiTokensText") + " Nothing was taken.";
+		mes "The store on uminion.com is opening next to the game, with the unionToken pack you need. Once it's paid, the tokens show up here (talk to me again).";
+		mes "[umiRO buy " + (.@price - .@bag - .@web) + "]";
+		return 0;
+	}
+	.@fromBag = (.@bag < .@price) ? .@bag : .@price;
+	.@fromWeb = .@price - .@fromBag;
+	if (.@fromBag) delitem 1500001, .@fromBag;
+	if (.@fromWeb) {
+		query_sql "INSERT INTO `umiro_token_spend` (`account_id`, `char_id`, `char_name`, `tokens`, `have`, `what`, `source`) VALUES (" + .@aid + ", " + .@cid + ", '" + .@name$ + "', " + .@fromWeb + ", " + .@web + ", '" + escape_sql(.@what$) + "', 'website')";
+		.@id = 0;
+		query_sql "SELECT LAST_INSERT_ID()", .@id;
+		dispbottom "[umiRO] Asking uminion.com for " + .@fromWeb + " unionToken" + (.@fromWeb == 1 ? "" : "s") + "...", 0xFFCC00;
+		.@state$ = "asked";
+		.@msg$ = "";
+		for (.@t = 0; .@t < 60 && (.@state$ == "asked" || .@state$ == "sending"); .@t++) {
+			sleep2 500;
+			query_sql "SELECT `state`, `message` FROM `umiro_token_spend` WHERE `id` = " + .@id, .@state$, .@msg$;
+		}
+		if (.@state$ != "paid") {
+			// Not paid: the bag's tokens go back, and a row still waiting is called off so it can't be paid later.
+			query_sql "UPDATE `umiro_token_spend` SET `state` = 'cancelled' WHERE `id` = " + .@id + " AND `state` IN ('asked','unsure')";
+			if (.@fromBag) getitem 1500001, .@fromBag;
+			mes .@who$;
+			if (.@state$ == "refused") mes "uminion.com said no: " + .@msg$;
+			else mes "uminion.com hasn't answered, so nothing was taken. Please try again in a minute.";
+			return 0;
+		}
+	}
+	if (.@fromBag) query_sql "INSERT INTO `umiro_token_spend` (`account_id`, `char_id`, `char_name`, `tokens`, `have`, `what`, `source`) VALUES (" + .@aid + ", " + .@cid + ", '" + .@name$ + "', " + .@fromBag + ", " + .@bag + ", '" + escape_sql(.@what$) + "', 'game')";
+	logmes "umiRO unionTokens: " + strcharinfo(0) + " paid " + .@price + " (" + .@fromBag + " from the bag, " + .@fromWeb + " from uminion.com) for " + .@what$;
+	return 1;
+}
+
+-	script	umiro_web_tokens	-1,{
+	end;
+OnInit:
+	query_sql "CREATE TABLE IF NOT EXISTS `umiro_web_tokens` (`account_id` INT UNSIGNED NOT NULL PRIMARY KEY, `balance` INT UNSIGNED NOT NULL DEFAULT 0, `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB";
+	query_sql "CREATE TABLE IF NOT EXISTS `umiro_token_spend` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, `account_id` INT UNSIGNED NOT NULL, `char_id` INT UNSIGNED NOT NULL, `char_name` VARCHAR(30) NOT NULL, `tokens` INT UNSIGNED NOT NULL, `have` INT UNSIGNED NOT NULL DEFAULT 0, `what` VARCHAR(120) NOT NULL, `source` ENUM('website','game','short') NOT NULL, `state` ENUM('asked','sending','unsure','paid','refused','logged','cancelled') NOT NULL DEFAULT 'asked', `message` VARCHAR(255) NOT NULL DEFAULT '', `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, KEY (`state`), KEY (`account_id`)) ENGINE=InnoDB";
+	end;
+}

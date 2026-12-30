@@ -20,6 +20,8 @@
 //   8. (V4.01.02) Loki's Server: the creation screen's name box says "Anonymous" and can't be typed in (BB).
 //   9. (V4.01.02) Salem's Server: the red skull: names of skull holders always show, in red with ☠, and the attack cursor follows the rule.
 //  10. (V4.01.02) No music requests until umiRO has music of its own (window.umiroNoMusic in play/umiro.html).
+//  11. (V4.01.10 MiiiiniPatch) An NPC line "[umiRO buy N]" (npc/umiro_tokens.txt F_UmiPayTokens: N unionTokens missing) is not shown; the
+//      game page passes it to the umiRO window, which opens the store's checkout with the next pack size up (UmiroGame.tsx).
 // The umiRO window side of 3, 4 and 5 is window.umiroBridge in play/umiro.html.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -91,13 +93,13 @@ function umiroCharSlots() {
 		const jobIcons = root.querySelectorAll('.job_icon');
 		// umiRO: this world's slots (Athena's and Loki's 1, Salem's 2), and one more shown greyed out with "Locked" over it (Salem's BBB:
 		// "the third character slot should still be here; but be locked"). More slots, unlocked with unionTokens or unionDollars, is a quest.
-		// Salem (2026-12-28): the Locked slot can be bought with Union Tokens (100, then double each time), until there are 6.
+		// Salem (2026-12-28): the Locked slot can be bought with Union Tokens ~~(100, then double each time)~~ (MiiiiniPatch: 1 each), until there are 6.
 		const umiroLocked = umiroCharSlots() < UMIRO_MAX_SLOTS;
 		charCanvases.forEach((card, n) => {
 			card.style.display = n > umiroCharSlots() || (n === umiroCharSlots() && !umiroLocked) ? 'none' : '';
 			card.classList.toggle('umiro-locked', umiroLocked && n === umiroCharSlots());
 			card.setAttribute('aria-disabled', umiroLocked && n === umiroCharSlots() ? 'true' : 'false');
-			if (umiroLocked && n === umiroCharSlots()) card.title = window.umiroBridge && window.umiroBridge.worldId === 'salem' ? 'Buy this slot with Union Tokens from Salem outside the Payon weapon shop.' : 'Buy this slot with Union Tokens from the Union Token Exchanger in Prontera.';
+			if (umiroLocked && n === umiroCharSlots()) card.title = window.umiroBridge && window.umiroBridge.worldId === 'salem' ? 'Buy this slot for 1 Union Token from Salem outside the Payon weapon shop.' : 'Buy this slot for 1 Union Token from the Union Token Exchanger in Prontera.';
 			else card.removeAttribute('title');
 		});
 		const umiroList = root.querySelector('.char_list');
@@ -208,6 +210,21 @@ patch('src/UI/UIManager.js', [
 		}
 		const WinMSG = MessageBox.clone('WinMSG');
 `],
+]);
+
+// ---- 11: "[umiRO buy N]" from an NPC opens the store's checkout in the umiRO window (MiiiiniPatch, Salem 2026-12-30: "if they dont
+// have enough unionTokens, the woocommerce sidebar pops up offering the unionToken pack"). Only umiRO's own NPC scripts say it.
+export const UMIRO_BUY_LINE = /^\s*\[umiRO buy (\d{1,5})\]\s*$/;
+patch('src/Engine/MapEngine/NPC.js', [
+  [`function onMessage(pkt) {
+	NpcBox.append();`, `function onMessage(pkt) {
+	// umiRO: "[umiRO buy N]" is a note for the umiRO window, not a line to read (patch-umiro-ui.mjs part 11)
+	const umiroBuy = ${UMIRO_BUY_LINE}.exec(String(pkt.msg || ''));
+	if (umiroBuy) {
+		if (window.umiroBridge && window.umiroBridge.buyTokens) window.umiroBridge.buyTokens(Number(umiroBuy[1]));
+		return;
+	}
+	NpcBox.append();`],
 ]);
 
 // ---- 6: no /userconfig/load or /userconfig/save (umiRO keeps hotkeys in the browser)

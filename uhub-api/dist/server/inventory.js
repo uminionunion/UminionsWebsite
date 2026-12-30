@@ -24,6 +24,9 @@ import { noteMillionPixel } from './million-pixel-stats.js';
 import { ticketColourCounts, ticketColoursText } from './pixel-ticket-colours.js'; // 22.040
 export const INVENTORY_KINDS = {
     pixeltickets: { name: 'PixelTickets', unit: 'PixelTicket', usedFor: 'Paint pixels on the Million-Pixel board', usedIn: 'Million-Pixel#23' },
+    // 22.082 (Salem 2026-12-30, MiiiiniPatch): unionTokens bought in the UnionArena#25 store ("1 -UnionToken" … "100 -UnionToken"), spent in
+    // umiRO (server/union-tokens.ts). Added only for a paid order line (checkBoughtUnionTokens below); taken only by a umiRO purchase.
+    uniontokens: { name: 'unionTokens', unit: 'unionToken', usedFor: 'Spend in umiRO: character slots, races at the Union Mirror, the Ghost race', usedIn: 'umiRO' },
     // Next kinds go here, e.g. eitem: { name: 'eItems', unit: 'eItem', usedFor: '…', usedIn: '<the button that uses them>' }.
 };
 const KIND_PATTERN = /^[a-z][a-z0-9_-]{1,39}$/;
@@ -122,6 +125,28 @@ async function checkGardenBuxTickets(trx, userId, delta, ref) {
         throw new Error(`PixelTickets refused: ${ref} is not a TheGardenBux reward for this member.`);
     return true;
 }
+/**
+ * 22.082 (Salem, MiiiiniPatch): "when they pay; and our database confirmed they paid; then the database can release such unionTokens into
+ * their uminion user's inventory (like where the pixelTickets go)". unionTokens are ADDED only for a WooCommerce order line that is stored as
+ * PAID, of kind 'uniontokens', for exactly quantity × tokens per pack, to its buyer. Anything else is refused.
+ */
+async function checkBoughtUnionTokens(trx, userId, delta, ref) {
+    const match = /^wc:(\d+):(\d+)$/.exec(ref);
+    if (!match)
+        throw new Error('unionTokens are only added for a paid store order (ref wc:<order>:<line>).');
+    const [orderId, itemId] = [Number(match[1]), Number(match[2])];
+    const order = await trx.selectFrom('StoreOrders').select(['is_paid', 'buyer_user_id']).where('wc_order_id', '=', orderId).executeTakeFirst();
+    if (!order || Number(order.is_paid) !== 1)
+        throw new Error(`unionTokens refused: order #${orderId} is not stored as paid.`);
+    const line = await trx.selectFrom('StoreOrderLines').select(['kind', 'quantity', 'uniontokens_each']).where('wc_order_id', '=', orderId).where('wc_item_id', '=', itemId).executeTakeFirst();
+    if (!line || line.kind !== 'uniontokens')
+        throw new Error(`unionTokens refused: order #${orderId} has no unionTokens line ${itemId}.`);
+    const amount = Number(line.quantity) * Number(line.uniontokens_each);
+    if (amount !== delta)
+        throw new Error(`unionTokens refused: order #${orderId} line ${itemId} is worth ${amount}, not ${delta}.`);
+    if (Number(order.buyer_user_id) !== userId)
+        throw new Error(`unionTokens refused: order #${orderId} belongs to another account.`);
+}
 /** The ledger + balance change, inside a transaction the caller already holds. Returns null when the ref was already counted, else what was really added (+) or taken (−). */
 export async function creditPixelTicketsIn(trx, userId, delta, ref, reason) {
     const already = await trx.selectFrom('PixelTicketLedger').select('id').where('ref', '=', ref).executeTakeFirst();
@@ -167,20 +192,39 @@ export async function addInventoryItem(userId, item) {
     const itemKey = String(item.itemKey || kind);
     if (!KEY_PATTERN.test(itemKey))
         throw new Error('addInventoryItem: itemKey may hold letters, numbers and _ . : - only');
-    return db.transaction().execute(async (trx) => {
-        const inserted = await trx.insertInto('UserInventoryLedger').values({ user_id: userId, kind, item_key: itemKey, delta: item.delta, reason, ref: item.ref, source: item.source ? String(item.source).slice(0, 80) : null })
-            .onConflict(oc => oc.column('ref').doNothing()).executeTakeFirst();
-        if (!Number(inserted.numInsertedOrUpdatedRows))
-            return false;
-        const now = new Date().toISOString();
-        const current = await trx.selectFrom('UserInventoryItems').select(['id', 'quantity']).where('user_id', '=', userId).where('kind', '=', kind).where('item_key', '=', itemKey).executeTakeFirst();
-        const quantity = Math.max(0, (current?.quantity || 0) + item.delta);
-        if (current)
-            await trx.updateTable('UserInventoryItems').set({ quantity, updated_at: now, ...(item.name ? { name: item.name.slice(0, 200) } : {}) }).where('id', '=', current.id).execute();
-        else
-            await trx.insertInto('UserInventoryItems').values({ user_id: userId, kind, item_key: itemKey, name: item.name ? item.name.slice(0, 200) : null, quantity, updated_at: now }).execute();
-        return true;
-    });
+    return db.transaction().execute(async (trx) => (await addInventoryItemIn(trx, userId, { ...item, kind, itemKey, reason })) !== null);
+}
+/**
+ * The same door, inside a transaction the caller already holds (22.082: a umiRO purchase takes the member's unionTokens and puts them in
+ * the uminionUnionTokenWallet in ONE transaction). Returns null when the ref was already counted, else what was really added (+) or taken (−).
+ */
+export async function addInventoryItemIn(trx, userId, item) {
+    const kind = String(item.kind || '').toLowerCase();
+    if (!INVENTORY_KINDS[kind] || kind === 'pixeltickets')
+        throw new Error(`addInventoryItemIn: kind "${kind}" is not kept in UserInventoryItems`);
+    if (!Number.isInteger(item.delta) || item.delta === 0 || Math.abs(item.delta) > 10000000)
+        throw new Error('addInventoryItem: delta must be a whole number');
+    const itemKey = String(item.itemKey || kind);
+    if (!KEY_PATTERN.test(itemKey))
+        throw new Error('addInventoryItem: itemKey may hold letters, numbers and _ . : - only');
+    const already = await trx.selectFrom('UserInventoryLedger').select('id').where('ref', '=', item.ref).executeTakeFirst();
+    if (already)
+        return null;
+    if (kind === 'uniontokens' && item.delta > 0)
+        await checkBoughtUnionTokens(trx, userId, item.delta, item.ref);
+    const current = await trx.selectFrom('UserInventoryItems').select(['id', 'quantity']).where('user_id', '=', userId).where('kind', '=', kind).where('item_key', '=', itemKey).executeTakeFirst();
+    const before = Number(current?.quantity || 0);
+    // What is really added or taken (never below 0), so the ledger read top to bottom always adds up to the balance.
+    const recorded = item.delta >= 0 ? item.delta : -Math.min(before, -item.delta);
+    const note = recorded !== item.delta ? ` (asked ${item.delta}, only ${before} left)` : '';
+    await trx.insertInto('UserInventoryLedger').values({ user_id: userId, kind, item_key: itemKey, delta: recorded, reason: `${String(item.reason || '')}${note}`.slice(0, 300), ref: item.ref, source: item.source ? String(item.source).slice(0, 80) : null }).execute();
+    const now = new Date().toISOString();
+    const quantity = before + recorded;
+    if (current)
+        await trx.updateTable('UserInventoryItems').set({ quantity, updated_at: now, ...(item.name ? { name: item.name.slice(0, 200) } : {}) }).where('id', '=', current.id).execute();
+    else
+        await trx.insertInto('UserInventoryItems').values({ user_id: userId, kind, item_key: itemKey, name: item.name ? item.name.slice(0, 200) : null, quantity, updated_at: now }).execute();
+    return recorded;
 }
 /** What one member owns, plus their last changes (newest first). */
 export async function inventoryFor(userId, recentLimit = 15) {

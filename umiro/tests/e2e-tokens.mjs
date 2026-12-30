@@ -44,8 +44,9 @@ try {
     const t = await tester(world, world === 'loki' ? 'L' : 'A');
     assert.equal(await gmWarp(t.mc, t.charName, 'prontera', 156, 187), 'prontera');
     await adminSwitch(false);
-    let said = (await talk(t.mc, 'Union Token Exchanger', [])).said;
-    ok = check(`${world}: off, the exchanger says so (${said.slice(-1)})`, said.some((x) => x.startsWith("Union Tokens aren't open yet"))) && ok;
+    let said = (await talk(t.mc, 'Union Token Exchanger', ['Not now'])).said;
+    // ~~"Union Tokens aren't open yet"~~ MiiiiniPatch: off, the exchange is closed but character slots are still sold (1 Union Token each).
+    ok = check(`${world}: off, the exchanger says so (${said.slice(-2).join(' | ')})`, said.some((x) => x.startsWith("The unionDollar exchange isn't open yet")) && said.some((x) => x.startsWith('Character slots are here already: 1 Union Token each'))) && ok;
     r = await adminSwitch(true);
     ok = check(`${world}: the admin switch turns them on (${r.json?.on})`, r.status === 200 && r.json?.on === true) && ok;
     const from = t.mc.buf.length;

@@ -10,8 +10,15 @@
 prontera,162,190,4	script	Union Token Exchanger#umi	4_M_05,{
 	callsub S_Credit;
 	mes "[Union Token Exchanger]";
+	// MiiiiniPatch (Salem, 2026-12-30): character slots (1 Union Token each) and the Ghost race are sold here whether or not the unionDollar
+	// exchange is open, paid with the bag's tokens or the unionTokens bought on uminion.com (F_UmiPayTokens, npc/umiro_tokens.txt).
 	if (!callfunc("F_UmiTokensOn")) {
-		mes "Union Tokens aren't open yet. They open on every world when Athena's Server reaches the third classes.";
+		mes "The unionDollar exchange isn't open yet. It opens on every world when Athena's Server reaches the third classes.";
+		mes "Character slots are here already: 1 Union Token each, up to " + callfunc("F_UmiSlotMax") + " on this world. " + callfunc("F_UmiTokensText");
+		next;
+		.@p = select("Buy a character slot:Not now", (umi_races_live ? "Become the Ghost race (1 token)" : ""));
+		if (.@p == 1) callfunc "F_UmiBuySlot", "Union Token Exchanger";
+		if (.@p == 3) callfunc "F_UmiBuyGhost", "Union Token Exchanger";
 		close;
 	}
 	mes "A member with unionDollars on uminion.com can turn them into Union Tokens here: ^0000FF1 unionDollar = 10 Union Tokens^000000.";
@@ -19,7 +26,8 @@ prontera,162,190,4	script	Union Token Exchanger#umi	4_M_05,{
 	.@w = 0;
 	query_sql "SELECT COUNT(*) FROM `umiro_ud_exchange` WHERE `char_id` = " + getcharid(0) + " AND `state` IN ('asked','sending','unsure')", .@w;
 	if (.@w) { mes "Your last exchange is still waiting for the website. Ask me again in a minute."; close; }
-	mes "Union Tokens also buy character slots here (Salem, 2026-12-28): up to " + callfunc("F_UmiSlotMax") + " on this world, each costing double the one before.";
+	// ~~mes "Union Tokens also buy character slots here (Salem, 2026-12-28): up to " + callfunc("F_UmiSlotMax") + " on this world, each costing double the one before.";~~
+	mes "Union Tokens also buy character slots here: 1 Union Token each, up to " + callfunc("F_UmiSlotMax") + " on this world.";
 	next;
 	// The Ghost race shows only where the races' powers count (Loki's Server; Athena's at Chapter 7, Episode 1; npc/umiro_races.txt).
 	.@pick = select("Exchange unionDollars:Buy a character slot:Not now", (umi_races_live ? "Become the Ghost race (1 token)" : ""));

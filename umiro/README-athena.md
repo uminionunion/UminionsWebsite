@@ -402,9 +402,9 @@ Chapter 5, Episode 4) and that mail to Salem reaches the admin.
 
 ## Character slots for Union Tokens (Salem, 2026-12-28)
 
-Athena's Server starts each account with 1 character slot, and a bought slot counts on both of its servers. More slots are bought one at a time with this world's Union Tokens: 100 for the first extra slot, then double each
-time (200, 400, 800, 1,600), up to 6 slots. Buy them from the Union Token Exchanger in Prontera ("Buy a character slot") while Union Tokens are on. A slot is for this world only, for every character of the account here.
-The character server holds each account to its slots. How it works: umiro/README.md, "Round 8".
+Athena's Server starts each account with 1 character slot, and a bought slot counts on both of its servers. More slots are bought one at a time for **1 Union Token each** (MiiiiniPatch, Salem 2026-12-30; ~~100 for the first extra slot, then double each
+time (200, 400, 800, 1,600)~~), up to 6 slots. Buy them from the Union Token Exchanger in Prontera ("Buy a character slot"), whether or not the unionDollar exchange is open. A slot is for this world only, for every character of the account here.
+The character server holds each account to its slots. How it works: umiro/README.md, "Round 8". unionTokens bought on uminion.com count too (the bag's tokens are spent first); not enough opens the store's checkout with the next pack size up. How it works: umiro/README.md, "Round 11, MiiiiniPatch".
 
 ## Races on Athena's Server (Salem, 2026-12-28, MiniPatchOneMore)
 

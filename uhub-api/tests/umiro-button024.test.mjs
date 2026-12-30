@@ -699,7 +699,8 @@ test('umiRO window, round six (Salem, 2026-12-28, 05:14 UTC): 18+ notes, Athena\
   assert.match(win, /addEventListener\('pointerdown', away\)/, 'a tap elsewhere hides it');
   assert.match(win, /data-umiro-athena-group="text">\{stepLine\}<\/p>\s*<div[^>]*data-umiro-athena-group="first">/, 'the step beside the first unlock');
   // ~~'"Latest ..." beside the second unlock'~~ Salem 2026-12-28 A.7: the words are gone; the second unlock keeps its place.
-  assert.match(win, /<span data-umiro-athena-group="latest" \/>\s*\{blue\.length/, 'the second unlock keeps its place on the right');
+  // ~~<span data-umiro-athena-group="latest" />~~ MiiiiniPatch (Salem, 2026-12-30, C): that space holds "Athena's episode:" now.
+  assert.match(win, /<div className="min-w-0" data-umiro-athena-group="latest">\{episodeBox\}<\/div>\s*\{blue\.length/, 'the second unlock keeps its place on the right');
   assert.doesNotMatch(win, /latestLine/);
   assert.match(win, /TIP_LEFT = '0\.9em'/); assert.match(win, /flex justify-start" data-umiro-start-here/, 'start-here at the left, its point from the left side');
   // Salem 2026-12-28 A.3, A.5: the notes end after the server's kind.
@@ -835,8 +836,10 @@ test("umiRO OneeeMorePatchhh: Athena's two servers, every episode its own switch
 
 test('umiRO character slots for Union Tokens (Salem, 2026-12-28): 100 then double, 6 at most, the character server holds accounts to them', async () => {
   const slots = await read('umiro/rathena/npc/umiro_char_slots.txt');
-  for (const piece of ['return 6;', 'return 100 * pow(2, getarg(0));', '`bought` = IF(`bought` = " + .@bought + ", `bought` + 1, `bought`)',
-    'delitem 1500001, .@price;', 'the most there can be.', 'Nothing was taken.', 'Log out to the character screen to see it.'])
+  // MiiiiniPatch (Salem, 2026-12-30): ~~'return 100 * pow(2, getarg(0));', 'delitem 1500001, .@price;', 'Nothing was taken.'~~: 1 Union Token
+  // each, paid by F_UmiPayTokens (the bag's tokens, then uminion's; it says "Nothing was taken." itself when short).
+  for (const piece of ['return 6;', 'return 1;', '`bought` = IF(`bought` = " + .@bought + ", `bought` + 1, `bought`)',
+    'callfunc("F_UmiPayTokens", .@price, "Character slot " + (.@have + 1), getarg(0))', 'the most there can be.', 'Log out to the character screen to see it.'])
     assert.ok(slots.includes(piece), piece);
   const hpp = await read('umiro/rathena/tools/umiro_slots.hpp');
   assert.match(hpp, /#define UMIRO_MAX_SLOTS 6/);
@@ -847,13 +850,13 @@ test('umiRO character slots for Union Tokens (Salem, 2026-12-28): 100 then doubl
   for (const w of ['odin', 'loki', 'salem'])
     assert.match(await read(`umiro/rathena/worlds/${w}/scripts.conf`), /npc: npc\/custom\/umiro\/umiro_char_slots\.txt/, w);
   assert.match(await read('umiro/rathena/npc/umiro_token_exchange.txt'), /select\("Exchange unionDollars:Buy a character slot:Not now", \(umi_races_live \? "Become the Ghost race \(1 token\)" : ""\)\)/);
-  assert.match(await read('umiro/rathena/npc/salem/salem_payon_salem.txt'), /A character slot \(100 tokens, then double\):The Ghost race \(1 token\):Nothing/);
+  assert.match(await read('umiro/rathena/npc/salem/salem_payon_salem.txt'), /A character slot \(1 token\):The Ghost race \(1 token\):Nothing/);
   const ui = await read('umiro/client/robrowser/patch-umiro-ui.mjs');
   assert.match(ui, /export const UMIRO_MAX_SLOTS = 6;/);
   assert.ok(ui.includes('window.__umiroServerSlots = pkt.dummy1_beginbilling | 0;'));
-  assert.ok(ui.includes('Buy this slot with Union Tokens from Salem outside the Payon weapon shop.'));
+  assert.ok(ui.includes('Buy this slot for 1 Union Token from Salem outside the Payon weapon shop.')); // MiiiiniPatch: 1 token each
   const server = await read('umiro/portal/server.mjs');
   assert.ok(server.includes("SELECT bought FROM ${odinTable('umiro_char_slots')} WHERE account_id = ?"));
   assert.ok(server.includes('return `${base} ${k}`;'), "a member's second Loki character: AnonymousN 2");
-  assert.match(await read('umiro/tests/e2e-slots.mjs'), /each slot costs double the one before/);
+  assert.match(await read('umiro/tests/e2e-slots.mjs'), /each slot costs 1 Union Token/);
 });

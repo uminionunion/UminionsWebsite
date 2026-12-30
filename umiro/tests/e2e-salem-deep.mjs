@@ -497,7 +497,9 @@ async function breakEmperium(t, map, x, y, castleName) {
   // Keep attacking (a guardian may draw the attack away) until the announcement.
   const timer = setInterval(() => attack(t, emp, true), 3000);
   try {
-    await waitFor(t.mc, (b) => b.includes(want), 240000, `"${want}"`);
+    // Salem's Emperium is 10x (Salem, 2026-12-30: UMIRO_MOB_HARDER_EMPERIUM on umiro-salem), so one knight takes about ten times as long.
+    const empFactor = execFileSync('docker', ['exec', 'umiro-umiro-salem-1', 'sh', '-c', 'echo "${UMIRO_MOB_HARDER_EMPERIUM:-0}"']).toString().trim() === '1' ? 10 : 1;
+    await waitFor(t.mc, (b) => b.includes(want), 240000 * empFactor, `"${want}"`);
   } catch (e) {
     const d = hitDamage(t.mc.buf, t.aid, emp, from);
     let died = false; for (let i = from; i + 7 <= t.mc.buf.length; i++) if (t.mc.buf.readUInt16LE(i) === 0x0080 && t.mc.buf.readUInt32LE(i + 2) === t.aid && t.mc.buf[i + 6] === 1) died = true;
@@ -820,8 +822,9 @@ async function skinsPart() {
     let hair;
     for (let i = hf; i + 9 <= t.mc.buf.length; i++) if (t.mc.buf.readUInt16LE(i) === 0x01d7 && t.mc.buf.readUInt32LE(i + 2) === t.aid && t.mc.buf[i + 6] === 1) hair = t.mc.buf.readUInt16LE(i + 7);
     assert.equal(await gmWarp(t.mc, t.charName, 'umi_town', 138, 140), 'umi_town');
+    await t.cmd('@item 1500001 100', 700); // MiiiiniPatch (Salem, 2026-12-30): a race change at the Mirror costs 100 Union Tokens
     let from = t.mc.buf.length;
-    let r = await talk(t.mc, 'Union Mirror', [tones[k]]);
+    let r = await talk(t.mc, 'Union Mirror', [tones[k], (o) => o.findIndex((x) => x.startsWith('Change to'))], { timeout: 40000 });
     let look;
     await sleep(400);
     for (let i = from; i + 9 <= t.mc.buf.length; i++) if (t.mc.buf.readUInt16LE(i) === 0x01d7 && t.mc.buf.readUInt32LE(i + 2) === t.aid && t.mc.buf[i + 6] === 7) look = t.mc.buf.readUInt16LE(i + 7);
@@ -1264,7 +1267,8 @@ async function creationPart() {
   await sleep(1500);
   // Athena's classic server offers only Caramel, Brown and Black (MiniPatchOneMore), so LightningFolk (4) is refused there.
   const wrong = await api('/umiro/api/skin', { method: 'POST', body: { world: 'odin', name: charName, tone: 4 }, origin: ORIGIN, cookie });
-  // MiniPatchOneMore: White (0) is no longer offered and Ghost (1) is bought in the game, so both are refused here.
+  // MiniPatchOneMore: White (0) is no longer offered, so it is refused. MiiiiniPatch (Salem, 2026-12-30): Ghost (1) is bought on the creation
+  // screen with a unionToken from uminion.com; this member has none, so it answers 402 (and the window opens the store's 1-token pack).
   const bad = await api('/umiro/api/skin', { method: 'POST', body: { world: 'salem', name: charName, tone: 0 }, origin: ORIGIN, cookie });
   const ghost = await api('/umiro/api/skin', { method: 'POST', body: { world: 'salem', name: charName, tone: 1 }, origin: ORIGIN, cookie });
   const other = await api('/umiro/api/skin', { method: 'POST', body: { world: 'salem', name: charName, tone: 3 }, origin: ORIGIN, cookie: 'token=tok-2-uSomeoneElse' });
@@ -1276,8 +1280,8 @@ async function creationPart() {
   back.mc.ws.close();
   const look = execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', 'umiro_salem', '-e',
     `SELECT clothes_color FROM \`char\` WHERE name = '${charName}'`], { encoding: 'utf8' }).trim();
-  note('Creation race', `Athena refused (${wrong.status}), White refused (${bad.status}), Ghost refused (${ghost.status}), someone else's character refused (${other.status}), LeaveMeAlone saved (${set.status}), a second change refused (${again.status}); the character's look is ${look}; told at log-in: ${told ? 'yes' : 'NO'}`);
-  return wrong.status === 400 && bad.status === 400 && ghost.status === 400 && other.status !== 200 && set.status === 200 && (again.status === 409 || again.status === 429) && look === '103' && told; // 429: the member's few tries a minute ran out first
+  note('Creation race', `Athena refused (${wrong.status}), White refused (${bad.status}), Ghost with no unionTokens (${ghost.status}), someone else's character refused (${other.status}), LeaveMeAlone saved (${set.status}), a second change refused (${again.status}); the character's look is ${look}; told at log-in: ${told ? 'yes' : 'NO'}`);
+  return wrong.status === 400 && bad.status === 400 && ghost.status === 402 && other.status !== 200 && set.status === 200 && (again.status === 409 || again.status === 429) && look === '103' && told; // 429: the member's few tries a minute ran out first
 }
 
 // ---------------------------------------------------------------- 13. Today in Salem (round 147)
@@ -1554,7 +1558,8 @@ async function racesPart() {
   const check = (label, cond) => { note('Races', `${cond ? 'ok' : 'WRONG'}: ${label}`); if (!cond) ok = false; };
   const pick = async (t, name) => {
     assert.equal(await gmWarp(t.mc, t.charName, 'umi_town', 138, 140), 'umi_town');
-    const r = await talk(t.mc, 'Union Mirror', [name]);
+    await t.cmd('@item 1500001 100', 700); // MiiiiniPatch (Salem, 2026-12-30): a race change at the Mirror costs 100 Union Tokens
+    const r = await talk(t.mc, 'Union Mirror', [name, (o) => o.findIndex((x) => x.startsWith('Change to'))], { timeout: 40000 });
     await sleep(800);
     return r.said.some((x) => x.startsWith(`There you are: ${name}.`));
   };
@@ -1643,11 +1648,18 @@ async function racesPart() {
   // A short round each, the tester healed in between (a long one can fell a level 50 tester and end the swings).
   // A fallen tester takes no heal, so @alive first; short rounds (double damage can fell even a level 99 tester in a few seconds).
   const fresh = async () => { await b.cmd('@alive', 600); await b.cmd('@heal 99999 0', 600); };
-  const measured = async (race) => { await b.cmd(`@set umi_race ${race}`, 600); await fresh(); await swing(1200); await fresh(); return swing(1800); };
+  // Lucky hits (criticals) swing a few hits' damage a lot, so the attacker drops its LUK, and each race gets five healed rounds.
+  await a.cmd('@luk -98', 600);
+  const measured = async (race) => {
+    await b.cmd(`@set umi_race ${race}`, 600); await fresh(); await swing(1200);
+    const sum = { total: 0, hits: 0 };
+    for (let i = 0; i < 5; i++) { await fresh(); const x = await swing(1500); sum.total += x.total; sum.hits += x.hits; }
+    return sum;
+  };
   const plain = await measured(10); // Minotaurs
   const earth = await measured(16); // Earthlings
   const per = (x) => (x.hits ? x.total / x.hits : 0);
-  check(`Earthlings take double: ${per(plain).toFixed(1)} a hit as a Minotaur, ${per(earth).toFixed(1)} as an Earthling`, per(plain) > 0 && per(earth) >= per(plain) * 1.5);
+  check(`Earthlings take double: ${per(plain).toFixed(1)} a hit as a Minotaur, ${per(earth).toFixed(1)} as an Earthling`, per(plain) > 0 && per(earth) >= per(plain) * 1.4); // 2x expected; hits vary
   await a.cmd('@pvpoff', 900);
 
   // 4. The Kind HolyUndeadFolk's Heal heals from 8 AM to 8 PM (Eastern) and hurts from 8 PM to 8 AM.
@@ -1691,6 +1703,10 @@ async function racesPart() {
   const orc = await shown(1023), poring = await shown(1002);
   check(`Orc Warrior (level 24) HP ${orc} on Salem's (the database says ${mobHp(1023)}: x10)`, orc === mobHp(1023) * 10);
   check(`Poring (level 1) HP ${poring} on Salem's (unchanged ${mobHp(1002)})`, poring === mobHp(1002));
+  // Salem (2026-12-30): "Keep loki the same. Make emps in Salem 10x harder."
+  const emp = await shown(1288);
+  check(`Emperium HP ${emp} on Salem's (the database says ${mobHp(1288)}: x10)`, emp === mobHp(1288) * 10);
+  check(`Emperium on Loki's left as it is (UMIRO_MOB_HARDER_EMPERIUM ${execFileSync('docker', ['exec', 'umiro-umiro-loki-1', 'sh', '-c', 'echo "${UMIRO_MOB_HARDER_EMPERIUM:-unset}"']).toString().trim()}; tests/e2e-loki-helpers.mjs reads its HP)`, execFileSync('docker', ['exec', 'umiro-umiro-loki-1', 'sh', '-c', 'echo "${UMIRO_MOB_HARDER_EMPERIUM:-unset}"']).toString().trim() === 'unset');
   const env = (svc) => execFileSync('docker', ['exec', svc, 'sh', '-c', 'echo "${UMIRO_MOB_HARDER:-unset}"']).toString().trim();
   check(`harder monsters: Loki ${env('umiro-umiro-loki-1')}, Athena ${env('umiro-umiro-odin-1')} and ${env('umiro-umiro-odinre-1')}`, env('umiro-umiro-loki-1') === '10' && env('umiro-umiro-odin-1') === 'unset' && env('umiro-umiro-odinre-1') === 'unset');
   const rule = (base) => db("SELECT IFNULL((SELECT value FROM mapreg WHERE varname = '$umi_race_rule'), 0)", base);

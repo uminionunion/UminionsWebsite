@@ -10,6 +10,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Info, Maximize2, Swords, X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { showUhubToast } from '../../lib/uhub-toast';
+import { offerUnionTokens } from '../../lib/union-tokens'; // 22.082 (MiiiiniPatch): not enough unionTokens → the next pack size up
+import { CHECKOUT_CLOSED_EVENT, ORDER_PLACED_EVENT } from '../../lib/woo-cart';
 import { UMIRO_DISPLAY_NAMES, UMIRO_WORLD_ORDER } from './umiro-names';
 
 type WorldId = 'odin' | 'loki' | 'salem';
@@ -185,7 +187,8 @@ const shortStep = (name?: string | null) => (name || '').replace(/Chapter (\d+),
 const shown = (id: PlayId) => UMIRO_DISPLAY_NAMES[id === 'odinre' ? 'odin' : id];
 // Messages the game (inside the frame, /umiro/play/umiro.html) sends this window: a toast to show in the site's colours, leave the
 // game (back to the worlds), or switch to another world from the game's login box. Only this site's own page is listened to.
-type GameMessage = { type: 'umiro:toast'; text: string; tone?: 'orange' | 'black' } | { type: 'umiro:leave' } | { type: 'umiro:world'; world: WorldId };
+type GameMessage = { type: 'umiro:toast'; text: string; tone?: 'orange' | 'black' } | { type: 'umiro:leave' } | { type: 'umiro:world'; world: WorldId }
+  | { type: 'umiro:buy-tokens'; tokens: number }; // 22.082: the game says how many unionTokens are missing
 
 async function readJson<T>(res: Response): Promise<T | null> {
   try { return (await res.json()) as T; } catch { return null; }
@@ -265,7 +268,7 @@ export const nameLines = (name: string): [string, string] => {
   return m ? [m[1], `${m[2]},`] : [`${name},`, ''];
 };
 /** F.3, F.4: Athena's Server's step on the left; its next two unlocks on the right (Salem's connections 1 to 5, README Part 9). */
-const AthenaSteps = ({ world, fs, icon }: { world: WorldStatus; fs: Sizer; icon: Sizer }) => {
+const AthenaSteps = ({ world, fs, icon, episodeBox = null }: { world: WorldStatus; fs: Sizer; icon: Sizer; episodeBox?: React.ReactNode }) => {
   const players = world.unlocks?.players ?? null;
   const [first, second] = world.unlocks?.next ?? ATHENA_FIRST_STEPS;
   // The first unlock's words turn green once half its count is online (or it was reached); its dot only once the count is reached.
@@ -300,7 +303,9 @@ const AthenaSteps = ({ world, fs, icon }: { world: WorldStatus; fs: Sizer; icon:
       <p className="min-w-0 break-words text-gray-300" style={{ ...fs(14), ...line }} data-umiro-athena-group="text">{stepLine}</p>
       <div className="min-w-0 break-words text-right" style={fs(12)} data-umiro-athena-group="first">{yellow.map((t, i) => <p key={i} style={line}>{t}</p>)}</div>
       {/* Salem (2026-12-28, A.7): ~~"Latest Chapter/Episode & Classes" on the left~~; the second unlock keeps its place on the right. */}
-      <span data-umiro-athena-group="latest" />
+      {/* MiiiiniPatch (Salem, 2026-12-30, C): "Athena's episode:" moved here, the empty space under "Chapter 1, Episode 1" (the purple
+          area of Salem's picture), from the bottom right of the card. The unlock lines on the right keep their place and alignment. */}
+      <div className="min-w-0" data-umiro-athena-group="latest">{episodeBox}</div>
       {blue.length > 0 ? <div className="min-w-0 break-words text-right" style={fs(12)} data-umiro-athena-group="second">{blue.map((t, i) => <p key={i} style={line}>{t}</p>)}</div> : <span />}
     </div>
   );
@@ -372,26 +377,13 @@ const AthenaPicker = ({ athena, fs, onChanged, count = null }: { athena: AthenaF
   };
   // Salem (2026-12-28, OneeeMorePatchhh): every episode in the list, each one open or closed on its own switch (~~only the episodes
   // up to the world's step, "Play an earlier episode"~~). A closed one shows but can't be picked.
-  if (!athena.steps.length && !athena.dead.length) return <>{count}</>;
   const closedPick = athena.choice > 0 && athena.choiceOpen === false;
+  if (!athena.dead.length && !count && !closedPick && !message) return null; // MiiiiniPatch: ~~!athena.steps.length && ...~~ (the episode list moved to AthenaEpisodeBox)
   return (
     <div style={fs(12)} data-umiro-athena-picker>
       <div className="flex flex-wrap items-start justify-between gap-x-3 lg:flex-nowrap" data-umiro-athena-count-row>
       <div className="min-w-0 lg:flex-1">{count}</div>
-      {athena.steps.length > 0 && (
-        <label className="mt-1 ml-auto flex flex-none flex-col items-end gap-1 text-right text-gray-300" data-umiro-athena-episode-box>
-          <span>Athena's episode:</span>
-          <select value={athena.choice} disabled={busy} onChange={e => { void pick(Number(e.target.value)); }}
-            className="rounded border border-white/20 bg-[#0b1220] px-2 py-1 text-white" style={{ ...fs(12), maxWidth: '14em' }} data-umiro-athena-episode>
-            <option value={0}>The newest open episode</option>
-            {athena.steps.map(x => (
-              <option key={x.step} value={x.step} disabled={x.open === false && x.step !== athena.choice} data-umiro-athena-step={x.step} data-umiro-athena-open={x.open === false ? 'no' : 'yes'}>
-                {x.name}{x.open === false ? ' (closed for now)' : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      {/* MiiiiniPatch (Salem, 2026-12-30, C): ~~the "Athena's episode:" list here, at the bottom right~~; it is under "Chapter 1, Episode 1" now (AthenaEpisodeBox). */}
       </div>
       {closedPick && <p className="mt-1 text-amber-200" data-umiro-athena-closed>The episode you picked is closed for now. Pick another one to play.</p>}
       {athena.dead.map(d => {
@@ -408,6 +400,46 @@ const AthenaPicker = ({ athena, fs, onChanged, count = null }: { athena: AthenaF
           </p>
         );
       })}
+      {message && <p className="mt-1 text-amber-200" role="status" data-umiro-athena-message>{message}</p>}
+    </div>
+  );
+};
+
+/** MiiiiniPatch (Salem, 2026-12-30, C): "Athena's episode:" and its list, in the space under "Chapter 1, Episode 1" (AthenaSteps). */
+const AthenaEpisodeBox = ({ athena, fs, onChanged }: { athena: AthenaForMember; fs: Sizer; onChanged: () => void }) => {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  if (!athena.steps.length) return null;
+  const pick = async (step: number) => {
+    setBusy(true);
+    let ok = false;
+    let a: { name?: string; error?: string; moved?: { name: string }[]; stayed?: { name: string; why: string; opensAt?: string }[] } | null = null;
+    try {
+      const res = await fetch('/umiro/api/athena/episode', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ step }) });
+      a = await readJson(res);
+      ok = res.ok && Boolean((a as { ok?: boolean } | null)?.ok);
+    } catch { a = { error: "The umiRO server isn't answering right now." }; } finally { setBusy(false); }
+    let text = ok ? `You'll play ${a?.name} on Athena's Server from your next login.` : a?.error ?? 'That didn\'t work.';
+    // Salem (2026-12-28): characters go with the member between Athena's two servers; one whose class came later stays behind.
+    if (ok && a?.moved?.length) text += ` ${a.moved.map(m => m.name).join(', ')} came along.`;
+    if (ok && a?.stayed?.length) text += ' ' + a.stayed.map(x => (x.why === 'class' ? `${x.name} stayed behind: its class opens at ${x.opensAt}. You can make a new character for this episode.` : `${x.name} stayed behind (${UMIRO_STAYED_WHY[x.why] ?? x.why}).`)).join(' ');
+    setMessage(text);
+    if (ok) onChanged();
+  };
+  return (
+    <div style={fs(12)}>
+      <label className="flex flex-col items-start gap-1 text-left text-gray-300" data-umiro-athena-episode-box>
+        <span>Athena's episode:</span>
+        <select value={athena.choice} disabled={busy} onChange={e => { void pick(Number(e.target.value)); }}
+          className="rounded border border-white/20 bg-[#0b1220] px-2 py-1 text-white" style={{ ...fs(12), maxWidth: '100%', width: '14em' }} data-umiro-athena-episode>
+          <option value={0}>The newest open episode</option>
+          {athena.steps.map(x => (
+            <option key={x.step} value={x.step} disabled={x.open === false && x.step !== athena.choice} data-umiro-athena-step={x.step} data-umiro-athena-open={x.open === false ? 'no' : 'yes'}>
+              {x.name}{x.open === false ? ' (closed for now)' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
       {message && <p className="mt-1 text-amber-200" role="status" data-umiro-athena-message>{message}</p>}
     </div>
   );
@@ -436,6 +468,17 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
   // Phones (round 152, Salem: "works for mobile aswell very well"): full screen only where the browser offers it (not iPhones).
   const canFullScreen = typeof document !== 'undefined' && Boolean(document.fullscreenEnabled);
   const frameRef = React.useRef<HTMLIFrameElement | null>(null);
+  // 22.082: while a unionTokens pack is in the checkout panel, the window sits just under it; it comes back on top when the panel closes.
+  const [behindCheckout, setBehindCheckout] = useState(false);
+  const offeredTokens = useRef(false);
+  useEffect(() => { if (behindCheckout) offeredTokens.current = true; }, [behindCheckout]);
+  useEffect(() => {
+    const back = () => setBehindCheckout(false);
+    const paid = () => offeredTokens.current && showUhubToast('Thank you! Your unionTokens show up in umiRO once the payment is confirmed (usually within a minute).', { tone: 'black', ms: 7000 });
+    window.addEventListener(CHECKOUT_CLOSED_EVENT, back);
+    window.addEventListener(ORDER_PLACED_EVENT, paid);
+    return () => { window.removeEventListener(CHECKOUT_CLOSED_EVENT, back); window.removeEventListener(ORDER_PLACED_EVENT, paid); };
+  }, []);
   const { scale, wide } = useTextScale();
   /** A font size: the old size in pixels times the window's scale (D). */
   const fs = (px: number): React.CSSProperties => ({ fontSize: `${px * scale}px`, lineHeight: 1.3 });
@@ -476,6 +519,17 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
       if (data.type === 'umiro:toast' && typeof data.text === 'string') showUhubToast(data.text.slice(0, 300), { tone: data.tone === 'black' ? 'black' : 'orange', ms: 5000 });
       else if (data.type === 'umiro:leave') setPlaying(null);
       else if (data.type === 'umiro:world' && (data.world === 'odin' || data.world === 'loki' || data.world === 'salem')) setPlaying(data.world === 'odin' && account?.athena?.world === 'odinre' ? 'odinre' : data.world);
+      else if (data.type === 'umiro:buy-tokens' && Number.isInteger(data.tokens) && data.tokens > 0 && data.tokens <= 10_000) {
+        // 22.082 (Salem 2026-12-30): "if they dont have enough unionTokens, the woocommerce sidebar pops up offering the unionToken pack" (the
+        // next pack size up: 3 → 5, 8 → 10, 21 → 25, 90 → 100). The window steps behind the checkout panel until it closes; full screen ends
+        // first, since nothing can show over a full-screen game.
+        if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+        void offerUnionTokens(data.tokens).then(offer => {
+          if (!offer) { showUhubToast('No unionToken pack is for sale right now. Please try again later.', { tone: 'orange', ms: 6000 }); return; }
+          setBehindCheckout(true);
+          showUhubToast(`You need ${data.tokens} more unionToken${data.tokens === 1 ? '' : 's'}. The ${offer.pack.tokens}-token pack${offer.quantity > 1 ? ` × ${offer.quantity}` : ''} is in the checkout on the right.`, { tone: 'orange', ms: 7000 });
+        }).catch(() => showUhubToast('The unionToken packs could not be read. Please try again.', { tone: 'orange', ms: 6000 }));
+      }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
@@ -517,9 +571,9 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
   };
 
   return (
-    <div className={`fixed inset-0 z-[2147483647] flex items-center justify-center bg-black/80 ${playing ? 'p-0 sm:p-4' : 'p-2 sm:p-4'}`} data-umiro-window>
+    <div className={`fixed inset-0 ${behindCheckout ? 'z-[2147482000]' : 'z-[2147483647]'} flex items-center justify-center bg-black/80 ${playing ? 'p-0 sm:p-4' : 'p-2 sm:p-4'}`} data-umiro-window data-umiro-behind-checkout={behindCheckout ? 'yes' : 'no'}>
       {/* On a phone the game fills the whole screen (100dvh: the height left by the phone's own address bar). */}
-      <div className={`relative z-[2147483647] flex w-full flex-col border border-white/10 bg-[#0b0b0f] shadow-2xl shadow-amber-500/20 ${playing ? 'box-border h-[100dvh] max-w-none rounded-none border-0 p-1 sm:h-[96vh] sm:border sm:max-w-[1280px] sm:rounded-2xl sm:p-2' : 'max-h-[94dvh] overflow-y-auto rounded-2xl p-3 sm:p-4'}`} style={playing ? undefined : { maxWidth: scale >= UMIRO_TEXT_SCALE.computer ? 'min(1800px, 98vw)' : '980px' }} data-umiro-playing={playing ?? ''}>
+      <div className={`relative ${behindCheckout ? 'z-[2147482000]' : 'z-[2147483647]'} flex w-full flex-col border border-white/10 bg-[#0b0b0f] shadow-2xl shadow-amber-500/20 ${playing ? 'box-border h-[100dvh] max-w-none rounded-none border-0 p-1 sm:h-[96vh] sm:border sm:max-w-[1280px] sm:rounded-2xl sm:p-2' : 'max-h-[94dvh] overflow-y-auto rounded-2xl p-3 sm:p-4'}`} style={playing ? undefined : { maxWidth: scale >= UMIRO_TEXT_SCALE.computer ? 'min(1800px, 98vw)' : '980px' }} data-umiro-playing={playing ?? ''}>
         <button
           type="button"
           onClick={close}
@@ -611,7 +665,7 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
                     </div>
                   )}
                   {world.id === 'odin'
-                    ? <AthenaSteps world={world} fs={fs} icon={icon} />
+                    ? <AthenaSteps world={world} fs={fs} icon={icon} episodeBox={account?.athena ? <AthenaEpisodeBox athena={account.athena} fs={fs} onChanged={() => { void loadAccount(); }} /> : null} />
                     : <p className="text-gray-300" style={fs(14)} data-umiro-about={world.id}><More text={world.id === 'salem' && scale >= UMIRO_TEXT_SCALE.computer ? UMIRO_SALEM_ABOUT_COMPUTER : UMIRO_WORLD_ABOUT[world.id]} /></p>}
                   <p className="text-gray-400" style={fs(12)} data-umiro-rates={world.id}><RatesLine text={UMIRO_WORLD_RATES[world.id]} /></p>
                   <WoePvpRow world={world} fs={fs} icon={icon} woeFor={woeFor} wideRow={scale >= UMIRO_TEXT_SCALE.computer} />

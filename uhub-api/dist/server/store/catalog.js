@@ -36,6 +36,21 @@ export function pixelticketsFromName(name) {
     return Number.isInteger(count) && count > 0 && count <= MAX_PIXELTICKETS_PER_ITEM ? count : 0;
 }
 export const normalizeSku = (value) => String(value ?? '').trim();
+// 22.082 (Salem 2026-12-30, MiiiiniPatch): "I went ahead and added into woocommerce: 1 -UnionToken / 5 -UnionToken / 10 -UnionToken /
+// 25 -UnionToken / 100 -UnionToken". A product made in WooCommerce whose WHOLE name is "N -UnionToken" (or "-UnionTokens"; N from 1 to 10,000,
+// commas only as thousands) is a pack of N unionTokens for umiRO. Same rules as the PixelTickets names: never a variation, never a uHub or
+// member seller's product. Same rule in inc/uminion-store-bridge.php (uminion_store_uniontokens_from_name). Shown in the UnionArena#25 store.
+export const UNIONTOKEN_NAME = /^\s*(\d{1,2},\d{3}|\d{1,5})\s*-\s*UnionTokens?\s*$/i;
+export const MAX_UNIONTOKENS_PER_ITEM = 10000;
+export const UNIONTOKEN_STORE = 25; // UnionArena#25
+/** How many unionTokens a product's name promises (0 = none). Callers must first check the product is not a uHub/seller product. */
+export function unionTokensFromName(name) {
+    const match = UNIONTOKEN_NAME.exec(String(name ?? '').replace(/\s+/g, ' ').trim());
+    if (!match)
+        return 0;
+    const count = Number(match[1].replace(/,/g, ''));
+    return Number.isInteger(count) && count > 0 && count <= MAX_UNIONTOKENS_PER_ITEM ? count : 0;
+}
 /**
  * 22.061 (Salem, miniPatch): "Only when someone clicks through the union payment option; does it get added to woocommerce and goes
  * through our whole thing. Thats why we get 3%. The other options of cash website and venmo is not done through us; and therefore does
@@ -74,6 +89,13 @@ export const pixelticketsOf = (item) => {
         return 0;
     return pixelticketsFromName(item.name);
 };
+/** 22.082: unionTokens in one pack, by name only, only for a product made in WooCommerce (not a variation, not linked to a uHub product). */
+export const uniontokensOf = (item) => {
+    if (item.uhub_product_id || item.type === 'variation')
+        return 0;
+    const fromName = unionTokensFromName(item.name);
+    return fromName || (Number.isInteger(item.uniontokens) && Number(item.uniontokens) > 0 && Number(item.uniontokens) <= MAX_UNIONTOKENS_PER_ITEM ? Number(item.uniontokens) : 0);
+};
 /** Saves one WooCommerce product/variation (as WordPress describes it) into WooProducts. Used by the sync and the Admin Hub editor (v3.6.01). */
 export async function saveWooItem(item, now = new Date().toISOString()) {
     const values = {
@@ -83,6 +105,7 @@ export async function saveWooItem(item, now = new Date().toISOString()) {
         purchasable: item.purchasable ? 1 : 0, virtual: item.virtual ? 1 : 0, permalink: item.permalink ?? null, image_url: item.image ?? null,
         categories_json: JSON.stringify(item.categories || []), attributes_json: item.attributes ? JSON.stringify(item.attributes) : null,
         uhub_product_id: item.uhub_product_id || null, pixeltickets: pixelticketsOf(item), synced_at: now, missing_since: null,
+        uniontokens: pixelticketsOf(item) > 0 ? 0 : uniontokensOf(item), // 22.082
     };
     await db.insertInto('WooProducts').values({ wc_id: item.id, ...values })
         .onConflict(oc => oc.column('wc_id').doUpdateSet(values)).execute();

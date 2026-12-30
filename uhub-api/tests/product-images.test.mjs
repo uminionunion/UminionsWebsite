@@ -67,6 +67,8 @@ test('opening mountain browser loads and renders Everything from the supplied pr
     window: { setTimeout: () => 0, clearTimeout: () => {} },
     preloadQueuedImage: () => Promise.resolve(),
     pictureAsset: url => url,
+    // 22.082 (MiiiiniPatch): UnionArena#25 lists the unionToken packs (lib/union-tokens.ts).
+    fetchUnionTokenPacks: () => Promise.resolve([]), UNIONTOKEN_STORE: 25, packLabel: pack => String(pack.tokens), openQuickBuy: () => {}, LOGIN_REQUEST_EVENT: 'uhub-request-login',
     ...Object.fromEntries([...tags].map(tag => [tag, tag])),
   };
   const compiled = ts.transpileModule(`(${initializer.getText(ast)})`, {

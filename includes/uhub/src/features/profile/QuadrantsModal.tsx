@@ -13,6 +13,9 @@ import { addToMainCart, sellsThroughUnion } from '../../lib/internal-cart'; // 2
 import ProductSearchDropdown from './ProductSearchDropdown';
 import { pictureAsset } from '../../lib/picture-assets';
 import { ALL_STORES, type Product } from './stores-data';
+import { fetchUnionTokenPacks, packLabel, UNIONTOKEN_STORE, type UnionTokenPack } from '../../lib/union-tokens'; // 22.082: unionTokens in UnionArena#25
+import { openQuickBuy } from '../../lib/woo-cart';
+import { LOGIN_REQUEST_EVENT } from '../../lib/internal-cart';
 
 // QUADRANTS MODAL - PAGE 1 REDESIGNED
 interface QuadrantsModalProps {
@@ -143,6 +146,20 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
   // Final lag batch (2026-12-12, Salem: "stores must take priority ... they must all load"):
   // the page on screen loads first (above); right after, every store's product list (small JSON) loads in the
   // background, and the next and previous pages' pictures are fetched too, so paging shows products at once.
+  // 22.082 (Salem 2026-12-30, MiiiiniPatch): the WooCommerce unionToken packs ("1 -UnionToken" … "100 -UnionToken") are UnionArena#25's
+  // products, shown first in its grid; buying one opens the right-side checkout panel. Members only (the tokens go into their uHub account).
+  const [tokenPacks, setTokenPacks] = useState<UnionTokenPack[]>([]);
+  useEffect(() => {
+    if (!isOpen) return;
+    let alive = true;
+    void fetchUnionTokenPacks().then(packs => { if (alive) setTokenPacks(packs); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [isOpen]);
+  const buyTokenPack = (pack: UnionTokenPack) => {
+    if (!user) { window.dispatchEvent(new CustomEvent(LOGIN_REQUEST_EVENT)); return; }
+    openQuickBuy({ wcId: pack.wc_id, name: packLabel(pack), quantity: 1, permalink: pack.permalink });
+  };
+
   useEffect(() => {
     if (!isOpen) return;
     const timer = window.setTimeout(() => {
@@ -792,6 +809,31 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
         {/* Store Products Grid */}
         <div className="store-products-scrollable flex-1 overflow-y-auto mb-3" style={{ maxHeight: '380px' }}>
           <div className="grid grid-cols-2 gap-2">
+            {/* 22.082: UnionArena#25's unionToken packs come first, from WooCommerce (shown even while the store's other products load). */}
+              {store.number === UNIONTOKEN_STORE && tokenPacks.map(pack => (
+                <div
+                  key={`uniontokens-${pack.wc_id}`}
+                  data-union-token-pack={pack.tokens}
+                  className="border rounded-md p-2 relative h-24 group hover:border-orange-400 transition cursor-pointer"
+                  style={{ background: 'linear-gradient(to bottom, #3a2a05, #1a1a1a)' }}
+                  onClick={() => buyTokenPack(pack)}
+                  title={`${packLabel(pack)}: spend them in umiRO on all three servers`}
+                >
+                  {pack.image_url && <img src={pack.image_url} alt="" className="absolute inset-0 h-full w-full object-cover rounded-md opacity-60" />}
+                  <div className="relative z-10 text-xs font-semibold text-white truncate pointer-events-none">{pack.name}</div>
+                  <div className="relative z-10 text-[10px] text-amber-300 pointer-events-none">For umiRO</div>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); buyTokenPack(pack); }}
+                    className="uhub-store-action uhub-tile-cart absolute bottom-1 right-1 z-20 h-7 w-7 inline-flex items-center justify-center rounded transition"
+                    aria-label={`Buy ${pack.name}`}
+                    title="Buy"
+                  >
+                    <ShoppingCart className="h-3 w-3 text-white" />
+                  </button>
+                  {pack.price && <div className="absolute bottom-1 left-1 z-10 text-xs font-semibold bg-black bg-opacity-60 text-orange-400 px-1 rounded pointer-events-none">${pack.price}</div>}
+                </div>
+              ))}
             {loadingStoreIds.has(store.number) || storeProducts[store.number] === undefined ? (
               <ProductSkeletons layout="tiles" count={6} />
             ) : storeProductErrors[store.number] ? (
@@ -800,7 +842,8 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
                 <Button size="sm" variant="outline" onClick={() => loadStoreProducts(store.number)}>Retry</Button>
               </div>
             ) : storeProducts[store.number] && storeProducts[store.number].length > 0 ? (
-              storeProducts[store.number].map((product) => (
+              <>
+              {(storeProducts[store.number] || []).map((product) => (
                 <div
                   key={product.id}
                   className="border rounded-md p-2 relative h-24 group hover:border-orange-400 transition cursor-pointer"
@@ -855,8 +898,9 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
                     </div>
                   )}
                 </div>
-              ))
-            ) : (
+              ))}
+              </>
+            ) : store.number === UNIONTOKEN_STORE && tokenPacks.length > 0 ? null : (
               <div className="col-span-2 text-center text-muted-foreground py-4 text-sm">
                 No products yet
               </div>

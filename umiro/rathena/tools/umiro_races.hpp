@@ -210,9 +210,11 @@ inline bool umiro_race_may_found_guild(map_session_data& sd) {
 // 10, 10x harder"). UMIRO_MOB_HARDER is the factor (10 on Salem's and Loki's Servers; unset on Athena's): HP and attack.
 inline void umiro_mob_harder(s_mob_db* mob, double& maxhp) {
 	static const int32 k = [] { const char* v = getenv("UMIRO_MOB_HARDER"); return v ? atoi(v) : 0; }();
-	// The Emperium (1288) stays as it is: it is the castle's prize, not a monster to fight (10x would make each War of Emperium break
-	// take ten times as long). Castle guardians are monsters, so they are 10x like the rest.
-	if (k <= 1 || mob == nullptr || mob->lv <= 10 || mob->id == 1288) return;
+	// The Emperium (1288) is 10x only where UMIRO_MOB_HARDER_EMPERIUM is 1: Salem's Server (Salem, 2026-12-30: "Keep loki the same.
+	// Make emps in Salem 10x harder."). On Loki's it keeps its own HP (~~kept as it is everywhere~~, V4.01.09). Castle guardians are
+	// monsters, so they are 10x like the rest on both.
+	static const bool emperium = [] { const char* v = getenv("UMIRO_MOB_HARDER_EMPERIUM"); return v != nullptr && atoi(v) == 1; }();
+	if (k <= 1 || mob == nullptr || mob->lv <= 10 || (mob->id == 1288 && !emperium)) return;
 	maxhp *= k;
 	mob->status.rhw.atk = static_cast<uint16>(std::min<int64>(65535, static_cast<int64>(mob->status.rhw.atk) * k));
 	mob->status.rhw.atk2 = static_cast<uint16>(std::min<int64>(65535, static_cast<int64>(mob->status.rhw.atk2) * k));

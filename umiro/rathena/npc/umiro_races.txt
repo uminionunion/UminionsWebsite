@@ -125,12 +125,14 @@ function	script	F_UmiBuyGhost	{
 	if (umi_race == 2) { mes "You are Ghost already."; close; }
 	mes "The Ghost race costs ^0000FF1 Union Token^000000. Ghosts can cast a level 10 Cloak, take double magic damage while cloaked, and deal double damage attacking out of Cloak.";
 	if (umi_race > 0) mes "You'll stop being " + $@umi_race$[umi_race - 1] + ".";
-	mes "You have " + countitem(1500001) + " Union Tokens with you.";
+	mes callfunc("F_UmiTokensText");
 	next;
 	if (select("Become Ghost for 1 Union Token:Not now") == 2) close;
+	// MiiiiniPatch (Salem, 2026-12-30): the bag's token or a unionToken from uminion.com (F_UmiPayTokens, npc/umiro_tokens.txt).
+	// ~~if (countitem(1500001) < 1) { mes "The Ghost race takes 1 Union Token, and you have none with you. Nothing was taken."; close; }~~
+	// ~~delitem 1500001, 1;~~
+	if (!callfunc("F_UmiPayTokens", 1, "The Ghost race", getarg(0))) close;
 	mes .@who$;
-	if (countitem(1500001) < 1) { mes "The Ghost race takes 1 Union Token, and you have none with you. Nothing was taken."; close; }
-	delitem 1500001, 1;
 	callfunc "F_UmiRaceSet", 1;
 	logmes "umiRO race: " + strcharinfo(0) + " became Ghost for 1 Union Token";
 	mes "Done: you are Ghost now. It shows on the character screen too.";

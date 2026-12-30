@@ -1,10 +1,13 @@
 // umiRO character slots for Union Tokens (Salem, 2026-12-28; rathena/npc/umiro_char_slots.txt, rathena/tools/umiro_slots.hpp).
 // Salem: "they should be able to purchase up to as many character slots as theyd like (up to a max of 6. can only have 6 max character
 // slots in Loki, Salem, and Athena. Each Character Slot costs double than the last)"; the first extra slot: "100 tokens".
+// MiiiiniPatch (Salem, 2026-12-30): "Lets also make "creating a new character slot" for all three servers, cost, only 1 unionToken each, so i
+// can test purchasing a character slot". Every slot costs 1 Union Token now (~~100, 200, 400, 800, 1,600~~), sold whether or not the
+// unionDollar exchange is open.
 // Checks, on Loki's Server (the Union Token Exchanger), Salem's Server (Salem outside Payon's weapon shop) and Athena's (the exchanger):
 //   1. the character server holds each account to its slots: a character in a slot past them is refused;
 //   2. too few tokens buys nothing and takes nothing;
-//   3. the prices are 100, 200, 400, 800, 1,600 and the slots stop at 6 ("the most there can be");
+//   3. ~~the prices are 100, 200, 400, 800, 1,600~~ every slot costs 1 Union Token, and the slots stop at 6 ("the most there can be");
 //   4. the character server then says 6 (the "producible" slots it sends the game page) and lets a character into the new slot;
 //   5. a slot bought on Athena's classic server counts on its renewal server too.
 // Needs the local test setup (umiro/README.md "Testing"): UMIRO_DEEP_DB_CONTAINER and UMIRO_DB_ROOT_PASSWORD. Never the live server.
@@ -74,11 +77,12 @@ async function playIn(world, t) {
 }
 
 // The talk path to the slot sale on this world.
-const toSale = (world) => (world === 'salem' ? ['Buy with Union Tokens', 'A character slot'] : ['Buy a character slot']);
+const toSale = (world) => (world === 'salem' ? ['Buy with Union Tokens', 'A character slot'] : ['Buy a character slot']); // the exchanger's first menu, tokens off or on
 
 let ok = true;
 try {
-  await api('/umiro/api/admin/tokens', { method: 'POST', body: { on: true }, origin: ORIGIN }); // the exchangers sell only while tokens are on
+  // ~~the exchangers sell only while tokens are on~~ MiiiiniPatch: slots are sold with tokens off too (the exchange stays off).
+  await api('/umiro/api/admin/tokens', { method: 'POST', body: { on: false }, origin: ORIGIN });
   for (const world of (process.env.UMIRO_SLOT_WORLDS || 'loki,salem,odin').split(',')) { // UMIRO_SLOT_WORLDS=loki runs one world
     const w = WORLDS[world];
     const t = await tester(world, world[0].toUpperCase());
@@ -90,20 +94,23 @@ try {
     assert.equal(await gmWarp(t.mc, t.charName, ...w.at), w.at[0]);
     // 2. Too few tokens: nothing bought, nothing taken.
     let r = await talk(t.mc, w.npc, [...toSale(world), (o) => o.findIndex((x) => x.startsWith('Buy slot'))]);
-    ok = check(`${world}: no tokens buys nothing (${r.said.slice(-1)})`, r.said.some((x) => /takes 100 Union Tokens, and you have 0 with you\. Nothing was taken\./.test(x))) && ok;
-    // 3. 100, 200, 400, 800, 1,600 and then the most there can be.
+    ok = check(`${world}: no tokens buys nothing (${r.said.slice(-3).join(' | ')})`, r.said.some((x) => /costs 1 Union Token\. You have 0 Union Tokens \(0 with you, 0 on uminion\.com\)\. Nothing was taken\./.test(x))) && ok;
+    // MiiiiniPatch: "[umiRO buy 1]" goes to the umiRO window (the game page hides it), which opens the store with the 1-token pack.
+    ok = check(`${world}: short by 1 opens the store with the 1-token pack ([umiRO buy 1])`, r.said.includes('[umiRO buy 1]')) && ok;
+    // 3. ~~100, 200, 400, 800, 1,600~~ 1 token each, and then the most there can be.
     chat(t.mc, t.charName, '@item 1500001 3200');
     await sleep(1500);
     const prices = [];
     for (let n = w.base; n < 6; n++) {
       r = await talk(t.mc, w.npc, [...toSale(world), (o) => o.findIndex((x) => x.startsWith('Buy slot'))]);
       const m = r.said.map((x) => /^Done: slot (\d+) is yours/.exec(x)).find(Boolean);
-      const price = Number(r.said.map((x) => /costs (?:\^0000FF)?(\d+) Union Tokens/.exec(x)).find(Boolean)?.[1]);
+      const price = Number(r.said.map((x) => /costs (?:\^0000FF)?(\d+) Union Tokens?/.exec(x)).find(Boolean)?.[1]);
       prices.push(price);
       ok = check(`${world}: bought slot ${n + 1} for ${price} (${m ? 'done' : r.said.slice(-2).join(' | ')})`, m && Number(m[1]) === n + 1) && ok;
     }
-    const want = [100, 200, 400, 800, 1600].slice(0, 6 - w.base);
-    ok = check(`${world}: each slot costs double the one before (${prices.join(', ')})`, JSON.stringify(prices) === JSON.stringify(want)) && ok;
+    // ~~const want = [100, 200, 400, 800, 1600].slice(0, 6 - w.base);~~
+    const want = [1, 1, 1, 1, 1].slice(0, 6 - w.base);
+    ok = check(`${world}: each slot costs 1 Union Token (${prices.join(', ')})`, JSON.stringify(prices) === JSON.stringify(want)) && ok;
     r = await talk(t.mc, w.npc, toSale(world));
     ok = check(`${world}: no seventh slot (${r.said.slice(-1)})`, r.said.some((x) => x.includes('character slots on this world, the most there can be'))) && ok;
     t.mc.ws.close();

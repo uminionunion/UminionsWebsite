@@ -7,6 +7,9 @@
 //= umiro_world_info names as 'athena_db' (the world's own; for Athena's two servers the classic one's, so a slot bought on either counts
 //= on both). The character server reads it each time the member comes to the character screen (rathena/tools/umiro_slots.hpp) and
 //= holds them to it; the game page shows the slots it says (client/robrowser/patch-umiro-ui.mjs).
+//= MiiiiniPatch (Salem, 2026-12-30): "Lets also make "creating a new character slot" for all three servers, cost, only 1 unionToken each,
+//= so i can test purchasing a character slot". Every slot costs 1 Union Token now (~~100, then double~~), paid with the bag's tokens or the
+//= unionTokens on uminion.com (F_UmiPayTokens, npc/umiro_tokens.txt), and sold whether or not the unionDollar exchange is open.
 //= Sold by: Salem outside Payon's weapon shop on Salem's Server ("Buy with Union Tokens"), and the Union Token Exchanger in Prontera on
 //= Loki's and Athena's (while Union Tokens are on there, as for the exchange itself).
 //==================================================================================================================
@@ -16,9 +19,10 @@ function	script	F_UmiSlotMax	{
 	return 6;
 }
 
-// What the next slot costs after `getarg(0)` bought ones: 100 Union Tokens, then double each time.
+// What the next slot costs after `getarg(0)` bought ones. MiiiiniPatch (Salem, 2026-12-30): 1 Union Token each, on all three servers.
+// ~~100 Union Tokens, then double each time: return 100 * pow(2, getarg(0));~~
 function	script	F_UmiSlotPrice	{
-	return 100 * pow(2, getarg(0));
+	return 1;
 }
 
 // The database that keeps the bought slots (umiro_world_info 'athena_db'; the world's own when there's no row).
@@ -52,28 +56,27 @@ function	script	F_UmiBuySlot	{
 		close;
 	}
 	.@price = callfunc("F_UmiSlotPrice", .@bought);
-	mes "You have " + .@have + " character slot" + (.@have == 1 ? "" : "s") + " on this world. Slot " + (.@have + 1) + " costs ^0000FF" + .@price + " Union Tokens^000000.";
-	mes "Each slot costs double the one before, up to " + .@max + " slots. A slot is for this world only, for every character of your account here.";
-	mes "You have " + countitem(1500001) + " Union Tokens with you.";
+	mes "You have " + .@have + " character slot" + (.@have == 1 ? "" : "s") + " on this world. Slot " + (.@have + 1) + " costs ^0000FF" + .@price + " Union Token" + (.@price == 1 ? "" : "s") + "^000000.";
+	// ~~mes "Each slot costs double the one before, up to " + .@max + " slots. ..."~~ (MiiiiniPatch: 1 token each)
+	mes "Up to " + .@max + " slots. A slot is for this world only, for every character of your account here.";
+	mes callfunc("F_UmiTokensText");
 	next;
-	if (select("Buy slot " + (.@have + 1) + " for " + .@price + " Union Tokens:Not now") == 2) close;
+	if (select("Buy slot " + (.@have + 1) + " for " + .@price + " Union Token" + (.@price == 1 ? "" : "s") + ":Not now") == 2) close;
+	// MiiiiniPatch: paid first (the bag's tokens, then uminion.com's; not enough opens the store's checkout), then the slot.
+	if (!callfunc("F_UmiPayTokens", .@price, "Character slot " + (.@have + 1), getarg(0))) close;
 	mes .@who$;
-	if (countitem(1500001) < .@price) {
-		mes "Slot " + (.@have + 1) + " takes " + .@price + " Union Tokens, and you have " + countitem(1500001) + " with you. Nothing was taken.";
-		close;
-	}
-	// The slot first, only from the count shown (two talks at once can't both buy it), then the tokens.
+	// The slot, only from the count shown (two talks at once can't both buy it).
 	.@db$ = callfunc("F_UmiSlotDb");
 	query_sql "INSERT INTO " + .@db$ + "`umiro_char_slots` (`account_id`, `bought`, `last_at`) VALUES (" + .@aid + ", 1, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE `last_at` = IF(`bought` = " + .@bought + ", UTC_TIMESTAMP(), `last_at`), `bought` = IF(`bought` = " + .@bought + ", `bought` + 1, `bought`)";
 	if (callfunc("F_UmiSlotBought", .@aid) != .@bought + 1) {
-		mes "Your slots changed just now, so nothing was taken. Talk to me again.";
-		close;
+		// ~~"Your slots changed just now, so nothing was taken."~~ The tokens were paid (and logged), so the slot is still given below.
+		query_sql "INSERT INTO " + .@db$ + "`umiro_char_slots` (`account_id`, `bought`, `last_at`) VALUES (" + .@aid + ", 1, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE `bought` = LEAST(`bought` + 1, " + (.@max - callfunc("F_UmiSlotBase")) + "), `last_at` = UTC_TIMESTAMP()";
 	}
-	delitem 1500001, .@price;
-	logmes "umiRO character slot: account " + .@aid + " bought slot " + (.@have + 1) + " for " + .@price + " Union Tokens";
+	// ~~delitem 1500001, .@price;~~ (MiiiiniPatch: F_UmiPayTokens above took them)
+	logmes "umiRO character slot: account " + .@aid + " bought slot " + (.@have + 1) + " for " + .@price + " Union Token(s)";
 	query_sql "INSERT INTO " + .@db$ + "`umiro_char_slot_log` (`account_id`, `char_name`, `slot`, `tokens`, `at`) VALUES (" + .@aid + ", '" + escape_sql(strcharinfo(0)) + "', " + (.@have + 1) + ", " + .@price + ", UTC_TIMESTAMP())";
 	mes "Done: slot " + (.@have + 1) + " is yours on this world.";
-	mes "Log out to the character screen to see it." + (.@have + 1 < .@max ? " The next one costs " + callfunc("F_UmiSlotPrice", .@bought + 1) + " Union Tokens." : "");
+	mes "Log out to the character screen to see it." + (.@have + 1 < .@max ? " The next one costs " + callfunc("F_UmiSlotPrice", .@bought + 1) + " Union Token" + (callfunc("F_UmiSlotPrice", .@bought + 1) == 1 ? "" : "s") + "." : "");
 	close;
 }
 
