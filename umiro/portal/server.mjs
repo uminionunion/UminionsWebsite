@@ -25,7 +25,7 @@ import { WebSocketServer } from 'ws';
 import mysql from 'mysql2/promise';
 import {
   WORLDS, buildTargetMap, wsTargetFromPath, gameUsernameFor, checkGamePassword, readTokenCookie, woeStatus, woeScheduleFor, parseIdList, episodeFromMapreg, episodeStepName,
-  pvpStatus, athenaUnlocks, athenaStepName, ATHENA_STEPS, athenaWorldOf, athenaNewestOpen, athenaJobStep, ATHENA_UNLOCKS, ATHENA_READY_STEPS, ATHENA_LAST_STEP, ATHENA_RENEWAL_STEP, ANON_PREFIX, rewriteMakeCharName, UMIRO_RACES_PICKABLE, racesForWorld,
+  pvpStatus, athenaUnlocks, athenaStepName, ATHENA_STEPS, athenaWorldOf, athenaNewestOpen, athenaJobStep, ATHENA_UNLOCKS, ATHENA_READY_STEPS, ATHENA_LAST_STEP, ATHENA_RENEWAL_STEP, ANON_PREFIX, rewriteMakeCharName, UMIRO_RACES_PICKABLE, racesForWorld, UMIRO_GHOST, GHOST_TOKENS,
   LOGIN_PORTS, LOGIN_CLIENT_PACKETS, readLoginPacket, rewriteLoginPacket, refuseLoginPacket, newGameKey, UMIRO_TEAMS, creationLook,
   TOKENS_AUTO_STEP, tokensOn, TOKEN_LOG_DAYS, TOKEN_ERROR_LOG_DAYS,
 } from './lib.mjs';
@@ -106,7 +106,7 @@ export async function memberFromRequest(req) {
  *  clothes_color = creationLook(team, tone) (lib.mjs): 100 + team x 19 + race, race 18 = none (Doram; MiniPatchOneMore, ~~x 13~~). The character must be this
  *  member's, offline (still on the character screen, so the map server can't save over it) and still level 1 with no look yet
  *  (only just made). salem_teams.txt reads the team from the look at log-in. */
-export async function setCreationSkin(memberId, body) {
+export async function setCreationSkin(memberId, body, pay = {}) {
   const tone = body?.tone === null || body?.tone === undefined ? null : Number(body.tone);
   const team = body?.team === undefined || body?.team === null ? 0 : Number(body.team);
   const name = typeof body?.name === 'string' ? body.name : '';
@@ -115,8 +115,11 @@ export async function setCreationSkin(memberId, body) {
   // Chapter 7, Episode 1 (below); Ghost is unlocked in the game.
   if (!['odin', 'loki', 'salem', 'odinre'].includes(body?.world)) return { status: 400, body: { error: 'Which world?' } };
   // Athena's Server (19:34 UTC): Caramel, Brown and Black until Chapter 7, Episode 1, then every race (racesForWorld in lib.mjs).
-  const offered = tone === null ? null : racesForWorld(body.world, body.world === 'odinre' ? await readAthenaOpen() : new Set()).races;
-  if (tone !== null && (!Number.isInteger(tone) || !offered.includes(tone))) return { status: 400, body: { error: tone === 1 ? 'Ghost is unlocked in the game for 1 Union Token.' : (body.world === 'odin' || body.world === 'odinre') && UMIRO_RACES_PICKABLE.includes(tone) ? "That race opens on Athena's Server at Chapter 7, Episode 1." : 'Pick one of the races.' } };
+  const forWorld = racesForWorld(body.world, body.world === 'odinre' ? await readAthenaOpen() : new Set());
+  const offered = tone === null ? null : forWorld.races;
+  // MiiiiniPatch (Salem, 2026-12-30): Ghost on the creation screen too, where the races' powers count, for 1 unionToken from uminion.com.
+  const ghost = tone === UMIRO_GHOST && Boolean(forWorld.ghost);
+  if (tone !== null && !ghost && (!Number.isInteger(tone) || !offered.includes(tone))) return { status: 400, body: { error: tone === UMIRO_GHOST ? "The Ghost race opens on Athena's Server at Chapter 7, Episode 1." : (body.world === 'odin' || body.world === 'odinre') && UMIRO_RACES_PICKABLE.includes(tone) ? "That race opens on Athena's Server at Chapter 7, Episode 1." : 'Pick one of the races.' } };
   if (!Number.isInteger(team) || team < 0 || team >= UMIRO_TEAMS.length) return { status: 400, body: { error: 'Pick one of the teams.' } };
   if (team && body.world !== 'salem') return { status: 400, body: { error: "Teams are only on Salem's Server." } };
   if (!name || name.length > 23) return { status: 400, body: { error: 'Which character?' } };
@@ -125,11 +128,28 @@ export async function setCreationSkin(memberId, body) {
   const account = await findAccount(memberId);
   if (!account) return { status: 404, body: { error: 'Make your umiRO account first.' } };
   const table = `\`${config.worldDb[body.world].replace(/`/g, '')}\`.\`char\``;
+  if (ghost) {
+    // The character must still be new (offline, level 1, no look) BEFORE the token is paid, then the token, then the look.
+    const [[fresh]] = await db().query(`SELECT char_id FROM ${table} WHERE account_id = ? AND name = ? AND online = 0 AND base_level = 1 AND clothes_color = 0`, [account.account_id, name]);
+    if (!fresh) return { status: 409, body: { error: 'That character already has its look.' } };
+    if (!pay.token) return { status: 401, body: { error: 'Log in to uminion.com first.' } };
+    const paid = await spendWebTokens({ token: pay.token, forwardedFor: pay.forwardedFor, fetchImpl: pay.fetchImpl, world: body.world, tokens: GHOST_TOKENS, what: 'The Ghost race (character creation)', key: `umiro-${body.world}-ghost-${fresh.char_id}`, character: name, source: 'website' });
+    if (paid.result === 'refused' && paid.short) {
+      await spendWebTokens({ token: pay.token, forwardedFor: pay.forwardedFor, fetchImpl: pay.fetchImpl, world: body.world, tokens: GHOST_TOKENS, have: paid.balance ?? 0, what: 'The Ghost race (character creation)', key: `umiro-${body.world}-ghost-short-${fresh.char_id}-${Date.now()}`, character: name, source: 'short' });
+      return { status: 402, body: { error: `The Ghost race costs ${GHOST_TOKENS} unionToken. You have ${paid.balance ?? 0} on uminion.com.`, short: Math.max(1, GHOST_TOKENS - Number(paid.balance || 0)), balance: paid.balance ?? 0 } };
+    }
+    if (paid.result !== 'paid' && paid.result !== 'again') return { status: paid.result === 'refused' ? 409 : 503, body: { error: paid.message || 'uminion.com has not answered, so nothing was taken. Please try again.' } };
+    await syncWebTokensFor(memberId, paid.balance);
+  }
   const [done] = await db().query(
     `UPDATE ${table} SET clothes_color = ? WHERE account_id = ? AND name = ? AND online = 0 AND base_level = 1 AND clothes_color = 0`,
     [look, account.account_id, name]);
   if (!done.affectedRows) return { status: 409, body: { error: body.world === 'salem' ? 'That character already has its look. Change it at the Union Mirror in Union Town.' : 'That character already has its look.' } };
-  return { status: 200, body: { ok: true, tone, team, clothesColor: look } };
+  if (ghost) {
+    // The game remembers it like a Ghost bought from an NPC (npc/umiro_races.txt reads the look at the first log-in).
+    await logEvent('info', body.world, `${name} was made as the Ghost race for ${GHOST_TOKENS} unionToken from uminion.com.`);
+  }
+  return { status: 200, body: { ok: true, tone, team, clothesColor: look, ...(ghost ? { paidTokens: GHOST_TOKENS } : {}) } };
 }
 
 // ---------------------------------------------------------------- accounts
@@ -1059,7 +1079,8 @@ export async function handle(req, res) {
       if (rateLimited(who.member.id)) return send(res, 429, { error: 'Too many tries. Wait a minute and try again.' });
       let body;
       try { body = await readJson(req); } catch { return send(res, 400, { error: 'Bad request.' }); }
-      const result = await setCreationSkin(who.member.id, body);
+      // MiiiiniPatch: the Ghost race is paid as this member (their own login), like the in-game purchases.
+      const result = await setCreationSkin(who.member.id, body, { token: readTokenCookie(req.headers.cookie), forwardedFor: req.headers['x-forwarded-for'] });
       return send(res, result.status, result.body);
     }
     return send(res, 404, { error: 'Not found' });
@@ -1252,6 +1273,102 @@ async function processWorldExchanges(world, fetchImpl) {
   return done;
 }
 
+// ---------------------------------------------------------------- unionTokens bought on uminion, spent in the game (MiiiiniPatch)
+// Salem (2026-12-30): "when there's X amount unionTokens there? they show up in RO as they have X amount of unionTokens" / "the unionToken
+// they had, gets spent, got logged it got spent; user acquires item ... umiMail sends them and user id 1 admin ... and the unionTokens go to
+// the uminionUnionTokenWallet". The website keeps the tokens (uhub-api/server/union-tokens.ts); the game never holds them. This portal:
+//   * writes each playing member's uminion balance into every world's umiro_web_tokens (syncWebTokensFor), when they open the game, every
+//     20 seconds while they play, and after each purchase, so the NPCs can show it (npc/umiro_tokens.txt F_UmiTokens);
+//   * sends each purchase an NPC writes to umiro_token_spend (processTokenSpends, every 1.5 seconds with the exchanges) to
+//     POST /api/uniontokens/umiro-spend as the member (their own login, only while they have the game open, like the unionDollar
+//     exchange): 'website' rows take the tokens, 'game' rows record tokens the game itself took, 'short' rows log "not enough".
+//     One request key per row, so a row asked again (the website didn't answer) is never paid twice.
+const UHUB_WORLD = { odin: 'odin', odinre: 'odinre', loki: 'loki', salem: 'salem' };
+/** One purchase asked of the website as the member. Answers { result: 'paid' | 'again' | 'refused' | 'unsure', balance, message, short }. */
+export async function spendWebTokens({ token, forwardedFor, fetchImpl = fetch, world, tokens, what, key, character = '', source = 'website', have = 0 }) {
+  if (!token) return { result: 'refused', message: 'Log in to umiRO from uminion.com and try again. Nothing was taken.' };
+  try {
+    const headers = { cookie: `token=${token}`, 'content-type': 'application/json', accept: 'application/json' };
+    if (forwardedFor) headers['x-forwarded-for'] = String(forwardedFor);
+    const res = await fetchImpl(`${config.uhubApi}/api/uniontokens/umiro-spend`, { method: 'POST', headers, signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ tokens, what: plain(what, 120), world: UHUB_WORLD[world] || world, request_key: key, character: plain(character, 30), source, have }) });
+    const body = await res.json().catch(() => ({}));
+    const balance = Number.isFinite(Number(body.balance)) ? Number(body.balance) : null;
+    if (res.status === 200 || res.status === 201) return { result: body.result === 'short' ? 'logged' : body.result === 'again' ? 'again' : 'paid', balance, pack: body.pack || null };
+    if (res.status === 400 || res.status === 409) return { result: 'refused', balance, message: `${plain(body.error, 150) || 'uminion.com said no.'}`, short: /and you have/.test(String(body.error || '')) };
+    if (res.status === 401 || res.status === 403) return { result: 'refused', message: 'Your uminion login has run out. Log in to uminion.com again. Nothing was taken.' };
+    return { result: 'unsure', message: 'uminion.com has not answered yet.' };
+  } catch { return { result: 'unsure', message: 'uminion.com has not answered yet.' }; }
+}
+
+/** Writes a member's uminion unionTokens into every world (asks the website first when `balance` isn't given). */
+export async function syncWebTokensFor(memberId, balance = null, fetchImpl = fetch) {
+  const account = await findAccount(memberId).catch(() => null);
+  if (!account) return null;
+  let n = balance;
+  if (n === null || n === undefined) {
+    const live = liveTokens.get(memberId);
+    if (!live) return null;
+    try {
+      const headers = { cookie: `token=${live.token}`, accept: 'application/json' };
+      if (live.forwardedFor) headers['x-forwarded-for'] = String(live.forwardedFor);
+      const res = await fetchImpl(`${config.uhubApi}/api/uniontokens`, { headers, signal: AbortSignal.timeout(5000) });
+      if (!res.ok) return null;
+      n = Number((await res.json().catch(() => ({}))).balance);
+    } catch { return null; }
+  }
+  if (!Number.isInteger(n) || n < 0) return null;
+  for (const w of WORLDS) {
+    try { await db().query(`INSERT INTO \`${config.worldDb[w.id].replace(/`/g, '')}\`.umiro_web_tokens (account_id, balance) VALUES (?, ?) ON DUPLICATE KEY UPDATE balance = VALUES(balance)`, [account.account_id, n]); } catch { /* that world makes the table on its first start */ }
+  }
+  return n;
+}
+let syncingWebTokens = false;
+export async function syncAllWebTokens(fetchImpl = fetch) {
+  if (syncingWebTokens) return 0;
+  syncingWebTokens = true;
+  let n = 0;
+  try { for (const memberId of [...liveTokens.keys()]) if ((await syncWebTokensFor(memberId, null, fetchImpl)) !== null) n++; } finally { syncingWebTokens = false; }
+  return n;
+}
+
+let spending = false;
+export async function processTokenSpends(fetchImpl = fetch) {
+  if (spending) return 0;
+  spending = true;
+  let done = 0;
+  try {
+    for (const world of WORLDS.map(w => w.id)) {
+      const table = `\`${config.worldDb[world].replace(/`/g, '')}\`.\`umiro_token_spend\``;
+      let rows;
+      try {
+        [rows] = await db().query(`SELECT id, account_id, char_name, tokens, have, what, source, state FROM ${table} WHERE state = 'asked' OR (state = 'unsure' AND updated_at < NOW() - INTERVAL 5 SECOND AND created_at > NOW() - INTERVAL 7 DAY) OR (state = 'sending' AND updated_at < NOW() - INTERVAL 2 MINUTE) ORDER BY id LIMIT 20`);
+      } catch { continue; } // the world makes the table on its first start
+      for (const row of rows) {
+        const [claim] = await db().query(`UPDATE ${table} SET state = 'sending' WHERE id = ? AND state = ?`, [row.id, row.state]);
+        if (!claim.affectedRows) continue;
+        const [links] = await db().query(`SELECT uminion_user_id FROM ${loginTable('umiro_links')} WHERE account_id = ?`, [row.account_id]);
+        const memberId = Number(links[0]?.uminion_user_id || 0);
+        const live = memberId && liveTokens.get(memberId);
+        const finish = (state, message = '') => db().query(`UPDATE ${table} SET state = ?, message = ? WHERE id = ? AND state = 'sending'`, [state, plain(message), row.id]);
+        if (!live) {
+          // Logs of tokens the game took, and "not enough", wait for the member's next visit; a purchase from uminion.com is refused.
+          await finish(row.source === 'website' ? 'refused' : 'unsure', row.source === 'website' ? 'Log in to umiRO from uminion.com and try again. Nothing was taken.' : 'Waiting for the member to open the game from uminion.com.');
+          continue;
+        }
+        const answer = await spendWebTokens({ token: live.token, forwardedFor: live.forwardedFor, fetchImpl, world, tokens: Number(row.tokens), have: Number(row.have), what: row.what, key: `umiro-${world}-spend-${row.id}`, character: row.char_name, source: row.source });
+        if (answer.result === 'paid' || answer.result === 'again') await finish('paid', answer.balance !== null && answer.balance !== undefined ? `You have ${answer.balance} unionTokens left on uminion.com.` : '');
+        else if (answer.result === 'logged') await finish('logged', answer.pack ? `Offered the ${answer.pack.tokens}-token pack.` : '');
+        else if (answer.result === 'refused') await finish('refused', answer.message);
+        else await finish('unsure', answer.message);
+        if (answer.balance !== null && answer.balance !== undefined) await syncWebTokensFor(memberId, answer.balance);
+        done++;
+      }
+    }
+  } finally { spending = false; }
+  return done;
+}
+
 // ---------------------------------------------------------------- WebSocket <-> TCP bridge
 const socketsPerMember = new Map();
 export function attachBridge(server, targets = buildTargetMap(config.hosts)) {
@@ -1279,6 +1396,7 @@ export function attachBridge(server, targets = buildTargetMap(config.hosts)) {
       if (memberId) socketsPerMember.set(memberId, (socketsPerMember.get(memberId) || 0) + 1);
       openBridges[target.world] = (openBridges[target.world] || 0) + 1; // Admin Hub: open game connections per world
       const dropToken = keepToken(memberId, liveToken, forwardedFor);
+      if (memberId && liveToken) void syncWebTokensFor(memberId).catch(() => null); // MiiiiniPatch: their uminion unionTokens show up in the game
       const tcp = net.connect({ host: target.host, port: target.port });
       tcp.setNoDelay(true);
       let closed = false;
@@ -1372,6 +1490,8 @@ export function start() {
   const tryTable = (n = 0) => ensureLinkTable().then(ensureHealthTables).then(() => { console.log('[umiRO portal] account links ready'); void logEvent('info', null, 'The umiRO portal started.'); }).catch(() => { if (n < 120) setTimeout(() => tryTable(n + 1), 5000); });
   tryTable();
   setInterval(() => { void processExchanges().catch(() => {}); }, Number(env.EXCHANGE_POLL_MS || 1500)).unref(); // round 153
+  setInterval(() => { void processTokenSpends().catch(() => {}); }, Number(env.EXCHANGE_POLL_MS || 1500)).unref(); // MiiiiniPatch: unionToken purchases
+  setInterval(() => { void syncAllWebTokens().catch(() => {}); }, Number(env.WEB_TOKENS_SYNC_MS || 20_000)).unref(); // MiiiiniPatch: uminion balances into the game
   setInterval(() => { void sampleHealth().catch(() => {}); }, Number(env.HEALTH_SAMPLE_MS || 60_000)).unref(); // Admin Hub → umiRO
   return server;
 }

@@ -16,11 +16,12 @@ import { sql } from 'kysely';
 import { db } from '../db.js';
 import { wpStore } from './wp-bridge.js';
 import { logAction, setActionState, onceAction, reached, PURCHASE_RETAIN } from './store-log.js';
-import { PIXELTICKET_SKU, normalizeSku, pixelticketsFromName } from './catalog.js';
+import { PIXELTICKET_SKU, normalizeSku, pixelticketsFromName, unionTokensFromName } from './catalog.js';
 // ~~import { sendSystemNotice } from '../umimail.js';~~ (22.048: through store-mail.ts, which keeps a copy of every store umiMail)
 import { sendSystemNotice } from './store-mail.js';
 import { settleEscrowLedger, settleUnionLineLedger } from './wallet.js';
 import { addInventoryItem } from '../inventory.js'; // 22.038
+import { logUnionTokens, unionTokenBalance } from '../union-tokens.js'; // 22.082
 import { applyDebtPayoffFromOrder } from './union-dollars.js'; // 22.047
 // ~~export const SELLER_SHARE = 0.97; // Salem L: 97% to the seller, 3% to the Union (on the whole sale: item + tax + shipping share)~~
 // 22.047 (Salem): the seller pays the sales tax and the card fee first, the Union's 3% comes last: seller-split.ts.
@@ -94,11 +95,13 @@ export async function syncOrder(wcOrderId) {
         // member seller's product (WordPress says so with seller_user_id; the uHub by the link above), so a seller can never sell tickets.
         const byName = !product && !uhubProductId && !line.seller_user_id && !line.variation_id ? pixelticketsFromName(line.name) : 0;
         const pixeltickets = line.pixeltickets > 0 ? line.pixeltickets : pixelMatch ? Number(pixelMatch[1]) : byName;
-        const kind = pixeltickets > 0 ? 'pixeltickets' : sellerId ? 'seller' : 'union';
+        // 22.082 (MiiiiniPatch): "N -UnionToken" packs, by the same rules (only a product made in WooCommerce, never a uHub or seller product).
+        const uniontokens = pixeltickets > 0 || product || uhubProductId || line.seller_user_id || line.variation_id ? 0 : unionTokensFromName(line.name);
+        const kind = pixeltickets > 0 ? 'pixeltickets' : uniontokens > 0 ? 'uniontokens' : sellerId ? 'seller' : 'union';
         const lineValues = {
             wc_product_id: line.product_id || null, wc_variation_id: line.variation_id || null, sku: line.sku || null, name: String(line.name || '').slice(0, 300),
             quantity: Number(line.quantity) || 1, line_cents: cents(line.total), tax_cents: cents(line.total_tax), shipping_share_cents: shares[index] || 0,
-            refunded_cents: Math.abs(cents(line.refunded_total)), uhub_product_id: uhubProductId, seller_user_id: sellerId, kind, pixeltickets_each: pixeltickets,
+            refunded_cents: Math.abs(cents(line.refunded_total)), uhub_product_id: uhubProductId, seller_user_id: sellerId, kind, pixeltickets_each: pixeltickets, uniontokens_each: uniontokens,
         };
         await db.insertInto('StoreOrderLines').values({ wc_order_id: order.id, wc_item_id: line.item_id, ...lineValues })
             .onConflict(oc => oc.columns(['wc_order_id', 'wc_item_id']).doUpdateSet(lineValues)).execute();
@@ -204,6 +207,26 @@ export async function deliverPaidOrder(wcOrderId) {
                 // 22.038: through the inventory's one door (server/inventory.ts), once per order line, only after the order reads paid.
                 await addInventoryItem(order.buyer_user_id, { kind: 'pixeltickets', delta: amount, ref: `wc:${wcOrderId}:${line.wc_item_id}`, reason: `bought (order #${wcOrderId}): ${line.quantity} × ${line.name}`.slice(0, 300), source: 'woocommerce' });
                 await sendSystemNotice([order.buyer_user_id], `${amount} PixelTicket${amount === 1 ? '' : 's'} added`, `Thank you! Order #${wcOrderId} added ${amount} PixelTicket${amount === 1 ? '' : 's'} to your Million-Pixel inventory.`, null, true, true, { kind: 'pixeltickets', wcOrderId, amounts: { tickets: amount, quantity: line.quantity, each: line.pixeltickets_each, line_cents: line.line_cents } });
+                return { amount };
+            }, { user: order.buyer_user_id, amount });
+            if (result.error)
+                allDelivered = false;
+        }
+        if (line.kind === 'uniontokens' && line.uniontokens_each > 0) {
+            // 22.082 (MiiiiniPatch): bought unionTokens go into the buyer's inventory, once per order line, only after the order reads paid.
+            if (!order.buyer_user_id) {
+                await logAction(`uniontokens:${wcOrderId}:${line.wc_item_id}:no-account`, 'uniontokens-credit', `${wcOrderId}/${line.wc_item_id}`, 'purchase', { reason: 'The order has no uHub account (bought while logged out), so the unionTokens have nowhere to go.' });
+                await logUnionTokens({ userId: null, what: `bought ${line.quantity} × ${line.name}`, tokens: line.uniontokens_each * line.quantity, source: 'woocommerce', result: 'failed',
+                    reason: `Order #${wcOrderId} was paid but has no uHub account (bought while logged out).`, ref: `wc:${wcOrderId}:${line.wc_item_id}:no-account` });
+                allDelivered = false;
+                continue;
+            }
+            const amount = line.uniontokens_each * line.quantity;
+            const result = await onceAction(`uniontokens:${wcOrderId}:${line.wc_item_id}`, 'uniontokens-credit', `${wcOrderId}/${line.wc_item_id}`, 'purchase', async () => {
+                await addInventoryItem(order.buyer_user_id, { kind: 'uniontokens', delta: amount, ref: `wc:${wcOrderId}:${line.wc_item_id}`, name: 'unionTokens', reason: `bought (order #${wcOrderId}): ${line.quantity} × ${line.name}`.slice(0, 300), source: 'woocommerce' });
+                const balance = await unionTokenBalance(order.buyer_user_id);
+                await logUnionTokens({ userId: order.buyer_user_id, what: `bought ${line.quantity} × ${line.name} (order #${wcOrderId})`, tokens: amount, source: 'woocommerce', result: 'paid', ref: `wc:${wcOrderId}:${line.wc_item_id}`, balanceAfter: balance });
+                await sendSystemNotice([order.buyer_user_id], `${amount} unionToken${amount === 1 ? '' : 's'} added`, `Thank you! Order #${wcOrderId} added ${amount} unionToken${amount === 1 ? '' : 's'} to your uminion inventory. You have ${balance} now. They show up in umiRO on all three servers, where you can spend them. unionTokens can't be turned into unionDollars.`, null, true, true, { kind: 'uniontokens', wcOrderId, amounts: { tokens: amount, quantity: line.quantity, each: line.uniontokens_each, line_cents: line.line_cents } });
                 return { amount };
             }, { user: order.buyer_user_id, amount });
             if (result.error)
@@ -334,6 +357,15 @@ async function handleRefunds(wcOrderId) {
                     : `${line.name}: partly refunded. Your share is now ${money(Number(after?.seller_cents) || 0, order?.currency || 'USD')} unionDollars once approved.`;
                 await sendSystemNotice([escrow.seller_user_id], `Refund on order #${wcOrderId}`, text, null, true, false, { kind: whole ? 'refund' : 'refund-part', wcOrderId, escrowId: escrow.id, amounts: { refunded_cents: line.refunded_cents, card_fee_cents: fee, owed_cents: whole ? fee : 0, gross_cents: after?.gross_cents, seller_cents: whole ? 0 : after?.seller_cents } });
             });
+        }
+        if (line.kind === 'uniontokens' && whole && order?.buyer_user_id) {
+            // 22.082: a refunded unionTokens pack takes back what is still there (never below 0; spent tokens stay spent, the log says so).
+            const amount = line.uniontokens_each * line.quantity;
+            await onceAction(`uniontokens:${wcOrderId}:${line.wc_item_id}:refund`, 'uniontokens-refund', `${wcOrderId}/${line.wc_item_id}`, 'purchase', async () => {
+                await addInventoryItem(order.buyer_user_id, { kind: 'uniontokens', delta: -amount, ref: `wc-refund:${wcOrderId}:${line.wc_item_id}`, reason: `refunded (order #${wcOrderId})`, source: 'woocommerce' });
+                await logUnionTokens({ userId: order.buyer_user_id, what: `refunded ${line.quantity} × ${line.name} (order #${wcOrderId})`, tokens: -amount, source: 'woocommerce', result: 'refunded', ref: `wc-refund:${wcOrderId}:${line.wc_item_id}`, balanceAfter: await unionTokenBalance(order.buyer_user_id) });
+                return { amount };
+            }, { user: order.buyer_user_id, amount });
         }
         if (line.kind === 'pixeltickets' && whole && order?.buyer_user_id) {
             const amount = line.pixeltickets_each * line.quantity;

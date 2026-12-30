@@ -6242,6 +6242,25 @@ permission").
   neither this computer nor the VPS.
 - **Undo:** `git revert` this commit.
 
+### 22.082 V4.01.10 MiiiiniPatch: unionTokens for umiRO, bought in UnionArena#25 and spent in the game (2026-12-30)
+
+Salem: "I went ahead and added into woocommerce: 1 -UnionToken / 5 -UnionToken / 10 -UnionToken / 25 -UnionToken / 100 -UnionToken. lets
+make sure our website (uminion) recognizes these unionTokens (and places them from woocommerce as products in our UnionArena#25 store."
+
+- **Recognized by name:** a WooCommerce product whose whole name is "N -UnionToken" is a pack of N unionTokens (`UNIONTOKEN_NAME` in
+  `uhub-api/server/store/catalog.ts`; `uminion_store_uniontokens_from_name` in the WordPress bridge). Never a variation, a uHub product
+  or a member seller's product (the same rule as PixelTickets names, 22.037). `WooProducts.uniontokens`, `StoreOrderLines.uniontokens_each`.
+- **In UnionArena#25:** the packs show first in its grid (`QuadrantsModal.tsx`, `GET /api/uniontokens/packs`); a click opens the
+  right-side checkout panel with that pack. Members only: WordPress refuses them in a guest's cart, like PixelTickets.
+- **Paid → inventory:** `store/orders.ts` adds the tokens once per paid order line (`inventory.ts` kind `uniontokens`; a positive change
+  only for a paid `uniontokens` line of that buyer), umiMails the buyer, and logs it (`UnionTokenLog`). A refund takes back what is left.
+- **Spent in umiRO:** `server/union-tokens.ts` (`POST /api/uniontokens/umiro-spend`, asked by the umiRO portal as the player). One
+  transaction takes the tokens and puts them in the **uminionUnionTokenWallet** (`UminionUnionTokenWallet`); umiMails go to the player
+  and user id 1. "Not enough" is logged and answers the next pack size up (3 → 5, 8 → 10, 21 → 25, 90 → 100). Admin Hub → Store →
+  **unionTokens** (user id 1 only): the wallet, who bought, who tried, and every refusal or failure with where and why.
+- **Never into unionDollars:** unionDollars still turn into Union Tokens in the game (round 153, switched off), and nothing turns tokens
+  back (`uhub-api/tests/union-tokens.test.mjs`). The game side is `umiro/README.md`, "Round 11, MiiiiniPatch".
+
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
 Written for whoever works on the store next, person or AI agent. Salem asked for "very highly detailed explanations … so future coders and ai
@@ -9608,6 +9627,17 @@ quick, visible ones first, the biggest last.
   `umiro/itemAndSprite_List/tools/compare-code.py` after each change.
 - **How:** follow the plan's order: our own art and sounds first (Quests 155 to 164), then the engine code rewritten piece by piece.
 - **Done when:** the report shows no original file left unchanged that umiRO needs.
+
+#### [ ] Quest 200: unionTokens from uminion everywhere in umiRO (Salem, 2026-12-30, MiiiiniPatch)
+- **What (Salem):** "when there's X amount unionTokens there? they show up in RO as they have X amount of unionTokens"; every purchase
+  with unionTokens logged, umiMailed and into the uminionUnionTokenWallet.
+- **Where it stands:** character slots, the Union Mirror and the Ghost race (NPC and creation screen) take the bag's tokens and then
+  uminion's (`F_UmiPayTokens` in `umiro/rathena/npc/umiro_tokens.txt`). Salem's other token shops (Salem's goods, the Union Hall, the
+  Orchard, the Peak, the guide, the rewards, the lottery) and Athena's revive still take only the bag's tokens. If uminion.com takes a
+  token and its answer is lost on the way, the game says nothing was taken while the website shows it paid.
+- **How:** swap each `countitem(1500001)` / `delitem 1500001` pair for `callfunc("F_UmiPayTokens", cost, "what", "npc")`; for the lost
+  answer, have the portal look up a row's request key on the website before the NPC gives up (`GET` by key in `union-tokens.ts`).
+- **Done when:** every token price in the game takes uminion tokens and `tests/e2e-union-tokens.mjs` covers one of each.
 
 ## 28. UmiMatch Goal and Functional Specification
 

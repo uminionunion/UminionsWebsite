@@ -19,6 +19,8 @@ export const openQuickBuy = (item: QuickBuy) => {
 };
 /** 22.043: sent when the checkout panel sees WooCommerce's "order received" page (MillionPixelView reloads its tickets). */
 export const ORDER_PLACED_EVENT = 'uhub-order-placed';
+/** 22.082: sent when the checkout panel closes (the umiRO window steps behind the panel while it is open, then comes back on top). */
+export const CHECKOUT_CLOSED_EVENT = 'uhub-checkout-closed';
 
 export interface WooVariation { wc_id: number; name: string; price: string; purchasable: boolean; attributes: Record<string, string> | null; sku: string; }
 export interface WooInfo {

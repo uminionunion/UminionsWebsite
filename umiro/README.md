@@ -88,6 +88,64 @@ Players need nothing, but the server needs four things once. The full steps, pho
 After that, members sign up and play with the steps above; there's nothing to set up per player. Skin tones need no extra files:
 the game window makes them from the game's own colours.
 
+### Updating the VPS after a new version: exactly what to type, and where (Salem, 2026-12-30)
+
+Salem: "it should be specifically told to me to plug in what instruction where. not just throw it at me like that ... are such
+instructions in read me cause they should be in the explainer readme." So here is every step, for Salem, for other coders and for
+AI agents. Two parts, always in this order: **Part 1 updates the website, Part 2 updates umiRO.** They are two separate Docker
+setups in two folders, and one never touches the other.
+
+**Where to type:** hPanel (hpanel.hostinger.com) → **VPS** → your server (srv1122265) → **Terminal** (the Web Console, Hostinger's own
+browser terminal; no other app is needed). A black window opens with a line ending in `#`. Type (or paste) **one line at a time**,
+press **Enter**, and wait until the `#` line comes back before typing the next one.
+
+**Part 1: the website** (the uHub, the store, unionTokens on uminion.com, WordPress). This is Salem's usual routine, in the site's folder:
+
+```
+cd /docker/uminionclassicv001
+docker compose down
+git stash
+git pull
+git stash pop
+docker compose build --no-cache
+docker compose up -d
+```
+
+What each line does: `cd` goes into the site's folder. `down` stops the website. `git stash` puts the VPS's own changes aside (the
+lines in `docker-compose.yml` that only the VPS has), `git pull` brings the new version from GitHub, `git stash pop` puts the VPS's own
+changes back. `build --no-cache` rebuilds the website from scratch, `up -d` starts it again. The website is down only between `down`
+and `up -d`. This part does **not** update the game: umiRO is not in this folder's `docker-compose.yml`.
+
+**Part 2: umiRO** (the game worlds, the portal and the game page). The `git pull` in Part 1 already brought umiRO's new code (the
+`umiro/` folder is part of the same download), so there is nothing more to pull. In the **same terminal**, after Part 1 has finished:
+
+```
+cd /docker/uminionclassicv001/umiro
+docker compose -f docker-compose.umiro.yml --env-file .env build
+docker compose -f docker-compose.umiro.yml --env-file .env up -d
+docker compose -f docker-compose.umiro.yml --env-file .env ps
+```
+
+What each line does: `cd` goes into umiRO's own folder. `-f docker-compose.umiro.yml` picks umiRO's own list of containers (without
+it, `docker compose` reads nothing here), and `--env-file .env` gives it umiRO's passwords (the `.env` file that only the VPS has).
+`build` rebuilds what changed (a few minutes; when the game servers themselves changed, up to 20 to 40 minutes, because the game is
+compiled). `up -d` restarts only the parts that were rebuilt; players on a world that restarts are disconnected for about a minute.
+`ps` lists the containers: the four worlds, the portal and the game page should say **Up** (`umiro-db-setup` says **Exited (0)**,
+which is right). Then open `https://www.uminion.com/umiro/api/status` in a browser: every world should say `"online": true`.
+
+Never add `-v` to `down`, and never run `docker volume prune`: the `umiro_db` volume holds every account and character. `--no-cache`
+is not needed in Part 2 (it only makes the game compile from nothing, which takes much longer).
+
+**After V4.01.10 MiiiiniPatch only:** sign in as user id 1, open **Admin Hub → Store** and press **Sync now** once, so the website
+reads the "1 -UnionToken" … "100 -UnionToken" products from WooCommerce straight away (otherwise it reads them within the hour).
+The new tables (unionTokens, the uminionUnionTokenWallet, the game's `umiro_web_tokens` and `umiro_token_spend`) make themselves.
+
+**If you are recreating all of this from nothing** (a new server, or another coder or AI agent starting cold), read these, in order:
+["Setting it up on the VPS"](#setting-it-up-on-the-vps-phone--ssh-step-by-step) (first start, passwords, the game data files),
+["umiRO's ports"](#umiros-ports-all-between-2000-and-2999), ["Game data files"](#game-data-files-salem-supplies-these-on-the-vps),
+then the code guide at the end of this README ("1. The big picture" to the last part), which names every file and how the parts talk
+to each other. The website's own setup is in the repository's top `README.md` and `CLAUDE.md`.
+
 ## Every README, and which to read
 
 This is the **master README**: how all of umiRO works, how its parts connect, and how each part is added, changed or taken out
@@ -581,8 +639,9 @@ then `$C up -d`.
   `tools/umiro_races_script.inc`. The portal says which races each world offers (`GET /umiro/api/races`, `racesForWorld` in
   `portal/lib.mjs`) and saves the creation screen's pick. Salem's Union Mirror changes the race any time (not Ghost, which is bought).
 - **Monsters above level 10 are 10 times harder** on Salem's and Loki's Servers (HP and attack x10, `UMIRO_MOB_HARDER: "10"` in
-  `docker-compose.umiro.yml`, `umiro_mob_harder` in `tools/umiro_races.hpp`); level 10 and below stay the same. The Emperium keeps its
-  own HP (it's the castle's prize; 10x would make each War of Emperium break take ten times as long); castle guardians are 10x. Athena's keeps the
+  `docker-compose.umiro.yml`, `umiro_mob_harder` in `tools/umiro_races.hpp`); level 10 and below stay the same. Castle guardians are
+  10x on both. The Emperium is 10x on Salem's Server only (Salem, 2026-12-30: "Keep loki the same. Make emps in Salem 10x harder.";
+  `UMIRO_MOB_HARDER_EMPERIUM: "1"` on umiro-salem); on Loki's it keeps its own HP. Athena's keeps the
   episodes' own monsters. Set it to "1" to switch it off.
 - **Turning the character on the creation screen:** pressing the left or right arrow many times made the character disappear (the
   direction went below -8); it now stays between 0 and 7. The first look is drawn when the screen opens, so it no longer starts as
@@ -608,6 +667,45 @@ then `$C up -d`.
   in PvP, the night Heal, guilds, the Earthling's Emperium, Ghost for a Union Token, monsters x10), part `skins` (every race at the
   Mirror, every other tester female with its own hairstyle, a class change, a skill and a quest each), part `creation`;
   `tests/e2e-athena-races.mjs` (Athena's three races, Chapter 7, Episode 1, guilds); `portal/tests` (`racesForWorld`).
+
+## Round 11, MiiiiniPatch (V4.01.10, Salem 2026-12-30, 15:22 UTC): unionTokens from the store, 1-token slots, the 100-token Mirror
+
+- **unionTokens are bought on uminion.com and spent in the game.** Salem added WooCommerce products named "1 -UnionToken",
+  "5 -UnionToken", "10 -UnionToken", "25 -UnionToken" and "100 -UnionToken". The website knows a pack by its name (the whole name is
+  "N -UnionToken"; `UNIONTOKEN_NAME` in `uhub-api/server/store/catalog.ts`, the same rule in the WordPress bridge
+  `wp-content/themes/astra-child/inc/uminion-store-bridge.php`) and shows the packs first in the **UnionArena#25** store
+  (`QuadrantsModal.tsx`); buying one opens the right-side checkout panel. Members only, like PixelTickets (the tokens go into the uHub account).
+- **Paid → inventory.** When WooCommerce says the order is paid, `store/orders.ts` adds the tokens to the buyer's inventory
+  (`server/inventory.ts`, kind `uniontokens`, only for a paid order line, once) and umiMails them. Home → My Inventory shows them.
+- **In the game:** the portal writes each playing member's unionTokens into every world (`umiro_web_tokens`), when they open the game,
+  every 20 seconds, and after each purchase. NPCs show "You have N Union Tokens (X with you, Y on uminion.com)." and
+  `F_UmiPayTokens` (`npc/umiro_tokens.txt`) pays a price: the bag's tokens first, the rest from uminion.com. The uminion part is a row in
+  the world's `umiro_token_spend` that the portal sends to `POST /api/uniontokens/umiro-spend` as the member (their own login, only while
+  they have the game open); the NPC waits for the answer. The bag's part is reported too. Every purchase is logged on the website,
+  umiMailed to the member and to user id 1, and its tokens go to the **uminionUnionTokenWallet** (Admin Hub → Store → **unionTokens**,
+  user id 1 only, with counts of who tried, bought, was refused, and every failure with where and why).
+- **Not enough tokens:** nothing is taken; the NPC says "[umiRO buy N]" on its own line, which the game page hides and passes to the umiRO
+  window (`client/robrowser/patch-umiro-ui.mjs` part 11, `play/umiro.html` `umiroBridge.buyTokens`), and the window opens the store's
+  checkout with the **next pack size up** (3 → 5, 8 → 10, 21 → 25, 90 → 100; more than 100 → the 100 pack more than once;
+  `includes/uhub/src/lib/union-tokens.ts`). The window steps behind the checkout panel until it closes.
+- **Character slots cost 1 Union Token each** on all three servers (~~100, then double~~; `F_UmiSlotPrice` in `npc/umiro_char_slots.txt`),
+  still up to 6, sold whether or not the unionDollar exchange is open (Salem outside Payon's weapon shop; the Union Token Exchanger).
+- **The Union Mirror costs 100 Union Tokens** for a race change (`npc/salem/salem_skin.txt`); picking the race you already are takes nothing.
+- **Ghost on the creation screen:** where the races' powers count, the locked Ghost square checks the member's unionTokens on uminion.com.
+  With one, Ghost can be picked and the portal takes the token when the character is made (`setCreationSkin` in `portal/server.mjs`);
+  without one, the window opens the checkout with the 1-token pack. Ghost still sells for 1 token at Salem and the Exchanger.
+- **unionDollars → Union Tokens, never back:** the in-game exchange (1 unionDollar = 10 tokens, still switched off) is unchanged, and
+  nothing turns unionTokens into unionDollars (`uhub-api/tests/union-tokens.test.mjs` checks the code for it).
+- **The umiRO window:** "Athena's episode:" and its list moved from the bottom right of Athena's card to the empty space under
+  "Chapter 1, Episode 1" (`AthenaEpisodeBox` in `UmiroGame.tsx`); the unlock lines on the right are unchanged.
+- **The Emperium:** 10x on Salem's Server only (`UMIRO_MOB_HARDER_EMPERIUM: "1"`); Loki's keeps its own HP.
+- **Not covered (yet):** Salem's other token shops (the Union Hall, the Orchard, the Peak and the rest) still take only the bag's tokens;
+  the Athena revive still takes Athena's own tokens. If uminion.com takes a token and its answer is lost on the way (rare), the game says
+  nothing was taken while the website's log shows it paid; user id 1 sees it in the uminionUnionTokenWallet log.
+- **Tests:** `tests/e2e-union-tokens.mjs` (24 checks: tokens shown in the game, "not enough", a slot from uminion, the Mirror at 100,
+  the bag first, Ghost at the Exchanger and on the creation screen), `tests/e2e-slots.mjs` (1 token each on all three servers),
+  `uhub-api/tests/union-tokens.test.mjs` (names, paid → inventory, spend → wallet, short → next pack, refunds, never into unionDollars),
+  `portal/tests` (the purchase asked as the member).
 
 ## umiRO on the development server
 
@@ -3638,7 +3736,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_payon_salem.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 301 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 302 lines.
 - **What it says it does:** umiRO Salem: Salem, outside the Payon weapon shop (round 153) Salem (2026-12-26): "make it that one can only receive unionTokens rewards or items from a character named "Salem" outside the payon weapon shop. Lets also allow this character, "Salem", be able to exchange 1 unionDollar for 10 unionTokens. This way if a user has any unionDollars, the option to convert unionDollars to unionTokens is doable" 1. Union Tokens earned anywhere (quests, bounties, the riddle, bosses, events, prizes by mail, the Union Gift Box) are no longer put in the bag. F_UmiOwe adds them to what Salem keeps for that character (table umiro_token_owed, one row per character: tokens are never shared between characters or accounts). The player collects them here. 2. Everything bought with Union Tokens is bought here: the Union Exchange's supplies, the Quartermaster's goods, the Union Tailor's costumes, the Guild Registrar's Emperium, the Union Smith's cape, the Orchard Keeper's hat, the Shore Warden's charm, the Peak Hermit's wings and the Union Artisan's ring. Those NPCs now send players here. Services paid in tokens (the Skill Trainer) stay where they are: they hand out no item. 3. unionDollars -> Union Tokens: 1 unionDollar  10 Union Tokens, one way, whole dollars, 1 to 100 at a time. Salem shows the amount and asks the player to confirm, then writes a row in umiro_ud_exchange. The umiRO portal (umiro/portal/server.mjs, processExchanges) asks the website to take the dollars from the member's own unionDollars with the member's own login, and writes the answer back ('paid' or 'refused'). Salem hands the tokens over once the row says 'paid' (credited  1 marks them handed over). Nothing is ever paid by the Union. Full story: umiro/README.md Part 1, "unionDollars to Union Tokens". 4. On/off switch for 3 (Salem, 2026-12-27: "Switch off until i say switch on"): the saved server variable $umiro_ud_swap. OneeeMorePatchhh (Salem, 2026-12-28): the exchange is on whenever Union Tokens are on (F_UmiTokensOn, npc/umiro_tokens.txt: by itself when Athena's Server opens the third classes, or earlier by the Admin Hub switch); $umiro_ud_swap still turns it on early. 0 or unset  off (the start): Salem offers no exchange. 1  on. A Game Master switches it at Salem ("(GM) unionDollar exchange is ..."). Tokens earned in the game, collecting them and buying with them work the same either way, and an exchange the website already finished is still handed over. Steps: umiro/README.md, "Switching the unionDollar exchange on or off".
 - **NPCs you can see:** Salem (payon 141,158, look 4_M_KNIGHT_GOLD)
 - **Functions other scripts can call (`callfunc`):** `F_UmiOwe`, `F_UmiOweAid`, `F_UmiOwed`
@@ -3803,7 +3901,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_skin.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 59 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 68 lines.
 - **What it says it does:** umiRO Salem: skin tones New characters choose a skin tone on the character creation screen (round 150, Salem's answer of Dec 24): umiRO's browser client adds a "Skin tone" bar of 12 swatches under the creation window (umiro/client/robrowser/patch-skin-tone.mjs), and once the server has made the character, the umiRO portal writes the tone to it (POST /umiro/api/skin; the 2022 game's creation message has no place for a tone). The Union Mirror in Union Town (138,142; the Union Gate in Prontera and Izlude leads there) still offers the tones to anyone who picked none, and lets anyone change theirs later. A character who arrives with a tone from the creation screen is told so at its first log-in. How it works: a skin tone is a body palette (the "clothes color" look, LOOK_CLOTHES_COLOR), numbers 100 to 111. The umiRO browser client makes those palettes itself from each class's own sprite colours (umiro/client/skin-palettes.mjs), recolouring only the skin shades, so no new game files are needed. The tone is only a look: quests, job changes, skills and stats ignore it (checked by tests/e2e-salem-deep.mjs). A clothes dye from the Union Stylist uses the same look slot, so it replaces the tone; the Mirror puts the tone back. Salem's max_cloth_color (worlds/salem/conf/battle_conf.txt) is 111 to allow them. Teams (Salem 2026-12-28, salem_teams.txt): the look also carries the team, 100 + team x 19 + race (race 18  none; MiniPatchOneMore, ~~x 13~~), so the No Team tones stay 100 to 111 and the Mirror keeps the team when it changes the tone. max_cloth_color is now 203.
 - **NPCs you can see:** Union Mirror (umi_town 138,142, look 4_F_TELEPORTER)
 - **Functions other scripts can call (`callfunc`):** `F_UmiSkinTones`

@@ -747,6 +747,7 @@ export const EXPECTED_SCHEMA = {
             "synced_at",
             "type",
             "uhub_product_id",
+            "uniontokens",
             "virtual",
             "wc_id"
         ],
@@ -781,6 +782,7 @@ export const EXPECTED_SCHEMA = {
             "sku",
             "tax_cents",
             "uhub_product_id",
+            "uniontokens_each",
             "wc_item_id",
             "wc_order_id",
             "wc_product_id",
@@ -991,6 +993,29 @@ export const EXPECTED_SCHEMA = {
             "ref",
             "source",
             "user_id"
+        ],
+        "UnionTokenLog": [
+            "balance_after",
+            "created_at",
+            "id",
+            "reason",
+            "ref",
+            "result",
+            "source",
+            "tokens",
+            "user_id",
+            "what",
+            "world"
+        ],
+        "UminionUnionTokenWallet": [
+            "created_at",
+            "from_user_id",
+            "id",
+            "ref",
+            "source",
+            "tokens",
+            "what",
+            "world"
         ],
         "GardenBuxPosts": [
             "admin_bonus",

@@ -318,9 +318,27 @@ function umiroAddSkinPicker(root, model) {
 	const buttons = [];
 	const pick = (tone) => {
 		if (!races) { window.__umiroSkin = -1; umiroApplyLook(model); return; }
-		if (UMIRO_SKIN_TONES[tone] && UMIRO_SKIN_TONES[tone][3]) { // locked (Ghost): say how to unlock it, keep the race picked before
-			title.textContent = 'Race: ' + UMIRO_SKIN_TONES[tone][0] + ' is locked: 1 Union Token from ' + (umiroIsSalem() ? 'Salem outside the Payon weapon shop' : 'the Union Token Exchanger in Prontera') + ', after the character is made.';
+		if (UMIRO_SKIN_TONES[tone] && UMIRO_SKIN_TONES[tone][3] && !(tone === UMIRO_RACE_GHOST && window.__umiroGhostPaid)) { // locked (Ghost)
+			// ~~'Race: Ghost is locked: 1 Union Token from Salem outside the Payon weapon shop ..., after the character is made.'~~
+			// MiiiiniPatch (Salem, 2026-12-30): "if someone wants a ghost skin; they can just purchase it from the character creation where the
+			// woocommerce sidebar allows them to purchase enough unionTokens to have that race". With a unionToken on uminion.com, Ghost can be
+			// picked here (the portal takes the token when the character is made); without one, the umiRO window opens the store's checkout
+			// with the 1-token pack (window.umiroBridge.buyTokens, play/umiro.html), and Ghost can be picked once it's paid.
+			title.textContent = 'Race: ' + UMIRO_SKIN_TONES[tone][0] + ' costs 1 unionToken. Checking your unionTokens on uminion.com...';
 			title.dataset.umiroLocked = '1';
+			const ghostOffered = umiroRaceOffer().ghost !== undefined ? umiroRaceOffer().ghost > 0 : umiroRaceOffer().powers;
+			if (!ghostOffered) { title.textContent = 'Race: Ghost opens with the powers of the races.'; return; }
+			fetch('/api/uniontokens', { credentials: 'same-origin', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+				const balance = j && Number.isInteger(j.balance) ? j.balance : 0;
+				if (balance >= 1) {
+					window.__umiroGhostPaid = true;
+					pick(UMIRO_RACE_GHOST);
+					title.textContent = 'Race: Ghost (1 of your ' + balance + ' unionTokens on uminion.com is taken when the character is made)';
+					return;
+				}
+				title.textContent = 'Race: Ghost costs 1 unionToken, and you have none on uminion.com. The store is opening next to the game: buy the 1-token pack, then pick Ghost again.';
+				if (window.umiroBridge && window.umiroBridge.buyTokens) window.umiroBridge.buyTokens(1);
+			}).catch(() => { title.textContent = 'Race: Ghost costs 1 unionToken. uminion.com did not answer; please try again.'; });
 			return;
 		}
 		if (!umiroRaceOffered(tone)) tone = UMIRO_SKIN_DEFAULT; // not offered on this world (yet)
@@ -369,7 +387,7 @@ function umiroAddSkinPicker(root, model) {
 	try {
 		fetch('/umiro/api/races?world=' + encodeURIComponent(umiroWorld()), { credentials: 'same-origin' }).then((r) => r.ok ? r.json() : null).then((j) => {
 			if (!j || !Array.isArray(j.races)) return;
-			window.__umiroRaceOffer = { races: j.races, powers: !!j.powers };
+			window.__umiroRaceOffer = { races: j.races, powers: !!j.powers, ghost: Number(j.ghost) || 0 };
 			offer();
 			pick(window.__umiroSkin >= 0 && umiroRaceOffered(window.__umiroSkin) ? window.__umiroSkin : UMIRO_SKIN_DEFAULT);
 		}).catch(() => {});
@@ -517,8 +535,17 @@ patch('src/Engine/CharEngine.js', [
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({ world: pending.world, name: pending.name, tone: pending.tone, team: pending.team | 0 })
 	})
-		.then((res) => (res.ok ? res.json() : null))
+		.then((res) => res.json().catch(() => null).then((out) => {
+			// MiiiiniPatch: Ghost without a unionToken on uminion.com (it was spent elsewhere meanwhile): the character is made without a race,
+			// and the umiRO window opens the store's checkout with the 1-token pack; Ghost can be bought later from Salem or the Exchanger.
+			if (res.status === 402 && out && window.umiroBridge) {
+				window.umiroBridge.toast((out.error || 'The Ghost race needs 1 unionToken.') + ' Your character was made without a race; pick one at the Union Mirror or buy Ghost later.');
+				if (window.umiroBridge.buyTokens) window.umiroBridge.buyTokens(out.short || 1);
+			}
+			return res.ok ? out : null;
+		}))
 		.then((out) => {
+			window.__umiroGhostPaid = false;
 			if (out && out.clothesColor) pkt.charinfo.bodypalette = out.clothesColor;
 		})
 		.catch(() => {})

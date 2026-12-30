@@ -65,6 +65,12 @@ try {
     const there = namesInView(mc.buf);
     check(there.includes('Healer') === want && !there.some((n) => /warp|job (master|changer)/i.test(n)), `${map}: ${there.includes('Healer') ? 'a Healer' : 'no Healer'} (expected ${want ? 'one' : 'none'}), no Warper or job changer`);
   }
+  // Monsters above level 10 are 10x on Loki's (MiniPatchOneMore); the Emperium keeps its own HP (Salem, 2026-12-30: "Keep loki the same.").
+  const dbHp = (id) => Number(execFileSync('docker', ['exec', 'umiro-umiro-loki-1', 'sh', '-c', `awk '/^  - Id: ${id}$/{f=1} f&&/^    Hp: /{print $2; exit}' db/re/mob_db.yml`], { encoding: 'utf8' }).trim());
+  const shownHp = async (id) => { const from = mc.buf.length; chat(mc, name, `@mobinfo ${id}`); await sleep(1500); const m = mc.buf.subarray(from).toString('latin1').match(/HP:\s*([\d,]+)/); return m ? Number(m[1].replace(/,/g, '')) : undefined; };
+  const empHp = await shownHp(1288), orcHp = await shownHp(1023);
+  check(empHp === dbHp(1288), `Loki: the Emperium's HP ${empHp} is its own (${dbHp(1288)})`);
+  check(orcHp === dbHp(1023) * 10, `Loki: an Orc Warrior (level 24) has ${orcHp} HP (10x ${dbHp(1023)})`);
 } finally {
   clearInterval(tick);
   mc.ws.close();

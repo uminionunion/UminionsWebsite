@@ -128,6 +128,24 @@ function uminion_store_pixeltickets_from_name($name) {
     return ($count > 0 && $count <= 1000000) ? $count : 0;
 }
 
+/** 22.082 (Salem 2026-12-30, MiiiiniPatch): a pack of N unionTokens for umiRO: a product made in WooCommerce whose whole name is
+ *  "N -UnionToken" (or "-UnionTokens"; N from 1 to 10,000). Never a variation, a uHub product or a member seller's product.
+ *  Same rule as UNIONTOKEN_NAME in uhub-api/server/store/catalog.ts. */
+function uminion_store_uniontokens_from_name($name) {
+    $name = trim(preg_replace('/\s+/u', ' ', wp_strip_all_tags((string) $name)));
+    if (!preg_match('/^(\d{1,2},\d{3}|\d{1,5})\s*-\s*UnionTokens?$/i', $name, $m)) { return 0; }
+    $count = (int) str_replace(',', '', $m[1]);
+    return ($count > 0 && $count <= 10000) ? $count : 0;
+}
+function uminion_store_uniontokens_of($product) {
+    if (!$product || $product->get_parent_id()) { return 0; }
+    if (uminion_store_pixeltickets_of($product) > 0) { return 0; }
+    foreach (['_uhub_managed', '_uhub_product_id', '_uhub_seller_user_id'] as $key) {
+        if ((string) get_post_meta($product->get_id(), $key, true) !== '') { return 0; }
+    }
+    return uminion_store_uniontokens_from_name($product->get_name());
+}
+
 function uminion_store_item($product) {
     $parent = $product->get_parent_id();
     $image_id = $product->get_image_id();
@@ -155,6 +173,7 @@ function uminion_store_item($product) {
         'attributes' => $product->is_type('variation') ? $product->get_variation_attributes() : null,
         'uhub_product_id' => $uhub_id > 0 ? $uhub_id : null,
         'pixeltickets' => uminion_store_pixeltickets_of($product),
+        'uniontokens' => uminion_store_uniontokens_of($product), // 22.082
     ];
 }
 
@@ -846,6 +865,7 @@ function uminion_store_order($body) {
             'uhub_product_id' => $uhub_id > 0 ? $uhub_id : null,
             'seller_user_id' => $seller > 0 ? $seller : null,
             'pixeltickets' => uminion_store_pixeltickets_of($product),
+            'uniontokens' => uminion_store_uniontokens_of($product), // 22.082
         ];
     }
     $created = $order->get_date_created();
@@ -988,7 +1008,8 @@ function uminion_store_uhub_user_id() {
 function uminion_store_cart_has_pixeltickets() {
     if (!function_exists('WC') || !WC()->cart) { return false; }
     foreach (WC()->cart->get_cart() as $line) {
-        if (!empty($line['data']) && uminion_store_pixeltickets_of($line['data']) > 0) { return true; }
+        // 22.082: unionTokens go into the uHub account too, so they need a logged-in member like PixelTickets.
+        if (!empty($line['data']) && (uminion_store_pixeltickets_of($line['data']) > 0 || uminion_store_uniontokens_of($line['data']) > 0)) { return true; }
     }
     return false;
 }
@@ -1000,7 +1021,8 @@ function uminion_store_tag_order($order) {
 add_action('woocommerce_checkout_create_order', function ($order) { uminion_store_tag_order($order); }, 10, 1);
 add_action('woocommerce_store_api_checkout_update_order_meta', function ($order) { uminion_store_tag_order($order); }, 10, 1);
 
-const UMINION_STORE_LOGIN_FOR_TICKETS = 'PixelTickets go into your uHub account, so please log in to the uHub before you buy them.';
+// ~~const UMINION_STORE_LOGIN_FOR_TICKETS = 'PixelTickets go into your uHub account, so please log in to the uHub before you buy them.';~~ (22.082: + unionTokens)
+const UMINION_STORE_LOGIN_FOR_TICKETS = 'PixelTickets and unionTokens go into your uHub account, so please log in to the uHub before you buy them.';
 add_action('woocommerce_after_checkout_validation', function ($data, $errors) {
     if (uminion_store_cart_has_pixeltickets() && uminion_store_uhub_user_id() <= 0) { $errors->add('uminion_login', UMINION_STORE_LOGIN_FOR_TICKETS); }
 }, 10, 2);
@@ -1020,7 +1042,7 @@ add_filter('pre_option_woocommerce_enable_guest_checkout', function () { return 
 add_filter('woocommerce_add_to_cart_validation', function ($passed, $product_id, $quantity, $variation_id = 0) {
     if (!$passed || !function_exists('wc_get_product')) { return $passed; }
     $product = wc_get_product($variation_id ? $variation_id : $product_id);
-    if ($product && uminion_store_pixeltickets_of($product) > 0 && uminion_store_uhub_user_id() <= 0) {
+    if ($product && (uminion_store_pixeltickets_of($product) > 0 || uminion_store_uniontokens_of($product) > 0) && uminion_store_uhub_user_id() <= 0) {
         if (function_exists('wc_add_notice')) { wc_add_notice(UMINION_STORE_LOGIN_FOR_TICKETS, 'error'); }
         return false;
     }

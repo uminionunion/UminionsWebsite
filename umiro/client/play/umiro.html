@@ -62,6 +62,11 @@
 					return words ? this.send({ type: 'umiro:toast', text: words }) : false;
 				},
 				leave: function () { return this.send({ type: 'umiro:leave' }); },
+				// MiiiiniPatch (Salem, 2026-12-30): not enough unionTokens: the umiRO window opens the store's checkout with the next pack size up.
+				buyTokens: function (missing) {
+					var n = Math.floor(Number(missing));
+					return n > 0 && n <= 10000 ? this.send({ type: 'umiro:buy-tokens', tokens: n }) : false;
+				},
 				world: function (next) {
 					if (!window.UMIRO_WORLDS[next] || next === id || (next === 'odin' && id === 'odinre')) return false;
 					if (this.send({ type: 'umiro:world', world: next })) return true;

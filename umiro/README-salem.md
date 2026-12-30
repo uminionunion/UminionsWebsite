@@ -181,9 +181,9 @@ the terms of use and privacy policy will say (root README, Quest 196).
 
 ## Character slots for Union Tokens (Salem, 2026-12-28)
 
-Salem's Server starts each account with 2 character slots. More slots are bought one at a time with this world's Union Tokens: 100 for the first extra slot, then double each
-time (200, 400, 800, 1,600), up to 6 slots. Buy them from Salem outside Payon's weapon shop: "Buy with Union Tokens", then "A character slot". A slot is for this world only, for every character of the account here.
-The character server holds each account to its slots. How it works: umiro/README.md, "Round 8".
+Salem's Server starts each account with 2 character slots. More slots are bought one at a time for **1 Union Token each** (MiiiiniPatch, Salem 2026-12-30; ~~100 for the first extra slot, then double each
+time (200, 400, 800, 1,600)~~), up to 6 slots. Buy them from Salem outside Payon's weapon shop: "Buy with Union Tokens", then "A character slot". A slot is for this world only, for every character of the account here.
+The character server holds each account to its slots. How it works: umiro/README.md, "Round 8". unionTokens bought on uminion.com count too (the bag's tokens are spent first); not enough opens the store's checkout with the next pack size up. How it works: umiro/README.md, "Round 11, MiiiiniPatch".
 
 ## Reviving Athena's characters with Union Tokens
 
@@ -206,9 +206,11 @@ stay on that world), only while none of their Athena's characters is in the game
 
 ## Races and harder monsters on Salem's Server (Salem, 2026-12-28, MiniPatchOneMore)
 
-- Salem's has every race and every race power, and teams. The race is picked on the creation screen or any time at the Union Mirror in
-  Union Town (`npc/salem/salem_skin.txt`; a Doram has no race); Ghost is bought for 1 Union Token from Salem outside the Payon weapon
-  shop ("The Ghost race (1 token)" in Salem's goods). The look is 100 + team x 19 + race. The full race list is in `README.md`, round 10.
-- Monsters above level 10 are 10 times harder (HP and attack; `UMIRO_MOB_HARDER: "10"` in `docker-compose.umiro.yml`).
+- Salem's has every race and every race power, and teams. The race is picked on the creation screen, or at the Union Mirror in
+  Union Town for **100 Union Tokens** a change (MiiiiniPatch, Salem 2026-12-30: "It costs, with the mirror, 100unionTokens, to change a
+  race."; `npc/salem/salem_skin.txt`; a Doram has no race); Ghost is bought for 1 Union Token from Salem outside the Payon weapon
+  shop ("The Ghost race (1 token)" in Salem's goods), or on the creation screen with a unionToken bought on uminion.com. The look is 100 + team x 19 + race. The full race list is in `README.md`, round 10.
+- Monsters above level 10 are 10 times harder (HP and attack; `UMIRO_MOB_HARDER: "10"` in `docker-compose.umiro.yml`), and so is the
+  Emperium (Salem, 2026-12-30: "Make emps in Salem 10x harder"; `UMIRO_MOB_HARDER_EMPERIUM: "1"`).
 - A changed class upgrade now gives the team's and the race's bonuses back at once (`salem_classes.txt`; before, the team's waited for
   the next log-in).

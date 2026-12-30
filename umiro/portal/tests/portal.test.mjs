@@ -16,11 +16,14 @@ const WebSocket = require('ws');
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
 
 test('Races by world (Salem, 2026-12-28, MiniPatchOneMore): all on Salem and Loki; Athena three until Chapter 7, Episode 1', () => {
-  assert.deepEqual(racesForWorld('salem'), { races: [3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], powers: true });
+  // MiiiiniPatch (2026-12-30): ghost = the unionTokens Ghost costs on the creation screen, where the races' powers count.
+  assert.deepEqual(racesForWorld('salem'), { races: [3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], powers: true, ghost: 1 });
   assert.deepEqual(racesForWorld('loki').races.length, 14);
   assert.deepEqual(racesForWorld('odin', new Set([11, 201])), { races: [3, 6, 7], powers: false }); // the classic server never plays Ch7
   assert.deepEqual(racesForWorld('odinre', new Set([11, 151])), { races: [3, 6, 7], powers: false });
-  assert.deepEqual(racesForWorld('odinre', new Set([201])), { races: [3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], powers: true });
+  assert.deepEqual(racesForWorld('odinre', new Set([201])), { races: [3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], powers: true, ghost: 1 });
+  assert.equal(racesForWorld('loki').ghost, 1);
+  assert.equal(racesForWorld('odin', new Set([201])).ghost, undefined, 'no Ghost on the classic server');
   assert.deepEqual(racesForWorld('elsewhere'), { races: [], powers: false });
 });
 
@@ -248,4 +251,27 @@ test("Athena's two servers (OneeeMorePatchhh): which server runs an episode, the
   assert.equal(athenaJobStep(4054), 141); // Rune Knight
   assert.equal(athenaJobStep(4218), 162); // Summoner
   assert.equal(athenaJobStep(4252), 172); // a fourth class
+});
+
+// MiiiiniPatch (Salem, 2026-12-30): a umiRO purchase with unionTokens is asked of the website as the member (POST /api/uniontokens/umiro-spend
+// with their own login cookie), and the answer is read the same way the game reads it.
+test('unionTokens: a purchase is asked of the website as the member; paid, again, short and refused are told apart', async () => {
+  const { spendWebTokens } = await import('../server.mjs');
+  const asked = [];
+  const fake = (status, body) => async (url, init) => { asked.push({ url, init }); return { status, ok: status < 300, json: async () => body }; };
+  let r = await spendWebTokens({ token: 'tok-5-uBuyer', fetchImpl: fake(201, { ok: true, result: 'paid', balance: 9 }), world: 'salem', tokens: 1, what: 'Character slot 3', key: 'umiro-salem-spend-1', character: 'Tester' });
+  assert.deepEqual([r.result, r.balance], ['paid', 9]);
+  assert.match(asked[0].url, /\/api\/uniontokens\/umiro-spend$/);
+  assert.equal(asked[0].init.headers.cookie, 'token=tok-5-uBuyer', 'as the member, with their own login');
+  assert.deepEqual(JSON.parse(asked[0].init.body), { tokens: 1, what: 'Character slot 3', world: 'salem', request_key: 'umiro-salem-spend-1', character: 'Tester', source: 'website', have: 0 });
+  r = await spendWebTokens({ token: 't0000000000', fetchImpl: fake(200, { ok: true, result: 'again', balance: 9 }), world: 'loki', tokens: 1, what: 'x', key: 'umiro-loki-spend-2' });
+  assert.equal(r.result, 'again');
+  r = await spendWebTokens({ token: 't0000000000', fetchImpl: fake(200, { ok: true, result: 'short', balance: 0, pack: { tokens: 5 } }), world: 'odin', tokens: 3, what: 'x', key: 'umiro-odin-spend-3', source: 'short' });
+  assert.deepEqual([r.result, r.pack.tokens], ['logged', 5]);
+  r = await spendWebTokens({ token: 't0000000000', fetchImpl: fake(409, { ok: false, result: 'refused', balance: 9, error: 'That costs 100 unionTokens and you have 9 on uminion.' }), world: 'salem', tokens: 100, what: 'Race change', key: 'umiro-salem-spend-4' });
+  assert.deepEqual([r.result, r.short, r.balance], ['refused', true, 9]);
+  r = await spendWebTokens({ token: 't0000000000', fetchImpl: async () => { throw new Error('down'); }, world: 'salem', tokens: 1, what: 'x', key: 'umiro-salem-spend-5' });
+  assert.equal(r.result, 'unsure', 'no answer: nothing is assumed paid');
+  r = await spendWebTokens({ token: null, world: 'salem', tokens: 1, what: 'x', key: 'umiro-salem-spend-6' });
+  assert.equal(r.result, 'refused', 'no login: refused, nothing taken');
 });

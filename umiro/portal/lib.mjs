@@ -376,9 +376,15 @@ export const ATHENA_RACES_STEP = 201; // Chapter 7, Episode 1
 /** The races a world's creation screen offers, and whether their powers count there: Salem's and Loki's all of them with powers;
  *  Athena's classic server Caramel, Brown and Black as colours; Athena's renewal server the same until Chapter 7, Episode 1 is
  *  switched on (athenaOpen: the Set of open steps), then all of them with powers. */
+// MiiiiniPatch (Salem, 2026-12-30): "if someone wants a ghost skin; they can just purchase it from the character creation where the
+// woocommerce sidebar allows them to purchase enough unionTokens to have that race ... directly from within the character creation slot."
+// Ghost (race 1) can be picked on the creation screen wherever the races' powers count, for 1 unionToken from uminion.com (server.mjs
+// setCreationSkin pays it before the look is written).
+export const UMIRO_GHOST = 1;
+export const GHOST_TOKENS = 1;
 export function racesForWorld(world, athenaOpen = new Set()) {
-  if (world === 'salem' || world === 'loki') return { races: [...UMIRO_RACES_PICKABLE], powers: true };
-  if (world === 'odinre' && athenaOpen.has(ATHENA_RACES_STEP)) return { races: [...UMIRO_RACES_PICKABLE], powers: true };
+  if (world === 'salem' || world === 'loki') return { races: [...UMIRO_RACES_PICKABLE], powers: true, ghost: GHOST_TOKENS };
+  if (world === 'odinre' && athenaOpen.has(ATHENA_RACES_STEP)) return { races: [...UMIRO_RACES_PICKABLE], powers: true, ghost: GHOST_TOKENS };
   if (world === 'odin' || world === 'odinre') return { races: [...UMIRO_RACES_ATHENA_FIRST], powers: false };
   return { races: [], powers: false };
 }
