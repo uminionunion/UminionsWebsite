@@ -21,7 +21,7 @@ export const SiteWideMuteButton = ({ small = false }: { small?: boolean }) => {
 };
 
 export const AdminHubButton = ({ className = '', onClick }: { className?: string; onClick: () => void }) => (
-  <Button type="button" className={`uhub-admin-hub-button bg-orange-500 hover:bg-orange-600 text-black font-bold ${className}`} title="Admin Hub" onClick={onClick}>
+  <Button type="button" className={`uhub-admin-hub-button uhub-orange-shine bg-orange-500 hover:bg-orange-600 text-black font-bold ${className}`} title="Admin Hub" onClick={onClick}>
     <Wrench className="h-4 w-4" /> Admin Hub
   </Button>
 );

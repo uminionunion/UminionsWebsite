@@ -158,7 +158,7 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
       {limited ? <div className="uhub-admin-button-row flex min-w-0 flex-wrap items-center gap-2" data-admin-limited>
         {helpButton}
         {radioModButton}
-        {onOpenTraffic && user?.can_view_traffic === 1 && <Button className="bg-orange-600 hover:bg-orange-700 text-black text-sm font-bold" onClick={onOpenTraffic} data-admin-traffic>Traffic</Button>}
+        {onOpenTraffic && user?.can_view_traffic === 1 && <Button className="uhub-orange-shine bg-orange-600 hover:bg-orange-700 text-black text-sm font-bold" onClick={onOpenTraffic} data-admin-traffic>Traffic</Button>}
         {!onOpenTraffic && user?.can_view_traffic === 1 && <p className="w-full text-xs text-gray-400">Traffic is the top-left button.</p>}
       </div> : <>
       <div className="mb-3 flex flex-wrap items-center gap-2">{helpButton}<span className="text-xs text-gray-400">What each button does, and the steps in order.</span></div>
@@ -166,7 +166,7 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
       <div className="mb-3 flex flex-wrap gap-1" role="tablist" aria-label="Admin Hub pages">
         {([['pictures', 'Pictures + carousels'], ['people', 'Members + reports'], ['site', 'Site + traffic']] as const).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={category === key} onClick={() => setCategory(key)} data-admin-category={key}
-            className={`rounded px-3 py-1 text-xs font-semibold ${category === key ? 'bg-orange-600 text-black' : 'border border-gray-700 bg-transparent text-gray-200'}`}>{label}</button>
+            className={`rounded px-3 py-1 text-xs font-semibold ${category === key ? 'uhub-orange-shine bg-orange-600 text-black' : 'border border-gray-700 bg-transparent text-gray-200'}`}>{label}</button>
         ))}
       </div>
       {category === 'pictures' && <div className="uhub-admin-button-row flex min-w-0 flex-wrap items-center gap-2">
@@ -198,7 +198,7 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
         {user?.id === UMIMATCH_ADMIN_ID && <Button className="bg-sky-600 hover:bg-sky-700 text-white text-sm" onClick={() => setPanel('settings')} data-admin-site-settings>Site settings</Button>}
         {user?.id === UMIMATCH_ADMIN_ID && <Button className="bg-red-600 hover:bg-red-700 text-white text-sm font-bold" onClick={() => setPanel('alerts')} data-admin-alerts>Alerts</Button>}
         <Button className="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold" onClick={() => setPanel('store')} data-admin-store>Store</Button>
-        {onOpenTraffic && <Button className="bg-orange-600 hover:bg-orange-700 text-black text-sm font-bold" onClick={onOpenTraffic} data-admin-traffic>Traffic</Button>}
+        {onOpenTraffic && <Button className="uhub-orange-shine bg-orange-600 hover:bg-orange-700 text-black text-sm font-bold" onClick={onOpenTraffic} data-admin-traffic>Traffic</Button>}
         {user?.id !== UMIMATCH_ADMIN_ID && !onOpenTraffic && <p className="text-xs text-gray-400">Site settings are for user id 1; Traffic is the top-left button.</p>}
       </div>}
       </>}

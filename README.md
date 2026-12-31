@@ -6095,6 +6095,32 @@ and how to undo it.)
   (`QueuedMail.noPhone` → new column `UmiMailQueue.no_phone`, `sendSystemNotice` 7th argument), so the follow note's own buzz is the only one.
 - **Undo:** revert these lines (and delete the font folder, `open-dyslexic.ts` and `src/fonts.d.ts`); the `ChatFollowSettings` table can stay (nothing reads it after the revert).
 
+### 22.085 chaaaangeMini: every orange button gets the orange version of the UnionRadio gold, with its shine (Salem, 2026-12-31)
+
+- **What:** Salem: "I really like the gold platinum color gradient in uminionRadio button background … upgrade the orange uHub buttons with a
+  similar orange gradient" and, after the list of 37, "Lets upgrade all of em to the shine version". Every orange button now has a diagonal
+  orange stripe (dark burnt orange, orange, bright tangerine, pale peach, orange, dark orange; bottom left → top right), an orange edge,
+  dark text and the white shine sliding across every 2.8 s, exactly like the UnionRadio gold (13.056). Less motion on the device = no shine.
+  Hover a little brighter, pressed a little darker, a disabled button faded; an empty cart's Checkout stays grey.
+- **How:** one class, `.uhub-orange-shine` (colours in the CSS variable `--uhub-orange-shine`), in the 22.085 block at the end of
+  `includes/uhub/src/index.css`. The older `.uhub-orange-gradient` (Save in Edit Br. & Ep. Imagery, the UnionRadio tab you're on, umiMail's
+  Compose and Send) now looks the same. Pause / Listen take it only while pressed (`.uhub-radio-pause-button:active`), the small video control
+  only on hover (`.uhub-orange-shine-hover`), the Main Cart's Checkout through `.uhub-cart-checkout:not(:disabled)`, and the browser's own
+  "Choose file" button gets the stripe with a gentle moving sheen (`.uhub-orange-shine-file`; a browser button can't hold the sliding shine).
+- **The 37 places** (the numbers Salem saw): 1–2 Sign Up (computer, phone), 3 the Log In window's button, 4 Admin Hub, 5 the profile-picture
+  pencils, 6 Users' Stores "+", 7 Add Product in a store, 8 Add/Update Product + Create Store, 9 Update Product, 10 Send Message to the
+  seller, 11 Checkout, 12–13 Create Post (Broadcasts, Home), 14 Post (comments), 15 Submit (profile post edit), 16 Choose file + Save
+  (picture editor), 17 Save Caption, 18 Log in to share (UnionWaterfall#11), 19 My Broadcasts, 20 the upload button, 21 Send (radio
+  comments), 22 radio switches when on, 23 the Episode choice, 24 calendar days with shows, 25 Pause/Listen while pressed, 26 the video
+  control on hover, 27 the older orange gradients, 28 the chat room you're in, 29 Traffic (Admin Hub), 30 the Admin Hub category you're on,
+  31 Site settings page tabs + Save, 32 the Store admin tab you're on, 33 Chat safety "Members-only 15 min" (the 3-hour one is red and stays
+  red), 34 Send in Draft uminionMail, 35 Save/Update on About + Terms, 36 Back on the UmiMatch map, 37 the front page's header buttons
+  (`front-page.php`, the `.header-center-container button` rule; Salem's "all of em" after the list that said it needs his OK).
+- **Not changed:** orange dots, counts, progress bars, panel-resize strips and the highlighted search result are not buttons.
+- **Test:** `uhub-api/tests/orange-shine-22085.test.mjs`. **Undo:** delete the 22.085 block in `index.css` and the `uhub-orange-shine*`
+  class names (the old Tailwind orange classes are still next to each one), restore the struck-out lines, and revert the `front-page.php`
+  rule; rebuild `includes/uhub`.
+
 
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 

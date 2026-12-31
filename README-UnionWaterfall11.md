@@ -1625,6 +1625,18 @@ both sides' lines:
 ~~After v5.01.02 only the mobile-dashboard test clashed~~ (out of date, W.004). Button 24 is still word for word `main`'s and the board is still
 on button 20. `dist/` always differs and is rebuilt after a merge.
 
+### W.007 v5.01.07 chaaaangeMini: every orange button gets the orange shine (Dec 31)
+
+- **What:** the main channel's next small patch (README.md entry 22.085), meant to be committed as "v5.01.07 chaaaangeMini" right after
+  W.006. Every orange button in the uHub, the Admin Hub and the stores now has the orange version of the UnionRadio gold with its sliding
+  shine: one class, `.uhub-orange-shine`, in the 22.085 block at the end of `includes/uhub/src/index.css`. On the job board this is the
+  "Log in to share" button in `WaterfallRightPanel.tsx`; the job board's own green and pink buttons are unchanged.
+- **Checked:** the 4 pieces match the main channel's list (sizes and fingerprints); with them the source is exactly the main channel's
+  f78682cd, apart from this README. Both dist folders rebuilt.
+- **Front page (Salem's OK, Dec 31):** the front page's header buttons get the same orange shine in `front-page.php`, one of the protected
+  files; Salem said yes ("Yes, push it"). Only the `.header-center-container button` style changed.
+- **Tests:** new `orange-shine-22085.test.mjs`; `waterfall-v501.test.mjs` still passes. Whole suite: 281 of 281.
+
 ### W.006 v5.01.06 SmallPatchVeryVerySmall: followed rooms, OpenDyslexic and the terms (Dec 31)
 
 - **What:** the main channel's small follow-up to W.005 (README.md entry 22.084), meant to be committed as "v5.01.06 SmallPatchVeryVerySmall"

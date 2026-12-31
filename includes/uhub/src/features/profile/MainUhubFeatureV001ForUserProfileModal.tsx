@@ -750,7 +750,7 @@ const MainUhubFeatureV001ForUserProfileModal: React.FC<MainUhubFeatureV001ForUse
                 <Button variant="outline" className="flex-1" onClick={() => setEditingEntry(null)} disabled={isSavingEdit}>
                   Cancel
                 </Button>
-                <Button className="flex-1 bg-orange-400 hover:bg-orange-500" onClick={handleSubmitEdit} disabled={isSavingEdit}>
+                <Button className="uhub-orange-shine flex-1 bg-orange-400 hover:bg-orange-500" onClick={handleSubmitEdit} disabled={isSavingEdit}>
                   {isSavingEdit ? 'Saving...' : 'Submit'}
                 </Button>
               </div>

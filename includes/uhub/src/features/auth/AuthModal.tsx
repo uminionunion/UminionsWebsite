@@ -223,7 +223,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, mode, onSwitchMo
               className={`${
                 mode === 'signup' && !termsAgreed
                   ? 'bg-gray-400 text-gray-600 cursor-not-allowed hover:bg-gray-400'
-                  : 'bg-orange-500 hover:bg-orange-600'
+                  : 'uhub-orange-shine bg-orange-500 hover:bg-orange-600'
               }`}
             >
               {mode === 'login' ? 'Log In' : 'Sign Up'}

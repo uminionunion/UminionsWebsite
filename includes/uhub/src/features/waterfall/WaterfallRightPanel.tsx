@@ -154,7 +154,7 @@ export default function WaterfallRightPanel({ me, loggedIn, onNeedLogin, onChang
         {result && <p className={`mt-1 rounded p-1 text-xs ${result.tone === 'ok' ? 'bg-green-900/60 text-green-100' : 'bg-red-900/60 text-red-100'}`} data-waterfall-result>{result.text}</p>}
         {loggedIn
           ? <button type="button" disabled={busy || !!me?.ban} onClick={() => void share()} className="uhub-waterfall-apply mt-1 w-full rounded py-1 text-sm font-bold text-black disabled:opacity-50" data-waterfall-share>{busy ? 'Checking…' : 'Share it'}</button>
-          : <div className="mt-1 flex gap-1"><button type="button" onClick={() => onNeedLogin('login')} className="flex-1 rounded bg-orange-400 py-1 text-xs font-bold text-black">Log in to share</button><button type="button" onClick={() => onNeedLogin('signup')} className="flex-1 rounded border border-orange-400 py-1 text-xs text-orange-200">Sign up</button></div>}
+          : <div className="mt-1 flex gap-1"><button type="button" onClick={() => onNeedLogin('login')} className="uhub-orange-shine flex-1 rounded bg-orange-400 py-1 text-xs font-bold text-black">Log in to share</button><button type="button" onClick={() => onNeedLogin('signup')} className="flex-1 rounded border border-orange-400 py-1 text-xs text-orange-200">Sign up</button></div>}
         {me && <p className="mt-1 text-[10px] text-gray-400">{me.postsLeft} shares and {me.appliesLeft} applies left in these 3 hours.</p>}
       </section>
 

@@ -85,7 +85,7 @@ export default function SiteSettingsPanel({ onClose }: { onClose: () => void }) 
         <div className="mb-3 flex flex-wrap gap-1" role="tablist" aria-label="Site settings pages">
           {([[1, 'Page 1: Site'], [2, 'Page 2: Store titles'], [3, 'Page 3: Posting'], [4, 'Page 4: Alerts']] as const).map(([n, label]) => (
             <button key={n} type="button" role="tab" aria-selected={page === n} onClick={() => setPage(n)} data-site-settings-page={n}
-              className={`rounded px-3 py-1 text-xs font-semibold ${page === n ? 'bg-orange-600 text-black' : 'border border-gray-700 bg-transparent text-gray-200'}`}>{label}</button>
+              className={`rounded px-3 py-1 text-xs font-semibold ${page === n ? 'uhub-orange-shine bg-orange-600 text-black' : 'border border-gray-700 bg-transparent text-gray-200'}`}>{label}</button>
           ))}
         </div>
         <p className="mb-3 text-xs text-gray-400">Only user id 1 can change these. They are saved on the server and show for everyone on their next page load / refresh (not live).</p>
@@ -122,7 +122,7 @@ export default function SiteSettingsPanel({ onClose }: { onClose: () => void }) 
               </label>
             ))}
           </div>
-          <div><Button type="button" size="sm" className="bg-orange-600 text-black hover:bg-orange-500" disabled={!!saving}
+          <div><Button type="button" size="sm" className="uhub-orange-shine bg-orange-600 text-black hover:bg-orange-500" disabled={!!saving}
             onClick={() => void save({ storeTitles: Object.fromEntries(Object.entries(titles).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v)) }, 'Store titles')} data-save-store-titles>Save the store titles</Button></div>
         </div>}
         {!settings ? <div className="uhub-skeleton h-40 w-full rounded" role="status" aria-label="Loading site settings" /> : page === 1 && <div className="grid gap-2">
@@ -177,7 +177,7 @@ export default function SiteSettingsPanel({ onClose }: { onClose: () => void }) 
             </div>
             <input value={words} onChange={e => setWords(e.target.value)} maxLength={200} aria-label="The words on the event card"
               className="w-full rounded border border-gray-700 bg-black px-2 py-1 text-sm text-white" data-site-setting="monthly24thWords" />
-            <div><Button type="button" size="sm" className="bg-orange-600 text-black hover:bg-orange-500" disabled={!!saving || !words.trim() || words === settings.monthly24thWords} onClick={() => void save({ monthly24thWords: words.trim() }, 'Event words')}>Save the words</Button></div>
+            <div><Button type="button" size="sm" className="uhub-orange-shine bg-orange-600 text-black hover:bg-orange-500" disabled={!!saving || !words.trim() || words === settings.monthly24thWords} onClick={() => void save({ monthly24thWords: words.trim() }, 'Event words')}>Save the words</Button></div>
           </section>
           {saving && <p className="text-xs text-gray-400" role="status">Saving {saving}…</p>}
         </div>}

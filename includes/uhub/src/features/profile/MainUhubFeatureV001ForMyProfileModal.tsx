@@ -1292,7 +1292,7 @@ const resetRightSection = () => {
     <div id="MainUhubFeatureV001ForUsersStores" className="border rounded-md p-2 flex flex-col h-full" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
   <div className="flex justify-between items-center mb-2 sticky top-0 z-10 uhub-users-stores-header" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
     <div className="flex items-center flex-1">
-      <Button variant="outline" size="icon" className="bg-orange-400 hover:bg-orange-500 text-white mr-2" onClick={() => {
+      <Button variant="outline" size="icon" className="uhub-orange-shine bg-orange-400 hover:bg-orange-500 text-white mr-2" onClick={() => {
         if (!user) {
           alert('You must be logged in to add a product.');
           return;
@@ -1845,7 +1845,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
               <button type="button" className="uhub-mobile-brand" aria-label="Uminion Union - About Us" onClick={() => setMobileAboutOpen(true)}>Uminion Union</button>
               {user ? <div className="uhub-mobile-username truncate text-xs text-gray-200">{user.username}</div> : <div className="uhub-mobile-inline-auth">
                   <Button type="button" size="sm" onClick={() => onOpenAuthModal('login')}>Log In</Button>
-                  <Button type="button" size="sm" className="bg-orange-400 text-black hover:bg-orange-500" onClick={() => onOpenAuthModal('signup')}>Sign Up</Button>
+                  <Button type="button" size="sm" className="uhub-orange-shine bg-orange-400 text-black hover:bg-orange-500" onClick={() => onOpenAuthModal('signup')}>Sign Up</Button>
                 </div>}
               {/* 13.056 (Salem A): ~~SiteWideMuteButton~~ (out of date): the unmute that plays what is live, with "ON AIR" beside it. */}
               {/* 22.029 (Salem's white circle): the big platinum record button (Share-A-Thought, "front page button version"). To move it, move this ONE line. */}
@@ -1949,7 +1949,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
     {user && (
       <button 
         onClick={handleEditProfileImageClick}
-        className="absolute bottom-1 right-1 bg-orange-400 hover:bg-orange-500 text-white rounded-full p-2 transition shadow-lg"
+        className="uhub-orange-shine absolute bottom-1 right-1 bg-orange-400 hover:bg-orange-500 text-white rounded-full p-2 transition shadow-lg"
         title="Edit profile picture"
       >
         <Pencil className="h-4 w-4" />
@@ -1958,7 +1958,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
   </div>
   </div>{/* 22.059: end of data-avatar-corner-anchor */}
     <div className="absolute bottom-0 right-0 flex items-center gap-2">
-      {user ? <AccountStatusButton showLogout={showLogout} onClick={() => { if (showLogout) void logout(); else setShowLogout(true); }} /> : <div className="flex gap-1"><Button size="sm" className="h-7 text-xs" onClick={() => onOpenAuthModal('login')}>Log In</Button><Button size="sm" className="h-7 text-xs bg-orange-400 hover:bg-orange-500 text-black" onClick={() => onOpenAuthModal('signup')}>Sign Up</Button></div>}
+      {user ? <AccountStatusButton showLogout={showLogout} onClick={() => { if (showLogout) void logout(); else setShowLogout(true); }} /> : <div className="flex gap-1"><Button size="sm" className="h-7 text-xs" onClick={() => onOpenAuthModal('login')}>Log In</Button><Button size="sm" className="uhub-orange-shine h-7 text-xs bg-orange-400 hover:bg-orange-500 text-black" onClick={() => onOpenAuthModal('signup')}>Sign Up</Button></div>}
   </div>
 </div>
          </div>

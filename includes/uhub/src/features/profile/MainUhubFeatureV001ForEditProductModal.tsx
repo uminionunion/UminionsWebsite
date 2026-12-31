@@ -644,7 +644,7 @@ const handleEditStoreImage = (type: 'badge' | 'banner') => {
                 price === '' ||
                 !paymentMethod
               }
-              className="flex-1 bg-orange-400 hover:bg-orange-500 text-white"
+              className="uhub-orange-shine flex-1 bg-orange-400 hover:bg-orange-500 text-white"
             >
               {isSubmitting ? 'Updating...' : 'Update Product'}
             </Button>

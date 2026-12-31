@@ -77,7 +77,7 @@ export default function StoreAdminPanel({ onClose }: { onClose: () => void }) {
         <div className="mb-2 flex flex-wrap gap-1" role="tablist">
           {([['payouts', 'Seller payouts'], ['withdrawals', 'Withdrawals'], ['skus', 'SKU report'], ...(isOne ? [['woo', 'WooCommerce items']] as const : []), ['problems', 'Problems'], ['switches', 'Switches']] as const).map(([key, label]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-              className={`rounded px-3 py-1 text-xs font-semibold ${tab === key ? 'bg-orange-600 text-black' : 'border border-gray-700'}`}>{label}</button>
+              className={`rounded px-3 py-1 text-xs font-semibold ${tab === key ? 'uhub-orange-shine bg-orange-600 text-black' : 'border border-gray-700'}`}>{label}</button>
           ))}
         </div>
         {note && <p role="status" className="mb-2 rounded border border-gray-700 p-2 text-xs">{note}</p>}

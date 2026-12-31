@@ -250,8 +250,27 @@ ob_start('uminion_site_picture_versions');
                 border: none;
                 border-radius: 5px;
                 cursor: pointer;
-                background-color: #ff9800; /* Matching colors for all buttons (orange)*/
-                color: white;
+                /* ~~background-color: #ff9800; color: white;~~ (README 22.085 chaaaangeMini, Salem: "Lets upgrade all of em to the shine version"):
+                   the orange version of the uHub's UnionRadio gold, with the same white shine sliding across. */
+                background-color: #ff9800; /* Matching colors for all buttons (orange); the stripe below paints over it */
+                background-image: linear-gradient(45deg, #7c2d12 0%, #c2410c 22%, #ff8a1f 48%, #ffd3a8 62%, #f97316 80%, #9a3412 100%);
+                color: #1a0b00;
+                font-weight: 700;
+                text-shadow: 0 1px 0 rgba(255, 255, 255, .4);
+                position: relative;
+                overflow: hidden;
+            }
+            .header-center-container button::after,
+            .extra-content-container button::after {
+                content: ''; position: absolute; inset: -50%; pointer-events: none;
+                background: linear-gradient(45deg, transparent 40%, rgba(255, 255, 255, .7) 50%, transparent 60%);
+                transform: translate(-60%, 60%); animation: uminion-orange-shine 2.8s ease-in-out infinite;
+            }
+            .header-center-container button:hover,
+            .extra-content-container button:hover { filter: brightness(1.08); }
+            @keyframes uminion-orange-shine { 0% { transform: translate(-60%, 60%); } 55%, 100% { transform: translate(60%, -60%); } }
+            @media (prefers-reduced-motion: reduce) {
+                .header-center-container button::after, .extra-content-container button::after { animation: none; display: none; }
             }
 
             

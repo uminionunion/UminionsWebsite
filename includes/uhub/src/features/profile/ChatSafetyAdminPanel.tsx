@@ -76,7 +76,7 @@ const ChatSafetyAdminPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =>
             <select value={room} onChange={e => setRoom(Number(e.target.value))} className="rounded border border-gray-600 bg-gray-900 p-1 text-white" aria-label="Chatroom">
               {Array.from({ length: page === 10 ? 3 : 7 }, (_, i) => i + 1).map(n => <option key={n} value={n}>Chatroom {n}</option>)}
             </select>
-            <Button size="sm" className="bg-orange-600 text-black hover:bg-orange-500" onClick={() => void lock(15)} data-chat-safety-lock="15">Members-only 15 min</Button>
+            <Button size="sm" className="uhub-orange-shine bg-orange-600 text-black hover:bg-orange-500" onClick={() => void lock(15)} data-chat-safety-lock="15">Members-only 15 min</Button>
             <Button size="sm" className="bg-red-700 text-white hover:bg-red-600" onClick={() => void lock(180)} data-chat-safety-lock="180">Members-only 3 hrs</Button>
             <Button size="sm" variant="outline" onClick={() => void lock(0)} data-chat-safety-lock="0">Open again</Button>
           </div>

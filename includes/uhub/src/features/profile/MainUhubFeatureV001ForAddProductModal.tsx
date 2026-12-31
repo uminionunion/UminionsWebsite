@@ -771,7 +771,7 @@ const MainUhubFeatureV001ForAddProductModal: React.FC<MainUhubFeatureV001ForAddP
                           type="button"
                           onClick={handleCreateNewUserStore}
                           disabled={isCreatingStore || !newStoreName.trim()}
-                          className="flex-1 bg-orange-400 hover:bg-orange-500 text-white text-xs h-8"
+                          className="uhub-orange-shine flex-1 bg-orange-400 hover:bg-orange-500 text-white text-xs h-8"
                         >
                           {isCreatingStore ? 'Creating...' : 'Create Store'}
                         </Button>
@@ -807,7 +807,7 @@ const MainUhubFeatureV001ForAddProductModal: React.FC<MainUhubFeatureV001ForAddP
                 !paymentMethod ||
                 (isRegularUser && !selectedUserStoreId)
               }
-              className="flex-1 bg-orange-400 hover:bg-orange-500 text-white"
+              className="uhub-orange-shine flex-1 bg-orange-400 hover:bg-orange-500 text-white"
             >
               {isSubmitting ? (isEditMode ? 'Updating...' : 'Adding...') : isEditMode ? 'Update Product' : 'Add Product'}
             </Button>

@@ -340,7 +340,7 @@ function Toggle({ checked, onChange, label, hint, data }: { checked: boolean; on
   return (
     <label className="flex cursor-pointer items-center gap-2 text-sm text-white" style={{ opacity: 1, width: 'auto', fontSize: '0.85rem', fontWeight: 600 }} data-toggle={data}>
       <input type="checkbox" className="peer sr-only" checked={checked} onChange={e => onChange(e.target.checked)} />
-      <span aria-hidden className={`relative inline-block h-5 w-9 flex-none rounded-full border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-orange-400 ${checked ? 'border-orange-400 bg-orange-600' : 'border-gray-500 bg-gray-800'}`}>
+      <span aria-hidden className={`relative inline-block h-5 w-9 flex-none rounded-full border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-orange-400 ${checked ? 'uhub-orange-shine border-orange-400 bg-orange-600' : 'border-gray-500 bg-gray-800'}`}>
         <span className={`absolute top-[1px] h-4 w-4 rounded-full bg-white transition-all ${checked ? 'left-[18px]' : 'left-[1px]'}`} />
       </span>
       <span>{label} <span className="font-normal text-gray-300">{checked ? 'Yes' : 'No'}</span></span>
@@ -505,7 +505,7 @@ function UploadForm({ onUploaded, initialKind }: { onUploaded?: () => void; init
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What are you sharing?">
         <fieldset className="min-w-[14rem] flex-1 rounded border border-cyan-800 p-2" data-upload-group="radio">
           <legend className="px-1 text-xs font-bold text-cyan-200">UnionRadio#15</legend>
-          <div className="flex gap-2">{kindButton('talk', 'border-cyan-400 bg-cyan-950')}{kindButton('episode', 'border-orange-400 bg-orange-950')}</div>
+          <div className="flex gap-2">{kindButton('talk', 'border-cyan-400 bg-cyan-950')}{kindButton('episode', 'uhub-orange-shine border-orange-400 bg-orange-950')}</div>
         </fieldset>
         <fieldset className="min-w-[14rem] flex-1 rounded border border-orange-700 p-2" data-upload-group="tv">
           <legend className="px-1 text-xs font-bold text-orange-200">unionTV#15</legend>
@@ -601,7 +601,7 @@ function UploadForm({ onUploaded, initialKind }: { onUploaded?: () => void; init
       {error && <p className="rounded bg-red-950 p-2 text-sm text-red-200" role="alert">{error}</p>}
       {message && <p className="rounded bg-green-950 p-2 text-sm text-green-200" role="status">{message}</p>}
       {progress !== null && <div className="h-2 rounded bg-gray-800" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><div className="h-2 rounded bg-orange-500" style={{ width: `${progress}%` }} /></div>}
-      <Button type="submit" disabled={progress !== null} className="w-full bg-orange-600 font-bold text-black hover:bg-orange-500" data-upload-submit>
+      <Button type="submit" disabled={progress !== null} className="uhub-orange-shine w-full bg-orange-600 font-bold text-black hover:bg-orange-500" data-upload-submit>
         {progress !== null ? (progress < 100 ? `Uploading… ${progress}%` : 'Checking it…') : submitText}
       </Button>
     </form>
@@ -768,7 +768,7 @@ function MyBroadcastsTab() {
     <div className="space-y-4" data-radio-mine>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="flex items-center gap-1 text-base font-bold"><RadioIcon name="mine" size={22} /> My Broadcasts</h3>
-        <Button type="button" size="sm" className="ml-auto bg-orange-600 font-bold text-black hover:bg-orange-500" onClick={() => setShowForm(v => !v)} aria-expanded={showForm} data-radio-new>
+        <Button type="button" size="sm" className="uhub-orange-shine ml-auto bg-orange-600 font-bold text-black hover:bg-orange-500" onClick={() => setShowForm(v => !v)} aria-expanded={showForm} data-radio-new>
           <RadioIcon name="record" size={18} /> {showForm ? 'Close the form' : 'Share-A-Thought, an episode, a Go-Live! or a TV episode'}
         </Button>
         <ViewModeButtons />
@@ -894,7 +894,7 @@ function OpenSlots({ day, onPick }: { day: string; onPick: (hour: number) => voi
           return (
             <button key={hour} type="button" disabled={past} onClick={() => onPick(hour)}
               title={shows.length ? shows.map(s => `${s.broadcast_name}: ${s.name}`).join('\n') : 'Open'}
-              className={`rounded px-0 py-1 text-[10px] ${past ? 'bg-gray-900 text-gray-600' : shows.length ? 'bg-orange-700 text-white' : 'bg-green-900 text-green-100 hover:bg-green-700'}`}>
+              className={`rounded px-0 py-1 text-[10px] ${past ? 'bg-gray-900 text-gray-600' : shows.length ? 'uhub-orange-shine bg-orange-700 text-white' : 'bg-green-900 text-green-100 hover:bg-green-700'}`}>
               {new Date(startOfDay + hour * 3600_000).toLocaleTimeString(undefined, { hour: 'numeric' })}
             </button>
           );

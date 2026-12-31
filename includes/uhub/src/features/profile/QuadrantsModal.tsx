@@ -474,7 +474,7 @@ const storePages = useMemo(() => buildStorePages(), [stores, userStoresData, use
                   <Button 
                     size="sm" 
                     onClick={onAddProductClick}
-                    className="bg-orange-400 hover:bg-orange-500 text-white"
+                    className="uhub-orange-shine bg-orange-400 hover:bg-orange-500 text-white"
                   >
                     <Plus className="h-4 w-4 mr-1" /> Add Product
                   </Button>

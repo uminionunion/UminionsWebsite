@@ -66,7 +66,7 @@ export function RadioVideoStage({ className = '', label = true }: { className?: 
         </div>
       )}
       {muted && (
-        <button type="button" className="absolute bottom-1 right-1 rounded border border-white/60 bg-black/70 px-2 py-0.5 text-xs text-white hover:bg-orange-600"
+        <button type="button" className="uhub-orange-shine-hover absolute bottom-1 right-1 rounded border border-white/60 bg-black/70 px-2 py-0.5 text-xs text-white hover:bg-orange-600"
           onClick={soundOn} data-radio-video-unmute aria-label="Unmute the video">
           🔇 Tap for sound
         </button>

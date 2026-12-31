@@ -303,7 +303,7 @@ useEffect(() => {
               event.stopPropagation();
               setLauncherImageUploadOpen(true);
             }}
-            className="absolute bottom-0 right-0 rounded-full bg-orange-400 p-1 text-white shadow-lg hover:bg-orange-500"
+            className="uhub-orange-shine absolute bottom-0 right-0 rounded-full bg-orange-400 p-1 text-white shadow-lg hover:bg-orange-500"
             title="Edit profile picture"
           >
             <Pencil className="h-3 w-3" />

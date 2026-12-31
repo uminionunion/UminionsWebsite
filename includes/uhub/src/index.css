@@ -77,6 +77,7 @@
    (out of date: that was the look from before WooCommerce was connected, so Checkout showed the "not allowed" cursor even
    though it worked). Now an orange button that you can press; grey and "not allowed" only while the cart is empty. */
 .uhub-root button.uhub-cart-checkout {
+  /* 22.085 (chaaaangeMini): while it can be pressed it also takes the orange shine (end of this file); empty cart stays grey. */
   background-color: #ea580c;
   color: #ffffff;
   border: 1px solid #fb923c;
@@ -1701,10 +1702,11 @@ img.uhub-skeleton { font-size: 0; }
   .uhub-root [data-unmute-corner] .uhub-radio-unmute svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,.9)); }
 }
 /* M: one orange gradient for pressed / open things (My Broadcasts open, Save buttons, umiMail). */
-.uhub-root .uhub-orange-gradient { background: linear-gradient(135deg, #ffc46b 0%, #ff8a00 45%, #e85d04 100%) !important; border-color: #ff8a00 !important; color: #000000 !important; }
+/* ~~.uhub-root .uhub-orange-gradient { background: linear-gradient(135deg, #ffc46b 0%, #ff8a00 45%, #e85d04 100%) !important; border-color: #ff8a00 !important; color: #000000 !important; }~~
+   (22.085 chaaaangeMini: now the orange shine below, like every other orange button) */
 /* M: pause buttons are never orange unless pressed. */
 .uhub-root .uhub-radio-pause-button { background-color: transparent; }
-.uhub-root .uhub-radio-pause-button:active { background-color: #ea580c !important; color: #000000 !important; }
+/* ~~.uhub-root .uhub-radio-pause-button:active { background-color: #ea580c !important; color: #000000 !important; }~~ (22.085: the orange shine while pressed, below) */
 /* C: My Broadcasts (mic + plus) now and then turns from gold to platinum and back, like the UnionRadio button. */
 .uhub-root .uhub-radio-tab-shimmer { border: 1px solid #f5c400; background: linear-gradient(90deg, #8a5a00 0%, #c99700 10%, #ffd84d 20%, #fff3b0 26%, #f5c400 33%, #b9bec4 66%, #eef1f4 76%, #ffffff 82%, #d5d9de 90%, #8c9196 100%);
   background-size: 300% 100%; background-position: 0% 50%; animation: uhub-gold-platinum 12s ease-in-out infinite; }
@@ -1953,3 +1955,61 @@ img.uhub-skeleton { font-size: 0; }
 .uhub-root .uhub-chat-modal[data-chat-contrast="1"] textarea { border-color: #fff !important; }
 .uhub-root .uhub-chat-modal[data-chat-big-taps="1"] button { min-height: 44px; min-width: 44px; }
 .uhub-root .uhub-chat-modal[data-chat-big-taps="1"] input { min-height: 48px; }
+
+/* ===== README 22.085 (Salem, "chaaaangeMini": "Lets upgrade all of em to the shine version") =====
+   Every orange button gets an orange version of the UnionRadio gold (13.056 block above): a diagonal stripe from the bottom left to the
+   top right (dark burnt orange, orange, bright tangerine, pale peach, orange, dark orange), an orange edge, dark text, and the same white
+   shine sliding across every 2.8 s (keyframes uhub-radio-shine). Off for people whose device asks for less motion. One class:
+   .uhub-orange-shine (and .uhub-orange-gradient, the older name, now looks the same). Hover a little brighter, pressed a little darker,
+   a disabled button stays orange but faded. Pause / Listen take it only while pressed; the small video control only on hover; the browser's
+   own "Choose file" button gets the stripe with a gentle moving sheen (a browser button can't hold the sliding shine).
+   To change the colours for all of them: edit --uhub-orange-shine below. To go back to flat orange: delete this block and the class names. */
+.uhub-root {
+  --uhub-orange-shine: linear-gradient(45deg, #7c2d12 0%, #c2410c 22%, #ff8a1f 48%, #ffd3a8 62%, #f97316 80%, #9a3412 100%);
+}
+.uhub-root .uhub-orange-shine,
+.uhub-root .uhub-orange-gradient,
+.uhub-root .uhub-orange-shine-hover:hover,
+.uhub-root .uhub-radio-pause-button:active,
+.uhub-root button.uhub-cart-checkout:not(:disabled) {
+  background: var(--uhub-orange-shine) !important;
+  border-color: #fb923c !important;
+  color: #1a0b00 !important;
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .4);
+  overflow: hidden;
+}
+/* The shine needs a positioned box; buttons that are already placed absolutely (the profile-picture pencils) keep their own place. */
+.uhub-root .uhub-orange-shine:not(.absolute):not(.fixed),
+.uhub-root .uhub-orange-gradient:not(.absolute):not(.fixed),
+.uhub-root .uhub-orange-shine-hover:not(.absolute):not(.fixed),
+.uhub-root .uhub-radio-pause-button,
+.uhub-root button.uhub-cart-checkout { position: relative; }
+.uhub-root .uhub-orange-shine svg, .uhub-root .uhub-orange-gradient svg { color: #1a0b00; }
+.uhub-root .uhub-orange-shine::after,
+.uhub-root .uhub-orange-gradient::after,
+.uhub-root .uhub-orange-shine-hover:hover::after,
+.uhub-root .uhub-radio-pause-button:active::after,
+.uhub-root button.uhub-cart-checkout:not(:disabled)::after {
+  content: ''; position: absolute; inset: -50%; pointer-events: none;
+  background: linear-gradient(45deg, transparent 40%, rgba(255, 255, 255, .7) 50%, transparent 60%);
+  transform: translate(-60%, 60%); animation: uhub-radio-shine 2.8s ease-in-out infinite;
+}
+.uhub-root .uhub-orange-shine:hover:not(:disabled), .uhub-root .uhub-orange-gradient:hover:not(:disabled),
+.uhub-root button.uhub-cart-checkout:hover:not(:disabled) { filter: brightness(1.08); }
+.uhub-root .uhub-orange-shine:active:not(:disabled), .uhub-root .uhub-orange-gradient:active:not(:disabled) { filter: brightness(.92); }
+.uhub-root .uhub-orange-shine:disabled, .uhub-root .uhub-orange-gradient:disabled { opacity: .55; filter: saturate(.7); }
+.uhub-root .uhub-orange-shine:disabled::after, .uhub-root .uhub-orange-gradient:disabled::after { animation: none; display: none; }
+.uhub-root .uhub-orange-shine:focus-visible, .uhub-root .uhub-orange-gradient:focus-visible { outline: 2px solid #fff7ed; outline-offset: 2px; }
+/* The browser's own "Choose file" button (profile picture editor). */
+.uhub-root .uhub-orange-shine-file::file-selector-button {
+  background: linear-gradient(45deg, #7c2d12 0%, #c2410c 15%, #ff8a1f 32%, #ffd3a8 42%, #f97316 55%, #c2410c 75%, #9a3412 100%) !important;
+  background-size: 220% 100% !important; color: #1a0b00 !important; font-weight: 700; border: 1px solid #fb923c !important;
+  animation: uhub-orange-sheen 4s ease-in-out infinite;
+}
+@keyframes uhub-orange-sheen { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@media (prefers-reduced-motion: reduce) {
+  .uhub-root .uhub-orange-shine::after, .uhub-root .uhub-orange-gradient::after, .uhub-root .uhub-orange-shine-hover:hover::after,
+  .uhub-root .uhub-radio-pause-button:active::after, .uhub-root button.uhub-cart-checkout:not(:disabled)::after { animation: none; display: none; }
+  .uhub-root .uhub-orange-shine-file::file-selector-button { animation: none; }
+}

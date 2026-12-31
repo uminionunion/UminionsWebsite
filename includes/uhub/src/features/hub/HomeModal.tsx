@@ -124,7 +124,7 @@ const HomeModal = ({ isOpen, onClose, userProducts = [], user = null, onUseInven
               {1000 - newPostContent.length}/1000
             </div>
             <Button
-              className="w-full bg-orange-400 hover:bg-orange-500"
+              className="uhub-orange-shine w-full bg-orange-400 hover:bg-orange-500"
               onClick={handleCreatePost}
               disabled={!user || isSubmittingPost || !newPostContent.trim()}
             >

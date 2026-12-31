@@ -1043,7 +1043,7 @@ const dayLabel = (day: string | null | undefined) => {
                   key={i}
                   variant="ghost"
                   // 13.056 (Salem PP): the site's own colours (the chosen room orange, the others clear); they showed browser grey.
-                  className={`rounded-none flex-shrink-0 ${activeTab === i ? 'bg-orange-600 text-black hover:bg-orange-500 hover:text-black' : 'text-white'}`}
+                  className={`rounded-none flex-shrink-0 ${activeTab === i ? 'uhub-orange-shine bg-orange-600 text-black hover:bg-orange-500 hover:text-black' : 'text-white'}`}
                   aria-pressed={activeTab === i}
                   onClick={() => handleTabClick(i)}
                   disabled={tab.isLoginRequired && !user}
@@ -1058,7 +1058,7 @@ const dayLabel = (day: string | null | undefined) => {
               {splitRooms && <nav className="w-36 flex-shrink-0 overflow-y-auto border-r border-white/20 p-2" aria-label="Chatrooms" data-chat-split-rooms>
                 {tabs.map((tab, i) => (
                   <button key={i} type="button" onClick={() => handleTabClick(i)} aria-current={activeTab === i ? 'true' : undefined}
-                    className={`mb-1 block w-full rounded px-2 py-2 text-left text-sm ${activeTab === i ? 'bg-orange-600 text-black' : 'bg-black/25 text-white hover:bg-white/10'} ${tab.isLoginRequired && !user ? 'opacity-50' : ''}`}>
+                    className={`mb-1 block w-full rounded px-2 py-2 text-left text-sm ${activeTab === i ? 'uhub-orange-shine bg-orange-600 text-black' : 'bg-black/25 text-white hover:bg-white/10'} ${tab.isLoginRequired && !user ? 'opacity-50' : ''}`}>
                     {look?.roomTitles?.[String(i + 1)] || tab.label}{tab.isProtected ? ' 🔒' : ''}</button>
                 ))}
               </nav>}
@@ -1284,7 +1284,7 @@ const dayLabel = (day: string | null | undefined) => {
       </PopoverTrigger>
       <PopoverContent className="w-56 p-1" data-chat-room-menu-list>
         {tabs.map((tab, i) => (
-          <button key={i} type="button" className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm ${activeTab === i ? 'bg-orange-600 text-black' : 'bg-transparent text-white hover:bg-white/10'} ${tab.isLoginRequired && !user ? 'opacity-50' : ''}`}
+          <button key={i} type="button" className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm ${activeTab === i ? 'uhub-orange-shine bg-orange-600 text-black' : 'bg-transparent text-white hover:bg-white/10'} ${tab.isLoginRequired && !user ? 'opacity-50' : ''}`}
             aria-current={activeTab === i ? 'true' : undefined} onClick={() => { setRoomMenuOpen(false); handleTabClick(i); }}>
             <span className="flex-1">{tab.label}</span>{tab.isProtected && <Lock className="h-3 w-3" aria-label="password" />}{tab.isLoginRequired && !user && <span className="text-[10px]">log in</span>}
           </button>
