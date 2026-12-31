@@ -49,10 +49,13 @@ export const SCALE_MAX = 2;
 export const SCALE_STEP = 0.1;
 export const nextScale = (scale: number, direction: 1 | -1) => Math.round(clamp(scale + SCALE_STEP * direction, SCALE_MIN, SCALE_MAX) * 10) / 10;
 
-export type ChatLookPrefs = { scale: number; ink: number; background: number | null; tools: boolean };
+// 22.083 (Salem, the A options): easyFont (an easy-reading font), contrast (plain white on black), keys (Alt+arrows change rooms, Esc
+// closes, / jumps to the message box), bigTaps (larger buttons on phones), lowData (no background pictures, no link previews).
+export type ChatLookPrefs = { scale: number; ink: number; background: number | null; tools: boolean;
+  easyFont: boolean; contrast: boolean; keys: boolean; bigTaps: boolean; lowData: boolean };
 const KEY = 'uhub-chat-look-v1';
 export function loadLookPrefs(): ChatLookPrefs {
-  const fallback: ChatLookPrefs = { scale: 1, ink: 0, background: null, tools: false };
+  const fallback: ChatLookPrefs = { scale: 1, ink: 0, background: null, tools: false, easyFont: false, contrast: false, keys: false, bigTaps: false, lowData: false };
   try {
     const raw = JSON.parse(window.localStorage.getItem(KEY) || '{}');
     return {
@@ -60,6 +63,7 @@ export function loadLookPrefs(): ChatLookPrefs {
       ink: Number.isInteger(raw.ink) && raw.ink >= 0 && raw.ink < INK_CHOICES.length ? raw.ink : 0,
       background: Number.isInteger(raw.background) && raw.background >= 0 && raw.background < BACKGROUND_CHOICES.length ? raw.background : null,
       tools: raw.tools === true,
+      easyFont: raw.easyFont === true, contrast: raw.contrast === true, keys: raw.keys === true, bigTaps: raw.bigTaps === true, lowData: raw.lowData === true,
     };
   } catch { return fallback; }
 }
@@ -71,7 +75,7 @@ export function saveLookPrefs(prefs: ChatLookPrefs) {
 export const cssUrl = (url: string) => `url("${url.replace(/["\\\n\r]/g, ch => encodeURIComponent(ch))}")`;
 
 export type ChatLook = {
-  page: number; title: string; roomTitles: Record<string, string>; bg1: string[]; bg2: string; bg3: string; bg4: string; merge: 'none' | 'all' | '1and3';
+  page: number; title: string; roomTitles: Record<string, string>; roomDescriptions?: Record<string, string>; bg1: string[]; bg2: string; bg3: string; bg4: string; merge: 'none' | 'all' | '1and3';
 };
 const looks = new Map<number, Promise<ChatLook | null>>();
 /** The page's title + background pictures (Admin Hub → 💬 Chatrooms). Fetched once per visit per page. */

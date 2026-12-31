@@ -2,6 +2,8 @@
 // Pictures + carousels → 💬 Chatrooms. Saved in ChatroomLooks (one row per page 1–30).
 //   title        the chat's title at its top left (blank = "SisterUnion008NorthWest Chat", as before)
 //   room_titles  optional title per chatroom 1–7, shown at the top left while that room is open (blank = the page's title)
+//   room_descriptions  22.083 (Salem): optional purpose line per chatroom 1–7 ("Buy, Sell, Trade"), shown in the right panel in place of
+//                the built-in description (blank = the built-in one). 30 pages × 7 rooms = 210 rooms, each its own title + purpose.
 //   bg1          "Background image 1" (the messages area): a LIST; the chat picks one at random each time it opens, and the "B" button
 //                walks through them one at a time
 //   bg2 / bg3 / bg4   the header / the right panel / the footer (one picture each)
@@ -24,6 +26,7 @@ import { queuePictureAsset } from './picture-assets.js';
 import { CHAT_PAGE_NAMES } from './chat-rooms.js';
 const SITE_OWNER = 1;
 export const CHAT_TITLE_MAX = 60;
+export const ROOM_DESCRIPTION_MAX = 300; // 22.083
 export const BACKGROUNDS_MAX = 200;
 export const MERGE_MODES = ['none', 'all', '1and3'];
 /** A picture address we will put in a page's CSS: a path on this site, an image file, nothing that could break out of url("…"). */
@@ -49,12 +52,12 @@ const parseList = (value) => {
         return [];
     }
 };
-const parseTitles = (value) => {
+const parseTitles = (value, max = CHAT_TITLE_MAX) => {
     try {
         const raw = JSON.parse(value || '{}');
         const out = {};
         for (let room = 1; room <= 7; room++) {
-            const t = cleanText(raw?.[room], CHAT_TITLE_MAX);
+            const t = cleanText(raw?.[room], max);
             if (t)
                 out[String(room)] = t;
         }
@@ -64,7 +67,7 @@ const parseTitles = (value) => {
         return {};
     }
 };
-const emptyLook = (page) => ({ page, title: '', roomTitles: {}, bg1: [], bg2: '', bg3: '', bg4: '', merge: 'none' });
+const emptyLook = (page) => ({ page, title: '', roomTitles: {}, roomDescriptions: {}, bg1: [], bg2: '', bg3: '', bg4: '', merge: 'none' });
 let cache = null;
 export async function allLooks() {
     if (cache && Date.now() - cache.at < 10000)
@@ -77,7 +80,8 @@ export async function allLooks() {
         if (!(row.page >= 1 && row.page <= CHAT_PAGE_NAMES.length))
             continue;
         looks.set(row.page, {
-            page: row.page, title: cleanText(row.title, CHAT_TITLE_MAX), roomTitles: parseTitles(row.room_titles), bg1: parseList(row.bg1),
+            page: row.page, title: cleanText(row.title, CHAT_TITLE_MAX), roomTitles: parseTitles(row.room_titles),
+            roomDescriptions: parseTitles(row.room_descriptions, ROOM_DESCRIPTION_MAX), bg1: parseList(row.bg1),
             bg2: cleanPictureUrl(row.bg2) || '', bg3: cleanPictureUrl(row.bg3) || '', bg4: cleanPictureUrl(row.bg4) || '',
             merge: MERGE_MODES.includes(String(row.merge_mode)) ? row.merge_mode : 'none',
         });
@@ -97,6 +101,14 @@ export function checkLook(page, body) {
             return { error: `Chatroom ${room}'s title can be up to ${CHAT_TITLE_MAX} characters.` };
         if (t)
             roomTitles[String(room)] = t;
+    }
+    const roomDescriptions = {}; // 22.083
+    for (let room = 1; room <= 7; room++) {
+        const t = cleanText(body?.roomDescriptions?.[room], ROOM_DESCRIPTION_MAX + 1);
+        if (t.length > ROOM_DESCRIPTION_MAX)
+            return { error: `Chatroom ${room}'s purpose can be up to ${ROOM_DESCRIPTION_MAX} characters.` };
+        if (t)
+            roomDescriptions[String(room)] = t;
     }
     if (!Array.isArray(body?.bg1 ?? []))
         return { error: 'Background image 1 must be a list.' };
@@ -124,7 +136,7 @@ export function checkLook(page, body) {
     const merge = MERGE_MODES.includes(String(body?.merge)) ? body.merge : null;
     if (!merge)
         return { error: 'Pick how the backgrounds join: separate, all four as one, or 1 and 3 as one.' };
-    return { look: { page, title, roomTitles, bg1, bg2, bg3, bg4, merge } };
+    return { look: { page, title, roomTitles, roomDescriptions, bg1, bg2, bg3, bg4, merge } };
 }
 const router = Router();
 const pageOf = (value) => {
@@ -149,7 +161,7 @@ router.get('/api/admin/chatroom-looks', requireAuth, async (req, res) => {
         return res.status(403).json({ error: 'Only user id 1 can change the chatrooms.' });
     cache = null;
     res.set('Cache-Control', 'no-store');
-    res.json({ looks: [...(await allLooks()).values()], pageNames: CHAT_PAGE_NAMES, limits: { title: CHAT_TITLE_MAX, backgrounds: BACKGROUNDS_MAX } });
+    res.json({ looks: [...(await allLooks()).values()], pageNames: CHAT_PAGE_NAMES, limits: { title: CHAT_TITLE_MAX, backgrounds: BACKGROUNDS_MAX, description: ROOM_DESCRIPTION_MAX } });
 });
 router.put('/api/admin/chatroom-looks/:page', requireAuth, async (req, res) => {
     try {
@@ -163,7 +175,8 @@ router.put('/api/admin/chatroom-looks/:page', requireAuth, async (req, res) => {
             return res.status(400).json({ error: checked.error });
         const { look } = checked;
         const values = {
-            title: look.title || null, room_titles: Object.keys(look.roomTitles).length ? JSON.stringify(look.roomTitles) : null, bg1: JSON.stringify(look.bg1),
+            title: look.title || null, room_titles: Object.keys(look.roomTitles).length ? JSON.stringify(look.roomTitles) : null,
+            room_descriptions: Object.keys(look.roomDescriptions).length ? JSON.stringify(look.roomDescriptions) : null, bg1: JSON.stringify(look.bg1),
             bg2: look.bg2 || null, bg3: look.bg3 || null, bg4: look.bg4 || null, merge_mode: look.merge, updated_at: new Date().toISOString(), updated_by: SITE_OWNER,
         };
         await db.insertInto('ChatroomLooks').values({ page, ...values }).onConflict(oc => oc.column('page').doUpdateSet(values)).execute();

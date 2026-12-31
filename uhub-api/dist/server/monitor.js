@@ -18,6 +18,7 @@ import { addSalesStatsRoutes } from './store/sales-stats.js'; // 21.028
 import { addMillionPixelStatsRoutes, noteMillionPixelClick } from './million-pixel-stats.js'; // 22.038
 import { addGardenBuxStatsRoutes, noteGardenBuxClick } from './gardenbux-stats.js'; // 22.041 (Salem): Traffic page 21 TheGardenBux
 import { addWaterfallStatsRoutes, noteWaterfallClick } from './waterfall-stats.js'; // README-UnionWaterfall11.md (V5.01.01): Traffic page 22 UnionWaterfall#11
+import { addChatStatsRoutes } from './chat-stats.js'; // 22.083: Traffic page 23 Chat (counts only)
 import { addErrorTraceRoutes, newRequestId, recordTrace, startTraceCleanup } from './error-trace.js'; // 21.031
 import { addExtraRoutes, backupsInfo, containerReadings, noteAnswerForAlerts, noteAuthAnswer, noteCheckResult, noteMemberRequest, openAlertCount, runAlertRules, sampleContainers } from './monitor-extras.js';
 const HOUR = 60 * 60 * 1000;
@@ -887,6 +888,7 @@ export function monitorRouter(app) {
     addMillionPixelStatsRoutes(router, authenticate); // 22.038 (Salem): Million-Pixel page 20, user id 1 only
     addGardenBuxStatsRoutes(router, authenticate); // 22.041 (Salem): TheGardenBux page 21, every Traffic viewer (watch only)
     addWaterfallStatsRoutes(router, authenticate); // README-UnionWaterfall11.md (V5.01.01): UnionWaterfall#11 page 22, every Traffic viewer (watch only)
+    addChatStatsRoutes(router, authenticate); // 22.083: Chat page 23, every Traffic viewer (watch only)
     addErrorTraceRoutes(router, authenticate); // 21.031 (Salem A): Error traces pages, user id 1 only
     return router;
 }

@@ -86,16 +86,27 @@ export async function setBanFlags(userId: number, kind: 'removed' | 'permaban') 
   if (userId === NEVER_BANNED_ID) return;
   await db.updateTable('users').set(kind === 'permaban' ? { is_permabanned: 1, is_banned_from_umimatch: 1 } as any : { is_banned_from_umimatch: 1 } as any)
     .where('id', '=', userId).execute();
+  if (kind === 'permaban') await markPermabanStart(userId, true);
   forgetSiteBans(userId);
 }
 
 export const CHATS_BAN_TEXT = 'You have been banned from the uHome-Hub chat rooms. Please contact an admin if you think this is a mistake.';
 export const WORLDFEED_BAN_TEXT = 'You have been banned from the World Feed. Please contact an admin if you think this is a mistake.';
 
+/** 22.083: when a PermaBan starts, users.permabanned_at is set (one appeal per ban = per start time); lifting it clears the time, and a
+ *  lifted ban also clears ban_appeal_blocked. A ban set by hand in uhub-sqlite-web has no time: its appeal key is "before-appeals". */
+export async function markPermabanStart(userId: number, on: boolean) {
+  try {
+    if (on) await db.updateTable('users').set({ permabanned_at: new Date().toISOString() } as any).where('id', '=', userId).where('permabanned_at', 'is', null).execute();
+    else await db.updateTable('users').set({ permabanned_at: null, ban_appeal_blocked: 0 } as any).where('id', '=', userId).execute();
+  } catch { /* an older database without the columns: the ban itself still works */ }
+}
+
 /** 13.055: the switches Reports can flip (never for user 1). Returns false when nothing could be changed. */
 export async function setAccountSwitch(userId: number, column: 'is_permabanned' | 'is_banned_from_chats' | 'is_banned_from_worldfeed', on: boolean) {
   if (!userId || userId === NEVER_BANNED_ID) return false;
   const result = await db.updateTable('users').set({ [column]: on ? 1 : 0 } as any).where('id', '=', userId).executeTakeFirst();
+  if (column === 'is_permabanned') await markPermabanStart(userId, on);
   forgetSiteBans(userId);
   return Number(result.numUpdatedRows) > 0;
 }
@@ -111,7 +122,9 @@ export async function banStatus(req: Request): Promise<Flags> {
 
 // Requests a PermaBanned account (or, for log-in / sign-up, a PermaBanned address) may still make: ban status, log out,
 // and the anonymous page counters.
-const ALWAYS_ALLOWED = /^\/api\/(ban-status|auth\/logout|monitor\/beacon)\/?$/i;
+// 22.083: + the ban appeal routes (/api/ban-appeal…), which use their own short appeal key, never the login cookie (ban-appeals.ts).
+// ~~const ALWAYS_ALLOWED = /^\/api\/(ban-status|auth\/logout|monitor\/beacon)\/?$/i;~~
+const ALWAYS_ALLOWED = /^\/api\/(ban-status|auth\/logout|monitor\/beacon|ban-appeal(\/[a-z-]+)?)\/?$/i;
 const ENTRY_DOORS = /^\/api\/auth\/(login|signup)\/?$/i;
 
 /** Mounted before every /api route (index.ts). Anonymous visitors pass, apart from log-in / sign-up from a banned address. */

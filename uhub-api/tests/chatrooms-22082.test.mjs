@@ -114,7 +114,8 @@ test('chatrooms #01–#30 against a running API: today only, archive, dots, moti
   const clients = [];
   const start = async testNow => {
     const port = await freePort();
-    const env = { ...process.env, DATA_DIRECTORY: directory, LOGS_DIRECTORY: directory, NODE_ENV: 'test', JWT_SECRET: SECRET, UMINION_STORE_SYNC: 'off', UMINION_TEST_NOW: testNow, UMINION_CHAT_SEND_WAIT_MS: String(SEND_WAIT_MS) };
+    const env = { ...process.env, DATA_DIRECTORY: directory, LOGS_DIRECTORY: directory, NODE_ENV: 'test', JWT_SECRET: SECRET, UMINION_STORE_SYNC: 'off', UMINION_TEST_NOW: testNow, UMINION_CHAT_SEND_WAIT_MS: String(SEND_WAIT_MS), UMINION_CHAT_ARCHIVE_KEEP_DAYS: '3650',
+      UMINION_CHAT_GUEST_WAIT_MS: '0' }; // 22.083: keep the sample days (7-day clean-up); guests' 5-minute slow mode off here, so this test still checks the 3-a-minute limit for visitors (chatrooms-22083 tests slow mode)
     child = spawn(process.execPath, ['--input-type=module', '-e', `const {startServer}=await import(${JSON.stringify(dist('index.js'))}); await startServer(${port});`],
       { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
     child.stderr.on('data', chunk => { errors = (errors + chunk.toString()).slice(-16000); });

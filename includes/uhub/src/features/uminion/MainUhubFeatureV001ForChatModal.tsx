@@ -13,6 +13,11 @@
 //        Page #10 keeps its tab row.
 //   I.6  the title and the background pictures come from Admin Hub → 💬 Chatrooms (user id 1; chat-look.ts fetchChatLook). B walks through
 //        "Background image 1" one picture at a time, the messages and the right panel drawn as one picture.
+// README 22.083 (MiiiiniPatchUpdate, Salem 2026-12-31; README section 32) added: each room's own purpose line, a picture per message, side
+// threads ("3 replies" opens the thread in the right panel), safe link previews, /roll and /flip lines, the personal-info warning, guests'
+// slow mode and Sign Up nudge, Follow, invite links for member rooms, Translate + easy font + high contrast + keyboard keys + big buttons +
+// low data in A, and on phones: swipe between rooms, pull for earlier messages, a light buzz when your message went out, the draft keeper,
+// "sending…" while offline, and the tablet split view (room list on the left).
 // Import React hooks for state management and lifecycle management
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 // Import Socket.IO for real-time chat functionality
@@ -33,6 +38,8 @@ import { Textarea } from '../../components/ui/textarea';
 import { useAuth } from '../../hooks/useAuth';
 // Import Lucide React icons for UI elements
 import { ChevronLeft, ChevronRight, ChevronDown, User as UserIcon, Palette, Type, Loader2, Menu, Image as ImageIcon, Lock, Gavel } from 'lucide-react';
+import { Languages, Bell, BellRing, MessagesSquare, Camera, Link2 } from 'lucide-react'; // 22.083
+import { looksPersonal, hasLinkText, drafts, outbox, buzz, translateMessages, TRANSLATE_HELP, peekSharedText, clearSharedText, type OutboxItem } from './chat-helpers'; // 22.083
 // Import Popover component for context menus
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 // Import user profile modal component
@@ -80,10 +87,17 @@ interface Message {
   // 22.082 (Salem D, G): archived messages carry their day and their archive row
   day?: string | null;
   archiveId?: number;
+  // 22.083: one picture, side threads, a server-made /roll or /flip line, the safe link preview
+  picture?: string | null;
+  threadParentId?: number | null;
+  threadCount?: number;
+  system?: 'roll' | 'flip' | null;
+  preview?: { url: string; title: string; site: string; image: string | null } | null;
+  archived?: boolean;
 }
 
 /** 13.055: a member-made room (uHome-Hub chat #10 → "+ User Created Chatrooms"). */
-interface UserRoom { id: number; title: string; creator: string; isMine: boolean; bannedMe: boolean; online: number }
+interface UserRoom { id: number; title: string; creator: string; isMine: boolean; bannedMe: boolean; online: number; isPrivate?: boolean; mayEnter?: boolean }
 
 interface User {
   username: string;
@@ -103,6 +117,9 @@ const MOTION_TAB = 6; // chatroom 7
 const MOTION_TITLE_MAX = 24;
 const MOTION_TEXT_MAX = 10_000;
 const MESSAGE_MAX = 2000;
+const GUEST_MESSAGE_MAX = 1000; // 22.083 (Salem): guests write up to half the usual length
+// 22.083: these refusals put the message back in the box, to fix or send later.
+const RESTORE_CODES = new Set(['too-fast', 'guest-wait', 'copy-paste', 'guest-link', 'guest-length', 'guest-picture', 'raid-locked', 'picture-gone']);
 
 const MainUhubFeatureV001ForChatModal: React.FC<MainUhubFeatureV001ForChatModalProps> = (
    {
@@ -133,6 +150,28 @@ const [chatNotice, setChatNotice] = useState('');
 const [sendWaitUntil, setSendWaitUntil] = useState(0);
 const [clockTick, setClockTick] = useState(0);
 const lastSentRef = useRef<{ content: string; replyTo: Message | null } | null>(null);
+// 22.083: side threads (the thread opens in the right panel), the picture waiting to be sent, the personal-info question, guests' nudge,
+// followed rooms, translations, raid locks and "sending…" while offline.
+const [threadParent, setThreadParent] = useState<Message | null>(null);
+const [threadMessages, setThreadMessages] = useState<Message[]>([]);
+const [threadLoading, setThreadLoading] = useState(false);
+const threadParentRef = useRef<Message | null>(null);
+threadParentRef.current = threadParent;
+const [threadText, setThreadText] = useState('');
+const [pendingPicture, setPendingPicture] = useState<{ pictureId: number; url: string } | null>(null);
+const [pictureBusy, setPictureBusy] = useState(false);
+const pictureInputRef = useRef<HTMLInputElement>(null);
+const [personalAsk, setPersonalAsk] = useState<string | null>(null);
+const [guestNudge, setGuestNudge] = useState(false);
+const [following, setFollowing] = useState<Set<string>>(new Set());
+const [translations, setTranslations] = useState<Map<number, string>>(new Map());
+const [raidLockedUntil, setRaidLockedUntil] = useState<string | null>(null);
+const [outboxItems, setOutboxItems] = useState<OutboxItem[]>(() => outbox.all());
+const deliveredRef = useRef(0); // my messages on their way: the light buzz when one comes back
+const messageInputRef = useRef<HTMLInputElement>(null);
+const [inviteOpen, setInviteOpen] = useState(false);
+const [invites, setInvites] = useState<{ token: string; expiresAt: string; uses: number; link: string }[] | null>(null);
+const [roomPrivate, setRoomPrivate] = useState(false);
 useEffect(() => {
   if (sendWaitUntil <= Date.now()) return;
   const timer = window.setInterval(() => { setClockTick(t => t + 1); if (Date.now() >= sendWaitUntil) { window.clearInterval(timer); setChatNotice(''); } }, 1000);
@@ -292,9 +331,11 @@ const waitSeconds = Math.max(0, Math.ceil((sendWaitUntil - Date.now()) / 1000)) 
     // 13.055: thumbs changed / your own vote / a message deleted at 30 net 👎 / you were banned from a member-made room.
     socket.on('messageVotes', (update: { id: number; upvotes: number; downvotes: number }) => {
       setMessages(current => current.map(m => (m.id === update.id ? { ...m, upvotes: update.upvotes, downvotes: update.downvotes } : m)));
+      setThreadMessages(current => current.map(m => (m.id === update.id ? { ...m, upvotes: update.upvotes, downvotes: update.downvotes } : m))); // 22.083
     });
     socket.on('myMessageVote', (update: { id: number; myVote: number }) => {
       setMessages(current => current.map(m => (m.id === update.id ? { ...m, myVote: update.myVote } : m)));
+      setThreadMessages(current => current.map(m => (m.id === update.id ? { ...m, myVote: update.myVote } : m))); // 22.083
     });
     socket.on('messageDeleted', (update: { id: number }) => {
       setMessages(current => current.filter(m => m.id !== update.id));
@@ -306,6 +347,30 @@ const waitSeconds = Math.max(0, Math.ceil((sendWaitUntil - Date.now()) / 1000)) 
       setMessages([]);
       setRoomNotice(info.message);
     });
+    // 22.083: thread counts, safe link previews, side threads, room rules (guests, raid locks), held messages, the guest nudge.
+    socket.on('threadCount', (update: { id: number; count: number }) => {
+      setMessages(current => current.map(m => (m.id === update.id ? { ...m, threadCount: update.count } : m)));
+    });
+    socket.on('messagePreview', (update: { id: number; preview: Message['preview'] }) => {
+      setMessages(current => current.map(m => (m.id === update.id ? { ...m, preview: update.preview } : m)));
+      setThreadMessages(current => current.map(m => (m.id === update.id ? { ...m, preview: update.preview } : m)));
+    });
+    socket.on('loadedThread', (payload: { parentId: number; parent: Message | null; messages: Message[]; gone?: boolean }) => {
+      if (threadParentRef.current?.id !== payload.parentId) return;
+      setThreadLoading(false);
+      if (payload.parent) setThreadParent(current => (current ? { ...current, ...payload.parent, archived: current.archived } : current));
+      setThreadMessages(payload.messages || []);
+      if (payload.gone) setChatNotice('That thread moved into Earlier days.');
+    });
+    socket.on('roomRules', (rules: { room: string; raidLockedUntil: string | null }) => {
+      if (rules.room === roomRef.current) setRaidLockedUntil(rules.raidLockedUntil);
+    });
+    socket.on('roomRaidLocked', (info: { room: string; until: string }) => {
+      if (info.room === roomRef.current) setRaidLockedUntil(info.until);
+    });
+    socket.on('messageHeld', (info: { message: string }) => { deliveredRef.current = Math.max(0, deliveredRef.current - 1); setChatNotice(info.message); });
+    socket.on('guestNudge', () => { if (!userRef.current) setGuestNudge(true); });
+
     // 22.082 (Salem H): someone made, approved or voted… the motion lists of this chatroom 7 load again.
     socket.on('motionsChanged', () => { setMotionsRefresh(n => n + 1); });
 
@@ -328,6 +393,14 @@ const waitSeconds = Math.max(0, Math.ceil((sendWaitUntil - Date.now()) / 1000)) 
           });
 
           socket.on('receiveMessage', (message: Message) => {
+  // 22.083: my own message is back from the server: a light buzz on phones (the "delivered tap").
+  if (deliveredRef.current > 0 && userRef.current && message.username === userRef.current.username) { deliveredRef.current -= 1; buzz(); }
+  else if (deliveredRef.current > 0 && !userRef.current && message.is_anonymous) { deliveredRef.current -= 1; buzz(); }
+  // 22.083: a side-thread reply shows only in its thread (open in the right panel), never in the room itself.
+  if (message.threadParentId) {
+    if (threadParentRef.current?.id === message.threadParentId) setThreadMessages(current => [...current, message]);
+    return;
+  }
   setMessages((prevMessages) => [...prevMessages, message]);
   rememberRoomMessages(roomRef.current, (recentRoomMessages.get(roomRef.current)?.messages || []).concat(message), recentRoomMessages.get(roomRef.current)?.hasMore ?? false);
   setIsLoadingMessages(false);
@@ -386,9 +459,11 @@ socket.on('error', (error: any) => {
   // 13.044: the server now refuses some things (logged-in-only rooms for guests, too-long messages, talking bans): say why.
   if (error?.message) setChatNotice(String(error.message));
   if (error?.code === 'motion-refused') motionPendingRef.current = false; // 22.082: the motion stays in its box, to fix and send again
-  if (error?.code === 'too-fast') {
+  if (RESTORE_CODES.has(error?.code)) { // ~~only 'too-fast'~~ (22.083: + the guests' and copy-paste refusals)
     motionPendingRef.current = false;
-    setSendWaitUntil(Date.now() + Math.max(1000, Number(error.waitMs) || 60_000));
+    deliveredRef.current = Math.max(0, deliveredRef.current - 1);
+    if (['too-fast', 'guest-wait', 'copy-paste'].includes(error.code)) setSendWaitUntil(Date.now() + Math.max(1000, Number(error.waitMs) || 60_000));
+    if (error.code === 'raid-locked' && error.until) setRaidLockedUntil(String(error.until));
     const last = lastSentRef.current;
     if (last) { setNewMessage(current => current || last.content); setReplyTo(current => current || last.replyTo); lastSentRef.current = null; }
   }
@@ -407,6 +482,9 @@ socket.on('error', (error: any) => {
   useEffect(() => {
     if (!isOpen || !roomName) return; // 13.055: the member-made rooms list has no room of its own
     setReplyTo(null);
+    // 22.083: each room has its own thread, translations, raid lock note and kept draft.
+    setThreadParent(null); setThreadMessages([]); setTranslations(new Map()); setRaidLockedUntil(null); setPersonalAsk(null);
+    setNewMessage(current => peekSharedText() ? current : drafts.get(roomName));
     setShowArchive(false); // 22.082: each room has its own earlier days
     setArchivedMessages([]);
     setArchiveBeforeId(null);
@@ -515,8 +593,24 @@ socket.on('error', (error: any) => {
  useEffect(() => { if (motionBlockedBecause && motionMode && !motionPendingRef.current) setMotionMode(false); }, [motionBlockedBecause, motionMode]);
  const handleClock = useCallback((clock: MotionClock | null) => setMotionClock(clock), []);
 
- const handleSendMessage = () => {
-   if (!newMessage.trim() || !socketRef.current || !roomName) return;
+ // 22.083: a message to send (the room's box or the thread's box) goes through the same checks: guests' rules, the personal-info question,
+ // and "sending…" while there is no connection.
+ const sendNow = (payload: { content: string; replyToId?: number; threadParentId?: number; pictureId?: number }) => {
+   const socket = socketRef.current;
+   if (!socket?.connected || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+     if (payload.pictureId) { setChatNotice('No connection: the picture goes once you are back online. Try again then.'); return false; }
+     const item = outbox.add({ room: roomName, content: payload.content, isAnonymous, ...(payload.replyToId ? { replyToId: payload.replyToId } : {}),
+       ...(payload.threadParentId ? { threadParentId: payload.threadParentId } : {}) });
+     setOutboxItems(outbox.all());
+     setChatNotice('No connection right now: your message shows as "sending…" and goes out when you are back online.');
+     return !!item;
+   }
+   deliveredRef.current += 1;
+   socket.emit('sendMessage', { room: roomName, isAnonymous, ...payload });
+   return true;
+ };
+ const handleSendMessage = (confirmed = false) => {
+   if ((!newMessage.trim() && !pendingPicture) || !socketRef.current || !roomName) return;
    if (sendWaitUntil > Date.now()) { setChatNotice(`You can send 3 messages a minute. Please wait ${waitSeconds} second${waitSeconds === 1 ? '' : 's'}.`); return; }
    if (motionMode) {
      const title = motionTitle.replace(/\s+/g, ' ').trim();
@@ -525,15 +619,138 @@ socket.on('error', (error: any) => {
      socketRef.current.emit('sendMessage', { room: roomName, content: newMessage, isAnonymous: false, motion: { title } });
      return; // the box empties when the motion comes back from the server (receiveMessage)
    }
+   const content = newMessage.trim() || '📷';
+   if (!user) { // 22.083 (Salem): guests: half the length, no links (the server checks again)
+     if (content.length > GUEST_MESSAGE_MAX) { setChatNotice(`Guests can write up to ${GUEST_MESSAGE_MAX.toLocaleString('en-US')} characters. Log in for 2,000.`); return; }
+     if (hasLinkText(content)) { setChatNotice('Guests cannot post links. Log in or sign up to share a link.'); return; }
+   }
+   // 22.083 (Salem): "This is public, send anyway?" before a message that looks like a phone number, an email or a home address.
+   const personal = confirmed ? null : looksPersonal(content);
+   if (personal) { setPersonalAsk(personal); return; }
+   setPersonalAsk(null);
    lastSentRef.current = { content: newMessage, replyTo };
-   socketRef.current.emit('sendMessage', {
-     room: roomName,
-     content: newMessage,
-     isAnonymous,
-     ...(replyTo ? { replyToId: replyTo.id } : {}), // 13.055
-   });
+   const sent = sendNow({ content, ...(replyTo ? { replyToId: replyTo.id } : {}), ...(pendingPicture ? { pictureId: pendingPicture.pictureId } : {}) });
+   if (!sent) return;
    setNewMessage('');
+   drafts.set(roomName, '');
    setReplyTo(null);
+   setPendingPicture(null);
+ };
+ // 22.083: the draft keeper (each room's unsent text stays in this browser for 7 days).
+ useEffect(() => { if (roomName && !motionMode) { const t = window.setTimeout(() => drafts.set(roomName, newMessage), 400); return () => window.clearTimeout(t); } return undefined; }, [newMessage, roomName, motionMode]);
+ // 22.083: what was shared from the phone's share menu waits in the box of the first chat room opened.
+ useEffect(() => {
+   if (!isOpen) return;
+   const shared = peekSharedText();
+   if (!shared) return;
+   clearSharedText();
+   setNewMessage(shared);
+   setChatNotice('Shared from your phone: pick the room, then press Send.');
+ }, [isOpen]);
+ // 22.083: "sending…": messages typed with no connection go out once it is back (3 a minute, like any message).
+ const flushOutbox = useCallback(() => {
+   const socket = socketRef.current;
+   if (!socket?.connected || navigator.onLine === false) return;
+   const waiting = outbox.all();
+   for (const item of waiting.slice(0, 3)) {
+     outbox.remove(item.id);
+     deliveredRef.current += 1;
+     socket.emit('sendMessage', { room: item.room, content: item.content, isAnonymous: item.isAnonymous,
+       ...(item.replyToId ? { replyToId: item.replyToId } : {}), ...(item.threadParentId ? { threadParentId: item.threadParentId } : {}) });
+   }
+   setOutboxItems(outbox.all());
+ }, []);
+ useEffect(() => {
+   if (!isOpen) return;
+   const online = () => flushOutbox();
+   window.addEventListener('online', online);
+   const timer = window.setInterval(() => { if (outbox.all().length) flushOutbox(); }, 65_000);
+   const first = window.setTimeout(() => flushOutbox(), 1500);
+   return () => { window.removeEventListener('online', online); window.clearInterval(timer); window.clearTimeout(first); };
+ }, [isOpen, flushOutbox]);
+
+ // 22.083 (Salem): side threads. "3 replies" (or "Reply in thread") opens the thread in the right panel; today's from the room, an earlier
+ // day's from the archive (it moved there with its message at midnight).
+ const openThread = (msg: Message) => {
+   setThreadParent(msg);
+   setThreadMessages([]);
+   setThreadLoading(true);
+   setThreadText('');
+   socketRef.current?.emit('loadThread', { room: roomName, parentId: msg.id, ...(msg.archived || msg.archiveId ? { archived: true } : {}) });
+ };
+ const sendThreadReply = () => {
+   const text = threadText.trim();
+   if (!text || !threadParent || threadParent.archived || threadParent.archiveId) return;
+   if (sendWaitUntil > Date.now()) { setChatNotice(`You can send 3 messages a minute. Please wait ${waitSeconds} seconds.`); return; }
+   if (!user && hasLinkText(text)) { setChatNotice('Guests cannot post links. Log in or sign up to share a link.'); return; }
+   if (looksPersonal(text) && !window.confirm('This is public, send anyway?')) return;
+   if (sendNow({ content: text, threadParentId: threadParent.id })) setThreadText('');
+ };
+
+ // 22.083 (Salem): one picture per message (members only): checked and re-saved by the server like TheGardenBux comments (15 MB).
+ const choosePicture = async (file: File | undefined) => {
+   if (!file) return;
+   if (!user) { setChatNotice('Log in to share pictures in the chat rooms.'); return; }
+   if (file.size > 15 * 1024 * 1024) { setChatNotice('Pictures can be up to 15 MB.'); return; }
+   setPictureBusy(true);
+   try {
+     const form = new FormData();
+     form.append('picture', file);
+     const response = await fetch('/api/chat/picture', { method: 'POST', credentials: 'include', body: form });
+     const data = await response.json().catch(() => ({}));
+     if (!response.ok) { setChatNotice(data.error || 'The picture could not be added.'); return; }
+     setPendingPicture({ pictureId: data.pictureId, url: data.url });
+   } catch { setChatNotice('The picture could not be added just now.'); } finally {
+     setPictureBusy(false);
+     if (pictureInputRef.current) pictureInputRef.current.value = '';
+   }
+ };
+
+ // 22.083 (Salem): follow a room: a short note ("12 new messages in #28 Sports, Chatroom 1") at most once an hour while it is busy.
+ useEffect(() => {
+   if (!isOpen || !user) { setFollowing(new Set()); return; }
+   fetch('/api/chat/follows', { credentials: 'include' }).then(r => (r.ok ? r.json() : { rooms: [] }))
+     .then((data: { rooms: string[] }) => setFollowing(new Set(data.rooms))).catch(() => {});
+ }, [isOpen, user]);
+ const toggleFollow = async () => {
+   if (!user || !roomName) return;
+   const on = !following.has(roomName);
+   const response = await fetch('/api/chat/follows', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: roomName, follow: on }) });
+   const data = await response.json().catch(() => ({}));
+   if (!response.ok) { setChatNotice(data.error || 'That did not work.'); return; }
+   setFollowing(current => { const next = new Set(current); if (data.following) next.add(roomName); else next.delete(roomName); return next; });
+   setChatNotice(data.following ? 'Following: you get a short note (phone or umiMail) when this room is busy and you are away.' : 'You no longer follow this room.');
+ };
+
+ // 22.083 (Salem): Translate in A. Chrome's built-in translator when the browser has it; otherwise the browser's own Translate button.
+ const translateRoom = async () => {
+   if (translations.size) { setTranslations(new Map()); return; }
+   const shown = messages.filter(m => !m.system).slice(-50);
+   const result = await translateMessages(shown.map(m => m.content));
+   if (!result) { setChatNotice(TRANSLATE_HELP); return; }
+   setTranslations(new Map(shown.map((m, i) => [m.id, result[i]])));
+ };
+
+ // 22.083 (Salem): invite links for a member-made room (its maker): 1 hour, 1 day or 7 days; making one turns the room invite-only.
+ const loadInvites = () => activeUserRoom && fetch(`/api/chatrooms/${activeUserRoom.id}/invites`, { credentials: 'include' }).then(r => (r.ok ? r.json() : { invites: [] }))
+   .then((data: { invites: { token: string; expiresAt: string; uses: number; link: string }[]; private?: boolean }) => { setInvites(data.invites); setRoomPrivate(!!data.private); }).catch(() => setInvites([]));
+ const makeInvite = async (hours: number) => {
+   if (!activeUserRoom) return;
+   const response = await fetch(`/api/chatrooms/${activeUserRoom.id}/invites`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hours }) });
+   const data = await response.json().catch(() => ({}));
+   if (!response.ok) { setChatNotice(data.error || 'The link could not be made.'); return; }
+   const link = `${window.location.origin}${data.link}`;
+   try { await navigator.clipboard.writeText(link); setChatNotice('Invite link copied. It works until ' + new Date(data.expiresAt).toLocaleString() + '.'); } catch { setChatNotice(`Invite link: ${link}`); }
+   void loadInvites();
+ };
+ const endInvite = async (token: string) => {
+   await fetch(`/api/chatrooms/invites/${encodeURIComponent(token)}/revoke`, { method: 'POST', credentials: 'include' });
+   void loadInvites();
+ };
+ const setPrivate = async (on: boolean) => {
+   if (!activeUserRoom) return;
+   await fetch(`/api/chatrooms/${activeUserRoom.id}/private`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ private: on }) });
+   setRoomPrivate(on);
  };
 
  // 22.082 (Salem I.2): ~~25 options shown 7 at a time with < and > arrows~~ (out of date). Option 1 is "Make a Motion", option 2
@@ -592,6 +809,45 @@ const getChatTabs = () => {
 const stepRoom = (direction: 1 | -1) => openTab((activeTab + direction + ROOM_COUNT) % ROOM_COUNT);
 const [roomMenuOpen, setRoomMenuOpen] = useState(false);
 const [moreOpen, setMoreOpen] = useState(false);
+// 22.083 (Salem, A option "keys"): on computers, Alt+← / Alt+→ change rooms, Esc closes a thread (then the window), / jumps to the box.
+useEffect(() => {
+  if (!isOpen || !lookPrefs.keys) return;
+  const onKey = (event: KeyboardEvent) => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement)?.tagName || '') || (event.target as HTMLElement)?.isContentEditable;
+    if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight') && modalNumber !== 10) { event.preventDefault(); stepRoom(event.key === 'ArrowLeft' ? -1 : 1); return; }
+    if (event.key === 'Escape' && threadParentRef.current) { event.preventDefault(); event.stopPropagation(); setThreadParent(null); return; }
+    if (event.key === '/' && !typing) { event.preventDefault(); messageInputRef.current?.focus(); }
+  };
+  window.addEventListener('keydown', onKey, true);
+  return () => window.removeEventListener('keydown', onKey, true);
+}, [isOpen, lookPrefs.keys, modalNumber, activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
+// 22.083 (Salem): on phones, swipe left/right on the messages to change rooms (like < >), and pull down at the top for earlier messages.
+const touchRef = useRef<{ x: number; y: number; top: boolean } | null>(null);
+const onChatTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+  const t = event.touches[0];
+  touchRef.current = { x: t.clientX, y: t.clientY, top: event.currentTarget.scrollTop <= 0 };
+};
+const onChatTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+  const start = touchRef.current;
+  touchRef.current = null;
+  if (!start) return;
+  const t = event.changedTouches[0];
+  const dx = t.clientX - start.x;
+  const dy = t.clientY - start.y;
+  if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy) && modalNumber !== 10 && !threadParentRef.current) { stepRoom(dx < 0 ? 1 : -1); return; }
+  if (start.top && dy > 80 && Math.abs(dy) > 2 * Math.abs(dx) && hasMoreMessages && !isLoadingPreviousMessages && !showArchive) loadPreviousMessages();
+};
+// 22.083 (Salem): tablets in landscape: the room list on the left, the chat on the right.
+const [tabletSplit, setTabletSplit] = useState(false);
+useEffect(() => {
+  if (typeof window === 'undefined' || !window.matchMedia) return;
+  const query = window.matchMedia('(min-width: 768px) and (max-width: 1366px) and (orientation: landscape) and (pointer: coarse)');
+  const update = () => setTabletSplit(query.matches);
+  update();
+  query.addEventListener?.('change', update);
+  return () => query.removeEventListener?.('change', update);
+}, []);
+const splitRooms = tabletSplit && modalNumber !== 10;
 
  // 22.082 (Salem I.3): T steps through the metallic text colours, the palette through the metallic backgrounds (and shows colour instead of
  // pictures), B through the pictures of "Background image 1".
@@ -734,17 +990,18 @@ const dayLabel = (day: string | null | undefined) => {
   const colourBackground = lookPrefs.background === null ? pageBackground(modalNumber)
     : metallicBackground(BACKGROUND_CHOICES[lookPrefs.background].h, BACKGROUND_CHOICES[lookPrefs.background].s);
   const scrim = 'linear-gradient(rgba(0,0,0,0.38), rgba(0,0,0,0.38))'; // a light shade over pictures, so writing stays readable
-  const picture1 = picturesOn && pictureList.length ? pictureList[pictureIndex % pictureList.length] : '';
+  const picturesOnNow = picturesOn && !lookPrefs.lowData && !lookPrefs.contrast; // 22.083: low data / high contrast = no pictures
+  const picture1 = picturesOnNow && pictureList.length ? pictureList[pictureIndex % pictureList.length] : '';
   const layer = (url: string) => (url ? `${scrim}, ${cssUrl(pictureAsset(url) || url)} center / cover no-repeat` : undefined);
   // B always draws the messages and the right panel as one picture (Salem: "treating right panel (3) and (1) as one merged image").
   const merge = !look ? 'none' : walkingPictures && look.merge === 'none' ? '1and3' : look.merge;
   const areaPictures = {
     whole: merge === 'all' ? layer(picture1) : undefined,
-    header: merge !== 'all' && picturesOn ? layer(look?.bg2 || '') : undefined,
+    header: merge !== 'all' && picturesOnNow ? layer(look?.bg2 || '') : undefined,
     body: merge === '1and3' ? layer(picture1) : undefined,
     chat: merge === 'none' ? layer(picture1) : undefined,
-    panel: merge === 'none' && picturesOn ? layer(look?.bg3 || '') : undefined,
-    footer: merge !== 'all' && picturesOn ? layer(look?.bg4 || '') : undefined,
+    panel: merge === 'none' && picturesOnNow ? layer(look?.bg3 || '') : undefined,
+    footer: merge !== 'all' && picturesOnNow ? layer(look?.bg4 || '') : undefined,
   };
   const pageTitle = (look?.roomTitles?.[String(activeTab + 1)] && !isUserRoomsTab ? look.roomTitles[String(activeTab + 1)] : '') || look?.title || `${pageName} Chat`;
   const inkStyle = {
@@ -752,7 +1009,10 @@ const dayLabel = (day: string | null | undefined) => {
     '--uhub-chat-ink-anon': ANONYMOUS_INK,
     '--uhub-chat-scale': String(lookPrefs.scale),
   } as React.CSSProperties;
-  const description = getChatroomDescription(activeTab);
+  // 22.083 (Salem): each room's own purpose line from Admin Hub → 💬 Chatrooms (blank = the built-in one), plus who may come in.
+  const builtInDescription = getChatroomDescription(activeTab);
+  const ownPurpose = !isUserRoomsTab ? look?.roomDescriptions?.[String(activeTab + 1)] : '';
+  const description = builtInDescription && ownPurpose ? { ...builtInDescription, access: ownPurpose, rule: builtInDescription.access } as { title: string; access: string; rule?: string } : builtInDescription as ({ title: string; access: string; rule?: string } | null);
   const tabs = getChatTabs();
   const lookButton = 'h-8 min-w-8 rounded border border-white/30 bg-black/30 px-2 text-xs font-bold text-white hover:bg-white/15';
 
@@ -761,8 +1021,10 @@ const dayLabel = (day: string | null | undefined) => {
        <Dialog open={isOpen} onOpenChange={onClose}>
           <DialogContent
             className={`${isMobile ? 'w-[95vw] h-[85vh]' : 'w-[95vw] h-[85vh]'} uhub-chat-modal flex flex-col p-0 text-white`}
-            style={{ background: areaPictures.whole ? `${areaPictures.whole}, ${colourBackground}` : colourBackground, ...inkStyle }}
-            data-chat-page={modalNumber} data-chat-merge={merge}
+            style={{ background: lookPrefs.contrast ? '#000' : areaPictures.whole ? `${areaPictures.whole}, ${colourBackground}` : colourBackground, ...inkStyle }}
+            data-chat-page={modalNumber} data-chat-merge={merge} translate="yes"
+            data-chat-easy-font={lookPrefs.easyFont ? '1' : undefined} data-chat-contrast={lookPrefs.contrast ? '1' : undefined}
+            data-chat-big-taps={lookPrefs.bigTaps ? '1' : undefined} data-chat-low-data={lookPrefs.lowData ? '1' : undefined}
           >
           <DialogHeader className="p-4 border-b border-white/20 flex-row justify-between items-center flex-shrink-0" style={{ background: areaPictures.header }} data-chat-area="2">
             {/* 22.082 (Salem I.6): the title from Admin Hub → 💬 Chatrooms. (Salem I.1) ~~T and palette at the top right~~ (out of date: bottom left). */}
@@ -787,7 +1049,16 @@ const dayLabel = (day: string | null | undefined) => {
             </div>}
 
             <div className="flex-grow flex overflow-hidden" ref={containerRef} style={{ background: areaPictures.body }} data-chat-body>
-              <div className="overflow-y-auto p-4" style={{ width: `${chatWidth}%`, background: areaPictures.chat }} data-chat-area="1">
+              {/* 22.083 (Salem): tablets in landscape: the room list on the left. */}
+              {splitRooms && <nav className="w-36 flex-shrink-0 overflow-y-auto border-r border-white/20 p-2" aria-label="Chatrooms" data-chat-split-rooms>
+                {tabs.map((tab, i) => (
+                  <button key={i} type="button" onClick={() => handleTabClick(i)} aria-current={activeTab === i ? 'true' : undefined}
+                    className={`mb-1 block w-full rounded px-2 py-2 text-left text-sm ${activeTab === i ? 'bg-orange-600 text-black' : 'bg-black/25 text-white hover:bg-white/10'} ${tab.isLoginRequired && !user ? 'opacity-50' : ''}`}>
+                    {look?.roomTitles?.[String(i + 1)] || tab.label}{tab.isProtected ? ' 🔒' : ''}</button>
+                ))}
+              </nav>}
+              <div className="overflow-y-auto p-4" style={{ width: splitRooms ? `calc(${chatWidth}% - 9rem)` : `${chatWidth}%`, background: areaPictures.chat }} data-chat-area="1"
+                onTouchStart={onChatTouchStart} onTouchEnd={onChatTouchEnd}>
                 {isUserRoomsTab && !activeUserRoom && user ? (
   <div className="space-y-3" data-user-rooms>
     {/* 13.055 (Salem): member-made chat rooms. Only signed-in members can make or go into them. */}
@@ -804,6 +1075,7 @@ const dayLabel = (day: string | null | undefined) => {
         <li key={room.id} className="flex items-center gap-2 rounded border border-white/15 bg-black/20 px-2 py-1 text-sm">
           <span className="min-w-0 flex-1 truncate"><b className="uhub-chat-ink">{room.title}</b> <span className="uhub-chat-ink text-xs">· by {room.creator}{room.isMine ? ' (yours)' : ''} · {room.online} in it</span></span>
           {room.bannedMe ? <span className="text-xs text-red-300">You were banned from this room</span>
+            : room.isPrivate && !room.mayEnter ? <span className="flex items-center gap-1 text-xs text-yellow-200"><Lock className="h-3 w-3" />Invite-only</span>
             : <Button size="sm" className="bg-cyan-700 text-white hover:bg-cyan-600" onClick={() => { setRoomNotice(''); setRoomBans(null); setActiveUserRoom(room); }}><DoorOpen className="mr-1 h-4 w-4" />Go in</Button>}
         </li>
       ))}</ul>}
@@ -850,7 +1122,10 @@ const dayLabel = (day: string | null | undefined) => {
           <span className="uhub-chat-ink text-xs opacity-75">- {formatMessageTime(msg.timestamp)}</span>
         </div>
         {msg.motionTitle && <b className="uhub-chat-ink block text-sm">{msg.motionTitle}</b>}
-        <span className={`${msg.is_anonymous ? 'uhub-chat-ink-anon' : 'uhub-chat-ink'} block whitespace-pre-wrap break-words text-sm`}>{msg.content}</span>
+        <span className={`${msg.system ? 'w-fit rounded-full border border-yellow-300/60 bg-black/40 px-3 text-yellow-200' : msg.is_anonymous ? 'uhub-chat-ink-anon' : 'uhub-chat-ink'} block whitespace-pre-wrap break-words text-sm`}>{msg.content}</span>
+        {msg.picture && <a href={msg.picture} target="_blank" rel="noopener noreferrer" className="mt-1 block w-fit"><img src={pictureAsset(msg.picture) || msg.picture} alt="Picture shared in the chat" loading="lazy" className="max-h-40 max-w-full rounded border border-white/20 object-contain" /></a>}
+        {(msg.threadCount || 0) > 0 && <button type="button" className="border-0 bg-transparent p-0 text-xs font-bold text-cyan-200 underline" onClick={() => openThread({ ...msg, archived: true })} data-chat-archive-thread={msg.id}>
+          {msg.threadCount} {msg.threadCount === 1 ? 'reply' : 'replies'}</button>}
       </div>
     ))}
   </div>
@@ -859,6 +1134,19 @@ const dayLabel = (day: string | null | undefined) => {
     {isUserRoomsTab && activeUserRoom && <div className="flex flex-wrap items-center gap-2 rounded border border-white/15 bg-black/20 px-2 py-1 text-sm" data-user-room-header>
       <b className="uhub-chat-ink w-full truncate" title={activeUserRoom.title}>{activeUserRoom.title}{activeUserRoom.isMine ? ' (your room)' : ` · by ${activeUserRoom.creator}`}</b>
       {activeUserRoom.isMine && <Button size="sm" variant="ghost" className="bg-transparent text-white hover:bg-white/10" onClick={() => (roomBans ? setRoomBans(null) : void loadRoomBans())}>{roomBans ? 'Hide banned list' : 'Banned people'}</Button>}
+      {/* 22.083 (Salem): invite links with an end date; a link makes the room invite-only. */}
+      {activeUserRoom.isMine && <Button size="sm" variant="ghost" className="bg-transparent text-white hover:bg-white/10" onClick={() => { const next = !inviteOpen; setInviteOpen(next); if (next) void loadInvites(); }} data-chat-invites>
+        <Link2 className="mr-1 h-4 w-4" />Invite links</Button>}
+      {activeUserRoom.isMine && inviteOpen && <div className="w-full space-y-1 rounded border border-white/15 bg-black/30 p-2 text-xs" data-chat-invite-panel>
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="uhub-chat-ink">New link that works for</span>
+          {[[1, '1 hour'], [24, '1 day'], [168, '7 days']].map(([hours, label]) => <Button key={hours} size="sm" className="h-7 bg-cyan-700 px-2 text-xs text-white hover:bg-cyan-600" onClick={() => void makeInvite(Number(hours))} data-chat-invite-hours={hours}>{label}</Button>)}
+        </div>
+        <label className="uhub-chat-ink flex items-center gap-2"><input type="checkbox" checked={roomPrivate} onChange={e => void setPrivate(e.target.checked)} />Invite-only (only people with a link can come in)</label>
+        {invites && (invites.length ? invites.map(i => <div key={i.token} className="flex items-center gap-2"><span className="uhub-chat-ink min-w-0 flex-1 truncate">Ends {new Date(i.expiresAt).toLocaleString()} · used {i.uses}×</span>
+          <Button size="sm" variant="ghost" className="h-6 bg-transparent px-2 text-xs text-white hover:bg-white/10" onClick={() => void endInvite(i.token)}>End link</Button></div>)
+          : <p className="uhub-chat-ink">No working links.</p>)}
+      </div>}
       <Button size="sm" variant="ghost" className="bg-transparent text-white hover:bg-white/10" onClick={() => { setActiveUserRoom(null); setRoomBans(null); setMessages([]); }}>Back to rooms</Button>
       {roomBans && <ul className="w-full space-y-1 text-xs">{roomBans.length ? roomBans.map(b => <li key={b.banId} className="flex items-center gap-2">{b.username || 'a member' /* 13.056 (QQ): ~~`#${b.userId}`~~ no account numbers for members */}
         <Button size="sm" variant="ghost" className="h-6 bg-transparent px-2 text-xs text-white hover:bg-white/10" onClick={() => void unbanFromRoom(b.banId)}>Let back in</Button></li>) : <li className="uhub-chat-ink">Nobody is banned from your room.</li>}</ul>}
@@ -897,21 +1185,44 @@ const dayLabel = (day: string | null | undefined) => {
     {msg.motionTitle && <b className="uhub-chat-ink mb-1 block" data-chat-motion-title>{msg.motionTitle}</b>}
     {isHiddenByVotes(msg.upvotes, msg.downvotes) && !shownHidden.has(msg.id)
       ? <HiddenByVotes up={msg.upvotes || 0} down={msg.downvotes || 0} onShow={() => setShownHidden(prev => new Set(prev).add(msg.id))} />
-      : <Popover>
+      : <>
+      <Popover>
         <PopoverTrigger asChild>
-          <button type="button" data-chat-message={msg.id} className={`${msg.is_anonymous ? 'uhub-chat-ink-anon' : 'uhub-chat-ink'} block w-full cursor-pointer whitespace-pre-wrap break-words rounded border-0 bg-transparent p-0 text-left hover:bg-white/5`}>{msg.content}</button>
+          {msg.system
+            /* 22.083 (Salem): /roll and /flip: written by the server, so nobody can fake one. */
+            ? <button type="button" data-chat-message={msg.id} data-chat-system={msg.system} className="block w-fit cursor-pointer rounded-full border border-yellow-300/60 bg-black/40 px-3 py-1 text-left text-sm font-bold text-yellow-200 hover:bg-white/10"
+              title="Rolled by the server: nobody can fake this line">{msg.content}</button>
+            : <button type="button" data-chat-message={msg.id} className={`${msg.is_anonymous ? 'uhub-chat-ink-anon' : 'uhub-chat-ink'} block w-full cursor-pointer whitespace-pre-wrap break-words rounded border-0 bg-transparent p-0 text-left hover:bg-white/5 ${user && msg.content.toLowerCase().includes(`@${user.username.toLowerCase()}`) ? 'ring-1 ring-yellow-300/70' : ''}`}>
+              {translations.get(msg.id) ?? msg.content}{translations.has(msg.id) && translations.get(msg.id) !== msg.content ? <span className="ml-1 text-[10px] opacity-70">(translated)</span> : null}</button>}
         </PopoverTrigger>
         <PopoverContent className="w-60" data-chat-message-menu>
           {user ? <div className="grid gap-1">
             <Button variant="ghost" className={menuGhost} onClick={() => setReplyTo(msg)}><Reply className="mr-2 h-4 w-4" />Reply</Button>
+            <Button variant="ghost" className={menuGhost} onClick={() => openThread(msg)} data-chat-open-thread={msg.id}><MessagesSquare className="mr-2 h-4 w-4" />Reply in thread</Button>
             <div className="flex items-center gap-2 px-2"><GreenThumbs up={msg.upvotes || 0} down={msg.downvotes || 0} myVote={msg.myVote} signedIn onVote={vote => voteMessage(msg, vote)} size={20} /></div>
             {activeUserRoom?.isMine && msg.username !== user.username && <Button variant="ghost" className={`${menuGhost} text-red-300`} onClick={() => void banFromRoom(msg)}><Ban className="mr-2 h-4 w-4" />Ban from my room</Button>}
             <PersonActions username={msg.username} onViewProfile={() => handleViewProfile(msg.username)} onOpenedMessages={onClose} className="grid gap-1"
               report={{ context: 'chat', messageId: msg.id, what: `${msg.username}: ${msg.content}` }} />
-          </div> : <p className="text-xs text-gray-300">Log in to reply, like, dislike, block or report.</p>}
+          </div> : <div className="grid gap-1">
+            <Button variant="ghost" className={menuGhost} onClick={() => openThread(msg)}><MessagesSquare className="mr-2 h-4 w-4" />Open thread</Button>
+            <p className="text-xs text-gray-300">Log in to reply, like, dislike, block or report.</p>
+          </div>}
         </PopoverContent>
-      </Popover>}
-    <div className="mt-0.5"><GreenThumbs up={msg.upvotes || 0} down={msg.downvotes || 0} myVote={msg.myVote} signedIn={!!user} onVote={vote => voteMessage(msg, vote)} size={14} /></div>
+      </Popover>
+      {/* 22.083 (Salem): one picture per message (hidden with the message when thumbs hide it); a tap opens the full picture. */}
+      {msg.picture && <a href={msg.picture} target="_blank" rel="noopener noreferrer" className="mt-1 block w-fit" data-chat-picture>
+        <img src={pictureAsset(msg.picture) || msg.picture} alt="Picture shared in the chat" loading="lazy" className="max-h-60 max-w-full rounded border border-white/20 object-contain" /></a>}
+      {/* 22.083 (Salem): the safe link preview (made once by the server; never in low-data mode). */}
+      {msg.preview && !lookPrefs.lowData && <a href={msg.preview.url} target="_blank" rel="noopener noreferrer nofollow ugc" className="mt-1 flex max-w-md items-center gap-2 rounded border border-white/20 bg-black/30 p-2 no-underline hover:bg-white/10" data-chat-preview>
+        {msg.preview.image && <img src={msg.preview.image} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded object-cover" />}
+        <span className="min-w-0"><b className="uhub-chat-ink block truncate text-sm">{msg.preview.title}</b><span className="uhub-chat-ink block truncate text-xs opacity-75"><Link2 className="mr-1 inline h-3 w-3" />{msg.preview.site}</span></span>
+      </a>}
+      </>}
+    <div className="mt-0.5 flex flex-wrap items-center gap-3"><GreenThumbs up={msg.upvotes || 0} down={msg.downvotes || 0} myVote={msg.myVote} signedIn={!!user} onVote={vote => voteMessage(msg, vote)} size={14} />
+      {/* 22.083 (Salem): "3 replies" opens the side thread beside the chat. */}
+      {(msg.threadCount || 0) > 0 && <button type="button" className="border-0 bg-transparent p-0 text-xs font-bold text-cyan-200 underline" onClick={() => openThread(msg)} data-chat-thread-count={msg.id}>
+        {msg.threadCount} {msg.threadCount === 1 ? 'reply' : 'replies'}</button>}
+    </div>
   </div>
 ))}
                     <div ref={messagesEndRef} />
@@ -925,6 +1236,41 @@ const dayLabel = (day: string | null | undefined) => {
               />
 
 <div className="overflow-y-auto p-4 border-l border-white/20 flex-shrink-0" style={{ width: `${100 - chatWidth}%`, background: areaPictures.panel }} data-chat-area="3">
+  {/* 22.083 (Salem): a side thread opens here, beside the chat; it moves into the archive with its message at midnight. */}
+  {threadParent ? <div className="flex h-full flex-col gap-2" data-chat-thread={threadParent.id}>
+    <div className="flex items-center justify-between gap-2">
+      <b className="uhub-chat-ink flex items-center gap-1"><MessagesSquare className="h-4 w-4" />Thread</b>
+      <Button size="sm" variant="ghost" className="bg-transparent text-white hover:bg-white/10" onClick={() => setThreadParent(null)} data-chat-thread-close>Close</Button>
+    </div>
+    <div className="rounded border border-white/20 bg-black/25 p-2 text-sm">
+      <b className={threadParent.is_anonymous ? 'uhub-chat-ink-anon' : 'uhub-chat-ink'}>{threadParent.username}</b>
+      <p className="uhub-chat-ink whitespace-pre-wrap break-words">{threadParent.content}</p>
+    </div>
+    <div className="min-h-0 flex-1 space-y-2 overflow-y-auto" data-chat-thread-list>
+      {threadLoading && <div className="uhub-skeleton h-10 w-full rounded" role="status" aria-label="Loading the thread" />}
+      {!threadLoading && !threadMessages.length && <p className="uhub-chat-ink text-xs opacity-80">No replies yet. Start the thread.</p>}
+      {threadMessages.filter(m => !blockedNames.has(m.username)).map(m => (
+        <div key={m.id} className="text-sm" data-chat-thread-row={m.id}>
+          <span className={`${m.is_anonymous ? 'uhub-chat-ink-anon' : 'uhub-chat-ink'} font-bold`}>{m.username}</span>
+          <span className="uhub-chat-ink ml-1 text-[10px] opacity-70">{formatMessageTime(m.timestamp)}</span>
+          {isHiddenByVotes(m.upvotes, m.downvotes) && !shownHidden.has(m.id)
+            ? <HiddenByVotes up={m.upvotes || 0} down={m.downvotes || 0} onShow={() => setShownHidden(prev => new Set(prev).add(m.id))} />
+            : <>
+              <p className={`${m.system ? 'w-fit rounded-full border border-yellow-300/60 bg-black/40 px-3 text-yellow-200' : m.is_anonymous ? 'uhub-chat-ink-anon' : 'uhub-chat-ink'} whitespace-pre-wrap break-words`}>{m.content}</p>
+              {m.picture && <img src={pictureAsset(m.picture) || m.picture} alt="Picture shared in the chat" loading="lazy" className="max-h-40 max-w-full rounded border border-white/20 object-contain" />}
+            </>}
+          {!m.archived && <GreenThumbs up={m.upvotes || 0} down={m.downvotes || 0} myVote={m.myVote} signedIn={!!user} onVote={vote => voteMessage(m, vote)} size={12} />}
+        </div>
+      ))}
+    </div>
+    {threadParent.archived || threadParent.archiveId
+      ? <p className="uhub-chat-ink text-xs opacity-80">This thread is from an earlier day, so it is read-only.</p>
+      : <div className="flex gap-1">
+        <Input value={threadText} onChange={e => setThreadText(e.target.value)} maxLength={user ? MESSAGE_MAX : GUEST_MESSAGE_MAX} placeholder="Reply in the thread…"
+          onKeyDown={e => { if (e.key === 'Enter') sendThreadReply(); }} disabled={isChatDisabled} className="text-white" data-chat-thread-input />
+        <Button onClick={sendThreadReply} disabled={isChatDisabled || waitSeconds > 0 || !threadText.trim()} data-chat-thread-send>{waitSeconds > 0 ? `${waitSeconds}s` : 'Send'}</Button>
+      </div>}
+  </div> : <>
   {/* 22.082 (Salem I.5): "☰  <  CH 7  >", centered, on every page but #10. */}
   {modalNumber !== 10 && <div className="mb-3 flex items-center justify-center gap-1" data-chat-room-switcher>
     <Popover open={roomMenuOpen} onOpenChange={setRoomMenuOpen}>
@@ -949,6 +1295,7 @@ const dayLabel = (day: string | null | undefined) => {
       {modalNumber === 10 && <h2 className="uhub-chat-ink font-bold text-sm mb-2">{description.title}</h2>}
       {/* 22.082 (Salem I.3): readable and recoloured by T. ~~text-xs text-gray-300~~ (out of date: hard to read) */}
       <p className={`uhub-chat-ink text-sm leading-relaxed ${modalNumber !== 10 ? 'text-center' : ''}`}>{description.access}</p>
+      {description.rule && <p className={`uhub-chat-ink mt-1 text-xs opacity-80 ${modalNumber !== 10 ? 'text-center' : ''}`} data-chat-room-rule>{description.rule}</p>}
     </div>
   )}
   {/* 22.082 (Salem H): chatroom 7's motions, above "Users Online". */}
@@ -970,11 +1317,33 @@ const dayLabel = (day: string | null | undefined) => {
     {/* 22.025 (Salem): a running count of the anonymous people in this room */}
     {!isLoadingUsers && <div className="uhub-chat-ink text-sm p-2 opacity-90" data-anonymous-count aria-live="polite">Anonymous Ppl: {anonymousCount}</div>}
   </div>
+  </>}
 </div>
             </div>
 
             <div className="p-4 border-t border-white/20 flex flex-col gap-2 flex-shrink-0" style={{ background: areaPictures.footer }} data-chat-area="4">
               {chatNotice && <p role="alert" className="text-xs text-orange-300" onClick={() => setChatNotice('')}>{chatNotice}</p>}
+              {/* 22.083 (Salem): a raid lock makes the room members-only for a while. */}
+              {raidLockedUntil && Date.parse(raidLockedUntil) > Date.now() && <p className="text-xs text-yellow-200" data-chat-raid-lock>This room is members-only until {new Date(raidLockedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</p>}
+              {/* 22.083 (Salem): after a guest's first message, a gentle line offers Sign Up. */}
+              {guestNudge && !user && <div className="flex flex-wrap items-center gap-2 rounded border border-green-400/50 bg-black/40 px-2 py-2 text-xs text-white" data-chat-guest-nudge>
+                <span className="min-w-0 flex-1">Thanks for joining in! You're free to keep chatting anonymously as much as you want, but as a guest your next message can only be sent once every 5+ minutes. Sign up to chat freely.</span>
+                <Button size="sm" className="bg-green-700 text-white hover:bg-green-600" onClick={() => { setGuestNudge(false); onClose(); window.dispatchEvent(new CustomEvent('uhub-open-auth', { detail: { mode: 'signup' } })); }} data-chat-guest-signup>Sign Up</Button>
+                <button type="button" className="border-0 bg-transparent p-0 text-white" aria-label="Close" onClick={() => setGuestNudge(false)}><CloseIcon className="h-3 w-3" /></button>
+              </div>}
+              {/* 22.083 (Salem): "This is public, send anyway?" */}
+              {personalAsk && <div className="flex flex-wrap items-center gap-2 rounded border border-yellow-400/60 bg-black/40 px-2 py-2 text-xs text-white" role="alert" data-chat-personal-ask={personalAsk}>
+                <span className="min-w-0 flex-1">This looks like {personalAsk === 'phone' ? 'a phone number' : personalAsk === 'email' ? 'an email address' : 'a home address'}. This is public, send anyway?</span>
+                <Button size="sm" variant="destructive" onClick={() => handleSendMessage(true)} data-chat-personal-send>Send anyway</Button>
+                <Button size="sm" variant="outline" className="bg-transparent text-white" onClick={() => setPersonalAsk(null)}>Edit</Button>
+              </div>}
+              {/* 22.083 (Salem): messages typed with no connection, waiting to go out. */}
+              {outboxItems.filter(item => item.room === roomName).map(item => <p key={item.id} className="uhub-chat-ink text-xs opacity-80" data-chat-outbox>sending… {item.content.slice(0, 80)}</p>)}
+              {pendingPicture && <div className="flex items-center gap-2 text-xs" data-chat-pending-picture>
+                <img src={pendingPicture.url} alt="The picture you are adding" className="h-12 w-12 rounded object-cover" />
+                <span className="uhub-chat-ink">Picture ready: it goes with your next message.</span>
+                <button type="button" className="border-0 bg-transparent p-0 text-white" aria-label="Remove the picture" onClick={() => setPendingPicture(null)}><CloseIcon className="h-3 w-3" /></button>
+              </div>}
               {replyTo && !motionMode && <div className="flex items-center gap-2 rounded border border-white/20 bg-black/20 px-2 py-1 text-xs" data-replying-to>
                 <Reply className="h-3 w-3" /><span className="uhub-chat-ink min-w-0 flex-1 truncate">Replying to <b>{replyTo.username}</b>: {replyTo.content}</span>
                 <button type="button" className="border-0 bg-transparent p-0 text-white" aria-label="Cancel reply" onClick={() => setReplyTo(null)}><CloseIcon className="h-3 w-3" /></button>
@@ -991,9 +1360,10 @@ const dayLabel = (day: string | null | undefined) => {
                   ? <Textarea placeholder="Your motion: what should the Union do, and why? (up to 10,000 characters)" maxLength={MOTION_TEXT_MAX} value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)} disabled={isChatDisabled} className="min-h-[90px] text-white" aria-label="Motion text" data-motion-text-input
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }} />
-                  : <Input placeholder="Type a message..." maxLength={MESSAGE_MAX} value={newMessage} onChange={(e) => setNewMessage(e.target.value)} disabled={isChatDisabled} onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()} className="text-white" />}
+                  : <Input ref={messageInputRef} placeholder={user ? 'Type a message... (/roll, /flip, @name)' : 'Type a message... (guests: 1,000 characters, one every 5 minutes)'} maxLength={user ? MESSAGE_MAX : GUEST_MESSAGE_MAX}
+                    value={newMessage} onChange={(e) => { setNewMessage(e.target.value); setPersonalAsk(null); }} disabled={isChatDisabled} onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()} className="text-white" data-chat-input />}
                 <div className="flex flex-col gap-1">
-                  <Button onClick={handleSendMessage} disabled={isChatDisabled || waitSeconds > 0} data-chat-send title={waitSeconds > 0 ? 'You can send 3 messages a minute.' : undefined}>{waitSeconds > 0 ? `Wait ${waitSeconds}s` : 'Send'}</Button>
+                  <Button onClick={() => handleSendMessage()} disabled={isChatDisabled || waitSeconds > 0} data-chat-send title={waitSeconds > 0 ? 'You can send 3 messages a minute.' : undefined}>{waitSeconds > 0 ? `Wait ${waitSeconds}s` : 'Send'}</Button>
                   {motionMode && <span className="uhub-chat-ink text-center text-[10px]">{newMessage.length.toLocaleString('en-US')}/10,000</span>}
                 </div>
               </div>
@@ -1004,6 +1374,10 @@ const dayLabel = (day: string | null | undefined) => {
                   onClick={() => { setMotionMode(on => !on); setReplyTo(null); }} data-make-motion>
                   <Gavel className="mr-1 h-4 w-4" />{motionMode ? 'Cancel motion' : 'Make a Motion'}</Button>
                 <Button size="sm" variant={isAnonymous ? 'secondary' : 'outline'} onClick={toggleAnonymous} className="flex-shrink-0" aria-pressed={isAnonymous} data-post-anonymously>Post Anonymously?</Button>
+                {/* 22.083 (Salem): one picture per message, members only. */}
+                <input ref={pictureInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" className="hidden" onChange={e => void choosePicture(e.target.files?.[0])} />
+                <Button size="sm" variant="outline" className="flex-shrink-0" disabled={!user || isChatDisabled || motionMode || pictureBusy} title={user ? 'Add one picture to your next message' : 'Log in to share pictures'}
+                  onClick={() => pictureInputRef.current?.click()} data-chat-add-picture><Camera className="mr-1 h-4 w-4" />{pictureBusy ? 'Adding…' : 'Picture'}</Button>
                 <Popover open={moreOpen} onOpenChange={setMoreOpen}>
                   <PopoverTrigger asChild>
                     <Button size="sm" variant="outline" className="flex-shrink-0" aria-label="More options" data-chat-more-options>More options<ChevronDown className="ml-1 h-4 w-4" /></Button>
@@ -1025,14 +1399,24 @@ const dayLabel = (day: string | null | undefined) => {
                     <button type="button" className={lookButton} onClick={changeFontColor} aria-label={`Change the text colour (now ${INK_CHOICES[lookPrefs.ink].name})`} title={`Text colour: ${INK_CHOICES[lookPrefs.ink].name}`} data-chat-look="T"><Type className="h-4 w-4" /></button>
                     <button type="button" className={lookButton} onClick={changeBackgroundColor} aria-label="Change the background colour" title={lookPrefs.background === null ? 'Background colour' : `Background: ${BACKGROUND_CHOICES[lookPrefs.background].name}`} data-chat-look="palette"><Palette className="h-4 w-4" /></button>
                     <button type="button" className={lookButton} onClick={nextPicture} aria-label="Next background picture" title={pictureList.length ? `Background pictures (${pictureList.length})` : 'No background pictures yet'} data-chat-look="B"><ImageIcon className="mr-1 inline h-3 w-3" />B</button>
+                    {/* 22.083 (Salem): Translate · easy-reading font · high contrast · keyboard keys · big buttons · low data */}
+                    <button type="button" className={`${lookButton} ${translations.size ? 'bg-white/20' : ''}`} onClick={() => void translateRoom()} aria-pressed={translations.size > 0} title="Translate the messages" data-chat-look="translate"><Languages className="mr-1 inline h-3 w-3" />Translate</button>
+                    <button type="button" className={`${lookButton} ${lookPrefs.easyFont ? 'bg-white/20' : ''}`} onClick={() => updateLook({ easyFont: !lookPrefs.easyFont })} aria-pressed={lookPrefs.easyFont} title="Easy-reading font" data-chat-look="easy-font">Easy font</button>
+                    <button type="button" className={`${lookButton} ${lookPrefs.contrast ? 'bg-white/20' : ''}`} onClick={() => updateLook({ contrast: !lookPrefs.contrast })} aria-pressed={lookPrefs.contrast} title="White on black" data-chat-look="contrast">Contrast</button>
+                    {!isMobile && <button type="button" className={`${lookButton} ${lookPrefs.keys ? 'bg-white/20' : ''}`} onClick={() => updateLook({ keys: !lookPrefs.keys })} aria-pressed={lookPrefs.keys} title="Keyboard: Alt+arrows change rooms, Esc closes, / jumps to the message box" data-chat-look="keys">Keys</button>}
+                    {isMobile && <button type="button" className={`${lookButton} ${lookPrefs.bigTaps ? 'bg-white/20' : ''}`} onClick={() => updateLook({ bigTaps: !lookPrefs.bigTaps })} aria-pressed={lookPrefs.bigTaps} title="Bigger buttons" data-chat-look="big-taps">Big buttons</button>}
+                    <button type="button" className={`${lookButton} ${lookPrefs.lowData ? 'bg-white/20' : ''}`} onClick={() => updateLook({ lowData: !lookPrefs.lowData })} aria-pressed={lookPrefs.lowData} title="Low data: no background pictures or link previews" data-chat-look="low-data">Low data</button>
                   </>}
                 </div>
               {/* 22.053 (Salem): Share, at the very bottom right of every chatroom; its link opens this exact room. */}
-              {sharedChatOfRoom && <div className="flex justify-end" data-chat-share-row>
+              {sharedChatOfRoom && <div className="flex justify-end" data-chat-share-row><div className="flex gap-1">
+                {/* 22.083 (Salem): follow this room (a short note when it is busy and you are away). */}
+                {user && roomName && <Button size="sm" variant="outline" className="bg-transparent text-white hover:bg-white/10" onClick={() => void toggleFollow()} aria-pressed={following.has(roomName)} data-chat-follow>
+                  {following.has(roomName) ? <BellRing className="mr-1 h-4 w-4" /> : <Bell className="mr-1 h-4 w-4" />}{following.has(roomName) ? 'Following' : 'Follow'}</Button>}
                 <Button size="sm" variant="outline" className="bg-transparent text-white hover:bg-white/10" onClick={() => void shareThisRoom()}
                   aria-label="Share this chatroom" title="Share this chatroom" data-chat-share={'userRoomId' in sharedChatOfRoom ? `u${sharedChatOfRoom.userRoomId}` : `${sharedChatOfRoom.page}-${sharedChatOfRoom.room}`}>
                   <Share2 className="mr-1 h-4 w-4" />Share</Button>
-              </div>}
+              </div></div>}
               </div>
             </div>
           </div>

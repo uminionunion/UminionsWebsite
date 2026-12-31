@@ -132,7 +132,8 @@ test('phone notifications: saved per member, sent to Google and Apple with real 
     assert.deepEqual(await saved.json(), { ok: true, ready: true });
     assert.equal((await call('/api/push/devices', { user: 3, method: 'POST', json: { token: iphoneToken, platform: 'ios' } })).status, 201);
     const prefs = await (await call('/api/push/preferences', { user: 5 })).json();
-    assert.deepEqual(prefs, { umimail: true, direct_messages: true, chat_replies: true, phones: 1, ready: { android: true, ios: true } });
+    // ~~{ umimail, direct_messages, chat_replies, phones, ready }~~ (22.083: + chat_mentions, chat_follows)
+    assert.deepEqual(prefs, { umimail: true, direct_messages: true, chat_replies: true, chat_mentions: true, chat_follows: true, phones: 1, ready: { android: true, ios: true } });
 
     // A direct message 3 → 5 reaches the Android phone (through Google), without the words.
     const dm = await call('/api/friends/messages/5', { user: 3, method: 'POST', json: { content: 'secret words here' } });
@@ -162,7 +163,7 @@ test('phone notifications: saved per member, sent to Google and Apple with real 
 
     // Member 3 turns umiMail notifications off: the next umiMail makes no buzz.
     const off = await call('/api/push/preferences', { user: 3, method: 'PUT', json: { umimail: false } });
-    assert.deepEqual(await off.json(), { umimail: false, direct_messages: true, chat_replies: true });
+    assert.deepEqual(await off.json(), { umimail: false, direct_messages: true, chat_replies: true, chat_mentions: true, chat_follows: true }); // 22.083: + two switches
     assert.equal((await call('/api/umimail', { user: 5, method: 'POST', json: { to: 'usalem@umiMail.com', subject: 'Second', body: 'x' } })).status, 201);
     await sleep(800);
     assert.equal(apple.sends.length, 1, 'switched off = no notification');

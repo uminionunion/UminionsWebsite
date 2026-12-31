@@ -1625,6 +1625,22 @@ both sides' lines:
 ~~After v5.01.02 only the mobile-dashboard test clashed~~ (out of date, W.004). Button 24 is still word for word `main`'s and the board is still
 on button 20. `dist/` always differs and is rebuilt after a merge.
 
+### W.005 v5.01.05 MiiiiniPatchUpdate: the chatrooms' third batch on this branch (Dec 31)
+
+- **What:** the main channel's next chatroom patch (README.md entry 22.083 and section 32), meant to be committed as "v5.01.05
+  MiiiiniPatchUpdate" once Salem says so. It came in 26 pieces; each matched its listed size and fingerprint, and the files they make match
+  the main channel's copy exactly. Nothing in the job board's own files changed.
+- **What it brings** (full notes in README.md 22.083 and section 32): names and purposes for every room, @mentions and room follows, one
+  picture per message, side threads, safe link previews, a slower pace and a Sign Up nudge for guests, /roll and /flip, one-tap report reasons
+  with member history, a personal-info warning, raid lock, hold words, a copy-paste guard, a daily thumbs-down limit per person, one appeal
+  per ban, more reading options, phone pieces (notification Reply on iPhone, drafts, share target), a 7-day archive with a nightly copy,
+  invite links for member-made rooms, and Traffic page 23 (Chat). Quests 200 to 227 are added to the Quests file.
+- **Merging with `main`:** the same four files as W.004 ask to be merged (keep both sides' lines), plus one more:
+  `main` has deleted `Quests-To-Tackle-On-Before-3rd-Birthday.md`, while this patch adds Quests 200 to 227 to it. Salem decides whether the
+  file stays or the new quests move to wherever `main` keeps its quests now.
+- **Undo:** revert its commit, then rebuild both `dist/` folders. README.md 22.083 says what to do with its new tables and columns.
+- **Tests:** new `chatrooms-22083.test.mjs`; `waterfall-v501.test.mjs` still passes. Whole suite: 277 of 277.
+
 ### W.004 v5.01.03 PatchPatch: the chatroom fixes on this branch (Dec 31, commit 8af55d09)
 
 - **Salem:** said to push the main channel's chatroom fixes (rooms #01–#30, README.md entry 22.082) on this branch as "v5.01.03 PatchPatch".

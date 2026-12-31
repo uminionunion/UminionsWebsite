@@ -22,6 +22,8 @@ import { setRadioHubOpen, setRadioSignedIn, startRadioPresence } from './lib/rad
 import { readSharedRadioFromUrl } from './features/unionradio/radio-share';
 import { readSharedProductFromUrl, readSharedPlaceFromUrl } from './lib/product-share'; // 22.050 (Salem, miniSharePatch)
 import { readSharedPostsFromUrl, readSharedChatFromUrl } from './lib/post-share'; // 22.052 (Salem): Share on every MemeBox / TheGardenBux post; 22.053: chatrooms
+import { takeInviteFromAddress, takeSharedFromAddress } from './features/uminion/chat-helpers'; // 22.083: invite links + the phone's share menu
+import { showUhubToast } from './lib/uhub-toast';
 import { loadSiteSettings } from './lib/site-settings';
 import { getBanState, PERMABAN_TEXT, refreshBanStatus, showBanNotice, useBanState } from './lib/ban-status';
 
@@ -142,6 +144,16 @@ useEffect(() => {
   window.history.replaceState({}, document.title, window.location.pathname + (rest ? `?${rest}` : ''));
 }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+// 22.083 (Salem): an invite link to a member-made room (?uhubinvite=<token>) and the phone's share menu (?uhubshare=1&text=…) open the uHub;
+// the hub lets the member in by the link (chat-helpers.ts keeps the token for this visit), and the next chat window gets the shared text.
+useEffect(() => {
+  const invite = takeInviteFromAddress();
+  const shared = takeSharedFromAddress();
+  if (!invite && !shared) return;
+  openHub();
+  if (shared) showUhubToast('Open a chat room and press Send to post what you shared.', { tone: 'black' });
+}, []); // eslint-disable-line react-hooks/exhaustive-deps
+
 // Check for shared profile link in URL
 useEffect(() => {
   const params = new URLSearchParams(window.location.search);
@@ -223,6 +235,13 @@ useEffect(() => {
     if (getBanState().permabanned) { showBanNotice(PERMABAN_TEXT); return; }
     setAuthModal({ isOpen: true, mode });
   };
+
+  // 22.083: any part of the uHub can ask for the Log In / Sign Up window (the chat's guest nudge does: window event 'uhub-open-auth').
+  useEffect(() => {
+    const open = (event: Event) => handleOpenAuthModal((event as CustomEvent).detail?.mode === 'login' ? 'login' : 'signup');
+    window.addEventListener('uhub-open-auth', open);
+    return () => window.removeEventListener('uhub-open-auth', open);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleProfileImageClick = () => {
     if (!user) {

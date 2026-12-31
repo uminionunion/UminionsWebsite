@@ -34,6 +34,10 @@ we make, update the "Change log" and any section below that the change affects.*
 - Bans (13.047): `server/site-bans.ts` (`users.is_permabanned` / `is_banned_from_umimatch` 0/1, 30 s cache, `/api/ban-status`, refuses
   PermaBanned requests + sockets); browser `lib/ban-status.ts` + `components/BanNotice.tsx` (black/orange notice). User 1 is never banned.
 - Chatrooms (22.082): a room shows only its own today (local midnight per page, `server/chat-days.ts`); older rows live in `ChatArchiveMessages`. Green dots never write per message (`chat-dots.ts`, memory + `ChatPageReads`). One-time init jobs use `ChatInitMarkers` (never re-run: Salem's deleted seed pictures stay deleted).
+- Chatrooms batch 3 (22.083, README section 32 = the chat guide, read it first): `server/chat-extras.ts` (guests 1 msg/5 min + 1,000 chars + no links/pictures, copy-paste guard,
+  /roll /flip as `system_kind`, @mentions, follows, pictures, reply keys, `CHAT_ARCHIVE_KEEP_DAYS` = 7 + nightly copy to `backups/`), `chat-previews.ts` (safe previews: public
+  addresses only), `chat-safety.ts` (raid lock, hold words, passed-motions wall: `PASSED_WALL_PUBLIC` false = user id 1 only), `ban-appeals.ts` (one appeal per ban; Keep PermaBan →
+  `users.ban_appeal_blocked` = no login, no umiMail), `chat-stats.ts` (Traffic page 23). Every umiMail is sanitized in `queueUmiMail`.
 - Friends/DMs/blocks/community reports (13.044): `server/friends.ts` + `community.ts` (talking ban), `features/friends/` (`PersonActions.tsx` =
   the buttons behind every clicked name). Chat room allow-list: `server/chat-rooms.ts` (sockets may only join the 30 pages' rooms 1–7).
 - UnionRadio (13.053): `uhub-api/server/unionradio.ts` (+ pure rules `unionradio-rules.ts`: channels, talk queue, caps), browser
@@ -180,6 +184,11 @@ we make, update the "Change log" and any section below that the change affects.*
 ## Change log (newest first; full entries with undo steps in README.md section 13)
 
 - 22.082 2026-12-30 — **Chatrooms #01–#30 round 2** (Salem A–I; uncommitted): today-only rooms (newest 10, View More 50) + working midnight sweep (`chat.ts` `sweepChatDays`, every 60 s; `chat_reset_schedule` was never filled) into `ChatArchiveMessages` with names; room clocks `server/chat-days.ts` (1–4 ET, 5–6 CT, 7 MT, 8 PT, 9–30 ET); light green dots `server/chat-dots.ts` (`ChatPageReads` ≤30 rows/member, `watchChatDots` room, guests in localStorage; `chatroom_unread_status` emptied at start, unused); chatroom 7 motions `server/chat-motions.ts` + `ChatMotionsPanel.tsx` (made 25th–30th, closed once voting starts on the 31st, 31-day months, from 301, 3 per member per month per page, two checks, maker votes once, user-1 log Admin Hub → 🗳 Motions); sending limit 3 messages a minute then a one-minute wait (`makeChatSendLimiter`, Salem; was 5/10 s + 30/min); looks `chat-look.ts` (A tools, metallic gradients) + `☰ < CH N >` except page 10; Admin Hub → 💬 Chatrooms `server/chat-looks.ts` (`ChatroomLooks`, one-time store-picture seed `chatroom-backgrounds-v1`, never re-run). Init `scripts/init-chatrooms.cjs`. Test `chatrooms-22082.test.mjs`; suite 297/297.
+- 22.083 2026-12-31 — **MiiiiniPatchUpdate (chatrooms batch 3)** (Salem's 26-point list; uncommitted, for the jobsearchboard channel to commit on the job-board branch):
+  room names + purposes (210), @mentions + follows (phone or umiMail), pictures, side threads, safe link previews, guests' slow mode + nudge, /roll /flip, report reasons +
+  member history (user 1), personal-info warning, raid lock, hold words, copy-paste guard, pile-on limit, one appeal per ban, A options (translate, easy font, contrast, keys,
+  big buttons, low data), phone pieces (swipe, notification Reply on iPhone, buzz, drafts, sending later, share target, pull, tablet split), 7-day archive + nightly copy, load
+  test, invite links, Traffic page 23. Second list = Quests 200–227 (Part 7, continued). README 22.083 + section 32. Test `chatrooms-22083.test.mjs`.
 - 22.063 2026-12-23 — **v3.07.04 TitleUpdate**: User id 1's new product goes to the store picked (00–30; others unchanged: top admins 00, high-high
   01–30; PATCH sets store_type from the number); Add Product list has Store #00 for user id 1. Logout forgets this browser's WooCommerce
   checkout details (`lib/forget-checkout.ts` → bridge `/uminion/v1/forget-checkout`, same-site only). Test `store-pick-and-forget-22063.test.mjs`.

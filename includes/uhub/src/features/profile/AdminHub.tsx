@@ -17,6 +17,9 @@ const WaterfallAdminPanel = React.lazy(() => import('../waterfall/WaterfallAdmin
 const GardenBuxAdminPanel = React.lazy(() => import('../gardenbux/GardenBuxAdminPanel')); // 22.044 (Salem D): TheGardenBux admin tools (user id 1)
 const ChatroomsAdminPanel = React.lazy(() => import('./ChatroomsAdminPanel')); // 22.082 (Salem I.6): chat titles + backgrounds (user id 1)
 const MotionsAdminPanel = React.lazy(() => import('./MotionsAdminPanel')); // 22.082 (Salem H): chatroom 7 motions log (user id 1)
+const ChatSafetyAdminPanel = React.lazy(() => import('./ChatSafetyAdminPanel')); // 22.083: raid locks, hold words, held messages (user id 1)
+const PassedMotionsPanel = React.lazy(() => import('./PassedMotionsPanel')); // 22.083: the passed-motions wall (user id 1 for now)
+const BanAppealsPanel = React.lazy(() => import('./BanAppealsPanel')); // 22.083: one appeal per ban (user id 1)
 const UMIMATCH_ADMIN_ID = 1; // the reaction-emoji upload is UmiMatch's admin (user id 1) only, as before
 import { Button } from '../../components/ui/button';
 import {
@@ -136,7 +139,7 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
   onOpenTraffic?: () => void; // 13.056 (Salem J): phones have no top-left Traffic button, so it is here
 }) => {
   const { user } = useAuth();
-  const [panel, setPanel] = useState<'reports' | 'emojis' | 'settings' | 'mail' | 'store' | 'alerts' | 'help' | 'radiomod' | 'gardenbux' | 'chatrooms' | 'motions' | null>(null);
+  const [panel, setPanel] = useState<'reports' | 'emojis' | 'settings' | 'mail' | 'store' | 'alerts' | 'help' | 'radiomod' | 'gardenbux' | 'chatrooms' | 'motions' | 'chatsafety' | 'passedmotions' | 'appeals' | null>(null);
   // 22.034: the two buttons every admin of the Admin Hub gets (adminHelp; moderation only for UnionRadio moderators + top admins).
   const helpButton = <Button className="bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold" onClick={() => setPanel('help')} data-admin-help>adminHelp</Button>;
   const radioModButton = (limited ? user?.is_radio_moderator === 1 : true)
@@ -186,6 +189,10 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
         {/* README-UnionWaterfall11.md (V5.01.01): contested postings, businesses to verify, reports, bans, log (user id 1) */}
         {user?.id === UMIMATCH_ADMIN_ID && <Button className="uhub-waterfall-apply text-black text-sm font-bold" onClick={() => { setPanel(null); setWaterfallOpen(true); }} data-admin-waterfall>U$ UnionWaterfall#11</Button>}
         {user?.id === UMIMATCH_ADMIN_ID && <Button className="bg-gradient-to-br from-yellow-300 to-amber-600 hover:from-yellow-200 hover:to-amber-500 text-black text-sm font-bold" onClick={() => setPanel('motions')} data-admin-motions>🗳 Motions</Button>}
+        {/* 22.083 (Salem): chat safety tools, the passed-motions wall and ban appeals (user id 1 only) */}
+        {user?.id === UMIMATCH_ADMIN_ID && <Button className="bg-gradient-to-br from-slate-500 to-slate-800 hover:from-slate-400 hover:to-slate-700 text-white text-sm font-bold" onClick={() => setPanel('chatsafety')} data-admin-chat-safety>🛡 Chat safety</Button>}
+        {user?.id === UMIMATCH_ADMIN_ID && <Button className="bg-gradient-to-br from-stone-200 to-stone-500 hover:from-stone-100 hover:to-stone-400 text-black text-sm font-bold" onClick={() => setPanel('passedmotions')} data-admin-passed-motions>🏛 Passed motions</Button>}
+        {user?.id === UMIMATCH_ADMIN_ID && <Button className="bg-gradient-to-br from-rose-500 to-rose-800 hover:from-rose-400 hover:to-rose-700 text-white text-sm font-bold" onClick={() => setPanel('appeals')} data-admin-ban-appeals>⚖ Ban appeals</Button>}
       </div>}
       {category === 'site' && <div className="uhub-admin-button-row flex min-w-0 flex-wrap items-center gap-2">
         {user?.id === UMIMATCH_ADMIN_ID && <Button className="bg-sky-600 hover:bg-sky-700 text-white text-sm" onClick={() => setPanel('settings')} data-admin-site-settings>Site settings</Button>}
@@ -209,6 +216,9 @@ const AdminHubModal = ({ welcomeButton, onClose, onOpenUnionNews14Modal, onOpenM
     {panel === 'gardenbux' && <GardenBuxAdminPanel onClose={() => setPanel(null)} />}
     {panel === 'chatrooms' && <ChatroomsAdminPanel onClose={() => setPanel(null)} />}
     {panel === 'motions' && <MotionsAdminPanel onClose={() => setPanel(null)} />}
+    {panel === 'chatsafety' && <ChatSafetyAdminPanel onClose={() => setPanel(null)} />}
+    {panel === 'passedmotions' && <PassedMotionsPanel onClose={() => setPanel(null)} />}
+    {panel === 'appeals' && <BanAppealsPanel onClose={() => setPanel(null)} />}
     {panel === 'alerts' && (
       <div className="fixed inset-0 z-[100001] flex items-center justify-center bg-black/75 p-2">
         <div role="dialog" aria-modal="true" aria-label="Alerts" className="flex max-h-[92vh] w-[96vw] max-w-2xl flex-col rounded-md border bg-black p-3 text-white">

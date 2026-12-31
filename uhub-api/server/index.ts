@@ -240,6 +240,9 @@ app.use(userChatroomsRouter); // 13.055
 app.use((await import('./chat-dots.js')).default); // 22.082 (Salem F): green dots, one read time per member per page
 app.use((await import('./chat-motions.js')).default); // 22.082 (Salem H): chatroom 7 motions, approvals, voting day, Admin Hub log
 app.use((await import('./chat-looks.js')).default); // 22.082 (Salem I.6): each page's chat title + background pictures (user id 1)
+app.use((await import('./chat-extras.js')).default); // 22.083: chat pictures, follows, the notification "Reply"
+app.use((await import('./chat-safety.js')).default); // 22.083: raid locks, hold words, held messages, passed motions wall, invite links
+app.use((await import('./ban-appeals.js')).default); // 22.083: one appeal per ban
 app.use((await import('./radio-moderation.js')).default); // 22.034 (Salem C): Admin Hub → UnionRadio#15 moderation
 
 // Register broadcast/episode routes

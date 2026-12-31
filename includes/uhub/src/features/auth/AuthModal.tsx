@@ -12,6 +12,7 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Checkbox } from '../../components/ui/checkbox';
 import { useAuth } from '../../hooks/useAuth';
+import BanAppealView from './BanAppealView'; // 22.083: one appeal per ban
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, mode, onSwitchMo
   const [termsAgreed, setTermsAgreed] = useState(false);
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [appealToken, setAppealToken] = useState<string | null>(null); // 22.083
   const { login } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -57,6 +59,8 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, mode, onSwitchMo
         onClose();
       } else {
         // 13.059: the server answers with `error` (e.g. the 3-hour lock after 5 wrong passwords, the sign-up limit); ~~data.message only~~ (out of date)
+        // 22.083 (Salem): a PermaBanned member with the right password sees only their chance to appeal (one appeal per ban).
+        if (data.permabanned && data.appeal?.token) { setAppealToken(String(data.appeal.token)); return; }
         setError(data.error || data.message || 'An error occurred.');
       }
     } catch (err) {
@@ -69,6 +73,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, mode, onSwitchMo
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent>
+        {appealToken ? <BanAppealView token={appealToken} onDone={() => { setAppealToken(null); setPassword(''); onClose(); }} /> : <>
         <DialogHeader>
           <DialogTitle>{mode === 'login' ? 'Log In' : 'Sign Up'}</DialogTitle>
           <DialogDescription>
@@ -225,6 +230,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, mode, onSwitchMo
             </Button>
           </DialogFooter>
         </form>
+        </>}
       </DialogContent>
     </Dialog>
   );

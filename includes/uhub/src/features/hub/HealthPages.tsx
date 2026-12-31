@@ -16,6 +16,7 @@ import { ErrorTracesPage, ErrorTraceDetailPage } from './ErrorTracesPage'; // 21
 const MillionPixelTrafficPage = React.lazy(() => import('./MillionPixelTrafficPage')); // 22.038 (Salem)
 const GardenBuxTrafficPage = React.lazy(() => import('./GardenBuxTrafficPage')); // 22.041 (Salem)
 const WaterfallTrafficPage = React.lazy(() => import('./WaterfallTrafficPage')); // README-UnionWaterfall11.md (V5.01.01)
+const ChatTrafficPage = React.lazy(() => import('./ChatTrafficPage')); // 22.083: page 23 Chat (counts only)
 
 // ---------- small helpers ----------
 type Hist = { daily: { day: string; key: string; n: number; total: number; max: number }[]; monthly: { month: string; key: string; n: number; total: number; max: number }[] };
@@ -1167,6 +1168,7 @@ export const HEALTH_PAGES = [
   { title: 'Million-Pixel', Page: MillionPixelTrafficPage }, // 22.038 (Salem): page 20, user id 1 only
   { title: 'TheGardenBux', Page: GardenBuxTrafficPage }, // 22.041 (Salem D): page 21, every Traffic viewer, watch only
   { title: 'UnionWaterfall#11', Page: WaterfallTrafficPage }, // README-UnionWaterfall11.md (V5.01.01): page 22, every Traffic viewer, watch only
+  { title: 'Chat', Page: ChatTrafficPage }, // 22.083: page 23, every Traffic viewer, watch only
 ];
 
 const HealthPage = ({ index }: { index: number }) => {

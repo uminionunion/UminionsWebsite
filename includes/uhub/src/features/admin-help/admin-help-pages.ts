@@ -83,9 +83,10 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
   {
     // 22.082 (Salem I.6, 2026-12-30)
     id: 'chatrooms-admin', section: 'Admin Hub: Pictures + carousels', title: 'Chatrooms (titles + backgrounds)', where: 'Admin Hub → Pictures + carousels → 💬 Chatrooms', who: ['userOne'], covers: ['💬 Chatrooms'],
-    what: 'For each Sister Union page #01–#30: the chat window\'s title (top left), a different title while one chatroom is open (optional), and its background pictures. Area 1 = the messages, 2 = the header, 3 = the right panel, 4 = the footer. "Background image 1" is a list: the chat picks one at random each time it opens, and visitors can walk through them with the B button (under A, bottom left of the chat). The first list of every page was filled once from that page\'s store pictures (the Mountain button\'s stores); a picture you remove stays removed, even after the site restarts.',
+    what: 'For each Sister Union page #01–#30: the chat window\'s title (top left), each chatroom\'s own name and purpose (22.083: 30 pages × 7 rooms = 210, e.g. "Buy, Sell, Trade" in #24 UnionMarket; the purpose shows in the right panel with the built-in "who may come in" line under it), and its background pictures. Area 1 = the messages, 2 = the header, 3 = the right panel, 4 = the footer. "Background image 1" is a list: the chat picks one at random each time it opens, and visitors can walk through them with the B button (under A, bottom left of the chat). The first list of every page was filled once from that page\'s store pictures (the Mountain button\'s stores); a picture you remove stays removed, even after the site restarts.',
     collects: ['Nothing from members. The titles and the picture addresses are saved in ChatroomLooks; uploaded pictures are checked and re-saved (camera data dropped) in uploads/chatroom-backgrounds.'],
     howTo: [
+      { title: 'Give a room its own name and purpose (22.083)', steps: ['Press 💬 Chatrooms.', 'Pick the page.', 'Under each Chatroom, type its name (top left while it is open) and its purpose (up to 300 characters).', 'Press Save.'] },
       { title: 'Change a chat\'s title', steps: ['Press 💬 Chatrooms.', 'Pick the page.', 'Type the title (blank = the page\'s own name + " Chat").', 'Press Save. Open chats show it the next time they open.'] },
       { title: 'Remove a picture that should not be there', steps: ['Pick the page.', 'Under "1 · Background image 1", press the bin under that picture.', 'Press Save.'] },
       { title: 'Add pictures or change how they join', steps: ['Press Add pictures (one or several at once; JPG, PNG, WebP or a phone\'s HEIC, 15 MB each).', 'Pick Separate, "Merge all 4" or "Merge only 1 and 3"; the small drawing shows which areas share one picture.', 'Press Save.'] },
@@ -106,8 +107,28 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
     ] }],
   },
   {
+    // 22.083 (MiiiiniPatchUpdate, README 32.9 and 32.13)
+    id: 'chat-safety', section: 'Admin Hub: Members + reports', title: 'Chat safety', where: 'Admin Hub → Members + reports → 🛡 Chat safety', who: ['userOne'], covers: ['🛡 Chat safety'],
+    what: 'Three tools for the chat rooms. Raid lock: pick a page and a room and press "Members-only 15 min" or "Members-only 3 hrs": logged-out guests can\'t join or write there until it ends ("Open again" ends it early). Hold-for-check words: a message with one of these words waits for your look instead of showing (whole words for plain words). Held messages: Let it through (posted as written) or Delete.',
+    collects: ['The hold list, each held message (room, writer or guest, text, picture, the word) until you handle it (handled ones are kept 30 days), and when each raid lock ends.'],
+    howTo: [{ title: 'During a spam wave', steps: ['Press 🛡 Chat safety.', 'Pick the page and the room.', 'Press Members-only 15 min (or 3 hrs).', 'Add the spam word to the hold list if it keeps coming back.'] }],
+  },
+  {
+    // 22.083 (README 32.10)
+    id: 'passed-motions', section: 'Admin Hub: Members + reports', title: 'Passed motions wall', where: 'Admin Hub → Members + reports → 🏛 Passed motions', who: ['userOne'], covers: ['🏛 Passed motions'],
+    what: 'Every motion that passed, per Sister Union, by number and month, with its votes, maker and full text (tap a motion). Only you see it for now; README 32.10 says how to show it to everyone later.',
+    collects: ['Nothing new: it reads the motions already kept for 🗳 Motions.'],
+  },
+  {
+    // 22.083 (README 32.11)
+    id: 'ban-appeals', section: 'Admin Hub: Members + reports', title: 'Ban appeals', where: 'Admin Hub → Members + reports → ⚖ Ban appeals', who: ['userOne'], covers: ['⚖ Ban appeals'],
+    what: 'A PermaBanned member who logs in sees only a chance to appeal: one appeal per ban, up to 1,000 characters, cleaned, sent to you by umiMail. Answer sends them a umiMail (they may reply once after each answer). Unban lifts the PermaBan. Keep PermaBan closes the appeal: that account can no longer log in at all and gets and sends no umiMail.',
+    collects: ['The appeal, your answers and their replies (with the member), kept with the ban.'],
+    howTo: [{ title: 'Answer an appeal', steps: ['Press ⚖ Ban appeals.', 'Read the appeal; type a question or an explanation and press Answer.', 'When you have decided, press Unban or Keep PermaBan.'] }],
+  },
+  {
     id: 'reports', section: 'Admin Hub: Members + reports', title: 'Reports', where: 'Admin Hub → Members + reports → Reports (also inside Traffic → page 15 UnionRadio)', who: ['top'], covers: ['Reports'],
-    what: 'One list of every report: chat rooms, World Feed, direct messages and profiles, MemeBox, UnionRadio and unionTV#15. Each report has a copy of what was reported, who reported it (or "Automatic" when net dislikes reach 10), and ID numbers.',
+    what: 'One list of every report: chat rooms, World Feed, direct messages and profiles, MemeBox, UnionRadio and unionTV#15. Each report has a copy of what was reported, who reported it (or "Automatic" when net dislikes reach 10), and ID numbers. 22.083: each report shows its one-tap reason (Spam, Hate, Scam, Personal info, Other), and for user id 1 the member\'s history: past reports, hides, removals and bans with dates.',
     collects: ['Reports made by members and automatic reports. Every button press is written to CommunityModerationLog.'],
     howTo: [{ title: 'Handle a report', steps: [
       'Pick a filter (Open, Archived, Talking-banned, Deleted) and a group (Chat rooms, World Feed, Profiles + DMs, MemeBox, UnionRadio, unionTV#15, or All).',
@@ -377,6 +398,10 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
       'Anything in red names the reward or ledger row to look at (possible fraud or a bug).',
       'Traffic → page 20 also shows these tickets as "From TheGardenBux", apart from "Bought (paid orders)".',
     ] }] },
+  { id: 't23', section: 'Traffic', title: 'Traffic 23: Chat', where: 'Traffic → page 23', who: ['traffic'], covers: ['Chat'],
+    // 22.083 (README 32.16)
+    what: 'The uHome-Hub chat rooms in counts only, never what anyone wrote or who: messages per day for 14 days (guests\' share and pictures), the busiest rooms, the busiest hours (each room\'s own clock), the time until a room\'s first messages show, and the Sister Union rooms with nothing in a week (worth renaming, merging or keeping).',
+    collects: ['Daily counts per room (kept 400 days). No text, no names.'] },
   { id: 't22', section: 'Traffic', title: 'Traffic 22: UnionWaterfall#11', where: 'Traffic → page 22', who: ['traffic'], covers: ['UnionWaterfall#11'],
     what: 'UnionWaterfall#11 (README-UnionWaterfall11.md) for the past day, week, 30, 90 days and year: postings shared, live and rejected, posters, applies and appliers, button clicks; live jobs per job site; why postings were rejected; tiles, businesses, contested postings, bans, reports, conversations and paid tiers; the week\'s top contributors; the admin log.',
     collects: ['Postings, applies and admin actions with the member (like the store records).', 'Button clicks and server steps as daily counts only (no accounts).'] },

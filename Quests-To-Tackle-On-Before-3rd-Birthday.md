@@ -1809,6 +1809,140 @@ Added by Salem on 2026-12-12. These are "second or third look" quests: read up, 
 - **Done when:** in both apps, one press votes on the airing episode or talk, the vote shows like a tap on the green thumbs, and holding a
   volume button still changes the volume.
 
+## Part 7, continued: Chatroom ideas to tackle later (Salem, 2026-12-31, README 22.083)
+
+Added by Salem on 2026-12-31 with the MiiiiniPatchUpdate batch (README 22.083 and section 32, which built the first list). These are the
+second list: ideas for later, not started. Optional, like the rest of Part 7. Numbered from 200 so they never meet the umiRO branch's
+quests (155–199). Each names the code it would touch today. A repeated item in Salem's list is listed once.
+
+### [ ] Quest 200: A real home Sister Union for Chatroom 3 (Salem, 2026-12-31)
+- **What:** a member picks a home page in Settings (or a page admin approves them), and that opens its Chatroom 3; the password stays as a
+  backup. "Only that Sister Union's members" then becomes true instead of "anyone with the password".
+- **Code it touches:** `uhub-api/server/chatroom-lock.ts`, `chat.ts` (`refused()`), a `users.home_page` column (`init-chat-extras.cjs`,
+  `db-types.ts`), Settings in the hub, the chat window's password screen.
+- **Done when:** a member of page #24 opens #24's Chatroom 3 without a password, others still need it, and Admin Hub can approve a request.
+
+### [ ] Quest 201: Page moderators (Salem, 2026-12-31)
+- **What:** the high-high admins who already run regional stores 1 to 30 can hide, restore and ban in their own page's rooms, every action
+  logged, as uA does for UnionRadio#15. Thirty pages is too many rooms for one person to watch.
+- **Code it touches:** `admin-roles.ts` (who runs which store), `chat.ts`, `chat-safety.ts` (a page-limited version of the tools),
+  `radio-moderation.ts` (the pattern), an Admin Hub panel + adminHelp page.
+- **Done when:** a store admin can act only in their page's 7 rooms, and user id 1 sees every action in a log.
+
+### [ ] Quest 202: A pinned notice in each room (Salem, 2026-12-31)
+- **What:** one message at the top of a room (rules, tonight's event, the page's store) set by the page admin. Newcomers know what the room
+  is about before they type.
+- **Code it touches:** `ChatroomLooks` (a `room_notices` JSON beside `room_descriptions`), `chat-looks.ts`, `ChatroomsAdminPanel.tsx`, the chat window.
+
+### [ ] Quest 203: Show where people are (Salem, 2026-12-31)
+- **What:** the uHome-Hub's 30 page buttons and each room tab show how many people are in them right now (the server already counts this
+  for the health page, `chatPresence()`). People go where the talk is, and empty rooms stop feeling dead.
+- **Code it touches:** `chat.ts` `chatPresence()`, a public counts route (numbers only), the hub's page buttons, the chat window's ☰ list.
+
+### [ ] Quest 204: A "typing…" line (Salem, 2026-12-31)
+- **What:** "2 people typing" under the messages, never naming anonymous people. Chat feels alive.
+- **Code it touches:** `chat.ts` (a throttled `typing` event per room, counts only), the chat window.
+
+### [ ] Quest 205: Share a product into the page's chat (Salem, 2026-12-31)
+- **What:** each regional store already has a chatroom field. Show a "Store #24" button in that page's chat and let sellers post a product
+  card that opens the close-up (Through-the-Union items still check out the normal way). Chat and stores feed each other.
+- **Code it touches:** `server/store/catalog.ts`, `chat.ts` (a `product_id` on messages), the chat window, `lib/product-share.ts`.
+
+### [ ] Quest 206: More reactions (extends Quest 116) (Salem, 2026-12-31)
+- **What:** extra emojis from the site's own set, counts only; the two thumbs still decide hide, report and delete. People can say more
+  than yes or no. Salem: best if user id 1 can add different emojis and reactions from the Admin Hub.
+- **Code it touches:** `ReactionEmojisPanel.tsx` (already uploads reaction emojis for UmiMatch), `chat.ts`, a `ChatMessageReactions` table.
+
+### [ ] Quest 207: Turnout count on voting day (Salem, 2026-12-31)
+- **What:** on the 31st, show "38 members have voted" (a count only, never how), to pull people in without giving away the result.
+- **Code it touches:** `chat-motions.ts` (count of distinct voters per page per cycle), `ChatMotionsPanel.tsx`.
+
+### [ ] Quest 208: Find a motion (Salem, 2026-12-31)
+- **What:** type a motion number or a word in "Earlier days" to jump straight to it.
+- **Code it touches:** `chat.ts` `loadArchivedMessages` (a search by `motion_number` or words), the archive view in the chat window.
+
+### [ ] Quest 209: Careful-reader badge (Salem, 2026-12-31)
+- **What:** members who second motions that go on to pass earn a small yearly profile badge, rewarding people who read closely.
+- **Code it touches:** `chat-motions.ts` (seconded_by on passed motions), the profile badges.
+
+### [ ] Quest 210: Union-wide motions (Salem, 2026-12-31)
+- **What:** when the same idea passes in Sister Unions #01–#09, it is listed in all the other #01–#09 automatically for the following
+  election to be voted on.
+- **Code it touches:** `chat-motions.ts` (a "carried" motion type and how "the same idea" is decided: by hand by user id 1 at first),
+  `PassedMotionsPanel.tsx` (README 32.10).
+
+### [ ] Quest 211: Upgrade bought pixels to advertise something (Salem, 2026-12-31)
+- **What:** let a member's bought Million-Pixel pixels carry an advertisement (extra points if it leans towards something time-capsule related).
+- **Code it touches:** `million-pixel` routes and `MillionPixelView.tsx`, `inventory.ts`; money rules in CLAUDE.md apply (the Union pays nothing).
+
+### [ ] Quest 212: Now-listening chip (Salem, 2026-12-31)
+- **What:** a small "Listening to CH 1" beside your name while UnionRadio plays, only if you switch it on.
+- **Code it touches:** `lib/radio-engine.ts`, `chat.ts` (`usersInRooms` gets an optional chip), Settings.
+
+### [ ] Quest 213: umiRO guild rooms (Salem, 2026-12-31)
+- **What:** each umiRO guild gets a room under #10 that only its members see, with the guild list read from the game.
+- **Code it touches:** `user-chatrooms.ts` + the invite-only rooms of 22.083 (`user_chatroom_members`), the umiRO portal (guild list).
+
+### [ ] Quest 214: First-visit tour (Salem, 2026-12-31)
+- **What:** three short bubbles the first time someone opens a chat (switching rooms, the A button, Share), never shown again.
+- **Code it touches:** the chat window (one localStorage flag).
+
+### [ ] Quest 215: Life behind the lock (Salem, 2026-12-31)
+- **What:** rooms that need a login show "12 messages today, 4 people here" to logged-out visitors, never the messages themselves.
+- **Code it touches:** `chat-stats.ts`/`ChatDailyStats` (today's count), `chatPresence()`, the chat window's "You must be logged in" screen.
+
+### [ ] Quest 216: A word explainer (index / dictionary / glossary) (Salem, 2026-12-31)
+- **What:** words like unionDollars, PixelTickets and umiMail get a faint underline with a one-line explanation on tap.
+- **Code it touches:** a small glossary file in `includes/uhub/src/lib/`, the chat message renderer.
+
+### [ ] Quest 217: Union birthdays (Salem, 2026-12-31)
+- **What:** on a member's sign-up anniversary, a small cake shows beside their name for the day.
+- **Code it touches:** `users.signed_up_at`, `chat.ts` (formatChatRows), the chat window.
+
+### [ ] Quest 218: Union day number (Salem, 2026-12-31)
+- **What:** each new day heads the room with a label like "Day 1,234 of the union".
+- **Code it touches:** `chat-days.ts` (a start date chosen by Salem), the chat window.
+
+### [ ] Quest 219: Draw together (Salem, 2026-12-31)
+- **What:** a small shared canvas per room per day, reusing the Make Art Together code from UmiMatch, in one of the rooms of page #10.
+- **Code it touches:** `features/umimatch/UmiMatchArt.tsx`, `chat.ts` (strokes per room per day), the archive at midnight.
+
+### [ ] Quest 220: Word of the day (Salem, 2026-12-31)
+- **What:** using the day's word earns a small sparkle on your message, teaching union words as people play.
+- **Code it touches:** the glossary of Quest 216, `chat.ts` (a `sparkle` flag set by the server), the chat window.
+
+### [ ] Quest 221: UmiMatch: date anonymously for the first 100 hours (Salem, 2026-12-31; a possible upgrade)
+- **What:** for the first 100 hours of a match nobody sees pictures, names or age; only gender, and even that is optional.
+- **Code it touches:** `uhub-api/server/umimatch.ts`, `features/umimatch/` (README section 17).
+
+### [ ] Quest 222: Posting streaks (Salem, 2026-12-31)
+- **What:** posting on 5 days in a row shows a small flame beside your name; streaks only, no rewards.
+- **Code it touches:** `ChatDailyStats` is counts only, so a small per-member day list (`ChatStreaks`), `chat.ts`, the chat window.
+
+### [ ] Quest 223: Read aloud (Salem, 2026-12-31)
+- **What:** a speaker button on each message using the browser's own voice (speechSynthesis), free.
+- **Code it touches:** the chat window (message menu), the A tools.
+
+### [ ] Quest 224: A note in the rooms saying what time zone each room is on (Salem, 2026-12-31)
+- **What:** each room says which clock its day follows (#01–#04 Eastern, #05–#06 Central, #07 Mountain, #08 Pacific, #09–#30 Eastern), so
+  people know when midnight moves today's messages into Earlier days.
+- **Code it touches:** `chat-days.ts` (`pageTimeZone`), the chat window's right panel.
+
+### [ ] Quest 225: Hide scores (Salem, 2026-12-31)
+- **What:** a choice to hide thumbs counts for people who find them stressful; the rules still run. Or hide scores until they reach 10+.
+- **Code it touches:** `components/GreenThumbs.tsx`, the A tools (`chat-look.ts` prefs).
+
+### [ ] Quest 226: Home Screen widget (Salem, 2026-12-31)
+- **What:** a phone Home Screen widget (Android and iPhone) for the chat rooms (for example the rooms you follow and their new messages).
+- **Code it touches:** `apps/uminion-app` (native widget code: Android App Widget, iOS WidgetKit), a small read-only route for the counts.
+
+### [ ] Quest 227: Android "Reply" from the notification (from the 22.083 build, needs a native build)
+- **What:** 22.083 made "Reply from the notification" work on iPhone (category CHAT_REPLY, `AppDelegate.swift`). Android needs native code to
+  show a reply box on a notification (Firebase shows its own notification, which has no reply box): a small `FirebaseMessagingService`
+  that builds the notification with a `RemoteInput`, sending the words with the notification's `replyToken` to `/api/chat/notification-reply`.
+- **Code it touches:** `apps/uminion-app/android/` (Java), `uhub-api/server/push.ts` (send chat notices as data-only to Android).
+- **Done when:** on an Android phone, a reply notification has a Reply box and the words appear in the room.
+
 ## Part 8: Secondary Optional Quests (need Salem on the server or in an account) <!-- was "Part 8: The very last quest" (Quest 43 alone) until 2026-12-16 -->
 
 Added by Salem on 2026-12-16: these 11 quests can only be finished with Salem on the VPS, in WordPress or Hostinger, or in an outside

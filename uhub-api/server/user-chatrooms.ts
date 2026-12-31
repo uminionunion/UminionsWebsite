@@ -30,8 +30,10 @@ router.get('/api/chatrooms', authenticateOptional, async (req: Request, res: Res
   try {
     const me = req.user?.userId ?? null;
     const rooms = await db.selectFrom('user_chatrooms as r').leftJoin('users as u', 'u.id', 'r.creator_id')
-      .select(['r.id', 'r.title', 'r.creator_id', 'r.created_at', 'r.last_active_at', 'u.username as creator'])
+      .select(['r.id', 'r.title', 'r.creator_id', 'r.created_at', 'r.last_active_at', 'r.is_private', 'u.username as creator'])
       .orderBy('r.last_active_at', 'desc').orderBy('r.id', 'desc').limit(200).execute();
+    // 22.083: invite-only rooms show with a lock; mayEnter = the maker, user 1, or someone who came in by an invite link.
+    const memberOf = me ? new Set((await db.selectFrom('user_chatroom_members').select('room_id').where('user_id', '=', me).execute()).map(m => m.room_id)) : new Set<number>();
     const bannedFrom = me
       ? new Set((await db.selectFrom('user_chatroom_bans').select('room_id').where('user_id', '=', me).execute()).map(b => b.room_id))
       : new Set<number>();
@@ -40,6 +42,7 @@ router.get('/api/chatrooms', authenticateOptional, async (req: Request, res: Res
       rooms: rooms.map(r => ({
         id: r.id, title: r.title, creator: r.creator || 'a member', createdAt: r.created_at, isMine: !!me && r.creator_id === me,
         bannedMe: bannedFrom.has(r.id), online: online[`userroom-${r.id}`] || 0,
+        isPrivate: Number(r.is_private) === 1, mayEnter: !!me && (Number(r.is_private) !== 1 || r.creator_id === me || me === 1 || memberOf.has(r.id)),
       })),
       perMember: ROOMS_PER_MEMBER,
     });

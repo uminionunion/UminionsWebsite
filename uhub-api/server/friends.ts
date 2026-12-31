@@ -367,11 +367,15 @@ router.post('/messages/:userId/read', authenticate, async (req, res) => {
 // A copy of what was reported is kept in `evidence`, so the admin sees it even if it is deleted later.
 // For a chat message the server finds the writer itself (also for "Post Anonymously?" posts by signed-in members);
 // the reporter is never told who wrote an anonymous message.
+// 22.083 (Salem): one tap picks the reason (spam, hate, scam, personal info); a few words are optional then. Without a tap, words are needed.
+export const REPORT_REASON_KINDS: Record<string, string> = { spam: 'Spam', hate: 'Hate', scam: 'Scam', 'personal-info': 'Personal info', other: 'Other' };
 router.post('/report', authenticate, async (req, res) => {
   const me = req.user!.userId;
-  const reason = cleanText(req.body?.reason, REPORT_REASON_MAX + 1);
+  const reasonKind = Object.prototype.hasOwnProperty.call(REPORT_REASON_KINDS, String(req.body?.reasonKind)) ? String(req.body.reasonKind) : null;
+  const typed = cleanText(req.body?.reason, REPORT_REASON_MAX + 1);
+  const reason = typed || (reasonKind && reasonKind !== 'other' ? REPORT_REASON_KINDS[reasonKind] : '');
   const context = (REPORT_CONTEXTS as readonly string[]).includes(req.body?.context) ? req.body.context as ReportContext : 'profile';
-  if (!reason) return fail(res, 400, 'Please write why you are reporting.');
+  if (!reason) return fail(res, 400, 'Please pick a reason or write why you are reporting.');
   if (reason.length > REPORT_REASON_MAX) return fail(res, 400, `Please keep the reason under ${REPORT_REASON_MAX} characters.`);
   try {
     const today = await db.selectFrom('reports').select(sql<number>`count(*)`.as('n')).where('reporter_id', '=', me)
@@ -420,7 +424,7 @@ router.post('/report', authenticate, async (req, res) => {
     if (reportedId && !(await userExists(reportedId))) return fail(res, 404, 'That person was not found.');
 
     const inserted = await db.insertInto('reports')
-      .values({ reporter_id: me, reported_id: reportedId, reason, images: null, context, evidence: JSON.stringify(evidence), status: 'open', handled_by: null, handled_at: null })
+      .values({ reporter_id: me, reported_id: reportedId, reason, reason_kind: reasonKind, images: null, context, evidence: JSON.stringify(evidence), status: 'open', handled_by: null, handled_at: null })
       .returning('id').executeTakeFirstOrThrow();
     if (req.body?.alsoBlock === true && reportedId) {
       await db.insertInto('blocked_users').values({ blocker_id: me, blocked_id: reportedId }).onConflict(oc => oc.doNothing()).execute();
@@ -443,6 +447,34 @@ const REPORT_GROUPS: Record<string, string[]> = {
   radio: ['episode', 'talk', 'broadcast'], chat: ['chat'], worldfeed: ['worldfeed', 'comment'], people: ['dm', 'profile'],
   tv: ['golive', 'tv'], memebox: ['meme'], // 13.059 (Salem B.2.5): Go-Live! + unionTV#15, MemeBox
 };
+
+/** 22.083 (Salem): "member history in reports": per reported member, how often they were reported and what happened (hidden by thumbs,
+ *  auto-reported, removed, chat/World Feed bans, PermaBans, talking bans) with the newest 10 admin actions and their dates. User id 1 only. */
+export async function memberHistories(ids: number[]) {
+  const out = new Map<number, unknown>();
+  const unique = [...new Set(ids)].slice(0, 100);
+  if (!unique.length) return out;
+  const reports = await db.selectFrom('reports').select(['reported_id', sql<string>`coalesce(status, 'open')`.as('status'), sql<number>`count(*)`.as('n')])
+    .where('reported_id', 'in', unique).groupBy(['reported_id', sql`coalesce(status, 'open')`]).execute();
+  const autoReports = await db.selectFrom('reports').select(['reported_id', sql<number>`count(*)`.as('n')])
+    .where('reported_id', 'in', unique).where('evidence', 'like', '%"auto":true%').groupBy('reported_id').execute();
+  const actions = await db.selectFrom('CommunityModerationLog').select(['target_user_id', 'action', 'created_at'])
+    .where('target_user_id', 'in', unique).orderBy('id', 'desc').limit(1000).execute();
+  const hidden = await db.selectFrom('messages').select(['user_id', sql<number>`count(*)`.as('n')])
+    .where('user_id', 'in', unique).where(sql<boolean>`coalesce(downvotes, 0) - coalesce(upvotes, 0) >= 5`).groupBy('user_id').execute().catch(() => []);
+  for (const id of unique) {
+    const byStatus = Object.fromEntries(reports.filter(r => r.reported_id === id).map(r => [r.status, Number(r.n)]));
+    const theirs = actions.filter(a => a.target_user_id === id);
+    const count = (names: string[]) => theirs.filter(a => names.includes(a.action)).length;
+    out.set(id, {
+      reports: byStatus, totalReports: Object.values(byStatus).reduce((a: number, b) => a + Number(b), 0),
+      autoReports: Number(autoReports.find(r => r.reported_id === id)?.n || 0), hiddenToday: Number(hidden.find(h => h.user_id === id)?.n || 0),
+      removed: count(['removeContent']), chatBans: count(['banChats']), worldFeedBans: count(['banWorldFeed']), permabans: count(['permaban']),
+      talkingBans: count(['ban']), recent: theirs.slice(0, 10).map(a => ({ action: a.action, at: a.created_at })),
+    });
+  }
+  return out;
+}
 
 async function requireTopAdmin(req: Request, res: Response): Promise<boolean> {
   if (await isTopAdmin(req.user?.userId)) return true;
@@ -470,7 +502,7 @@ router.get('/admin/reports', authenticate, async (req, res) => {
     let query = db.selectFrom('reports as r')
       .leftJoin('users as a', 'a.id', 'r.reporter_id').leftJoin('users as b', 'b.id', 'r.reported_id')
       .leftJoin('CommunityBans as ban', 'ban.user_id', 'r.reported_id')
-      .select(['r.id', 'r.reason', 'r.context', 'r.evidence', 'r.created_at', 'r.status', 'r.handled_at', 'r.reporter_id', 'r.reported_id',
+      .select(['r.id', 'r.reason', 'r.reason_kind', 'r.context', 'r.evidence', 'r.created_at', 'r.status', 'r.handled_at', 'r.reporter_id', 'r.reported_id',
         'a.username as reporter', 'b.username as reported', 'ban.id as ban_id', 'b.is_banned_from_chats as chats_banned',
         'b.is_banned_from_worldfeed as worldfeed_banned', 'b.is_permabanned as permabanned'])
       .where(sql<string>`coalesce(r.status, 'open')`, '=', status);
@@ -479,12 +511,15 @@ router.get('/admin/reports', authenticate, async (req, res) => {
     let countQuery = db.selectFrom('reports').select([sql<string>`coalesce(status, 'open')`.as('status'), sql<number>`count(*)`.as('n')]);
     if (group) countQuery = countQuery.where('context', 'in', group);
     const counts = await countQuery.groupBy(sql`coalesce(status, 'open')`).execute();
+    // 22.083 (Salem): the reported member's past hides and bans, for user id 1 only (never for the read-only moderator).
+    const history = Number(req.user?.userId) === 1 ? await memberHistories(rows.map(r => r.reported_id).filter((id): id is number => !!id)) : null;
     res.json({
       reports: rows.map(({ evidence, ban_id, chats_banned, worldfeed_banned, permabanned, ...row }) => {
         let parsed: Record<string, unknown> | null = null;
         try { parsed = evidence ? JSON.parse(evidence) : null; } catch { parsed = null; }
         const report = { ...row, evidence: parsed, banned: !!ban_id, auto: !!parsed?.auto, chatsBanned: Number(chats_banned) === 1,
           worldFeedBanned: Number(worldfeed_banned) === 1, permabanned: Number(permabanned) === 1 };
+        if (history && row.reported_id) (report as any).history = history.get(row.reported_id) || null;
         return readOnly ? maskAnonymousReport(report) : report;
       }),
       readOnly,

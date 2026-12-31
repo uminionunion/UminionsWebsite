@@ -144,8 +144,12 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "is_anonymous",
       "motion_number",
       "motion_title",
+      "picture_url",
+      "preview_url",
       "reply_to_id",
       "room",
+      "system_kind",
+      "thread_parent_id",
       "timestamp",
       "upvotes",
       "user_id"
@@ -161,8 +165,12 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "motion_number",
       "motion_title",
       "original_id",
+      "picture_url",
+      "preview_url",
       "reply_to_id",
       "room",
+      "system_kind",
+      "thread_parent_id",
       "timestamp",
       "upvotes",
       "user_id",
@@ -207,6 +215,7 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "bg4",
       "merge_mode",
       "page",
+      "room_descriptions",
       "room_titles",
       "title",
       "updated_at",
@@ -215,6 +224,105 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
     "ChatInitMarkers": [
       "done_at",
       "name"
+    ],
+    "ChatRoomFollows": [
+      "created_at",
+      "mailed_at",
+      "notified_at",
+      "room",
+      "user_id"
+    ],
+    "ChatPictures": [
+      "created_at",
+      "file_name",
+      "id",
+      "used_at",
+      "user_id"
+    ],
+    "LinkPreviews": [
+      "fetched_at",
+      "image_file",
+      "site",
+      "status",
+      "title",
+      "url"
+    ],
+    "ChatRaidLocks": [
+      "room",
+      "set_at",
+      "set_by",
+      "until"
+    ],
+    "ChatHoldWords": [
+      "added_at",
+      "added_by",
+      "word"
+    ],
+    "ChatHeldMessages": [
+      "anonymous_username",
+      "content",
+      "created_at",
+      "handled_at",
+      "handled_by",
+      "id",
+      "is_anonymous",
+      "picture_url",
+      "reply_to_id",
+      "room",
+      "status",
+      "thread_parent_id",
+      "user_id",
+      "word"
+    ],
+    "ChatDownvoteLog": [
+      "count",
+      "day",
+      "target_key",
+      "voter_id"
+    ],
+    "ChatDailyStats": [
+      "day",
+      "first_ms_count",
+      "first_ms_total",
+      "guest_messages",
+      "hours",
+      "messages",
+      "pictures",
+      "room"
+    ],
+    "BanAppeals": [
+      "ban_key",
+      "created_at",
+      "handled_at",
+      "handled_by",
+      "id",
+      "message",
+      "replies",
+      "status",
+      "user_id"
+    ],
+    "user_chatroom_members": [
+      "added_at",
+      "invite_token",
+      "room_id",
+      "user_id"
+    ],
+    "ChatroomInvites": [
+      "created_at",
+      "created_by",
+      "expires_at",
+      "revoked_at",
+      "room_id",
+      "token",
+      "uses"
+    ],
+    "ChatReplyTokens": [
+      "expires_at",
+      "message_id",
+      "room",
+      "token",
+      "used_at",
+      "user_id"
     ],
     "reports": [
       "context",
@@ -225,6 +333,7 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "id",
       "images",
       "reason",
+      "reason_kind",
       "reported_id",
       "reporter_id",
       "status"
@@ -259,6 +368,7 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "creator_id",
       "font_color",
       "id",
+      "is_private",
       "last_active_at",
       "password",
       "title"
@@ -280,6 +390,7 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
     ],
     "users": [
       "account_deleted_at",
+      "ban_appeal_blocked",
       "cover_photo_url",
       "email",
       "id",
@@ -305,6 +416,7 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "is_special_user",
       "is_traffic_viewer",
       "password",
+      "permabanned_at",
       "personal_data_purged_at",
       "phone_number",
       "profile_image_url",
@@ -961,6 +1073,8 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "user_id"
     ],
     "PushPreferences": [
+      "chat_follows",
+      "chat_mentions",
       "chat_replies",
       "direct_messages",
       "umimail",

@@ -15,7 +15,19 @@ type Report = {
   id: number; reason: string; context: string | null; evidence: any; created_at: string; status: string; handled_at: string | null;
   reporter_id: number; reported_id: number | null; reporter: string | null; reported: string | null; banned: boolean;
   auto?: boolean; chatsBanned?: boolean; worldFeedBanned?: boolean; permabanned?: boolean;
+  // 22.083 (Salem): the one-tap reason, and (user id 1 only) the reported member's history
+  reason_kind?: string | null;
+  history?: { totalReports: number; reports: Record<string, number>; autoReports: number; hiddenToday: number; removed: number; chatBans: number;
+    worldFeedBans: number; permabans: number; talkingBans: number; recent: { action: string; at: string | null }[] } | null;
 };
+const REASON_LABELS: Record<string, string> = { spam: 'Spam', hate: 'Hate', scam: 'Scam', 'personal-info': 'Personal info', other: 'Other' };
+/** 22.083 (Salem): "member history in reports": past reports, hides and bans, for user id 1 only (the server sends it to nobody else). */
+const MemberHistory = ({ h }: { h: NonNullable<Report['history']> }) => <div className="rounded border border-gray-700 bg-gray-950 p-2 text-xs" data-report-history>
+  <b>Member history:</b> {h.totalReports} report{h.totalReports === 1 ? '' : 's'} in all ({Object.entries(h.reports).map(([k, v]) => `${v} ${k}`).join(', ') || 'none'}),
+  {' '}{h.autoReports} automatic, {h.hiddenToday} hidden by thumbs today, {h.removed} removed, {h.chatBans} chat bans, {h.worldFeedBans} World Feed bans,
+  {' '}{h.talkingBans} talking bans, {h.permabans} PermaBans.
+  {h.recent.length > 0 && <ul className="mt-1 list-disc pl-4">{h.recent.map((a, i) => <li key={i}>{a.action}{a.at ? ` · ${a.at}` : ''}</li>)}</ul>}
+</div>;
 const GROUPS: [string, string][] = [['all', 'All'], ['radio', 'UnionRadio'], ['tv', 'unionTV#15'], ['memebox', 'MemeBox'], ['chat', 'Chat rooms'], ['worldfeed', 'World Feed'], ['people', 'Profiles + DMs']]; // 13.059: + unionTV#15, MemeBox
 const FILTERS: [string, string][] = [['open', 'Open'], ['archived', 'Archived'], ['banned', 'Talking-banned'], ['deleted', 'Deleted']];
 const WHERE: Record<string, string> = { chat: 'Chat room message', worldfeed: 'World Feed post', comment: 'World Feed comment', dm: 'Direct messages', profile: 'Profile',
@@ -48,6 +60,7 @@ const Evidence = ({ r }: { r: Report }) => {
 const FriendReportsPanel = ({ onClose, inline = false, startGroup = 'all' }: { onClose?: () => void; inline?: boolean; startGroup?: string }) => {
   const [filter, setFilter] = useState('open');
   const [group, setGroup] = useState(startGroup);
+  const [reasonFilter, setReasonFilter] = useState('all'); // 22.083: the one-tap reasons sort the list
   const [reports, setReports] = useState<Report[] | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [error, setError] = useState('');
@@ -75,16 +88,19 @@ const FriendReportsPanel = ({ onClose, inline = false, startGroup = 'all' }: { o
         {onClose && <Button size="sm" variant="outline" onClick={onClose}><X className="h-4 w-4" />Close</Button>}</div>
       <p className="text-xs text-gray-400">Every report in one list: UnionRadio, chat rooms, World Feed, direct messages and profiles. ID numbers are shown to admins only. UmiMatch reports are in UmiMatch → Reports.</p>
       <div className="flex flex-wrap gap-2">{GROUPS.map(([value, label]) => <Button key={value} size="sm" variant={group === value ? 'default' : 'outline'} onClick={() => setGroup(value)}>{label}</Button>)}</div>
+      <div className="flex flex-wrap gap-1" data-report-reason-filter>{[['all', 'Every reason'], ...Object.entries(REASON_LABELS)].map(([value, label]) =>
+        <Button key={value} size="sm" variant={reasonFilter === value ? 'default' : 'outline'} onClick={() => setReasonFilter(value)}>{label}{value !== 'all' && reports ? ` (${reports.filter(r => r.reason_kind === value).length})` : ''}</Button>)}</div>
       <div className="flex flex-wrap gap-2">{FILTERS.map(([value, label]) => <Button key={value} size="sm" variant={filter === value ? 'default' : 'outline'} onClick={() => setFilter(value)}>{label} ({counts[value] || 0})</Button>)}</div>
       {readOnly && <p className="text-xs text-gray-300" data-reports-read-only>You can read every report. The buttons on them are the top admins'; use Admin Hub → UnionRadio#15 moderation to delete or ban.</p>}
       {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
       {!reports ? <div className="uhub-skeleton h-24 w-full rounded" role="status" aria-label="Loading reports" />
         : !reports.length ? <p className="text-sm text-gray-400">No reports here.</p>
-        : <div className="space-y-2">{reports.map(r => (
+        : <div className="space-y-2">{reports.filter(r => reasonFilter === 'all' || r.reason_kind === reasonFilter).map(r => (
           <details key={r.id} className={`rounded border p-2 text-sm ${r.status === 'open' ? 'border-red-700' : 'border-gray-800'}`} data-report={r.id}>
             <summary className="cursor-pointer">#{r.id} · {r.created_at} · {WHERE[r.context || ''] || 'Report'} · {who(r)} reported <b>{r.reported || (r.reported_id ? `#${r.reported_id}` : 'a guest')}</b>{r.reported_id ? ` (#${r.reported_id})` : ''}
-              {r.banned ? ' · talking-banned' : ''}{r.chatsBanned ? ' · banned from chats' : ''}{r.worldFeedBanned ? ' · banned from World Feed' : ''}{r.permabanned ? ' · PermaBanned' : ''}: {r.reason}</summary>
+              {r.banned ? ' · talking-banned' : ''}{r.chatsBanned ? ' · banned from chats' : ''}{r.worldFeedBanned ? ' · banned from World Feed' : ''}{r.permabanned ? ' · PermaBanned' : ''}: {r.reason_kind ? <b className="mr-1 rounded bg-red-900 px-1 text-xs" data-report-reason-kind={r.reason_kind}>{REASON_LABELS[r.reason_kind] || r.reason_kind}</b> : null}{r.reason}</summary>
             <div className="mt-2 space-y-2">
+              {r.history && <MemberHistory h={r.history} />}
               <Evidence r={r} />
               {!readOnly && <div className="flex flex-wrap gap-2">
                 {r.status === 'open' && <>

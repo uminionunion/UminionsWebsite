@@ -82,6 +82,8 @@ export function readSharedChatFromUrl(): SharedChat | null {
 }
 export const peekSharedChat = () => pendingChat;
 export function clearSharedChat() { pendingChat = null; }
+/** 22.083: an invite link (?uhubinvite=) that let this member into a member-made room opens that room the same way as a shared link. */
+export function setSharedChat(chat: SharedChat) { pendingChat = chat; }
 
 export function shareChat(chat: SharedChat | null, title: string) {
   return shareLink(chatShareLink(chat), title);

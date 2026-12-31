@@ -24,7 +24,7 @@ import fs from 'fs';
 import path from 'path';
 import { db } from './db.js';
 import { authenticate } from './auth-middleware.js';
-export const PUSH_KINDS = ['umimail', 'direct_messages', 'chat_replies'];
+export const PUSH_KINDS = ['umimail', 'direct_messages', 'chat_replies', 'chat_mentions', 'chat_follows'];
 const MAX_TOKEN = 4096;
 const PLATFORMS = ['android', 'ios'];
 let fcmKey;
@@ -188,7 +188,9 @@ function sendIos(key, token, message) {
             resolve('failed');
             return;
         }
-        const body = JSON.stringify({ aps: { alert: { title: message.title, body: message.body }, sound: 'default' }, ...message.data });
+        // 22.083: a chat notice with a reply key gets the CHAT_REPLY category, which the iPhone app registers with a text "Reply" button.
+        const category = message.data?.replyToken ? { category: 'CHAT_REPLY' } : {};
+        const body = JSON.stringify({ aps: { alert: { title: message.title, body: message.body }, sound: 'default', ...category }, ...message.data });
         const request = session.request({
             ':method': 'POST', ':path': `/3/device/${token}`, authorization: `bearer ${apnsAuth(key)}`,
             'apns-topic': key.bundleId, 'apns-push-type': 'alert', 'apns-priority': '10', 'content-type': 'application/json',
@@ -273,7 +275,9 @@ const router = Router();
 const me = (req) => req.user.userId;
 async function preferencesFor(userId) {
     const row = await db.selectFrom('PushPreferences').selectAll().where('user_id', '=', userId).executeTakeFirst();
-    return { umimail: row ? row.umimail === 1 : true, direct_messages: row ? row.direct_messages === 1 : true, chat_replies: row ? row.chat_replies === 1 : true };
+    const on = (value) => (row ? Number(value ?? 1) === 1 : true);
+    return { umimail: on(row?.umimail), direct_messages: on(row?.direct_messages), chat_replies: on(row?.chat_replies),
+        chat_mentions: on(row?.chat_mentions), chat_follows: on(row?.chat_follows) };
 }
 /** The phone tells us its notification address after the member said yes (Settings or the first ask). */
 router.post('/api/push/devices', authenticate, async (req, res) => {
@@ -313,7 +317,8 @@ router.put('/api/push/preferences', authenticate, async (req, res) => {
     for (const kind of PUSH_KINDS)
         if (typeof req.body?.[kind] === 'boolean')
             next[kind] = req.body[kind];
-    const values = { umimail: next.umimail ? 1 : 0, direct_messages: next.direct_messages ? 1 : 0, chat_replies: next.chat_replies ? 1 : 0, updated_at: new Date().toISOString() };
+    const values = { umimail: next.umimail ? 1 : 0, direct_messages: next.direct_messages ? 1 : 0, chat_replies: next.chat_replies ? 1 : 0,
+        chat_mentions: next.chat_mentions ? 1 : 0, chat_follows: next.chat_follows ? 1 : 0, updated_at: new Date().toISOString() };
     await db.insertInto('PushPreferences').values({ user_id: me(req), ...values })
         .onConflict(oc => oc.column('user_id').doUpdateSet(values)).execute();
     res.json(await preferencesFor(me(req)));

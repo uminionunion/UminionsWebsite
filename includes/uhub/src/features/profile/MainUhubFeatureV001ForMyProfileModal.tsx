@@ -146,7 +146,8 @@ const useRotatingFeatureSlot = (intervalMs: number, enabled: boolean) => {
 };
 import { featuresOpenNow, refreshFeaturesOpen, mayUseMillionPixel, mayUseGardenBux } from '../../lib/features-open'; // 22.042; 22.050: mayUseMillionPixel; 22.052: mayUseGardenBux
 import { loadChatDots, markChatPageRead, unreadPages, type DotTimes } from '../../lib/chat-dots'; // 22.082 (Salem F): green dots
-import { peekSharedPost, clearSharedPost, peekSharedChat } from '../../lib/post-share'; // 22.052 (Salem): shared MemeBox / TheGardenBux posts; 22.053: chatrooms
+import { peekSharedPost, clearSharedPost, peekSharedChat, setSharedChat } from '../../lib/post-share'; // 22.052 (Salem): shared MemeBox / TheGardenBux posts; 22.053: chatrooms
+import { peekInvite, clearInvite } from '../uminion/chat-helpers'; // 22.083: member-room invite links
 // Quest 25 (README 13.038): the Admin Hub and its carousel editor load only when a high-high-high admin opens them.
 const AdminHubModal = React.lazy(() => import('./AdminHub'));
 const TrafficModal = React.lazy(() => import('../hub/TrafficModal')); // 13.042 round 2: TrafficButton's window
@@ -916,6 +917,24 @@ useEffect(() => {
     onOpenAuthModal('login');
   }
 }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+// 22.083 (Salem): an invite link to a member-made room. Logged in: the member is let in (POST …/join) and page 10's chat opens on that
+// room. Logged out: they are asked to log in first; the link waits for this visit (chat-helpers.ts peekInvite).
+useEffect(() => {
+  if (!isOpen) return;
+  const token = peekInvite();
+  if (!token) return;
+  if (!user) { showUhubToast('Log in to open the chat room you were invited to.', { tone: 'orange' }); onOpenAuthModal('login'); return; }
+  clearInvite();
+  fetch(`/api/chatrooms/invites/${encodeURIComponent(token)}/join`, { method: 'POST', credentials: 'include' })
+    .then(async response => ({ ok: response.ok, body: await response.json().catch(() => ({})) }))
+    .then(({ ok, body }) => {
+      if (!ok || !body.room) { showUhubToast(body.error || 'That invite link does not work.', { tone: 'orange' }); return; }
+      setSharedChat({ page: 10, userRoomId: Number(body.room.id) });
+      setActiveChatModal(10);
+    })
+    .catch(() => showUhubToast('That invite link could not be opened just now.', { tone: 'orange' }));
+}, [isOpen, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
 const memeBoxReplacedByFeatureRef = useRef(false);
 useEffect(() => {

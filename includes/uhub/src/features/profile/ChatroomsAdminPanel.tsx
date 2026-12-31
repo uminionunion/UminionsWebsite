@@ -37,7 +37,7 @@ const ChatroomsAdminPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const [draft, setDraft] = useState<ChatLook | null>(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const [limits, setLimits] = useState({ title: 60, backgrounds: 200 });
+  const [limits, setLimits] = useState({ title: 60, backgrounds: 200, description: 300 });
 
   useEffect(() => {
     fetch('/api/admin/chatroom-looks', { credentials: 'include', cache: 'no-store' })
@@ -52,7 +52,7 @@ const ChatroomsAdminPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   }, []);
   useEffect(() => {
     const found = looks?.find(l => l.page === page);
-    setDraft(found ? JSON.parse(JSON.stringify(found)) : null);
+    setDraft(found ? { ...JSON.parse(JSON.stringify(found)), roomDescriptions: found.roomDescriptions || {} } : null);
   }, [looks, page]);
   const saved = useMemo(() => looks?.find(l => l.page === page), [looks, page]);
   const changed = !!draft && JSON.stringify(draft) !== JSON.stringify(saved);
@@ -81,7 +81,7 @@ const ChatroomsAdminPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
     try {
       const response = await fetch(`/api/admin/chatroom-looks/${page}`, {
         method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: draft.title, roomTitles: draft.roomTitles, bg1: draft.bg1, bg2: draft.bg2, bg3: draft.bg3, bg4: draft.bg4, merge: draft.merge }),
+        body: JSON.stringify({ title: draft.title, roomTitles: draft.roomTitles, roomDescriptions: draft.roomDescriptions || {}, bg1: draft.bg1, bg2: draft.bg2, bg3: draft.bg3, bg4: draft.bg4, merge: draft.merge }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) { setNotice(data.error || 'Not saved.'); return; }
@@ -123,15 +123,23 @@ const ChatroomsAdminPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           <label className="block text-xs">The chat's title (top left; blank = "{defaultTitle}")
             <input value={draft.title} maxLength={limits.title} onChange={e => change({ title: e.target.value })} placeholder={defaultTitle}
               className="mt-1 w-full rounded border border-gray-600 bg-gray-900 p-1 text-white" style={{ color: '#fff' }} data-chatrooms-admin-title /></label>
-          <details className="text-xs">
-            <summary className="cursor-pointer">A different title while one chatroom is open (optional)</summary>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              {Array.from({ length: page === 10 ? 3 : 7 }, (_, i) => i + 1).map(room => <label key={room} className="block">Chatroom {room}
-                <input value={draft.roomTitles[String(room)] || ''} maxLength={limits.title} placeholder="(the chat's title)"
-                  onChange={e => change({ roomTitles: { ...draft.roomTitles, [String(room)]: e.target.value } })}
-                  className="mt-1 w-full rounded border border-gray-600 bg-gray-900 p-1 text-white" style={{ color: '#fff' }} /></label>)}
+          {/* 22.083 (Salem): every room's own name and purpose (30 pages × 7 rooms = 210), e.g. "Buy, Sell, Trade" in #24 UnionMarket. */}
+          <div className="text-xs" data-chatrooms-admin-rooms>
+            <p className="mb-1 text-gray-300">Each chatroom's own name (top left while it is open; blank = the chat's title) and purpose (the right panel; blank = the built-in line about who may come in, which still shows under it).</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {Array.from({ length: page === 10 ? 3 : 7 }, (_, i) => i + 1).map(room => <div key={room} className="rounded border border-gray-700 p-2">
+                <label className="block font-semibold">Chatroom {room} name
+                  <input value={draft.roomTitles[String(room)] || ''} maxLength={limits.title} placeholder="(the chat's title)"
+                    onChange={e => change({ roomTitles: { ...draft.roomTitles, [String(room)]: e.target.value } })}
+                    className="mt-1 w-full rounded border border-gray-600 bg-gray-900 p-1 text-white" style={{ color: '#fff' }} data-chatrooms-admin-room-title={room} /></label>
+                <label className="mt-1 block">Purpose
+                  <textarea value={draft.roomDescriptions?.[String(room)] || ''} maxLength={limits.description} rows={2} placeholder='For example "Buy, Sell, Trade" or "Game Day"'
+                    onChange={e => change({ roomDescriptions: { ...(draft.roomDescriptions || {}), [String(room)]: e.target.value } })}
+                    className="mt-1 w-full rounded border border-gray-600 bg-gray-900 p-1 text-white" style={{ color: '#fff' }} data-chatrooms-admin-room-purpose={room} /></label>
+                <span className="text-[10px] text-gray-500">{(draft.roomDescriptions?.[String(room)] || '').length}/{limits.description}</span>
+              </div>)}
             </div>
-          </details>
+          </div>
         </section>
         <section className="space-y-2">
           <h4 className="font-semibold">How the pictures join</h4>

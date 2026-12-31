@@ -1,3 +1,4 @@
+import { appealOpenFor, makeAppealToken } from './ban-appeals.js'; // 22.083: one appeal per ban
 import { PERMABAN_TEXT } from './site-bans.js';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
@@ -353,7 +354,14 @@ router.post('/login', async (req, res) => {
     // 13.047 (Salem): a PermaBanned account can't log in (users.is_permabanned = 1; set it back to 0 to undo). Checked after the
     // password, so the notice never tells a stranger whether an account is banned. User 1 is never treated as banned.
     if (Number((user as any).is_permabanned) === 1 && user.id !== 1) {
-      res.status(403).json({ error: PERMABAN_TEXT, permabanned: true });
+      // 22.083 (Salem): a PermaBanned member who logs in sees only the chance to appeal (one appeal per ban, ban-appeals.ts), unless
+      // user 1 closed their appeal with "Keep PermaBan" (users.ban_appeal_blocked = 1): then login is simply refused.
+      // ~~res.status(403).json({ error: PERMABAN_TEXT, permabanned: true });~~
+      if (await appealOpenFor(user.id)) {
+        res.status(403).json({ error: PERMABAN_TEXT, permabanned: true, appeal: { token: makeAppealToken(user.id) } });
+      } else {
+        res.status(403).json({ error: PERMABAN_TEXT, permabanned: true, appealClosed: true });
+      }
       return;
     }
 

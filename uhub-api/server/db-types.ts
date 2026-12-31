@@ -101,6 +101,11 @@ export interface Messages {
   // 22.082 (Salem H): a chatroom-7 motion's message carries its number and title ("[Motion 301] uSalem")
   motion_number?: number | null;
   motion_title?: string | null;
+  // 22.083 (MiiiiniPatchUpdate): one picture, side threads, server-made /roll and /flip lines, the link a safe preview was made for
+  picture_url?: string | null;
+  thread_parent_id?: number | null;
+  system_kind?: string | null;
+  preview_url?: string | null;
 }
 
 /** 22.082 (Salem C, D, G): a chat message from an earlier day, with its writer's name kept (anonymous ones stay anonymous). */
@@ -119,6 +124,10 @@ export interface ChatArchiveMessages {
   downvotes: Generated<number>;
   motion_number: number | null;
   motion_title: string | null;
+  picture_url?: string | null; // 22.083
+  thread_parent_id?: number | null;
+  system_kind?: string | null;
+  preview_url?: string | null;
   local_day: string | null;
   archived_at: Generated<string | null>;
 }
@@ -171,6 +180,7 @@ export interface ChatroomLooks {
   bg3: string | null;
   bg4: string | null;
   merge_mode: Generated<string>; // 'none' | 'all' (1–4 as one picture) | '1and3' (chat + right panel as one picture)
+  room_descriptions?: string | null; // 22.083: JSON {"1": "…", … "7": "…"}
   updated_at: string | null;
   updated_by: number | null;
 }
@@ -213,6 +223,7 @@ export interface Reports {
   status: Generated<string>;
   handled_by: number | null;
   handled_at: string | null;
+  reason_kind?: string | null; // 22.083: spam | hate | scam | personal-info | other
 }
 
 // 13.044: direct messages between friends
@@ -253,6 +264,7 @@ export interface UserChatrooms {
   font_color: string | null;
   created_at: Generated<string | null>;
   last_active_at: Generated<string | null>;
+  is_private?: Generated<number>; // 22.083: 1 = only the maker and friends with an invite link can go in
 }
 
 export interface Users {
@@ -271,6 +283,8 @@ export interface Users {
   is_special_special_special_user: Boolean;
   is_blocked: Boolean;
   is_banned_from_chatrooms: Boolean;
+  permabanned_at?: string | null; // 22.083: when the current PermaBan started (one appeal per ban)
+  ban_appeal_blocked?: Generated<number>; // 22.083: 1 = user id 1 kept the ban: no log-in, no appeal, no umiMail
   is_permabanned?: Generated<number>; // 13.047: 1 = PermaBanned (uHub closed); set to 0 by hand to undo (site-bans.ts)
   is_banned_from_umimatch?: Generated<number>; // 13.047: 1 = removed from UmiMatch
   personal_data_purged_at?: string | null; // 21.027 (Salem J): leftover personal data erased 30 days after the delete
@@ -995,6 +1009,18 @@ export interface DB {
   ChatMotionVotes: ChatMotionVotes;
   ChatroomLooks: ChatroomLooks;
   ChatInitMarkers: ChatInitMarkers;
+  ChatRoomFollows: ChatRoomFollows; // 22.083
+  ChatPictures: ChatPictures;
+  LinkPreviews: LinkPreviews;
+  ChatRaidLocks: ChatRaidLocks;
+  ChatHoldWords: ChatHoldWords;
+  ChatHeldMessages: ChatHeldMessages;
+  ChatDownvoteLog: ChatDownvoteLog;
+  ChatDailyStats: ChatDailyStats;
+  BanAppeals: BanAppeals;
+  user_chatroom_members: UserChatroomMembers;
+  ChatroomInvites: ChatroomInvites;
+  ChatReplyTokens: ChatReplyTokens;
   reports: Reports;
   FriendMessages: FriendMessages;
   CommunityBans: CommunityBans;
@@ -1234,7 +1260,32 @@ export interface GardenBuxAdminLog {
 
 // 22.058 (v3.7): phone notifications (server/push.ts).
 export interface PushDevices { id: Generated<number>; user_id: number; token: string; platform: 'android' | 'ios'; created_at: Generated<string>; last_seen_at: Generated<string>; }
-export interface PushPreferences { user_id: number; umimail: Generated<number>; direct_messages: Generated<number>; chat_replies: Generated<number>; updated_at: Generated<string>; }
+export interface PushPreferences { user_id: number; umimail: Generated<number>; direct_messages: Generated<number>; chat_replies: Generated<number>; updated_at: Generated<string>;
+  chat_mentions?: Generated<number>; chat_follows?: Generated<number>; } // 22.083: + @mentions, followed rooms
+
+// ---- 22.083 (MiiiiniPatchUpdate): chatrooms batch 3, created in scripts/init-chat-extras.cjs (README section 32) ----
+export interface ChatRoomFollows { user_id: number; room: string; created_at: string; notified_at: string | null; mailed_at: string | null; }
+export interface ChatPictures { id: Generated<number>; user_id: number; file_name: string; created_at: string; used_at: string | null; }
+export interface LinkPreviews { url: string; title: string | null; site: string | null; image_file: string | null; status: Generated<string>; fetched_at: string; }
+export interface ChatRaidLocks { room: string; until: string; set_by: number | null; set_at: string; }
+export interface ChatHoldWords { word: string; added_by: number | null; added_at: string; }
+export interface ChatHeldMessages {
+  id: Generated<number>; room: string; user_id: number | null; is_anonymous: Generated<number>; anonymous_username: string | null; content: string;
+  picture_url: string | null; reply_to_id: number | null; thread_parent_id: number | null; word: string | null; created_at: string;
+  status: Generated<string>; handled_by: number | null; handled_at: string | null;
+}
+export interface ChatDownvoteLog { voter_id: number; target_key: string; day: string; count: Generated<number>; }
+export interface ChatDailyStats {
+  room: string; day: string; messages: Generated<number>; guest_messages: Generated<number>; pictures: Generated<number>; hours: Generated<string>;
+  first_ms_total: Generated<number>; first_ms_count: Generated<number>;
+}
+export interface BanAppeals {
+  id: Generated<number>; user_id: number; ban_key: string; message: string; created_at: string; replies: string | null; status: Generated<string>;
+  handled_by: number | null; handled_at: string | null;
+}
+export interface UserChatroomMembers { room_id: number; user_id: number; added_at: string; invite_token: string | null; }
+export interface ChatroomInvites { token: string; room_id: number; created_by: number; created_at: string; expires_at: string; uses: Generated<number>; revoked_at: string | null; }
+export interface ChatReplyTokens { token: string; user_id: number; room: string; message_id: number | null; expires_at: string; used_at: string | null; }
 
 // ---- README-UnionWaterfall11.md (V5.01.01 ItBegins): UnionWaterfall#11 tables, created in scripts/init-waterfall.cjs ----
 export interface WaterfallPosts {

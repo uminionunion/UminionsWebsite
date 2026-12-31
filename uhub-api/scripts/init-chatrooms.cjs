@@ -92,6 +92,8 @@ module.exports = function initChatrooms(db, { tableExists, columnsOf, addColumn 
   markDone('chat-archive-blobs-v1');
   if (!done('chatroom-backgrounds-v1')) fillBackgroundsFromStores(db, tableExists, columnsOf);
   markDone('chatroom-backgrounds-v1');
+  // 22.083 (MiiiiniPatchUpdate): the third batch's tables (pictures, threads, previews, follows, safety, appeals, invites).
+  require('./init-chat-extras.cjs')(db, { tableExists, columnsOf, addColumn });
 };
 
 function copyOldArchive(db, tableExists, columnsOf) {
