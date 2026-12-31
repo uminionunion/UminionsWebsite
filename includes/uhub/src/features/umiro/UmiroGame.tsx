@@ -12,7 +12,7 @@ import { Button } from '../../components/ui/button';
 import { showUhubToast } from '../../lib/uhub-toast';
 import { offerUnionTokens } from '../../lib/union-tokens'; // 22.082 (MiiiiniPatch): not enough unionTokens → the next pack size up
 import { CHECKOUT_CLOSED_EVENT, ORDER_PLACED_EVENT } from '../../lib/woo-cart';
-import { UMIRO_DISPLAY_NAMES, UMIRO_WORLD_ORDER } from './umiro-names';
+import { UMIRO_COPY_NAMES, UMIRO_COPY_UNDER, UMIRO_DISPLAY_NAMES, UMIRO_WORLD_ORDER, type UmiroCopyId } from './umiro-names';
 
 type WorldId = 'odin' | 'loki' | 'salem';
 interface WoeStatus { active: boolean; timeZone: string; currentEnd: string | null; nextStart: string | null; nextEnd: string | null; opensAt?: string }
@@ -26,7 +26,7 @@ interface AthenaStepOption { step: number; name: string; open?: boolean; world?:
 interface AthenaForMember { choice: number; steps: AthenaStepOption[]; dead: AthenaDead[]; revivePrice?: number; world?: AthenaServer; playing?: number; choiceOpen?: boolean }
 type AthenaServer = 'odin' | 'odinre';
 /** What the game frame opens: a world, or Athena's renewal server (Athena's card's Play button, for a Chapter 5 to 7 episode). */
-type PlayId = WorldId | 'odinre';
+type PlayId = WorldId | 'odinre' | UmiroCopyId; // aRO and ScholahRO (2026-12-31): copies of Salem's Server, ids 1 and 3 only
 interface AccountAnswer { member: string; hasAccount: boolean; gameUsername: string; locked: boolean; athena?: AthenaForMember }
 
 // Shown while the game servers can't be reached, so the window still explains what umiRO is.
@@ -184,10 +184,31 @@ const tight = (iso: string | null, keepMinutes = true) => clock(iso).replace(/\s
 const dayTight = (iso: string | null) => (iso ? `${new Date(iso).toLocaleDateString(undefined, { weekday: 'short' })} ${tight(iso)}` : '');
 /** "Ch 2, Ep 1" for "Chapter 2, Episode 1". */
 const shortStep = (name?: string | null) => (name || '').replace(/Chapter (\d+), Episode (\d+)/, 'Ch $1, Ep $2');
-const shown = (id: PlayId) => UMIRO_DISPLAY_NAMES[id === 'odinre' ? 'odin' : id];
+/** "Play aRO" / "Play ScholahRO" (Salem, 2026-12-31): copies of Salem's Server, at the bottom of Loki's and Salem's cards. Drawn only
+ * when the umiRO portal lists the copy, which it does only for Uminion user ids 1 and 3; the portal's game bridge checks again. */
+function CopyPlay({ copy, status, canPlay, fs, onPlay }: { copy?: UmiroCopyId; status: (id: UmiroCopyId) => WorldStatus | null; canPlay: boolean; fs: (px: number) => React.CSSProperties; onPlay: (id: UmiroCopyId) => void }) {
+  const world = copy ? status(copy) : null;
+  if (!copy || !world) return null;
+  return (
+    <div className="mt-auto pt-3" data-umiro-copy={copy}>
+      <button
+        type="button"
+        disabled={!canPlay || !world.online}
+        onClick={() => onPlay(copy)}
+        className="w-full rounded-md px-3 py-2 font-bold disabled:cursor-not-allowed disabled:opacity-50"
+        style={{ ...PLAY_BUTTON_STYLE.salem.button, ...fs(14) }}
+        data-umiro-play={copy}
+      >
+        <span style={PLAY_BUTTON_STYLE.salem.text}>Play {UMIRO_COPY_NAMES[copy]}</span>
+      </button>
+      <p className="mt-1 text-gray-500" style={fs(11)}>A copy of Salem&apos;s Server. Only you and uSalem see this.{world.online ? '' : ' Offline right now.'}</p>
+    </div>
+  );
+}
+const shown = (id: PlayId) => (id === 'aro' || id === 'scholah' ? UMIRO_COPY_NAMES[id] : UMIRO_DISPLAY_NAMES[id === 'odinre' ? 'odin' : id]);
 // Messages the game (inside the frame, /umiro/play/umiro.html) sends this window: a toast to show in the site's colours, leave the
 // game (back to the worlds), or switch to another world from the game's login box. Only this site's own page is listened to.
-type GameMessage = { type: 'umiro:toast'; text: string; tone?: 'orange' | 'black' } | { type: 'umiro:leave' } | { type: 'umiro:world'; world: WorldId }
+type GameMessage = { type: 'umiro:toast'; text: string; tone?: 'orange' | 'black' } | { type: 'umiro:leave' } | { type: 'umiro:world'; world: WorldId } // aRO and ScholahRO are only reached from their own buttons
   | { type: 'umiro:buy-tokens'; tokens: number }; // 22.082: the game says how many unionTokens are missing
 
 async function readJson<T>(res: Response): Promise<T | null> {
@@ -550,6 +571,8 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
 
   const worldsAsSent = status?.worlds?.length ? status.worlds : UMIRO_WORLDS_FALLBACK;
   const worlds = UMIRO_WORLD_ORDER.map(id => worldsAsSent.find(world => world.id === id)).filter((world): world is WorldStatus => Boolean(world)); // Loki, Salem, Odin
+  // aRO and ScholahRO (2026-12-31): only in the list the portal sends user ids 1 and 3, so nobody else ever sees their buttons.
+  const copyStatus = (id: UmiroCopyId) => status?.worlds?.find(world => (world.id as string) === id) ?? null;
   const woeFor = (world: WorldStatus) => {
     const w = world.woe;
     if (!w) return `WoE ${UMIRO_WOE_DAYS[world.id].toLowerCase()}, 5:30 to 7:30 PM Eastern`;
@@ -643,7 +666,7 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
               )}
               <div className={`grid gap-3 ${wide ? 'grid-cols-3' : scale < UMIRO_TEXT_SCALE.computer ? 'sm:grid-cols-3' : 'grid-cols-1'}`}>
               {worlds.map(world => (
-                <div key={world.id} className="rounded-xl border border-white/10 bg-[#111827] p-3" data-umiro-world={world.id}>
+                <div key={world.id} className="flex flex-col rounded-xl border border-white/10 bg-[#111827] p-3" data-umiro-world={world.id}>
                   <div className="mb-1 flex items-center justify-between gap-2">
                     <h3 className="font-black text-white" style={fs(20)}>{scale < UMIRO_TEXT_SCALE.computer && <span className="mr-2 text-amber-300" data-umiro-world-number>{UMIRO_WORLD_NUMBER[world.id]}</span>}{shown(world.id)}</h3>
                     <span className="relative flex shrink-0 items-center gap-2">
@@ -695,6 +718,8 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
                   {/* Salem (2026-12-28, CC): the episode dropdown on the right of the "*2=100ppl online at once." row (~~below it~~). */}
                   {/* MiniPatchOneMore: the count moved to the small print at the bottom; the dropdown keeps its place on the right. */}
                   {world.id === 'odin' && account?.athena && <AthenaPicker athena={account.athena} fs={fs} onChanged={() => { void loadAccount(); }} />}
+                  {/* aRO under Loki's card, ScholahRO under Salem's (Salem, 2026-12-31: the empty space at the bottom of each card). */}
+                  <CopyPlay copy={UMIRO_COPY_UNDER[world.id]} status={copyStatus} canPlay={canPlay} fs={fs} onPlay={setPlaying} />
                 </div>
               ))}
               </div>

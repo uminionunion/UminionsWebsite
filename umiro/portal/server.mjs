@@ -24,7 +24,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import mysql from 'mysql2/promise';
 import {
-  WORLDS, buildTargetMap, wsTargetFromPath, gameUsernameFor, checkGamePassword, readTokenCookie, woeStatus, woeScheduleFor, parseIdList, episodeFromMapreg, episodeStepName,
+  WORLDS, WORLD_IDS, salemLike, worldOpenTo, buildTargetMap, wsTargetFromPath, gameUsernameFor, checkGamePassword, readTokenCookie, woeStatus, woeScheduleFor, parseIdList, episodeFromMapreg, episodeStepName,
   pvpStatus, athenaUnlocks, athenaStepName, ATHENA_STEPS, athenaWorldOf, athenaNewestOpen, athenaJobStep, ATHENA_UNLOCKS, ATHENA_READY_STEPS, ATHENA_LAST_STEP, ATHENA_RENEWAL_STEP, ANON_PREFIX, rewriteMakeCharName, UMIRO_RACES_PICKABLE, racesForWorld, UMIRO_GHOST, GHOST_TOKENS,
   LOGIN_PORTS, LOGIN_CLIENT_PACKETS, readLoginPacket, rewriteLoginPacket, refuseLoginPacket, newGameKey, UMIRO_TEAMS, creationLook,
   TOKENS_AUTO_STEP, tokensOn, TOKEN_LOG_DAYS, TOKEN_ERROR_LOG_DAYS,
@@ -35,11 +35,15 @@ export const config = {
   port: Number(env.PORT || 2600),
   uhubApi: String(env.UHUB_API_URL || 'http://uhub-api:4001').replace(/\/$/, ''),
   db: { host: env.DB_HOST || 'umiro-db', port: Number(env.DB_PORT || 2606), user: env.DB_USER || 'umiro', password: env.DB_PASSWORD || '', loginDb: env.LOGIN_DB || 'umiro_login' },
-  worldDb: { odin: env.ODIN_DB || 'umiro_odin', loki: env.LOKI_DB || 'umiro_loki', salem: env.SALEM_DB || 'umiro_salem', odinre: env.ODINRE_DB || 'umiro_odinre' },
-  hosts: { odin: env.ODIN_HOST || 'umiro-odin', loki: env.LOKI_HOST || 'umiro-loki', salem: env.SALEM_HOST || 'umiro-salem', odinre: env.ODINRE_HOST || 'umiro-odinre' },
+  // aRO and ScholahRO (Salem, 2026-12-31): copies of Salem's Server, for user ids 1 and 3 only (lib.mjs WORLDS).
+  worldDb: { odin: env.ODIN_DB || 'umiro_odin', loki: env.LOKI_DB || 'umiro_loki', salem: env.SALEM_DB || 'umiro_salem', odinre: env.ODINRE_DB || 'umiro_odinre', aro: env.ARO_DB || 'umiro_aro', scholah: env.SCHOLAH_DB || 'umiro_scholah' },
+  hosts: { odin: env.ODIN_HOST || 'umiro-odin', loki: env.LOKI_HOST || 'umiro-loki', salem: env.SALEM_HOST || 'umiro-salem', odinre: env.ODINRE_HOST || 'umiro-odinre', aro: env.ARO_HOST || 'umiro-aro', scholah: env.SCHOLAH_HOST || 'umiro-scholah' },
   // Browsers may open the game bridge only from these pages (blocks other websites from using it).
   allowedOrigins: String(env.ALLOWED_ORIGINS || 'https://uminion.com,https://www.uminion.com').split(',').map(s => s.trim()).filter(Boolean),
   requireMemberForGame: String(env.REQUIRE_UMINION_LOGIN_FOR_GAME || 'yes') !== 'no',
+  // Tests only (umiro/tests/e2e-salem-deep.mjs with UMIRO_DEEP_WORLD=aro): lets the test's made-up members into aRO and ScholahRO.
+  // Never set it on the VPS: those two servers are for Uminion user ids 1 and 3 only. docker-compose.umiro.yml doesn't pass it.
+  copiesOpenForTests: env.UMIRO_TESTS_OPEN_COPIES === 'yes-tests-only',
   gmUminionIds: parseIdList(env.GM_UMINION_USER_IDS, [1]),
   adminUminionId: Number(env.UMIRO_ADMIN_UMINION_USER_ID || 1), // Admin Hub → umiRO (Salem: user id 1)
   // Athena's Server opens its next step by itself once that step's count of people online at once is reached (README "Athena's
@@ -113,7 +117,7 @@ export async function setCreationSkin(memberId, body, pay = {}) {
   // ~~Salem only~~ Salem (2026-12-27, CCC.1): skin tones on every world's creation screen. MiniPatchOneMore (Salem, 2026-12-28): races
   // on Salem's and Loki's Servers ("All these skin tones are for Salem's Server and Loki's Server"), and on Athena's three of them until
   // Chapter 7, Episode 1 (below); Ghost is unlocked in the game.
-  if (!['odin', 'loki', 'salem', 'odinre'].includes(body?.world)) return { status: 400, body: { error: 'Which world?' } };
+  if (!WORLD_IDS.includes(body?.world)) return { status: 400, body: { error: 'Which world?' } };
   // Athena's Server (19:34 UTC): Caramel, Brown and Black until Chapter 7, Episode 1, then every race (racesForWorld in lib.mjs).
   const forWorld = racesForWorld(body.world, body.world === 'odinre' ? await readAthenaOpen() : new Set());
   const offered = tone === null ? null : forWorld.races;
@@ -121,7 +125,7 @@ export async function setCreationSkin(memberId, body, pay = {}) {
   const ghost = tone === UMIRO_GHOST && Boolean(forWorld.ghost);
   if (tone !== null && !ghost && (!Number.isInteger(tone) || !offered.includes(tone))) return { status: 400, body: { error: tone === UMIRO_GHOST ? "The Ghost race opens on Athena's Server at Chapter 7, Episode 1." : (body.world === 'odin' || body.world === 'odinre') && UMIRO_RACES_PICKABLE.includes(tone) ? "That race opens on Athena's Server at Chapter 7, Episode 1." : 'Pick one of the races.' } };
   if (!Number.isInteger(team) || team < 0 || team >= UMIRO_TEAMS.length) return { status: 400, body: { error: 'Pick one of the teams.' } };
-  if (team && body.world !== 'salem') return { status: 400, body: { error: "Teams are only on Salem's Server." } };
+  if (team && !salemLike(body.world)) return { status: 400, body: { error: "Teams are only on Salem's Server." } }; // and its copies, aRO and ScholahRO
   if (!name || name.length > 23) return { status: 400, body: { error: 'Which character?' } };
   const look = creationLook(team, tone);
   if (!look) return { status: 200, body: { ok: true, tone, team, clothesColor: 0 } };
@@ -144,7 +148,7 @@ export async function setCreationSkin(memberId, body, pay = {}) {
   const [done] = await db().query(
     `UPDATE ${table} SET clothes_color = ? WHERE account_id = ? AND name = ? AND online = 0 AND base_level = 1 AND clothes_color = 0`,
     [look, account.account_id, name]);
-  if (!done.affectedRows) return { status: 409, body: { error: body.world === 'salem' ? 'That character already has its look. Change it at the Union Mirror in Union Town.' : 'That character already has its look.' } };
+  if (!done.affectedRows) return { status: 409, body: { error: salemLike(body.world) ? 'That character already has its look. Change it at the Union Mirror in Union Town.' : 'That character already has its look.' } };
   if (ghost) {
     // The game remembers it like a Ghost bought from an NPC (npc/umiro_races.txt reads the look at the first log-in).
     await logEvent('info', body.world, `${name} was made as the Ghost race for ${GHOST_TOKENS} unionToken from uminion.com.`);
@@ -277,7 +281,7 @@ export async function worldStatus() {
     let woe = woeStatus(new Date(), woeScheduleFor(w));
     let step = 11;
     let pvpExtra = {};
-    if (w.id === 'salem') {
+    if (salemLike(w.id)) {
       // A Game Master can force today's field PvP on or off at the Field Watch (salem_wanderers.txt): the light follows it.
       try {
         const [rows] = await db().query(`SELECT varname, value FROM \`${config.worldDb[w.id].replace(/`/g, '')}\`.mapreg WHERE varname IN ('$umi_pvp_force', '$umi_pvp_force_day') AND \`index\` = 0`);
@@ -291,7 +295,7 @@ export async function worldStatus() {
       step = athenaNewestOpen(athenaOpen, w.id) || 0;
       episode = step ? episodeStepName(step) : 'Closed for now';
     }
-    return { id: w.id, name: w.name, episode, step, rates: w.rates, mode: w.mode, online: login && char && map, players, woe, pvpExtra, hidden: Boolean(w.hidden) };
+    return { id: w.id, name: w.name, episode, step, rates: w.rates, mode: w.mode, online: login && char && map, players, woe, pvpExtra, hidden: Boolean(w.hidden), ...(w.like ? { like: w.like } : {}), ...(w.onlyFor ? { onlyFor: [...w.onlyFor] } : {}) };
   }));
   // Athena's card stands for both of its servers: players on both, its newest open episode, and every switch.
   const odin = worlds.find(w => w.id === 'odin');
@@ -323,7 +327,7 @@ export async function worldStatus() {
 // problems in umiro_events (kept 30 days): a world going down or coming back, refused game logins, failed game connections, errors.
 // GET /umiro/api/admin (account 1) reads both.
 const startedAt = Date.now();
-export const openBridges = { odin: 0, loki: 0, salem: 0, odinre: 0 };
+export const openBridges = Object.fromEntries(WORLDS.map(w => [w.id, 0]));
 export const counters = { logins: 0, loginsRefused: 0, bridgeErrors: 0 };
 const LOGIN_REFUSALS = { 1: 'wrong name or password', 3: 'could not be checked', 6: 'locked for a while' };
 const recentEvents = []; // the last 200 events, kept in memory too, for when the database isn't answering
@@ -845,14 +849,17 @@ export async function reviveAthena(accountId, charId) {
 }
 
 // Salem's Server red skulls (npc/umiro_skull.txt keeps the table; the game page asks every 10 seconds, so the answer is kept 5).
-let skullCache = { at: 0, names: [] };
-export async function skullNames() {
-  if (Date.now() - skullCache.at < 5000) return skullCache.names;
+// aRO and ScholahRO keep their own (each Salem-like world has its own umiro_skulls).
+const skullCaches = {};
+export async function skullNames(world = 'salem') {
+  const cache = skullCaches[world];
+  if (cache && Date.now() - cache.at < 5000) return cache.names;
+  const t = name => `\`${config.worldDb[world].replace(/`/g, '')}\`.\`${name}\``;
   try {
-    const [rows] = await db().query(`SELECT s.name FROM ${salemTable('umiro_skulls')} s JOIN ${salemTable('char')} c ON c.char_id = s.char_id WHERE s.until > UNIX_TIMESTAMP() AND c.online = 1 LIMIT 2000`);
-    skullCache = { at: Date.now(), names: rows.map(r => r.name) };
-  } catch { skullCache = { at: Date.now(), names: [] }; }
-  return skullCache.names;
+    const [rows] = await db().query(`SELECT s.name FROM ${t('umiro_skulls')} s JOIN ${t('char')} c ON c.char_id = s.char_id WHERE s.until > UNIX_TIMESTAMP() AND c.online = 1 LIMIT 2000`);
+    skullCaches[world] = { at: Date.now(), names: rows.map(r => r.name) };
+  } catch { skullCaches[world] = { at: Date.now(), names: [] }; }
+  return skullCaches[world].names;
 }
 
 /** Every episode's switch, from the one table both of Athena's servers read (umiro_athena_open in the classic server's database).
@@ -904,7 +911,10 @@ export async function handle(req, res) {
     if (url.pathname === '/umiro/api/health') return send(res, 200, 'ok');
     if (url.pathname === '/umiro/api/status' && req.method === 'GET') {
       const status = await worldStatus();
-      return send(res, 200, { ...status, worlds: status.worlds.filter(w => !w.hidden) }); // Athena's renewal server is part of Athena's card
+      // aRO and ScholahRO (Salem, 2026-12-31): only user ids 1 and 3 see them; everyone else's list never names them.
+      let memberId = 0;
+      if (status.worlds.some(w => w.onlyFor)) { const who = await memberFromRequest(req).catch(() => ({ status: 0 })); if (who.status === 200) memberId = Number(who.member.id); }
+      return send(res, 200, { ...status, worlds: status.worlds.filter(w => !w.hidden && (worldOpenTo(w.id, memberId) || config.copiesOpenForTests)).map(({ onlyFor, ...w }) => ({ ...w, ...(onlyFor ? { onlyFew: true } : {}) })) }); // Athena's renewal server is part of Athena's card
     }
     if (url.pathname === '/umiro/api/account') {
       if (req.method !== 'GET' && req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
@@ -1059,13 +1069,14 @@ export async function handle(req, res) {
     }
     if (url.pathname === '/umiro/api/skulls') {
       if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
-      return send(res, 200, { world: 'salem', names: url.searchParams.get('world') === 'salem' ? await skullNames() : [] });
+      const sw = url.searchParams.get('world') || 'salem';
+      return send(res, 200, { world: sw, names: salemLike(sw) ? await skullNames(sw) : [] });
     }
     if (url.pathname === '/umiro/api/races') {
       // The races a world's creation screen offers (Salem, 2026-12-28, MiniPatchOneMore; Athena's: three until Chapter 7, Episode 1).
       if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
       const world = url.searchParams.get('world');
-      if (!['odin', 'loki', 'salem', 'odinre'].includes(world)) return send(res, 400, { error: 'Which world?' });
+      if (!WORLD_IDS.includes(world)) return send(res, 400, { error: 'Which world?' });
       return send(res, 200, { world, ...racesForWorld(world, world === 'odinre' ? await readAthenaOpen() : new Set()) });
     }
     if (url.pathname === '/umiro/api/skin') {
@@ -1247,7 +1258,7 @@ async function processWorldExchanges(world, fetchImpl) {
       };
       const live = memberId && liveTokens.get(memberId);
       if (!live) {
-        await finish(wasUnsure ? 'unsure' : 'refused', wasUnsure ? 'Still waiting for the website; ask Salem again after you log in.' : `${world === 'salem' ? 'Salem' : 'The exchange'} could not reach your Uminion account. Log in to umiRO from uminion.com and ask again. Nothing was taken.`);
+        await finish(wasUnsure ? 'unsure' : 'refused', wasUnsure ? 'Still waiting for the website; ask Salem again after you log in.' : `${salemLike(world) ? 'Salem' : 'The exchange'} could not reach your Uminion account. Log in to umiRO from uminion.com and ask again. Nothing was taken.`);
         continue;
       }
       let res, body = {};
@@ -1283,7 +1294,7 @@ async function processWorldExchanges(world, fetchImpl) {
 //     POST /api/uniontokens/umiro-spend as the member (their own login, only while they have the game open, like the unionDollar
 //     exchange): 'website' rows take the tokens, 'game' rows record tokens the game itself took, 'short' rows log "not enough".
 //     One request key per row, so a row asked again (the website didn't answer) is never paid twice.
-const UHUB_WORLD = { odin: 'odin', odinre: 'odinre', loki: 'loki', salem: 'salem' };
+const UHUB_WORLD = { odin: 'odin', odinre: 'odinre', loki: 'loki', salem: 'salem', aro: 'aro', scholah: 'scholah' };
 /** One purchase asked of the website as the member. Answers { result: 'paid' | 'again' | 'refused' | 'unsure', balance, message, short }. */
 export async function spendWebTokens({ token, forwardedFor, fetchImpl = fetch, world, tokens, what, key, character = '', source = 'website', have = 0 }) {
   if (!token) return { result: 'refused', message: 'Log in to umiRO from uminion.com and try again. Nothing was taken.' };
@@ -1382,6 +1393,13 @@ export function attachBridge(server, targets = buildTargetMap(config.hosts)) {
     if (!sameOrigin(req)) return reject(403, 'Forbidden');
     let memberId = 0;
     let sessionMember = null;
+    // aRO and ScholahRO: user ids 1 and 3 only, whatever requireMemberForGame says.
+    const restricted = (WORLDS.find(w => w.id === target.world) || {}).onlyFor;
+    if (restricted) {
+      const who = await memberFromRequest(req);
+      if (who.status === 401) return reject(401, 'Unauthorized'); // signed out: as on every world
+      if (who.status !== 200 || !(worldOpenTo(target.world, who.member.id) || config.copiesOpenForTests)) return reject(403, 'Forbidden');
+    }
     if (config.requireMemberForGame) {
       const who = await memberFromRequest(req);
       if (who.status !== 200) return reject(who.status === 503 ? 503 : 401, who.status === 503 ? 'Service Unavailable' : 'Unauthorized');

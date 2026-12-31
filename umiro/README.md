@@ -619,13 +619,13 @@ then `$C up -d`.
 | 4 | LightningFolk (golden yellow) | +1.25 AGI and +1.25 LUK a level. |
 | 6 | ChocolateBears (brown) | +1% HP a level; immune to poison, stun, freeze and stone; sleep lasts 3x and nothing wakes them; a level 1 Land Protector with no gemstones. |
 | 7 | OnyxShadows (black) | +1% VIT and +1% SP a level, +1.25% DEF and MDEF a level; a level 1 Guillotine Fist with no prerequisites. |
-| 8 | Dragons (pink) | +2.25 STR and +2.25 INT a level; +15 HP and SP a level every 6 seconds while sitting; a Talkie Box with no trap, one at a time. |
-| 9 | Minotaurs (purple) | +1.25 INT and +1.25% MATK a level; a level 7 Bash. |
+| 8 | Dragons (pink) | +2.25 STR and +2.25 INT a level; +15 HP and SP a level every 6 seconds while sitting, and no natural recovery standing (BigPatch); a Talkie Box with no trap, one at a time (first classes only). |
+| 9 | Minotaurs (purple) | +1.25 INT and +1.25% MATK a level; a level 7 Bash (first classes only); allies of the Ghosts: neither hurts the other outside WoE (BigPatch). |
 | 10 | Dryads (darker green) | +1.25 DEX and +1% ranged damage a level; a level 1 Spider Web with no cobweb (not in towns; one at a time; 4x the wait); a Professor who knows Spider Web keeps up to 6. |
 | 11 | MerFolk (blue) | A level 2 Deluge around them, free; it washes out Fire Walls near them; a level 1 Water Ball. |
 | 12 | The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!! (red) | +1.25 STR a level; a level 2 Fire Wall behind them as they walk (half the SP; not in towns or within 20 cells of a portal); immune to Spider Web; freeze lasts twice as long. |
 | 13 | AlienFolk (bright orange) | Physical attacks from people do nothing to them during PvP (not in WoE); ranged and magic still hurt. |
-| 14 | GlacialFolk (deep navy blue) | A level 2 Storm Gust around them every 6 seconds (not in towns); +0.25% MATK and MDEF a level; a level 2 Ice Wall behind them as they walk (half the SP; not in WoE, towns, or within 20 cells of a portal). |
+| 14 | GlacialFolk (deep navy blue) | +0.25% MATK and MDEF a level; a level 2 Storm Gust they cast (BigPatch; ~~one laid around them by itself~~) and a level 2 Ice Wall behind them as they walk (half the SP; not in WoE, towns, or within 20 cells of a portal); both first classes only. |
 | 15 | Earthlings (very light green) | Everything hurts twice as much; poison, stun, freeze and stone last twice as long; ASPD 0.01% slower a level; +3.25 LUK and +1.25% crit damage a level; only Earthlings found guilds with an Emperium; born carrying one. |
 | 16 | The Kind HolyUndeadFolk (dark gray) | A level 3 Heal that heals from 8 AM to 8 PM and hurts from 8 PM to 8 AM (Eastern); immune to poison, stone and sleep; a level 5 Enchant Poison. |
 | 17 | The-FreshWater-RiverAquaPpl (aqua) | Immune to freeze; +0.1% ASPD a level; a level 2 Frost Diver (1 second cast, 10 second wait, not in WoE); a class that knows Frost Diver does double damage with it. |
@@ -668,6 +668,67 @@ then `$C up -d`.
   Mirror, every other tester female with its own hairstyle, a class change, a skill and a quest each), part `creation`;
   `tests/e2e-athena-races.mjs` (Athena's three races, Chapter 7, Episode 1, guilds); `portal/tests` (`racesForWorld`).
 
+## Round 14, minatureChange (V4.01.13): aRO and ScholahRO (Salem 2026-12-31): two copies of Salem's Server for user ids 1 and 3
+
+Salem (05:10 UTC, part D): "We are going to create two more servers that work exactly like Salem's Server right now. [These two new
+servers are called: "aRO" (that stands for: "AfricanRO") and "ScholahRO"] except: only user id 1 and user id 3 will be able to see these
+two new servers". "Play aRO" goes in the empty space under Loki's card, ScholahRO under Salem's; later each becomes its own version.
+
+- **Same game as Salem's Server.** Both run the renewal image (`umiro-world:salem`, no build of their own), with Salem's scripts
+  (`rathena/worlds/aro`, `rathena/worlds/scholah` are copies of `worlds/salem`; only the server name in `conf/char_conf.txt`
+  differs), Salem's rates (50x / 50x / 10x), daily WoE 5:30 to 7:30 PM Eastern, field PvP Sun, Tue, Wed, Thu, Teams, every race with
+  its powers, the Ghost race for 1 Union Token, 2 character slots, monsters above level 10 and the Emperium 10x harder, start at Izlude
+  Academy. Each has its own database (`umiro_aro`, `umiro_scholah`), its own characters, Union Tokens and houses.
+- **Ports** (all in 2000 to 2999): aRO 2650 / 2651 / 2652, ScholahRO 2660 / 2661 / 2662 (login / char / map). Server accounts 5 and 6.
+  rAthena's login server only took char-server accounts 0 to 4 (`MAX_SERVERS 5` in `src/login/login.hpp`), so the Dockerfile now
+  sets it to 30; without that the two servers start but say "Connection of the char-server ... REFUSED".
+- **Who sees them.** `portal/lib.mjs` WORLDS: `onlyFor: [1, 3]` and `like: 'salem'`. `worldOpenTo(world, memberId)` decides;
+  `/umiro/api/status` lists them only for a signed-in member 1 or 3 (marked `onlyFew: true`), and the game bridge refuses everyone
+  else (403; signed out 401) whatever the game page asks. `salemLike(world)` gives them Salem's PvP rule, Teams, red skulls and the
+  "Salem" messages. To let someone else in, add their Uminion user id to `onlyFor` in `lib.mjs` (one place).
+- **The window.** `UmiroGame.tsx` `CopyPlay`: the button sits at the bottom of Loki's card (aRO) and Salem's card (ScholahRO), in Salem's
+  Play button colours, with "A copy of Salem's Server. Only you and uSalem see this." under it; drawn only when the status list has it.
+  The game page (`play/umiro.html`) takes `?world=aro` and `?world=scholah`; `umiroBridge.salemLike` drives Salem's slot words and
+  red skulls in the client patches.
+- **Optional `.env` lines** (each falls back to Salem's server password when left out):
+  `UMIRO_ARO_SERVER_PASSWORD=` and `UMIRO_SCHOLAH_SERVER_PASSWORD=`.
+- **Their own lists of sprites and code** (Salem, 2026-12-31: "each in its own readme list of sprites and code so we can grow those two
+  seperately than the other 3"): `itemAndSprite_List/aro/` and `itemAndSprite_List/scholah/` (README with "Salem's changes" for that
+  server, items, monsters, maps, NPC looks, and code.md with every file it runs and whose it is), made by
+  `itemAndSprite_List/tools/server-lists.py`. The main list and code-origins.md now cover Loki's, Salem's and Athena's servers.
+- **Tests:** `tests/e2e-play.mjs` with `UMIRO_WORLDS=aro,scholah` (plays both as id 1; checks other members and signed-out visitors
+  don't see them and the bridge refuses them); `tests/e2e-salem-deep.mjs` with `UMIRO_DEEP_WORLD=aro` or `scholah` runs Salem's deep
+  checks on a copy (the portal needs `UMIRO_TESTS_OPEN_COPIES=yes-tests-only` for that, because the deep test makes new members, and
+  the copy's test database needs `$umi_c_testmode` like Salem's for the castle checks: tests only, never on the VPS);
+  `uhub-api/tests/aro-scholah.test.mjs`; `portal/tests`.
+
+## Round 13, BigPatch (V4.01.12, Salem 2026-12-31, 05:10 to 05:24 UTC): race skills for first classes, Salem's race words
+
+- **Race skills are for first classes only.** Salem: "these special skills like cloak and fire wall and frost driver and storm gust
+  acquired through picking a race; is only for first class". First classes: Novice, Swordman, Mage, Archer, Acolyte, Thief, Merchant,
+  Gunslinger, Ninja, TaeKwon, and their Baby versions. Second, transcendent, third and fourth classes, rebirthed first classes and Super
+  Novices lose the race's skills ("they grew out of them"); the race's colour, stat bonuses and other effects stay and keep growing.
+  - Lost after first class: Land Protector (ChocolateBears), Guillotine Fist (OnyxShadows), Talkie Box (Dragons), Bash (Minotaurs),
+    Spider Web (Dryads), the Fire Wall trail (FireHorses), Storm Gust and the Ice Wall trail (GlacialFolk), Frost Diver (AquaPpl), and
+    Ghost's Cloak with both of its damage rules.
+  - **Kept in every class:** MerFolk's Deluge around them and Water Ball, and The Kind HolyUndeadFolk's Heal and Enchant Poison
+    (Salem, 05:17 and 05:24 UTC).
+  - Where: `F_UmiRaceBonus` in `npc/umiro_races.txt` (`if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH)))` around the
+    skills; the bonus is worked out again at every job change), the walls in `OnRaceTick` (`.@first`), and Ghost's Cloak rules in
+    `tools/umiro_races.hpp` (`umiro_race_first_class`). A class that learns one of these skills itself keeps its own.
+- **GlacialFolk cast their Storm Gust** (level 2) instead of one laid around them by itself every 6 seconds.
+- **Dragons recover HP and SP only while sitting** ("unable to heal HP and SP if not sitting": `bonus bNoRegen` 1 and 2, with the
+  +15 per level every 6 seconds while sitting).
+- **Minotaurs and Ghosts are allies:** neither hurts the other with physical, ranged or magic attacks, except in the War of Emperium
+  (`umiro_race_damage`).
+- **The creation screen's race words** are Salem's own (E.1 to E.15), shown line by line under the name box.
+- **Fix:** after Ghost's question and "Let's Check Out Something Else", picking another race left the Create button empty (it kept the
+  button's words from before roBrowser wrote "Create"). It now keeps them only when Ghost's price goes on.
+- These rules are for every world with races: Loki's, Salem's, Athena's (where the races' powers open at Chapter 7, Episode 1) and the
+  coming aRO and ScholahRO.
+- Test: `UMIRO_DEEP_ONLY=raceclasses` in `tests/e2e-salem-deep.mjs` (every race skill across 16 classes, MerFolk and HolyUndeadFolk in
+  every class, Ghost's Cloak, the FireHorse walls); `uhub-api/tests/big-patch.test.mjs`.
+
 ## Round 12, MinorPatchUpdate (V4.01.11, Salem 2026-12-31, 02:03 UTC): the creation screen in pages, Ghost asks first, Dryads
 
 - **"Athena's episode:" only when there is a choice.** The box under "Chapter 1, Episode 1" (`AthenaEpisodeBox` in `UmiroGame.tsx`)
@@ -688,7 +749,7 @@ then `$C up -d`.
     costs 1 unionToken to unlock (for its lvl 10 Cloak), and you have none on uminion.com. ..." with two buttons: **Let's Go Ghost!**
     (opens the store's checkout with the 1-token pack) and **Let's Check Out Something Else** (closes the question). While Ghost waits,
     the screen asks uminion.com again every 5 seconds; once the token is in, the button is Create again and makes the Ghost.
-- **HumanDruids is now called Dryads** everywhere (the creation screen, the Union Mirror, the game's messages, the portal, this README).
+- **The darker green race is now called Dryads** (its old name is gone) everywhere (the creation screen, the Union Mirror, the game's messages, the portal, this README).
   Its number (10), colour and powers are unchanged, so characters keep it.
 
 ## Round 11, MiiiiniPatch (V4.01.10, Salem 2026-12-30, 15:22 UTC): unionTokens from the store, 1-token slots, the 100-token Mirror

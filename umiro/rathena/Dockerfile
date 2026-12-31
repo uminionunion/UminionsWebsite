@@ -78,9 +78,14 @@ RUN sed -i 's|^#include "umiro_teams.hpp"$|#include "umiro_teams.hpp"\n#include 
  && grep -q "umiro_race_night_heal(src, bl, skill_lv, tick)" src/map/skill.cpp && grep -q "umiro_race_cooldown(sd, skill_id" src/map/pc.cpp \
  && grep -q "umiro_race_may_found_guild( sd )" src/map/guild.cpp && grep -q "umiro_mob_harder(mob.get(), maxhp)" src/map/mob.cpp \
  && grep -q "BUILDIN_FUNC(umiro_groundskill)" src/custom/script.inc && grep -q "BUILDIN_DEF(umiro_groundskill" src/custom/script_def.inc
+# MAX_SERVERS: rAthena's login server takes char-server accounts with ids 0 to 4 only. Every umiRO world shares one login table and
+# has its own server account id (docker-compose.umiro.yml; entrypoint.sh allows 1 to 29), and aRO (5) and ScholahRO (6) came after
+# the first five, so the limit is 30 (2026-12-31).
 RUN if [ "${MODE}" = "prere" ]; then PRERE=yes; else PRERE=no; fi \
  && sed -i 's/^#define MAX_MAP_PER_SERVER 1500 /#define MAX_MAP_PER_SERVER 2000 /' src/common/mmo.hpp \
  && grep -q "MAX_MAP_PER_SERVER 2000" src/common/mmo.hpp \
+ && sed -i 's/^#define MAX_SERVERS 5 /#define MAX_SERVERS 30 /' src/login/login.hpp \
+ && grep -q "^#define MAX_SERVERS 30 " src/login/login.hpp \
  && ./configure --enable-prere=${PRERE} --enable-packetver=${PACKETVER} --enable-64bit=yes --enable-epoll=yes --with-maxconn=16384 >/tmp/configure.log \
  && grep -q "checking for Linux epoll(4)... yes" /tmp/configure.log \
  && make server -j"$(nproc)" >/tmp/make.log 2>&1 || (tail -60 /tmp/make.log; exit 1)

@@ -9,8 +9,28 @@ export const WORLDS = Object.freeze([
   Object.freeze({ id: 'loki', name: 'Loki', mode: 'renewal', episode: 'Latest episode and classes', rates: '100x / 100x / 10x', loginPort: 2620, charPort: 2621, mapPort: 2622, woeDays: Object.freeze([2, 6]) }),
   Object.freeze({ id: 'salem', name: 'Salem', mode: 'renewal', episode: 'umiRO customs: new maps, quests, mounts and NPCs', rates: '50x / 50x / 10x', loginPort: 2630, charPort: 2631, mapPort: 2632, woeDays: Object.freeze([0, 1, 2, 3, 4, 5, 6]) }),  // Athena's renewal server (Salem, 2026-12-28, OneeeMorePatchhh: "Two servers worked"): Chapters 5 to 7 of Athena's Server. Not a
   // world card of its own (hidden): the umiRO window sends a member here when they pick a Chapter 5 to 7 episode in Athena's dropdown.
+  // aRO ("AfricanRO") and ScholahRO (Salem, 2026-12-31): "two more servers that work exactly like Salem's Server right now ... only
+  // user id 1 and user id 3 will be able to see these two new servers". like: 'salem' = Salem's rules everywhere (teams, races, PvP days,
+  // red skulls, the daily WoE); onlyFor = the Uminion user ids that see and play it (everyone else gets neither the card nor the game).
+  // Their own world folders (rathena/worlds/aro, rathena/worlds/scholah) start as copies of Salem's, so each can grow its own way.
+  Object.freeze({ id: 'aro', name: 'aRO', like: 'salem', onlyFor: Object.freeze([1, 3]), mode: 'renewal', episode: 'umiRO customs: new maps, quests, mounts and NPCs', rates: '50x / 50x / 10x', loginPort: 2650, charPort: 2651, mapPort: 2652, woeDays: Object.freeze([0, 1, 2, 3, 4, 5, 6]) }),
+  Object.freeze({ id: 'scholah', name: 'ScholahRO', like: 'salem', onlyFor: Object.freeze([1, 3]), mode: 'renewal', episode: 'umiRO customs: new maps, quests, mounts and NPCs', rates: '50x / 50x / 10x', loginPort: 2660, charPort: 2661, mapPort: 2662, woeDays: Object.freeze([0, 1, 2, 3, 4, 5, 6]) }),
   Object.freeze({ id: 'odinre', name: "Athena's renewal server", mode: 'renewal', partOf: 'odin', hidden: true, episodeSwitch: true, rates: '1x / 1x / 1x', loginPort: 2640, charPort: 2641, mapPort: 2642, woeDays: Object.freeze([2, 6]) }),
 ]);
+
+/** The world ids umiRO knows (Athena's two servers, Loki, Salem, aRO, ScholahRO). */
+export const WORLD_IDS = Object.freeze(WORLDS.map(w => w.id));
+/** True for Salem's Server and the servers made as copies of it (aRO, ScholahRO): Salem's rules apply there. */
+export function salemLike(worldId) {
+  const w = WORLDS.find(x => x.id === worldId);
+  return Boolean(w) && (w.id === 'salem' || w.like === 'salem');
+}
+/** May this Uminion member see and play the world? (aRO and ScholahRO: user ids 1 and 3 only.) */
+export function worldOpenTo(worldId, memberId) {
+  const w = WORLDS.find(x => x.id === worldId);
+  if (!w) return false;
+  return !w.onlyFor || w.onlyFor.includes(Number(memberId));
+}
 
 /** Odin's episode switch: mapreg rows ({ varname, value }) -> { step, name, woeStep, woeOpen }. A step is episode*10 + chapter
  *  (Episode 10 Chapter 3 = 103); unset values mean Chapter 1, Episode 1, and a missing WoE step means WoE is always open. */
@@ -245,14 +265,14 @@ function dayWindows(now, timeZone, days, start, end, { addDay = null, dropDay = 
 
 /** Whether PvP is on in a world now, and when it next starts and ends. step: Athena's step; force: Salem's Game Master switch. */
 export function pvpStatus(worldId, now = new Date(), { step = 11, force = 0, forceDay = 0 } = {}, timeZone = WOE_TIME_ZONE) {
-  const r = PVP_RULES[worldId];
+  const r = PVP_RULES[worldId] || (salemLike(worldId) ? PVP_RULES.salem : null); // aRO and ScholahRO: Salem's days
   if (!r) return null;
   if (worldId === 'odin' && step < ATHENA_PVP_STEP) {
     return { on: false, rule: 'locked', opensAt: athenaStepName(ATHENA_PVP_STEP), currentEnd: null, nextStart: null, nextEnd: null, timeZone };
   }
   const today = zonedParts(now, timeZone);
   const todayKey = today.year * 10000 + today.month * 100 + today.day;
-  const forced = worldId === 'salem' && Number(forceDay) === todayKey ? Number(force) : 0;
+  const forced = salemLike(worldId) && Number(forceDay) === todayKey ? Number(force) : 0;
   const windows = dayWindows(now, timeZone, r.days, r.start, r.end, { addDay: forced === 1 ? todayKey : null, dropDay: forced === 2 ? todayKey : null });
   const current = windows.find(w => w.start <= now && now < w.end);
   const next = windows.find(w => w.start > now);
@@ -383,7 +403,7 @@ export const ATHENA_RACES_STEP = 201; // Chapter 7, Episode 1
 export const UMIRO_GHOST = 1;
 export const GHOST_TOKENS = 1;
 export function racesForWorld(world, athenaOpen = new Set()) {
-  if (world === 'salem' || world === 'loki') return { races: [...UMIRO_RACES_PICKABLE], powers: true, ghost: GHOST_TOKENS };
+  if (salemLike(world) || world === 'loki') return { races: [...UMIRO_RACES_PICKABLE], powers: true, ghost: GHOST_TOKENS };
   if (world === 'odinre' && athenaOpen.has(ATHENA_RACES_STEP)) return { races: [...UMIRO_RACES_PICKABLE], powers: true, ghost: GHOST_TOKENS };
   if (world === 'odin' || world === 'odinre') return { races: [...UMIRO_RACES_ATHENA_FIRST], powers: false };
   return { races: [], powers: false };

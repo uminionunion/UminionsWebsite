@@ -27,14 +27,16 @@
 	</style>
 	<script src="umiro-worlds.js"></script>
 	<script>
-		// umiRO launcher: ?world=odin, ?world=loki, ?world=salem (or ?world=odinre) picks the world; everything else is fixed here, so this page
+		// umiRO launcher: ?world=odin, ?world=loki, ?world=salem (or ?world=odinre, ?world=aro, ?world=scholah) picks the world; everything else is fixed here, so this page
 		// never needs a Config.local.js. Opened inside the Button024 window on uminion.com (same site, so the
 		// Uminion login cookie reaches the game bridge).
 		(function () {
 			var params = new URLSearchParams(location.search);
 			var asked = params.get('world');
 			// ?world=odinre: Athena's renewal server (Chapters 5 to 7; OneeeMorePatchhh), opened by Athena's card for those episodes.
-			var id = asked === 'loki' || asked === 'salem' || asked === 'odinre' ? asked : 'odin';
+			// ?world=aro, ?world=scholah: aRO and ScholahRO, copies of Salem's Server (2026-12-31); the umiRO portal lets only Uminion
+			// user ids 1 and 3 in, whatever this page is asked.
+			var id = asked === 'loki' || asked === 'salem' || asked === 'odinre' || asked === 'aro' || asked === 'scholah' ? asked : 'odin';
 			var world = window.UMIRO_WORLDS[id];
 			var base = location.pathname.replace(/[^/]*$/, ''); // "/umiro/play/"
 			var wsScheme = location.protocol === 'https:' ? 'wss://' : 'ws://';
@@ -51,7 +53,9 @@
 			var embedded = window.parent !== window;
 			window.umiroBridge = {
 				worldId: id,
-				order: ['loki', 'salem', 'odin'], // Loki's Server, Salem's Server, Athena's (Salem's order)
+				order: ['loki', 'salem', 'odin'].concat(id === 'aro' || id === 'scholah' ? [id] : []), // Loki's Server, Salem's Server, Athena's (Salem's order); aRO or ScholahRO only while on it
+				// Salem's Server and its copies (aRO, ScholahRO) share Salem's rules: Teams, red skulls, Salem in Payon.
+				salemLike: id === 'salem' || id === 'aro' || id === 'scholah',
 				send: function (message) {
 					if (!embedded) return false;
 					try { window.parent.postMessage(message, location.origin); return true; } catch (e) { return false; }

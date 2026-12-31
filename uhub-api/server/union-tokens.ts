@@ -37,7 +37,7 @@ import { UNIONTOKEN_STORE } from './store/catalog.js';
 
 export const ADMIN_ID = 1;
 export const WALLET_NAME = 'uminionUnionTokenWallet';
-export const UMIRO_WORLD_NAMES: Record<string, string> = { salem: "Salem's Server", loki: "Loki's Server", odin: "Athena's Server", odinre: "Athena's Server" };
+export const UMIRO_WORLD_NAMES: Record<string, string> = { salem: "Salem's Server", loki: "Loki's Server", odin: "Athena's Server", odinre: "Athena's Server", aro: "aRO", scholah: "ScholahRO" }; // aRO, ScholahRO: copies of Salem's Server (2026-12-31)
 export const MAX_SPEND = 10_000;
 const KEY = /^[A-Za-z0-9_.:-]{6,80}$/;
 const plain = (text: unknown, max: number) => String(text ?? '').replace(/[^\x20-\x7e]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);

@@ -9,6 +9,7 @@ The look an NPC wears in a script (e.g. 4_M_JOB_KNIGHT1). Each is a sprite in th
 | Look | umiRO NPCs |
 |---|---|
 | 4_F_NOVICE | Healer |
+| 4_M_05 | Union Token Exchanger |
 | 4_M_JOB_KNIGHT1 | Fourth Class Guide, Fourth Class Mentor |
 | 4_M_KHMAN | Auctioneer |
 | 4_M_SAGE_A | Episode Keeper |

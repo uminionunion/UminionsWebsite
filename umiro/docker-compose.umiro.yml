@@ -27,8 +27,8 @@ x-world: &world
     LOGIN_DB: umiro_login
 
 # umiRO's ports all sit in 2000-2999 (Salem, 2026-12-27): portal 2600 (the only one the VPS itself sees, on 127.0.0.1),
-# client 2601, database 2606, Odin 2610-2612, Loki 2620-2622, Salem 2630-2632, Athena's renewal server 2640-2642 (login, char,
-# map). The rest stay inside Docker.
+# client 2601, database 2606, Odin 2610-2612, Loki 2620-2622, Salem 2630-2632, Athena's renewal server 2640-2642, aRO 2650-2652,
+# ScholahRO 2660-2662 (login, char, map). The rest stay inside Docker.
 services:
   umiro-db:
     image: mariadb:11.4
@@ -170,6 +170,47 @@ services:
       CHAR_PORT: "2631"
       MAP_PORT: "2632"
 
+  # aRO ("AfricanRO") and ScholahRO (Salem, 2026-12-31): "two more servers that work exactly like Salem's Server right now ... only
+  # user id 1 and user id 3 will be able to see these two new servers". They run Salem's own image (no build of their own) with their
+  # own world folder (rathena/worlds/aro, rathena/worlds/scholah, copies of Salem's for now), database and ports. The umiRO portal
+  # shows them, and lets them be played, only by Uminion user ids 1 and 3 (portal/lib.mjs WORLDS onlyFor).
+  # Their passwords: their own lines in umiro/.env are best (README "aRO and ScholahRO"); until then they use Salem's.
+  umiro-aro:
+    <<: *world
+    image: umiro-world:salem
+    environment:
+      <<: *world-env
+      UMIRO_WORLD: aro
+      UMIRO_MOB_HARDER: "10"
+      UMIRO_MOB_HARDER_EMPERIUM: "1"
+      UMIRO_CHARS_PER_ACCOUNT: "2"
+      UMIRO_SERVER_NAME: aRO
+      UMIRO_SERVER_ACCOUNT_ID: "5"
+      UMIRO_SERVER_USER: aro_char
+      UMIRO_SERVER_PASSWORD: ${UMIRO_ARO_SERVER_PASSWORD:-${UMIRO_SALEM_SERVER_PASSWORD}}
+      WORLD_DB: umiro_aro
+      LOGIN_PORT: "2650"
+      CHAR_PORT: "2651"
+      MAP_PORT: "2652"
+
+  umiro-scholah:
+    <<: *world
+    image: umiro-world:salem
+    environment:
+      <<: *world-env
+      UMIRO_WORLD: scholah
+      UMIRO_MOB_HARDER: "10"
+      UMIRO_MOB_HARDER_EMPERIUM: "1"
+      UMIRO_CHARS_PER_ACCOUNT: "2"
+      UMIRO_SERVER_NAME: ScholahRO
+      UMIRO_SERVER_ACCOUNT_ID: "6"
+      UMIRO_SERVER_USER: scholah_char
+      UMIRO_SERVER_PASSWORD: ${UMIRO_SCHOLAH_SERVER_PASSWORD:-${UMIRO_SALEM_SERVER_PASSWORD}}
+      WORLD_DB: umiro_scholah
+      LOGIN_PORT: "2660"
+      CHAR_PORT: "2661"
+      MAP_PORT: "2662"
+
   umiro-portal:
     build:
       context: ./portal
@@ -195,6 +236,10 @@ services:
       ODINRE_HOST: umiro-odinre
       LOKI_HOST: umiro-loki
       SALEM_HOST: umiro-salem
+      ARO_DB: umiro_aro
+      ARO_HOST: umiro-aro
+      SCHOLAH_DB: umiro_scholah
+      SCHOLAH_HOST: umiro-scholah
       ALLOWED_ORIGINS: https://uminion.com,https://www.uminion.com
       GM_UMINION_USER_IDS: ${UMIRO_GM_UMINION_USER_IDS:-1}
     # Round 150 (load test): the game's WebSockets go straight from the VPS's host nginx to here (README "Let nginx carry the

@@ -298,6 +298,12 @@ def prepare_rathena(clean, image, built, dockerfile, work):
     return ours, built, steps
 
 # ---------------------------------------------------------------- our own code in the repository
+# aRO and ScholahRO (Salem, 2026-12-31) are counted in their own lists (itemAndSprite_List/aro/code.md and scholah/code.md, made by
+# tools/server-lists.py), "so we can grow those two seperately than the other 3"; this page counts Loki's, Salem's and Athena's.
+SEPARATE_SERVERS = ('aro', 'scholah')
+def separate_server(rel):
+    return any(rel.startswith(p % w) for w in SEPARATE_SERVERS for p in ('umiro/rathena/worlds/%s/', 'umiro/rathena/npc/%s/', 'umiro/itemAndSprite_List/%s/'))
+
 def own_code(repo):
     paths = ['umiro', 'includes/uhub/src/features/umiro']
     p = subprocess.run(['git', '-C', repo, 'ls-files', '-co', '--exclude-standard', '--'] + paths, stdout=subprocess.PIPE, check=True)
@@ -305,7 +311,7 @@ def own_code(repo):
     binaries = collections.Counter()
     for rel in sorted(set(p.stdout.decode().splitlines())):
         full = os.path.join(repo, rel)
-        if not os.path.isfile(full):
+        if not os.path.isfile(full) or separate_server(rel):
             continue
         parts = rel.split('/')
         if rel.startswith('includes/'):
@@ -565,7 +571,8 @@ def write_report(out, projects, own, own_bin, steps):
         L.append('')
     L.append('## Our own code (in the repository)')
     L.append('')
-    L.append('All of this is written by us. Counted from the working copy (committed and new files).')
+    L.append('All of this is written by us. Counted from the working copy (committed and new files). aRO\'s and ScholahRO\'s own '
+             'files are counted in their own lists: [aro/code.md](aro/code.md) and [scholah/code.md](scholah/code.md).')
     L.append('')
     L.append('| Folder | Files | Lines | Common | Of which documents (.md) |')
     L.append('|---|---:|---:|---:|---:|')

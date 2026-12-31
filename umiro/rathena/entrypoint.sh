@@ -56,7 +56,7 @@ sql "$WORLD_DB" -e "CREATE TABLE IF NOT EXISTS umiro_world_info (k VARCHAR(32) N
 # Races (Salem, 2026-12-28, MiniPatchOneMore): the look went from 100 + team x 13 + tone (tone 12 = none) to 100 + team x 19 + race
 # (race 18 = none), and White, Tan and Olive (0, 2, 5) are no longer offered: those characters become LeaveMeAlone (3), the default.
 # Done once per world (look_version 2 in umiro_world_info), on Salem's and Loki's Servers only; Athena's characters keep their looks.
-if [ "$UMIRO_WORLD" = salem ] || [ "$UMIRO_WORLD" = loki ]; then
+if [ "$UMIRO_WORLD" = salem ] || [ "$UMIRO_WORLD" = loki ] || [ "$UMIRO_WORLD" = aro ] || [ "$UMIRO_WORLD" = scholah ]; then # aRO, ScholahRO: copies of Salem
   if [ "$(sql "$WORLD_DB" -e "SELECT v FROM umiro_world_info WHERE k = 'look_version'")" != 2 ]; then
     echo "[umiRO] races: moving the saved looks to the 19-step numbering (once)"
     sql "$WORLD_DB" -e "UPDATE \`char\` SET clothes_color = 100 + FLOOR((clothes_color - 100) / 13) * 19 + CASE (clothes_color - 100) % 13 WHEN 12 THEN 18 WHEN 0 THEN 3 WHEN 2 THEN 3 WHEN 5 THEN 3 ELSE (clothes_color - 100) % 13 END WHERE clothes_color BETWEEN 100 AND 203; UPDATE char_reg_num SET value = 4 WHERE \`key\` = 'umi_skin' AND value IN (1, 3, 6); REPLACE INTO umiro_world_info (k, v) VALUES ('look_version', '2')"

@@ -22,15 +22,16 @@
 //=   6 ChocolateBears: +1% HP per level; immune to poison, stun, freeze and stone; sleep lasts 3x and nothing wakes them; a level 1
 //=     Land Protector with no gemstones.
 //=   7 OnyxShadows: +1% VIT and +1% SP per level, +1.25% DEF and MDEF per level; a level 1 Guillotine Fist with no prerequisites.
-//=   8 Dragons: +2.25 STR and +2.25 INT per level; +15 HP and SP recovery per level while sitting; a Talkie Box with no trap.
-//=   9 Minotaurs: +1.25 INT and +1.25% MATK per level; a level 7 Bash.
+//=   8 Dragons: +2.25 STR and +2.25 INT per level; +15 HP and SP recovery per level while sitting, and no natural recovery
+//=     otherwise (BigPatch); a Talkie Box with no trap.
+//=   9 Minotaurs: +1.25 INT and +1.25% MATK per level; a level 7 Bash; allies of the Ghosts (BigPatch: neither hurts the other outside WoE).
 //=  10 Dryads: +1.25 DEX and +1% ranged damage per level; a level 1 Spider Web with no cobweb (not in towns; one at a time;
 //=     4x cooldown; a Professor who knows Spider Web keeps up to 6 and the class's own cooldown).
 //=  11 MerFolk: a level 2 Deluge always around them (no SP) that washes out Fire Walls; a level 1 Water Ball.
 //=  12 The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!: +1.25 STR per level; a level 2 Fire Wall behind them as they walk (half SP;
 //=     not in towns or within 20 cells of a portal); immune to Spider Web; freeze lasts twice as long.
 //=  13 AlienFolk: immune to physical attacks from people during PvP (not in WoE).
-//=  14 GlacialFolk: a level 2 Storm Gust around them (not in towns); +0.25% MATK and MDEF per level; a level 2 Ice Wall behind them
+//=  14 GlacialFolk: a level 2 Storm Gust they can cast (BigPatch; ~~around them by itself~~); +0.25% MATK and MDEF per level; a level 2 Ice Wall behind them
 //=     as they walk (half SP; not in WoE, towns, or within 20 cells of a portal).
 //=  15 Earthlings: everything hurts twice as much; poison, stun, freeze and stone last twice as long; ASPD 0.01% slower per level;
 //=     +3.25 LUK and +1.25% crit damage per level; only Earthlings found guilds with an Emperium; they start with one.
@@ -57,25 +58,34 @@ function	script	F_UmiRaceOfLook	{
 	return (.@r < 18) ? .@r : -1;
 }
 
+// BigPatch (Salem, 2026-12-31, A): "these special skills ... acquired through picking a race; is only for first class" (Novice,
+// Swordman, Mage, Archer, Acolyte, Thief, Merchant, Gunslinger, Ninja, TaeKwon, and their Baby versions). Second, transcendent, third
+// and fourth classes, rebirthed first classes and Super Novices lose them ("they grew out of them"); the stat bonuses and other effects
+// stay and keep growing. The exceptions, in every class: MerFolk ("merfolk are the only ones who dont lose their deluge and waterball")
+// and The Kind HolyUndeadFolk (05:24 UTC: "i meant merfolk and the holykind undead folk"): Heal and Enchant Poison.
+// The bonus script below is worked out again at every job change, so a race skill comes and goes with the class.
 // Each race's stat bonuses and skills (a bonus script, worked out again whenever the character's stats are: BaseLevel is the level
 // at that moment). Skills by number: 5 Bash, 15 Frost Diver, 28 Heal, 86 Water Ball, 125 Talkie Box, 135 Cloak, 138 Enchant Poison,
 // 271 Guillotine Fist, 288 Land Protector, 405 Spider Web, 16 Stone Curse.
 function	script	F_UmiRaceBonus	{
 	switch (getarg(0)) {
-	case 1: return "{ skill 135,10; }";
+	case 1: return "{ if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { skill 135,10; } }";
 	case 3: return "{ bonus bAspdRate,BaseLevel/100; bonus bSpeedRate,25; .@m$ = strcharinfo(3); if (!getmapflag(.@m$,mf_gvg) && !getmapflag(.@m$,mf_gvg_castle) && !(getmapflag(.@m$,mf_town) && getmapflag(.@m$,mf_pvp))) bonus5 bAutoSpellWhenHit,16,4,50,BF_WEAPON,1; }";
 	case 4: return "{ bonus bAgi,BaseLevel*125/100; bonus bLuk,BaseLevel*125/100; }";
-	case 6: return "{ bonus bMaxHPrate,BaseLevel; bonus2 bResEff,Eff_Poison,10000; bonus2 bResEff,Eff_Stun,10000; bonus2 bResEff,Eff_Freeze,10000; bonus2 bResEff,Eff_Stone,10000; skill 288,1; }";
-	case 7: return "{ bonus bVit,readparam(bVit)*BaseLevel/100; bonus bMaxSPrate,BaseLevel; bonus bDefRate,BaseLevel*125/100; bonus bMdefRate,BaseLevel*125/100; skill 271,1; }";
-	case 8: return "{ bonus bStr,BaseLevel*225/100; bonus bInt,BaseLevel*225/100; skill 125,1; }";
-	case 9: return "{ bonus bInt,BaseLevel*125/100; bonus bMatkRate,BaseLevel*125/100; skill 5,7; }";
-	case 10: return "{ bonus bDex,BaseLevel*125/100; bonus bLongAtkRate,BaseLevel; skill 405,1; }";
+	case 6: return "{ bonus bMaxHPrate,BaseLevel; bonus2 bResEff,Eff_Poison,10000; bonus2 bResEff,Eff_Stun,10000; bonus2 bResEff,Eff_Freeze,10000; bonus2 bResEff,Eff_Stone,10000; if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { skill 288,1; } }";
+	case 7: return "{ bonus bVit,readparam(bVit)*BaseLevel/100; bonus bMaxSPrate,BaseLevel; bonus bDefRate,BaseLevel*125/100; bonus bMdefRate,BaseLevel*125/100; if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { skill 271,1; } }";
+	// BigPatch (Salem, 2026-12-31, E.5): Dragons "unable to heal HP and SP if not sitting": no natural recovery (bNoRegen 1 = HP,
+	// 2 = SP); the 3-second tick below gives +15 HP and SP per level while they sit.
+	case 8: return "{ bonus bStr,BaseLevel*225/100; bonus bInt,BaseLevel*225/100; bonus bNoRegen,1; bonus bNoRegen,2; if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { skill 125,1; } }";
+	case 9: return "{ bonus bInt,BaseLevel*125/100; bonus bMatkRate,BaseLevel*125/100; if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { skill 5,7; } }";
+	case 10: return "{ bonus bDex,BaseLevel*125/100; bonus bLongAtkRate,BaseLevel; if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { skill 405,1; } }";
 	case 11: return "{ skill 86,1; }";
 	case 12: return "{ bonus bStr,BaseLevel*125/100; }";
-	case 14: return "{ bonus bMatkRate,BaseLevel/4; bonus bMdefRate,BaseLevel/4; }";
+	// BigPatch (Salem, 2026-12-31, B and E.11): "Able to cast a lvl 2 Storm Gust" (skill 89) (~~a Storm Gust around them by itself~~).
+	case 14: return "{ bonus bMatkRate,BaseLevel/4; bonus bMdefRate,BaseLevel/4; if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { skill 89,2; } }";
 	case 15: return "{ bonus bAspdRate,-(BaseLevel/100); bonus bLuk,BaseLevel*325/100; bonus bCritAtkRate,BaseLevel*125/100; }";
-	case 16: return "{ bonus2 bResEff,Eff_Poison,10000; bonus2 bResEff,Eff_Stone,10000; bonus2 bResEff,Eff_Sleep,10000; skill 28,3; skill 138,5; }";
-	case 17: return "{ bonus2 bResEff,Eff_Freeze,10000; bonus bAspdRate,BaseLevel/10; skill 15,2; }";
+	case 16: return "{ bonus2 bResEff,Eff_Poison,10000; bonus2 bResEff,Eff_Stone,10000; bonus2 bResEff,Eff_Sleep,10000; skill 28,3; skill 138,5; }"; // kept in every class (Salem, 2026-12-31 05:24 UTC)
+	case 17: return "{ bonus2 bResEff,Eff_Freeze,10000; bonus bAspdRate,BaseLevel/10; if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { skill 15,2; } }";
 	}
 	return "";
 }
@@ -188,6 +198,7 @@ OnRaceTick:
 	.@moved = (.@x != @umi_rx || .@y != @umi_ry);
 	.@town = getmapflag(.@map$, mf_town);
 	.@woe = getmapflag(.@map$, mf_gvg) || getmapflag(.@map$, mf_gvg_castle);
+	.@first = !(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH)); // BigPatch: the race's walls are first-class skills
 	switch (.@r) {
 	case 8: // Dragons: +15 HP and SP recovery per level while sitting
 		if (umiro_issit() && @umi_rtick % 2 == 0) heal BaseLevel * 15, BaseLevel * 15;
@@ -200,13 +211,13 @@ OnRaceTick:
 		umiro_clearunits 18, 3;
 		break;
 	case 12: // the Red race: a level 2 Fire Wall behind them, half its SP (40 / 2)
-		if (.@moved && !.@town && Sp >= 20 && !umiro_nearwarp(20)) {
+		if (.@first && .@moved && !.@town && Sp >= 20 && !umiro_nearwarp(20)) {
 			if (umiro_groundskill(18, 2, @umi_rx, @umi_ry)) heal 0, -20;
 		}
 		break;
-	case 14: // GlacialFolk: a level 2 Storm Gust around them; a level 2 Ice Wall behind them, half its SP (20 / 2)
-		if (!.@town && @umi_rtick % 2 == 0) umiro_groundskill 89, 2, .@x, .@y;
-		if (.@moved && !.@town && !.@woe && Sp >= 10 && !umiro_nearwarp(20)) {
+	case 14: // GlacialFolk: a level 2 Ice Wall behind them, half its SP (20 / 2). BigPatch: ~~a level 2 Storm Gust around them every
+		// 6 seconds~~; Storm Gust is a skill they cast now (F_UmiRaceBonus).
+		if (.@first && .@moved && !.@town && !.@woe && Sp >= 10 && !umiro_nearwarp(20)) {
 			if (umiro_groundskill(87, 2, @umi_rx, @umi_ry)) heal 0, -10;
 		}
 		break;

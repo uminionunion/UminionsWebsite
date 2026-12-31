@@ -6242,6 +6242,39 @@ permission").
   neither this computer nor the VPS.
 - **Undo:** `git revert` this commit.
 
+### 22.086 V4.01.14 ReadmePatchUpdate: umiRO code comparison remade, aRO and ScholahRO get their own lists (2026-12-31)
+
+Salem (12:04 UTC): redo the code comparison, and "count all the stuff in aRO and ScholahRO each in its own readme list of sprites and
+code so we can grow those two seperately than the other 3".
+
+- `umiro/itemAndSprite_List/code-origins.md` remade; `umiro/itemAndSprite_List/aro/` and `scholah/` (README, items, monsters, maps,
+  NPC looks, code.md) by the new `umiro/itemAndSprite_List/tools/server-lists.py`; `umiro/rathena/tools/gen-item-sprite-list.py`
+  (worlds and `--own-only`); `umiro/itemAndSprite_List/tools/compare-code.py` (aRO and ScholahRO counted apart).
+- Tests: `uhub-api/tests/aro-scholah.test.mjs`.
+
+### 22.085 V4.01.13 minatureChange: umiRO aRO and ScholahRO, two copies of Salem's Server for user ids 1 and 3 (2026-12-31)
+
+Salem (05:10 UTC, part D): two new servers, "aRO" ("AfricanRO") and "ScholahRO", that "work exactly like Salem's Server", seen only by
+user ids 1 and 3; "Play aRO" under Loki's card and ScholahRO under Salem's; they become their own versions later.
+
+- `umiro/portal/lib.mjs` (`onlyFor`, `like`, `salemLike`, `worldOpenTo`), `umiro/portal/server.mjs` (status list, bridge, Salem's rules),
+  `umiro/docker-compose.umiro.yml` (`umiro-aro` 2650-2652, `umiro-scholah` 2660-2662), `umiro/db/01-umiro-databases.sql`,
+  `umiro/rathena/worlds/aro` and `worlds/scholah`, `umiro/rathena/Dockerfile` (`MAX_SERVERS 30`), `umiro/client/play/*`,
+  `umiro/client/robrowser/*`, `includes/uhub/src/features/umiro/UmiroGame.tsx` (`CopyPlay`), `uhub-api/server/union-tokens.ts`.
+- Tests: `uhub-api/tests/aro-scholah.test.mjs`; `UMIRO_WORLDS=aro,scholah` in `umiro/tests/e2e-play.mjs`; `UMIRO_DEEP_WORLD` in
+  `umiro/tests/e2e-salem-deep.mjs`. umiro/README.md Round 14.
+
+### 22.084 V4.01.12 BigPatch: umiRO race skills for first classes only, Salem's race words (2026-12-31)
+
+Salem (05:10 UTC): race skills "only for first class ... once they change to second class or transcendent or third class or fourth
+class or even rebirthed first class; these race skills do not follow them"; MerFolk and The Kind HolyUndeadFolk keep theirs in every
+class (05:17, 05:24). GlacialFolk cast Storm Gust; Dragons recover only sitting; Minotaurs and Ghosts are allies outside WoE; the race
+words on the creation screen in Salem's own text; the empty Create button after Ghost's question fixed.
+
+- `umiro/rathena/npc/umiro_races.txt` (`F_UmiRaceBonus`, `OnRaceTick`), `umiro/rathena/tools/umiro_races.hpp`
+  (`umiro_race_first_class`, the Minotaur and Ghost truce), `umiro/client/robrowser/patch-skin-tone.mjs` (race words, the Create fix).
+- Tests: deep part `raceclasses`; `uhub-api/tests/big-patch.test.mjs`. umiro/README.md Round 13.
+
 ### 22.083 V4.01.11 MinorPatchUpdate: umiRO creation screen in pages, Ghost asks before the store, Dryads (2026-12-31)
 
 Salem (02:03 UTC): the episode box only when more than one Athena episode is open, newest by default; "Base" and "Job" with capitals;

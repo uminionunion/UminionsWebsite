@@ -5,6 +5,11 @@ modifications ... every item in the game should be in here. this way it allows u
 gravity. from tiles to trees to characters to everything." And: "i want to capture everything. including tiles so i can change those
 overtime too. everything should be modifiable till even the code itself overtime should be part of this quest."
 
+**aRO and ScholahRO have their own lists** (Salem, 2026-12-31: "each in its own readme list of sprites and code so we can grow those
+two seperately than the other 3"): [aro/README.md](aro/README.md) and [scholah/README.md](scholah/README.md), each with its own items,
+monsters, maps, NPC looks and code, made by `tools/server-lists.py`. This folder's lists and code-origins.md cover Loki's, Salem's and
+Athena's servers.
+
 ## How to use this list
 
 1. Look through the files below. When something should look or sound different, write it in **"Salem's changes"** at the end of this
