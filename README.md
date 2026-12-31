@@ -6242,6 +6242,22 @@ permission").
   neither this computer nor the VPS.
 - **Undo:** `git revert` this commit.
 
+### 22.083 V4.01.11 MinorPatchUpdate: umiRO creation screen in pages, Ghost asks before the store, Dryads (2026-12-31)
+
+Salem (02:03 UTC): the episode box only when more than one Athena episode is open, newest by default; "Base" and "Job" with capitals;
+the signed-in note under the small print; Ghost's Create button reads "costs 1-unionToken." and asks first ("Let's Go Ghost!" /
+"Let's Check Out Something Else"); Ghost last; hair styles 3 rows a page with races under them, each with a next-page arrow; the race's
+words under the name box; "please change all "humanDruids" to "Dryads"".
+
+- **Window:** `UmiroGame.tsx` (`AthenaEpisodeBox` returns nothing while fewer than 2 episodes are open and the pick isn't closed;
+  `UMIRO_WORLD_RATES`; the signed-in note after `data-umiro-devices`, `text-xs text-gray-500`).
+- **Creation screen:** `umiro/client/robrowser/patch-skin-tone.mjs` (`umiroAddHairPages`, `umiroAddSkinPicker`: pages of 12 races,
+  Ghost last, `#umiro_race_about`, `window.__umiroGhostGate` run by `create()` in `CharCreateCommon.js`, the question `.umiro-ghost-ask`).
+- **Dryads:** the race's name in `patch-skin-tone.mjs`, `skin-palettes.mjs`, `portal/lib.mjs`, `npc/umiro_races.txt`,
+  `tools/umiro_races.hpp`, umiro/README.md and the deep test. Number 10 unchanged.
+- Tests: `uhub-api/tests/minor-patch-update.test.mjs`; browser checks of the creation screen (pages, Ghost question, a Ghost made with
+  hair style 15 and colour 5) and of the window (box hidden with one episode, shown with two; Base/Job; note placement).
+
 ### 22.082 V4.01.10 MiiiiniPatch: unionTokens for umiRO, bought in UnionArena#25 and spent in the game (2026-12-30)
 
 Salem: "I went ahead and added into woocommerce: 1 -UnionToken / 5 -UnionToken / 10 -UnionToken / 25 -UnionToken / 100 -UnionToken. lets

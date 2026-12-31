@@ -803,7 +803,7 @@ async function skinsPart() {
   // MiniPatchOneMore (Salem, 2026-12-28): the Mirror offers the 14 races (Ghost is bought); every other tester is female, each with
   // its own hairstyle (Salem: "thoroughly test all the characters females different hairstyles").
   const races = [[3, 'LeaveMeAlone'], [4, 'LightningFolk'], [6, 'ChocolateBears'], [7, 'OnyxShadows'], [8, 'Dragons'], [9, 'Minotaurs'],
-    [10, 'HumanDruids'], [11, 'MerFolk'], [12, 'The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!'], [13, 'AlienFolk'], [14, 'GlacialFolk'],
+    [10, 'Dryads'], [11, 'MerFolk'], [12, 'The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!'], [13, 'AlienFolk'], [14, 'GlacialFolk'],
     [15, 'Earthlings'], [16, 'The Kind HolyUndeadFolk'], [17, 'The-FreshWater-RiverAquaPpl']];
   const tones = races.map((r) => r[1]);
   // Each tone with a first class, a job change at the Job Master, a skill on a monster and a quest giver.
@@ -1595,8 +1595,8 @@ async function racesPart() {
   check(`Minotaurs: Bash level ${skillLevelOf(a.mc.buf, 5)}, INT +${statBonus(a.mc.buf, 16, f)}`, skillLevelOf(a.mc.buf, 5) === 7 && statBonus(a.mc.buf, 16, f) >= 123);
   await pick(a, 'OnyxShadows');
   check(`OnyxShadows: Guillotine Fist level ${skillLevelOf(a.mc.buf, 271)}`, skillLevelOf(a.mc.buf, 271) === 1);
-  f = a.mc.buf.length; await pick(a, 'HumanDruids');
-  check(`HumanDruids: Spider Web level ${skillLevelOf(a.mc.buf, 405)}, DEX +${statBonus(a.mc.buf, 17, f)}`, skillLevelOf(a.mc.buf, 405) === 1 && statBonus(a.mc.buf, 17, f) >= 123);
+  f = a.mc.buf.length; await pick(a, 'Dryads');
+  check(`Dryads: Spider Web level ${skillLevelOf(a.mc.buf, 405)}, DEX +${statBonus(a.mc.buf, 17, f)}`, skillLevelOf(a.mc.buf, 405) === 1 && statBonus(a.mc.buf, 17, f) >= 123);
   await pick(a, 'The Kind HolyUndeadFolk');
   check(`HolyUndeadFolk: Heal level ${skillLevelOf(a.mc.buf, 28)}, Enchant Poison level ${skillLevelOf(a.mc.buf, 138)}`, skillLevelOf(a.mc.buf, 28) >= 3 && skillLevelOf(a.mc.buf, 138) >= 5);
   await pick(a, 'The-FreshWater-RiverAquaPpl');

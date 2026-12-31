@@ -67,7 +67,7 @@ const UMIRO_SKIN_TONES = [
 	['OnyxShadows', '#4a2f22', false, false, '+1% VIT and +1% SP per level, +1.25% DEF and MDEF per level, and a level 1 Guillotine Fist with no prerequisites.'],
 	['Dragons', '#f2a6c0', false, false, '+2.25 STR and +2.25 INT per level, +15 HP and SP recovery per level while sitting, and a Talkie Box with no trap (one at a time).'],
 	['Minotaurs', '#9b72c9', false, false, '+1.25 INT and +1.25% MATK per level, and a level 7 Bash.'],
-	['HumanDruids', '#2e7834', false, false, '+1.25 DEX and +1% ranged damage per level, and a level 1 Spider Web with no cobweb (fields, dungeons and PvP; one web at a time, 4x cooldown).'],
+	['Dryads', '#2e7834', false, false, '+1.25 DEX and +1% ranged damage per level, and a level 1 Spider Web with no cobweb (fields, dungeons and PvP; one web at a time, 4x cooldown).'],
 	['MerFolk', '#6f97d6', false, false, 'A level 2 Deluge always around them (no SP) that washes out Fire Walls, and a level 1 Water Ball.'],
 	['The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!', '#d6342e', false, false, '+1.25 STR per level, a level 2 Fire Wall behind them as they walk (half SP), immune to Spider Web; freeze lasts twice as long.'],
 	['AlienFolk', '#ff8c1a', false, false, 'Immune to physical attacks from people during PvP (not in WoE); range and magic still hurt them.'],
@@ -297,52 +297,206 @@ function umiroAddJobNames(root) {
 		});
 	});
 }
+// MinorPatchUpdate (Salem, 2026-12-31, F): the Hair Style grid shows 3 rows of 4 at a time (~~all 6 rows~~) with a next-page arrow
+// beside its third row (Salem's red circle); the races sit under it, where rows 4 to 6 were, 4 to a row and 3 rows to a page, with
+// their own next-page arrow (Salem's brown circle); what the picked race does is written under the name box (Salem's pink circle),
+// where it has room to be read. Ghost comes last (after the light blue). Picking Ghost no longer opens the store: without a
+// unionToken on uminion.com the Create button reads "costs 1-unionToken.", and pressing it asks first (umiroGhostAsk).
+const UMIRO_PAGE = 12;                 // races and hair styles per page (3 rows of 4)
+const UMIRO_HAIR_ROWS = 3;             // hair style rows per page
+const UMIRO_GHOST_MAKE = 'costs 1-unionToken.';
+const UMIRO_GHOST_ASK = 'Ghost Race costs 1 unionToken to unlock (for its lvl 10 Cloak), and you have none on uminion.com. The store to topUp opens next to the game. (Ghost Race is the only Race that costs any unionTokens.)';
+const UMIRO_GHOST_YES = "Let's Go Ghost!";
+const UMIRO_GHOST_NO = "Let's Check Out Something Else";
+function umiroArrow(label, title) {
+	const b = document.createElement('button');
+	b.type = 'button';
+	b.textContent = label;
+	b.title = title;
+	b.setAttribute('aria-label', title);
+	b.style.cssText = 'position:absolute;width:22px;height:22px;padding:0;border:1px solid #9ca3af;border-radius:3px;background:#fff;color:#374151;' +
+		'font:bold 12px/20px Arial,sans-serif;text-align:center;cursor:pointer;touch-action:manipulation;z-index:6;';
+	b.addEventListener('mousedown', (e) => e.stopPropagation());
+	return b;
+}
+function umiroAddHairPages(root) {
+	const setting = root.querySelector('#hair_setting');
+	if (!setting || setting.querySelector('.umiro-hair-next')) return null;
+	let page = 0;
+	const arrow = umiroArrow('\u25B6', 'More hair styles');
+	arrow.className = 'umiro-hair-next';
+	arrow.dataset.umiroHairNext = '1';
+	// Beside the third row (rows start 12 + 10 px down, 37 px each, 4 columns of 36 px from 8 px; CharCreatev4.css)
+	arrow.style.left = '154px';
+	arrow.style.top = (22 + 37 * (UMIRO_HAIR_ROWS - 1) + 8) + 'px';
+	const active = () => [...root.querySelectorAll('.hair-style')].find((h) => getComputedStyle(h).display !== 'none') || null;
+	const show = () => {
+		const now = active();
+		const more = !!(now && [...now.querySelectorAll('.hairstyle_row')].slice(UMIRO_HAIR_ROWS).some((r) => r.querySelector('input')));
+		if (!more) page = 0; // a Doram's 6 styles fit on one page
+		root.querySelectorAll('.hair-style').forEach((h) => h.querySelectorAll('.hairstyle_row').forEach((row, i) => {
+			row.style.display = Math.floor(i / UMIRO_HAIR_ROWS) === page ? '' : 'none';
+		}));
+		arrow.style.display = more ? '' : 'none';
+		arrow.textContent = page ? '\u25C0' : '\u25B6';
+		arrow.title = page ? 'Back to the first hair styles' : 'More hair styles';
+		arrow.dataset.umiroPage = String(page);
+	};
+	arrow.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); page = page ? 0 : 1; show(); });
+	setting.appendChild(arrow);
+	show();
+	return show;
+}
 function umiroAddSkinPicker(root, model) {
 	if (!umiroWorld() || root.querySelector('#umiro_skin')) return;
 	umiroAddJobNames(root);
 	window.__umiroSkin = -1;
+	window.__umiroGhostPaid = false;
 	const races = umiroHasRaces(); // every umiRO world (Athena's: three as colours until Chapter 7, Episode 1)
+	const host = root.querySelector('#charcreate_v4') || root;
+	const setting = root.querySelector('#hair_setting');
 	const box = document.createElement('div');
 	box.id = 'umiro_skin';
 	box.setAttribute('role', 'radiogroup');
 	box.setAttribute('aria-label', 'Race');
-	// Under the name box (#char_name), in the creation window's own coordinates (794 x 422), so it moves and scales with the window.
-	box.style.cssText = 'position:absolute;left:430px;top:290px;width:172px;z-index:5;font:bold 12px Arial,sans-serif;color:#333;';
+	// Under the first three Hair Style rows, in #hair_setting's own coordinates (row 4 started at 12 + 10 + 3 x 37 px).
+	box.style.cssText = setting
+		? 'position:absolute;left:8px;top:' + (22 + 37 * UMIRO_HAIR_ROWS) + 'px;width:172px;z-index:5;font:bold 11px Arial,sans-serif;color:#333;'
+		: 'position:absolute;left:430px;top:290px;width:172px;z-index:5;font:bold 11px Arial,sans-serif;color:#333;';
 	const title = document.createElement('div');
 	title.textContent = 'Race:';
-	title.style.cssText = 'margin:0 0 2px 2px;line-height:1.2;word-break:break-word;';
+	title.style.cssText = 'margin:0 0 1px 2px;line-height:12px;height:12px;';
 	box.appendChild(title);
 	const grid = document.createElement('div');
-	grid.style.cssText = 'display:flex;flex-wrap:wrap;width:168px;';
+	grid.style.cssText = 'display:grid;grid-template-columns:repeat(4,36px);grid-auto-rows:32px;width:144px;';
 	box.appendChild(grid);
+	const next = umiroArrow('\u25B6', 'More races');
+	next.dataset.umiroRaceNext = '1';
+	next.style.left = '146px';
+	next.style.top = (13 + 32 * 2 + 5) + 'px';
+	box.appendChild(next);
+	// What the picked race does, under the name box (Salem's pink circle).
+	const about = document.createElement('div');
+	about.id = 'umiro_race_about';
+	about.setAttribute('aria-live', 'polite');
+	about.style.cssText = 'position:absolute;left:424px;top:290px;width:172px;max-height:86px;overflow:auto;z-index:5;font:11px/1.3 Arial,sans-serif;color:#333;text-align:left;';
+	const aboutName = document.createElement('div');
+	aboutName.dataset.umiroRaceName = '1';
+	aboutName.style.cssText = 'font-weight:bold;';
+	const aboutText = document.createElement('div');
+	aboutText.dataset.umiroRaceText = '1';
+	const aboutNote = document.createElement('div');
+	aboutNote.dataset.umiroRaceNote = '1';
+	aboutNote.style.cssText = 'margin-top:2px;color:#7c2d12;font-weight:bold;';
+	about.appendChild(aboutName); about.appendChild(aboutText); about.appendChild(aboutNote);
+	const say = (name, text, note) => { aboutName.textContent = name; aboutText.textContent = text || ''; aboutNote.textContent = note || ''; };
 	const buttons = [];
+	let page = 0;
+	// The Create button: "costs 1-unionToken." while Ghost is picked and no unionToken waits on uminion.com.
+	const make = () => root.querySelector('.make');
+	const makeText = (ghostUnpaid) => {
+		const m = make();
+		if (!m) return;
+		if (m.dataset.umiroText === undefined) m.dataset.umiroText = m.textContent;
+		m.textContent = ghostUnpaid ? UMIRO_GHOST_MAKE : m.dataset.umiroText;
+		m.dataset.umiroGhostCost = ghostUnpaid ? '1' : '';
+	};
+	let poll = null;
+	const stopPoll = () => { if (poll) { clearInterval(poll); poll = null; } };
+	const ghostPicked = () => window.__umiroSkin === UMIRO_RACE_GHOST && model.entity.job !== UMIRO_DORAM;
+	// Asks uminion.com how many unionTokens wait there, and shows the answer (Create button and the words under the name box).
+	const ghostCheck = () => fetch('/api/uniontokens', { credentials: 'same-origin', cache: 'no-store' })
+		.then((r) => (r.ok ? r.json() : null))
+		.then((j) => {
+			const balance = j && Number.isInteger(j.balance) ? j.balance : null;
+			if (!ghostPicked()) return balance;
+			window.__umiroGhostPaid = balance !== null && balance >= 1;
+			makeText(!window.__umiroGhostPaid);
+			if (window.__umiroGhostPaid) {
+				stopPoll();
+				say('Race: Ghost', UMIRO_SKIN_TONES[UMIRO_RACE_GHOST][4], '1 of your ' + balance + ' unionTokens on uminion.com is used when this character is made.');
+			} else {
+				say('Race: Ghost', UMIRO_SKIN_TONES[UMIRO_RACE_GHOST][4], balance === null
+					? 'Ghost costs 1 unionToken. uminion.com did not answer just now; press "' + UMIRO_GHOST_MAKE + '" to try again.'
+					: 'Ghost costs 1 unionToken, and you have none on uminion.com yet.');
+				if (!poll) poll = setInterval(() => { if (!box.isConnected || !ghostPicked()) { stopPoll(); return; } ghostCheck(); }, 5000);
+			}
+			return balance;
+		})
+		.catch(() => null);
+	window.__umiroGhostCheck = ghostCheck;
+	// The question before the store opens (Salem: two buttons, "Let's Go Ghost!" opens the store, the other closes the question).
+	let ask = null;
+	const closeAsk = () => { if (ask) { ask.remove(); ask = null; } };
+	const ghostAsk = () => {
+		closeAsk();
+		ask = document.createElement('div');
+		ask.className = 'umiro-ghost-ask';
+		ask.setAttribute('role', 'dialog');
+		ask.setAttribute('aria-modal', 'true');
+		ask.style.cssText = 'position:absolute;left:0;top:0;width:794px;height:422px;z-index:60;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;';
+		const panel = document.createElement('div');
+		panel.style.cssText = 'width:360px;padding:14px 16px;background:#1f2937;color:#e5e7eb;border:1px solid #c9ced4;border-radius:6px;font:13px/1.45 Arial,sans-serif;text-align:left;box-shadow:0 6px 24px rgba(0,0,0,.5);';
+		const words = document.createElement('p');
+		words.dataset.umiroGhostAsk = '1';
+		words.style.cssText = 'margin:0 0 12px;';
+		words.textContent = UMIRO_GHOST_ASK;
+		const row = document.createElement('div');
+		row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;';
+		const btn = (text, primary) => {
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.textContent = text;
+			b.style.cssText = 'padding:6px 10px;border-radius:4px;font:bold 12px Arial,sans-serif;cursor:pointer;touch-action:manipulation;' +
+				(primary ? 'background:linear-gradient(to right,#e9d5ff,#9333ea);color:#111;border:1px solid #9333ea;' : 'background:transparent;color:#e5e7eb;border:1px solid #9ca3af;');
+			return b;
+		};
+		const yes = btn(UMIRO_GHOST_YES, true);
+		yes.dataset.umiroGhostYes = '1';
+		const no = btn(UMIRO_GHOST_NO, false);
+		no.dataset.umiroGhostNo = '1';
+		yes.addEventListener('click', (e) => {
+			e.stopPropagation();
+			closeAsk();
+			if (window.umiroBridge && window.umiroBridge.buyTokens) window.umiroBridge.buyTokens(1);
+			aboutNote.textContent = 'The store is open next to the game. Once your unionToken is in, press Create to make your Ghost.';
+			if (!poll) poll = setInterval(() => { if (!box.isConnected || !ghostPicked()) { stopPoll(); return; } ghostCheck(); }, 5000);
+		});
+		no.addEventListener('click', (e) => { e.stopPropagation(); closeAsk(); });
+		[ask, panel].forEach((el) => ['mousedown', 'pointerdown', 'touchstart', 'click'].forEach((t) => el.addEventListener(t, (e) => e.stopPropagation())));
+		row.appendChild(no); row.appendChild(yes);
+		panel.appendChild(words); panel.appendChild(row);
+		ask.appendChild(panel);
+		host.appendChild(ask);
+	};
+	// The Create button runs this first (CharCreateCommon.js create(), below): Ghost with no unionToken asks instead of making.
+	window.__umiroGhostGate = () => {
+		if (!box.isConnected || !ghostPicked() || window.__umiroGhostPaid) return true;
+		ghostCheck().then((balance) => {
+			if (balance !== null && balance >= 1 && ghostPicked()) { const m = make(); if (m) m.click(); }
+			else if (ghostPicked()) ghostAsk();
+		});
+		return false;
+	};
+	// The races in the order they show: everyone but Ghost, then Ghost last (Salem: "after the light blue").
+	const layout = () => {
+		const shown = buttons.filter((b) => umiroRaceOffered(Number(b.dataset.umiroSkin)));
+		const pages = Math.max(1, Math.ceil(shown.length / UMIRO_PAGE));
+		if (page >= pages) page = 0;
+		buttons.forEach((b) => { b.style.display = 'none'; });
+		shown.forEach((b, i) => { if (Math.floor(i / UMIRO_PAGE) === page) b.style.display = ''; });
+		next.style.display = pages > 1 ? '' : 'none';
+		next.textContent = page ? '\u25C0' : '\u25B6';
+		next.title = page ? 'Back to the first races' : 'More races';
+		next.dataset.umiroPage = String(page);
+	};
+	next.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); page = page ? 0 : 1; layout(); });
 	const pick = (tone) => {
 		if (!races) { window.__umiroSkin = -1; umiroApplyLook(model); return; }
-		if (UMIRO_SKIN_TONES[tone] && UMIRO_SKIN_TONES[tone][3] && !(tone === UMIRO_RACE_GHOST && window.__umiroGhostPaid)) { // locked (Ghost)
-			// ~~'Race: Ghost is locked: 1 Union Token from Salem outside the Payon weapon shop ..., after the character is made.'~~
-			// MiiiiniPatch (Salem, 2026-12-30): "if someone wants a ghost skin; they can just purchase it from the character creation where the
-			// woocommerce sidebar allows them to purchase enough unionTokens to have that race". With a unionToken on uminion.com, Ghost can be
-			// picked here (the portal takes the token when the character is made); without one, the umiRO window opens the store's checkout
-			// with the 1-token pack (window.umiroBridge.buyTokens, play/umiro.html), and Ghost can be picked once it's paid.
-			title.textContent = 'Race: ' + UMIRO_SKIN_TONES[tone][0] + ' costs 1 unionToken. Checking your unionTokens on uminion.com...';
-			title.dataset.umiroLocked = '1';
+		if (tone === UMIRO_RACE_GHOST) {
 			const ghostOffered = umiroRaceOffer().ghost !== undefined ? umiroRaceOffer().ghost > 0 : umiroRaceOffer().powers;
-			if (!ghostOffered) { title.textContent = 'Race: Ghost opens with the powers of the races.'; return; }
-			fetch('/api/uniontokens', { credentials: 'same-origin', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
-				const balance = j && Number.isInteger(j.balance) ? j.balance : 0;
-				if (balance >= 1) {
-					window.__umiroGhostPaid = true;
-					pick(UMIRO_RACE_GHOST);
-					title.textContent = 'Race: Ghost (1 of your ' + balance + ' unionTokens on uminion.com is taken when the character is made)';
-					return;
-				}
-				title.textContent = 'Race: Ghost costs 1 unionToken, and you have none on uminion.com. The store is opening next to the game: buy the 1-token pack, then pick Ghost again.';
-				if (window.umiroBridge && window.umiroBridge.buyTokens) window.umiroBridge.buyTokens(1);
-			}).catch(() => { title.textContent = 'Race: Ghost costs 1 unionToken. uminion.com did not answer; please try again.'; });
-			return;
-		}
-		if (!umiroRaceOffered(tone)) tone = UMIRO_SKIN_DEFAULT; // not offered on this world (yet)
-		delete title.dataset.umiroLocked;
+			if (!ghostOffered) { say('Race: Ghost', 'Ghost opens with the powers of the races.'); return; }
+		} else if (!umiroRaceOffered(tone)) tone = UMIRO_SKIN_DEFAULT; // not offered on this world (yet)
 		window.__umiroSkin = tone;
 		umiroApplyLook(model);
 		buttons.forEach((b) => {
@@ -350,7 +504,16 @@ function umiroAddSkinPicker(root, model) {
 			b.style.boxShadow = on ? '0 0 0 2px #ffffff, 0 0 0 3px #6b7280' : 'none';
 			b.setAttribute('aria-checked', on ? 'true' : 'false');
 		});
-		title.textContent = 'Race: ' + umiroRaceName(tone);
+		if (tone === UMIRO_RACE_GHOST) {
+			// MinorPatchUpdate: ~~the store opened as soon as Ghost was clicked~~; now the Create button says what Ghost costs.
+			say('Race: Ghost', UMIRO_SKIN_TONES[UMIRO_RACE_GHOST][4], 'Checking your unionTokens on uminion.com...');
+			ghostCheck();
+			return;
+		}
+		window.__umiroGhostPaid = false;
+		stopPoll();
+		makeText(false);
+		say('Race: ' + umiroRaceName(tone), umiroRaceAbout(tone));
 	};
 	const add = (tone, label, color, locked, about) => {
 		const b = document.createElement('button');
@@ -359,10 +522,7 @@ function umiroAddSkinPicker(root, model) {
 		b.setAttribute('role', 'radio');
 		b.setAttribute('aria-label', label);
 		b.dataset.umiroSkin = String(tone);
-		// Like a Hair Color square (22 x 22 with 2px around); finger-sized where the pointer is a finger.
-		const finger = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-		const size = finger ? 22 : 18;
-		b.style.cssText = 'width:' + size + 'px;height:' + size + 'px;margin:2px;padding:0;border:1px solid #9ca3af;border-radius:2px;cursor:pointer;touch-action:manipulation;' +
+		b.style.cssText = 'width:26px;height:26px;margin:3px 5px;padding:0;border:1px solid #9ca3af;border-radius:2px;cursor:pointer;touch-action:manipulation;' +
 			(color ? 'background:' + color + ';' : 'background:linear-gradient(135deg,#e5e7eb 50%,#9ca3af 50%);');
 		if (locked) { // a small padlock on the square
 			b.dataset.umiroLocked = '1';
@@ -374,25 +534,32 @@ function umiroAddSkinPicker(root, model) {
 		buttons.push(b);
 		grid.appendChild(b);
 	};
-	if (races) UMIRO_SKIN_TONES.forEach(([label, color, hidden, locked, about], i) => { if (!hidden) add(i, label, color, locked, about); });
-	else box.style.display = 'none';
+	if (races) {
+		UMIRO_SKIN_TONES.forEach(([label, color, hidden, locked, about], i) => { if (!hidden && i !== UMIRO_RACE_GHOST) add(i, label, color, locked, about); });
+		const g = UMIRO_SKIN_TONES[UMIRO_RACE_GHOST];
+		add(UMIRO_RACE_GHOST, g[0], g[1], g[3], g[4]);
+	} else { box.style.display = 'none'; about.style.display = 'none'; }
 	// Only the races this world offers show; Athena's names and words say they are colours until Chapter 7, Episode 1.
-	const offer = () => buttons.forEach((b) => {
-		const t = Number(b.dataset.umiroSkin);
-		b.style.display = umiroRaceOffered(t) ? '' : 'none';
-		b.title = umiroRaceName(t) + ': ' + umiroRaceAbout(t);
-		b.setAttribute('aria-label', umiroRaceName(t));
-	});
+	const offer = () => {
+		buttons.forEach((b) => {
+			const t = Number(b.dataset.umiroSkin);
+			b.title = umiroRaceName(t) + ': ' + umiroRaceAbout(t);
+			b.setAttribute('aria-label', umiroRaceName(t));
+		});
+		layout();
+	};
 	offer();
 	try {
 		fetch('/umiro/api/races?world=' + encodeURIComponent(umiroWorld()), { credentials: 'same-origin' }).then((r) => r.ok ? r.json() : null).then((j) => {
 			if (!j || !Array.isArray(j.races)) return;
 			window.__umiroRaceOffer = { races: j.races, powers: !!j.powers, ghost: Number(j.ghost) || 0 };
 			offer();
-			pick(window.__umiroSkin >= 0 && umiroRaceOffered(window.__umiroSkin) ? window.__umiroSkin : UMIRO_SKIN_DEFAULT);
+			pick(window.__umiroSkin >= 0 && (umiroRaceOffered(window.__umiroSkin) || window.__umiroSkin === UMIRO_RACE_GHOST) ? window.__umiroSkin : UMIRO_SKIN_DEFAULT);
 		}).catch(() => {});
 	} catch (e) { /* the list above stays */ }
-	(root.querySelector('#charcreate_v4') || root).appendChild(box);
+	(setting || host).appendChild(box);
+	host.appendChild(about);
+	const hairPages = umiroAddHairPages(root);
 	umiroAddTeamPicker(root, model); // Salem's Server only (Teams, 2026-12-28)
 	pick(UMIRO_SKIN_DEFAULT);
 	window.__umiroSkinReady = true;
@@ -421,13 +588,25 @@ function umiroAddSkinPicker(root, model) {
 		if (doram === wasDoram) return;
 		wasDoram = doram;
 		box.style.display = doram || !races ? 'none' : '';
+		about.style.display = doram || !races ? 'none' : ''; // MinorPatchUpdate: the race's words go with the races
 		if (onyx) onyx.style.display = doram ? 'none' : '';
+		if (hairPages) hairPages(); // a Doram's styles fit on one page
 		if (doram) {
 			umiroApplyLook(model); // a Doram keeps its own skin, and a team on Salem's Server
 			if (model.entity.headpalette === UMIRO_ONYX) model.entity.headpalette = 0;
+			makeText(false); // a Doram has no race, so Create is Create
 		} else {
 			pick(window.__umiroSkin >= 0 ? window.__umiroSkin : UMIRO_SKIN_DEFAULT);
 		}
+	}, 200);
+	// MinorPatchUpdate: switching between male and female (or human and Doram) shows another set of hair styles: same page, or the
+	// first page where that set has only one.
+	let hairSet = null;
+	const hairWatch = setInterval(() => {
+		if (!box.isConnected) { clearInterval(hairWatch); return; }
+		const now = [...root.querySelectorAll('.hair-style')].find((h) => getComputedStyle(h).display !== 'none');
+		const id = now ? now.id : null;
+		if (id !== hairSet) { hairSet = id; if (hairPages) hairPages(); }
 	}, 200);
 }
 `;
@@ -456,7 +635,7 @@ patch('src/UI/Components/CharCreate/CharCreateCommon.js', [
   ['				_race = \'human\';\n				_gender = \'male\';\n				updateRace();\n				cleanup();\n',
    '				_race = \'human\';\n				_gender = \'male\';\n				updateRace();\n				cleanup();\n				// umiRO (Salem, CCC.2): female first\n				updateCharacterGenericGrid(\'gender\', 0)();\n				const umiroFemale = root.querySelector(\'#female\');\n				if (umiroFemale) umiroFemale.checked = true;\n'],
   ['			if (_model.entity.job === RACE.DORAM && !isDoramMakeable()) {\n				return;\n			}\n',
-   '			if (_model.entity.job === RACE.DORAM && !isDoramMakeable()) {\n				return;\n			}\n			// umiRO: the tone goes to the portal once the server has made the character (CharEngine.onCreationSuccess).\n			// (Teams on Salem\'s Server: the team too, and a Doram with a team; tone null = the class\'s own skin.)\n			window.__umiroSkinPending = umiroWorld() && ((umiroHasRaces() && window.__umiroSkin >= 0 && _model.entity.job !== RACE.DORAM) || (umiroIsSalem() && window.__umiroTeam > 0)) ? { name: charname, tone: umiroHasRaces() && _model.entity.job !== RACE.DORAM && window.__umiroSkin >= 0 ? window.__umiroSkin : null, team: umiroIsSalem() ? (window.__umiroTeam | 0) : 0, world: umiroWorld() } : null;\n'],
+   '			if (_model.entity.job === RACE.DORAM && !isDoramMakeable()) {\n				return;\n			}\n			// umiRO (MinorPatchUpdate): Ghost with no unionToken on uminion.com asks first (patch-skin-tone.mjs umiroAddSkinPicker)\n			if (umiroWorld() && typeof window.__umiroGhostGate === \'function\' && !window.__umiroGhostGate()) {\n				return;\n			}\n			// umiRO: the tone goes to the portal once the server has made the character (CharEngine.onCreationSuccess).\n			// (Teams on Salem\'s Server: the team too, and a Doram with a team; tone null = the class\'s own skin.)\n			window.__umiroSkinPending = umiroWorld() && ((umiroHasRaces() && window.__umiroSkin >= 0 && _model.entity.job !== RACE.DORAM) || (umiroIsSalem() && window.__umiroTeam > 0)) ? { name: charname, tone: umiroHasRaces() && _model.entity.job !== RACE.DORAM && window.__umiroSkin >= 0 ? window.__umiroSkin : null, team: umiroIsSalem() ? (window.__umiroTeam | 0) : 0, world: umiroWorld() } : null;\n'],
   // Salem (2026-12-28, MiniPatchOneMore C, G): turning the preview left past two full turns made the character disappear for good:
   // roBrowser counted the direction down without end, and the drawing code can't draw below -8. Kept between 0 and 7 now.
   ['				_model.entity.direction += value;\n',

@@ -23,7 +23,7 @@ export const TONES = [
 ];
 // Each tone's race (Salem, 2026-12-28, MiniPatchOneMore), and whether it is hidden (White, Tan, Olive) or locked (Ghost: 1 Union Token).
 export const RACES = ['White', 'Ghost', 'Tan', 'LeaveMeAlone', 'LightningFolk', 'Olive', 'ChocolateBears', 'OnyxShadows', 'Dragons',
-  'Minotaurs', 'HumanDruids', 'MerFolk', 'The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!', 'AlienFolk', 'GlacialFolk', 'Earthlings',
+  'Minotaurs', 'Dryads', 'MerFolk', 'The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!', 'AlienFolk', 'GlacialFolk', 'Earthlings',
   'The Kind HolyUndeadFolk', 'The-FreshWater-RiverAquaPpl'];
 export const HIDDEN_RACES = [0, 2, 5];
 export const LOCKED_RACES = [1];

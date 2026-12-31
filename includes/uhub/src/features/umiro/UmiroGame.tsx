@@ -67,9 +67,9 @@ export const UMIRO_PICK_LINE = 'Pick a Server (World) to Start Playing:';
 export const UMIRO_WORLD_NUMBER: Record<WorldId, string> = { loki: 'World 1:', salem: 'World 2:', odin: 'World 3:' };
 // G.1 to G.3: each world's rates line.
 export const UMIRO_WORLD_RATES: Record<WorldId, string> = {
-  loki: 'Renewal: Rates 100x / 100x / 10x (base EXP / job EXP / drops). Little-to-Medium Customizations',
-  salem: 'Renewal: Rates 50x / 50x / 10x (base EXP / job EXP / drops) Very-Heavy-in-Customizations.',
-  odin: 'preRenewal: Rates 1x / 1x / 1x (base EXP / job EXP / drops) - Classic. Very Very Very-Tiiiiiiny-Modifications. Just a Real, Core, Hard: Game.',
+  loki: 'Renewal: Rates 100x / 100x / 10x (Base EXP / Job EXP / drops). Little-to-Medium Customizations',
+  salem: 'Renewal: Rates 50x / 50x / 10x (Base EXP / Job EXP / drops) Very-Heavy-in-Customizations.',
+  odin: 'preRenewal: Rates 1x / 1x / 1x (Base EXP / Job EXP / drops) - Classic. Very Very Very-Tiiiiiiny-Modifications. Just a Real, Core, Hard: Game.',
 };
 // J.1 to J.3: a few words under each world's Play button. Salem's "It's Recommended to Start Here" is bright, bold and underlined (J.2).
 export const UMIRO_WORLD_NOTES: Record<WorldId, Folded> = {
@@ -409,7 +409,11 @@ const AthenaPicker = ({ athena, fs, onChanged, count = null }: { athena: AthenaF
 const AthenaEpisodeBox = ({ athena, fs, onChanged }: { athena: AthenaForMember; fs: Sizer; onChanged: () => void }) => {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  if (!athena.steps.length) return null;
+  // MinorPatchUpdate (Salem, 2026-12-31, A.1): the box shows only while more than one of Athena's episodes is open (~~whenever the list
+  // had any episode~~), or while the member's own pick is closed, so they can move. With one open, Play goes to it and there is nothing to pick.
+  const openSteps = athena.steps.filter(x => x.open !== false);
+  const pickClosed = athena.choice > 0 && athena.choiceOpen === false;
+  if (!athena.steps.length || (openSteps.length < 2 && !pickClosed)) return null;
   const pick = async (step: number) => {
     setBusy(true);
     let ok = false;
@@ -432,6 +436,7 @@ const AthenaEpisodeBox = ({ athena, fs, onChanged }: { athena: AthenaForMember; 
         <span>Athena's episode:</span>
         <select value={athena.choice} disabled={busy} onChange={e => { void pick(Number(e.target.value)); }}
           className="rounded border border-white/20 bg-[#0b1220] px-2 py-1 text-white" style={{ ...fs(12), maxWidth: '100%', width: '14em' }} data-umiro-athena-episode>
+          {/* A.2: the default (0) is the newest open episode; a member who picks another plays that one when they press Play. */}
           <option value={0}>The newest open episode</option>
           {athena.steps.map(x => (
             <option key={x.step} value={x.step} disabled={x.open === false && x.step !== athena.choice} data-umiro-athena-step={x.step} data-umiro-athena-open={x.open === false ? 'no' : 'yes'}>
@@ -695,7 +700,9 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
               </div>
             </div>
 
-            <div className="rounded-xl border border-white/10 bg-[#111827] p-3 text-gray-200" style={fs(14)} data-umiro-account={accountState}>
+            {/* MinorPatchUpdate (Salem, 2026-12-31, E): signed in, the sign-in note moves into the small print under the devices line (SignedInNote);
+                signed out, this box stays as it was, at this size. */}
+            {accountState !== 'ready' && <div className="rounded-xl border border-white/10 bg-[#111827] p-3 text-gray-200" style={fs(14)} data-umiro-account={accountState}>
               {accountState === 'loading' && <p>Checking your umiRO account…</p>}
               {accountState === 'signed-out' && (
                 <div className="flex flex-wrap items-center gap-2" data-umiro-signed-out>
@@ -712,17 +719,18 @@ const UmiroGame = ({ onClose, isSignedIn, onAuth }: { onClose: () => void; isSig
               {accountState === 'error' && (
                 <p>The umiRO server isn't answering right now. <button type="button" className="border-0 bg-transparent p-0 underline text-amber-300" onClick={() => { setAccountState('loading'); void loadAccount(); }}>Try again</button></p>
               )}
-              {accountState === 'ready' && account && (
-                <p data-umiro-login="uminion">
-                  You're signed in{account.member ? <> as <span className="font-bold text-amber-300" data-umiro-username>{account.member}</span></> : null}, so the
-                  game logs you in with your <span className="font-bold text-amber-300">Uminion account</span>: press Login on the game's login box. There is no
-                  separate game password: signing up on Uminion is all it takes. Your game account is made the first time you log in{account.gameUsername && account.gameUsername !== account.member ? <> (in the game it is called <span className="font-bold text-amber-300">{account.gameUsername}</span>)</> : null}.
-                  {account.locked && <span className="ml-2 text-red-300">(locked by a Game Master)</span>}
-                </p>
-              )}
-            </div>
+            </div>}
 
             <p className="mt-3 text-xs text-gray-500" data-umiro-devices>Plays on computers and phones. On a phone, turn it sideways for the most room: on-screen controls (a joystick to walk, an attack button and your skill bar) appear the first time you touch the game. The first visit downloads the game's pictures and maps.</p>
+            {accountState === 'ready' && account && (
+              // E: the same size and colour as the devices line above it (~~bigger, in its own box above that line~~).
+              <p className="mt-2 text-xs text-gray-500" data-umiro-account="ready" data-umiro-login="uminion">
+                You're signed in{account.member ? <> as <span className="font-bold" data-umiro-username>{account.member}</span></> : null}, so the
+                game logs you in with your <span className="font-bold">Uminion account</span>: press Login on the game's login box. There is no
+                separate game password: signing up on Uminion is all it takes. Your game account is made the first time you log in{account.gameUsername && account.gameUsername !== account.member ? <> (in the game it is called <span className="font-bold">{account.gameUsername}</span>)</> : null}.
+                {account.locked && <span className="ml-2 text-red-300">(locked by a Game Master)</span>}
+              </p>
+            )}
             {worlds.filter(x => x.id === 'odin').map(x => <AthenaCount key="count" world={x} fs={fs} icon={icon} small />)}
             <p className="mt-2 text-xs text-gray-500" data-umiro-fan-note>*This is a Fan Server, filled with customization; &amp; no association tied to iRO nor Gravity.</p>
           </>

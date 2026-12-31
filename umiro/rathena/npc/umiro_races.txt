@@ -24,7 +24,7 @@
 //=   7 OnyxShadows: +1% VIT and +1% SP per level, +1.25% DEF and MDEF per level; a level 1 Guillotine Fist with no prerequisites.
 //=   8 Dragons: +2.25 STR and +2.25 INT per level; +15 HP and SP recovery per level while sitting; a Talkie Box with no trap.
 //=   9 Minotaurs: +1.25 INT and +1.25% MATK per level; a level 7 Bash.
-//=  10 HumanDruids: +1.25 DEX and +1% ranged damage per level; a level 1 Spider Web with no cobweb (not in towns; one at a time;
+//=  10 Dryads: +1.25 DEX and +1% ranged damage per level; a level 1 Spider Web with no cobweb (not in towns; one at a time;
 //=     4x cooldown; a Professor who knows Spider Web keeps up to 6 and the class's own cooldown).
 //=  11 MerFolk: a level 2 Deluge always around them (no SP) that washes out Fire Walls; a level 1 Water Ball.
 //=  12 The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!: +1.25 STR per level; a level 2 Fire Wall behind them as they walk (half SP;
@@ -44,7 +44,7 @@
 // The races' names, by number (the same list as umiro/client/skin-palettes.mjs RACES).
 function	script	F_UmiRaceNames	{
 	setarray $@umi_race$[0], "White", "Ghost", "Tan", "LeaveMeAlone", "LightningFolk", "Olive", "ChocolateBears", "OnyxShadows", "Dragons",
-		"Minotaurs", "HumanDruids", "MerFolk", "The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!", "AlienFolk", "GlacialFolk", "Earthlings",
+		"Minotaurs", "Dryads", "MerFolk", "The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!", "AlienFolk", "GlacialFolk", "Earthlings",
 		"The Kind HolyUndeadFolk", "The-FreshWater-RiverAquaPpl";
 	return;
 }

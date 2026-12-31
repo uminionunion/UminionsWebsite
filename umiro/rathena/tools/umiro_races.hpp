@@ -149,8 +149,8 @@ inline bool umiro_race_castbegin(map_session_data& sd, uint16 skill_id) {
 		case UR_DRUID:
 			if (skill_id == PF_SPIDERWEB) {
 				const bool scholar = umiro_race_class_knows(&sd, PF_SPIDERWEB);
-				if (!scholar && umiro_race_town(m)) { clif_displaymessage(sd.fd, "HumanDruids can't spin a Spider Web in town."); return false; }
-				if (umiro_race_count_groups(&sd, PF_SPIDERWEB) >= (scholar ? 6 : 1)) { clif_displaymessage(sd.fd, scholar ? "You have 6 Spider Webs out already." : "A HumanDruid has one Spider Web out at a time."); return false; }
+				if (!scholar && umiro_race_town(m)) { clif_displaymessage(sd.fd, "Dryads can't spin a Spider Web in town."); return false; }
+				if (umiro_race_count_groups(&sd, PF_SPIDERWEB) >= (scholar ? 6 : 1)) { clif_displaymessage(sd.fd, scholar ? "You have 6 Spider Webs out already." : "A Dryad has one Spider Web out at a time."); return false; }
 			}
 			break;
 		case UR_DRAGON:
@@ -162,7 +162,7 @@ inline bool umiro_race_castbegin(map_session_data& sd, uint16 skill_id) {
 	}
 	return true;
 }
-// pc_get_skillcooldown: the HumanDruid's Spider Web cools down 4x as long (not for a Professor who knows it); the AquaFolk's Frost
+// pc_get_skillcooldown: the Dryad's Spider Web cools down 4x as long (not for a Professor who knows it); the AquaFolk's Frost
 // Diver waits 10 seconds (when only the race gives it).
 inline int32 umiro_race_cooldown(const map_session_data* sd, uint16 skill_id, int32 cooldown) {
 	const int32 r = umiro_race_of(sd);
