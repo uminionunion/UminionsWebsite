@@ -79,6 +79,7 @@ export type QueuedMail = {
   link?: string | null;
   keepSaved?: boolean; // kept 3 years like saved mail (announcements, receipts)
   immediate?: boolean;
+  noPhone?: boolean; // 22.084: no umiMail phone buzz (a followed room's note already sent its own)
 };
 // 22.083 (Salem: "all umiMail messages and attachments must be sanitized"): every umiMail passes here, whoever writes it, so the subject,
 // body and link are cleaned here once more (control characters and < > removed, lengths capped). umiMail has no attachments today; if
@@ -100,7 +101,7 @@ export async function queueUmiMail(mail: QueuedMail): Promise<number> {
   const row = await db.insertInto('UmiMailQueue').values({
     kind: mail.kind, from_user_id: mail.fromUserId, to_user_id: ids.length === 1 ? ids[0] : null,
     recipients_json: ids.length === 1 ? null : JSON.stringify(ids), subject: mail.subject, body: mail.body, link: mail.link ?? null,
-    keep_saved: mail.keepSaved ? 1 : 0, immediate: mail.immediate ? 1 : 0, deliver_by: new Date(Date.now() + MAX_DELAY_MS).toISOString(),
+    keep_saved: mail.keepSaved ? 1 : 0, immediate: mail.immediate ? 1 : 0, ...(mail.noPhone ? { no_phone: 1 } : {}), deliver_by: new Date(Date.now() + MAX_DELAY_MS).toISOString(),
   }).returning('id').executeTakeFirstOrThrow();
   if (mail.immediate || queueOff()) await deliverQueued({ onlyId: row.id }).catch(error => console.error('[UMIMAIL-QUEUE] immediate delivery failed:', error));
   return ids.length;
@@ -141,7 +142,8 @@ export async function deliverQueued(options: { onlyId?: number; force?: boolean;
         await db.updateTable('UmiMailQueue').set({ status: 'delivered', delivered_at: created, attempts: sql`attempts + 1` as any }).where('id', '=', row.id).execute();
         delivered += 1;
         // 22.058 (v3.7): phones buzz for a umiMail from a member, or a notice to a few people (never for site-wide announcements).
-        if (ids.length && (row.kind === 'mail' || (row.kind === 'notice' && ids.length <= PUSH_NOTICE_MAX))) {
+        // 22.084 (Salem): no buzz for a umiMail queued with noPhone (a followed room's note, which already buzzed as "chat_follows").
+        if (ids.length && !Number(row.no_phone || 0) && (row.kind === 'mail' || (row.kind === 'notice' && ids.length <= PUSH_NOTICE_MAX))) {
           const from = row.kind === 'mail' && row.from_user_id ? await db.selectFrom('users').select('username').where('id', '=', row.from_user_id).executeTakeFirst() : undefined;
           notifyPhonesLater(ids, 'umimail', { title: from?.username ? `umiMail from ${from.username}` : 'New umiMail', body: row.subject || 'You have a new umiMail.', data: { open: 'umimail' } });
         }

@@ -1625,6 +1625,24 @@ both sides' lines:
 ~~After v5.01.02 only the mobile-dashboard test clashed~~ (out of date, W.004). Button 24 is still word for word `main`'s and the board is still
 on button 20. `dist/` always differs and is rebuilt after a merge.
 
+### W.006 v5.01.06 SmallPatchVeryVerySmall: followed rooms, OpenDyslexic and the terms (Dec 31)
+
+- **What:** the main channel's small follow-up to W.005 (README.md entry 22.084), meant to be committed as "v5.01.06 SmallPatchVeryVerySmall"
+  right after v5.01.05, once Salem says so. It came in 5 pieces plus 2 font files; each matched its listed size and fingerprint, and the files
+  they make match the main channel's copy exactly. Nothing in the job board's own files changed.
+- **What it brings:** a followed room's note now goes as a phone notification and a umiMail for everyone, with two switches in Settings →
+  Followed chat rooms, and the umiMail no longer buzzes the phone a second time. The chat's Easy font becomes OpenDyslexic, kept on the site
+  itself under its SIL Open Font License and downloaded only by members who turn it on. The privacy page and the sign-up terms cover the new
+  chat pieces, and a one-time start-up step adds the same chat rooms paragraph to the end of the saved Terms page (button 9999) without
+  replacing anything an admin wrote (marker `terms-chat-rooms-v1`).
+- **Front page tooltip (Salem's OK, Dec 31):** the same chat rooms paragraph and "Last Updated: 12/31/26" are added to the front page's
+  terms tooltip in `front-page.php`, one of the protected files. Salem said yes to it ("Yes to both"); only that tooltip text changed.
+- **Merging with `main`:** two more files ask to be merged, `app-web/privacy-policy.html` and `AuthModal.tsx` (the sign-up terms), because
+  `main` changed the same lines. Keep both sides' text.
+- **Undo:** revert its commit, then rebuild both `dist/` folders. The new `ChatFollowSettings` table can stay. The Terms page paragraph stays
+  in the saved page after a revert; an admin can remove it in the uHub's editor.
+- **Tests:** `waterfall-v501.test.mjs` still passes. Whole suite: 277 of 277.
+
 ### W.005 v5.01.05 MiiiiniPatchUpdate: the chatrooms' third batch on this branch (Dec 31)
 
 - **What:** the main channel's next chatroom patch (README.md entry 22.083 and section 32), meant to be committed as "v5.01.05

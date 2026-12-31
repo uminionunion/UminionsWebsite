@@ -185,6 +185,11 @@ const waitSeconds = Math.max(0, Math.ceil((sendWaitUntil - Date.now()) / 1000)) 
   const isAnonymousRef = useRef(false);
   // 22.082 (Salem I.3): text size, text colour, background colour, the A tools open or shut (kept in this browser).
   const [lookPrefs, setLookPrefs] = useState<ChatLookPrefs>(() => loadLookPrefs());
+  // 22.084 (Salem): Easy font = OpenDyslexic, fetched only the first time this browser turns it on (its own small chunk).
+  useEffect(() => {
+    if (!lookPrefs.easyFont) return;
+    void import('./open-dyslexic').then(m => m.loadOpenDyslexic()).catch(() => undefined);
+  }, [lookPrefs.easyFont]);
   const updateLook = (change: Partial<ChatLookPrefs>) => setLookPrefs(current => { const next = { ...current, ...change }; saveLookPrefs(next); return next; });
   // 22.082 (Salem I.6): the page's title + background pictures, which picture of "Background image 1" shows, and colour vs pictures.
   const [look, setLook] = useState<ChatLook | null>(null);
@@ -1401,7 +1406,7 @@ const dayLabel = (day: string | null | undefined) => {
                     <button type="button" className={lookButton} onClick={nextPicture} aria-label="Next background picture" title={pictureList.length ? `Background pictures (${pictureList.length})` : 'No background pictures yet'} data-chat-look="B"><ImageIcon className="mr-1 inline h-3 w-3" />B</button>
                     {/* 22.083 (Salem): Translate · easy-reading font · high contrast · keyboard keys · big buttons · low data */}
                     <button type="button" className={`${lookButton} ${translations.size ? 'bg-white/20' : ''}`} onClick={() => void translateRoom()} aria-pressed={translations.size > 0} title="Translate the messages" data-chat-look="translate"><Languages className="mr-1 inline h-3 w-3" />Translate</button>
-                    <button type="button" className={`${lookButton} ${lookPrefs.easyFont ? 'bg-white/20' : ''}`} onClick={() => updateLook({ easyFont: !lookPrefs.easyFont })} aria-pressed={lookPrefs.easyFont} title="Easy-reading font" data-chat-look="easy-font">Easy font</button>
+                    <button type="button" className={`${lookButton} ${lookPrefs.easyFont ? 'bg-white/20' : ''}`} onClick={() => updateLook({ easyFont: !lookPrefs.easyFont })} aria-pressed={lookPrefs.easyFont} title="Easy-reading font (OpenDyslexic)" data-chat-look="easy-font">Easy font</button>
                     <button type="button" className={`${lookButton} ${lookPrefs.contrast ? 'bg-white/20' : ''}`} onClick={() => updateLook({ contrast: !lookPrefs.contrast })} aria-pressed={lookPrefs.contrast} title="White on black" data-chat-look="contrast">Contrast</button>
                     {!isMobile && <button type="button" className={`${lookButton} ${lookPrefs.keys ? 'bg-white/20' : ''}`} onClick={() => updateLook({ keys: !lookPrefs.keys })} aria-pressed={lookPrefs.keys} title="Keyboard: Alt+arrows change rooms, Esc closes, / jumps to the message box" data-chat-look="keys">Keys</button>}
                     {isMobile && <button type="button" className={`${lookButton} ${lookPrefs.bigTaps ? 'bg-white/20' : ''}`} onClick={() => updateLook({ bigTaps: !lookPrefs.bigTaps })} aria-pressed={lookPrefs.bigTaps} title="Bigger buttons" data-chat-look="big-taps">Big buttons</button>}

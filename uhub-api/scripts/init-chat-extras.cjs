@@ -30,9 +30,14 @@ module.exports = function initChatExtras(db, { tableExists, addColumn }) {
     }
     if (tableExists('messages')) db.exec('CREATE INDEX IF NOT EXISTS messages_thread ON messages(thread_parent_id)');
     if (tableExists('ChatroomLooks')) addColumn('ChatroomLooks', 'room_descriptions', 'TEXT');
+    // 22.084 (Salem: skip the umiMail's buzz for follow notes): a queued umiMail can be delivered without its phone notification.
+    if (tableExists('UmiMailQueue')) addColumn('UmiMailQueue', 'no_phone', 'INTEGER NOT NULL DEFAULT 0');
 
     db.exec(`CREATE TABLE IF NOT EXISTS ChatRoomFollows (
       user_id INTEGER NOT NULL, room TEXT NOT NULL, created_at TEXT NOT NULL, notified_at TEXT, mailed_at TEXT, PRIMARY KEY (user_id, room))`);
+    // 22.084 (Salem): followed rooms send a umiMail to everyone, with a switch to turn those umiMails off (the phone switch is PushPreferences.chat_follows).
+    db.exec(`CREATE TABLE IF NOT EXISTS ChatFollowSettings (
+      user_id INTEGER PRIMARY KEY, mail_on INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL)`);
     db.exec('CREATE INDEX IF NOT EXISTS ChatRoomFollows_room ON ChatRoomFollows(room)');
     db.exec(`CREATE TABLE IF NOT EXISTS ChatPictures (
       id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, file_name TEXT NOT NULL, created_at TEXT NOT NULL, used_at TEXT)`);
@@ -75,4 +80,48 @@ module.exports = function initChatExtras(db, { tableExists, addColumn }) {
     db.exec(`CREATE TABLE IF NOT EXISTS ChatReplyTokens (
       token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, room TEXT NOT NULL, message_id INTEGER, expires_at TEXT NOT NULL, used_at TEXT)`);
   })();
+  addChatRoomsToTermsPage(db, tableExists);
 };
+
+// 22.084 (Salem: "Modify it in button 9999 too"): the Terms of Use & Service page (button 9999) is text an admin saves in the uHub,
+// stored in UhubManagedCarouselItems, slot 'page-terms' (description = the page's HTML, title '1'/'0' = shown or not, price = the
+// "Last Updated" date). Once, at start, this adds the CHAT ROOMS paragraph to the END of whatever is saved there (it never replaces or
+// removes anything an admin wrote) and sets "Last Updated" to December 31, 2026. It skips the change if the page already holds the
+// paragraph, and a row in ChatInitMarkers ('terms-chat-rooms-v1') makes sure it never runs again, even if an admin later removes the
+// paragraph on purpose. A database with no Terms page yet gets a hidden page (title '0') holding only this paragraph, for the admin to
+// finish and switch on. The same paragraph is in the sign-up terms (AuthModal.tsx termsText) and the front page tooltip (front-page.php).
+const TERMS_CHAT_ROOMS_MARKER = 'CHAT ROOMS (uHome-Hub chatrooms #01–#30):';
+const TERMS_CHAT_ROOMS_TEXT = "Everything you write in the uHome-Hub chat rooms is public to everyone who can open that room. Each room shows only today's messages; earlier days are kept 7 days. To keep the rooms safe: everyone may send 3 messages a minute; logged-out visitors may send one message every 5 minutes, up to 1,000 characters, with no pictures or links; the same message sent to 3 rooms within 2 minutes pauses the sender for 100 seconds; a member may give the same person at most 10 thumbs-down a day; messages with certain words wait for the admin to look at them; the admin may make a room members-only for a while. A PermaBanned member may send one appeal per ban; if the admin keeps the ban, that account can no longer log in or use umiMail. Links in messages may show a preview read by our server, and Translate uses your own browser's translator.";
+const TERMS_CHAT_ROOMS_HTML = `<p><strong>${TERMS_CHAT_ROOMS_MARKER}</strong> ${TERMS_CHAT_ROOMS_TEXT}</p><p>Last Updated: 12/31/26</p>`;
+const TERMS_LAST_UPDATED = 'December 31, 2026';
+function addChatRoomsToTermsPage(db, tableExists) {
+  try {
+    if (!tableExists('UhubManagedCarouselItems')) return 'no-table';
+    db.exec(`CREATE TABLE IF NOT EXISTS ChatInitMarkers (name TEXT PRIMARY KEY, done_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
+    if (db.prepare('SELECT name FROM ChatInitMarkers WHERE name = ?').get('terms-chat-rooms-v1')) return 'done-before';
+    const row = db.prepare("SELECT id, description FROM UhubManagedCarouselItems WHERE slot = 'page-terms' ORDER BY id LIMIT 1").get();
+    let result = 'made';
+    db.transaction(() => {
+      if (!row) {
+        db.prepare("INSERT INTO UhubManagedCarouselItems (slot, image_url, title, description, price, display_order, website) VALUES ('page-terms', '', '0', ?, ?, 0, NULL)")
+          .run(TERMS_CHAT_ROOMS_HTML, TERMS_LAST_UPDATED);
+        console.log('[INIT] Terms page (button 9999): none saved yet, so a hidden page with the CHAT ROOMS paragraph was made (22.084)');
+      } else if (String(row.description || '').includes(TERMS_CHAT_ROOMS_MARKER)) {
+        result = 'already';
+        console.log('[INIT] Terms page (button 9999) already has the CHAT ROOMS paragraph; left as it is (22.084)');
+      } else {
+        db.prepare('UPDATE UhubManagedCarouselItems SET description = ?, price = ? WHERE id = ?')
+          .run(`${row.description || ''}${TERMS_CHAT_ROOMS_HTML}`, TERMS_LAST_UPDATED, row.id);
+        result = 'updated';
+        console.log('[INIT] Terms page (button 9999): CHAT ROOMS paragraph added at the end, Last Updated December 31, 2026 (22.084)');
+      }
+      db.prepare('INSERT OR IGNORE INTO ChatInitMarkers (name) VALUES (?)').run('terms-chat-rooms-v1');
+    })();
+    return result;
+  } catch (error) {
+    console.error('[INIT] Terms page CHAT ROOMS paragraph failed (the page is unchanged):', error.message);
+    return 'failed';
+  }
+}
+module.exports.addChatRoomsToTermsPage = addChatRoomsToTermsPage;
+module.exports.TERMS_CHAT_ROOMS_MARKER = TERMS_CHAT_ROOMS_MARKER;

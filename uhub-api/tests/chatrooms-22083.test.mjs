@@ -167,6 +167,30 @@ test('chat database helpers: 7-day clean-up, nightly copy, follows, pile-on, rep
     assert.match(mail[0].subject, /^12 new messages in #28 Sports, Chatroom 1$/, 'their own message is not counted');
     assert.equal(mail[0].link, '/?uhubchat=28-1');
     assert.equal(await x.runFollowNotices(now + 60_000), 0, 'at most once an hour');
+    // 22.084 (Salem): members with the app get the umiMail too, with no once-a-day limit; two switches (phone, umiMail).
+    assert.deepEqual(await x.followSettingsFor(3), { phone: true, umimail: true }, 'both switches start on');
+    raw.prepare("INSERT INTO PushDevices (user_id, token, platform, created_at, last_seen_at) VALUES (3, 'tok-22084', 'android', ?, ?)").run('2026-12-31T00:00:00.000Z', '2026-12-31T00:00:00.000Z');
+    for (let i = 0; i < 3; i += 1) msg.run(`later${i}`, room, 2, '2026-12-31 12:30:00');
+    const { pushCounts } = await import(dist('push.js'));
+    const buzzesBefore = pushCounts.skippedNoKeys; // no phone keys in tests, so each buzz that would go out is counted here
+    assert.equal(await x.runFollowNotices(now + 61 * 60_000), 1);
+    await sleep(300);
+    assert.equal(pushCounts.skippedNoKeys - buzzesBefore, 1, 'one buzz (the follow note), not a second one for its umiMail (Salem: skip it)');
+    assert.equal(raw.prepare("SELECT no_phone FROM UmiMailQueue ORDER BY id DESC").get().no_phone, 1, 'the follow umiMail is queued without its buzz');
+    assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM UmiMail WHERE owner_id = 3").get().n, 2, 'a phone owner gets the umiMail too, and the same day');
+    assert.match(raw.prepare("SELECT subject FROM UmiMail WHERE owner_id = 3 ORDER BY id DESC").get().subject, /^3 new messages in #28 Sports, Chatroom 1$/);
+    raw.prepare('INSERT INTO ChatFollowSettings (user_id, mail_on, updated_at) VALUES (3, 0, ?)').run('2026-12-31T00:00:00.000Z');
+    raw.prepare('INSERT INTO PushPreferences (user_id, chat_follows) VALUES (3, 0)').run();
+    assert.deepEqual(await x.followSettingsFor(3), { phone: false, umimail: false });
+    msg.run('quiet', room, 2, '2026-12-31 13:30:00');
+    assert.equal(await x.runFollowNotices(now + 122 * 60_000), 0, 'both switches off: nothing is sent');
+    await sleep(200);
+    assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM UmiMail WHERE owner_id = 3").get().n, 2);
+    raw.prepare('UPDATE ChatFollowSettings SET mail_on = 1 WHERE user_id = 3').run();
+    assert.equal(await x.runFollowNotices(now + 123 * 60_000), 1, 'turning the umiMail switch back on sends the waiting count');
+    await sleep(200);
+    assert.match(raw.prepare("SELECT subject FROM UmiMail WHERE owner_id = 3 ORDER BY id DESC").get().subject, /^1 new message in /);
+    raw.prepare('DELETE FROM PushDevices WHERE user_id = 3').run();
 
     // Pile-on: the 11th thumbs-down on the same person in a day is refused; another day starts again.
     for (let i = 0; i < 10; i += 1) assert.equal(await x.takeDownvote(4, 'u:2', '2026-12-31'), true);
@@ -450,11 +474,22 @@ test('chatrooms batch 3 against a running API', { timeout: 300000 }, async () =>
     const other = await (await call('/api/friends/admin/reports?group=chat', { user: 5 })).json();
     assert.equal(other.reports.find(r => r.id === report.id).history, undefined, 'another top admin does not');
 
+    // 22.084 (Salem: "Modify it in button 9999 too"): the Terms page holds the CHAT ROOMS paragraph after start-up.
+    const terms = await (await call('/api/site-pages/terms')).json();
+    assert.ok(terms.content.includes('CHAT ROOMS (uHome-Hub chatrooms #01–#30):'), 'the Terms page (button 9999) carries the chat rooms paragraph');
+    assert.equal(terms.lastUpdated, 'December 31, 2026');
     // ---------- 3. follow a room ----------
     assert.equal((await call('/api/chat/follows', { user: 3, method: 'POST', body: { room: 'not-a-room' } })).status, 400);
     assert.deepEqual(await (await call('/api/chat/follows', { user: 3, method: 'POST', body: { room: room1 } })).json(), { following: true });
     assert.deepEqual((await (await call('/api/chat/follows', { user: 3 })).json()).rooms, [room1]);
     assert.deepEqual(await (await call('/api/chat/follows', { user: 3, method: 'POST', body: { room: room1, follow: false } })).json(), { following: false });
+    // 22.084: Settings → Followed chat rooms (two switches; members only).
+    assert.equal((await call('/api/chat/follows/settings')).status, 401);
+    assert.deepEqual(await (await call('/api/chat/follows/settings', { user: 3 })).json(), { phone: true, umimail: true });
+    assert.deepEqual(await (await call('/api/chat/follows/settings', { user: 3, method: 'PUT', body: { umimail: false } })).json(), { phone: true, umimail: false });
+    assert.deepEqual(await (await call('/api/chat/follows/settings', { user: 3, method: 'PUT', body: { phone: false } })).json(), { phone: false, umimail: false });
+    assert.equal((await (await call('/api/push/preferences', { user: 3 })).json()).chat_follows, false, 'the phone switch is the same one as Phone notifications');
+    assert.deepEqual(await (await call('/api/chat/follows/settings', { user: 3, method: 'PUT', body: { phone: true, umimail: true } })).json(), { phone: true, umimail: true });
 
     // ---------- 26. invite links for member-made rooms ----------
     const made = await (await call('/api/chatrooms', { user: 2, method: 'POST', body: { title: 'Secret Garden Club' } })).json();
@@ -545,6 +580,57 @@ test('the browser, the apps and the docs carry the batch', async () => {
     'data-chat-follow', 'data-chat-invites', 'data-chat-look="translate"', 'data-chat-look="easy-font"', 'data-chat-look="contrast"', 'data-chat-look="keys"',
     'data-chat-look="big-taps"', 'data-chat-look="low-data"', 'onChatTouchStart', 'data-chat-split-rooms', 'drafts.set(', 'outbox.add(', 'buzz()', 'data-chat-room-rule'])
     assert.ok(chat.includes(piece), `chat window: ${piece}`);
+  // 22.084: Easy font = OpenDyslexic, on the site itself, loaded only when turned on.
+  const fontDir = path.join(root, '..', 'includes/uhub/src/assets/fonts/opendyslexic');
+  for (const name of ['opendyslexic-latin-400-normal.woff2', 'opendyslexic-latin-700-normal.woff2', 'OFL.txt']) assert.ok(fs.existsSync(path.join(fontDir, name)), `font folder: ${name}`);
+  assert.match(fs.readFileSync(path.join(fontDir, 'OFL.txt'), 'utf8'), /SIL Open Font License, Version 1\.1/);
+  assert.equal(fs.readFileSync(path.join(fontDir, 'opendyslexic-latin-400-normal.woff2')).subarray(0, 4).toString('latin1'), 'wOF2');
+  assert.match(chat, /import\('\.\/open-dyslexic'\)/);
+  assert.match(await read('includes/uhub/src/index.css'), /font-family: "OpenDyslexic", Verdana/);
+  const built = fs.readdirSync(path.join(root, '..', 'includes/uhub/dist/chunks')).filter(n => n.startsWith('open-dyslexic-'));
+  assert.equal(built.length, 1, 'the font is its own chunk');
+  assert.match(fs.readFileSync(path.join(root, '..', 'includes/uhub/dist/chunks', built[0]), 'utf8'), /data:font\/woff2;base64,/);
+  assert.ok(!fs.readFileSync(path.join(root, '..', 'includes/uhub/dist/uhub.css'), 'utf8').includes('woff2;base64'), 'nobody downloads it with the page');
+  // 22.084: the one-time Terms page step adds to what an admin saved (never replaces it), only once, and keeps a missing page hidden.
+  const { createRequire } = await import('node:module');
+  const terms = createRequire(import.meta.url)('../scripts/init-chat-extras.cjs');
+  const table = `CREATE TABLE UhubManagedCarouselItems (id INTEGER PRIMARY KEY AUTOINCREMENT, slot TEXT NOT NULL, image_url TEXT NOT NULL, title TEXT,
+    description TEXT, price TEXT, website TEXT, button_number INTEGER, display_order INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`;
+  const has = memory => name => !!memory.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(name);
+  const saved = new Database(':memory:'); saved.exec(table);
+  saved.prepare("INSERT INTO UhubManagedCarouselItems (slot, image_url, title, description, price) VALUES ('page-terms', '', '1', '<p>Salem terms</p>', 'May 1, 2025')").run();
+  assert.equal(terms.addChatRoomsToTermsPage(saved, has(saved)), 'updated');
+  assert.equal(terms.addChatRoomsToTermsPage(saved, has(saved)), 'done-before', 'never twice');
+  const after = saved.prepare("SELECT title, description, price FROM UhubManagedCarouselItems WHERE slot = 'page-terms'").all();
+  assert.equal(after.length, 1);
+  assert.ok(after[0].description.startsWith('<p>Salem terms</p><p><strong>CHAT ROOMS'), 'added at the end, the admin text kept');
+  assert.equal(after[0].description.split(terms.TERMS_CHAT_ROOMS_MARKER).length, 2);
+  assert.equal(after[0].title, '1', 'shown or hidden stays as it was');
+  assert.equal(after[0].price, 'December 31, 2026');
+  const already = new Database(':memory:'); already.exec(table);
+  already.prepare("INSERT INTO UhubManagedCarouselItems (slot, image_url, title, description) VALUES ('page-terms', '', '1', ?)").run(`<p><strong>${terms.TERMS_CHAT_ROOMS_MARKER}</strong> x</p>`);
+  assert.equal(terms.addChatRoomsToTermsPage(already, has(already)), 'already');
+  const empty = new Database(':memory:'); empty.exec(table);
+  assert.equal(terms.addChatRoomsToTermsPage(empty, has(empty)), 'made');
+  assert.equal(empty.prepare("SELECT title FROM UhubManagedCarouselItems WHERE slot = 'page-terms'").get().title, '0', 'a new page stays hidden for the admin to finish');
+  [saved, already, empty].forEach(memory => memory.close());
+
+  // 22.084 (Salem): the privacy policy and the sign-up terms mention the chat rooms' new pieces.
+  const privacy = await read('app-web/privacy-policy.html');
+  for (const piece of ['uHome-Hub chat rooms', 'earlier days are kept 7 days', 'last 14 nightly copies', 'Link previews in chat', 'Ban appeals',
+    'OpenDyslexic font once, from our own site', "Chrome's built-in translator", 'Sharing into the chat', 'Settings → Followed chat rooms',
+    'one-use key (good for 24 hours)', 'reason you picked', 'Last updated: December 31, 2026']) assert.ok(privacy.includes(piece), `privacy policy: ${piece}`);
+  const auth = await read('includes/uhub/src/features/auth/AuthModal.tsx');
+  assert.match(auth, /CHAT ROOMS:> Everything you write in the uHome-Hub chat rooms is public/);
+  assert.match(auth, /-Last Updated: 12\/31\/26`/);
+  const front = await read('wp-content/themes/astra-child/front-page.php');
+  assert.match(front, /CHAT ROOMS \(uHome-Hub chatrooms #01-#30\):> Everything you write in the uHome-Hub chat rooms is public/, 'front page terms tooltip (Salem OK)');
+  assert.match(front, /as of: 2\/1\/25\+; Last Updated: 12\/31\/26\)"\);/);
+  // 22.084: Settings → Followed chat rooms, two switches, on the website and in the app.
+  const settings = await read('includes/uhub/src/features/profile/MainUhubFeatureV001ForSettingsView.tsx');
+  assert.match(settings, /\{user && <FollowedRoomsPanel \/>\}/);
+  const followed = await read('includes/uhub/src/features/profile/FollowedRoomsPanel.tsx');
+  for (const piece of ["'/api/chat/follows/settings'", "key: 'phone'", "key: 'umimail'", 'data-followed-rooms-switch']) assert.ok(followed.includes(piece), `followed rooms panel: ${piece}`);
   const traffic = await read('includes/uhub/src/features/hub/TrafficModal.tsx');
   assert.ok(traffic.includes("PAGE_TITLES.push('Chat');"));
   const pages = await read('includes/uhub/src/features/hub/HealthPages.tsx');

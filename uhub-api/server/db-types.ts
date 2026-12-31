@@ -1010,6 +1010,7 @@ export interface DB {
   ChatroomLooks: ChatroomLooks;
   ChatInitMarkers: ChatInitMarkers;
   ChatRoomFollows: ChatRoomFollows; // 22.083
+  ChatFollowSettings: ChatFollowSettings; // 22.084: the umiMail switch for followed rooms
   ChatPictures: ChatPictures;
   LinkPreviews: LinkPreviews;
   ChatRaidLocks: ChatRaidLocks;
@@ -1139,6 +1140,7 @@ export interface UmiMailQueue {
   id: Generated<number>; kind: Generated<string>; from_user_id: number | null; to_user_id: number | null; recipients_json: string | null;
   subject: string; body: string; link: string | null; keep_saved: Generated<number>; immediate: Generated<number>; status: Generated<string>;
   attempts: Generated<number>; last_error: string | null; created_at: Generated<string>; deliver_by: string; delivered_at: string | null;
+  no_phone?: Generated<number>; // 22.084: 1 = deliver without the umiMail phone buzz (a followed room's note already buzzed)
 }
 export interface UmiMailImmediateUse { id: Generated<number>; user_id: number; week_key: string; used_at: Generated<string>; }
 export interface WooProducts {
@@ -1264,6 +1266,7 @@ export interface PushPreferences { user_id: number; umimail: Generated<number>; 
   chat_mentions?: Generated<number>; chat_follows?: Generated<number>; } // 22.083: + @mentions, followed rooms
 
 // ---- 22.083 (MiiiiniPatchUpdate): chatrooms batch 3, created in scripts/init-chat-extras.cjs (README section 32) ----
+export interface ChatFollowSettings { user_id: number; mail_on: Generated<number>; updated_at: string; } // 22.084
 export interface ChatRoomFollows { user_id: number; room: string; created_at: string; notified_at: string | null; mailed_at: string | null; }
 export interface ChatPictures { id: Generated<number>; user_id: number; file_name: string; created_at: string; used_at: string | null; }
 export interface LinkPreviews { url: string; title: string | null; site: string | null; image_file: string | null; status: Generated<string>; fetched_at: string; }

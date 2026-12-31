@@ -6058,6 +6058,43 @@ and how to undo it.)
   `ChatroomInvites`, `ChatReplyTokens`. Before reverting, set `users.ban_appeal_blocked` back to 0 for anyone whose appeal was closed if they
   should be able to receive umiMail again (after the revert that column is ignored anyway).
 
+### 22.084 SmallPatchVeryVerySmall: followed rooms send umiMail to everyone with two switches; Easy font = OpenDyslexic (Salem, 2026-12-31)
+
+- **What:** Salem's answer: "app users should get the umimail too. No at most once a day. They can have a toggle in their users settings to
+  turn off push notifications and another to turn off umiMail notifications too." A followed room's note (still at most one an hour per room)
+  now goes as a phone notification AND a umiMail; the once-a-day umiMail limit is gone (`FOLLOW_MAIL_EVERY_MS` struck out).
+- **Where:** `uhub-api/server/chat-extras.ts` (`followSettingsFor`, `runFollowNotices`, `GET|PUT /api/chat/follows/settings`), new table
+  `ChatFollowSettings` (`scripts/init-chat-extras.cjs`, `db-types.ts`), new `includes/uhub/src/features/profile/FollowedRoomsPanel.tsx` in
+  Settings (website and app). README 32.7 updated. Test: `chatrooms-22083.test.mjs` (follows part).
+- **Easy font = OpenDyslexic** (Salem: "lets use opendyslexic"): `includes/uhub/src/assets/fonts/opendyslexic/` (two woff2 files from the
+  `@fontsource/opendyslexic` 6.0.1 package, copied not installed, + `OFL.txt` + README), `features/uminion/open-dyslexic.ts` (FontFace,
+  loaded on first use, files inside its chunk), `src/fonts.d.ts`, the chat window's effect, `index.css` (`"OpenDyslexic"` first). README 32.14.
+- **Share links and Translate:** Salem said both are fine as built (no change).
+- **Privacy policy and terms** (Salem: "Make sure privacy notice and terms of use mentions anything that needs to be mentioned like this
+  opendyslexic download"): `app-web/privacy-policy.html` (served at /privacy-policy.html, linked from the Log In window) now covers the chat
+  rooms of 22.082–22.084: messages, pictures, side threads, votes, follows, motions and votes, green-dot read times, 7-day earlier days + 14
+  nightly copies, held messages, link previews (read by our server only), @mention and follow notifications + the reply key, report reasons +
+  member history + the pile-on count, ban appeals, the 2-hour appeal key, chat items kept in the browser (look, drafts, unsent messages), the
+  OpenDyslexic download from our own site, Chrome's built-in translator, sharing into the chat, the Traffic chat counts, and the two follow
+  switches. The sign-up terms (`termsText` in `AuthModal.tsx`) got a CHAT ROOMS paragraph (limits, slow mode, hold words, raid lock, appeals,
+  previews, Translate) and "Last Updated: 12/31/26". **Not changed:** the Terms of Use & Service page (button 9999) is text an admin saves in
+  the uHub (`/api/site-pages/terms`), not in the code; ~~the same CHAT ROOMS paragraph can be pasted there~~ (Salem: "Modify it in button
+  9999 too", see the next point). ~~the front page's terms tooltip
+  … needs Salem's OK~~ Salem: "Edit front-page.php too": the front page's "Terms of Service & Privacy Policy" tooltip (`front-page.php`,
+  the `showTooltip(elem, "…")` text, only that string changed) ends with the same CHAT ROOMS paragraph and "Last Updated: 12/31/26".
+- **Terms of Use & Service page (button 9999):** its text lives in the database: `UhubManagedCarouselItems`, the row with `slot = 'page-terms'`
+  (`description` = the page's HTML, `title` '1'/'0' = shown or hidden, `price` = "Last Updated"; read and saved by `/api/site-pages/terms` in
+  `server/broadcasts.ts`). There is no seed text in the code. A one-time start-up step, `addChatRoomsToTermsPage` in
+  `scripts/init-chat-extras.cjs`, adds the same CHAT ROOMS paragraph (and "Last Updated: 12/31/26") to the END of whatever an admin saved,
+  sets "Last Updated" to December 31, 2026 and logs `[INIT] Terms page (button 9999): …`. It never replaces or removes the admin's text, never
+  changes whether the page is shown, skips it if the paragraph is already there, and runs only once (marker `terms-chat-rooms-v1` in
+  `ChatInitMarkers`), so an admin may later edit or remove the paragraph in the uHub's editor and it won't come back. A database with no
+  Terms page yet gets a hidden page holding only this paragraph, for an admin to finish and switch on. To run it again: delete that marker row
+  and restart the API.
+- **One buzz, not two** (Salem: "Skip it works"): a follow note's umiMail no longer sends the umiMail phone notification
+  (`QueuedMail.noPhone` → new column `UmiMailQueue.no_phone`, `sendSystemNotice` 7th argument), so the follow note's own buzz is the only one.
+- **Undo:** revert these lines (and delete the font folder, `open-dyslexic.ts` and `src/fonts.d.ts`); the `ChatFollowSettings` table can stay (nothing reads it after the revert).
+
 
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
@@ -7077,8 +7114,15 @@ message can only be sent once every 5+ minutes. A refused message goes back in t
 
 - **Follow** (bell beside Share): members follow up to 50 rooms. Every minute the sweeper checks follows; a room with new messages from others
   since the last note gets one short note at most **once an hour**: "12 new messages in #28 Sports, Chatroom 1" (the room's own name from
-  32.2 when set). With a phone (the app), it is a phone notification (switch "A chat room I follow…", `chat_follows`); without one, a umiMail
-  at most once a day per room. Nobody is told while they are in the room. Unfollow with the same button.
+  32.2 when set). ~~With a phone (the app), it is a phone notification; without one, a umiMail at most once a day per room.~~ (22.084, Salem:)
+  every follower gets BOTH a phone notification (in the app) and a umiMail, with no once-a-day limit, each with its own switch in
+  **Settings → Followed chat rooms** (`FollowedRoomsPanel.tsx`; `GET|PUT /api/chat/follows/settings`): "Phone notifications" is
+  `PushPreferences.chat_follows` (the same switch as Phone notifications → "A chat room I follow…"), "umiMail notices" is
+  `ChatFollowSettings.mail_on`. Both start on; with both off nothing is sent. Nobody is told while they are in the room. Unfollow with the
+  same button. ~~Note: a new umiMail also buzzes the phone… two buzzes for one note~~ (Salem: "Skip it"): a follow note's umiMail is queued
+  with `UmiMailQueue.no_phone = 1` (`sendSystemNotice(…, noPhone)`), so it never buzzes; the only buzz for a followed room is its own
+  "Phone notifications" switch. To change how often a room may send a note, change
+  `FOLLOW_NOTICE_EVERY_MS` in `uhub-api/server/chat-extras.ts`.
 - **Reply from the notification:** reply and mention notifications carry a one-use key (`ChatReplyTokens`, 24 hours, that room only). On iPhone
   the notification has a Reply box (category `CHAT_REPLY`, registered in `AppDelegate.swift`); the words go to
   `POST /api/chat/notification-reply` and are posted as that member with every usual check (bans, 3 a minute, copy-paste, hold words; never
@@ -7154,7 +7198,7 @@ the room list. A signed-in member who opens a link is let in and page #10's chat
 
 Size+ · Size− · T · palette · B (22.082), then **Translate** (Chrome's built-in translator when the browser has it, Chrome 138+ on computers;
 otherwise a line says where the browser's own Translate button is: Chrome/Edge right-click → Translate, Safari aA → Translate; the window is
-marked `translate="yes"`), **Easy font** (Verdana/Tahoma with extra spacing, fonts every device has, nothing downloaded), **Contrast** (plain
+marked `translate="yes"`), **Easy font** (~~Verdana/Tahoma with extra spacing, nothing downloaded~~ 22.084, Salem: **OpenDyslexic**, kept on the site itself in `includes/uhub/src/assets/fonts/opendyslexic/` under its SIL Open Font License (`OFL.txt`), Latin letters, regular + bold; `features/uminion/open-dyslexic.ts` loads it as its own small chunk the first time a member turns Easy font on, so nobody else downloads it; Verdana/Tahoma stand in until it loads and for other letters), **Contrast** (plain
 white on black, pictures off), **Keys** (computers: Alt+← / Alt+→ change rooms, Esc closes a thread, / jumps to the message box), **Big
 buttons** (phones: 44-px tap areas), **Low data** (no background pictures, no link previews). Kept per browser (`uhub-chat-look-v1`).
 CSS in `includes/uhub/src/index.css` (data-chat-easy-font / -contrast / -big-taps).

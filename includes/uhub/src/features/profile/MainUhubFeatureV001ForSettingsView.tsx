@@ -12,6 +12,7 @@ import { TakeoverSettingSwitch } from '../unionradio/radio-takeover';
 import { DeleteAccountBox, MyStuffPanel } from './MyStuffPanel'; // 13.059 (Salem DD)
 import { AccountSecurityPanel } from './AccountSecurityPanel'; // 21.004 (V3.06)
 import { PhoneNotificationsPanel } from './PhoneNotificationsPanel'; // 22.058 (v3.7)
+import { FollowedRoomsPanel } from './FollowedRoomsPanel'; // 22.084: phone + umiMail switches for followed chat rooms
 import MyStorePanel from '../store/MyStorePanel'; // 21.011 (V3.06): My orders + My sales
 // 13.058 (Salem N): umiMail is the top half of Settings (loaded only when Settings opens).
 const UmiMailPanel = React.lazy(() => import('../umimail/UmiMailPanel'));
@@ -130,6 +131,7 @@ const MainUhubFeatureV001ForSettingsView = () => {
       {user && <MyStorePanel />}
       {user && <AccountSecurityPanel />}
       {user && <PhoneNotificationsPanel />}{/* 22.058 (v3.7): inside the app only */}
+      {user && <FollowedRoomsPanel />}{/* 22.084 (Salem): on the website and in the app */}
       <div>
         <h4 className="font-bold text-lg mb-4">General Settings</h4>
         {/* 13.056 (Salem A): your own switch for the UnionRadio takeover of the front page (on by default). */}

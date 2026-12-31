@@ -1925,14 +1925,16 @@ img.uhub-skeleton { font-size: 0; }
 .uhub-root .uhub-chat-modal .uhub-chat-ink, .uhub-root .uhub-chat-modal .uhub-chat-ink-anon { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8)); }
 
 /* README 22.083 (Salem, the A options in the uHome-Hub chat): easy-reading font, high contrast (plain white on black), bigger buttons on
-   phones. Easy font uses fonts every phone and computer already has (no download): Verdana / Tahoma, wide letters that are easy to tell
-   apart, with a little extra letter and word spacing. */
+   phones. ~~Easy font uses fonts every phone and computer already has (no download): Verdana / Tahoma~~ (22.084, Salem: Easy font is
+   OpenDyslexic, loaded once by features/uminion/open-dyslexic.ts the first time a member turns it on; Verdana / Tahoma stand in until
+   then and for letters outside its Latin set). */
 .uhub-root .uhub-chat-modal[data-chat-easy-font="1"],
 .uhub-root .uhub-chat-modal[data-chat-easy-font="1"] input,
 .uhub-root .uhub-chat-modal[data-chat-easy-font="1"] textarea,
 .uhub-root .uhub-chat-modal[data-chat-easy-font="1"] button {
-  font-family: Verdana, Tahoma, "Segoe UI", "Trebuchet MS", Arial, sans-serif;
-  letter-spacing: 0.03em;
+  /* ~~font-family: Verdana, Tahoma, "Segoe UI", "Trebuchet MS", Arial, sans-serif; letter-spacing: 0.03em;~~ (22.084) */
+  font-family: "OpenDyslexic", Verdana, Tahoma, "Segoe UI", "Trebuchet MS", Arial, sans-serif;
+  letter-spacing: 0.01em;
   word-spacing: 0.12em;
 }
 .uhub-root .uhub-chat-modal[data-chat-easy-font="1"] { line-height: 1.6; }

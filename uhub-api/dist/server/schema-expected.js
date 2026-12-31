@@ -232,6 +232,11 @@ export const EXPECTED_SCHEMA = {
             "room",
             "user_id"
         ],
+        "ChatFollowSettings": [
+            "mail_on",
+            "updated_at",
+            "user_id"
+        ],
         "ChatPictures": [
             "created_at",
             "file_name",
@@ -900,6 +905,7 @@ export const EXPECTED_SCHEMA = {
             "kind",
             "last_error",
             "link",
+            "no_phone",
             "recipients_json",
             "status",
             "subject",

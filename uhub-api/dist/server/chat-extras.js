@@ -10,7 +10,7 @@
 //   raid lock     a room members-only for 15 minutes or 3 hours (ChatRaidLocks), guests can't join or post (raidLockedUntil)
 //   pile-on       one member gives the same person at most 10 thumbs-down a day (ChatDownvoteLog) (DOWNVOTES_PER_PERSON_PER_DAY)
 //   stats         counts only, per room per day (ChatDailyStats): Traffic window → Chat (chat-stats.ts reads it)
-//   follows       follow a room; a short note at most once an hour while it has new messages (phone, or umiMail at most once a day)
+//   follows       follow a room; a short note at most once an hour while it has new messages (phone AND umiMail, each with its own switch; 22.084)
 //   pictures      POST /api/chat/picture: one picture for one message, through safe-picture.ts (15 MB, re-saved), members only
 //   reply tokens  a one-use key in a reply/mention notification, so the phone's "Reply" can answer (POST /api/chat/notification-reply)
 //   archive       earlier days are kept CHAT_ARCHIVE_KEEP_DAYS (7) days (README 32.6 says how to change it), and copied every night into
@@ -330,7 +330,8 @@ export async function roomLabel(room) {
 }
 // ---------------------------------------------------------------- follow a room
 export const FOLLOW_NOTICE_EVERY_MS = testOr('UMINION_CHAT_FOLLOW_EVERY_MS', 60 * 60000); // at most one note an hour per room
-export const FOLLOW_MAIL_EVERY_MS = 24 * 60 * 60000; // the umiMail copy (for members with no phone) at most once a day per room
+// ~~export const FOLLOW_MAIL_EVERY_MS = 24 * 60 * 60_000; // the umiMail copy (for members with no phone) at most once a day per room~~
+// (Salem, 2026-12-31: app users get the umiMail too, with no once-a-day limit; each member has two switches instead, see followSettingsFor.)
 export const FOLLOWS_PER_MEMBER = 50;
 let io = null;
 export const setExtrasIo = (server) => { io = server; };
@@ -351,6 +352,13 @@ async function inRoomNow(room, userId) {
 }
 let followsRunning = false;
 /** Runs from chat.ts's minute sweeper. For each follow with new messages since the last note (not their own), one short note. */
+/** The member's two switches for followed rooms (Settings → Followed chat rooms). Phone = PushPreferences.chat_follows (the same switch
+ *  as the phone panel's "A chat room I follow…"); umiMail = ChatFollowSettings.mail_on. Both start on. */
+export async function followSettingsFor(userId) {
+    const push = await db.selectFrom('PushPreferences').select('chat_follows').where('user_id', '=', userId).executeTakeFirst();
+    const mail = await db.selectFrom('ChatFollowSettings').select('mail_on').where('user_id', '=', userId).executeTakeFirst();
+    return { phone: push ? Number(push.chat_follows ?? 1) === 1 : true, umimail: mail ? Number(mail.mail_on) === 1 : true };
+}
 export async function runFollowNotices(now = Date.now()) {
     if (followsRunning)
         return 0;
@@ -376,13 +384,17 @@ export async function runFollowNotices(now = Date.now()) {
             const label = await roomLabel(follow.room);
             const title = `${count} new message${count === 1 ? '' : 's'} in ${label}`;
             const stamp = new Date(now).toISOString();
-            const phones = await db.selectFrom('PushDevices').select(db.fn.countAll().as('n')).where('user_id', '=', follow.user_id).executeTakeFirst();
-            if (Number(phones?.n || 0) > 0 && chat)
+            // Salem (2026-12-31): a phone notice AND a umiMail, each with its own switch in Settings → Followed chat rooms.
+            // The room still sends at most one note an hour (FOLLOW_NOTICE_EVERY_MS); the umiMail no longer waits a day.
+            const wants = await followSettingsFor(follow.user_id);
+            if (wants.phone && chat)
                 notifyPhonesLater([follow.user_id], 'chat_follows', { title, body: 'Tap to open the chat room.', data: { open: 'chat', chat } });
-            else if (!follow.mailed_at || now - Date.parse(follow.mailed_at) >= FOLLOW_MAIL_EVERY_MS) {
-                await sendSystemNotice([follow.user_id], title, `${title}. Open the uHome-Hub to read them. (You follow this room; unfollow it with the Follow button in the room.)`, chat ? `/?uhubchat=${chat}` : null).catch(() => undefined);
+            if (wants.umimail) {
+                await sendSystemNotice([follow.user_id], title, `${title}. Open the uHome-Hub to read them. (You follow this room; unfollow it with the Follow button in the room, or turn these umiMails off in Settings → Followed chat rooms.)`, chat ? `/?uhubchat=${chat}` : null, false, false, true).catch(() => undefined); // 22.084 (Salem): the umiMail never buzzes for a follow note; only the "Phone notifications" switch above buzzes
                 await db.updateTable('ChatRoomFollows').set({ mailed_at: stamp }).where('user_id', '=', follow.user_id).where('room', '=', follow.room).execute();
             }
+            if (!wants.phone && !wants.umimail)
+                continue; // both switches off: nothing is sent, and the count keeps growing until one is on
             await db.updateTable('ChatRoomFollows').set({ notified_at: stamp }).where('user_id', '=', follow.user_id).where('room', '=', follow.room).execute();
             told += 1;
         }
@@ -530,6 +542,31 @@ router.post('/api/chat/follows', requireAuth, async (req, res) => {
     catch (error) {
         console.error('[CHAT FOLLOWS] change failed:', error);
         res.status(500).json({ error: 'That did not work. Please try again.' });
+    }
+});
+/** Settings → Followed chat rooms: { phone, umimail } (members only). */
+router.get('/api/chat/follows/settings', requireAuth, async (req, res) => {
+    res.set('Cache-Control', 'no-store').json(await followSettingsFor(req.user.userId));
+});
+router.put('/api/chat/follows/settings', requireAuth, async (req, res) => {
+    try {
+        const userId = req.user.userId;
+        const now = new Date().toISOString();
+        if (typeof req.body?.phone === 'boolean') {
+            const on = req.body.phone ? 1 : 0;
+            await db.insertInto('PushPreferences').values({ user_id: userId, chat_follows: on, updated_at: now })
+                .onConflict(oc => oc.column('user_id').doUpdateSet({ chat_follows: on, updated_at: now })).execute();
+        }
+        if (typeof req.body?.umimail === 'boolean') {
+            const on = req.body.umimail ? 1 : 0;
+            await db.insertInto('ChatFollowSettings').values({ user_id: userId, mail_on: on, updated_at: now })
+                .onConflict(oc => oc.column('user_id').doUpdateSet({ mail_on: on, updated_at: now })).execute();
+        }
+        res.json(await followSettingsFor(userId));
+    }
+    catch (error) {
+        console.error('[CHAT FOLLOWS] settings failed:', error);
+        res.status(500).json({ error: 'That did not save. Please try again.' });
     }
 });
 /** The phone's "Reply" on a reply/mention notification: { token, text }. The token is the key (one use, 24 hours, one room). */
