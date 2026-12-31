@@ -1150,8 +1150,10 @@ const plain = (text, max = 200) => String(text || '').replace(/[^\x20-\x7e]/g, '
 let lastAthenaStep = 0;
 let lastTokensOn = null;
 async function tokenSettings() {
-  let adminOn = false;
-  try { const [[r]] = await db().query(`SELECT v FROM ${loginTable('umiro_settings')} WHERE k = 'tokens_on'`); adminOn = r?.v === '1'; } catch { /* not made yet */ }
+  // Salem (2026-12-31, MiniPatchesAgain): "we are able to turn it on now". The switch starts on: until the admin switches it off in the
+  // Admin Hub (which writes '0'), Union Tokens and the unionDollar exchange are on, on every world.
+  let adminOn = true;
+  try { const [[r]] = await db().query(`SELECT v FROM ${loginTable('umiro_settings')} WHERE k = 'tokens_on'`); adminOn = r ? r.v === '1' : true; } catch { /* not made yet: on */ }
   if (!lastAthenaStep) {
     try {
       const [rows] = await db().query(`SELECT varname, value FROM \`${config.worldDb.odin.replace(/`/g, '')}\`.mapreg WHERE varname IN ('$umi_episode', '$umi_chapter') AND \`index\` = 0`);

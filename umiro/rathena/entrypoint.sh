@@ -129,7 +129,7 @@ if [ -f "$WORLD_DIR/scripts.conf" ]; then cp "$WORLD_DIR/scripts.conf" "$SCRIPTS
 # Academy dorm (iz_int). Classic worlds already load rAthena's pre-renewal copy of it; renewal worlds load rAthena's renewal copy,
 # which rAthena keeps switched off (npc/re/scripts_jobs.conf) in favour of the Academy. aRO and ScholahRO keep the Academy for now.
 if [ "${UMIRO_MODE:-renewal}" != prere ] && { [ "$UMIRO_WORLD" = loki ] || [ "$UMIRO_WORLD" = salem ] || [ "$UMIRO_WORLD" = odin ]; }; then
-  printf '\n// Added at start-up by umiro-world: the Novice Training Grounds (entrypoint.sh)\nnpc: npc/re/jobs/novice/novice.txt\n' >> "$SCRIPTS"
+  printf '\n// Added at start-up by umiro-world: the Novice Training Grounds (entrypoint.sh)\nnpc: npc/re/jobs/novice/novice.txt\n// and without the Academy'"'"'s Training Instructors standing on them (MiniPatchesAgain)\nnpc: npc/custom/umiro/umiro_training_grounds.txt\n' >> "$SCRIPTS"
 fi
 grep -q "^import: ${SCRIPTS}" npc/scripts_custom.conf || printf '\n// umiRO (added at start-up by umiro-world)\nimport: %s\n' "$SCRIPTS" >> npc/scripts_custom.conf
 

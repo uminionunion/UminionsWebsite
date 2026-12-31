@@ -30,6 +30,10 @@
 //      Enter, or a click on "...", still switches between the two.
 //  14. (2026-12-31) The tip box ("TIPBOX") no longer opens by itself when a character enters the game: its tips come from the Korean
 //      client and are mostly Korean. It still opens from the menu. ~~showAtStartup: true~~ (the saved setting is reset once, version 1.1).
+//  15. (2026-12-31, MiniPatchesAgain) Character screen: the name under Game Start is raised to the middle of its bar and written in the
+//      Delete button's font (the client font, normal weight, black: Salem's "bubbled black font"); a click on a character sitting out its
+//      deletion countdown cancels the deletion like "Cancel Deletion" (Delete starts the countdown again). Once the countdown has run
+//      out, a click only picks the character, so its final Delete can be pressed. (The CSS is in part 12, the click in part 1.)
 // The umiRO window side of 3, 4 and 5 is window.umiroBridge in play/umiro.html.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -85,6 +89,12 @@ function umiroCharSlots() {
 				// umiRO: one click (or tap) on an empty slot opens character creation; the old client wanted a double-click
 				if (!_slots[value]) {
 					create();
+				}
+				// umiRO (Salem, 2026-12-31, MiniPatchesAgain): a click on a character sitting out its deletion countdown cancels the deletion,
+				// as the Cancel Deletion button does; Delete starts the countdown again. Once the countdown has run out, a click only picks
+				// the character, so its final Delete can still be pressed.
+				else if (deleteReservation && _slots[value].DeleteDate && Math.floor(Date.now() / 1000) < _slots[value].DeleteDate) {
+					removedelete();
 				}
 			} else {`],
   [`	function cancel() {
@@ -310,7 +320,9 @@ patch('src/UI/Components/CharSelect/CharSelectV4/CharSelectV4.html', [
   ['			<div class="luk"></div>\n', '			<div class="luk"></div>\n			<div class="umiro-name"></div><!-- umiRO: the picked character\'s name, in the panel\'s name bar -->\n'],
 ]);
 append('src/UI/Components/CharSelect/CharSelectV4/CharSelectV4.css', `/* umiRO (Salem, 2026-12-31): the name bar under Game Start shows the picked character's name. */
-#CharSelectV4 .charinfo .umiro-name { left: 12px; top: 541px; width: 152px; height: 30px; line-height: 30px; text-align: center; font-weight: bold; color: #1f2937; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }`);
+/* MiniPatchesAgain (Salem, 2026-12-31): "raise it a few pixels so it sits in the middle" (~~top: 541px~~) and "using the same bubbled black font" as Delete: the
+   game buttons' own text (the client font, normal weight, black) ~~font-weight: bold; color: #1f2937~~. */
+#CharSelectV4 .charinfo .umiro-name { left: 12px; top: 537px; width: 152px; height: 30px; line-height: 30px; text-align: center; font-weight: normal; font-size: 12px; color: #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }`);
 patch('src/UI/Components/CharSelect/CharSelectCommon.js', [
   [`		root.querySelector('.ok').style.display = 'block';
 

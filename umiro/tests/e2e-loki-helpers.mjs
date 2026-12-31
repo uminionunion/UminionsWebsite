@@ -20,7 +20,7 @@ const lokiErrors = () => Number(execFileSync('sh', ['-c', 'docker logs umiro-umi
 function namesInView(buf) {
   let start = 0;
   for (let at = 0; at + 22 <= buf.length; at++)
-    if (buf.readUInt16LE(at) === 0x0091 && /^[a-z0-9_]+\.gat$/.test(buf.toString('latin1', at + 2, at + 18).replace(/\0.*$/, ''))) start = at;
+    if (buf.readUInt16LE(at) === 0x0091 && /^[a-z0-9_-]+\.gat$/.test(buf.toString('latin1', at + 2, at + 18).replace(/\0.*$/, ''))) start = at;
   const names = new Set();
   for (let at = start; at + 4 <= buf.length; at++) {
     if (buf.readUInt16LE(at) !== 0x09ff) continue;

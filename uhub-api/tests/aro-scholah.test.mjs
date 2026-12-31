@@ -50,7 +50,9 @@ test('aRO and ScholahRO: game servers, ports 2650s and 2660s, own databases, Sal
   const docker = await read('umiro/rathena/Dockerfile');
   assert.match(docker, /sed -i 's\/\^#define MAX_SERVERS 5 \/#define MAX_SERVERS 30 \/' src\/login\/login\.hpp/);
   for (const world of ['aro', 'scholah']) {
-    assert.equal(await read(`umiro/rathena/worlds/${world}/scripts.conf`), await read('umiro/rathena/worlds/salem/scripts.conf'), `${world} runs Salem's scripts`);
+    // MiniPatchesAgain (Salem, 2026-12-31): Salem's Server switched the Union Skill Trainer off; aRO and ScholahRO keep it until Salem moves that change.
+    const salemConf = (await read('umiro/rathena/worlds/salem/scripts.conf')).replace(/\/\/ Salem \(2026-12-31, MiniPatchesAgain\): "turn off entirely[^\n]*\n\/\/(npc: npc\/custom\/umiro\/salem\/salem_skills\.txt\n)/, '$1');
+    assert.equal(await read(`umiro/rathena/worlds/${world}/scripts.conf`), salemConf, `${world} runs Salem's scripts`);
   }
 });
 

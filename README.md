@@ -6242,6 +6242,20 @@ permission").
   neither this computer nor the VPS.
 - **Undo:** `git revert` this commit.
 
+### 22.088 (V4.01.16 MiniPatchesAgain): umiRO round 16: Salem's shop, the exchange on, the Training Grounds fixed and tested (2026-12-31)
+
+- Salem in Payon: Union goods only the Emperium, for 3 tokens; the scroll, gift box, crown and costumes removed (Quest 203 for what to
+  add). Union Tokens and the unionDollar exchange start on (the Admin Hub switch starts on, `umiro/portal/server.mjs`); any number of
+  whole dollars (`uhub-api/server/store/union-dollars.ts`, dist rebuilt). Union Skill Trainer off (Quest 204). Ghost 100 at the Mirror.
+- Training Grounds on the renewal servers: rAthena's Academy "Training Instructor" (on top of Sprakki, sending players to Izlude) and
+  its warp into the Academy taken away; Porings on grounds 4 and 5 (`umiro/rathena/npc/umiro_training_grounds.txt`, entrypoint.sh).
+- Character screen: the name under Game Start higher and in the Delete button's font; a click on a character waiting to be deleted
+  cancels the deletion (`umiro/client/robrowser/patch-umiro-ui.mjs` part 15).
+- `list-client-files.py` counts loading screens, emblems, sprites and avatars. Quests 203 to 207. WhatWasDone.md: aRO and ScholahRO
+  must start in the Training Grounds too.
+- Tests: `umiro/tests/e2e-training.mjs` (new), `e2e-salem-npcs.mjs`, `e2e-salem-deep.mjs`, `uhub-api/tests` (311).
+- **Undo:** `git revert` this commit.
+
 ### 22.087 (V4.01.15 NewPatch): umiRO round 15: the Training Grounds start, chat open, no free Union Tokens, English map names, WhatWasDone (2026-12-31)
 
 Salem (15:31 UTC), for Loki, Salem's Server and Athena only: where new characters start, the empty box under Game Start, typing in chat,
@@ -9722,6 +9736,56 @@ quick, visible ones first, the biggest last.
 - **Done (2026-12-31):** ~~every free reward gives 10 to 300 Orange Potions into the bag~~. Only bosses and bounties reward: they drop
   Orange Potions where they fall, in stacks of 25 (`F_UmiDropPotions` in `umiro/rathena/npc/salem/salem_payon_salem.txt`). Every other
   free reward gives nothing, and token-only trades are closed. See umiro/README.md "Switching free Union Token rewards on or off".
+
+#### [ ] Quest 203: what Salem in Payon sells for Union Tokens (Salem, 2026-12-31, MiniPatchesAgain)
+- **What (Salem):** "it should only be Emperium for 3. the others we can remove; and then add a quest for us to add stuff in here."
+- **Where it stands:** Salem's "Union goods" are only the Emperium, for 3 tokens. ~~Union Spirit Scroll 10, Union Gift Box 25, Uminion
+  Union Crown 300, the three costumes 60 each~~ are off the menu (hidden options, `S_Goods` in
+  `umiro/rathena/npc/salem/salem_payon_salem.txt`); the Quartermaster and the Union Tailor say they aren't sold any more. Still sold:
+  the supplies, the crafted Union gear (cape, hat, charm, wings, ring), character slots and the Ghost race.
+- **How:** Salem writes here what to add, with its price in tokens. Each goes in `S_Goods` as a menu option and a
+  `callsub S_Trade, <item>, <how many>, <tokens>, 0, 0;` line, and in umiro/README.md "Where Union Tokens still appear".
+- **Salem's list:** (empty)
+- **Done when:** Salem says the shop holds what they want.
+
+#### [ ] Quest 204 (optional, for a future server): the Union Skill Trainer (Salem, 2026-12-31, MiniPatchesAgain)
+- **What (Salem):** "turn off entirely i dont want it; but add it as an optional quest for a future RO server."
+- **Where it stands:** switched off on Salem's Server (`worlds/salem/scripts.conf`: `//npc: npc/custom/umiro/salem/salem_skills.txt`).
+  The script is kept as it was: in the Union Hall (umi_hall 104,64) any class learns Union Teleport (20 tokens), Union Heal 3 (40),
+  Increase AGI 3, Blessing 3, Endure 3 and Increase SP Recovery 3 (30 each) and Improve Concentration 3 (40), for good. aRO and ScholahRO
+  still load it until Salem moves this change over.
+- **How:** on the future server, uncomment that line in its `scripts.conf` (or copy the script into its own folder and change the
+  skills and prices there).
+- **Done when:** Salem picks a server for it.
+
+#### [ ] Quest 205: umiRO's own loading screens, and how much art is left to change (Salem, 2026-12-31, MiniPatchesAgain)
+- **What (Salem):** "i also saw a loading screen in not english so please add a quest to change all loading screens aswell; id also
+  like a count of how many loading screens and emblems and sprites and avatars we gotta change."
+- **Where it stands:** the loading screens are the Korean client's pictures (`data/texture/유저인터페이스/loading*.jpg`), shown at random
+  while a map loads; some carry Korean writing. The counts come from the client data on the VPS: `rathena/tools/list-client-files.py`
+  now writes a "How many to change" table at the top of `itemAndSprite_List/client-files.md` (loading screens, emblems, all sprites,
+  avatars, monster and NPC sprites, item pictures, map textures, 3D models) and prints it in the terminal.
+- **How:** Salem's own pictures (or ones made for umiRO), sent by `umiro/client/umiro-client.mjs` in place of the official ones, the way
+  ScholahRO's own logo is sent (`client/art/`); the same 1024x768 size, no writing or English writing.
+- **Done when:** every loading screen is umiRO's own on Loki's, Salem's and Athena's servers.
+
+#### [ ] Quest 206: NPCs in the races' and Teams' colours, over time (Salem, 2026-12-31, MiniPatchesAgain)
+- **What (Salem):** "add a quest to also change NPC's colors into diff races and teams overtime."
+- **Where it stands:** NPCs wear their official looks (`itemAndSprite_List/npc-looks.md`). Players' races and Teams are palettes made by
+  `umiro/client/skin-palettes.mjs`; NPC sprites have no palette slot of their own.
+- **How:** start with the NPCs that use player-shaped sprites (4_M_*, 4_F_*, the job sprites): give each a race and a Team in a list
+  here, and draw its colours with the same palette code (a new NPC palette request in `umiro-client.mjs`), a few NPCs at a time.
+- **Done when:** Salem says enough of the towns' NPCs show the races and Teams.
+
+#### [ ] Quest 207 (bonus, optional): every NPC's place in the sprite list, to find NPCs standing on each other (Salem, 2026-12-31)
+- **What (Salem):** "add a bonus quest at the end for us to update the SpirteList to add coordinates of every npc to double check in the
+  future of any overlapping maybe some are supposed to exist maybe some are not."
+- **Found already (MiniPatchesAgain):** Sprakki and rAthena's renewal "Training Instructor" stood on the same cell at the Training
+  Grounds' start (new_1-1 53,114 and its copies); the Instructor sent players to the Izlude Academy. umiRO now takes the Instructors
+  away on Loki's, Salem's and Athena's renewal servers (`umiro/rathena/npc/umiro_training_grounds.txt`).
+- **How:** `itemAndSprite_List/tools/server-lists.py` lists every NPC with its map and x,y, and marks two NPCs on the same cell (or within
+  one cell) as "same place"; Salem looks through the marked ones and says which stay.
+- **Done when:** the list has every NPC's place and each "same place" pair is checked.
 
 ## 28. UmiMatch Goal and Functional Specification
 

@@ -152,8 +152,8 @@ export async function spendOnPixelTickets(userId, body) {
  * 5. umiRO (README umiro Part 1, "unionDollars to Union Tokens", round 153; Salem, 2026-12-26: "allow this character, "Salem", be able to
  *    exchange 1 unionDollar for 10 unionTokens. This way if a user has any unionDollars, the option to convert unionDollars to unionTokens
  *    is doable"). Only the umiRO portal calls this, with the member's own login cookie from their game connection, after the member
- *    confirmed the amount with the NPC "Salem" in the game. One way (tokens never turn back into unionDollars), whole dollars only (1 to
- *    100 at a time). Ledger: seller − the dollars, union + the same (the Union sells the tokens, as with PixelTickets), logged in
+ *    confirmed the amount with the NPC "Salem" in the game. One way (tokens never turn back into unionDollars), whole dollars only (any
+ *    number up to what the member has, since MiniPatchesAgain). Ledger: seller − the dollars, union + the same (the Union sells the tokens, as with PixelTickets), logged in
  *    UnionDollarLog (kind 'spent'). One request_key = one exchange: asked again, it answers again:true and takes nothing more.
  *    Nothing is ever paid by the Union.
  */
@@ -168,8 +168,10 @@ export async function spendOnUnionTokens(userId, body) {
     const dollars = Number(body.dollars);
     const key = String(body.request_key || '').trim();
     const character = String(body.character || '').replace(/[^\x20-\x7e]/g, '').slice(0, 30);
-    if (!Number.isInteger(dollars) || dollars < 1 || dollars > 100 || !keyOk(key))
-        return fail(400, 'Pick 1 to 100 whole unionDollars.');
+    // Salem (2026-12-31, MiniPatchesAgain): "if someone wants to exchange unionDollars for unionTokens; however many unionDollars they have;
+    // they can here; once done; its irreversible." Any whole number of dollars up to what they have (the check below); 1000000 at most.
+    if (!Number.isInteger(dollars) || dollars < 1 || dollars > 1000000 || !keyOk(key))
+        return fail(400, 'Pick a whole number of unionDollars.');
     const cents = dollars * 100;
     const tokens = dollars * UMIRO_TOKENS_PER_DOLLAR;
     const ref = `ud-umiro:${userId}:${key}`;

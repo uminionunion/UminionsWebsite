@@ -1,6 +1,6 @@
 //===== umiRO Salem: Union Guide (Union Town) and Guild Registrar (Union Hall) ==
 //= Union Guide: tells a new member what to do next for their level, what tokens buy, and when the next War of Emperium is.
-//= Guild Registrar: an Emperium for 30 Union Tokens, so new guilds can form for the daily War of Emperium
+//= Guild Registrar: points to Salem in Payon, who sells the Emperium for 3 Union Tokens (MiniPatchesAgain; ~~30~~), so new guilds can form for the daily War of Emperium
 //= (type /guild "Name" in the chat box with the Emperium in your inventory).
 //= Items by number (rAthena scripts need the number, not the name): 714 Emperium, 1500001 Union Token.
 //==================================================================
@@ -29,8 +29,7 @@ umi_town,136,140,4	script	Union Guide#umi	4_F_KAFRA2,{
 	case 2:
 		mes "[Union Guide]";
 		mes "Union Tokens are bought on uminion.com. Bosses and bounties drop Orange Potions.";
-		mes "Spend them with the Union Exchange (supplies), the Quartermaster in the Union Hall (scrolls, gift boxes, the Union Crown),";
-		mes "the Union Smith (Union Badge Cape), the Union Tailor (costumes) and the Guild Registrar (Emperium).";
+		mes "Salem, outside the Payon weapon shop, sells everything bought with them: supplies, the Emperium, the crafted Union gear, character slots and races.";
 		close;
 	case 3:
 		mes "[Union Guide]";
@@ -66,12 +65,12 @@ umi_town,136,140,4	script	Union Guide#umi	4_F_KAFRA2,{
 
 umi_hall,90,52,4	script	Guild Registrar#umi	1_M_LIBRARYMASTER,{
 	mes "[Guild Registrar]";
-	mes "A guild needs an Emperium to be founded. Salem, outside the Payon weapon shop, sells them for 30 Union Tokens.";
+	mes "A guild needs an Emperium to be founded. Salem, outside the Payon weapon shop, sells them for 3 Union Tokens.";
 	mes "With the Emperium in your bag, type ^0000FF/guild \"Your Guild Name\"^000000 in the chat box.";
 	next;
 	if (select("Where do I get one?:Not now") == 2) close;
 	mes "[Guild Registrar]";
-	mes "Everything bought with Union Tokens comes from ^0000FFSalem^000000 now, outside the Payon weapon shop. The Emperium (30 tokens) is there."; close; // round 153
+	mes "Everything bought with Union Tokens comes from ^0000FFSalem^000000 now, outside the Payon weapon shop. The Emperium (3 tokens) is there."; close; // round 153
 	if (countitem(1500001) < 30) { mes "That's 30 Union Tokens. You have " + countitem(1500001) + "."; close; }
 	if (!checkweight(714, 1)) { mes "You can't carry it. Make some room."; close; }
 	delitem 1500001, 30;

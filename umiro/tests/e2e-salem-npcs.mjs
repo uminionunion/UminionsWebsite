@@ -26,7 +26,7 @@ function findUnit(buf, name) {
   // Only units shown since the last map change count (signs on two maps can share a name), and the newest one wins.
   let start = 0, found;
   for (let at = 0; at + 22 <= buf.length; at++) {
-    if (buf.readUInt16LE(at) === 0x0091 && /^[a-z0-9_]+\.gat$/.test(buf.toString('latin1', at + 2, at + 18).replace(/\0.*$/, ''))) start = at;
+    if (buf.readUInt16LE(at) === 0x0091 && /^[a-z0-9_-]+\.gat$/.test(buf.toString('latin1', at + 2, at + 18).replace(/\0.*$/, ''))) start = at;
   }
   for (let at = start; at + 4 <= buf.length; at++) {
     if (buf.readUInt16LE(at) !== 0x09ff) continue;
@@ -44,7 +44,7 @@ function findMapMove(buf, from) {
   for (let at = from; at + 22 <= buf.length; at++) {
     if (buf.readUInt16LE(at) !== 0x0091) continue;
     const map = buf.toString('latin1', at + 2, at + 18).replace(/\0.*$/, '');
-    if (/^[a-z0-9_]+\.gat$/.test(map)) return { at, map: map.replace(/\.gat$/, '') };
+    if (/^[a-z0-9_-]+\.gat$/.test(map)) return { at, map: map.replace(/\.gat$/, '') };
   }
   return undefined;
 }
@@ -89,7 +89,9 @@ async function talk(mc, name, choices = [], { timeout = 20000 } = {}) {
     // so a quest packet can carry a stale copy of the last words and their "next"; such a copy sits right after the same
     // words packet as the real one, but not where it ended, and is skipped.
     if (event.kind === 'next' || event.kind === 'close') {
-      if (last !== 'say' && !((last === 'menu' || last === 'input') && (event.kind === 'close' || event.at === lastEnd))) continue; // a script may close, or wait for "next", straight after a menu or a typed number (round 153)
+      // A close after a "next" is taken too: a quest the NPC hands out (setquest) can carry the NPC's id after the bytes of a "next"
+      // (the Training Grounds' Chocolat), which the test presses before the real close comes (MiniPatchesAgain).
+      if (last !== 'say' && !((last === 'menu' || last === 'input') && (event.kind === 'close' || event.at === lastEnd)) && !(last === 'next' && event.kind === 'close')) continue; // a script may close, or wait for "next", straight after a menu or a typed number (round 153)
       if (event.at !== lastEnd && event.at >= lastTail.length && mc.buf.subarray(event.at - lastTail.length, event.at).equals(lastTail)) continue;
     }
     // The whole words packet, not just its end: an announcement can end with the same few characters ("0,000z.").
@@ -117,6 +119,8 @@ async function talk(mc, name, choices = [], { timeout = 20000 } = {}) {
       let pick = queue.shift();
       assert.ok(pick, `"${name}" asked an unexpected question: ${event.text}`);
       // Empty options aren't shown, and the client answers with the number of the option as shown (the server maps it back).
+      // Empty options are hidden, and the client answers with the place among the options it shows: rAthena turns that back into the
+      // place among all of them (so a hidden option, like those Salem's shop hides, still keeps its case number in the script).
       const shownOptions = event.text.split(':').filter(Boolean);
       if (typeof pick === 'function') pick = pick(shownOptions) + 1; // an option picked by a test on the options shown
       if (typeof pick === 'string') { // an option picked by the words it starts with
@@ -215,7 +219,7 @@ async function main() {
     log('Union Founder:', r.said.slice(0, 3).join(' / '));
 
     r = await talk(mc, 'Union Daily Gift');
-    heard(r.said, 'Union Token');
+    heard(r.said, 'See you tomorrow.'); // ~~'Union Token'~~ round 15 (2026-12-31): the Daily Gift gives no free tokens
     log('Union Daily Gift:', r.said.join(' / '));
 
     // Round 153: everything bought with Union Tokens comes from Salem outside the Payon weapon shop (the deep test's tokens part buys there).
@@ -235,7 +239,7 @@ async function main() {
     assert.equal(r.map, 'umi_town', 'Cavern Warden -> back to town');
 
     r = await talk(mc, 'Union Tailor', []);
-    heard(r.said, 'My costumes are sold by Salem now');
+    heard(r.said, "My costumes aren't sold any more."); // ~~My costumes are sold by Salem now~~ (MiniPatchesAgain: removed from Salem's shop)
     log('Union Tailor:', r.said.at(-1));
 
     r = await talk(mc, 'Union Smith', [1]);
@@ -316,7 +320,7 @@ async function gmStory() {
     chat(mc, charName, '@set umiro_arena_kills 50');
     await new Promise((r) => setTimeout(r, 500));
     r = await talk(mc, 'Union Honors Clerk');
-    heard(r.said, 'Arena Veteran: 20 Union Tokens');
+    heard(r.said, 'Arena Veteran'); // ~~: 20 Union Tokens~~ (round 15: honored, no free tokens)
     r = await talk(mc, 'Union Honors Clerk');
     heard(r.said, 'Nothing new to collect');
     log('GM: Union Honors paid Arena Veteran once');
@@ -623,17 +627,13 @@ async function gmFishing(gm) {
     r = await talk(mc, 'Union Event Master', ['Test castle']);
     heard(r.said, 'free again');
     log(`GM: WoE standings: ${guild} held a castle when the war ended, led the Herald's weekly standings, showed on the Herald's castle board and was named Guild of the Week`);
-    // The Union Skill Trainer: learn Union Teleport for tokens, then it shows as learned.
-    chat(mc, gm.charName, '@item 1500001 100');
-    await new Promise((res) => setTimeout(res, 500));
+    // The Union Skill Trainer is switched off (Salem, 2026-12-31, MiniPatchesAgain: "turn off entirely i dont want it"): it isn't in the Union Hall.
+    const hallFrom = mc.buf.length;
     assert.equal(await gmWarp(mc, gm.charName, 'umi_hall', 104, 62), 'umi_hall');
-    r = await talk(mc, 'Union Skill Trainer', ['Union Teleport']);
-    assert.ok(r.said.some((t) => /You learned Union Teleport|You already know Union Teleport/.test(t)), JSON.stringify(r.said));
-    r = await talk(mc, 'Union Skill Trainer', ['Union Teleport']);
-    heard(r.said, 'You already know Union Teleport');
-    r = await talk(mc, 'Union Skill Trainer', ['Endure 3']);
-    assert.ok(r.said.some((t) => /You learned Endure 3|You already know Endure 3/.test(t)), JSON.stringify(r.said));
-    log('GM: the Union Skill Trainer taught Union Teleport and Endure 3 for tokens, and they stay learned');
+    await new Promise((res) => setTimeout(res, 1500));
+    assert.ok(mc.buf.subarray(hallFrom).toString('latin1').includes('Quartermaster'), 'the Union Hall NPCs came into view');
+    assert.ok(!mc.buf.subarray(hallFrom).toString('latin1').includes('Union Skill Trainer'), 'no Union Skill Trainer in the Union Hall');
+    log('GM: the Union Skill Trainer is gone from the Union Hall');
     // The Lost Union Kitten: hide it now, read where from the announcement, go there and find it.
     assert.equal(await gmWarp(mc, gm.charName, 'umi_event', 114, 96), 'umi_event');
     from = mc.buf.length;
@@ -693,7 +693,7 @@ async function gmFishing(gm) {
       chat(mc, gm.charName, '@item 1500017 5'); chat(mc, gm.charName, '@item 1500020 1'); chat(mc, gm.charName, '@zeny 10000');
       await new Promise((res) => setTimeout(res, 800));
       r = await talk(mc, 'Market Quartermaster', []);
-      heard(r.said, 'Here are 20 Union Tokens and a Union Gift Box');
+      heard(r.said, 'Here is a Union Gift Box'); // ~~20 Union Tokens and~~ (round 15)
       log('GM: Market Restock took 5 sardines, a Peak Feather and 10,000z for 20 tokens and a Gift Box');
     }
     r = await talk(mc, 'Market Gate', [1]);
@@ -1351,12 +1351,12 @@ async function gmFishing(gm) {
     r = await talk(mc, 'Wilds Explorer', ['(GM) Mark every land explored']);
     heard(r.said, 'Every land is marked explored.');
     r = await talk(mc, 'Wilds Explorer', ['Claim my explorer prizes']);
-    heard(r.said, 'Explorer prizes: 315 Union Tokens and 12 Union Gift Box(es). Keep exploring!');
+    heard(r.said, 'Explorer prizes: 12 Union Gift Box(es). Keep exploring!'); // ~~315 Union Tokens and~~ (round 15)
     assert.equal(await gmWarp(mc, gm.charName, 'umi_town', 134, 146), 'umi_town');
     r = await talk(mc, 'Wilds Bounty', ['(GM) Count today\'s first bounty as beaten']);
     assert.equal(r.said.filter((t) => /^- .+ in .+ \(Lv \d+\): not yet$/.test(t)).length, 3, JSON.stringify(r.said));
     r = await talk(mc, 'Wilds Bounty', ['Claim my bounties']);
-    heard(r.said, 'Bounty paid: 10 Union Tokens and 1 Union Gift Box(es).');
+    heard(r.said, 'Bounty paid: 1 Union Gift Box(es).'); // ~~10 Union Tokens and~~ (round 15)
     log('GM: the Wilds Explorer counted 2 lands, then all of them, and paid 315 tokens and 12 Gift Boxes; the Wilds Bounty listed three bosses and paid one');
     // The Union Boss Hunter: the board lists the six mini bosses; a GM marks all six and claims the prize once.
     assert.equal(await gmWarp(mc, gm.charName, 'umi_hall', 116, 62), 'umi_hall');
@@ -1366,7 +1366,7 @@ async function gmFishing(gm) {
     r = await talk(mc, 'Union Boss Hunter', ['(GM) Credit me with all eighteen']);
     heard(r.said, 'All eighteen are marked.');
     r = await talk(mc, 'Union Boss Hunter', ['Claim my prize']);
-    heard(r.said, "All eighteen! Here are 50 Union Tokens and your Union Hunter's Hat.");
+    heard(r.said, "All eighteen! Here is your Union Hunter's Hat."); // ~~50 Union Tokens and~~ (round 15)
     r = await talk(mc, 'Union Boss Hunter', ['Close']);
     heard(r.said, '18 of 18.');
     assert.ok(!r.said.some((t) => /Claim my prize/.test(t)), 'the prize is paid only once');
@@ -1493,15 +1493,19 @@ async function gmFishing(gm) {
     if (!r.said.some((t) => /^Done: one Union Elixir/.test(t))) heard(r.said, 'Union Pearl');
     for (const c of ['@item 1500025 3', '@item 1500027 3', '@item 1500020 2', '@item 1500026 1', '@item 1500028 1', '@item 1500001 30', '@zeny 2000']) chat(mc, gm.charName, c);
     await new Promise((res) => setTimeout(res, 1200));
+    const made = [];
     r = await talk(mc, 'Union Artisan', ['Union Elixir']);
     heard(r.said, 'Done: one Union Elixir.');
+    made.push(...r.said);
     r = await talk(mc, 'Union Artisan', ['Union Travel Scroll']);
     heard(r.said, 'Done: one Union Travel Scroll.');
+    made.push(...r.said);
     r = await talk(mc, 'Union Artisan', ['Union Masterwork Ring']);
     heard(r.said, 'comes from Salem now'); // round 153: the ring takes Union Tokens, so Salem in Payon makes it
     r = await talk(mc, 'Union Artisan', ['Union Cocoa']);
     heard(r.said, 'Done: one Union Cocoa.');
-    heard(r.said, "you're a Workshop Apprentice now");
+    made.push(...r.said);
+    heard(made, "you're a Workshop Apprentice now"); // on the third thing made, whichever talk that is (an earlier part may have made one)
     log('GM: the Union Artisan made a Union Elixir, a Union Travel Scroll and a Union Cocoa, sent the Masterwork Ring to Salem, and paid the Workshop Apprentice prize');
     // Read the Travel Scroll: its menu (from the hidden salem_travel NPC) goes to the Union Isle.
     await new Promise((res) => setTimeout(res, 500));
@@ -1565,7 +1569,7 @@ async function gmFishing(gm) {
     }
     await new Promise((res) => setTimeout(res, 800));
     r = await talk(mc, 'Vault Chest', []);
-    assert.ok(r.said.some((t) => /Inside: 5 Union Tokens!|already taken today's share/.test(t)), JSON.stringify(r.said));
+    assert.ok(r.said.some((t) => /Inside: nothing but dust\.|already taken today's share/.test(t)), JSON.stringify(r.said)); // ~~Inside: 5 Union Tokens!~~ (round 15)
     r = await talk(mc, 'Vault Exit', [1]);
     assert.equal(r.map, 'umi_hall', 'the Vault Exit goes back up to the Union Hall');
     log(`GM: the Union Vault: a wrong lever reset, then ${clue.slice(1).map((w) => lever[w]).join(', ')} opened the treasure room; chest and exit work`);
@@ -1574,7 +1578,7 @@ async function gmFishing(gm) {
     r = await talk(mc, 'Guild Expedition', ['(GM) Add 1,000']);
     assert.ok(r.said.some((t) => /^Added\. /.test(t)), JSON.stringify(r.said));
     r = await talk(mc, 'Guild Expedition', ['Claim my reward']);
-    heard(r.said, 'Here are 10 Union Tokens');
+    heard(r.said, 'Well hunted!'); // ~~Here are 10 Union Tokens~~ (round 15)
     r = await talk(mc, 'Guild Expedition', ['Close']);
     heard(r.said, "You've claimed this week's reward.");
     log('GM: the Guild Expedition counted 1,000 for the guild and paid 10 Union Tokens once');
@@ -1619,7 +1623,7 @@ async function gmFishing(gm) {
     heard(r.said, '- Union Poring: ');
     heard(r.said, 'Every entry is filled in for you.');
     r = await talk(mc, "Hunter's Codex", ['Claim finished entries']);
-    heard(r.said, 'Well hunted! 370 Union Tokens for your finished entries.');
+    heard(r.said, 'Well hunted!'); // ~~370 Union Tokens for your finished entries~~ (round 15)
     r = await talk(mc, "Hunter's Codex", ['Close']);
     heard(r.said, '- Grove Elder: 1/1 (claimed)');
     heard(r.said, '- Highland Boar: 100/100 (claimed)');
@@ -1629,8 +1633,9 @@ async function gmFishing(gm) {
     assert.equal(await gmWarp(mc, gm.charName, 'umi_event', 118, 96), 'umi_event');
     const nyfrom = mc.buf.length;
     await talk(mc, 'Union Event Master', ['Ring in the New Year']);
-    await waitFor(mc, (b) => b.indexOf('Happy New Year! You got 5 Union Tokens', nyfrom) >= 0 || undefined, 10000, 'the New Year tokens');
-    log('GM: the New Year rang in from the Event Master, with 5 tokens for everyone online');
+    // ~~5 tokens for everyone online~~ (round 15: free rewards pay no Union Tokens), so the greeting alone
+    await waitFor(mc, (b) => b.indexOf('[Salem] Happy New Year!', nyfrom) >= 0 || undefined, 10000, 'the New Year greeting');
+    log('GM: the New Year rang in from the Event Master, with a greeting for everyone online');
     // The Union Cook: 3 sardines and 300z make a Grilled Union Sardine.
     chat(mc, gm.charName, '@item 1500017 3'); chat(mc, gm.charName, '@zeny 300');
     await new Promise((res) => setTimeout(res, 800));
@@ -1704,7 +1709,7 @@ async function gmFishing(gm) {
     r = await talk(mc, 'Passport Clerk', ['(GM) Stamp my passport']);
     heard(r.said, 'Every stamp is in.');
     r = await talk(mc, 'Passport Clerk', ['Claim my prize']);
-    heard(r.said, 'A full passport! Here are 20 Union Tokens and a Union Gift Box.');
+    heard(r.said, 'A full passport! Here is a Union Gift Box.'); // ~~20 Union Tokens and~~ (round 15)
     log(`GM: the Union Passport had ${stamps[1]} of 29 stamps from the visits, and a full passport paid its prize once`);
     // The Union Guide's newer tips.
     assert.equal(await gmWarp(mc, gm.charName, 'umi_town', 136, 142), 'umi_town');
@@ -1737,11 +1742,11 @@ async function gmFishing(gm) {
     log(`GM: quest giver ${q1[4]} on ${q1[1]} took ${q1amt} drops for a quest point, and the Quest Ranking board in Payon lists the GM and the Quest of the Day, and finds the givers on a named map`);
     // Quest milestones: a GM adds 100 points, claims the 10, 50 and 100 prizes once, and the board then has none left.
     r = await talk(mc, 'Quest Ranking', ['Quest milestones']);
-    heard(r.said, '- 500 points: 150 Union Tokens and 5 Gift Boxes');
+    heard(r.said, '- 500 points: 5 Gift Boxes'); // ~~150 Union Tokens and~~ (round 15)
     r = await talk(mc, 'Quest Ranking', ['(GM) Add 100 quest points']);
     heard(r.said, '100 quest points added.');
     r = await talk(mc, 'Quest Ranking', ['Claim my milestone prizes']);
-    heard(r.said, 'Milestone prizes: 60 Union Tokens and 4 Union Gift Box(es). Keep questing!');
+    heard(r.said, 'Milestone prizes: 4 Union Gift Box(es). Keep questing!'); // ~~60 Union Tokens and~~ (round 15)
     r = await talk(mc, 'Quest Ranking', ['Close']);
     assert.ok(!r.said.some((t) => /milestone prize\(s\) to claim/.test(t)), 'the milestones pay once');
     log('GM: Quest milestones: 100 points added, the 10, 50 and 100 prizes claimed once');

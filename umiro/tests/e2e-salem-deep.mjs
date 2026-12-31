@@ -71,7 +71,7 @@ async function tester(tag, job, { gm = true, sex = 'M', inTown = false } = {}) {
   // as the client does, or the server waits for that and ignores the tester.
   mc.ws.on('message', (data) => {
     for (let i = 0; i + 18 <= data.length; i++) {
-      if (data.readUInt16LE(i) === 0x0091 && /^[a-z0-9_]+\.gat$/.test(data.toString('latin1', i + 2, i + 18).replace(/\0.*$/, ''))) {
+      if (data.readUInt16LE(i) === 0x0091 && /^[a-z0-9_-]+\.gat$/.test(data.toString('latin1', i + 2, i + 18).replace(/\0.*$/, ''))) {
         setTimeout(() => { if (mc.ws.readyState === 1) mc.ws.send(u16(0x007d)); }, 400);
       }
     }
@@ -1487,9 +1487,9 @@ async function tokens2Part() {
   assert.ok(r.said.some((x) => x.startsWith('Done: $1.00 for 10 Union Tokens.') && x.includes('$0.00 unionDollars left')), JSON.stringify(r.said));
   r = await talk(t2.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 1 }, 'Yes, exchange $1.00 for 10 Union Tokens'], { timeout: 40000 });
   assert.ok(r.said.some((x) => x.startsWith('The website said no:') && x.includes('$0.00')), JSON.stringify(r.said));
-  // 4. Out-of-range amounts never reach the website: 0 and 101 are turned away by Salem.
+  // 4. Out-of-range amounts never reach the website: 0 is turned away by Salem (MiniPatchesAgain: no top limit but what the member has).
   r = await talk(t2.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 0 }]);
-  assert.ok(r.said.some((x) => x.startsWith('Whole dollars from 1 to 100')), JSON.stringify(r.said));
+  assert.ok(r.said.some((x) => x.startsWith('Whole dollars, 1 or more')), JSON.stringify(r.said));
   await setUdSwap(t2, false); // back to off, as it starts (the first character was logged out when this one came in)
   clearInterval(tick);
   t2.mc.ws.close();

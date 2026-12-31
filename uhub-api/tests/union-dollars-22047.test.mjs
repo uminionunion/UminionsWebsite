@@ -102,7 +102,8 @@ test('22.047: every money scenario, with the ledger and the unionDollar log chec
       r.tok2 = await u.spendOnUnionTokens(5, { dollars: 2, request_key: 'umiro-salem-1', character: 'Hero' });
       r.tok2again = await u.spendOnUnionTokens(5, { dollars: 2, request_key: 'umiro-salem-1', character: 'Hero' });
       r.tokHalf = await u.spendOnUnionTokens(5, { dollars: 1.5, request_key: 'umiro-salem-2' });
-      r.tokTooMany = await u.spendOnUnionTokens(5, { dollars: 101, request_key: 'umiro-salem-3' });
+      // MiniPatchesAgain (Salem, 2026-12-31): any number of dollars the member has (1,000,000 at most); 101 is no longer too many.
+      r.tokTooMany = await u.spendOnUnionTokens(5, { dollars: 1000001, request_key: 'umiro-salem-3' });
       r.tokNone = await u.spendOnUnionTokens(9, { dollars: 1, request_key: 'umiro-salem-4' });
       r.afterTok = await snap(5);
       r.tokLog = await db.selectFrom('UnionDollarLog').select(['delta_cents', 'kind']).where('user_id', '=', 5).where('purpose', 'like', '%Union Tokens on umiRO%').execute().catch(() => null);

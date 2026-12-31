@@ -1,6 +1,6 @@
 //===== umiRO: the Union Token Exchanger on Loki's and Athena's Servers (Salem, 2026-12-28, OneeeMorePatchhh) ===================
 //= Salem's Server has its own exchange (Salem outside Payon's weapon shop, npc/salem/salem_payon_salem.txt). This NPC does the same on
-//= Loki's and Athena's: 1 unionDollar = 10 Union Tokens, one way, whole dollars 1 to 100, only while Union Tokens are on (F_UmiTokensOn,
+//= Loki's and Athena's: 1 unionDollar = 10 Union Tokens, one way, any number of whole dollars, only while Union Tokens are on (F_UmiTokensOn,
 //= npc/umiro_tokens.txt). The player confirms, one row goes into this world's umiro_ud_exchange, the umiRO portal asks uminion.com to take
 //= the dollars with the member's own login, and the tokens are handed over only once the website says the dollars were taken ('paid').
 //= Every step is logged for the admin (Admin Hub → umiRO → Union Tokens). Tokens that don't fit in the bag wait here to be collected.
@@ -22,7 +22,7 @@ prontera,162,190,4	script	Union Token Exchanger#umi	4_M_05,{
 		close;
 	}
 	mes "A member with unionDollars on uminion.com can turn them into Union Tokens here: ^0000FF1 unionDollar = 10 Union Tokens^000000.";
-	mes "It goes one way only: tokens can't be turned back into unionDollars. Whole dollars, 1 to 100 at a time. These tokens stay on this world.";
+	mes "It goes one way only: tokens can't be turned back into unionDollars. Any number of whole dollars you have, up to 3,000 at a time (a bag holds 30,000 tokens). These tokens stay on this world.";
 	.@w = 0;
 	query_sql "SELECT COUNT(*) FROM `umiro_ud_exchange` WHERE `char_id` = " + getcharid(0) + " AND `state` IN ('asked','sending','unsure')", .@w;
 	if (.@w) { mes "Your last exchange is still waiting for the website. Ask me again in a minute."; close; }
@@ -35,10 +35,10 @@ prontera,162,190,4	script	Union Token Exchanger#umi	4_M_05,{
 	if (.@pick == 3) close;
 	if (.@pick == 4) callfunc "F_UmiBuyGhost", "Union Token Exchanger";
 	mes "[Union Token Exchanger]";
-	mes "How many unionDollars? (1 to 100)";
+	mes "How many unionDollars? (up to 3,000 at a time)";
 	.@d = 0;
 	input .@d;
-	if (.@d < 1 || .@d > 100) { mes "Whole dollars from 1 to 100, please."; close; }
+	if (.@d < 1 || .@d > 3000) { mes "Whole dollars from 1 to 3,000 at a time, please (a bag holds 30,000 tokens). You can exchange again after."; close; } // Salem (2026-12-31): "however many unionDollars they have"
 	next;
 	mes "[Union Token Exchanger]";
 	mes "Exchange ^0000FF" + .@d + " unionDollar" + (.@d == 1 ? "" : "s") + "^000000 for ^0000FF" + (.@d * 10) + " Union Tokens^000000?";

@@ -65,12 +65,11 @@ Good to know:
   Eastern; Salem's 30 new castles each fight on two days of their own. The window shows when the next war is.
 - **PvP:** on Salem, fields and dungeons are PvP every Sunday, Tuesday, Wednesday and Thursday (other players can hit you there); cities are
   always safe. The Field Watch sign in Union Town says what today is.
-- **Union Tokens** are Salem's reward coin (round 153). Quests, bounties, riddles, bosses and events earn them, but they don't go
-  in your bag: **Salem**, standing outside the Payon weapon shop (next to the Quest Ranking board), keeps them for you. Talk to
-  Salem to collect them, and to buy anything sold for tokens (supplies, costumes, Union gear). If you have **unionDollars** on
-  uminion.com, Salem can also exchange them: **1 unionDollar = 10 Union Tokens**, one way, whole dollars, with a yes-or-no question
-  showing the amount first. That exchange has an on/off switch and is **off** for now (see "Switching the unionDollar exchange on
-  or off"). Nothing else in the game uses real money or PixelTickets.
+- **Union Tokens** are bought, never given away (Salem, 2026-12-31). **Salem**, standing outside the Payon weapon shop (next to the
+  Quest Ranking board), keeps any you have and sells what tokens buy (supplies, the Emperium for 3, Union gear, character slots, races).
+  If you have **unionDollars** on uminion.com, Salem exchanges them: **1 unionDollar = 10 Union Tokens**, one way, as many whole dollars
+  as you have, with a yes-or-no question showing the amount first. The exchange is **on** since MiniPatchesAgain (see "Switching the
+  unionDollar exchange on or off"). Nothing else in the game uses real money or PixelTickets.
 
 ### For the server owner (Salem): what the VPS needs
 
@@ -674,6 +673,30 @@ then `$C up -d`.
   in PvP, the night Heal, guilds, the Earthling's Emperium, Ghost for a Union Token, monsters x10), part `skins` (every race at the
   Mirror, every other tester female with its own hairstyle, a class change, a skill and a quest each), part `creation`;
   `tests/e2e-athena-races.mjs` (Athena's three races, Chapter 7, Episode 1, guilds); `portal/tests` (`racesForWorld`).
+
+## Round 16, V4.01.16 MiniPatchesAgain (Salem 2026-12-31, 18:56 UTC): Salem's shop, the exchange on, the Training Grounds fixed
+
+For Loki, Salem's Server and Athena only. `WhatWasDone.md` lists what may move to aRO and ScholahRO later.
+
+| Salem asked | What changed |
+|---|---|
+| A. Union goods: "it should only be Emperium for 3. the others we can remove; and then add a quest" | Salem in Payon sells the Emperium for 3 tokens; the Spirit Scroll, Gift Box, Crown and the three costumes are off the menu; the Quartermaster and the Union Tailor say they aren't sold any more; the Union Guide and Guild Registrar say 3. Quest 203 (root README) is the list of what to add. |
+| B. "we are able to turn it on now ... however many unionDollars they have ... its irreversible" | The Admin Hub's Union Tokens switch starts on (`umiro/portal/server.mjs` tokenSettings), so the exchange is on on every world. Salem takes any number of whole dollars up to what the member has (the website checks, `uhub-api/server/store/union-dollars.ts`, 1,000,000 at most); the Union Token Exchanger on Loki's and Athena's takes up to 3,000 at a time (a bag holds 30,000 tokens). One way, as before. |
+| C. StorytellingSalem's team change for 24 tokens on | On with the tokens (B); nothing else to change. |
+| D. Union Skill Trainer: "turn off entirely ... add it as an optional quest for a future RO server" | Switched off in `worlds/salem/scripts.conf`; Quest 204. |
+| E. "Ghost is also 100 to change into" | Ghost is on the Union Mirror's list for 100 tokens like every race (`npc/salem/salem_skin.txt`). |
+| G. The right start; aRO and ScholahRO to start there too; loading screens; counts; NPC colours | WhatWasDone.md says aRO and ScholahRO must start in the Training Grounds when they move over. Quest 205 (loading screens; `rathena/tools/list-client-files.py` now prints a "How many to change" table: loading screens, emblems, sprites, avatars ...), Quest 206 (NPC colours). |
+| H. Two NPCs on top of each other at the start | Sprakki (the Training Grounds' first tutor) and rAthena's renewal "Training Instructor", who says the training grounds were revised and sends players to the Izlude Academy. `npc/umiro_training_grounds.txt` takes the Instructor and its 35 copies away on the three renewal servers, and the renewal warp into the Academy on the Combat Training Field. Quest 207 (bonus): every NPC's place in the sprite list. |
+| Found by the new test | Grounds 4 and 5 had no Porings for Brade's first hunt (a new character starts on any of the five), so they get 10 each (`npc/umiro_training_grounds.txt`). |
+| I.1, I.2 The name under Game Start: higher, in the Delete button's font | 4 pixels higher, in the game buttons' own text (client font, normal weight, black) (`client/robrowser/patch-umiro-ui.mjs` part 15). |
+| I.3 A click on a character waiting to be deleted cancels it | Part 15: like "Cancel Deletion"; Delete starts the countdown again. Once the countdown has run out a click only picks the character, so its final Delete still works. |
+
+Tests: `tests/e2e-training.mjs` (new): on Loki, Salem's Server and Athena's renewal server a novice plays the whole Training Grounds,
+from Sprakki through the castle gate, Brade's gear, Jinha, the theory room, the Combat Training Field and Brade's Poring hunt, then
+each of the six job guides sends it to its guild (checked map and cell), and at Job Level 10 the Swordman, Archer, Merchant and Mage
+changers change its job; a second novice picks "Start the game right away" and a town. On Athena's classic server a novice talks to
+Shion, walks into the castle and is taken into training, and another asks for direct access and arrives in a town. Every word the
+NPCs say is checked to be English. Also `tests/e2e-salem-npcs.mjs` (the Skill Trainer is gone) and `uhub-api/tests`.
 
 ## Round 15 (Salem 2026-12-31, 15:31 UTC): the Training Grounds start, chat open, no free Union Tokens, English map names
 
@@ -1754,7 +1777,12 @@ user has any unionDollars, the option to convert unionDollars to unionTokens is 
 
 ## Switching the unionDollar exchange on or off
 
-**Now: OFF** (Salem, 2026-12-27: "Switch off until i say switch on"). ~~Stays off until Salem says to switch it on.~~ OneeeMorePatchhh
+**Now: ON** (Salem, 2026-12-31, MiniPatchesAgain: "we are able to turn it on now. if someone wants to exchange unionDollars for
+unionTokens; however many unionDollars they have; they can here; once done; its irreversible."). The Admin Hub's switch (Way 0) now
+starts on: until it is switched off there, Union Tokens and the exchange are on, on every world (`umiro/portal/server.mjs`
+tokenSettings). If the Admin Hub was switched off before, it stays off: press **Switch on now** there. Salem takes any number of whole
+dollars up to what the member has; the Union Token Exchanger on Loki's and Athena's takes up to 3,000 at a time (a bag holds 30,000
+tokens). ~~**Now: OFF** (Salem, 2026-12-27: "Switch off until i say switch on").~~ OneeeMorePatchhh
 (Salem, 2026-12-28): it turns on by itself, on every world at once, when Athena's Server opens the third classes (Chapter 5, Episode 1),
 or earlier with the Admin Hub's switch (Way 0). Each world then has its exchange (README-salem.md, "Union Tokens on every world").
 
@@ -1831,14 +1859,14 @@ Every line left is a price, a bought token, or a sign that points to Salem. Line
 
 | NPC (map x,y) | Script: lines | What it says |
 |---|---|---|
-| Salem (payon 141,158) | `npc/salem/salem_payon_salem.txt`: 75, 79, 103-134, 172-301, 325 | Tokens Salem keeps for you and collecting them; the token shop: 10 White Potions 5, 5 Blue Potions 6, 10 Fly Wings 2, 5 Butterfly Wings 3, 3 Union Return Charms 4, 3 Yggdrasil Berries 20, Union Spirit Scroll 10, Union Gift Box 25, Uminion Union Crown 300, costumes 60 each, Emperium 30, Union Badge Cape 20 badges + 30, Union Apple Hat 100 apples + 20, Union Shell Charm 50 shells + 15, Union Wings 10 feathers + 50, Masterwork Ring Shell Ring + Lantern + 30, character slots, Ghost race 1; the unionDollar exchange (1 unionDollar = 10 tokens, off) |
-| Union Token Exchanger (prontera 162,190) | `npc/umiro_token_exchange.txt`: 10-83 | unionDollar exchange (1 = 10 tokens), character slots 1 token each, Ghost race; Loki and Athena |
-| StorytellingSalem (prontera 146,180) | `npc/salem/salem_lottery.txt`: 69, 76, 87, 89 | team change for 24 tokens (only while tokens are switched on; 100 ranking points otherwise) |
-| Union Skill Trainer (umi_hall 104,64) | `npc/salem/salem_skills.txt`: 13, 24 | Union Teleport 20, Union Heal 40, Increase AGI 30, Blessing 30, Endure 30, Improve Concentration 40, Increase SP Recovery 30 |
-| Union Mirror (umi_town 138,142) | `npc/salem/salem_skin.txt`: 33, 34, 47, 49 | race change 100; Ghost 1 |
-| Union Tailor (umi_town 146,150) | `npc/salem/salem_tailor.txt`: 11, 21 | costumes 60 (sold by Salem) |
-| Quartermaster (umi_hall 108,52) | `npc/salem/salem_hall.txt`: 36, 40, 73 | points to Salem |
-| Union Guide / Guild Registrar (umi_town 136,140; umi_hall 90,52) | `npc/salem/salem_guide.txt`: 12, 31, 69, 74, 75 | "What do Union Tokens buy?"; Emperium 30 (sold by Salem) |
+| Salem (payon 141,158) | `npc/salem/salem_payon_salem.txt`: 75, 79, 103-134, 172-301, 325 | Tokens Salem keeps for you and collecting them; the token shop: 10 White Potions 5, 5 Blue Potions 6, 10 Fly Wings 2, 5 Butterfly Wings 3, 3 Union Return Charms 4, 3 Yggdrasil Berries 20, Emperium 3 (~~Union Spirit Scroll 10, Union Gift Box 25, Uminion Union Crown 300, costumes 60 each, Emperium 30~~ removed, MiniPatchesAgain), Union Badge Cape 20 badges + 30, Union Apple Hat 100 apples + 20, Union Shell Charm 50 shells + 15, Union Wings 10 feathers + 50, Masterwork Ring Shell Ring + Lantern + 30, character slots, Ghost race 1; the unionDollar exchange (1 unionDollar = 10 tokens, on, any number of dollars) |
+| Union Token Exchanger (prontera 162,190) | `npc/umiro_token_exchange.txt`: 10-83 | unionDollar exchange (1 = 10 tokens, up to 3,000 dollars at a time), character slots 1 token each, Ghost race; Loki and Athena |
+| StorytellingSalem (prontera 146,180) | `npc/salem/salem_lottery.txt`: 69, 76, 87, 89 | team change for 24 tokens (tokens are on since MiniPatchesAgain; 100 ranking points also work) |
+| ~~Union Skill Trainer (umi_hall 104,64)~~ | `npc/salem/salem_skills.txt` | switched off (MiniPatchesAgain; README Quest 204, for a future server) |
+| Union Mirror (umi_town 138,142) | `npc/salem/salem_skin.txt`: 33-50 | race change 100, Ghost included (~~Ghost 1~~, MiniPatchesAgain) |
+| Union Tailor (umi_town 146,150) | `npc/salem/salem_tailor.txt`: 11 | says the costumes aren't sold any more (MiniPatchesAgain) |
+| Quartermaster (umi_hall 108,52) | `npc/salem/salem_hall.txt`: 39, 41, 73 | says the scroll, gift box and crown aren't sold any more (MiniPatchesAgain) |
+| Union Guide / Guild Registrar (umi_town 136,140; umi_hall 90,52) | `npc/salem/salem_guide.txt`: 12, 31, 69, 74, 75 | "What do Union Tokens buy?"; Emperium 3 (sold by Salem) |
 | Union Exchange (umi_town 148,134) | `npc/salem/salem_rewards.txt`: 12, 13, 29 | points to Salem |
 | Union Smith (umi_town 130,144) | `npc/salem/salem_deep.txt`: 25, 30 | Badge Cape 20 badges + 30 (sold by Salem) |
 | Orchard Keeper (umi_fild2 206,206) | `npc/salem/salem_orchard.txt`: 25, 54, 55 | Apple Hat 100 apples + 20 (sold by Salem) |
@@ -3750,14 +3778,14 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_guide.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 81 lines.
-- **What it says it does:** umiRO Salem: Union Guide (Union Town) and Guild Registrar (Union Hall) Union Guide: tells a new member what to do next for their level, what tokens buy, and when the next War of Emperium is. Guild Registrar: an Emperium for 30 Union Tokens, so new guilds can form for the daily War of Emperium (type /guild "Name" in the chat box with the Emperium in your inventory).
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 80 lines.
+- **What it says it does:** umiRO Salem: Union Guide (Union Town) and Guild Registrar (Union Hall) Union Guide: tells a new member what to do next for their level, what tokens buy, and when the next War of Emperium is. Guild Registrar: points to Salem in Payon, who sells the Emperium for 3 Union Tokens (MiniPatchesAgain; ~~30~~), so new guilds can form for the daily War of Emperium (type /guild "Name" in the chat box with the Emperium in your inventory).
 - **NPCs you can see:** Union Guide (umi_town 136,140, look 4_F_KAFRA2); Guild Registrar (umi_hall 90,52, look 1_M_LIBRARYMASTER)
 - **Union items used:** 1500001 Union Token
 
 ### `npc/salem/salem_hall.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 175 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 176 lines.
 - **What it says it does:** umiRO Salem: Uminion Union Hall (umi_hall) The Union's meeting hall: Quest Board, Quartermaster (Union Token exchange), WoE Herald, Union Historian.
 - **NPCs you can see:** Union Quest Board (umi_hall 98,60, look 2_BULLETIN_BOARD); Quartermaster (umi_hall 108,52, look 4_M_MANAGER); WoE Herald (umi_hall 96,52, look 4_M_JOB_KNIGHT1); Union Historian (umi_hall 102,70, look 1_F_PRIEST)
 - **Functions other scripts can call (`callfunc`):** `F_SalemQuestState`
@@ -3902,13 +3930,13 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_payon_salem.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 337 lines.
-- **What it says it does:** umiRO Salem: Salem, outside the Payon weapon shop (round 153) Salem (2026-12-26): "make it that one can only receive unionTokens rewards or items from a character named "Salem" outside the payon weapon shop. Lets also allow this character, "Salem", be able to exchange 1 unionDollar for 10 unionTokens. This way if a user has any unionDollars, the option to convert unionDollars to unionTokens is doable" 1. Union Tokens earned anywhere (quests, bounties, the riddle, bosses, events, prizes by mail, the Union Gift Box) are no longer put in the bag. F_UmiOwe adds them to what Salem keeps for that character (table umiro_token_owed, one row per character: tokens are never shared between characters or accounts). The player collects them here. 2. Everything bought with Union Tokens is bought here: the Union Exchange's supplies, the Quartermaster's goods, the Union Tailor's costumes, the Guild Registrar's Emperium, the Union Smith's cape, the Orchard Keeper's hat, the Shore Warden's charm, the Peak Hermit's wings and the Union Artisan's ring. Those NPCs now send players here. Services paid in tokens (the Skill Trainer) stay where they are: they hand out no item. 3. unionDollars -> Union Tokens: 1 unionDollar  10 Union Tokens, one way, whole dollars, 1 to 100 at a time. Salem shows the amount and asks the player to confirm, then writes a row in umiro_ud_exchange. The umiRO portal (umiro/portal/server.mjs, processExchanges) asks the website to take the dollars from the member's own unionDollars with the member's own login, and writes the answer back ('paid' or 'refused'). Salem hands the tokens over once the row says 'paid' (credited  1 marks them handed over). Nothing is ever paid by the Union. Full story: umiro/README.md Part 1, "unionDollars to Union Tokens". 4. On/off switch for 3 (Salem, 2026-12-27: "Switch off until i say switch on"): the saved server variable $umiro_ud_swap. OneeeMorePatchhh (Salem, 2026-12-28): the exchange is on whenever Union Tokens are on (F_UmiTokensOn, npc/umiro_tokens.txt: by itself when Athena's Server opens the third classes, or earlier by the Admin Hub switch); $umiro_ud_swap still turns it on early. 0 or unset  off (the start): Salem offers no exchange. 1  on. A Game Master switches it at Salem ("(GM) unionDollar exchange is ..."). Tokens earned in the game, collecting them and buying with them work the same either way, and an exchange the website already finished is still handed over. Steps: umiro/README.md, "Switching the unionDollar exchange on or off".
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 325 lines.
+- **What it says it does:** umiRO Salem: Salem, outside the Payon weapon shop (round 153) Salem (2026-12-26): "make it that one can only receive unionTokens rewards or items from a character named "Salem" outside the payon weapon shop. Lets also allow this character, "Salem", be able to exchange 1 unionDollar for 10 unionTokens. This way if a user has any unionDollars, the option to convert unionDollars to unionTokens is doable" 1. Union Tokens earned anywhere (quests, bounties, the riddle, bosses, events, prizes by mail, the Union Gift Box) are no longer put in the bag. F_UmiOwe adds them to what Salem keeps for that character (table umiro_token_owed, one row per character: tokens are never shared between characters or accounts). The player collects them here. 2. Everything bought with Union Tokens is bought here: the Union Exchange's supplies, the Guild Registrar's Emperium (3 tokens), the Union Smith's cape, the Orchard Keeper's hat, the Shore Warden's charm, the Peak Hermit's wings and the Union Artisan's ring. Those NPCs now send players here. MiniPatchesAgain (Salem, 2026-12-31): ~~the Quartermaster's goods, the Union Tailor's costumes~~ removed ("it should only be Emperium for 3. the others we can remove"); ~~the Skill Trainer~~ switched off. 3. unionDollars -> Union Tokens: 1 unionDollar  10 Union Tokens, one way, any number of whole dollars (Salem, 2026-12-31: "however many unionDollars they have"). Salem shows the amount and asks the player to confirm, then writes a row in umiro_ud_exchange. The umiRO portal (umiro/portal/server.mjs, processExchanges) asks the website to take the dollars from the member's own unionDollars with the member's own login, and writes the answer back ('paid' or 'refused'). Salem hands the tokens over once the row says 'paid' (credited  1 marks them handed over). Nothing is ever paid by the Union. Full story: umiro/README.md Part 1, "unionDollars to Union Tokens". 4. On/off switch for 3 (Salem, 2026-12-27: "Switch off until i say switch on"): the saved server variable $umiro_ud_swap. OneeeMorePatchhh (Salem, 2026-12-28): the exchange is on whenever Union Tokens are on (F_UmiTokensOn, npc/umiro_tokens.txt: by itself when Athena's Server opens the third classes, or earlier by the Admin Hub switch); $umiro_ud_swap still turns it on early. 0 or unset  off (the start): Salem offers no exchange. 1  on. A Game Master switches it at Salem ("(GM) unionDollar exchange is ..."). Tokens earned in the game, collecting them and buying with them work the same either way, and an exchange the website already finished is still handed over. Steps: umiro/README.md, "Switching the unionDollar exchange on or off".
 - **NPCs you can see:** Salem (payon 141,158, look 4_M_KNIGHT_GOLD)
 - **Functions other scripts can call (`callfunc`):** `F_UmiDropPotions`, `F_UmiOwe`, `F_UmiOweAid`, `F_UmiOwed`
 - **Database tables (in `umiro_salem`, made by the script with CREATE TABLE IF NOT EXISTS):** `umiro_token_owed`, `umiro_ud_exchange`
 - **Server-wide saved values (`$` variables, kept across restarts):** `$umiro_free_tokens`, `$umiro_ud_swap`
-- **Union items used:** 1500001 Union Token, 1500002 Uminion Union Crown, 1500004 Union Spirit Scroll, 1500005 Union Gift Box, 1500006 Union Sentry Badge, 1500007 Union Return Charm, 1500009 Union Badge Cape, 1500010 Union Apple Hat, 1500011 Union Shell Charm, 1500012 Costume Union Poring Hat, 1500013 Costume Union Bunny Band, 1500014 Costume Union Cat Band, 1500020 Union Peak Feather, 1500021 Union Wings, 1500026 Union Shell Ring, 1500028 Union Lantern, 1500031 Union Masterwork Ring
+- **Union items used:** 1500001 Union Token, 1500006 Union Sentry Badge, 1500007 Union Return Charm, 1500009 Union Badge Cape, 1500010 Union Apple Hat, 1500011 Union Shell Charm, 1500020 Union Peak Feather, 1500021 Union Wings, 1500026 Union Shell Ring, 1500028 Union Lantern, 1500031 Union Masterwork Ring
 - **Timers and triggers:** `OnInit`
 
 ### `npc/salem/salem_peak.txt`
@@ -4060,7 +4088,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_skills.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 29 lines.
+- **Loaded:** no (not in `worlds/salem/scripts.conf`); 29 lines.
 - **What it says it does:** umiRO Salem: the Union Skill Trainer In the Union Hall (104,64). Teaches extra skills to any class for Union Tokens, kept for good: the skills are saved with the character and stay through skill and stat resets and job changes (rAthena's "granted" skills, flag 3). Union Teleport (Teleport 1) 20 tokens, Union Heal (Heal 3) 40, Increase AGI 3 30, Blessing 3 30, Endure 3 30, Improve Concentration 3 40, Increase SP Recovery 3 30. 9 Increase SP Recovery).
 - **NPCs you can see:** Union Skill Trainer (umi_hall 104,64, look 4_F_ALCHE_A)
 - **Union items used:** 1500001 Union Token

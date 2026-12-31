@@ -6,11 +6,11 @@
 //= 1. Union Tokens earned anywhere (quests, bounties, the riddle, bosses, events, prizes by mail, the Union Gift Box) are no longer put
 //=    in the bag. F_UmiOwe adds them to what Salem keeps for that character (table umiro_token_owed, one row per character: tokens are
 //=    never shared between characters or accounts). The player collects them here.
-//= 2. Everything bought with Union Tokens is bought here: the Union Exchange's supplies, the Quartermaster's goods, the Union Tailor's
-//=    costumes, the Guild Registrar's Emperium, the Union Smith's cape, the Orchard Keeper's hat, the Shore Warden's charm, the Peak
-//=    Hermit's wings and the Union Artisan's ring. Those NPCs now send players here. Services paid in tokens (the Skill Trainer) stay where
-//=    they are: they hand out no item.
-//= 3. unionDollars -> Union Tokens: 1 unionDollar = 10 Union Tokens, one way, whole dollars, 1 to 100 at a time. Salem shows the amount
+//= 2. Everything bought with Union Tokens is bought here: the Union Exchange's supplies, the Guild Registrar's Emperium (3 tokens), the
+//=    Union Smith's cape, the Orchard Keeper's hat, the Shore Warden's charm, the Peak Hermit's wings and the Union Artisan's ring. Those
+//=    NPCs now send players here. MiniPatchesAgain (Salem, 2026-12-31): ~~the Quartermaster's goods, the Union Tailor's costumes~~ removed
+//=    ("it should only be Emperium for 3. the others we can remove"); ~~the Skill Trainer~~ switched off.
+//= 3. unionDollars -> Union Tokens: 1 unionDollar = 10 Union Tokens, one way, any number of whole dollars (Salem, 2026-12-31: "however many unionDollars they have"). Salem shows the amount
 //=    and asks the player to confirm, then writes a row in umiro_ud_exchange. The umiRO portal (umiro/portal/server.mjs,
 //=    processExchanges) asks the website to take the dollars from the member's own unionDollars with the member's own login, and writes
 //=    the answer back ('paid' or 'refused'). Salem hands the tokens over once the row says 'paid' (credited = 1 marks them handed over).
@@ -129,7 +129,7 @@ payon,141,158,4	script	Salem#umipay	4_M_KNIGHT_GOLD,{
 	case 4:
 		mes "[Salem]";
 		mes "Union Tokens are bought on uminion.com, and any I keep for you wait here until you collect them. Bosses and bounties drop Orange Potions.";
-		mes "Spend them with me on supplies, costumes and Union gear, or on the Skill Trainer's lessons.";
+		mes "Spend them with me on supplies, the Emperium, Union gear, character slots and races.";
 		mes "They're never real money.";
 		if (callfunc("F_UmiTokensOn")) mes "A member with unionDollars on uminion.com can turn them into Union Tokens here: 1 unionDollar for 10 tokens, one way.";
 		close;
@@ -172,7 +172,9 @@ S_Goods:
 	mes "What would you like? You carry ^0000FF" + F_InsertComma(countitem(1500001)) + "^000000 Union Tokens.";
 	if (callfunc("F_UmiWebTokens")) mes "You have ^0000FF" + F_InsertComma(callfunc("F_UmiWebTokens")) + "^000000 more on uminion.com, for character slots and the Ghost race.";
 	next;
-	switch (select("Supplies (potions, wings, charms, berries):Union goods (scroll, gift box, crown):Costumes (60 tokens each):Emperium (30 tokens):Union Badge Cape (20 Sentry Badges + 30 tokens):Union Apple Hat (100 Apples + 20 tokens):Union Shell Charm (50 Clam Shells + 15 tokens):Union Wings (10 Peak Feathers + 50 tokens):Union Masterwork Ring (Shell Ring, Lantern + 30 tokens):A character slot (1 token):The Ghost race (1 token):Nothing")) {
+	// Salem (2026-12-31, MiniPatchesAgain): "it should only be Emperium for 3. the others we can remove" (~~Union goods (scroll, gift box,
+	// crown)~~, ~~Costumes (60 tokens each)~~ hidden; their cases close). README Quest 203: what to add to this shop.
+	switch (select("Supplies (potions, wings, charms, berries)::::Emperium (3 tokens):Union Badge Cape (20 Sentry Badges + 30 tokens):Union Apple Hat (100 Apples + 20 tokens):Union Shell Charm (50 Clam Shells + 15 tokens):Union Wings (10 Peak Feathers + 50 tokens):Union Masterwork Ring (Shell Ring, Lantern + 30 tokens):A character slot (1 token):The Ghost race (1 token):Nothing")) {
 	case 11: // Salem (2026-12-28, MiniPatchOneMore): the locked Ghost race for 1 Union Token (npc/umiro_races.txt)
 		callfunc "F_UmiBuyGhost", "Salem";
 		end;
@@ -189,29 +191,15 @@ S_Goods:
 		case 6: callsub S_Trade, 607, 3, 20, 0, 0;
 		}
 		close;
-	case 2:
-		switch (select("Union Spirit Scroll (10 tokens):Union Gift Box (25 tokens):Uminion Union Crown (300 tokens):Nothing")) {
-		case 1: callsub S_Trade, 1500004, 1, 10, 0, 0;
-		case 2: callsub S_Trade, 1500005, 1, 25, 0, 0;
-		case 3: callsub S_Trade, 1500002, 1, 300, 0, 0;
-		}
-		close;
-	case 3:
-		mes "[Salem]";
-		mes "Costumes change how you look, not your stats. Wear them in your costume slot.";
-		next;
-		switch (select("Costume Union Poring Hat:Costume Union Bunny Band:Costume Union Cat Band:Nothing")) {
-		case 1: callsub S_Trade, 1500012, 1, 60, 0, 0;
-		case 2: callsub S_Trade, 1500013, 1, 60, 0, 0;
-		case 3: callsub S_Trade, 1500014, 1, 60, 0, 0;
-		}
-		close;
+	case 2: // ~~Union Spirit Scroll 10, Union Gift Box 25, Uminion Union Crown 300~~ (removed, MiniPatchesAgain)
+	case 3: // ~~Costume Union Poring Hat, Bunny Band, Cat Band, 60 each~~ (removed, MiniPatchesAgain)
+		mes "[Salem]"; mes "I don't sell those any more."; close;
 	case 4:
 		mes "[Salem]";
 		mes "A guild needs an Emperium to be founded. With it in your bag, type ^0000FF/guild \"Your Guild Name\"^000000 in the chat box.";
 		next;
-		if (select("Buy an Emperium (30 tokens):Not now") == 2) close;
-		callsub S_Trade, 714, 1, 30, 0, 0;
+		if (select("Buy an Emperium (3 tokens):Not now") == 2) close;
+		callsub S_Trade, 714, 1, 3, 0, 0; // Salem (2026-12-31): ~~30~~ 3 tokens
 	case 5:
 		mes "[Salem]";
 		mes "The Union Smith's cape: DEF 3, MDEF 3, max HP +3%, for level 30 and up. Union Sentries drop the badges in the Union Caverns.";
@@ -282,17 +270,17 @@ S_Exchange:
 	mes "[Salem]";
 	if (!callfunc("F_UmiTokensOn")) { mes "I'm not exchanging unionDollars right now."; close; }
 	mes "A member with unionDollars on uminion.com can turn them into Union Tokens: ^0000FF1 unionDollar = 10 Union Tokens^000000.";
-	mes "It goes one way only: tokens can't be turned back into unionDollars. Whole dollars, 1 to 100 at a time.";
+	mes "It goes one way only: tokens can't be turned back into unionDollars. Any number of whole dollars, as many as you have.";
 	.@w = 0;
 	query_sql "SELECT COUNT(*) FROM `umiro_ud_exchange` WHERE `char_id` = " + getcharid(0) + " AND `state` IN ('asked','sending','unsure')", .@w;
 	if (.@w) { mes "Your last exchange is still waiting for the website. Ask me again in a minute."; close; }
 	next;
 	if (select("Exchange unionDollars:Not now") == 2) close;
 	mes "[Salem]";
-	mes "How many unionDollars? (1 to 100)";
+	mes "How many unionDollars? (as many as you have)";
 	.@d = 0;
 	input .@d;
-	if (.@d < 1 || .@d > 100) { mes "Whole dollars from 1 to 100, please."; close; }
+	if (.@d < 1 || .@d > 1000000) { mes "Whole dollars, 1 or more, please."; close; } // Salem (2026-12-31): "however many unionDollars they have"
 	next;
 	mes "[Salem]";
 	mes "Exchange ^0000FF" + .@d + " unionDollar" + (.@d == 1 ? "" : "s") + "^000000 for ^0000FF" + (.@d * 10) + " Union Tokens^000000?";

@@ -15,7 +15,7 @@
 //==================================================================
 
 //= MiniPatchOneMore (Salem, 2026-12-28): the tones are races now (npc/umiro_races.txt): the Mirror offers the races a new character
-//= can pick (not White, Tan or Olive, and Ghost only after it's bought for 1 Union Token), and the look is 100 + team x 19 + race.
+//= can pick (not White, Tan or Olive; Ghost costs 100 here like the others since MiniPatchesAgain), and the look is 100 + team x 19 + race.
 //==================================================================
 
 function	script	F_UmiSkinTones	{
@@ -31,10 +31,10 @@ umi_town,138,142,4	script	Union Mirror#umi	4_F_TELEPORTER,{
 	if (umi_skin) mes "Your race is ^0000FF" + $@umi_skin$[umi_skin - 1] + "^000000. Pick another any time.";
 	else mes "Choose your character's race. Each race has its own strengths (the creation screen shows them when you rest the pointer on a race).";
 	mes "A race change here costs ^0000FF100 Union Tokens^000000.";
-	if (umi_race == 2) mes "If you pick another race you stop being Ghost, and Ghost costs 1 Union Token again.";
+	// Salem (2026-12-31, MiniPatchesAgain): "Ghost is also 100 to change into" (~~Ghost costs 1 Union Token again~~): Ghost is on the list below.
 	next;
-	// The races on offer: the ones the creation screen shows (Ghost only once bought: npc/umiro_races.txt F_UmiBuyGhost).
-	setarray .@offer[0], 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17;
+	// The races on offer: the ones the creation screen shows, Ghost included (100 tokens like the others, MiniPatchesAgain).
+	setarray .@offer[0], 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 1; // 1 = Ghost, last as on the creation screen
 	.@menu$ = "";
 	for (.@i = 0; .@i < getarraysize(.@offer); .@i++) .@menu$ = .@menu$ + $@umi_skin$[.@offer[.@i]] + ":";
 	.@pick = select(.@menu$ + "Not now");

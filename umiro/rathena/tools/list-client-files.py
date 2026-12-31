@@ -84,6 +84,22 @@ out = ['<!-- Made on the VPS by umiro/rathena/tools/list-client-files.py. Notes 
        '# Client files (names only)\n\n', 'Read from: ' + '; '.join(sources) + '.\n\n',
        'Every map tile, tree, building, sprite and sound the game draws or plays is one of these files. To change a look, name the file '
        'here (or the item, monster or NPC in the other lists) in README.md; umiRO\'s own replacement goes on the VPS, never in git.\n\n']
+# Salem (2026-12-31, MiniPatchesAgain): "id also like a count of how many loading screens and emblems and sprites and avatars we gotta change".
+every = sorted(set().union(*groups.values())) if groups else []
+def count(test):
+    return sum(1 for n in every if test(n.replace(' (loose)', '')))
+counts = [
+    ('Loading screens (the pictures shown while a map loads)', count(lambda n: '/loading' in n and n.endswith(('.jpg', '.bmp', '.png', '.tga')))),
+    ('Emblems (guild emblem pictures and frames)', count(lambda n: 'emblem' in n)),
+    ('Sprites, all (.spr: characters, monsters, NPCs, items, headgear, effects)', count(lambda n: n.endswith('.spr'))),
+    ('Avatars (the players\' own bodies and heads: sprite/인간족 and sprite/도람족)', count(lambda n: n.endswith('.spr') and ('/인간족/' in n or '/도람족/' in n))),
+    ('Monster and NPC sprites (sprite/몬스터 and sprite/npc)', count(lambda n: n.endswith('.spr') and ('/몬스터/' in n or '/npc/' in n))),
+    ('Item pictures (texture/유저인터페이스/item and collection)', count(lambda n: n.endswith('.bmp') and ('/item/' in n or '/collection/' in n))),
+    ('Map tiles and textures (data/texture, without the screens)', count(lambda n: n.startswith('data/texture/') and '유저인터페이스' not in n)),
+    ('3D models (data/model)', count(lambda n: n.startswith('data/model/'))),
+]
+out.append('## How many to change\n\n| What | Files |\n|---|---:|\n' + ''.join(f'| {what} | {n:,} |\n' for what, n in counts) + '\n')
+for what, n in counts: print(f'{what}: {n:,}')
 for g in sorted(groups, key=lambda k: (-len(groups[k]), k)):
     out.append(f'## {g} ({len(groups[g]):,}){": " + KIND[g] if g in KIND else ""}\n\n')
     out.append('\n'.join(sorted(groups[g])) + '\n\n')

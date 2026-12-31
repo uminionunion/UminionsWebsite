@@ -392,7 +392,7 @@ test('Salem: Union item sets use Salem items that can be worn together, and thei
   assert.ok((text.match(/'Set with /g) || []).length >= 8, 'each set piece says what its set gives');
 });
 
-test('Salem: the unionDollar exchange has an on/off switch, off from the start (Salem, 2026-12-27)', async () => {
+test('Salem: the unionDollar exchange has an on/off switch, on since MiniPatchesAgain (Salem, 2026-12-27 and 2026-12-31)', async () => {
   const npc = await read('umiro/rathena/npc/salem/salem_payon_salem.txt');
   const guide = await read('umiro/README.md');
   // ~~Only $umiro_ud_swap~~ OneeeMorePatchhh: the exchange is offered only while Union Tokens are on (F_UmiTokensOn: by itself at
@@ -406,8 +406,12 @@ test('Salem: the unionDollar exchange has an on/off switch, off from the start (
   assert.doesNotMatch(npc, /OnInit:[^}]*\$umiro_ud_swap/, 'no OnInit turns it on');
   // Menu choices may not hold a colon (rAthena splits the menu on it).
   assert.doesNotMatch(npc, /"\(GM\) unionDollar exchange[^"]*:/);
-  // The guide says it is off and how to switch it both ways.
-  assert.match(guide, /## Switching the unionDollar exchange on or off\n\n\*\*Now: OFF\*\*/);
+  // ~~The guide says it is off~~ MiniPatchesAgain (Salem, 2026-12-31: "we are able to turn it on now"): the guide says it is on, the
+  // portal's Admin Hub switch starts on, and how to switch it both ways.
+  assert.match(guide, /## Switching the unionDollar exchange on or off\n\n\*\*Now: ON\*\*/);
+  const portal = await read('umiro/portal/server.mjs');
+  assert.match(portal, /let adminOn = true;/, 'the Admin Hub switch starts on');
+  assert.match(portal, /adminOn = r \? r\.v === '1' : true;/, 'until the admin switches it off');
   assert.match(guide, /\*\*Way 0, the Admin Hub \(Uminion user id 1\):\*\*/);
   assert.match(guide, /\*\*Way 1, in the game/);
   assert.match(guide, /\*\*Way 2, on the VPS/);

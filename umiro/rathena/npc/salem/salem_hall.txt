@@ -33,11 +33,12 @@ function	script	F_SalemQuestState	{
 umi_hall,108,52,4	script	Quartermaster#umi	4_M_MANAGER,{
 	if (callfunc("F_SalemErrand", 1)) close;
 	mes "[Quartermaster]";
-	mes "You have ^0000FF" + countitem(1500001) + "^000000 Union Tokens. What will it be?";
+	mes "What can I do for you?";
 	next;
-	switch (select("Union Spirit Scroll (10 tokens):Union Gift Box (25 tokens):Uminion Union Crown (300 tokens):Union Dues quest:Nothing")) {
+	// MiniPatchesAgain (Salem, 2026-12-31): ~~Union Spirit Scroll (10 tokens), Union Gift Box (25 tokens), Uminion Union Crown (300 tokens)~~ removed.
+	switch (select(":::Union Dues quest:Nothing")) {
 	// Round 153: Union Token goods come only from Salem outside the Payon weapon shop (salem_payon_salem.txt).
-	case 1: case 2: case 3: mes "[Quartermaster]"; mes "Everything bought with Union Tokens comes from ^0000FFSalem^000000 now, outside the Payon weapon shop. The Spirit Scroll, Gift Box and Crown is there."; close;
+	case 1: case 2: case 3: mes "[Quartermaster]"; mes "Everything bought with Union Tokens comes from ^0000FFSalem^000000 now, outside the Payon weapon shop."; mes "The Spirit Scroll, Gift Box and Crown aren't sold any more."; close; // MiniPatchesAgain
 	//case 1: callsub S_Buy, 1500004, 10;
 	//case 2: callsub S_Buy, 1500005, 25;
 	//case 3: callsub S_Buy, 1500002, 300;
