@@ -7,19 +7,8 @@ umi_town,128,150,4	script	Union Recycler#umi	4_M_REPAIR,{
 	setarray .@item[0], 909, 914, 938, 949, 935, 1019;
 	.@today = gettime(DT_YYYYMMDD);
 	if (umi_recycle_day != .@today) { umi_recycle_day = .@today; umi_recycle_n = 0; }
+	// Salem (2026-12-31): no free tokens, and the Recycler paid only tokens, so it is closed. ~~100 monster bits for a Union Token~~
 	mes "[Union Recycler]";
-	mes "Bags full of monster bits? Bring me 100 of one kind and I'll give you a Union Token. Up to 10 a day (" + umi_recycle_n + " today).";
-	next;
-	.@menu$ = "";
-	for (.@i = 0; .@i < 6; .@i++) .@menu$ += "100 " + getitemname(.@item[.@i]) + " (you have " + countitem(.@item[.@i]) + "):";
-	.@pick = select(.@menu$ + "Never mind") - 1;
-	if (.@pick >= 6) close;
-	mes "[Union Recycler]";
-	if (umi_recycle_n >= 10) { mes "That's 10 today. Come back tomorrow."; close; }
-	if (countitem(.@item[.@pick]) < 100) { mes "I need 100 " + getitemname(.@item[.@pick]) + ". You have " + countitem(.@item[.@pick]) + "."; close; }
-	delitem .@item[.@pick], 100;
-	callfunc "F_UmiOwe", 1;
-	umi_recycle_n++;
-	mes "Thanks! Here's a Union Token for 100 " + getitemname(.@item[.@pick]) + ".";
+	mes "The Union Recycler is closed.";
 	close;
 }

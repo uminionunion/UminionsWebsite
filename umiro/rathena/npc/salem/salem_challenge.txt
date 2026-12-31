@@ -32,7 +32,7 @@ umi_town,124,140,4	script	Union Daily Challenge#umi	2_BULLETIN_BOARD,{
 	callfunc "F_UmiDcToday";
 	copyarray .@today[0], $@umi_dc_t[0], 3;
 	mes "[Union Daily Challenge]";
-	mes "Today's challenges (5 Union Tokens each, a Union Gift Box for all three):";
+	mes "Today's challenges (a Union Gift Box for all three):";
 	.@done = 0;
 	for (.@i = 0; .@i < 3; .@i++) {
 		.@c = .@today[.@i];
@@ -52,7 +52,7 @@ umi_town,124,140,4	script	Union Daily Challenge#umi	2_BULLETIN_BOARD,{
 	}
 	if (!.@pay) { mes "Nothing new to collect. Finish a challenge first."; close; }
 	callfunc "F_UmiOwe", .@pay;
-	mes "Here are " + .@pay + " Union Tokens.";
+	mes "Well done.";
 	if (.@done == 3 && !(umi_dc_paid & 32)) { umi_dc_paid |= 32; getitem 1500005, 1; mes "All three done today: a Union Gift Box too!"; }
 	close;
 

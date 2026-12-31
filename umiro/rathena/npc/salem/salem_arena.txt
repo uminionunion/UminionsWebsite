@@ -30,7 +30,7 @@ OnPCKillEvent:
 		if (umiro_arena_kills % 5 == 0 && #UMIRO_ARENA_PAID < 5) {
 			#UMIRO_ARENA_PAID++;
 			callfunc "F_UmiOwe", 1;
-			dispbottom "[Salem] Arena pay: 1 Union Token (" + #UMIRO_ARENA_PAID + " of 5 today).";
+			// ~~dispbottom "[Salem] Arena pay: 1 Union Token ..."~~ (2026-12-31: no free tokens)
 		}
 	}
 	end;
@@ -73,7 +73,7 @@ OnSun2000:
 		// Round 153: the tokens are kept by Salem outside the Payon weapon shop; the mail says so.
 		callfunc "F_UmiOwe", .@pay[.@i], $umiro_arena_top_cid[.@i];
 		mail $umiro_arena_top_cid[.@i], "Arena Keeper", "Union Arena: weekly champions",
-			"Congratulations! You finished #" + (.@i + 1) + " in the Union Arena this week with " + $umiro_arena_top_kills[.@i] + " kills. Salem, outside the Payon weapon shop, is keeping " + .@pay[.@i] + " Union Tokens for you.";
+			"Congratulations! You finished #" + (.@i + 1) + " in the Union Arena this week with " + $umiro_arena_top_kills[.@i] + " kills.";
 		.@text$ += (.@i ? ", " : "") + "#" + (.@i + 1) + " " + $umiro_arena_top_name$[.@i] + " (" + $umiro_arena_top_kills[.@i] + ")";
 	}
 	announce "[Salem] Union Arena champions this week: " + .@text$ + ". Prizes sent by mail. A new week starts now!", bc_all;

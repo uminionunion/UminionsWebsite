@@ -15,7 +15,7 @@ umi_trial	mapflag	nopenalty
 
 umi_hall,92,66,4	script	Union Trial Master#umi	4_M_JOB_KNIGHT2,{
 	mes "[Union Trial Master]";
-	mes "The Union Trial: 20 Trial Golems, five minutes, on your own. Win and the Union pays 15 Union Tokens, once a day.";
+	mes "The Union Trial: 20 Trial Golems, five minutes, on your own. Win once a day for the honor.";
 	if ($@umiro_trial_cid && $@umiro_trial_cid != getcharid(0) && getmapusers("umi_trial") > 0) {
 		mes "Someone is in the Trial Hall right now. Try again in a few minutes.";
 		close;
@@ -54,7 +54,7 @@ OnGolemDead:
 	if (#UMIRO_TRIAL_DAY != gettime(DT_YYYYMMDD)) {
 		#UMIRO_TRIAL_DAY = gettime(DT_YYYYMMDD);
 		callfunc "F_UmiOwe", 15;
-		announce "[Salem] " + strcharinfo(0) + " beat the Union Trial! 15 Union Tokens.", bc_all;
+		announce "[Salem] " + strcharinfo(0) + " beat the Union Trial!", bc_all;
 	} else dispbottom "[Salem] Trial beaten again: no prize, but well fought.";
 	warp "umi_hall", 92, 62;
 	end;

@@ -73,7 +73,7 @@ umi_town,138,140,4	script	Passport Clerk#umi	4_F_KAFRA1,{
 		callfunc "F_UmiOwe", 20;
 		getitem 1500005, 1;
 		mes "[Passport Clerk]";
-		mes "A full passport! Here are 20 Union Tokens and a Union Gift Box.";
+		mes "A full passport! Here is a Union Gift Box.";
 		close;
 	case 2:
 		umi_passport = (1 << 29) - 1;

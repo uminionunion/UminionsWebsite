@@ -31,7 +31,7 @@ OnPCKillEvent:
 	if (umi_fh_total % 5 == 0 && #UMI_FH_PAID < 3) {
 		#UMI_FH_PAID++;
 		callfunc "F_UmiOwe", 1;
-		dispbottom "[Salem] Field hunt pay: 1 Union Token (" + #UMI_FH_PAID + " of 3 today).";
+		// ~~dispbottom "[Salem] Field hunt pay: 1 Union Token ..."~~ (2026-12-31: no free tokens)
 	}
 	if (umi_fh_week_kills % 10 == 0) announce "[Salem] " + strcharinfo(0) + " has " + umi_fh_week_kills + " field hunts this week!", bc_all;
 	end;
@@ -67,7 +67,7 @@ OnSat2000:
 		// Round 153: the tokens are kept by Salem outside the Payon weapon shop; the mail says so.
 		callfunc "F_UmiOwe", .@pay[.@i], $umi_fh_top_cid[.@i];
 		mail $umi_fh_top_cid[.@i], "Field Watch", "Field Hunters: weekly champions",
-			"Congratulations! You finished #" + (.@i + 1) + " among Salem's field hunters this week with " + $umi_fh_top_kills[.@i] + " hunts. Salem, outside the Payon weapon shop, is keeping " + .@pay[.@i] + " Union Tokens for you.";
+			"Congratulations! You finished #" + (.@i + 1) + " among Salem's field hunters this week with " + $umi_fh_top_kills[.@i] + " hunts.";
 		.@text$ += (.@i ? ", " : "") + "#" + (.@i + 1) + " " + $umi_fh_top_name$[.@i] + " (" + $umi_fh_top_kills[.@i] + ")";
 	}
 	announce "[Salem] Field hunters this week: " + .@text$ + ". Prizes sent by mail. A new week starts now!", bc_all;

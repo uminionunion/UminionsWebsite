@@ -22,6 +22,14 @@
 //  10. (V4.01.02) No music requests until umiRO has music of its own (window.umiroNoMusic in play/umiro.html).
 //  11. (V4.01.10 MiiiiniPatch) An NPC line "[umiRO buy N]" (npc/umiro_tokens.txt F_UmiPayTokens: N unionTokens missing) is not shown; the
 //      game page passes it to the umiRO window, which opens the store's checkout with the next pack size up (UmiroGame.tsx).
+//  12. (2026-12-31) Character screen: the box under Game Start shows the picked character's name. It is the name bar of the official
+//      panel picture (select_character_ver3/img_info.bmp); roBrowser never wrote into it, so it stood empty (Salem: "how come that area
+//      in greenCircle is empty?").
+//  13. (2026-12-31) Chat: the chat line is open when the game starts. roBrowser starts like the newest official game, with the chat line
+//      hidden behind a "..." bar (battle mode, where letters are hotkeys), so typing did nothing (Salem: "i am unable to type").
+//      Enter, or a click on "...", still switches between the two.
+//  14. (2026-12-31) The tip box ("TIPBOX") no longer opens by itself when a character enters the game: its tips come from the Korean
+//      client and are mostly Korean. It still opens from the menu. ~~showAtStartup: true~~ (the saved setting is reset once, version 1.1).
 // The umiRO window side of 3, 4 and 5 is window.umiroBridge in play/umiro.html.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -295,4 +303,45 @@ patch('src/Audio/BGM.js', [
 		if (!filename) return;`, `	static play(filename) {
 		if (!filename) return;
 		if (typeof window !== 'undefined' && window.umiroNoMusic) return; // umiRO: no music files yet (Quest 155)`],
+]);
+
+// ---- 12. The character's name in the box under Game Start (Salem, 2026-12-31). Placed by the box in Salem's screenshot.
+patch('src/UI/Components/CharSelect/CharSelectV4/CharSelectV4.html', [
+  ['			<div class="luk"></div>\n', '			<div class="luk"></div>\n			<div class="umiro-name"></div><!-- umiRO: the picked character\'s name, in the panel\'s name bar -->\n'],
+]);
+append('src/UI/Components/CharSelect/CharSelectV4/CharSelectV4.css', `/* umiRO (Salem, 2026-12-31): the name bar under Game Start shows the picked character's name. */
+#CharSelectV4 .charinfo .umiro-name { left: 12px; top: 541px; width: 152px; height: 30px; line-height: 30px; text-align: center; font-weight: bold; color: #1f2937; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }`);
+patch('src/UI/Components/CharSelect/CharSelectCommon.js', [
+  [`		root.querySelector('.ok').style.display = 'block';
+
+		charinfo.querySelector('.map').textContent = DB.getMapName(info.lastMap, '') || '';
+		charinfo.querySelector('.job').textContent = MonsterTable[info.job] || '';`, `		root.querySelector('.ok').style.display = 'block';
+
+		const umiroName = charinfo.querySelector('.umiro-name'); // umiRO: the name bar under Game Start
+		if (umiroName) umiroName.textContent = info.name || '';
+		charinfo.querySelector('.map').textContent = DB.getMapName(info.lastMap, '') || '';
+		charinfo.querySelector('.job').textContent = MonsterTable[info.job] || '';`],
+]);
+
+// ---- 13. The chat line is open when the game starts (Salem, 2026-12-31: "i am unable to type"). ~~input hidden, "..." bar shown~~
+patch('src/UI/Components/ChatBox/ChatBox.js', [
+  [`ChatBox.onAppend = function OnAppend() {
+	const root = _root();
+	const inputEl = root.querySelector('.input');
+	if (inputEl) inputEl.style.display = 'none';
+
+	const bmEl = root.querySelector('.battlemode');
+	if (bmEl) bmEl.style.display = 'block';`, `ChatBox.onAppend = function OnAppend() {
+	const root = _root();
+	const inputEl = root.querySelector('.input');
+	if (inputEl) inputEl.style.display = 'block'; // umiRO: chat open at the start ~~'none'~~
+
+	const bmEl = root.querySelector('.battlemode');
+	if (bmEl) bmEl.style.display = 'none'; // umiRO ~~'block'~~`],
+]);
+
+// ---- 14. The tip box doesn't open by itself (Salem, 2026-12-31: the pop-ups "are not in english").
+patch('src/UI/Components/TipBox/TipBox.js', [
+  [`const _preferences = Preferences.get('TipBox', { showAtStartup: true }, 1.0);`,
+   `const _preferences = Preferences.get('TipBox', { showAtStartup: false }, 1.1); // umiRO ~~{ showAtStartup: true }, 1.0~~`],
 ]);

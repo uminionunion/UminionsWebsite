@@ -111,7 +111,9 @@
 				enableCheckAttendance: false,
 				enableDmgSuffix: world.renewal,
 				enableHomunAutoFeed: true,
-				enableMapName: world.renewal,
+				// Salem (2026-12-31): the map name on the character screen was Korean letters. Map names now come from the English
+				// translation's mapnametable.txt; the newer map list (System/mapInfo.lub) has no English copy on the VPS. ~~world.renewal~~
+				enableMapName: false,
 				enableRefineUI: world.renewal,
 				songEffects: 'auto',
 				FirstPersonCamera: false,

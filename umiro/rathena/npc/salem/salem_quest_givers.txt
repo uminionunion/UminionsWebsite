@@ -68,16 +68,16 @@ payon,139,158,4	script	Quest Ranking#umi	4_BOARD3,{
 		if (.@t) callfunc "F_UmiOwe", .@t;
 		if (.@b) getitem 1500005, .@b;
 		mes "[Quest Ranking]";
-		mes "Milestone prizes: " + (.@t ? .@t + " Union Tokens and " : "") + .@b + " Union Gift Box(es). Keep questing!";
+		mes "Milestone prizes: " + .@b + " Union Gift Box(es). Keep questing!";
 		close;
 	case 3:
 		mes "[Quest Ranking]";
 		mes "Quest milestones, once per character:";
 		mes "- 10 points: a Union Gift Box";
-		mes "- 50 points: 20 Union Tokens and a Gift Box";
-		mes "- 100 points: 40 Union Tokens and 2 Gift Boxes";
-		mes "- 250 points: 80 Union Tokens and 3 Gift Boxes";
-		mes "- 500 points: 150 Union Tokens and 5 Gift Boxes";
+		mes "- 50 points: a Gift Box";
+		mes "- 100 points: 2 Gift Boxes";
+		mes "- 250 points: 3 Gift Boxes";
+		mes "- 500 points: 5 Gift Boxes";
 		close;
 	case 4:
 		query_sql("INSERT INTO `umiro_qpoints` (`char_id`, `name`, `points`) VALUES (" + getcharid(0) + ", '" + escape_sql(strcharinfo(0)) + "', 100) ON DUPLICATE KEY UPDATE `points` = `points` + 100");

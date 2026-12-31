@@ -46,7 +46,7 @@ umi_fild2,206,206,4	script	Orchard Keeper#umi	1_M_PAY_ELDER,{
 	getexp 15000, 10000;
 	callfunc "F_UmiOwe", 8;
 	getitem 1500004, 1;
-	mes "The trees thank you. 8 Union Tokens and a Union Spirit Scroll. See you tomorrow!";
+	mes "The trees thank you: a Union Spirit Scroll. See you tomorrow!";
 	close;
 
 S_Hat:

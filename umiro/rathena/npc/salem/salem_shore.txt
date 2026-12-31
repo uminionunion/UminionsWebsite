@@ -51,7 +51,7 @@ umi_shore,205,204,4	script	Shore Warden#umi	4_M_JOB_HUNTER,{
 	#UMIRO_SHORE_DAY = gettime(DT_YYYYMMDD);
 	getexp 25000, 18000;
 	callfunc "F_UmiOwe", 8;
-	mes "A clean beach! 8 Union Tokens for you. Come back tomorrow.";
+	mes "A clean beach! Come back tomorrow.";
 	close;
 
 OnInit:

@@ -20,7 +20,7 @@ umi_town,142,152,4	script	Union Santa#umi	4_M_SANTA,{
 	callfunc "F_UmiOwe", 3;
 	.@hat = 0;
 	if (!umi_xmas_hat) { umi_xmas_hat = 1; getitem 2236, 1; .@hat = 1; }
-	mes "Ho ho ho! Happy holidays from the Union! Here's a Union Gift Box and 3 Union Tokens" + (.@hat ? ", and a Santa Hat to wear." : ".");
+	mes "Ho ho ho! Happy holidays from the Union! Here's a Union Gift Box" + (.@hat ? ", and a Santa Hat to wear." : ".");
 	close;
 
 OnInit:
@@ -42,19 +42,19 @@ OnClock2350:
 OnClock2355:
 OnClock2359:
 	if (gettime(DT_MONTH) != 12 || gettime(DT_DAYOFMONTH) != 31) end;
-	announce "[Salem] " + (60 - gettime(DT_MINUTE)) + " minute(s) to the New Year! Everyone online at midnight gets 5 Union Tokens.", bc_all;
+	announce "[Salem] " + (60 - gettime(DT_MINUTE)) + " minute(s) to the New Year!", bc_all;
 	end;
 
 OnClock0000:
 	if (gettime(DT_MONTH) != 1 || gettime(DT_DAYOFMONTH) != 1) end;
 OnNewYear:
-	announce "[Salem] Happy New Year from the Uminion Union! 5 Union Tokens for everyone online.", bc_all;
+	announce "[Salem] Happy New Year from the Uminion Union!", bc_all;
 	for (.@i = 0; .@i < 5; .@i++) specialeffect EF_POKJUK, AREA, "Union Santa#umi";
 	// Give without attaching to each player (someone may be in the middle of a dialog).
 	.@n = getunits(BL_PC, .@aid);
 	for (.@i = 0; .@i < .@n; .@i++) {
 		callfunc "F_UmiOweAid", 5, .@aid[.@i];
-		message convertpcinfo(.@aid[.@i], CPC_NAME), "[Salem] Happy New Year! You got 5 Union Tokens.";
+		message convertpcinfo(.@aid[.@i], CPC_NAME), "[Salem] Happy New Year!";
 	}
 	end;
 }

@@ -59,7 +59,7 @@ OnAtlas:
 umi_town,126,146,4	script	Union Artisan#umi	4_M_REPAIR,{
 	mes "[Union Artisan]";
 	mes "Bring me what Salem's monsters carry, and I'll make something useful of it.";
-	if (umi_ws_made < 3 && !umi_ws_paid) mes "Make 3 things here and I'll pay you 10 Union Tokens for the practice.";
+	if (umi_ws_made < 3 && !umi_ws_paid) mes "Make 3 things here and you'll be a Workshop Apprentice.";
 	next;
 	switch (select("Union Elixir (3 Pearls, 1 Ledger Page, 500z)", "Union Travel Scroll (2 Peak Feathers, 2 Ledger Pages, 1,000z)", "Union Masterwork Ring (Shell Ring, Lantern, 30 tokens)", "Union Cocoa (3 Snowflakes, 300z)", "Goodbye")) {
 	case 1:
@@ -92,7 +92,7 @@ umi_town,126,146,4	script	Union Artisan#umi	4_M_REPAIR,{
 	if (umi_ws_made >= 3 && !umi_ws_paid) {
 		umi_ws_paid = 1;
 		callfunc "F_UmiOwe", 10;
-		mes "That's three things made. Here are 10 Union Tokens: you're a Workshop Apprentice now.";
+		mes "That's three things made: you're a Workshop Apprentice now.";
 		close2;
 		if (checkquest(70038) != -1) erasequest 70038;
 		end;

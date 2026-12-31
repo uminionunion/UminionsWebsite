@@ -18,7 +18,7 @@ umi_town,146,150,4	script	Union Tailor#umi	4_F_01,{
 	default: close;
 	}
 	mes "[Union Tailor]";
-	if (countitem(1500001) < 60) { mes "That's 60 Union Tokens. Union quests and the daily gift will get you there."; close; }
+	if (countitem(1500001) < 60) { mes "That's 60 Union Tokens. Union Tokens are bought on uminion.com."; close; }
 	if (!checkweight(.@item, 1)) { mes "You can't carry it. Make some room."; close; }
 	delitem 1500001, 60;
 	getitem .@item, 1;

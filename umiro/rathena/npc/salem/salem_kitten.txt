@@ -36,7 +36,7 @@ OnHide:
 	$@umi_kitten_house$ = $@umi_prop_name$[.@k];
 	$@umi_kitten$ = duplicate("Lost Union Kitten#src", $@umi_prop_map$[.@k], $@umi_prop_x[.@k] - 2, $@umi_prop_y[.@k], "Lost Union Kitten#k" + .@k, 4_CAT, 4);
 	if ($@umi_kitten$ == "") end;
-	announce "[Salem] A Lost Union Kitten is hiding by " + $@umi_kitten_house$ + " (" + $@umi_prop_map$[.@k] + "). The first to find it gets 10 Union Tokens!", bc_all;
+	announce "[Salem] A Lost Union Kitten is hiding by " + $@umi_kitten_house$ + " (" + $@umi_prop_map$[.@k] + ").", bc_all;
 	initnpctimer;
 	end;
 OnTimer1800000:

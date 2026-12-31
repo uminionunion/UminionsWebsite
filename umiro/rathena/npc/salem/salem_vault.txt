@@ -76,7 +76,7 @@ umi_vault,268,270,4	script	Vault Chest#umi	4_TREASURE_BOX,{
 	umiro_vault_day = .@today;
 	@umi_vault_ok = 0;
 	callfunc "F_UmiOwe", 5;
-	mes "Inside: 5 Union Tokens!";
+	mes "Inside: nothing but dust.";
 	close;
 }
 

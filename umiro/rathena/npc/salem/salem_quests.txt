@@ -35,7 +35,7 @@ umi_fild,170,375,4	script	Umi the Guide#umi	4_F_KAFRA2,{
 			getitem 512, 20;
 		}
 		mes "[Umi]";
-		mes "You saved the apples! 5 Union Tokens for you.";
+		mes "You saved the apples! Thank you.";
 		#UMIRO_PORING_CD = gettimetick(2) + 86400;
 		close;
 	}
@@ -74,7 +74,7 @@ umi_fild,200,200,4	script	Union Ranger#umi	4_F_JOB_HUNTER,{
 			callfunc "F_UmiOwe", 15;
 			erasequest .@q;
 			mes "[Union Ranger]";
-			mes "The fields are clear. 15 Union Tokens, and see you tomorrow.";
+			mes "The fields are clear. See you tomorrow.";
 			close;
 		}
 		mes "[Union Ranger]";

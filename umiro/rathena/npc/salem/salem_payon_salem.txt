@@ -26,9 +26,44 @@
 
 // Union Tokens a character has earned: kept by Salem until collected. callfunc "F_UmiOwe", <tokens>{, <char id>};
 // With no char id, the attached player's character. Safe with no player attached when a char id is given (prizes by mail).
+// Salem (2026-12-31): "i shouldnt be giving away unionTokens anywhere; those are things people pay to get." Then: "no riddles;
+// bounty and bosses and thats it" and "the bounty monster or boss drops the potions. if they cant pick them up; thats their problem.
+// the potions should drop 25 at a time".
+// So F_UmiOwe pays nothing for a free reward (every quest, event, chest, trade, the starter kit, castle pay, the arena ... call it).
+// Only bosses and bounties reward, and they do it themselves when they die: F_UmiDropPotions below drops Orange Potions on the
+// ground in stacks of 25. Paid tokens (a finished unionDollar exchange, S_Credit below) pass 1 as the third argument and always
+// arrive. The switch $umiro_free_tokens (0 unless someone turns it on) brings the old token rewards back (their words no longer
+// mention them):
+//   On:  log in as the GM and type  @set $umiro_free_tokens 1   in the chat line. Off again:  @set $umiro_free_tokens 0
+// ~~Orange Potions into the bag or by mail for every reward (F_UmiPotions)~~ (the version of Dec 31, 16:38 to 17:23 UTC)
+
+// A boss or bounty monster that just died drops <potions> Orange Potions (item 502) in stacks of 25, all at once, on the cells around
+// where it fell. Call it from the monster's death event, with the killer attached: callfunc "F_UmiDropPotions", 200;
+// <potions> is rounded up to a multiple of 25. The cell is the monster's own (killedgid); if it is gone already, the killer's.
+function	script	F_UmiDropPotions	{
+	.@stacks = (getarg(0) + 24) / 25;
+	if (.@stacks <= 0 || !playerattached()) return;
+	.@m$ = strcharinfo(3);
+	getmapxy .@pm$, .@x, .@y, BL_PC;
+	// Nested ifs: rAthena works out both sides of &&, and getunitdata gives no value to test.
+	if (killedgid) if (unitexists(killedgid)) { getunitdata killedgid, .@u; .@x = .@u[UMOB_X]; .@y = .@u[UMOB_Y]; }
+	// The monster's cell, then a ring of 8 around it, then the ring around that (24 more): one stack per walkable cell.
+	setarray .@dx[0], 0, 1, -1, 0, 0, 1, 1, -1, -1, 2, -2, 0, 0, 2, 2, -2, -2, 1, -1, 1, -1, 2, -2, 2, -2;
+	setarray .@dy[0], 0, 0, 0, 1, -1, 1, -1, 1, -1, 0, 0, 2, -2, 1, -1, 1, -1, 2, 2, -2, -2, 2, 2, -2, -2;
+	.@made = 0;
+	for (.@i = 0; .@i < getarraysize(.@dx) && .@made < .@stacks; .@i++) {
+		if (!checkcell(.@m$, .@x + .@dx[.@i], .@y + .@dy[.@i], CELL_CHKPASS)) continue;
+		makeitem 502, 25, .@m$, .@x + .@dx[.@i], .@y + .@dy[.@i];
+		.@made++;
+	}
+	for (; .@made < .@stacks; .@made++) makeitem 502, 25, .@m$, .@x, .@y; // more stacks than open cells: on the monster's own cell
+	return;
+}
+
 function	script	F_UmiOwe	{
 	.@n = getarg(0);
 	if (.@n <= 0) return;
+	if (!getarg(2, 0) && !$umiro_free_tokens) return; // free rewards pay nothing (Salem, 2026-12-31: bounties and bosses drop potions)
 	.@cid = getarg(1, 0);
 	if (!.@cid && playerattached()) .@cid = getcharid(0);
 	if (!.@cid) return;
@@ -74,7 +109,7 @@ payon,141,158,4	script	Salem#umipay	4_M_KNIGHT_GOLD,{
 	switch (select("Collect my Union Tokens:Buy with Union Tokens:" + (callfunc("F_UmiTokensOn") ? "Exchange unionDollars for Union Tokens" : "") + ":What are Union Tokens?:Goodbye:" + (.@gm ? "(GM) unionDollar exchange is " + ($umiro_ud_swap ? "ON, switch it off" : "OFF, switch it on") : ""))) {
 	case 1:
 		mes "[Salem]";
-		if (.@owed <= 0) { mes "I have nothing for you yet. Quests, bounties, riddles, bosses and events all pay Union Tokens, and I keep them here for you."; close; }
+		if (.@owed <= 0) { mes "I have nothing for you yet. Union Tokens are bought; bosses and bounties drop Orange Potions."; close; }
 		.@give = .@owed;
 		if (.@give > 30000 - countitem(1500001)) .@give = 30000 - countitem(1500001); // one bag slot holds 30,000
 		if (.@give <= 0) { mes "Your bag already holds as many Union Tokens as it can (30,000). Spend some first."; close; }
@@ -93,7 +128,7 @@ payon,141,158,4	script	Salem#umipay	4_M_KNIGHT_GOLD,{
 		close;
 	case 4:
 		mes "[Salem]";
-		mes "Union Tokens are the Salem world's reward coin. You earn them from quests, bounties, riddles, bosses and events, and I keep them for you until you collect them.";
+		mes "Union Tokens are bought on uminion.com, and any I keep for you wait here until you collect them. Bosses and bounties drop Orange Potions.";
 		mes "Spend them with me on supplies, costumes and Union gear, or on the Skill Trainer's lessons.";
 		mes "They're never real money.";
 		if (callfunc("F_UmiTokensOn")) mes "A member with unionDollars on uminion.com can turn them into Union Tokens here: 1 unionDollar for 10 tokens, one way.";
@@ -121,7 +156,7 @@ S_Credit:
 		query_sql "UPDATE `umiro_ud_exchange` SET `credited` = 1 WHERE `id` = " + .@xid[.@i] + " AND `credited` = 0";
 		.@ok = 0;
 		query_sql "SELECT ROW_COUNT()", .@ok;
-		if (.@ok) callfunc "F_UmiOwe", .@xtok[.@i];
+		if (.@ok) callfunc "F_UmiOwe", .@xtok[.@i], 0, 1; // 1: paid tokens, always handed over ~~callfunc "F_UmiOwe", .@xtok[.@i];~~
 	}
 	return;
 

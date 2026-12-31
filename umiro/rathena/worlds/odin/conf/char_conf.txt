@@ -2,3 +2,8 @@
 // No 4-digit PIN screen: players already signed in to Uminion to get here.
 pincode_enabled: no
 // New characters start in the classic Novice Training Grounds.
+// Salem (2026-12-31): new characters start in the classic Novice Training Grounds (the castle courtyard, new_1-1 to new_5-1),
+// not rAthena's renewal start, the Izlude Academy dorm (iz_int). Doram still start in Lasagna (lasa_fild01): the Training
+// Grounds teach the human first jobs. entrypoint.sh loads the Training Grounds script on renewal worlds.
+// Athena: the classic server already starts there (rAthena's start_point_pre); this line is for Athena's renewal server.
+start_point: new_1-1,53,111:new_2-1,53,111:new_3-1,53,111:new_4-1,53,111:new_5-1,53,111

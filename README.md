@@ -6242,6 +6242,23 @@ permission").
   neither this computer nor the VPS.
 - **Undo:** `git revert` this commit.
 
+### 22.087 (V4.01.15 NewPatch): umiRO round 15: the Training Grounds start, chat open, no free Union Tokens, English map names, WhatWasDone (2026-12-31)
+
+Salem (15:31 UTC), for Loki, Salem's Server and Athena only: where new characters start, the empty box under Game Start, typing in chat,
+free Union Tokens, Korean pop-ups, and a new README, "WhatWasDone".
+
+- New characters start in the classic Novice Training Grounds (`new_1-1`), not the Izlude Academy dorm (`iz_int`):
+  `umiro/rathena/worlds/{loki,salem,odin}/conf/char_conf.txt`, `umiro/rathena/entrypoint.sh`.
+- `umiro/client/robrowser/patch-umiro-ui.mjs` parts 12 to 14 (the name under Game Start, chat open at the start, no tip box at the
+  start); `umiro/client/play/umiro.html` (`enableMapName: false`); the English install box in `umiro/README.md` gets 6 lines.
+- No free Union Tokens. Only bosses and bounties reward (Salem, 17:23 UTC): they drop Orange Potions on the ground in stacks of 25
+  (`F_UmiDropPotions` in `umiro/rathena/npc/salem/salem_payon_salem.txt`; zone bosses 200, Crypt Archivist and Grove Elder 300, raid
+  100 or 300, festival 100, wanted wanderer 50, Wilds and daily bounties 100). Every other free reward gives nothing (`F_UmiOwe`;
+  `$umiro_free_tokens` brings tokens back), token-only trades are closed, and the words are changed in the salem scripts.
+- `umiro/WhatWasDone.md` (new): everything done on Loki, Salem's Server and Athena, and how, for moving it to aRO and ScholahRO later.
+- Quests 201 (Game Start art, open) and 202 (boss and bounty Orange Potions, done).
+- Tests: `umiro/tests/e2e-play.mjs`, `e2e-salem-deep.mjs`, `e2e-salem-npcs.mjs`, `uhub-api/tests/umiro-button024.test.mjs`.
+
 ### 22.086 V4.01.14 ReadmePatchUpdate: umiRO code comparison remade, aRO and ScholahRO get their own lists (2026-12-31)
 
 Salem (12:04 UTC): redo the code comparison, and "count all the stuff in aRO and ScholahRO each in its own readme list of sprites and
@@ -9875,6 +9892,24 @@ quick, visible ones first, the biggest last.
 - **How:** swap each `countitem(1500001)` / `delitem 1500001` pair for `callfunc("F_UmiPayTokens", cost, "what", "npc")`; for the lost
   answer, have the portal look up a row's request key on the website before the NPC gives up (`GET` by key in `union-tokens.ts`).
 - **Done when:** every token price in the game takes uminion tokens and `tests/e2e-union-tokens.mjs` covers one of each.
+
+#### [ ] Quest 201: new art for the Game Start button (Salem, 2026-12-31, "please remind me")
+- **What (Salem):** "please remind me to upgrade the yellow circled area with different art; cause thats where we're supposed to click
+  to start the game and thats pretty hard to see."
+- **Where it stands:** the button is the official picture (a pink Poring, `select_character_ver3/bt_gamestart_off.bmp`, `_over`,
+  `_press`) with roBrowser's white "Game Start" over it (`CharSelectV4` in roBrowser).
+- **How:** Salem's own picture for the three states, sent by `umiro/client/umiro-client.mjs` in place of the official ones (as the
+  English buttons are), or a CSS button in `client/robrowser/patch-umiro-ui.mjs` with clear dark text.
+- **Done when:** Salem says the button is easy to see on a computer and a phone.
+
+#### [x] Quest 202: what Salem's Server's free rewards give instead of Union Tokens (Salem, 2026-12-31)
+- **What (Salem):** "i shouldnt be giving away unionTokens anywhere; those are things people pay to get." Then: "instead of zeny id like
+  to give a range between 10-300 orange potions".
+- Then (17:23): "no riddles; bounty and bosses and thats it ... the bounty monster or boss drops the potions ... they drop 25 orange
+  potions at a time pending on if it was 200 or 300; all dropped at one time; in multiples of 25."
+- **Done (2026-12-31):** ~~every free reward gives 10 to 300 Orange Potions into the bag~~. Only bosses and bounties reward: they drop
+  Orange Potions where they fall, in stacks of 25 (`F_UmiDropPotions` in `umiro/rathena/npc/salem/salem_payon_salem.txt`). Every other
+  free reward gives nothing, and token-only trades are closed. See umiro/README.md "Switching free Union Token rewards on or off".
 
 ## 28. UmiMatch Goal and Functional Specification
 

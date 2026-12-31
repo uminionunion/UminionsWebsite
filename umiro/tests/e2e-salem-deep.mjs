@@ -803,8 +803,9 @@ async function startPart() {
     const r = await playWorld({ name: 'Loki', login: 2620, char: 2621, map: 2622 }, made.json.username, `DpLs${Date.now().toString(36).slice(-5)}`, { keepOpen: false, slot: null, cookie });
     return String(r.mapName || '').replace(/\.gat$/, '');
   })();
-  const sameStart = /^iz_int(0[1-4])?$/.test(salemStart) && /^iz_int(0[1-4])?$/.test(lokiStart);
-  note('Start', `a new Salem character arrived on ${salemStart}, a new Loki character on ${lokiStart} (${sameStart ? 'the same place: the Izlude Academy' : 'NOT the same place'})`);
+  // ~~/^iz_int(0[1-4])?$/ (the Izlude Academy)~~ Salem (2026-12-31): the classic Novice Training Grounds.
+  const sameStart = /^new_[1-5]-1$/.test(salemStart) && /^new_[1-5]-1$/.test(lokiStart);
+  note('Start', `a new Salem character arrived on ${salemStart}, a new Loki character on ${lokiStart} (${sameStart ? 'the same place: the Novice Training Grounds' : 'NOT the same place'})`);
   if (!sameStart) ok = false;
   const g = await tester('Stg', 0, { gm: true });
   const gates = [];
@@ -984,7 +985,7 @@ async function wanderersPart() {
     stopAttack(t);
   }
   note('Town Defender', defended ? `defeated Union Town's ${pname}: "${defended}"` : `could NOT defeat Union Town's ${pname}`);
-  if (!defended.includes('2 Union Tokens')) ok = false;
+  if (!defended.includes('Town Defender!')) ok = false; // ~~2 Union Tokens~~ (2026-12-31: no free tokens)
   // Wanderer bounty (round 145): the Field Watch names today's wanted wanderer; defeating it pays 5 Union Tokens.
   // Round 152: some wanted kinds can't be hurt by a sword (Powerful Spell on Dec 26: every swing missed). After two tries on one
   // kind, the Game Master tester asks the Field Watch for new wanderers (its GM option), which also picks a new wanted kind.
@@ -1030,7 +1031,15 @@ async function wanderersPart() {
     picks.push(`${pick ? 'new pick' : 'wanted today'}: ${bname} on ${bmap}${bi < 0 ? ' (NOT a watched map)' : ''}; ${bounty ? `"${bounty}"` : `NOT claimed (${why.join('; ') || 'swings missed'})`}`);
   }
   note('Wanderer bounty', picks.join(' / '));
-  if (!bounty.includes('5 Union Tokens')) ok = false;
+  if (!bounty.includes('It dropped 50 Orange Potions')) ok = false; // ~~5 Union Tokens~~ (2026-12-31: the bounty drops potions)
+  // Salem (2026-12-31): "the bounty monster or boss drops the potions ... 25 at a time". The ground shows two stacks of 25 Orange
+  // Potions (item 502) where the wanted wanderer fell (ZC_ITEM_FALL_ENTRY 0x0add: item id at +6, amount at +19).
+  if (bounty) {
+    const stacks = [];
+    for (let i = 0; i + 21 <= t.mc.buf.length; i++) if (t.mc.buf.readUInt16LE(i) === 0x0add && t.mc.buf.readUInt32LE(i + 6) === 502) stacks.push(t.mc.buf.readUInt16LE(i + 19));
+    note('Bounty drop', `Orange Potion stacks on the ground: ${stacks.length ? stacks.join(', ') : 'NONE'}`);
+    if (stacks.length < 2 || stacks.some((n) => n !== 25)) ok = false;
+  }
   t.mc.ws.close();
 
   // PvP: two Game Masters on the same field cell. Thursday is peaceful: no hits; PvP on: hits; in a city: no hits.
@@ -1130,11 +1139,11 @@ async function festivalPart() {
   from = t.mc.buf.length;
   r = await talk(t.mc, 'Festival Keeper', ["Today's task"]);
   await sleep(1500);
-  const paid = r.said.some((x) => x.startsWith('Wonderful! Here are 3 Union Tokens'));
+  const paid = r.said.some((x) => x.startsWith('Wonderful! Here is the season'));
   const hpAfter = lastPar(t.mc.buf, 6, from);
   r = await talk(t.mc, 'Festival Keeper', ["Today's task"]);
   const once = r.said.some((x) => x.startsWith("You've finished today's task"));
-  note('Festival', `${fest}: task ${started ? 'started' : 'NOT started'}; after a Poring on prt_fild08: "${counted}"; paid 3 Union Tokens: ${paid ? 'yes' : 'NO'}; winter blessing max HP ${hpBefore} -> ${hpAfter}; asked again: ${once ? 'done for today' : 'NOT refused'}`);
+  note('Festival', `${fest}: task ${started ? 'started' : 'NOT started'}; after a Poring on prt_fild08: "${counted}"; blessing given: ${paid ? 'yes' : 'NO'}; winter blessing max HP ${hpBefore} -> ${hpAfter}; asked again: ${once ? 'done for today' : 'NOT refused'}`);
   if (!fest || !started || counted !== 'Monsters so far today: 1 of 40.' || !paid || !(hpAfter > hpBefore) || !once) ok = false;
   // The festival boss: a GM brings it, everyone hears where, it's on that field, and once it's gone the Keeper stops showing it.
   from = t.mc.buf.length;
@@ -1195,7 +1204,7 @@ async function treasurePart() {
     again = c.said.slice(1).join(' ');
   }
   note('Treasure hunt', `today's fields: ${fields.join(', ')} (${new Set(fields).size} different); chests placed: ${spots.length}; Chest Guardians in view at the first chest: ${guards.size}; first open: "${first}"; opened again: "${again}"`);
-  if (new Set(fields).size !== 5 || spots.length !== 5 || !guards.size || !first.includes('3 Union Tokens') || !again.startsWith("You've already opened this chest today")) ok = false;
+  if (new Set(fields).size !== 5 || spots.length !== 5 || !guards.size || !first.includes("but it's empty") || !again.startsWith("You've already opened this chest today")) ok = false;
   t.mc.ws.close();
   return ok;
 }
@@ -1349,9 +1358,28 @@ async function tokensPart() {
   const owed = () => +execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', SALEM_DB, '-e',
     `SELECT COALESCE((SELECT tokens FROM umiro_token_owed WHERE char_id = ${t.cid}), 0)`]).toString().trim();
   const tokensIn = (from) => { let n = 0; for (let i = from; i + 10 <= t.mc.buf.length; i++) { const op = t.mc.buf.readUInt16LE(i); if ((op === 0x0b41 || op === 0x0a37 || op === 0x0a0c) && t.mc.buf.readUInt32LE(i + 6) === 1500001) n += t.mc.buf.readUInt16LE(i + 4); } return n; };
-  // 1. Earning: the Union Daily Gift in Union Town pays tokens, which Salem keeps (nothing lands in the bag).
+  // 0. Salem (2026-12-31): "i shouldnt be giving away unionTokens anywhere; those are things people pay to get." While the switch
+  //    $umiro_free_tokens is off (as it starts), a free reward (here the Union Daily Gift) pays nothing and says nothing about tokens.
+  const off = await tester('Tkf', 0);
+  const owedOff = () => +execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', SALEM_DB, '-e',
+    `SELECT COALESCE((SELECT tokens FROM umiro_token_owed WHERE char_id = ${off.cid}), 0)`]).toString().trim();
+  chat(off.mc, off.charName, '@set $umiro_free_tokens 0');
+  await sleep(500);
+  assert.equal(await gmWarp(off.mc, off.charName, 'umi_town', 150, 145), 'umi_town');
+  let from = off.mc.buf.length;
+  await talk(off.mc, 'Union Daily Gift', []);
+  await sleep(800);
+  assert.equal(owedOff(), 0, 'free tokens off: the Daily Gift pays no tokens');
+  const offSaid = off.mc.buf.toString('latin1', from);
+  assert.ok(!offSaid.includes('added to what Salem keeps for you'), 'free tokens off: no token message');
+  // Salem (2026-12-31): "no riddles; bounty and bosses and thats it": the Daily Gift pays nothing (bosses and bounties drop potions).
+  assert.ok(!/Orange Potions/.test(offSaid), 'free tokens off: the Daily Gift pays no potions either');
+  off.mc.ws.close();
+  // 1. Earning, with the switch on (a Game Master's @set): the Union Daily Gift pays tokens, which Salem keeps (nothing lands in the bag).
+  chat(t.mc, t.charName, '@set $umiro_free_tokens 1');
+  await sleep(500);
   assert.equal(await gmWarp(t.mc, t.charName, 'umi_town', 150, 145), 'umi_town');
-  let from = t.mc.buf.length;
+  from = t.mc.buf.length;
   let r = await talk(t.mc, 'Union Daily Gift', []);
   await sleep(800);
   const kept = owed();
@@ -1408,7 +1436,9 @@ async function tokensPart() {
     `SELECT CONCAT(dollars, ':', state, ':', credited) FROM umiro_ud_exchange WHERE char_id = ${t.cid} ORDER BY id`]).toString().trim().split('\n');
   assert.deepEqual(rows, ['2:paid:1', '4:refused:0', '3:paid:1'], 'two exchanges paid and handed over once each, one refused, none for the "No"');
   await setUdSwap(t, false); // back to off, as it starts
-  note('Salem in Payon', `switch off: no exchange offered, collecting and buying stay, the explanation leaves it out; a Game Master switched it on and back off; Daily Gift: ${kept} tokens kept by Salem, none in the bag, the player told; the Union Exchange sends buyers to Salem; collected ${kept}; 10 Fly Wings for 2 tokens; "${shown}"; $2.00 exchanged for 20 tokens ($3.00 left); $4.00 refused, nothing taken; "No" took nothing; a $3.00 exchange the website didn't answer at first went through once on the portal's second try and its 30 tokens were collected`);
+  chat(t.mc, t.charName, '@set $umiro_free_tokens 0'); // free tokens back to off, as they start
+  await sleep(500);
+  note('Salem in Payon', `free tokens off: the Daily Gift paid nothing; switch off: no exchange offered, collecting and buying stay, the explanation leaves it out; a Game Master switched it on and back off; Daily Gift: ${kept} tokens kept by Salem, none in the bag, the player told; the Union Exchange sends buyers to Salem; collected ${kept}; 10 Fly Wings for 2 tokens; "${shown}"; $2.00 exchanged for 20 tokens ($3.00 left); $4.00 refused, nothing taken; "No" took nothing; a $3.00 exchange the website didn't answer at first went through once on the portal's second try and its 30 tokens were collected`);
   t.mc.ws.close();
   return true;
 }
@@ -1847,7 +1877,52 @@ async function raceClassesPart() {
   return ok;
 }
 
-const parts = { start: startPart, tokens: tokensPart, tokens2: tokens2Part, quests: questPart, wilds: wildsPart, jobs: jobsPart, mounts: mountsPart, hidden: hiddenPart, woe: woePart, weather: weatherPart, classes: classesPart, skins: skinsPart, wanderers: wanderersPart, festival: festivalPart, treasure: treasurePart, today: todayPart, name: namePart, creation: creationPart, weapons: weaponsPart, teams: teamsPart, races: racesPart, raceclasses: raceClassesPart };
+
+// ---------------------------------------------------------------- Boss and bounty drops (Salem, 2026-12-31)
+// "the bounty monster or boss drops the potions ... 25 at a time". Every boss and bounty calls F_UmiDropPotions from its death event
+// (npc/salem/salem_payon_salem.txt). A test-only script, loaded with @loadnpc into the test server and never shipped, gives a Poring
+// the same death event with 300 and with 50 potions; the tester kills it and the ground must show 12 stacks of 25, then 2.
+async function dropsPart() {
+  const t = await tester('Drp', 0);
+  const container = 'umiro-umiro-salem-1';
+  const file = (tag, name, n, x, y) => ['-\tscript\tUmiTestDrop' + tag + '\t-1,{', 'OnInit:', `\tmonster "prontera", ${x}, ${y}, "${name}", 1002, 1, "UmiTestDrop${tag}::OnDead";`, '\tend;',
+    'OnDead:', `\tcallfunc "F_UmiDropPotions", ${n};`, '\tend;', '}', ''].join('\n');
+  await t.cmd('@blvl 254', 900); await t.cmd('@allstats 99', 900);
+  const results = [];
+  const run = Date.now().toString(36); // a new NPC and file name each run (a loaded script stays until the server restarts)
+  execFileSync('docker', ['exec', container, 'find', '/rathena/npc/custom/umiro', '-maxdepth', '1', '-name', 'zz_test_drop_*', '-delete']);
+  // Far apart (the first test's stacks are out of sight of the second).
+  for (const [label, name, want, x, y] of [['A', 'Drop Test A', 12, 150, 150], ['B', 'Drop Test B', 2, 150, 60]]) {
+    assert.equal(await gmWarp(t.mc, t.charName, 'prontera', x - 2, y), 'prontera');
+    await sleep(800);
+    const from = t.mc.buf.length;
+    await t.cmd(`@killmonster2`, 800);
+    const spawnFrom = t.mc.buf.length;
+    execFileSync('docker', ['exec', '-i', container, 'sh', '-c', `cat > /rathena/npc/custom/umiro/zz_test_drop_${label}${run}.txt`], { input: file(label + run, name, want * 25, x, y) });
+    await t.cmd(`@loadnpc npc/custom/umiro/zz_test_drop_${label}${run}.txt`, 1500); // its OnInit brings the monster out
+    let gid = findMob(t.mc.buf, name, spawnFrom);
+    for (let i = 0; i < 10 && !gid; i++) { await sleep(500); gid = findMob(t.mc.buf, name, spawnFrom); }
+    assert.ok(gid, `the ${name} came out`);
+    const hitFrom = t.mc.buf.length;
+    let stacks = [];
+    for (let i = 0; i < 20 && stacks.length < want; i++) {
+      attack(t, gid, true);
+      await sleep(1000);
+      stacks = [];
+      for (let j = hitFrom; j + 21 <= t.mc.buf.length; j++) if (t.mc.buf.readUInt16LE(j) === 0x0add && t.mc.buf.readUInt32LE(j + 6) === 502) stacks.push(t.mc.buf.readUInt16LE(j + 19));
+    }
+    results.push(`${name}: ${stacks.length} stacks (${stacks.join(', ') || 'none'})`); console.log('[e2e] drops:', results.at(-1), 'dead:', t.mc.buf.indexOf(Buffer.from([0x80, 0x00]), hitFrom) >= 0);
+    assert.equal(stacks.length, want, `${name}: ${want} stacks of Orange Potions`);
+    assert.ok(stacks.every((n) => n === 25), `${name}: every stack is 25`);
+    void from;
+  }
+  execFileSync('docker', ['exec', container, 'find', '/rathena/npc/custom/umiro', '-maxdepth', '1', '-name', 'zz_test_drop_*', '-delete']);
+  note('Boss and bounty drops', results.join('; '));
+  t.mc.ws.close();
+  return true;
+}
+
+const parts = { drops: dropsPart, start: startPart, tokens: tokensPart, tokens2: tokens2Part, quests: questPart, wilds: wildsPart, jobs: jobsPart, mounts: mountsPart, hidden: hiddenPart, woe: woePart, weather: weatherPart, classes: classesPart, skins: skinsPart, wanderers: wanderersPart, festival: festivalPart, treasure: treasurePart, today: todayPart, name: namePart, creation: creationPart, weapons: weaponsPart, teams: teamsPart, races: racesPart, raceclasses: raceClassesPart };
 let allOk = true;
 for (const name of ONLY) {
   const started = Date.now();

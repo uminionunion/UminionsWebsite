@@ -261,12 +261,12 @@ OnRaider:
 		announce "[Salem] Union Town is safe! The raiders are gone.", bc_all;
 		end;
 	}
-	announce "[Salem] Union Town is safe! Last thief caught by " + strcharinfo(0) + ". Everyone in town gets 3 Union Tokens.", bc_all;
+	announce "[Salem] Union Town is safe! Last thief caught by " + strcharinfo(0) + ".", bc_all;
 	// Pay everyone in town without attaching to them (someone may be in the middle of a dialog).
 	.@n = getmapunits(BL_PC, "umi_town", .@aid);
 	for (.@i = 0; .@i < .@n; .@i++) {
 		callfunc "F_UmiOweAid", 3, .@aid[.@i];
-		message convertpcinfo(.@aid[.@i], CPC_NAME), "[Salem] Thanks for defending Union Town: 3 Union Tokens.";
+		message convertpcinfo(.@aid[.@i], CPC_NAME), "[Salem] Thanks for defending Union Town.";
 	}
 	end;
 }

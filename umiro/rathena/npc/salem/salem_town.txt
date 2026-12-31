@@ -29,7 +29,7 @@ umi_town,140,150,4	script	Union Founder#umi	4_M_KNIGHT_GOLD,{
 		callfunc "F_UmiOwe", 10;
 		mes "[Union Founder]";
 		mes "Here you go: a Union Mount Whistle and Reins of Mount (any class can ride, +25% speed),";
-		mes "5 Union Spirit Scrolls and 10 Union Tokens for the Quartermaster in the Union Hall.";
+		mes "and 5 Union Spirit Scrolls.";
 		close;
 	case 2:
 		callfunc "F_SalemErrand", 0;
@@ -47,7 +47,7 @@ umi_town,140,150,4	script	Union Founder#umi	4_M_KNIGHT_GOLD,{
 		getitem 1500005, 2;  // Union Gift Box
 		mes "[Union Founder]";
 		mes "Our charter! I signed this the day the Union began. Thank you, " + strcharinfo(0) + ".";
-		mes "Take 50 Union Tokens and two Union Gift Boxes. The Union remembers its friends.";
+		mes "Take two Union Gift Boxes. The Union remembers its friends.";
 		announce "[Salem] " + strcharinfo(0) + " returned the Union's lost charter to the Founder!", bc_map;
 		close;
 	}
@@ -86,7 +86,7 @@ function	script	F_SalemErrand	{
 		getitem 1500005, 1;
 		callfunc "F_UmiOwe", 20;
 		mes "[WoE Herald]";
-		mes "The Founder's greetings! The Union thanks you: a Union Gift Box and 20 Union Tokens.";
+		mes "The Founder's greetings! The Union thanks you: a Union Gift Box.";
 		return 1;
 	}
 	return 0;
@@ -166,7 +166,7 @@ umi_town,136,134,4	script	Union Daily Gift#umi	4_TREASURE_BOX,{
 	#UMIRO_SALEM_DAILY = .@today;
 	callfunc "F_UmiOwe", .@tokens;
 	mes "[Union Daily Gift]";
-	mes .@tokens + " Union Tokens! Day " + #UMIRO_SALEM_STREAK + " in a row.";
+	mes "Day " + #UMIRO_SALEM_STREAK + " in a row! Every 7th day brings a Union Gift Box.";
 	if (#UMIRO_SALEM_STREAK % 7 == 0) {
 		getitem 1500005, 1;
 		mes "A full week: a Union Gift Box too!";

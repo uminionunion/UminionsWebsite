@@ -22,7 +22,7 @@ umi_crypt,124,244,4	script	Crypt Warden#umi	4_M_ORIENT01,{
 	mes "[Crypt Warden]";
 	mes "The Union kept its oldest ledgers down here. Now the dead keep them, and the Archivist rises every four hours.";
 	next;
-	switch (select("Crypt Sweep (daily)", "The Lost Ledger", "Trade 5 Ledger Pages for a token", "Back to Union Town", "Goodbye")) {
+	switch (select("Crypt Sweep (daily)", "The Lost Ledger", "", "Back to Union Town", "Goodbye")) {
 	case 1:
 		mes "[Crypt Warden]";
 		if (umi_crypt_day == .@today) { mes "You've swept the crypt today. Come back tomorrow."; close; }
@@ -30,7 +30,7 @@ umi_crypt,124,244,4	script	Crypt Warden#umi	4_M_ORIENT01,{
 		if (checkquest(70035, HUNTING) != 2) { mes "Not yet: 30 Crypt Ghouls and 15 Ledger Wraiths. Look in your quest log."; close; }
 		umi_crypt_day = .@today;
 		callfunc "F_UmiOwe", 5;
-		mes "The halls are quiet again. 5 Union Tokens for you.";
+		mes "The halls are quiet again.";
 		close2;
 		erasequest 70035;
 		end;
@@ -42,7 +42,7 @@ umi_crypt,124,244,4	script	Crypt Warden#umi	4_M_ORIENT01,{
 			umi_crypt_ledger = 1;
 			getitem 1500028, 1;
 			callfunc "F_UmiOwe", 30;
-			mes "With the Archivist gone, the ledger is ours again. Take this Union Lantern and 30 Union Tokens.";
+			mes "With the Archivist gone, the ledger is ours again. Take this Union Lantern. (It dropped 300 Orange Potions where it fell.)";
 			close2;
 			erasequest 70037;
 			end;
@@ -63,10 +63,10 @@ umi_crypt,124,244,4	script	Crypt Warden#umi	4_M_ORIENT01,{
 		end;
 	case 3:
 		mes "[Crypt Warden]";
-		if (countitem(1500027) < 5) { mes "5 Union Ledger Pages for a token. You have " + countitem(1500027) + "."; close; }
+		mes "That trade is closed."; close; // ~~the scale-for-a-token trade~~ (2026-12-31)
 		delitem 1500027, 5;
 		callfunc "F_UmiOwe", 1;
-		mes "A fair trade: 1 Union Token.";
+		mes "That trade is closed.";
 		close;
 	case 4:
 		warp "umi_town", 140, 145;
@@ -84,6 +84,7 @@ OnArchivist:
 
 OnArchivistDead:
 	if (!playerattached()) end; // cleared by a Game Master, not beaten
+	callfunc "F_UmiDropPotions", 300; // Salem (2026-12-31): the boss drops 300 Orange Potions, 25 to a stack
 	mapannounce "umi_crypt", "[Crypt Warden] " + strcharinfo(0) + " laid the Crypt Archivist to rest!", bc_map;
 	addrid 5, 1, "umi_crypt"; // 1: skip anyone mid-dialog, so nobody is interrupted
 	if (checkquest(70037) == 1) { completequest 70037; dispbottom "[Salem] The Crypt Archivist is gone: see the Crypt Warden."; }

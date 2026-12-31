@@ -136,7 +136,8 @@ export async function playWorld({ name, login, char, map, id: worldId }, usernam
   // Salem's new characters start in the Uminion Union Town (a custom map), not in an official town.
   // ~~Salem started in Union Town~~ (rounds 1 to 151). Since round 152 (Salem: "Salem should start in same place as loki and
   // odin") a new Salem or Loki character starts at rAthena's renewal start, the Izlude Academy (iz_int, iz_int01 to 04).
-  if ((name === 'Salem' || name === 'Loki') && wantSlot === null) assert.match(mapName.replace(/\.gat$/, ''), /^iz_int(0[1-4])?$/, `${name} start town`);
+  // ~~the Izlude Academy (iz_int)~~ Salem (2026-12-31): new characters start in the classic Novice Training Grounds (new_1-1 to new_5-1).
+  if ((name === 'Salem' || name === 'Loki') && wantSlot === null) assert.match(mapName.replace(/\.gat$/, ''), /^new_[1-5]-1$/, `${name} start town`);
   cc.ws.close();
 
   // 3. Map server: CZ_ENTER (0x0436, 23) -> ZC_ACCEPT_ENTER, then CZ_NOTIFY_ACTORINIT (0x007d) -> the world, and the welcome text.
