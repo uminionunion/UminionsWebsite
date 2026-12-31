@@ -1615,10 +1615,28 @@ shared files need a few lines each, because the board has to be reachable and ha
 | `uhub-api/server/index.ts`, `monitor.ts`, `site-settings.ts`, `soft-delete.ts`, `db-types.ts` (+ `schema-expected.ts`, made from it), `scripts/init-data.cjs` | start the board's routes, count its traffic, its settings, removals into DeletedContent, its tables in the schema guard | a few each |
 | 7 older tests | they checked the old button 24 / Traffic page count / quiet routes / upload list | a few each |
 
-A test merge with `main` (Dec 30, after v5.01.02) leaves **one** file for git to ask about: `uhub-api/tests/mobile-dashboard.test.mjs`, the
-phone-footer test, because `main` rewrote that same test for its own new bottom-left button while this board turns the bottom slot. The answer
-is to keep both sides' lines. Every other shared file combines by itself: button 24 is word for word `main`'s, the board is on button 20, and
-the board's lines in the hub file, `AdminHub.tsx` and the tests sit where `main` did not write. `dist/` always differs and is rebuilt after a merge.
+A test merge with `main` (Dec 31, after v5.01.03) leaves **four** files for git to ask about, `dist/` aside. In each, the answer is to keep
+both sides' lines:
+- `uhub-api/tests/mobile-dashboard.test.mjs`, the phone-footer test: `main` rewrote it for its own new bottom-left button while this board
+  turns the bottom slot (there since v5.01.02).
+- `CLAUDE.md`, `README.md` and `AdminHub.tsx`: the chatroom patch (W.004) adds its 22.082 lines and its `'chatrooms' | 'motions'` panels in the
+  same places where `main` added its own newer lines.
+
+~~After v5.01.02 only the mobile-dashboard test clashed~~ (out of date, W.004). Button 24 is still word for word `main`'s and the board is still
+on button 20. `dist/` always differs and is rebuilt after a merge.
+
+### W.004 v5.01.03 PatchPatch: the chatroom fixes on this branch (Dec 31, commit 8af55d09)
+
+- **Salem:** said to push the main channel's chatroom fixes (rooms #01–#30, README.md entry 22.082) on this branch as "v5.01.03 PatchPatch".
+  The main channel sent the patch in 19 pieces. Each matched its listed size and fingerprint, and the files they made matched the main
+  channel's copy exactly. Nothing in the job board's own files changed.
+- **What it brings** (full notes in README.md 22.082): each room shows only its own today, older messages move into an archive that keeps
+  names, every page runs on its own clock, the green new-message dots are lighter, chatroom 7 gets motions and votes, members can send 3
+  messages a minute, the chat has new looks, and the Admin Hub gets 💬 Chatrooms and 🗳 Motions.
+- **Merging with `main`:** the patch adds lines to `CLAUDE.md`, `README.md` and `AdminHub.tsx`, so these three now clash with `main` too (see
+  "Shared files" above). Keep both sides' lines.
+- **Undo:** `git revert 8af55d09`, then rebuild both `dist/` folders. README.md 22.082 says how to drop its new tables if wanted.
+- **Tests:** new `chatrooms-22082.test.mjs`; `waterfall-v501.test.mjs` still passes. Whole suite: 273 of 273.
 
 ### W.003 v5.01.02 LittlePatch: button 24 → button 20 (Dec 30)
 
