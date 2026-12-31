@@ -224,6 +224,9 @@ app.use(userPhotosRouter);
 // Register social media posts + feed routes
 app.use(socialPostsRouter);
 app.use(userChatroomsRouter); // 13.055
+app.use((await import('./chat-dots.js')).default); // 22.082 (Salem F): green dots, one read time per member per page
+app.use((await import('./chat-motions.js')).default); // 22.082 (Salem H): chatroom 7 motions, approvals, voting day, Admin Hub log
+app.use((await import('./chat-looks.js')).default); // 22.082 (Salem I.6): each page's chat title + background pictures (user id 1)
 app.use((await import('./radio-moderation.js')).default); // 22.034 (Salem C): Admin Hub → UnionRadio#15 moderation
 // Register broadcast/episode routes
 app.use(broadcastsRouter);
@@ -595,48 +598,9 @@ app.get('/api/chat/rooms-with-messages', async (req, res) => {
         res.status(500).json({ error: 'Internal server error' });
     }
 });
-// Chat unread status routes (authenticated users only)
-app.get('/api/chat/unread-status', authMiddleware, async (req, res) => {
-    try {
-        if (!req.user?.userId) {
-            res.status(401).json({ error: 'Not authenticated' });
-            return;
-        }
-        const unreadStatus = await db
-            .selectFrom('chatroom_unread_status')
-            .where('user_id', '=', req.user.userId)
-            .where('has_unread', '=', 1)
-            .selectAll()
-            .execute();
-        res.status(200).json(unreadStatus);
-    }
-    catch (error) {
-        console.error('[API] Error fetching unread status:', error);
-        res.status(500).json({ error: 'Internal server error' });
-    }
-});
-app.post('/api/chat/mark-as-read', authMiddleware, async (req, res) => {
-    try {
-        if (!req.user?.userId) {
-            res.status(401).json({ error: 'Not authenticated' });
-            return;
-        }
-        const { chatroomNumber } = req.body;
-        const sisterUnionNum = String(chatroomNumber).padStart(2, '0');
-        const roomName = `SisterUnion${sisterUnionNum}-chatroom-1`;
-        await db
-            .updateTable('chatroom_unread_status')
-            .set({ has_unread: 0 })
-            .where('user_id', '=', req.user.userId)
-            .where('chatroom_room_name', '=', roomName)
-            .execute();
-        res.status(200).json({ success: true });
-    }
-    catch (error) {
-        console.error('[API] Error marking as read:', error);
-        res.status(500).json({ error: 'Internal server error' });
-    }
-});
+// 22.082 (Salem F): the green-dot routes (/api/chat/unread-status, /api/chat/mark-as-read, /api/chat/page-activity) live in chat-dots.ts.
+// ~~Here: unread-status read chatroom_unread_status rows; mark-as-read cleared 'SisterUnion01-chatroom-1', a room name that never existed,
+// so the dot never cleared on the server.~~ (out of date)
 export async function startServer(port) {
     try {
         if (process.env.NODE_ENV === 'production') {

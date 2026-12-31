@@ -145,6 +145,7 @@ const useRotatingFeatureSlot = (intervalMs: number, enabled: boolean) => {
   return MOBILE_BOTTOM_ROTATION[step];
 };
 import { featuresOpenNow, refreshFeaturesOpen, mayUseMillionPixel, mayUseGardenBux } from '../../lib/features-open'; // 22.042; 22.050: mayUseMillionPixel; 22.052: mayUseGardenBux
+import { loadChatDots, markChatPageRead, unreadPages, type DotTimes } from '../../lib/chat-dots'; // 22.082 (Salem F): green dots
 import { peekSharedPost, clearSharedPost, peekSharedChat } from '../../lib/post-share'; // 22.052 (Salem): shared MemeBox / TheGardenBux posts; 22.053: chatrooms
 // Quest 25 (README 13.038): the Admin Hub and its carousel editor load only when a high-high-high admin opens them.
 const AdminHubModal = React.lazy(() => import('./AdminHub'));
@@ -208,6 +209,10 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   // 13.041: the 10,000 Customizable-Buttons live in ../custom-buttons/ (pages, actions, grid + scroll box; README section 3).
   const customButtonPager = useCustomButtonPager({ page: customizableButtonPage, setPage: setCustomizableButtonPage, isMobile, mobileSection });
   const [activeChatModal, setActiveChatModal] = useState<number | null>(null);
+  // 22.082 (Salem F): the open chat page (never lit) and the dot times (newest message per page, this person's read time per page).
+  const activeChatModalRef = useRef<number | null>(null);
+  activeChatModalRef.current = activeChatModal;
+  const chatDotTimes = useRef<{ latest: DotTimes; reads: DotTimes }>({ latest: {}, reads: {} });
   const [storeProducts, setStoreProducts] = useState<{ [key: number]: Product[] }>({});
   const [loadingStoreIds, setLoadingStoreIds] = useState<Set<number>>(new Set());
   const [storeProductErrors, setStoreProductErrors] = useState<{ [key: number]: string }>({});
@@ -585,63 +590,23 @@ useEffect(() => {
   }
 }, [isOpen, broadcastView]);
 
-  // Load unread chatroom status for logged-in users OR load rooms with messages for all users
+  // 22.082 (Salem F): the green dots. The newest-message time of each page and this person's read times (server for members, this
+  // browser for visitors: lib/chat-dots.ts). ~~Members: chatroom_unread_status rows; visitors: a dot on every page with any message~~ (out of date).
 useEffect(() => {
   let cancelled = false;
   if (isOpen) {
     setUnreadStatusError('');
-    // For logged-in users, get their unread status
-    if (user && user.id) {
-      fetch('/api/chat/unread-status', { credentials: 'include' })
-        .then(res => {
-          if (!res.ok) throw new Error(`Could not load unread chat status (HTTP ${res.status}).`);
-          return res.json();
-        })
-        .then(data => {
-          if (cancelled) return;
-          if (!Array.isArray(data)) throw new Error('The server returned invalid unread chat status.');
-          if (Array.isArray(data)) {
-            const unreadSet = new Set<number>();
-            data.forEach((item: any) => {
-              const match = typeof item.chatroom_room_name === 'string' && item.chatroom_room_name.match(/chatroom-(\d+)/);
-              if (match) {
-                // Extract the Sister Union number from the room name
-                const sisterUnionNum = parseInt(item.chatroom_room_name.split('-chatroom')[0].match(/\d+/)?.[0] || '0');
-                unreadSet.add(sisterUnionNum);
-              }
-            });
-            setUnreadChatrooms(unreadSet);
-            // Enable when debugging initial unread-room loading.
-            // console.log('[PROFILE] Loaded unread chatrooms for logged-in user:', Array.from(unreadSet));
-          }
-        })
-        .catch(error => {
-          if (cancelled) return;
-          console.error('[PROFILE] Error loading unread chatrooms:', error);
-          setUnreadStatusError(error instanceof Error ? error.message : 'Could not load unread chat status.');
-        });
-    } else {
-      // For non-logged-in users, show green circle for ANY room with messages
-      fetch('/api/chat/rooms-with-messages')
-        .then(res => {
-          if (!res.ok) throw new Error(`Could not load chatroom message status (HTTP ${res.status}).`);
-          return res.json();
-        })
-        .then(data => {
-          if (cancelled) return;
-          if (!Array.isArray(data)) throw new Error('The server returned invalid chatroom message status.');
-          if (Array.isArray(data)) {
-            const roomsWithMessagesSet = new Set<number>(data);
-            setUnreadChatrooms(roomsWithMessagesSet);
-            console.log('[PROFILE] Loaded rooms with messages for non-logged-in user:', Array.from(roomsWithMessagesSet));
-          }
-        })
-        .catch(error => {
-          if (cancelled) return;
-          console.error('[PROFILE] Error loading rooms with messages:', error);
-          setUnreadStatusError(error instanceof Error ? error.message : 'Could not load chatroom message status.');
-        });
-    }
+    loadChatDots(!!user?.id)
+      .then(({ latest, reads }) => {
+        if (cancelled) return;
+        chatDotTimes.current = { latest: { ...latest }, reads: { ...reads } };
+        setUnreadChatrooms(unreadPages(chatDotTimes.current.latest, chatDotTimes.current.reads, activeChatModalRef.current));
+      })
+      .catch(error => {
+        if (cancelled) return;
+        console.error('[PROFILE] Error loading the chat dots:', error);
+        setUnreadStatusError(error instanceof Error ? error.message : 'Could not load unread chat status.');
+      });
   }
   return () => { cancelled = true; };
 }, [user?.id, isOpen]);
@@ -943,7 +908,9 @@ useEffect(() => {
   const chat = peekSharedChat();
   if (!chat) return;
   setActiveChatModal(chat.page);
-  const needsLogin = 'userRoomId' in chat || [2, 4, 5, 6].includes(chat.room);
+  markPageRead(chat.page); // 22.082: a shared link opens the chat, so its dot clears too
+  // 22.082: ~~[2, 4, 5, 6]~~ (out of date: chatroom 7 needs a login too, and a shared link to it did not say so)
+  const needsLogin = 'userRoomId' in chat || [2, 4, 5, 6, 7].includes(chat.room);
   if (needsLogin && !user) {
     showUhubToast('Log in to join this chatroom.', { tone: 'orange' });
     onOpenAuthModal('login');
@@ -967,28 +934,7 @@ useEffect(() => {
   };
 }, [isOpen, centerView, broadcastView, isMobile, isDesktopCartOpen]);
 
-// Listen for new messages in chatrooms
-useEffect(() => {
-  const handleChatroomNewMessage = (event: Event) => {
-    const customEvent = event as CustomEvent;
-    const { chatroomNumber } = customEvent.detail;
-    
-    // Add to unread set if not already there
-    setUnreadChatrooms(prev => {
-      const newSet = new Set(prev);
-      newSet.add(chatroomNumber);
-      return newSet;
-    });
-    
-    console.log('[PROFILE] Chatroom', chatroomNumber, 'has new messages');
-  };
-  
-  window.addEventListener('chatroomNewMessage', handleChatroomNewMessage);
-  
-  return () => {
-    window.removeEventListener('chatroomNewMessage', handleChatroomNewMessage);
-  };
-}, []);
+// ~~Listen for 'chatroomNewMessage': the OPEN chat lit its own page's dot~~ (out of date, 22.082: the open page is read, never lit).
 
 // Fetch user stores data (all user stores with products)
   useEffect(() => {
@@ -1039,31 +985,24 @@ useEffect(() => {
 
     socketRef.current = socket;
 
-    // Listen for unread notifications from any chatroom
-    socket.on('chatroomUnreadNotification', (notification: { room: string; hasUnread: boolean }) => {
-      // Extract the chatroom number from the room name
-      // Room name format: "SisterUnion001NewEngland-chatroom-1"
-      const match = notification.room.match(/SisterUnion(\d+)/);
-      if (match) {
-        const chatroomNum = parseInt(match[1], 10);
-        setUnreadChatrooms(prev => {
-          const newSet = new Set(prev);
-          if (notification.hasUnread) {
-            newSet.add(chatroomNum);
-          } else {
-            newSet.delete(chatroomNum);
-          }
-          return newSet;
-        });
-        console.log(`[PROFILE] Green circle updated for chatroom: ${chatroomNum}`);
-      }
+    // 22.082 (Salem F): only this window asks for the dot notes; a page with a new message lights unless its chat is open (then it is read).
+    // ~~'chatroomUnreadNotification', sent to every visitor for every message~~ (out of date).
+    const watchDots = () => socket.emit('watchChatDots');
+    socket.on('connect', watchDots);
+    socket.on('chatPageActivity', (note: { page: number; at: string }) => {
+      const page = Number(note?.page);
+      if (!(page >= 1 && page <= 30) || typeof note?.at !== 'string') return;
+      chatDotTimes.current.latest[page] = note.at;
+      if (activeChatModalRef.current === page) chatDotTimes.current.reads[page] = note.at; // read as it arrives
+      setUnreadChatrooms(unreadPages(chatDotTimes.current.latest, chatDotTimes.current.reads, activeChatModalRef.current));
     });
 
     // 13.041: UmiMatch notifications (likes, Supah-Interested, matches, messages) for members who said Yes when signing up.
     socket.on('umimatchNotify', showUmiMatchNotification);
 
     return () => {
-      socket.off('chatroomUnreadNotification');
+      socket.off('connect', watchDots);
+      socket.off('chatPageActivity');
       socket.off('umimatchNotify', showUmiMatchNotification);
       socket.disconnect();
     };
@@ -1186,35 +1125,20 @@ const resetRightSection = () => {
   ];
   const MainUhubFeatureV001ForModalColors = Array.from({ length: 30 }, (_, i) => `hsl(${i * 12}, 70%, 50%)`);
 
+  // 22.082 (Salem F): opening a page's chat clears its dot and saves "read now"; closing it saves again (the messages read while it was open).
+  const markPageRead = (page: number) => {
+    chatDotTimes.current.reads[page] = new Date().toISOString();
+    setUnreadChatrooms(prev => { const next = new Set(prev); next.delete(page); return next; });
+    void markChatPageRead(page, !!user?.id).then(at => { chatDotTimes.current.reads[page] = at; });
+  };
   const handleUHomeHubClick = (buttonNumber: number) => {
     setActiveChatModal(buttonNumber);
-    // Clear the green circle for this chatroom
-    setUnreadChatrooms(prev => {
-      const newSet = new Set(prev);
-      newSet.delete(buttonNumber);
-      return newSet;
-    });
+    markPageRead(buttonNumber);
   };
   const handleCloseChatModal = async () => {
   if (activeChatModal !== null) {
-    // Mark chatroom as read
-    try {
-      await fetch('/api/chat/mark-as-read', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chatroomNumber: activeChatModal,
-        }),
-      });
-      
-      // Remove from unread set
-      const newUnread = new Set(unreadChatrooms);
-      newUnread.delete(activeChatModal);
-      setUnreadChatrooms(newUnread);
-      console.log('[PROFILE] Chatroom', activeChatModal, 'marked as read');
-    } catch (error) {
-      console.error('[PROFILE] Error marking chatroom as read:', error);
-    }
+    // ~~POST /api/chat/mark-as-read for 'SisterUnion01-chatroom-1', a room name that did not exist~~ (out of date, 22.082)
+    markPageRead(activeChatModal);
   }
   setActiveChatModal(null);
 };

@@ -5933,6 +5933,70 @@ button since itd be its own react page".
   `store_id` edit line in the Add Product window, the `forgetCheckoutDetails()` call in `useAuth.tsx`, `lib/forget-checkout.ts` and the
   forget-checkout route in the bridge; rebuild `dist/`.
 
+### 22.082 Chatrooms #01–#30, round 2: today-only rooms, a working midnight archive, room clocks, light green dots, chatroom 7 motions and new looks (2026-12-30)
+
+(Numbered 22.082 to follow the umiRO branch's entries 22.064–22.081, which are not on this branch. Built on the umiRO branch and moved onto
+this job-board branch as "PatchPatch".)
+
+- **What (Salem A–I, 2026-12-30):**
+  - **A/C (today only + midnight):** each room shows only the newest 10 messages of *its own* today; "View More?" adds the rest of today 50 at
+    a time. Every 60 s `sweepChatDays()` (`uhub-api/server/chat.ts`) moves every message older than the room's local midnight into
+    `ChatArchiveMessages` (with the username) and tells open windows (`messagesCleared`). **Bug fixed:** `chat_reset_schedule` was never filled,
+    so the old midnight archive never ran; that is why chatroom 10 showed days-old messages.
+  - **D/G (archive):** "Earlier days" (it was unreachable: `showArchive` was never set) reads `ChatArchiveMessages` 50 at a time, newest day
+    first, with day dividers and real names (it showed everyone as Anonymous). Old `chat_message_archives` blobs are copied into rows once
+    (marker `chat-archive-blobs-v1`). A reply to yesterday's message no longer says "removed".
+  - **E (room clocks):** `uhub-api/server/chat-days.ts` `pageTimeZone()`: pages 1–4 Eastern, 5–6 Central, 7 Mountain, 8 Pacific, 9–30 Eastern
+    (IANA zones, so daylight saving is right). Times are now sent with a `Z` (they showed off by the time-zone offset).
+  - **F (green dots):** `server/chat-dots.ts` keeps only the newest message time per page in memory and sends one tiny `chatPageActivity`
+    note per page at most every 3 s, only to open uHubs that asked (`watchChatDots`). A member's "last opened" is one row per page
+    (`ChatPageReads`, ≤ 30 per member, rows of deleted members removed at start-up); guests keep theirs in the browser
+    (`uhub-chat-reads-v1`). `chatroom_unread_status` is emptied at every start and no longer written. Opening a page clears its dot; the open
+    chat no longer lights its own dot. The old global "new message" broadcast to every visitor is gone.
+  - **H (chatroom 7 motions):** `server/chat-motions.ts` + browser `features/uminion/ChatMotionsPanel.tsx`. Make a Motion from 12:01 am on the
+    25th until the 30th ends (Salem's answer: it closes when voting begins, since a motion made on the 31st can't get its two checks;
+    ~~until 11:59 pm on the 31st~~), only in months with a 31st, in the page's own time zone; logged in, not anonymous; title ≤ 24,
+    text ≤ 10,000; numbers start at 301 per page ("[Motion 301]"). Two other members tick the green checks (the maker can't, one member can't
+    tick both); on the 31st "Time To Vote!" (✓/✗, changeable all day, tally hidden except for user id 1; the maker may vote on their own
+    motion once, and that vote can't be changed: Salem "Yes. Once."); results replace the buttons after
+    11:59 pm; nothing carries over. Page #10 has no motions. Talking-banned or chat-banned members can't tick or vote. At most 3 motions per member per
+    month in each page's chatroom 7 (Salem: "3 please per chatroom 7 per months"; `MOTIONS_PER_MEMBER_PER_CYCLE`, checked before the send count). Admin Hub → Members → 🗳 Motions (user id 1): who
+    voted (never how), makers/seconders/thirders, most motions, most passed, failed motions, by month and year.
+  - **I (looks):** title alone in the header; tab row only on page #10, every other page has "☰ < CH N >" centred above the room description;
+    under the message box: Make a Motion · Post Anonymously? · More options (3–25, disabled); the "<" arrow is gone. Bottom-left "A" shows or
+    hides Size+, Size−, T (text colour, every chat text incl. the description and "No messages yet today"), palette (background) and B
+    (next background picture). All colours are metallic gradients like UnionRadio's gold/platinum (`features/uminion/chat-look.ts`); choices
+    are kept per browser (`uhub-chat-look-v1`).
+  - **I.6 (Admin Hub → Pictures → 💬 Chatrooms, user id 1):** page and room titles, background pictures for area 1 (chat, a list: a random one
+    each time the chat opens), 2 (header), 3 (right panel), 4 (footer), "merge all 4" / "merge only 1 and 3". `server/chat-looks.ts`,
+    table `ChatroomLooks`, uploads in `uploads/chatroom-backgrounds` (through `safe-picture.ts`). **One-time seed** (marker
+    `chatroom-backgrounds-v1`): each page's area-1 list starts with its own store's product pictures (store #N → page N, merged "all").
+    It never runs again, so a picture you delete stays deleted after every deploy.
+- **Also fixed:** `mark-as-read` used a wrong room name; the shared link to room 7 didn't ask for login (now 2, 4, 5, 6, 7);
+  `roomHasMessages` read every row (now 1).
+- **New tables (init `uhub-api/scripts/init-chatrooms.cjs`, required at the end of `init-sweep-batches.cjs`):** `ChatInitMarkers`,
+  `ChatArchiveMessages`, `ChatPageReads`, `ChatMotions`, `ChatMotionVotes`, `ChatroomLooks`; columns `messages.motion_number`,
+  `messages.motion_title`; index `messages_room_time`. `db-types.ts` + `schema-expected.ts` updated.
+- **New routes:** `GET /api/chat/unread-status`, `POST /api/chat/mark-as-read` (both replaced the old ones), `GET /api/chat/page-activity`,
+  `GET /api/chat/motions/:page`, `POST /api/chat/motions/:id/approve`, `POST /api/chat/motions/:id/vote`, `GET /api/admin/motions`,
+  `GET /api/chatroom-looks/:page`, `GET /api/admin/chatroom-looks`, `PUT /api/admin/chatroom-looks/:page`,
+  `POST /api/admin/chatroom-looks/picture` (in `tests/upload-inventory.test.mjs`).
+- **B (sending limit, Salem's answer):** "nobdy should be able to send more than 3 messages per minute. After 3; within one minute; they have
+  to wait one minute." `makeChatSendLimiter` (`server/chat-days.ts`): the 3rd message inside a minute starts a one-minute wait, counted per
+  member (all their tabs), per connection, and per internet address for logged-out visitors; refused tries (wrong room, too long, bans, the
+  motion cap) cost nothing and never make the wait longer. The window shows "Wait 42s" on Send and puts a refused message back in the box.
+  A loose flood guard (20 tries per 10 s per connection) runs before the checks. ~~5 per 10 s per connection and 30 a minute per member~~
+  (21.002, out of date). Tests can shorten the minute with `UMINION_CHAT_SEND_WAIT_MS` (only when `NODE_ENV=test`).
+- **Tests:** new `uhub-api/tests/chatrooms-22082.test.mjs` (clock rules incl. daylight saving; a live API at three fake times: midnight
+  archive with names, Pacific day, 10/50 paging, archive pages, dots, every motion refusal, the 3-motion cap, checks, voting, the maker's
+  single vote, no motions on the 31st, 3 messages a minute for members and visitors, results, admin log, picture checks, seed not re-run).
+  Whole suite 297/297 on the umiRO branch; 273/273 on this job-board branch with PatchPatch applied. The chat window was also rendered on the server for pages 3, 7 and 10 (no crash; switcher,
+  page-10 tabs, A button and footer buttons present). No real browser was available, so the look itself wasn't seen.
+- **Undo:** `git revert` the commit, then rebuild both `dist/` folders. The new tables can stay (nothing reads them after the revert); to drop
+  them, stop uhub-api and in `database.sqlite` run `DROP TABLE ChatInitMarkers, ChatArchiveMessages, ChatPageReads, ChatMotions,
+  ChatMotionVotes, ChatroomLooks;` one table at a time. Archived messages live in `ChatArchiveMessages`, so copy that table out first if you
+  want to keep them.
+
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
 Written for whoever works on the store next, person or AI agent. Salem asked for "very highly detailed explanations … so future coders and ai

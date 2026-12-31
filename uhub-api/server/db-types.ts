@@ -98,6 +98,87 @@ export interface Messages {
   downvotes?: Generated<number>;
   reply_to_id?: number | null;
   auto_reported?: Generated<number>;
+  // 22.082 (Salem H): a chatroom-7 motion's message carries its number and title ("[Motion 301] uSalem")
+  motion_number?: number | null;
+  motion_title?: string | null;
+}
+
+/** 22.082 (Salem C, D, G): a chat message from an earlier day, with its writer's name kept (anonymous ones stay anonymous). */
+export interface ChatArchiveMessages {
+  id: Generated<number>;
+  original_id: number | null;
+  room: string;
+  user_id: number | null;
+  username: string | null;
+  content: string;
+  is_anonymous: Generated<number>;
+  anonymous_username: string | null;
+  timestamp: string | null;
+  reply_to_id: number | null;
+  upvotes: Generated<number>;
+  downvotes: Generated<number>;
+  motion_number: number | null;
+  motion_title: string | null;
+  local_day: string | null;
+  archived_at: Generated<string | null>;
+}
+
+/** 22.082 (Salem F): when a member last opened each Sister Union page's chat (one row per member per page, at most 30). */
+export interface ChatPageReads {
+  user_id: number;
+  page: number;
+  read_at: string;
+}
+
+/** 22.082 (Salem H): a motion made in a page's chatroom 7 (25th–31st of months with a 31st). */
+export interface ChatMotions {
+  id: Generated<number>;
+  number: number;
+  page: number;
+  cycle: string;
+  user_id: number;
+  title: string;
+  body: string;
+  message_id: number | null;
+  created_at: string;
+  seconded_by: number | null;
+  seconded_at: string | null;
+  thirded_by: number | null;
+  thirded_at: string | null;
+  status: string; // 'table' (waiting for a second and a third) | 'vote' (seconded + thirded) | 'closed'
+  result: string | null; // null while open | 'passed' | 'failed' | 'not-seconded'
+  yes_votes: Generated<number>;
+  no_votes: Generated<number>;
+  closed_at: string | null;
+}
+
+/** 22.082 (Salem H): one member's vote on one motion (1 = checkmark, -1 = X); changing it updates this one row. */
+export interface ChatMotionVotes {
+  id: Generated<number>;
+  motion_id: number;
+  user_id: number;
+  vote: number;
+  updated_at: string;
+}
+
+/** 22.082 (Salem I.6): each Sister Union page's chat title and background pictures, set by user id 1 in the Admin Hub. */
+export interface ChatroomLooks {
+  page: number;
+  title: string | null;
+  room_titles: string | null; // JSON {"1": "…", … "7": "…"}
+  bg1: string | null; // JSON list of picture addresses (one is picked each time the chat opens)
+  bg2: string | null;
+  bg3: string | null;
+  bg4: string | null;
+  merge_mode: Generated<string>; // 'none' | 'all' (1–4 as one picture) | '1and3' (chat + right panel as one picture)
+  updated_at: string | null;
+  updated_by: number | null;
+}
+
+/** 22.082: one-time jobs of the chatrooms that must never run twice (archive move, background fill). */
+export interface ChatInitMarkers {
+  name: string;
+  done_at: Generated<string | null>;
 }
 
 /** 13.055: one member's 👍 (1) or 👎 (-1) on a chat-room message. */
@@ -908,6 +989,12 @@ export interface DB {
   chat_reset_schedule: ChatResetSchedule;
   chatroom_unread_status: ChatroomUnreadStatus;
   messages: Messages;
+  ChatArchiveMessages: ChatArchiveMessages;
+  ChatPageReads: ChatPageReads;
+  ChatMotions: ChatMotions;
+  ChatMotionVotes: ChatMotionVotes;
+  ChatroomLooks: ChatroomLooks;
+  ChatInitMarkers: ChatInitMarkers;
   reports: Reports;
   FriendMessages: FriendMessages;
   CommunityBans: CommunityBans;

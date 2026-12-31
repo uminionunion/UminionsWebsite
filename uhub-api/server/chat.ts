@@ -8,13 +8,20 @@ import { validateInput } from './input-validation.js';
 import { JWT_SECRET } from './auth-middleware.js'; // Quest 24: one place reads the secret
 import { tokenVersionOk } from './session-cookie.js'; // 21.002
 import { isChatroom3, chatroom3Page, chatroom3Unlocked, checkChatroom3Password, mayTryChatroom3 } from './chatroom-lock.js'; // 21.005; 22.015 per room
-import { makeRateLimiter } from './request-guards.js'; // 21.002: chat message rate limit
-const chatBurst = makeRateLimiter(5, 10_000);
-const chatPerMinute = makeRateLimiter(30, 60_000);
+// ~~import { makeRateLimiter } from './request-guards.js'; const chatBurst = makeRateLimiter(5, 10_000); const chatPerMinute = makeRateLimiter(30, 60_000);~~
+// (21.002, out of date: Salem 2026-12-30 set 3 messages a minute, then a one-minute wait; makeChatSendLimiter in chat-days.ts)
+import { makeRateLimiter } from './request-guards.js';
+const sendTries = makeRateLimiter(20, 10_000); // tries of any kind per connection, before checks
+// The tests may shorten the minute (UMINION_CHAT_SEND_WAIT_MS, honoured only when NODE_ENV=test), so they don't wait a real minute.
+const testSendWait = process.env.NODE_ENV === 'test' ? Number(process.env.UMINION_CHAT_SEND_WAIT_MS) : NaN;
+const chatSendLimiter = Number.isFinite(testSendWait) && testSendWait > 0 ? makeChatSendLimiter(CHAT_SENDS_PER_MINUTE, testSendWait, testSendWait) : makeChatSendLimiter();
 import { accountBans, CHATS_BAN_TEXT } from './site-bans.js';
 import { autoReport, eitherBlocked, isTalkingBanned, TALKING_BANNED_TEXT } from './community.js';
 import { anonymousCode, chatRoomAccess, CHAT_MESSAGE_MAX, userRoomId } from './chat-rooms.js';
 import { applyVote, voteLevel } from './community-votes.js';
+import { CHAT_SENDS_PER_MINUTE, chatNow, makeChatSendLimiter, dayStart, isoTimestamp, localDay, MOTION_TEXT_MAX, pageOfRoom, roomTimeZone, sqliteTime } from './chat-days.js'; // 22.082
+import { CHAT_DOTS_ROOM, notePageActivity, setDotsIo, loadPageActivity } from './chat-dots.js'; // 22.082 (Salem F): green dots
+import { closeFinishedMotions, makeMotionMessage, motionCapProblem, MotionError, motionRefusal, setMotionsIo } from './chat-motions.js'; // 22.082 (Salem H): chatroom 7 motions
 
 interface UserPayload {
   userId: number;
@@ -27,102 +34,82 @@ interface SocketWithUser extends Socket {
 }
 
 // ===============================================
-// TIMEZONE & ARCHIVING HELPER FUNCTIONS
+// README 22.082 (Salem C, E, A, 2026-12-30): each room's day, the midnight move into the archive, and the green dots
 // ===============================================
-
-// Map room names to timezones
-const roomTimezoneMap: Record<string, string> = {
-  'SisterUnion001NewEngland-chatroom-1': 'EST',
-  'SisterUnion001NewEngland-chatroom-2': 'EST',
-  'SisterUnion001NewEngland-chatroom-3': 'EST',
-  'SisterUnion002CentralEastCoast-chatroom-1': 'EST',
-  'SisterUnion002CentralEastCoast-chatroom-2': 'EST',
-  'SisterUnion002CentralEastCoast-chatroom-3': 'EST',
-  'SisterUnion003SouthEast-chatroom-1': 'EST',
-  'SisterUnion003SouthEast-chatroom-2': 'EST',
-  'SisterUnion003SouthEast-chatroom-3': 'EST',
-  'SisterUnion004TheGreatLakesAndAppalachia-chatroom-1': 'EST',
-  'SisterUnion004TheGreatLakesAndAppalachia-chatroom-2': 'EST',
-  'SisterUnion004TheGreatLakesAndAppalachia-chatroom-3': 'EST',
-  'SisterUnion005CentralSouth-chatroom-1': 'CST',
-  'SisterUnion005CentralSouth-chatroom-2': 'CST',
-  'SisterUnion005CentralSouth-chatroom-3': 'CST',
-  'SisterUnion006CentralNorth-chatroom-1': 'CST',
-  'SisterUnion006CentralNorth-chatroom-2': 'CST',
-  'SisterUnion006CentralNorth-chatroom-3': 'CST',
-  'SisterUnion007SouthWest-chatroom-1': 'MST',
-  'SisterUnion007SouthWest-chatroom-2': 'MST',
-  'SisterUnion007SouthWest-chatroom-3': 'MST',
-  'SisterUnion008NorthWest-chatroom-1': 'PST',
-  'SisterUnion008NorthWest-chatroom-2': 'PST',
-  'SisterUnion008NorthWest-chatroom-3': 'PST',
-  'SisterUnion009International-chatroom-1': 'EST',
-  'SisterUnion009International-chatroom-2': 'EST',
-  'SisterUnion009International-chatroom-3': 'EST',
-  'SisterUnion010TheGreatHall-chatroom-1': 'EST',
-  'SisterUnion010TheGreatHall-chatroom-2': 'EST',
-  'SisterUnion010TheGreatHall-chatroom-3': 'EST',
-  'SisterUnion011WaterFall-chatroom-1': 'EST',
-  'SisterUnion011WaterFall-chatroom-2': 'EST',
-  'SisterUnion011WaterFall-chatroom-3': 'EST',
-  'SisterUnion012UnionEvent-chatroom-1': 'EST',
-  'SisterUnion012UnionEvent-chatroom-2': 'EST',
-  'SisterUnion012UnionEvent-chatroom-3': 'EST',
-  'SisterUnion013UnionSupport-chatroom-1': 'EST',
-  'SisterUnion013UnionSupport-chatroom-2': 'EST',
-  'SisterUnion013UnionSupport-chatroom-3': 'EST',
-  'SisterUnion014UnionNews-chatroom-1': 'MST',
-  'SisterUnion014UnionNews-chatroom-2': 'MST',
-  'SisterUnion014UnionNews-chatroom-3': 'MST',
-  'SisterUnion015UnionRadio-chatroom-1': 'MST',
-  'SisterUnion015UnionRadio-chatroom-2': 'MST',
-  'SisterUnion015UnionRadio-chatroom-3': 'MST',
-  'SisterUnion016UnionDrive-chatroom-1': 'EST',
-  'SisterUnion016UnionDrive-chatroom-2': 'EST',
-  'SisterUnion016UnionDrive-chatroom-3': 'EST',
-  'SisterUnion017UnionArchiveAndEducation-chatroom-1': 'EST',
-  'SisterUnion017UnionArchiveAndEducation-chatroom-2': 'EST',
-  'SisterUnion017UnionArchiveAndEducation-chatroom-3': 'EST',
-  'SisterUnion018UnionTech-chatroom-1': 'EST',
-  'SisterUnion018UnionTech-chatroom-2': 'EST',
-  'SisterUnion018UnionTech-chatroom-3': 'EST',
-  'SisterUnion019UnionPolitic-chatroom-1': 'EST',
-  'SisterUnion019UnionPolitic-chatroom-2': 'EST',
-  'SisterUnion019UnionPolitic-chatroom-3': 'EST',
-  'SisterUnion020UnionSAM-chatroom-1': 'EST',
-  'SisterUnion020UnionSAM-chatroom-2': 'EST',
-  'SisterUnion020UnionSAM-chatroom-3': 'EST',
-  'SisterUnion021UnionUkraineAndTheCrystalPalace-chatroom-1': 'EST',
-  'SisterUnion021UnionUkraineAndTheCrystalPalace-chatroom-2': 'EST',
-  'SisterUnion021UnionUkraineAndTheCrystalPalace-chatroom-3': 'EST',
-  'SisterUnion022FestyLove-chatroom-1': 'EST',
-  'SisterUnion022FestyLove-chatroom-2': 'EST',
-  'SisterUnion022FestyLove-chatroom-3': 'EST',
-  'SisterUnion023UnionLegal-chatroom-1': 'EST',
-  'SisterUnion023UnionLegal-chatroom-2': 'EST',
-  'SisterUnion023UnionLegal-chatroom-3': 'EST',
-  'SisterUnion024UnionMarket-chatroom-1': 'EST',
-  'SisterUnion024UnionMarket-chatroom-2': 'EST',
-  'SisterUnion024UnionMarket-chatroom-3': 'EST',
-  'SisterUnion025UnionArena-chatroom-1': 'EST',
-  'SisterUnion025UnionArena-chatroom-2': 'EST',
-  'SisterUnion025UnionArena-chatroom-3': 'EST',
-  'SisterUnion026UnionTradeEnergyAndCommunityWIFI-chatroom-1': 'EST',
-  'SisterUnion026UnionTradeEnergyAndCommunityWIFI-chatroom-2': 'EST',
-  'SisterUnion026UnionTradeEnergyAndCommunityWIFI-chatroom-3': 'EST',
-  'SisterUnion027Secret027-chatroom-1': 'EST',
-  'SisterUnion027Secret027-chatroom-2': 'EST',
-  'SisterUnion027Secret027-chatroom-3': 'EST',
-  'SisterUnion028Sports-chatroom-1': 'EST',
-  'SisterUnion028Sports-chatroom-2': 'EST',
-  'SisterUnion028Sports-chatroom-3': 'EST',
-  'SisterUnion029WheelsVehiclesAndeMods-chatroom-1': 'EST',
-  'SisterUnion029WheelsVehiclesAndeMods-chatroom-2': 'EST',
-  'SisterUnion029WheelsVehiclesAndeMods-chatroom-3': 'EST',
-  'SisterUnion030HousingAndHealthcare-chatroom-1': 'EST',
-  'SisterUnion030HousingAndHealthcare-chatroom-2': 'EST',
-  'SisterUnion030HousingAndHealthcare-chatroom-3': 'EST',
-};
+// ~~roomTimezoneMap (rooms 1–3 only, fixed −5/−6/−7/−8 offsets), checkAndArchiveIfNeeded (ran only when someone joined, and only for a
+// room with a chat_reset_schedule row, which nothing ever added, so messages piled up for days)~~ (out of date, 22.082). Now:
+//   - chat-days.ts gives each page its real time zone (Salem E: #01–#04 Eastern, #05–#06 Central, #07 Mountain, #08 Pacific, #09–#30
+//     Eastern; member-made rooms Eastern), so midnight follows daylight saving.
+//   - A room shows only messages from its own today (joinRoom / loadPreviousMessages ask for timestamp >= the room's local midnight), so an
+//     old message can never show even before the sweeper has moved it.
+//   - sweepChatDays() runs at start and every minute: every message from before its room's midnight moves into ChatArchiveMessages (one row
+//     per message, the writer's name kept: Salem D), its thumbs go with it, and the room is told to reload (messagesCleared).
+//   - The green dots live in chat-dots.ts (one read time per member per page, a small note to the hub windows that watch).
+const SWEEP_EVERY_MS = 60_000;
+let sweeping = false;
+/** Moves every message from before its room's local midnight into the archive. Returns how many moved, per room. */
+export async function sweepChatDays(now = chatNow()): Promise<Record<string, number>> {
+  if (sweeping) return {};
+  sweeping = true;
+  const moved: Record<string, number> = {};
+  try {
+    const rooms = await db.selectFrom('messages').select(['room', db.fn.min('timestamp').as('oldest')]).groupBy('room').execute();
+    for (const { room, oldest } of rooms) {
+      const start = sqliteTime(dayStart(now, roomTimeZone(room)));
+      if (!oldest || String(oldest) >= start) continue;
+      const count = await archiveRoomBefore(room, start);
+      if (count) {
+        moved[room] = count;
+        chatIo?.to(room).emit('messagesCleared', { room }); // the open windows reload: their "today" just began
+      }
+    }
+  } catch (error) {
+    console.error('[CHAT ARCHIVE] sweep failed:', error);
+  } finally {
+    sweeping = false;
+  }
+  return moved;
+}
+async function archiveRoomBefore(room: string, before: string): Promise<number> {
+  const timeZone = roomTimeZone(room);
+  return db.transaction().execute(async trx => {
+    const rows = await trx.selectFrom('messages').leftJoin('users', 'users.id', 'messages.user_id')
+      .select(['messages.id', 'messages.room', 'messages.user_id', 'messages.content', 'messages.is_anonymous', 'messages.anonymous_username',
+        'messages.timestamp', 'messages.reply_to_id', 'messages.upvotes', 'messages.downvotes', 'messages.motion_number', 'messages.motion_title',
+        'users.username'])
+      .where('messages.room', '=', room).where('messages.timestamp', '<', before).orderBy('messages.id').execute();
+    if (!rows.length) return 0;
+    for (const row of rows) {
+      const anonymous = !!Number(row.is_anonymous) || !row.user_id;
+      const stamp = isoTimestamp(row.timestamp);
+      await trx.insertInto('ChatArchiveMessages').values({
+        original_id: row.id, room: row.room, user_id: row.user_id ?? null, username: anonymous ? null : (row.username ?? null), content: row.content,
+        is_anonymous: anonymous ? 1 : 0, anonymous_username: anonymous ? (row.anonymous_username || 'Anonymous') : null, timestamp: row.timestamp ?? null,
+        reply_to_id: row.reply_to_id ?? null, upvotes: Number(row.upvotes) || 0, downvotes: Number(row.downvotes) || 0,
+        motion_number: row.motion_number ?? null, motion_title: row.motion_title ?? null, local_day: stamp ? localDay(new Date(stamp), timeZone) : null,
+      }).execute();
+    }
+    const ids = rows.map(r => r.id);
+    for (let i = 0; i < ids.length; i += 500) {
+      const part = ids.slice(i, i + 500);
+      await trx.deleteFrom('ChatMessageVotes').where('message_id', 'in', part).execute();
+      await trx.deleteFrom('messages').where('id', 'in', part).execute();
+    }
+    console.log(`[CHAT ARCHIVE] ${rows.length} message(s) of ${room} moved into the archive (before ${before} UTC)`);
+    return rows.length;
+  });
+}
+let sweepTimer: NodeJS.Timeout | null = null;
+/** Starts the minute sweeper (index.ts calls setupChat, which calls this once). */
+function startChatSweeper() {
+  if (sweepTimer) return;
+  const tick = async () => { await sweepChatDays(); await closeFinishedMotions(); };
+  void tick();
+  sweepTimer = setInterval(() => { void tick(); }, SWEEP_EVERY_MS);
+  sweepTimer.unref?.();
+}
+/** The room's today, as SQLite text ('YYYY-MM-DD HH:MM:SS' UTC): messages at or after it are "today". */
+const todayStartOf = (room: string, now = chatNow()) => sqliteTime(dayStart(now, roomTimeZone(room)));
 
 // 13.044: which rooms the public chat may use, and the anonymous names: chat-rooms.ts (chatRoomAccess, anonymousCode).
 
@@ -131,107 +118,11 @@ let presenceSource: Record<string, Record<string, unknown>> = {};
 export const chatPresence = () => Object.fromEntries(Object.entries(presenceSource)
   .map(([room, sockets]) => [room, Object.keys(sockets).length] as const).filter(([, n]) => n > 0));
 
-// Convert timezone offset to hours
-function getTimezoneOffset(timezone: string): number {
-  const offsets: Record<string, number> = {
-    'EST': -5,
-    'CST': -6,
-    'MST': -7,
-    'PST': -8,
-  };
-  return offsets[timezone] || 0;
-}
-
-// Get timezone for a room
-function getTimezoneForRoom(room: string): string {
-  return roomTimezoneMap[room] || 'EST';
-}
-
-// Check if we need to archive messages (if midnight has passed in the room's timezone)
-async function checkAndArchiveIfNeeded(room: string): Promise<boolean> {
-  try {
-    const timezone = getTimezoneForRoom(room);
-    
-    const resetRecord = await db
-      .selectFrom('chat_reset_schedule')
-      .where('room', '=', room)
-      .selectAll()
-      .executeTakeFirst();
-    
-    if (!resetRecord) {
-      console.log(`[CHAT ARCHIVE] No reset record for ${room}`);
-      return false;
-    }
-
-    const lastReset = new Date(resetRecord.last_reset_at);
-    const now = new Date();
-    
-    // Get current time in the room's timezone
-    const offset = getTimezoneOffset(timezone);
-    const tzNow = new Date(now.getTime() + (offset * 60 * 60 * 1000));
-    const tzLastReset = new Date(lastReset.getTime() + (offset * 60 * 60 * 1000));
-    
-    // Check if dates differ (midnight has passed)
-    const nowDate = tzNow.toISOString().split('T')[0];
-    const lastResetDate = tzLastReset.toISOString().split('T')[0];
-    
-    if (nowDate !== lastResetDate) {
-      console.log(`[CHAT ARCHIVE] Archiving ${room} (${timezone})`);
-      
-      // Get all current messages for this room
-      const messages = await db
-        .selectFrom('messages')
-        .where('room', '=', room)
-        .selectAll()
-        .execute();
-      
-      if (messages.length > 0) {
-        // Archive them
-        await db
-          .insertInto('chat_message_archives')
-          .values({
-            room,
-            archived_messages: JSON.stringify(messages),
-            archived_at: new Date().toISOString(),
-          })
-          .execute();
-        
-        console.log(`[CHAT ARCHIVE] Archived ${messages.length} messages for ${room}`);
-        
-        // Delete messages from current table (13.055: and their thumbs)
-        await db.deleteFrom('ChatMessageVotes').where('message_id', 'in', messages.map(m => m.id)).execute();
-        await db
-          .deleteFrom('messages')
-          .where('room', '=', room)
-          .execute();
-        
-        console.log(`[CHAT ARCHIVE] Cleared current messages for ${room}`);
-      }
-      
-      // Update last reset time
-      await db
-        .updateTable('chat_reset_schedule')
-        .set({ last_reset_at: new Date().toISOString() })
-        .where('room', '=', room)
-        .execute();
-      
-      return true;
-    }
-    
-    return false;
-  } catch (error) {
-    console.error(`[CHAT ARCHIVE] Error checking archive for ${room}:`, error);
-    return false;
-  }
-}
-
 // Quest 59: how many of today's newest messages a chat shows the moment it opens.
 const FIRST_MESSAGES = 10;
-
-// Get base room name from full room name (removes -chatroom-X)
-function getBaseRoom(room: string): string {
-  return room.replace(/-chatroom-\d+$/, '');
-}
+// 22.082 (Salem A): "View More?" brings the rest of today 50 at a time; the archive pages back through earlier days 50 at a time.
+const MORE_MESSAGES = 50;
+const ARCHIVE_PAGE = 50;
 
 // ===============================================
 // README 13.055 (Salem, question K): thumbs, replies, member-made rooms
@@ -264,6 +155,7 @@ export async function kickFromUserRoom(roomId: number, userId: number) {
 type ChatRow = {
   id: number; content: string; is_anonymous: unknown; timestamp: string | null; username: string | null; anonymous_username: string | null;
   upvotes?: number | null; downvotes?: number | null; reply_to_id?: number | null;
+  motion_number?: number | null; motion_title?: string | null; // 22.082 (Salem H)
 };
 const shownName = (row: { is_anonymous: unknown; username: string | null; anonymous_username: string | null }) =>
   (row.is_anonymous || !row.username ? row.anonymous_username || 'Anonymous' : row.username);
@@ -277,6 +169,13 @@ async function formatChatRows(rows: ChatRow[], viewerId: number | null | undefin
       .where('messages.id', 'in', replyIds).execute()
     : [];
   const replyMap = new Map(replied.map(r => [r.id, { id: r.id, username: shownName(r), content: r.content.slice(0, 140) }]));
+  // 22.082: a reply to a message of an earlier day finds it in the archive (it used to read "(this message was removed)" after midnight).
+  const missing = replyIds.filter(id => !replyMap.has(id));
+  if (missing.length) {
+    const archived = await db.selectFrom('ChatArchiveMessages').select(['original_id', 'content', 'is_anonymous', 'anonymous_username', 'username'])
+      .where('original_id', 'in', missing).execute();
+    for (const r of archived) if (r.original_id) replyMap.set(r.original_id, { id: r.original_id, username: shownName(r), content: r.content.slice(0, 140) });
+  }
   const ids = rows.map(r => r.id);
   const mine = viewerId && ids.length
     ? await db.selectFrom('ChatMessageVotes').select(['message_id', 'vote_type']).where('user_id', '=', viewerId).where('message_id', 'in', ids).execute()
@@ -287,16 +186,18 @@ async function formatChatRows(rows: ChatRow[], viewerId: number | null | undefin
     content: msg.content,
     username: shownName(msg),
     is_anonymous: !!msg.is_anonymous,
-    timestamp: msg.timestamp,
+    timestamp: isoTimestamp(msg.timestamp), // 22.082: with a Z, so browsers show the right time (SQLite's text has no time zone)
     upvotes: Number(msg.upvotes) || 0,
     downvotes: Number(msg.downvotes) || 0,
     myVote: myVotes.get(msg.id) || 0,
+    motionNumber: msg.motion_number ?? null, // 22.082 (Salem H): shown as "[Motion 301]" in front of the name
+    motionTitle: msg.motion_title ?? null,
     replyTo: msg.reply_to_id ? replyMap.get(msg.reply_to_id) || { id: msg.reply_to_id, username: '', content: '(this message was removed)' } : null,
   }));
 }
 
 const CHAT_COLUMNS = ['messages.id', 'messages.content', 'messages.is_anonymous', 'messages.timestamp', 'users.username', 'messages.anonymous_username',
-  'messages.upvotes', 'messages.downvotes', 'messages.reply_to_id'] as const;
+  'messages.upvotes', 'messages.downvotes', 'messages.reply_to_id', 'messages.motion_number', 'messages.motion_title'] as const;
 
 // ===============================================
 // MAIN SETUP FUNCTION
@@ -323,6 +224,11 @@ export function setupChat(io: SocketIOServer) {
   };
   chatIo = io; // 13.055
   presenceSource = usersInRooms; // 13.044: read (counts only) by the site-health Connections page
+  // 22.082: the green dots and the motions tell the right sockets about changes; the minute sweeper moves old days into the archive.
+  setDotsIo(io);
+  setMotionsIo(io);
+  void loadPageActivity();
+  startChatSweeper();
   
   // ✅ FIXED: Track anonymous IDs per socket (assigned at connection)
   const socketAnonIds: Map<string, string> = new Map();
@@ -425,6 +331,8 @@ export function setupChat(io: SocketIOServer) {
 
     // 22.025: "Post Anonymously?" switched on or off in the browser.
     socket.on('chatAnonymous', (on: unknown) => { setPostsAnonymously(socket, on === true); });
+    // 22.082 (Salem F): the uHub window asks for the green-dot notes (a page got a new message). Nobody else gets them.
+    socket.on('watchChatDots', () => { socket.join(CHAT_DOTS_ROOM); });
 
     socket.on('joinRoom', async (room) => {
       if (await refused(room)) return;
@@ -454,21 +362,16 @@ export function setupChat(io: SocketIOServer) {
       usersInRooms[room][socket.id] = { username: displayName, anonymous: !socket.user || !!(socket.data as any).postsAnonymously };
       sendRoomPeople(room);
       
-      // Check and archive if needed (at midnight based on timezone)
-      const archived = await checkAndArchiveIfNeeded(room);
-      if (archived) {
-        // Notify clients that messages have been cleared
-        io.to(room).emit('messagesCleared');
-      }
-
       try {
-        // Quest 59 (2026-12-12): the newest 10 of today (the table only holds today's messages; older days are archived),
-        // asking for 11 to know whether "View More?" is needed. ~~Newest 3 plus a count of the whole room~~ (out of date).
+        // Quest 59 (2026-12-12): the newest 10, asking for 11 to know whether "View More?" is needed. ~~Newest 3 plus a count~~ (out of date).
         // 13.055: + thumbs, replies and the viewer's own vote (formatChatRows).
+        // 22.082 (Salem A): only messages of the room's own today (from its local midnight). ~~Every message still in the table~~ (out of
+        // date: the midnight move never ran, so days-old messages showed before "View More?" was pressed).
         const messagesDescWithExtra = await db
           .selectFrom('messages')
           .leftJoin('users', 'users.id', 'messages.user_id')
           .where('room', '=', room)
+          .where('messages.timestamp', '>=', todayStartOf(room))
           .orderBy('messages.id', 'desc')
           .limit(FIRST_MESSAGES + 1)
           .select(CHAT_COLUMNS as any)
@@ -491,12 +394,14 @@ export function setupChat(io: SocketIOServer) {
           .leftJoin('users', 'users.id', 'messages.user_id')
           .where('room', '=', room)
           .where('messages.id', '<', Number(beforeId) || 0)
+          .where('messages.timestamp', '>=', todayStartOf(room)) // 22.082 (Salem A): "View More?" stays inside today; earlier days = Archive
           .orderBy('messages.id', 'desc')
-          .limit(50)
+          .limit(MORE_MESSAGES + 1)
           .select(CHAT_COLUMNS as any)
           .execute() as unknown as ChatRow[];
-        const formattedMessages = await formatChatRows([...messagesDesc].reverse(), socket.user?.userId);
-        socket.emit('loadedPreviousMessages', { messages: formattedMessages, hasMore: messagesDesc.length === 50 });
+        const formattedMessages = await formatChatRows(messagesDesc.slice(0, MORE_MESSAGES).reverse(), socket.user?.userId);
+        // ~~hasMore: messagesDesc.length === 50~~ (out of date: a page of exactly 50 showed one more empty "View More?")
+        socket.emit('loadedPreviousMessages', { room, messages: formattedMessages, hasMore: messagesDesc.length > MORE_MESSAGES });
       } catch (error) {
         console.error(`Error loading previous messages for ${room}:`, error);
         socket.emit('error', { message: 'Failed to load previous messages' });
@@ -504,65 +409,60 @@ export function setupChat(io: SocketIOServer) {
     });
 
     // NEW: Load archived messages
-    socket.on('loadArchivedMessages', async (data: { room: string; offset: number }) => {
-      const { room, offset } = data || ({} as any);
+    // 22.082 (Salem D, G): earlier days, 50 messages at a time, newest first going back (the browser asks for the next 50 only when the
+    // reader presses "Older messages"). Names are kept; anonymous posts stay anonymous. ~~Every day's whole JSON blob of the room was read
+    // on each press, then one picked by its offset, and every member showed as "Anonymous"~~ (out of date).
+    socket.on('loadArchivedMessages', async (data: { room: string; beforeId?: number }) => {
+      const room = data?.room;
       if (await refused(room)) return;
       try {
-        // Get archived messages for this room, ordered by date descending (most recent first)
-        const archives = await db
-          .selectFrom('chat_message_archives')
-          .where('room', '=', room)
-          .orderBy('archived_at', 'desc')
-          .select(['id', 'archived_messages', 'archived_at'])
-          .execute();
-        
-        // Skip to the offset archive batch
-        const archive = archives[offset];
-        
-        if (archive) {
-          const messages = JSON.parse(archive.archived_messages);
-          
-          // Format messages
-          const formattedMessages = messages.map((msg: any) => ({
-            id: msg.id,
-            content: msg.content,
-            username: msg.anonymous_username || 'Anonymous',
-            is_anonymous: msg.is_anonymous === 1,
-            timestamp: msg.timestamp,
-          }));
-          
-          socket.emit('loadedArchivedMessages', {
-            messages: formattedMessages,
-            hasMore: offset < archives.length - 1,
-            offset: offset + 1,
-            archivedAt: archive.archived_at,
-          });
-        } else {
-          socket.emit('loadedArchivedMessages', {
-            messages: [],
-            hasMore: false,
-            offset: offset,
-          });
-        }
+        const beforeId = Number(data?.beforeId) || 0;
+        let query = db.selectFrom('ChatArchiveMessages')
+          .select(['id', 'original_id', 'content', 'is_anonymous', 'anonymous_username', 'username', 'timestamp', 'local_day', 'upvotes', 'downvotes',
+            'motion_number', 'motion_title'])
+          .where('room', '=', room);
+        if (beforeId > 0) query = query.where('id', '<', beforeId);
+        const rows = await query.orderBy('id', 'desc').limit(ARCHIVE_PAGE + 1).execute();
+        const page = rows.slice(0, ARCHIVE_PAGE).reverse();
+        socket.emit('loadedArchivedMessages', {
+          room,
+          messages: page.map(r => ({
+            id: r.original_id || -r.id, archiveId: r.id, content: r.content, username: shownName(r), is_anonymous: !!Number(r.is_anonymous),
+            timestamp: isoTimestamp(r.timestamp), day: r.local_day, upvotes: Number(r.upvotes) || 0, downvotes: Number(r.downvotes) || 0,
+            motionNumber: r.motion_number ?? null, motionTitle: r.motion_title ?? null,
+          })),
+          hasMore: rows.length > ARCHIVE_PAGE,
+          nextBeforeId: page.length ? page[0].id : null,
+          first: !beforeId,
+        });
       } catch (error) {
         console.error(`Error loading archived messages for ${room}:`, error);
         socket.emit('error', { message: 'Failed to load archived messages' });
       }
     });
 
-    socket.on('sendMessage', async (data: { room: string; content: string; isAnonymous: boolean; replyToId?: number }) => {
+    socket.on('sendMessage', async (data: { room: string; content: string; isAnonymous: boolean; replyToId?: number; motion?: { title?: string } }) => {
       const { room, isAnonymous } = data || ({} as any);
       if (socket.user && typeof isAnonymous === 'boolean') setPostsAnonymously(socket, isAnonymous); // 22.025: older pages send it only here
-      // 21.002: at most 5 messages per 10 seconds per connection, and 30 a minute per member.
-      if (!chatBurst(socket.id) || (socket.user && !chatPerMinute(String(socket.user.userId)))) {
-        socket.emit('error', { message: 'You are sending messages too fast. Wait a moment.' });
-        return;
-      }
+      // A cheap guard against floods of broken tries (they are refused before the 3-a-minute count, which counts only real sends).
+      if (!sendTries(socket.id)) { socket.emit('error', { message: 'Too many tries. Wait a moment.' }); return; }
       if (await refused(room)) return;
       const content = typeof data?.content === 'string' ? data.content.trim() : '';
-      if (!content || content.length > CHAT_MESSAGE_MAX) {
-        socket.emit('error', { message: `Messages must be 1 to ${CHAT_MESSAGE_MAX} characters.` });
+      // 22.082 (Salem H): "Make a Motion" in chatroom 7 (25th–31st, months with a 31st, logged in, not anonymous): up to 10,000 characters
+      // and a title of up to 24. Every other message keeps the 2,000-character limit.
+      const isMotion = !!data?.motion && typeof data.motion === 'object';
+      const motionTitle = isMotion ? String(data.motion?.title ?? '').replace(/\s+/g, ' ').trim() : '';
+      const limit = isMotion ? MOTION_TEXT_MAX : CHAT_MESSAGE_MAX;
+      if (!content || content.length > limit) {
+        socket.emit('error', { message: `${isMotion ? 'A motion' : 'Messages'} must be 1 to ${limit.toLocaleString('en-US')} characters.` });
         return;
+      }
+      if (isMotion) {
+        const problem = motionRefusal(socket.user?.userId ?? null, room, isAnonymous === true || !!(socket.data as any).postsAnonymously, motionTitle);
+        if (problem) { socket.emit('error', { message: problem, code: 'motion-refused' }); return; }
+        // Salem 2026-12-30: 3 motions per member per month in each page's chatroom 7 (checked again when it is saved).
+        const capProblem = await motionCapProblem(socket.user!.userId, room);
+        if (capProblem) { socket.emit('error', { message: capProblem, code: 'motion-refused' }); return; }
       }
       if (socket.user && await isTalkingBanned(socket.user.userId)) {
         socket.emit('error', { message: TALKING_BANNED_TEXT });
@@ -571,6 +471,17 @@ export function setupChat(io: SocketIOServer) {
       // 13.055: banned from the chat rooms (Reports → Ban from chats): may read, not write.
       if (socket.user && (await accountBans(socket.user.userId)).chatsBanned) {
         socket.emit('error', { message: CHATS_BAN_TEXT });
+        return;
+      }
+      // Salem 2026-12-30: nobody sends more than 3 messages a minute; after 3 within one minute they wait one minute. Counted per member
+      // (all their connections together), per connection, and for logged-out visitors also per internet address. A refused try costs nothing.
+      const sendKeys = [`c:${socket.id}`];
+      if (socket.user) sendKeys.push(`u:${socket.user.userId}`);
+      else sendKeys.push(`a:${String(socket.handshake.headers['x-forwarded-for'] || socket.handshake.address || '').split(',')[0].trim()}`);
+      const sendAnswer = chatSendLimiter.trySend(sendKeys, chatNow().getTime());
+      if ('waitMs' in sendAnswer) {
+        const seconds = Math.max(1, Math.ceil(sendAnswer.waitMs / 1000));
+        socket.emit('error', { code: 'too-fast', waitMs: sendAnswer.waitMs, message: `You can send ${CHAT_SENDS_PER_MINUTE} messages a minute. Please wait ${seconds} second${seconds === 1 ? '' : 's'}.` });
         return;
       }
       // 13.055: a reply must point at a message in the same room.
@@ -606,19 +517,21 @@ export function setupChat(io: SocketIOServer) {
           anonymousUsername = socketAnonIds.get(socket.id) || 'Anonymous';
         }
 
-        // Save message to database
-        const newMessage = await db
-          .insertInto('messages')
-          .values({
-            content,
-            room,
-            user_id: userId,
-            is_anonymous: isAnon as any,
-            anonymous_username: anonymousUsername,
-            reply_to_id: replyToId,
-          })
-          .returningAll()
-          .executeTakeFirst();
+        // Save message to database (22.082: a motion is saved with its motion row, in one step: makeMotionMessage)
+        const newMessage = isMotion && userId
+          ? await makeMotionMessage({ userId, room, content, title: motionTitle, replyToId })
+          : await db
+            .insertInto('messages')
+            .values({
+              content,
+              room,
+              user_id: userId,
+              is_anonymous: isAnon as any,
+              anonymous_username: anonymousUsername,
+              reply_to_id: replyToId,
+            })
+            .returningAll()
+            .executeTakeFirst();
 
         if (newMessage) {
           // 13.055: a member-made room moves to the top of the room list when someone writes in it.
@@ -644,48 +557,14 @@ export function setupChat(io: SocketIOServer) {
           // 22.058 (v3.7): a reply makes the phone of the person replied to buzz (not their own reply, not across a block).
           if (replyToId) void notifyChatReply(replyToId, userId, isAnon === 1 ? null : displayUsername, room);
 
-          // ✅ UPDATE UNREAD STATUS FOR LOGGED-IN USERS
-          if (socket.user?.userId) {
-            const socketsInRoom = await io.in(room).fetchSockets();
-            const userIdsToUpdate = new Set<number>();
-            
-            socketsInRoom.forEach(s => {
-              const userSocket = s as unknown as SocketWithUser;
-              if (userSocket.user?.userId && userSocket.user.userId !== socket.user.userId) {
-                userIdsToUpdate.add(userSocket.user.userId);
-              }
-            });
-            
-            for (const userId of userIdsToUpdate) {
-              try {
-                await db
-                  .insertInto('chatroom_unread_status')
-                  .values({
-                    user_id: userId,
-                    chatroom_room_name: room,
-                    has_unread: 1,
-                  })
-                  .onConflict(oc =>
-                    oc
-                      .columns(['user_id', 'chatroom_room_name'])
-                      .doUpdateSet({ has_unread: 1 })
-                  )
-                  .execute();
-              } catch (err) {
-                console.error(`[CHAT] Error updating unread status for user ${userId}:`, err);
-              }
-            }
-          }
-
-          // ✅ EMIT REAL-TIME NOTIFICATION TO ALL CONNECTED USERS
-          console.log(`[CHAT] Broadcasting unread notification for room: ${room}`);
-          io.emit('chatroomUnreadNotification', {
-            room: room,
-            hasUnread: true,
-            messageCount: 1,
-          });
+          // 22.082 (Salem F): the green dot. ~~A chatroom_unread_status row for every member already IN the room (the wrong people), and a
+          // note to EVERY connected visitor on every message~~ (out of date). Now the page's newest-message time is noted (chat-dots.ts) and
+          // only the uHub windows that watch the dots get one small note per page, at most every few seconds.
+          const page = pageOfRoom(room);
+          if (page) notePageActivity(page, new Date().toISOString());
         }
       } catch (error) {
+        if (error instanceof MotionError) { socket.emit('error', { message: error.message, code: 'motion-refused' }); return; } // 22.082
         console.error('Error saving message:', error);
         socket.emit('error', { message: 'Failed to send message' });
       }
@@ -782,13 +661,9 @@ export function setupChat(io: SocketIOServer) {
 // Export a helper function to check if room has messages
 export async function roomHasMessages(room: string): Promise<boolean> {
   try {
-    const messageCount = await db
-      .selectFrom('messages')
-      .where('room', '=', room)
-      .selectAll()
-      .execute();
-    
-    return messageCount.length > 0;
+    // 22.082: one row at most. ~~selectAll() read every message of the room to count them~~ (out of date).
+    const one = await db.selectFrom('messages').select('id').where('room', '=', room).limit(1).executeTakeFirst();
+    return !!one;
   } catch (error) {
     console.error(`[CHAT] Error checking messages for room ${room}:`, error);
     return false;

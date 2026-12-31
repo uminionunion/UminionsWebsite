@@ -80,7 +80,31 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
     howTo: [{ title: 'Change a uHome-Hub button', steps: ['Press 30BKG.', 'Type a title and/or press Add image / Change image (Remove image takes it off).', 'Press Save.'] }],
   },
 
+  {
+    // 22.082 (Salem I.6, 2026-12-30)
+    id: 'chatrooms-admin', section: 'Admin Hub: Pictures + carousels', title: 'Chatrooms (titles + backgrounds)', where: 'Admin Hub → Pictures + carousels → 💬 Chatrooms', who: ['userOne'], covers: ['💬 Chatrooms'],
+    what: 'For each Sister Union page #01–#30: the chat window\'s title (top left), a different title while one chatroom is open (optional), and its background pictures. Area 1 = the messages, 2 = the header, 3 = the right panel, 4 = the footer. "Background image 1" is a list: the chat picks one at random each time it opens, and visitors can walk through them with the B button (under A, bottom left of the chat). The first list of every page was filled once from that page\'s store pictures (the Mountain button\'s stores); a picture you remove stays removed, even after the site restarts.',
+    collects: ['Nothing from members. The titles and the picture addresses are saved in ChatroomLooks; uploaded pictures are checked and re-saved (camera data dropped) in uploads/chatroom-backgrounds.'],
+    howTo: [
+      { title: 'Change a chat\'s title', steps: ['Press 💬 Chatrooms.', 'Pick the page.', 'Type the title (blank = the page\'s own name + " Chat").', 'Press Save. Open chats show it the next time they open.'] },
+      { title: 'Remove a picture that should not be there', steps: ['Pick the page.', 'Under "1 · Background image 1", press the bin under that picture.', 'Press Save.'] },
+      { title: 'Add pictures or change how they join', steps: ['Press Add pictures (one or several at once; JPG, PNG, WebP or a phone\'s HEIC, 15 MB each).', 'Pick Separate, "Merge all 4" or "Merge only 1 and 3"; the small drawing shows which areas share one picture.', 'Press Save.'] },
+    ],
+  },
+
   // ───────────────────────── Members + reports ─────────────────────────
+  {
+    // 22.082 (Salem H, 2026-12-30)
+    id: 'motions-admin', section: 'Admin Hub: Members + reports', title: 'Motions (chatroom 7)', where: 'Admin Hub → Members + reports → 🗳 Motions', who: ['userOne'], covers: ['🗳 Motions'],
+    what: 'Every motion made in chatroom 7 of every page, by month and year: who made it, who gave its first and second approval and when, its text, whether it passed and with how many ✓ and ✗. While a vote is open (the 31st), you also see its live tally (nobody else does). Each month lists who voted, never which way. At the top: totals, who made the most motions, who made the most passed motions, and the motions that did not pass.',
+    collects: ['Each motion (title, text, maker, the two approvers, times), and one vote row per member per motion (kept so a vote counts once and can be changed on the day). Members only ever see the results.'],
+    howTo: [{ title: 'How a motion moves', steps: [
+      'From 12:01am on the 25th (months with a 31st, the page\'s own time zone) a logged-in member who is not posting anonymously presses Make a Motion in chatroom 7: a title of up to 24 characters and up to 10,000 characters. Numbers start at Motion 301.',
+      'Until the end of the 30th it sits in "Motions on the Table". Another member clicks the first green checkmark, then a different member the second. The maker can click neither. Then it moves to "Motions to Vote on: (on the 31st:)".',
+      'From 12:01am to 11:59pm on the 31st everyone logged in votes ✓ or ✗ in "Time To Vote!" (they can change it all day; it counts once).',
+      'At 11:59pm the votes are counted: more ✓ than ✗ = passed. The results stay in chatroom 7 until the next 25th of a month with a 31st. Nothing carries over.',
+    ] }],
+  },
   {
     id: 'reports', section: 'Admin Hub: Members + reports', title: 'Reports', where: 'Admin Hub → Members + reports → Reports (also inside Traffic → page 15 UnionRadio)', who: ['top'], covers: ['Reports'],
     what: 'One list of every report: chat rooms, World Feed, direct messages and profiles, MemeBox, UnionRadio and unionTV#15. Each report has a copy of what was reported, who reported it (or "Automatic" when net dislikes reach 10), and ID numbers.',

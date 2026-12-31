@@ -39,6 +39,8 @@ const KNOWN = {
   'store/routes.ts POST /api/store/my-sales/:id/photos': 'fileupload',
   'store/routes.ts POST /api/store/my-sales/:id/shipped': 'fileupload',
   'store/routes.ts POST /api/store/admin/woo-items/:wcId': 'fileupload',
+  // 22.082 (Salem I.6): Admin Hub → 💬 Chatrooms (user id 1 only): one background picture at a time, 15 MB, JPG/PNG/WebP/HEIC through safe-picture.ts.
+  'chat-looks.ts POST /api/admin/chatroom-looks/picture': 'fileupload',
 };
 
 function uploadRoutes() {

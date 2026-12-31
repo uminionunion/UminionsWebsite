@@ -1900,3 +1900,26 @@ img.uhub-skeleton { font-size: 0; }
   .uhub-root .uhub-waterfall-ticker { white-space: normal; }
   .uhub-root .uhub-waterfall-ticker > span { animation: none; padding-left: 0; }
 }
+/* README 22.082 (Salem I.3, 2026-12-30): the uHome-Hub chatrooms #01–#30.
+   Every text of the chat is drawn with the chosen colour as a metallic gradient (like UnionRadio's gold and platinum), and "Size+ / Size-"
+   scale every text: the window's font-size is 16px × --uhub-chat-scale, and inside it the usual Tailwind sizes count in em instead of rem.
+   ~~style={{ color: currentFontColor }} on a few parts (the title and Users Online changed, the room description and "No messages yet" did not)~~
+   (out of date). */
+.uhub-root .uhub-chat-modal { font-size: calc(16px * var(--uhub-chat-scale, 1)); }
+.uhub-root .uhub-chat-modal .text-xs { font-size: 0.75em; line-height: 1.45; }
+.uhub-root .uhub-chat-modal .text-sm { font-size: 0.875em; line-height: 1.45; }
+.uhub-root .uhub-chat-modal .text-base { font-size: 1em; line-height: 1.5; }
+.uhub-root .uhub-chat-modal .text-lg { font-size: 1.125em; line-height: 1.5; }
+.uhub-root .uhub-chat-modal input, .uhub-root .uhub-chat-modal textarea { font-size: max(16px, 0.875em); }
+.uhub-root .uhub-chat-modal .uhub-chat-ink,
+.uhub-root .uhub-chat-modal .uhub-chat-ink-anon {
+  background-image: var(--uhub-chat-ink);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent !important;
+  text-shadow: none;
+}
+.uhub-root .uhub-chat-modal .uhub-chat-ink-anon { background-image: var(--uhub-chat-ink-anon); }
+/* A word that is drawn with background-clip still needs a readable outline over busy pictures: a soft dark glow behind it. */
+.uhub-root .uhub-chat-modal .uhub-chat-ink, .uhub-root .uhub-chat-modal .uhub-chat-ink-anon { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8)); }
