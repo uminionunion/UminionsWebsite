@@ -14,7 +14,7 @@ umi_town,140,140,4	script	Union Riddler#umi	4_M_SAGE_A,{
 	.@k = callsub(S_Today);
 	if (umi_riddle_try_day != .@today) { umi_riddle_try_day = .@today; umi_riddle_tries = 0; }
 	mes "[Union Riddler]";
-	mes "One riddle a day, the same for everyone. Answer it for 2 Union Tokens.";
+	mes "One riddle a day, the same for everyone. Answer it if you can.";
 	next;
 	.@menu$ = "Hear today's riddle:How it works:Goodbye";
 	if (getgmlevel() >= 60) .@menu$ = .@menu$ + ":(GM) Show today's answer:(GM) Reset my riddle for today";
@@ -42,13 +42,13 @@ umi_town,140,140,4	script	Union Riddler#umi	4_M_SAGE_A,{
 		umi_riddle_day = .@today;
 		umi_riddle_right++;
 		callfunc "F_UmiOwe", 2;
-		mes "Right! 2 Union Tokens for you.";
+		mes "Right!";
 		if (umi_riddle_right % 7 == 0) { getitem 1500005, 1; mes "That's " + umi_riddle_right + " riddles solved. Here's a Union Gift Box too."; }
 		close;
 	case 2:
 		mes "[Union Riddler]";
 		mes "Everyone gets the same riddle each day. Type your answer; capitals don't matter.";
-		mes "A right answer pays 2 Union Tokens, and every 7th right answer adds a Union Gift Box. Three wrong guesses end the day.";
+		mes "Every 7th right answer gives a Union Gift Box. Three wrong guesses end the day.";
 		mes "You've solved " + umi_riddle_right + " so far.";
 		close;
 	case 4:

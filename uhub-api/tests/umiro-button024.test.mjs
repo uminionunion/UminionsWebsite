@@ -154,7 +154,10 @@ test('Salem: custom world with daily WoE, custom maps the client knows about, an
   // ~~assert.match(char_conf, /^start_point: umi_town,/m)~~ (rounds 1 to 151). Round 152 (Salem: "Salem should start in same place
   // as loki and odin"): no start_point lines, so rAthena's own renewal start (the Izlude Academy), as on Loki; a Union Gate in
   // Prontera and Izlude leads to Union Town.
-  assert.ok(!/^start_point/m.test(await read('umiro/rathena/worlds/salem/conf/char_conf.txt')), 'Salem starts where Loki does');
+  // ~~assert.ok(!/^start_point/m.test(salem char_conf), 'Salem starts where Loki does')~~ Salem (2026-12-31): Loki, Salem's Server and
+  // Athena's renewal server start in the classic Novice Training Grounds, and renewal worlds load its script at start-up.
+  for (const w of ['loki', 'salem', 'odin']) assert.match(await read(`umiro/rathena/worlds/${w}/conf/char_conf.txt`), /^start_point: new_1-1,53,111:new_2-1,53,111:new_3-1,53,111:new_4-1,53,111:new_5-1,53,111$/m, `${w} starts in the Training Grounds`);
+  assert.match(await read('umiro/rathena/entrypoint.sh'), /npc: npc\/re\/jobs\/novice\/novice\.txt/, 'renewal worlds load the Training Grounds');
   assert.match(await read('umiro/rathena/npc/salem/salem_town.txt'), /^prontera,\d+,\d+,\d+\tduplicate\(UmiUnionGate\)\tUnion Gate#uprt/m);
   assert.match(await read('umiro/rathena/npc/salem/salem_town.txt'), /^izlude,\d+,\d+,\d+\tduplicate\(UmiUnionGate\)\tUnion Gate#uizl/m);
   const salemRates = await read('umiro/rathena/worlds/salem/conf/battle_conf.txt');

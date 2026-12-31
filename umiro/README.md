@@ -297,14 +297,21 @@ VPS, in the loose `data/` folder, never in this repository. Replacing it with um
 **Put it on the VPS** (Hostinger's terminal, one box at a time):
 ```sh
 cd /root && rm -rf rotp-english && git clone --depth 1 https://github.com/llchrisll/ROenglishRE.git rotp-english
-mkdir -p /root/umiro-client-data/data
+mkdir -p /root/umiro-client-data/data/SystemEN
+cp -r rotp-english/Additions/SystemEN/. /root/umiro-client-data/data/SystemEN/
+cp rotp-english/Translation/Compatibility/2017-12-13/Renewal/SystemEN/tipbox.lub /root/umiro-client-data/data/SystemEN/
+cp -r rotp-english/Translation/Compatibility/2017-12-13/Renewal/data/. /root/umiro-client-data/data/
+cp rotp-english/Translation/Compatibility/2022-09-28/SystemEN/spopup.lub /root/umiro-client-data/data/SystemEN/
+cp rotp-english/Translation/Compatibility/2024-04-03/SystemEN/QuestClassificationInfo.lub /root/umiro-client-data/data/SystemEN/
 cp -r rotp-english/Translation/Renewal/data/. /root/umiro-client-data/data/
 cp -r rotp-english/Translation/Renewal/SystemEN /root/umiro-client-data/data/
 cp -r rotp-english/Translation/Compatibility/2022-04-06/data/. /root/umiro-client-data/data/
 rm -rf /root/rotp-english && du -sh /root/umiro-client-data/data
 cd /docker/uminionclassicv001/umiro && docker compose -f docker-compose.umiro.yml --env-file .env restart umiro-client
 ```
-The last line restarts only the game page (it lists the translation's files when it starts). To update the translation later, run the
+Round 15 (2026-12-31) added lines 3 to 8: English files the newest part of the translation leaves out (pets, airship, attendance,
+runes, materials, the quest list's groups, pop-ups) and the English tip box (text and pictures). They go in first so the newer files
+copied after them win where both have one. The last line restarts only the game page (it lists the translation's files when it starts). To update the translation later, run the
 same box again. To take it out: delete `/root/umiro-client-data/data`, copy the client's own `data` folder back the way the steps
 guide's Part 3 did, and restart `umiro-client` (the game shows Korean again). The folder also holds Gravity's own loose files, so never
 empty it without putting those back.
@@ -667,6 +674,25 @@ then `$C up -d`.
   in PvP, the night Heal, guilds, the Earthling's Emperium, Ghost for a Union Token, monsters x10), part `skins` (every race at the
   Mirror, every other tester female with its own hairstyle, a class change, a skill and a quest each), part `creation`;
   `tests/e2e-athena-races.mjs` (Athena's three races, Chapter 7, Episode 1, guilds); `portal/tests` (`racesForWorld`).
+
+## Round 15 (Salem 2026-12-31, 15:31 UTC): the Training Grounds start, chat open, no free Union Tokens, English map names
+
+For Loki, Salem's Server and Athena only (Salem: "until specifically told; we are only working on loki/salem/and athena"). aRO and
+ScholahRO are unchanged; `WhatWasDone.md` lists everything done on the three so it can be moved to them later.
+
+| What Salem saw | Why | What changed |
+|---|---|---|
+| A new character woke up in a room with beds, map name in Korean letters, minimap 18 26 | Renewal worlds use rAthena's renewal start: `iz_int` 18,26, the Izlude Academy dorm (the Criatura Academy that replaced the old start in 2012). Salem's Server had started there since round 152. | New characters start in the classic **Novice Training Grounds**: `new_1-1` to `new_5-1` (53,111), the courtyard outside the training castle. Inside (`new_1-2`) tutors teach the game, the Poring field (`new_1-3`) is next, then Hanson's test (`new_1-4`) recommends a first job and sends the player to that job's town. `start_point` in `rathena/worlds/{loki,salem,odin}/conf/char_conf.txt` (Athena's classic server already started there); `rathena/entrypoint.sh` loads rAthena's renewal copy of the script (`npc/re/jobs/novice/novice.txt`, off in rAthena by default) on renewal worlds. Doram still start in Lasagna. |
+| "Salem" was refused at character creation | The name is the stand-in character that catches in-game mail sent to Salem (round 7, `UMIRO_MAIL_ALIASES` in `rathena/entrypoint.sh`). | Nothing; explained. The GM's own name is StorytellingSalem (only account 1 can take it). |
+| The box under Game Start was empty | It is the name bar of the official panel picture; roBrowser never wrote into it. | It shows the picked character's name (`client/robrowser/patch-umiro-ui.mjs` part 12). |
+| Typing in chat did nothing | roBrowser starts like the newest official game: the chat line is hidden behind a "..." bar (battle mode, where letters are hotkeys). | The chat line is open when the game starts (part 13). Enter, or a click on "...", still switches. |
+| The tip box ("TIPBOX") popped up in Korean | Its tips come from the Korean client; the English copy is in an older part of the translation the VPS doesn't have. | It no longer opens by itself (part 14); the VPS box in "English game text" adds the English tips and other English files. |
+| The map name on the character screen was Korean letters | `enableMapName` made the game read the newer map list (`System/mapInfo.lub`), which has no English copy on the VPS. | `enableMapName: false` in `client/play/umiro.html`: map names come from the translation's English `mapnametable.txt`. |
+| "[Salem] ... The first to find it gets 10 Union Tokens!" | "[Salem]" is the label on Salem's Server's own announcements. Salem's Server had 114 free token rewards in 60 scripts (all through `F_UmiOwe`). | ~~Free token rewards pay nothing~~ (first version). Salem (16:38 UTC): "instead of zeny id like to give a range between 10-300 orange potions". ~~Every free reward gives 10 to 300 Orange Potions into the bag~~ (second version). Salem (17:23 UTC): "no riddles; bounty and bosses and thats it ... the bounty monster or boss drops the potions ... 25 orange potions at a time". Only bosses and bounties reward, and they drop Orange Potions on the ground in stacks of 25; every other free reward gives nothing, and trades that only paid tokens are closed: "Switching free Union Token rewards on or off" below. Bought tokens (a finished unionDollar exchange) always arrive as tokens. |
+
+Tests: `tests/e2e-play.mjs` (new characters on Athena, Loki and Salem's Server arrive on `new_1-1` to `new_5-1`),
+`tests/e2e-salem-deep.mjs` parts `drops` (a monster worth 300 drops 12 stacks of 25, one worth 50 drops 2), `start` and `tokens` (the Daily Gift pays nothing while the switch is off; a GM's
+`@set` turns tokens back on; the unionDollar exchange still pays), `wanderers`, `festival` and `tokens2`, `tests/e2e-salem-npcs.mjs`, `uhub-api/tests/umiro-button024.test.mjs`.
 
 ## Round 14, minatureChange (V4.01.13): aRO and ScholahRO (Salem 2026-12-31): two copies of Salem's Server for user ids 1 and 3
 
@@ -1769,6 +1795,62 @@ Change the switch only with the Salem world stopped (Way 2) or in the game (Way 
 write it back. Tests: `tokens` and `tokens2` in `tests/e2e-salem-deep.mjs` check off (no exchange offered, collecting and buying
 stay), the Game Master switching it on and back off, and leave it off.
 
+## Switching free Union Token rewards on or off
+
+Union Tokens are bought, so Salem's Server gives none away (Salem, 2026-12-31: "i shouldnt be giving away unionTokens anywhere; those are
+things people pay to get"). Only bosses and bounties reward, and they **drop Orange Potions** where they fall (Salem: "no riddles; bounty
+and bosses and thats it ... the bounty monster or boss drops the potions. if they cant pick them up; thats their problem. the potions
+should drop 25 at a time"). `F_UmiDropPotions` in `rathena/npc/salem/salem_payon_salem.txt` drops them in stacks of 25 (item 502) around
+the monster, all at once, from the death event of:
+
+| Who | Script | Orange Potions |
+|---|---|---|
+| The 14 zone bosses (Abyss Dragon, Canyon Firebrand, Clockmaster, Forge Wyrm, Frost Titan, Garden Queen, Glacier Beast, Highland Giant, Tide Captain, Keep Lord, Marsh King, Ruin Colossus, Sun King, Tomb Pharaoh) | `npc/salem/salem_<zone>.txt` | 200 (8 stacks) |
+| Peak Warden | `salem_peak.txt` | 200 (8 stacks) |
+| Crypt Archivist, Grove Elder | `salem_crypt.txt`, `salem_grove.txt` | 300 (12 stacks) |
+| Festival boss (Prontera, 8 PM) | `salem_festival.txt` | 100 (4 stacks), to the one who beats it |
+| Union Raid bosses (10 AM and 10 PM) | `salem_raid.txt` | 100 each, 300 for the last one |
+| Today's wanted wanderer | `salem_wanderers.txt` | 50 (2 stacks), once per character a day |
+| A Wilds bounty boss, first beaten today | `salem_wilds_explore.txt` | 100 (4 stacks) |
+| The kill that finishes the daily bounty | `salem_bounty.txt` | 100 (4 stacks), once a day |
+
+Every other free reward (quests, riddles, chests, the starter kit, castle pay, the arena, the Town Defender, field hunters, the Lost Union
+Kitten ...) goes through `F_UmiOwe` and gives nothing; their words no longer promise tokens. The 15 "Trade 5 ... for a token" options, the
+Wilds Outfitter's material trade, the Union Recycler and the fishmonger's Union Catch are closed. Loki and Athena never had free token
+rewards. Tokens bought with unionDollars always arrive as tokens.
+
+The switch `$umiro_free_tokens` (it starts at 0 and stays there through restarts and updates) brings the old token rewards back through
+`F_UmiOwe`; the rewards' words no longer mention them, so leave it off unless the words are changed too.
+- **Switch on:** log in to the game as the GM (Uminion account 1), and type in the chat line: `@set $umiro_free_tokens 1`
+- **Switch off:** `@set $umiro_free_tokens 0`
+- **See which it is:** `@set $umiro_free_tokens` (the game answers with its value).
+
+### Where Union Tokens still appear (Salem: "this is money ... i want where")
+
+Every line left is a price, a bought token, or a sign that points to Salem. Line numbers are as of V4.01.15.
+
+| NPC (map x,y) | Script: lines | What it says |
+|---|---|---|
+| Salem (payon 141,158) | `npc/salem/salem_payon_salem.txt`: 75, 79, 103-134, 172-301, 325 | Tokens Salem keeps for you and collecting them; the token shop: 10 White Potions 5, 5 Blue Potions 6, 10 Fly Wings 2, 5 Butterfly Wings 3, 3 Union Return Charms 4, 3 Yggdrasil Berries 20, Union Spirit Scroll 10, Union Gift Box 25, Uminion Union Crown 300, costumes 60 each, Emperium 30, Union Badge Cape 20 badges + 30, Union Apple Hat 100 apples + 20, Union Shell Charm 50 shells + 15, Union Wings 10 feathers + 50, Masterwork Ring Shell Ring + Lantern + 30, character slots, Ghost race 1; the unionDollar exchange (1 unionDollar = 10 tokens, off) |
+| Union Token Exchanger (prontera 162,190) | `npc/umiro_token_exchange.txt`: 10-83 | unionDollar exchange (1 = 10 tokens), character slots 1 token each, Ghost race; Loki and Athena |
+| StorytellingSalem (prontera 146,180) | `npc/salem/salem_lottery.txt`: 69, 76, 87, 89 | team change for 24 tokens (only while tokens are switched on; 100 ranking points otherwise) |
+| Union Skill Trainer (umi_hall 104,64) | `npc/salem/salem_skills.txt`: 13, 24 | Union Teleport 20, Union Heal 40, Increase AGI 30, Blessing 30, Endure 30, Improve Concentration 40, Increase SP Recovery 30 |
+| Union Mirror (umi_town 138,142) | `npc/salem/salem_skin.txt`: 33, 34, 47, 49 | race change 100; Ghost 1 |
+| Union Tailor (umi_town 146,150) | `npc/salem/salem_tailor.txt`: 11, 21 | costumes 60 (sold by Salem) |
+| Quartermaster (umi_hall 108,52) | `npc/salem/salem_hall.txt`: 36, 40, 73 | points to Salem |
+| Union Guide / Guild Registrar (umi_town 136,140; umi_hall 90,52) | `npc/salem/salem_guide.txt`: 12, 31, 69, 74, 75 | "What do Union Tokens buy?"; Emperium 30 (sold by Salem) |
+| Union Exchange (umi_town 148,134) | `npc/salem/salem_rewards.txt`: 12, 13, 29 | points to Salem |
+| Union Smith (umi_town 130,144) | `npc/salem/salem_deep.txt`: 25, 30 | Badge Cape 20 badges + 30 (sold by Salem) |
+| Orchard Keeper (umi_fild2 206,206) | `npc/salem/salem_orchard.txt`: 25, 54, 55 | Apple Hat 100 apples + 20 (sold by Salem) |
+| Peak Hermit (umi_peak 204,199) | `npc/salem/salem_peak.txt`: 21, 26, 27 | Union Wings 10 feathers + 50 (sold by Salem) |
+| Shore Warden (umi_shore 205,204) | `npc/salem/salem_shore.txt`: 24, 28, 29 | Shell Charm 50 shells + 15 (sold by Salem) |
+| Union Artisan (umi_town 126,146) | `npc/salem/salem_workshop.txt`: 70 | Masterwork Ring (sold by Salem) |
+| Athena's Server, last episode | `npc/umiro_athena.txt`: 111-113, 169-170 | revive 100 tokens, +10 each time |
+| Every world | `npc/umiro_char_slots.txt`: 59, 64, 76, 79; `npc/umiro_races.txt`: 136, 140, 147; `npc/umiro_tokens.txt`: 75, 92, 93, 104, 122 | slot prices, Ghost 1, paying from the bag or from uminion.com |
+
+Only comments remain in `salem_wanderers.txt` 136 and `salem_town.txt` 46 (those rewards go through `F_UmiOwe`, which pays nothing), and
+`salem_riddle.txt` 135 is a riddle's answer word ("union tokens").
+
 ## Safety notes
 
 - No game port is open to the internet. Players reach the worlds only through `/umiro/ws/`, which lets through only the nine
@@ -2086,7 +2168,7 @@ Everything below is inside `umiro/` unless the path says otherwise.
 | `e2e-athena-dropdown.mjs` | Athena's two servers (OneeeMorePatchhh): every episode's switch in many mixes (all on, one server only, many off, random off, all on again), the dropdown, picking, playing, closing an episode on a player, a closed server, characters moving between the servers with their items, and `@episode`. |
 | `e2e-tokens.mjs` | Union Tokens on Loki's and Athena's (OneeeMorePatchhh): the exchanger, the Admin Hub switch, $1 = 10 tokens after the website takes the dollars, and the log. |
 | `e2e-slots.mjs` | Character slots for Union Tokens (round 8): buying every slot on Loki's, Salem's and Athena's, 100 then double, 6 at most, the character server's refusal before and its new slot after, Athena's two servers sharing them. |
-| `e2e-play.mjs` | Makes an account through the portal, checks the bridge refuses what it should, then on each world: login → new character → select → enter the map → the welcome message arrives. Speaks the real game protocol over the WebSocket. Round 152: the Uminion login is accepted (with or without the "u"); a wrong password, a locked login and a second use of a one-time pass are refused; new Salem and Loki characters start in the Izlude Academy. |
+| `e2e-play.mjs` | Makes an account through the portal, checks the bridge refuses what it should, then on each world: login → new character → select → enter the map → the welcome message arrives. Speaks the real game protocol over the WebSocket. Round 152: the Uminion login is accepted (with or without the "u"); a wrong password, a locked login and a second use of a one-time pass are refused; new Salem and Loki characters start in the Izlude Academy (~~round 152~~; since round 15 of Dec 31, the Novice Training Grounds, `new_1-1` to `new_5-1`). |
 | `e2e-salem-npcs.mjs` | Walks Salem's custom content as a player (and, with a GM login, as a Game Master): talks to the NPCs, waits for their own words, checks map changes, buys houses, plays the lottery, fishes, runs events. About 950 lines. |
 | `e2e-salem-deep.mjs` | The deep play test (round 126): Game Master testers of many classes run every quest giver, walk all 100 Wilds lands, change class from Novice to fourth class, check the level and stat caps and one level at a time, mount, attack from hiding and cloaking, and break Emperiums on official and new castles. Local only: it makes its testers Game Masters in the test database. |
 
@@ -2118,7 +2200,7 @@ Everything below is inside `umiro/` unless the path says otherwise.
    ways. The same happens for the char server (2631) and the map server (2632) when rAthena hands the client over.
 6. **In the game.** On the login port the bridge checks the Uminion username and password with the uHub (Part 1, "One login") and
    swaps in the account's key; the login server then checks the key. The char server lists or makes characters. The map server
-   puts the character in the world. On every world a new character starts at rAthena's default, the Izlude Academy (`iz_int`);
+   puts the character in the world. On every world a new character starts in the classic Novice Training Grounds (`new_1-1` to `new_5-1`; ~~rAthena's renewal default, the Izlude Academy, `iz_int`~~ until Dec 31);
    on Salem the Union Gate in Prontera and Izlude leads to Union Town (`umi_town 140,140`).
 
 ## 4. The world images (rAthena) and how they are built
@@ -2845,7 +2927,7 @@ time they log in to the game.
 | Play test | repo root: `node umiro/tests/e2e-play.mjs` | the game running behind a front built like the site's | Account, bridge refusals, then login → character → map on every world. |
 | Salem NPC test | repo root: `node umiro/tests/e2e-salem-npcs.mjs` | Salem running; `UMIRO_GM_COOKIE` for the GM part | Every Salem feature as a player, and the GM-only parts. |
 | Phone test | `umiro/tests/phone-game-test.mjs` and `phone-window-test.mjs`, run in the Playwright image `mcr.microsoft.com/playwright:v1.63.0-noble` on the test front's network, with the tests folder at `/work` and `patch-skin-tone.mjs` copied beside them (Part 5, round 152) | the test front and the game running | The real game page, the "Play umiRO?" button, the window, the login check and the skin tone bar on iPhone and Android screens, upright and sideways, and on a desktop. |
-| Salem deep test | repo root: `UMIRO_DEEP_DB_CONTAINER=umiro-umiro-db-1 UMIRO_DB_ROOT_PASSWORD=... node umiro/tests/e2e-salem-deep.mjs` | Salem running locally (never the live server) | All quest givers, the Wilds walk, class changes and caps, mounts, hiding and cloaking, War of Emperium on old and new castles. `UMIRO_DEEP_ONLY=woe,jobs` runs some parts; `start` (round 152) checks new Salem and Loki characters start in the Izlude Academy and both Union Gates lead to Union Town; `tokens` (round 153) checks earned tokens wait with Salem in Payon, collecting, buying, a $2 exchange, a refused $4, "No", and a website that doesn't answer at first; `tokens2` checks a nearly full bag, per-character tokens, a second character on the same unionDollars, out-of-range amounts and an exchange stuck by a portal restart. |
+| Salem deep test | repo root: `UMIRO_DEEP_DB_CONTAINER=umiro-umiro-db-1 UMIRO_DB_ROOT_PASSWORD=... node umiro/tests/e2e-salem-deep.mjs` | Salem running locally (never the live server) | All quest givers, the Wilds walk, class changes and caps, mounts, hiding and cloaking, War of Emperium on old and new castles. `UMIRO_DEEP_ONLY=woe,jobs` runs some parts; `start` (round 152) checks new Salem and Loki characters start in the same place (~~the Izlude Academy~~ the Novice Training Grounds since Dec 31) and both Union Gates lead to Union Town; `tokens` (round 153) checks earned tokens wait with Salem in Payon, collecting, buying, a $2 exchange, a refused $4, "No", and a website that doesn't answer at first; `tokens2` checks a nearly full bag, per-character tokens, a second character on the same unionDollars, out-of-range amounts and an exchange stuck by a portal restart. |
 | Odin episode test | repo root: same variables as the deep test, `node umiro/tests/e2e-odin-episodes.mjs` | Odin running locally | 20 checks: a Game Master steps Odin's episode forward and back, a player is kept out of a later map and job, the War of Emperium opens only from Episode 4, the website shows the step. It puts Odin back where it started. |
 | Loki helper test | repo root: same variables as the deep test, `node umiro/tests/e2e-loki-helpers.mjs` | Loki running locally | Loki's Healer by the Prontera fountain heals 3 times a day, then says no; a Healer in the main cities and none in small towns; no Warper or job changer anywhere it looks; no new errors in Loki's log. |
 | Load test | repo root: same variables, plus `LOAD_STAGES=100,200,300` (bots per stage), `LOAD_STAGE_SECONDS=60`, `LOAD_MAPS=prt_fild08,...`, `LOAD_WORLD=salem` (or `loki`, `odin`) | Salem running locally (never the live server: it makes hundreds of Game Master test accounts) | Bots join Salem through the real WebSocket path and all fight at once: Wizards cast Storm Gust and Meteor Storm, Knights Bowling Bash and attack, Priests heal, Assassins Sonic Blow, Hunters walk, and everyone talks. Prints ping (median, 95%, worst), who was dropped and why, and each container's processor and memory. `LOAD_PROBE=1` runs a few quiet bots that only measure ping, beside a busy run; `LOAD_NO_MONSTERS=1` lets several copies run side by side for more bots. |
@@ -3361,7 +3443,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_abyss.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 105 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 106 lines.
 - **What it says it does:** umiRO Salem: the Union Abyss A dragon lake cave (umi_abyss, the Abyss Lakes' first floor under a new name), reached from the Union Gatekeeper. Abyss Drakes (31044) and Abyss Wyrmlings (31045) nest in it and drop Union Abyss Scales (1500067). Every four hours, on the hour (1 AM, 5 AM ... 9 PM Eastern), the Abyss Dragon (31046, a mini boss) rises from the lake. The Abyss Warden gives: Abyss Patrol (quest 70072, daily): 30 Abyss Drakes and 15 Abyss Wyrmlings for 5 Union Tokens (1500001). Scales of the Abyss (quest 70073, once per character): bring 15 Union Abyss Scales for Union Dragonscale Mail (1500068). The Abyss Dragon (quest 70074, once a week per character): be in the abyss when the Dragon falls, for 20 Union Tokens and a Union Gift Box (1500005). Scale trade: 5 Union Abyss Scales for 1 Union Token, any time. Zeny and tokens only.
 - **NPCs you can see:** Abyss Warden (umi_abyss 164,160, look 4_M_JOB_KNIGHT2); Abyss Gate (umi_abyss 156,160, look 4_M_EDEN_GUARDER)
 - **Monster spawns:** Abyss Drake ×45 (umi_abyss, monster 31044); Abyss Wyrmling ×25 (umi_abyss, monster 31045)
@@ -3418,7 +3500,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_bounty.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 41 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 52 lines.
 - **What it says it does:** umiRO Salem: Union Bounty Board (Union Hall) A different hunt each day of the week (quests 70014 to 70020, Sunday to Saturday), once a day per account. Pays 10 Union Tokens. A bounty taken today but not finished can be handed in until the board changes at midnight Eastern.
 - **NPCs you can see:** Union Bounty Board (umi_hall 114,60, look 2_BULLETIN_BOARD)
 - **Union items used:** 1500001 Union Token
@@ -3433,7 +3515,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_canyon.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 105 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 106 lines.
 - **What it says it does:** umiRO Salem: the Union Canyon A red rock canyon (umi_canyon, a Veins field under a new name), reached from the Union Gatekeeper. Canyon Beetles (31032) and Canyon Moths (31033) roam it and drop Union Canyon Quartz (1500053). Every four hours, at thirty-five past (3:35 AM, 7:35 AM ... 11:35 PM Eastern), the Canyon Firebrand (31034, a mini boss) crawls out of the rocks. The Canyon Ranger gives: Canyon Patrol (quest 70055, daily): 30 Canyon Beetles and 15 Canyon Moths for 5 Union Tokens (1500001). Quartz of the Canyon (quest 70056, once per character): bring 15 Union Canyon Quartz for a Union Canyon Cloak (1500054). The Canyon Firebrand (quest 70057, once a week per character): be in the canyon when the Firebrand falls, for 20 Union Tokens and a Union Gift Box (1500005). Quartz trade: 5 Union Canyon Quartz for 1 Union Token, any time. Zeny and tokens only.
 - **NPCs you can see:** Canyon Ranger (umi_canyon 204,200, look 4_M_DESERT); Canyon Gate (umi_canyon 196,200, look 4_M_EDEN_GUARDER)
 - **Monster spawns:** Canyon Beetle ×45 (umi_canyon, monster 31032); Canyon Moth ×25 (umi_canyon, monster 31033)
@@ -3489,7 +3571,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_clock.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 105 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 106 lines.
 - **What it says it does:** umiRO Salem: the Union Clockworks A ticking tower (umi_clock, a Clock Tower floor under a new name), reached from the Union Gatekeeper. Clock Sentries (31041) and Alarm Bells (31042) patrol it and drop Union Brass Gears (1500059). Every four hours, at ten past (12:10 AM, 4:10 AM ... 8:10 PM Eastern), the Clockmaster (31043, a mini boss) winds itself up. The Clock Keeper gives: Clockworks Patrol (quest 70064, daily): 30 Clock Sentries and 15 Alarm Bells for 5 Union Tokens (1500001). Gears of the Clockworks (quest 70065, once per character): bring 15 Union Brass Gears for a Union Pocket Watch (1500060). The Clockmaster (quest 70066, once a week per character): be in the clockworks when the Clockmaster falls, for 20 Union Tokens and a Union Gift Box (1500005). Gear trade: 5 Union Brass Gears for 1 Union Token, any time. Zeny and tokens only.
 - **NPCs you can see:** Clock Keeper (umi_clock 100,104, look 4_M_SCIENCE); Clockworks Gate (umi_clock 96,100, look 4_M_EDEN_GUARDER)
 - **Monster spawns:** Clock Sentry ×45 (umi_clock, monster 31041); Alarm Bell ×25 (umi_clock, monster 31042)
@@ -3516,7 +3598,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_crypt.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 99 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 100 lines.
 - **What it says it does:** umiRO Salem: the Union Crypt A dungeon (umi_crypt, Geffen Dungeon 1's ground under a new name), reached from the Union Gatekeeper. Crypt Ghouls (31017) and Ledger Wraiths (31018) haunt it and drop Union Ledger Pages (1500027). Every four hours at a quarter to the hour (12:45 AM, 4:45 AM ... 8:45 PM Eastern) the Crypt Archivist (31019, a mini boss) rises. The Crypt Warden gives: Crypt Sweep (quest 70035, daily): 30 Crypt Ghouls and 15 Ledger Wraiths for 5 Union Tokens (1500001). The Lost Ledger (quests 70036 -> 70037, once per character): bring 20 Union Ledger Pages, then be in the crypt when the Crypt Archivist falls. Reward: a Union Lantern (1500028) and 30 Union Tokens. Page trade: 5 Union Ledger Pages for 1 Union Token, any time. Zeny and tokens only.
 - **NPCs you can see:** Crypt Warden (umi_crypt 124,244, look 4_M_ORIENT01); Crypt Gate (umi_crypt 116,240, look 4_M_EDEN_GUARDER)
 - **Monster spawns:** Crypt Ghoul ×45 (umi_crypt, monster 31017); Ledger Wraith ×25 (umi_crypt, monster 31018)
@@ -3592,7 +3674,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_fishing.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 169 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 170 lines.
 - **What it says it does:** umiRO Salem: fishing on the Union Shore The Union Fisherman (umi_shore 211,203) sells a Union Fishing Rod (item 1500016) for 5,000z. Three Fishing Spots at the water's edge: with a rod in your bag, cast and wait 5 seconds. You may catch a Union Sardine (1500017, most often), a Union Bass (1500018) or, rarely, a Golden Union Carp (1500019), or nothing at all. The Fishmonger (umi_shore 215,203) buys fish for zeny (Sardine 50z, Bass 200z) and a Golden Carp for 5 Union Tokens, and gives the daily Union Catch (quest 70022): bring 10 Sardines for 3 Union Tokens, once a day. Three more Fishing Spots stand on the Union Isle: there you may catch an Isle Snapper (1500038), a Union Pearl (1500025) or a Golden Union Carp. The Fishmonger buys Isle Snappers for 300z. Items are given by number (key: 1500001 Union Token, 1500016 rod, 1500017 Sardine, 1500018 Bass, 1500019 Golden Carp).
 - **NPCs you can see:** Union Fisherman (umi_shore 211,203, look 4_M_SEAMAN); Fishing Spot (umi_shore 246,178, look 4_BOARD3); Union Fishmonger (umi_shore 215,203, look 4_F_02); Union Cook (umi_shore 219,203, look 4_M_CHNCOOK)
 - **Hidden NPCs (no spot on a map; timers, templates or shops):** `salem_derby`
@@ -3606,7 +3688,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_forge.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 105 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 106 lines.
 - **What it says it does:** umiRO Salem: the Union Forge A fire dungeon (umi_forge, Magma Dungeon 1's ground under a new name), reached from the Union Gatekeeper. Cinder Imps (31026) and Ember Golems (31027) roam it and drop Union Embers (1500041). Every four hours, at five past (2:05 AM, 6:05 AM ... 10:05 PM Eastern), the Forge Wyrm (31028, a mini boss) crawls out of the magma. The Forge Master gives: Forge Patrol (quest 70049, daily): 30 Cinder Imps and 15 Ember Golems for 5 Union Tokens (1500001). Embers for the Forge (quest 70050, once per character): bring 15 Union Embers for a Union Forge Mail (1500042). The Forge Wyrm (quest 70051, once a week per character): be in the forge when the Forge Wyrm falls, for 20 Union Tokens and a Union Gift Box (1500005). Ember trade: 5 Union Embers for 1 Union Token, any time. Zeny and tokens only.
 - **NPCs you can see:** Forge Master (umi_forge 130,72, look 4_M_DWARF); Forge Gate (umi_forge 122,72, look 4_M_EDEN_GUARDER)
 - **Monster spawns:** Cinder Imp ×45 (umi_forge, monster 31026); Ember Golem ×25 (umi_forge, monster 31027)
@@ -3624,7 +3706,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_frost.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 107 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 108 lines.
 - **What it says it does:** umiRO Salem: the Union Frostfield A snow field (umi_frost, Lutie's field under a new name), reached from the Union Gatekeeper. Frost Siromas (31020) and Snow Wisps (31021) roam it and drop Union Snowflakes (1500032). Every two hours, at twenty to the odd hours (12:40 AM, 2:40 AM ... 10:40 PM Eastern, just before each even hour), the Frost Titan (31022, a mini boss) wakes. The Frost Ranger gives: Frost Patrol (quest 70039, daily): 30 Frost Siromas and 15 Snow Wisps for 5 Union Tokens (1500001). Snow for the Union (quest 70040, once per character): bring 15 Union Snowflakes for a Union Frost Scarf (1500033). The Frost Titan (quest 70041, once a week per character): be on the field when the Frost Titan falls, for 20 Union Tokens and a Union Gift Box (1500005). Snowflake trade: 5 Union Snowflakes for 1 Union Token, any time. The Union Artisan (salem_workshop.txt) also makes Union Cocoa (1500034) from 3 snowflakes. Zeny and tokens only.
 - **NPCs you can see:** Frost Ranger (umi_frost 154,154, look 4_M_JOB_HUNTER); Frost Gate (umi_frost 144,154, look 4_M_EDEN_GUARDER)
 - **Monster spawns:** Frost Siroma ×45 (umi_frost, monster 31020); Snow Wisp ×25 (umi_frost, monster 31021)
@@ -3635,7 +3717,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_garden.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 105 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 106 lines.
 - **What it says it does:** umiRO Salem: the Union Gardens Wild flower gardens (umi_garden, a Juno field under a new name), reached from the Union Gatekeeper. Garden Floras (31053) and Garden Mandragoras (31054) grow there and drop Union Rose Petals (1500076). Every two hours, at ten to the even hours (12:50 AM, 2:50 AM ... 10:50 PM Eastern), the Garden Queen (31055, a mini boss) blooms. The Union Gardener gives: Garden Weeding (quest 70081, daily): 30 Garden Floras and 15 Garden Mandragoras for 5 Union Tokens (1500001). Petals of the Gardens (quest 70082, once per character): bring 15 Union Rose Petals for Union Garden Boots (1500077). The Garden Queen (quest 70083, once a week per character): be in the gardens when the Queen falls, for 20 Union Tokens and a Union Gift Box (1500005). Petal trade: 5 Union Rose Petals for 1 Union Token, any time. Zeny and tokens only.
 - **NPCs you can see:** Union Gardener (umi_garden 154,150, look 4_F_01); Gardens Gate (umi_garden 146,150, look 4_M_EDEN_GUARDER)
 - **Monster spawns:** Garden Flora ×45 (umi_garden, monster 31053); Garden Mandragora ×25 (umi_garden, monster 31054)
@@ -3646,7 +3728,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_glacier.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 105 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 106 lines.
 - **What it says it does:** umiRO Salem: the Union Glacier A frozen cave (umi_glacier, an ice dungeon floor under a new name), reached from the Union Gatekeeper. Ice Golems (31050) and Glacier Wolves (31051) roam it and drop Union Glacier Shards (1500073). Every three hours, at a quarter to the hour (12:45 AM, 3:45 AM ... 9:45 PM Eastern), the Glacier Beast (31052, a mini boss) breaks out of the ice. The Glacier Guide gives: Glacier Patrol (quest 70078, daily): 30 Ice Golems and 15 Glacier Wolves for 5 Union Tokens (1500001). Shards of the Glacier (quest 70079, once per character): bring 15 Union Glacier Shards for a Union Glacier Cloak (1500074). The Glacier Beast (quest 70080, once a week per character): be in the glacier when the Beast falls, for 20 Union Tokens and a Union Gift Box (1500005). Shard trade: 5 Union Glacier Shards for 1 Union Token, any time. Zeny and tokens only.
 - **NPCs you can see:** Glacier Guide (umi_glacier 154,150, look 4_M_HUBOY); Glacier Gate (umi_glacier 146,150, look 4_M_EDEN_GUARDER)
 - **Monster spawns:** Ice Golem ×45 (umi_glacier, monster 31050); Glacier Wolf ×25 (umi_glacier, monster 31051)
@@ -3657,7 +3739,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_grove.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 88 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 89 lines.
 - **What it says it does:** umiRO Salem: the Union Grove A forest field (umi_grove, Payon forest ground under a new name), reached from the Union Gatekeeper. Grove Willows (31012) live here, and every two hours on the half hour a Grove Elder (31013, a mini boss) wakes up. The Grove Ranger gives the daily Grove Clearing (quest 70028): 40 Grove Willows for 4 Union Tokens (1500001). The Grove's Heart (quests 70029 -> 70030 -> 70031), once per character: bring 20 Trunks (1019), clear 15 Grove Willows, then be in the Union Grove when the Grove Elder falls. Reward: 30 Union Tokens and a Union Gift Box (1500005).
 - **NPCs you can see:** Grove Ranger (umi_grove 144,200, look 4_M_JOB_HUNTER)
 - **Monster spawns:** Grove Willow ×60 (umi_grove, monster 31012)
@@ -3686,7 +3768,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_high.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 105 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 106 lines.
 - **What it says it does:** umiRO Salem: the Union Highlands Windy hills (umi_high, a Hugel field under a new name), reached from the Union Gatekeeper. Highland Goats (31038) and Highland Boars (31039) roam it and drop Union Highland Wool (1500057). Every three hours, at twenty past (12:20 AM, 3:20 AM ... 9:20 PM Eastern), the Highland Giant (31040, a mini boss) comes down from the hills. The Highland Shepherd gives: Highland Patrol (quest 70061, daily): 30 Highland Goats and 15 Highland Boars for 5 Union Tokens (1500001). Wool of the Highlands (quest 70062, once per character): bring 15 Union Highland Wool for a Union Highland Shield (1500058). The Highland Giant (quest 70063, once a week per character): be in the highlands when the Giant falls, for 20 Union Tokens and a Union Gift Box (1500005). Wool trade: 5 Union Highland Wool for 1 Union Token, any time. Zeny and tokens only.
 - **NPCs you can see:** Highland Shepherd (umi_high 204,200, look 4_M_HUOLDARMY); Highland Gate (umi_high 196,200, look 4_M_EDEN_GUARDER)
 - **Monster spawns:** Highland Goat ×45 (umi_high, monster 31038); Highland Boar ×25 (umi_high, monster 31039)
@@ -3714,7 +3796,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_isle.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 106 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 107 lines.
 - **What it says it does:** umiRO Salem: the Union Isle A small island (umi_isle, Alberta's treasure island under a new name), reached from the Union Gatekeeper. Isle Crabs (31014) and Pirate Lookouts (31015) live here and drop Union Pearls (1500025). Every three hours at a quarter past (12:15 AM, 3:15 AM ... 9:15 PM Eastern) the Tide Captain (31016, a mini boss) comes ashore. The Isle Keeper gives: Isle Patrol (quest 70032, daily): 30 Isle Crabs and 15 Pirate Lookouts for 5 Union Tokens (1500001). The Pearl Diver (quest 70033, once per character): bring 10 Union Pearls for a Union Shell Ring (1500026). The Tide Captain (quest 70034, once a week per character): be on the isle when the Tide Captain falls, for 20 Union Tokens and a Union Gift Box (1500005). Pearl trade: 5 Union Pearls for 1 Union Token, any time. Zeny and tokens only.
 - **NPCs you can see:** Isle Keeper (umi_isle 70,70, look 4_M_SEAMAN); Isle Gate (umi_isle 64,66, look 4_M_EDEN_GUARDER)
 - **Monster spawns:** Isle Crab ×40 (umi_isle, monster 31014); Pirate Lookout ×20 (umi_isle, monster 31015)
@@ -3725,7 +3807,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_keep.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 105 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 106 lines.
 - **What it says it does:** umiRO Salem: the Union Keep A haunted castle (umi_keep, the Glast Heim castle under a new name), reached from the Union Gatekeeper. Keep Knights (31056) and Keep Archers (31057) guard it and drop Union Keep Seals (1500079). Every two hours, at twenty to the even hours (12:40 AM, 2:40 AM ... 10:40 PM Eastern), the Keep Lord (31058, a mini boss) rises in the great hall. The Keep Steward gives: Keep Patrol (quest 70084, daily): 30 Keep Knights and 15 Keep Archers for 5 Union Tokens (1500001). Seals of the Keep (quest 70085, once per character): bring 15 Union Keep Seals for Union Knight's Plate (1500080). The Keep Lord (quest 70086, once a week per character): be in the keep when the Lord falls, for 20 Union Tokens and a Union Gift Box (1500005). Seal trade: 5 Union Keep Seals for 1 Union Token, any time. Zeny and tokens only.
 - **NPCs you can see:** Keep Steward (umi_keep 204,200, look 4_M_YOUNGKNIGHT); Keep Gate (umi_keep 196,200, look 4_M_EDEN_GUARDER)
 - **Monster spawns:** Keep Knight ×45 (umi_keep, monster 31056); Keep Archer ×25 (umi_keep, monster 31057)
@@ -3779,7 +3861,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_marsh.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 105 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 106 lines.
 - **What it says it does:** umiRO Salem: the Union Marsh A swamp field (umi_marsh, an Umbala jungle field under a new name), reached from the Union Gatekeeper. Marsh Toads (31029) and Marsh Serpents (31030) roam it and drop Union Marsh Lilies (1500051). Every three hours, at twenty-five past (2:25 AM, 5:25 AM ... 11:25 PM Eastern), the Marsh King (31031, a mini boss) surfaces from the bog. The Marsh Keeper gives: Marsh Patrol (quest 70052, daily): 30 Marsh Toads and 15 Marsh Serpents for 5 Union Tokens (1500001). Lilies of the Marsh (quest 70053, once per character): bring 15 Union Marsh Lilies for a Union Lily Charm (1500052). The Marsh King (quest 70054, once a week per character): be in the marsh when the Marsh King falls, for 20 Union Tokens and a Union Gift Box (1500005). Lily trade: 5 Union Marsh Lilies for 1 Union Token, any time. Zeny and tokens only.
 - **NPCs you can see:** Marsh Keeper (umi_marsh 207,206, look 4_M_UMOLDMAN); Marsh Gate (umi_marsh 203,206, look 4_M_EDEN_GUARDER)
 - **Monster spawns:** Marsh Toad ×45 (umi_marsh, monster 31029); Marsh Serpent ×25 (umi_marsh, monster 31030)
@@ -3820,18 +3902,18 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_payon_salem.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 302 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 337 lines.
 - **What it says it does:** umiRO Salem: Salem, outside the Payon weapon shop (round 153) Salem (2026-12-26): "make it that one can only receive unionTokens rewards or items from a character named "Salem" outside the payon weapon shop. Lets also allow this character, "Salem", be able to exchange 1 unionDollar for 10 unionTokens. This way if a user has any unionDollars, the option to convert unionDollars to unionTokens is doable" 1. Union Tokens earned anywhere (quests, bounties, the riddle, bosses, events, prizes by mail, the Union Gift Box) are no longer put in the bag. F_UmiOwe adds them to what Salem keeps for that character (table umiro_token_owed, one row per character: tokens are never shared between characters or accounts). The player collects them here. 2. Everything bought with Union Tokens is bought here: the Union Exchange's supplies, the Quartermaster's goods, the Union Tailor's costumes, the Guild Registrar's Emperium, the Union Smith's cape, the Orchard Keeper's hat, the Shore Warden's charm, the Peak Hermit's wings and the Union Artisan's ring. Those NPCs now send players here. Services paid in tokens (the Skill Trainer) stay where they are: they hand out no item. 3. unionDollars -> Union Tokens: 1 unionDollar  10 Union Tokens, one way, whole dollars, 1 to 100 at a time. Salem shows the amount and asks the player to confirm, then writes a row in umiro_ud_exchange. The umiRO portal (umiro/portal/server.mjs, processExchanges) asks the website to take the dollars from the member's own unionDollars with the member's own login, and writes the answer back ('paid' or 'refused'). Salem hands the tokens over once the row says 'paid' (credited  1 marks them handed over). Nothing is ever paid by the Union. Full story: umiro/README.md Part 1, "unionDollars to Union Tokens". 4. On/off switch for 3 (Salem, 2026-12-27: "Switch off until i say switch on"): the saved server variable $umiro_ud_swap. OneeeMorePatchhh (Salem, 2026-12-28): the exchange is on whenever Union Tokens are on (F_UmiTokensOn, npc/umiro_tokens.txt: by itself when Athena's Server opens the third classes, or earlier by the Admin Hub switch); $umiro_ud_swap still turns it on early. 0 or unset  off (the start): Salem offers no exchange. 1  on. A Game Master switches it at Salem ("(GM) unionDollar exchange is ..."). Tokens earned in the game, collecting them and buying with them work the same either way, and an exchange the website already finished is still handed over. Steps: umiro/README.md, "Switching the unionDollar exchange on or off".
 - **NPCs you can see:** Salem (payon 141,158, look 4_M_KNIGHT_GOLD)
-- **Functions other scripts can call (`callfunc`):** `F_UmiOwe`, `F_UmiOweAid`, `F_UmiOwed`
+- **Functions other scripts can call (`callfunc`):** `F_UmiDropPotions`, `F_UmiOwe`, `F_UmiOweAid`, `F_UmiOwed`
 - **Database tables (in `umiro_salem`, made by the script with CREATE TABLE IF NOT EXISTS):** `umiro_token_owed`, `umiro_ud_exchange`
-- **Server-wide saved values (`$` variables, kept across restarts):** `$umiro_ud_swap`
+- **Server-wide saved values (`$` variables, kept across restarts):** `$umiro_free_tokens`, `$umiro_ud_swap`
 - **Union items used:** 1500001 Union Token, 1500002 Uminion Union Crown, 1500004 Union Spirit Scroll, 1500005 Union Gift Box, 1500006 Union Sentry Badge, 1500007 Union Return Charm, 1500009 Union Badge Cape, 1500010 Union Apple Hat, 1500011 Union Shell Charm, 1500012 Costume Union Poring Hat, 1500013 Costume Union Bunny Band, 1500014 Costume Union Cat Band, 1500020 Union Peak Feather, 1500021 Union Wings, 1500026 Union Shell Ring, 1500028 Union Lantern, 1500031 Union Masterwork Ring
 - **Timers and triggers:** `OnInit`
 
 ### `npc/salem/salem_peak.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 113 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 114 lines.
 - **What it says it does:** umiRO Salem: the Union Peak A mountain map (umi_peak, a copy of Mt. Mjolnir's ground) reached from the Union Gatekeeper. Peak Harpies and Peak Wolves live here; both drop Union Peak Feathers. The Peak Hermit makes Union Wings (a garment) from 10 feathers and 50 Union Tokens, and gives the daily Peak Patrol (quest 70023): 30 Peak Harpies for 3 tokens. Boss Hour: every evening at 9:00 PM Eastern the Peak Warden (MVP) appears on the Union Peak, with a reminder at 8:50. The Peak's Secret (quests 70024 -> 70025 -> 70026), from the Peak Hermit: bring 5 feathers, hunt 10 Peak Wolves, then be on the Union Peak when the Peak Warden falls at Boss Hour (everyone there on that step gets credit). Reward: Union Wings and 20 Union Tokens, once.
 - **NPCs you can see:** Peak Hermit (umi_peak 204,199, look 4_M_SAGE_A); Peak Gate (umi_peak 195,199, look 4_M_EDEN_GUARDER)
 - **Hidden NPCs (no spot on a map; timers, templates or shops):** `salem_peak`
@@ -3911,7 +3993,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_raid.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 79 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 81 lines.
 - **What it says it does:** umiRO Salem: the Union Raid Every day at 10 AM and 10 PM Eastern, the Union Raid opens for 30 minutes on its own map, umi_raid (a guild arena under a new name). Three of Salem's mini bosses, picked at random from the list below, wait there. The Union Raid Captain in the Union Hall (122,64) takes players in while the raid is open. Each mini boss beaten pays 10 Union Tokens (1500001) to every player on the raid map; beating all three adds 20 more tokens and a Union Gift Box (1500005) each. At 3:30 PM the raid closes: what is left goes away and everyone is sent back to town. The Union Event Master can start or end a raid at any time (for events and tests). Global vars: $umi_raid_open (1 while open), $umi_raid_left (bosses still alive), $umi_raid_boss[] (the three picked). To change the pool, edit .pool[] in OnInit; to change the day or time, edit the OnClock1000 / OnClock2200 / ...1030 / ...2230 labels. Zeny and tokens only.
 - **NPCs you can see:** Union Raid Captain (umi_hall 122,64, look 4_M_JOB_KNIGHT1)
 - **Map rules (`mapflag`):** umi_raid nobranch, umi_raid nomemo, umi_raid nopenalty, umi_raid nosave, umi_raid noteleport
@@ -3921,7 +4003,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_recycler.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 25 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 14 lines.
 - **What it says it does:** umiRO Salem: the Union Recycler In Union Town: takes 100 of one common monster drop for 1 Union Token (1500001), up to 10 trades a day per character.
 - **NPCs you can see:** Union Recycler (umi_town 128,150, look 4_M_REPAIR)
 - **Union items used:** 1500001 Union Token
@@ -3945,7 +4027,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_ruins.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 105 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 106 lines.
 - **What it says it does:** umiRO Salem: the Union Ruins Old machine ruins (umi_ruins, a Juperos floor under a new name), reached from the Union Gatekeeper. Ruin Sentinels (31047) and Ruin Drones (31048) guard it and drop Union Ruin Cores (1500070). Every four hours, at half past (2:30 AM, 6:30 AM ... 10:30 PM Eastern), the Ruin Colossus (31049, a mini boss) powers up. The Ruin Scholar gives: Ruins Patrol (quest 70075, daily): 30 Ruin Sentinels and 15 Ruin Drones for 5 Union Tokens (1500001). Cores of the Ruins (quest 70076, once per character): bring 15 Union Ruin Cores for a Union Core Amulet (1500071). The Ruin Colossus (quest 70077, once a week per character): be in the ruins when the Colossus falls, for 20 Union Tokens and a Union Gift Box (1500005). Core trade: 5 Union Ruin Cores for 1 Union Token, any time. Zeny and tokens only.
 - **NPCs you can see:** Ruin Scholar (umi_ruins 104,100, look 4_M_HUMAN_01); Ruins Gate (umi_ruins 96,100, look 4_M_EDEN_GUARDER)
 - **Monster spawns:** Ruin Sentinel ×45 (umi_ruins, monster 31047); Ruin Drone ×25 (umi_ruins, monster 31048)
@@ -3956,7 +4038,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_sands.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 105 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 106 lines.
 - **What it says it does:** umiRO Salem: the Union Sands A desert field (umi_sands, a Morroc desert field under a new name), reached from the Union Gatekeeper. Sand Scorpions (31023) and Dune Golems (31024) roam it and drop Union Sun Shards (1500036). Every three hours, at ten to the hour (1:50 AM, 4:50 AM ... 10:50 PM Eastern), the Sun King (31025, a mini boss) rises from the dunes. The Sands Warden gives: Sands Patrol (quest 70042, daily): 30 Sand Scorpions and 15 Dune Golems for 5 Union Tokens (1500001). Shards of the Sun (quest 70043, once per character): bring 15 Union Sun Shards for Union Sand Boots (1500037). The Sun King (quest 70044, once a week per character): be on the field when the Sun King falls, for 20 Union Tokens and a Union Gift Box (1500005). Shard trade: 5 Union Sun Shards for 1 Union Token, any time. Zeny and tokens only.
 - **NPCs you can see:** Sands Warden (umi_sands 164,204, look 4_M_DESERT); Sands Gate (umi_sands 156,204, look 4_M_EDEN_GUARDER)
 - **Monster spawns:** Sand Scorpion ×45 (umi_sands, monster 31023); Dune Golem ×25 (umi_sands, monster 31024)
@@ -4035,7 +4117,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_tomb.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 105 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 106 lines.
 - **What it says it does:** umiRO Salem: the Union Tomb A sealed tomb (umi_tomb, the deepest Pyramid floor under a new name), reached from the Union Gatekeeper. Tomb Mummies (31035) and Tomb Priestesses (31036) haunt it and drop Union Tomb Scarabs (1500055). Every three hours, at five to the hour (2:55 AM, 5:55 AM ... 11:55 PM Eastern), the Tomb Pharaoh (31037, a mini boss) wakes in its hall. The Tomb Keeper gives: Tomb Patrol (quest 70058, daily): 30 Tomb Mummies and 15 Tomb Priestesses for 5 Union Tokens (1500001). Scarabs of the Tomb (quest 70059, once per character): bring 15 Union Tomb Scarabs for Union Tomb Sandals (1500056). The Tomb Pharaoh (quest 70060, once a week per character): be in the tomb when the Pharaoh falls, for 20 Union Tokens and a Union Gift Box (1500005). Scarab trade: 5 Union Tomb Scarabs for 1 Union Token, any time. Zeny and tokens only.
 - **NPCs you can see:** Tomb Keeper (umi_tomb 154,50, look 4_M_DESERT); Tomb Gate (umi_tomb 146,50, look 4_M_EDEN_GUARDER)
 - **Monster spawns:** Tomb Mummy ×45 (umi_tomb, monster 31035); Tomb Priestess ×25 (umi_tomb, monster 31036)
@@ -4135,7 +4217,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_wilds_explore.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 123 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 124 lines.
 - **What it says it does:** umiRO Salem: the Wilds Explorer and the Wilds Bounty Wilds Explorer (Union Town 136,136): counts the Wilds lands each character has set foot on (F_UmiWildsSight in salem_wilds.txt calls F_UmiWildsVisit on arrival) and pays once per character at 10, 25, 50, 75 and 100 lands. Visits are bits in char vars umi_wx0 to umi_wx3 (25 lands each); paid milestones are bits in umi_wx_ms. Wilds Bounty (Union Town 134,144): every day three lands are picked by the date; beating one of their bosses (being the one who lands the last hit) pays 10 Union Tokens and a Union Gift Box at the board, once per land per day. Char vars: umi_wb_day (the day of the bounties below), umi_wb_done (bits 0-2: bosses beaten today), umi_wb_paid (bits 0-2). Zeny and tokens only: nothing is sent between characters or accounts.
 - **NPCs you can see:** Wilds Explorer (umi_town 136,136, look 4_M_JOB_ASSASSIN); Wilds Bounty (umi_town 134,144, look 4_BOARD3)
 - **Functions other scripts can call (`callfunc`):** `F_UmiWildsVisit`, `F_UmiWildsVisited`, `F_UmiWildsBountyLand`
@@ -4167,7 +4249,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_wilds_trade.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 148 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 149 lines.
 - **What it says it does:** umiRO Salem: the Wilds Outfitter and the Wilds Hunt board Wilds Outfitter (Union Town 138,134, beside the Wilds Warden): - 3 Wilds Hearts (any boss's) -> one piece of Wilds class gear for your own class line (Mail, Mantle, Sigil, Crown or Greaves). - 5 Wilds Hearts -> a class weapon for your class line, in the tier you pick, if your level allows it. - 30 of any one Wilds monster material -> 1 Union Token (1500001). Class lines and ids come from tools/gen-salem-wilds.py: weapon id  1502001 + line * 5 + tier, gear id  1503001 + line * 5 + piece, a land's boss Heart  1501004 + (land - 1) * 4, normal materials are the other ids up to 1501400. Wilds Hunt board (Union Town 136,138): counts each character's Wilds boss kills (table umiro_wildhunt) and shows the top 10. Zeny and tokens only: nothing is sent between characters or accounts.
 - **NPCs you can see:** Wilds Outfitter (umi_town 138,134, look 4_M_JOB_BLACKSMITH); Wilds Hunt (umi_town 136,138, look 4_BOARD3)
 - **Functions other scripts can call (`callfunc`):** `F_UmiWildsLine`

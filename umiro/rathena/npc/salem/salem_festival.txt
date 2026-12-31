@@ -26,8 +26,8 @@ umi_town,132,136,4	script	Festival Keeper#umi	4_F_KAFRA9,{
 	.@d = gettime(DT_YYYYMMDD);
 	mes "[Festival Keeper]";
 	mes "Welcome to the ^0000FF" + .@fest$ + "^000000!";
-	mes "Today's festival task: defeat 40 monsters anywhere outside a town. It pays 3 Union Tokens and an hour of the season's blessing (" + .@bless$[.@s] + ").";
-	mes "Every evening at 8 PM Eastern the festival boss, " + getmonsterinfo(callfunc("F_UmiFestBoss", .@s), MOB_NAME) + ", appears by the Prontera fountain: 10 Union Tokens to whoever beats it.";
+	mes "Today's festival task: defeat 40 monsters anywhere outside a town. It pays an hour of the season's blessing (" + .@bless$[.@s] + ").";
+	mes "Every evening at 8 PM Eastern the festival boss, " + getmonsterinfo(callfunc("F_UmiFestBoss", .@s), MOB_NAME) + ", appears by the Prontera fountain: it drops 100 Orange Potions when it falls.";
 	if ($@umi_fest_boss_map$ != "") mes "^FF0000The boss is out now on " + $@umi_fest_boss_map$ + "!^000000";
 	setarray .@look$[0], "snow is falling on Union Town", "blossoms are drifting over Union Town", "the sun shines on Union Town", "leaves are falling on Union Town";
 	mes "For the festival, " + .@look$[.@s] + (getmapflag("umi_town", mf_fireworks) ? ", and fireworks fill the sky" : "") + ".";
@@ -42,7 +42,7 @@ umi_town,132,136,4	script	Festival Keeper#umi	4_F_KAFRA9,{
 		umi_fest_paid = .@d;
 		callfunc "F_UmiOwe", 3;
 		callfunc "F_UmiFestBless", .@s;
-		mes "Wonderful! Here are 3 Union Tokens and the season's blessing for an hour (" + .@bless$[.@s] + ").";
+		mes "Wonderful! Here is the season's blessing for an hour (" + .@bless$[.@s] + ").";
 		close;
 	case 2:
 		donpcevent "Festival Boss::OnBoss";
@@ -66,7 +66,7 @@ OnNPCKillEvent:
 function	script	F_UmiFestKill	{
 	if (umi_fest_day == gettime(DT_YYYYMMDD) && umi_fest_paid != umi_fest_day && umi_fest_n < 40 && !getmapflag(strcharinfo(3), mf_town)) {
 		umi_fest_n++;
-		if (umi_fest_n == 40) dispbottom "[Salem] Festival task done: see the Festival Keeper in Union Town for your tokens and blessing.";
+		if (umi_fest_n == 40) dispbottom "[Salem] Festival task done: see the Festival Keeper in Union Town for your blessing.";
 		else if (umi_fest_n % 10 == 0) dispbottom "[Salem] Festival task: " + umi_fest_n + " of 40 monsters.";
 	}
 	return;
@@ -135,7 +135,7 @@ OnBoss:
 	getfreecell "prontera", .@x, .@y, 156, 182, 4, 4;
 	monster "prontera", .@x, .@y, "--ja--", .@id, 1, strnpcinfo(3) + "::OnBeaten";
 	if (!getmapflag("umi_town", mf_fireworks)) setmapflag "umi_town", mf_fireworks;
-	announce "[Salem] " + callfunc("F_UmiFestival") + ": the festival boss, " + getmonsterinfo(.@id, MOB_NAME) + ", has appeared by the Prontera fountain! 10 Union Tokens to whoever beats it.", bc_all;
+	announce "[Salem] " + callfunc("F_UmiFestival") + ": the festival boss, " + getmonsterinfo(.@id, MOB_NAME) + ", has appeared by the Prontera fountain! It drops 100 Orange Potions when it falls.", bc_all;
 	end;
 
 OnBeaten:
@@ -143,8 +143,8 @@ OnBeaten:
 	$@umi_fest_boss_map$ = "";
 	if (getmapflag("umi_town", mf_fireworks)) removemapflag "umi_town", mf_fireworks;
 	if (playerattached()) {
-		callfunc "F_UmiOwe", 10;
-		announce "[Salem] " + strcharinfo(0) + " beat the festival boss on " + .@m$ + "! 10 Union Tokens for the winner.", bc_all;
+		callfunc "F_UmiDropPotions", 100; // Salem (2026-12-31): ~~callfunc "F_UmiOwe", 10;~~ the boss drops 100 Orange Potions, 25 to a stack
+		announce "[Salem] " + strcharinfo(0) + " beat the festival boss on " + .@m$ + "! It dropped 100 Orange Potions.", bc_all;
 	}
 	end;
 

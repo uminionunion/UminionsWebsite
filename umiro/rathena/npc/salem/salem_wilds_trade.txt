@@ -49,7 +49,7 @@ umi_town,138,134,4	script	Wilds Outfitter#umi	4_M_JOB_BLACKSMITH,{
 	if (.@l < 0) mes "Come back once you're a Knight, Wizard, another second class, a Taekwon, a Super Novice or a Summoner; my gear is made for those lines.";
 	else mes "I'd make " + .@line$[.@l] + " gear for you.";
 	next;
-	switch (select("Class gear for 3 Hearts:A class weapon for 5 Hearts:A Union Token for 30 materials:How it works:Goodbye")) {
+	switch (select("Class gear for 3 Hearts:A class weapon for 5 Hearts::How it works:Goodbye")) {
 	case 1:
 		if (.@l < 0) { mes "[Wilds Outfitter]"; mes "I have nothing for your class yet."; close; }
 		if (.@hearts < 3) { mes "[Wilds Outfitter]"; mes "That takes 3 Hearts. Wilds bosses come back an hour after they fall."; close; }
@@ -83,20 +83,21 @@ umi_town,138,134,4	script	Wilds Outfitter#umi	4_M_JOB_BLACKSMITH,{
 		}
 		mes "[Wilds Outfitter]";
 		if (!.@got) { mes "Bring me 30 of one Wilds monster's material, like 30 Emberfall Wolf Fangs."; close; }
-		mes "30 " + getitemname(.@got) + " for a Union Token?";
+		mes "That trade is closed.";
+		close; // 2026-12-31: no free tokens, so no material-for-a-token trade (the lines below are never reached)
 		next;
 		if (select("Trade:Keep them") == 2) close;
 		if (countitem(.@got) < 30) close;
 		delitem .@got, 30;
 		callfunc "F_UmiOwe", 1;
 		mes "[Wilds Outfitter]";
-		mes "Done. Here's a Union Token.";
+		mes "That trade is closed.";
 		close;
 	case 4:
 		mes "[Wilds Outfitter]";
 		mes "Every Wilds land has a boss that comes back an hour after it falls, and every boss drops its Heart.";
 		mes "3 Hearts make a Mail, Mantle, Sigil, Crown or Greaves for your class; 5 make a class weapon in the tier you choose.";
-		mes "I also buy 30 of any one monster's material for a Union Token.";
+		mes "I no longer buy monster materials.";
 		close;
 	}
 	close;

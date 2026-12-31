@@ -31,7 +31,7 @@ umi_town,118,146,4	script	Explorer Mara#umi	4_F_JOB_HUNTER,{
 	}
 	if (.@step == 3) {
 		if (!checkweight(1500040, 1, 1500001, 20)) { mes "Your bag is too heavy."; close; }
-		mes "The last piece! Here's the Union Atlas: read it to travel to any of Salem's places, as often as once a minute. And 20 Union Tokens.";
+		mes "The last piece! Here's the Union Atlas: read it to travel to any of Salem's places, as often as once a minute.";
 		close2;
 		delitem .@item[3], 5;
 		erasequest .@q[3];

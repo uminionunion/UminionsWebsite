@@ -51,7 +51,7 @@ umi_dun01,22,182,4	script	Cavern Warden#umi	4_M_PAY_SOLDIER,{
 			getexp 60000, 40000;
 			callfunc "F_UmiOwe", 8;
 			mes "[Cavern Warden]";
-			mes "Good work. 8 Union Tokens. Come back tomorrow: they always come back too.";
+			mes "Good work. Come back tomorrow: they always come back too.";
 			close;
 		}
 		mes "[Cavern Warden]";
@@ -71,7 +71,7 @@ umi_dun01,22,182,4	script	Cavern Warden#umi	4_M_PAY_SOLDIER,{
 		callfunc "F_UmiOwe", 30;
 		getitem 1500008, 1;
 		mes "[Cavern Warden]";
-		mes "Ten badges. The Union owes you: 30 Union Tokens and a Union Rally Horn.";
+		mes "Ten badges. The Union owes you: a Union Rally Horn.";
 		close;
 	case 3:
 		warp "umi_town", 140, 145;

@@ -113,8 +113,8 @@ OnBounty:
 		callfunc "F_UmiFestKill";
 		if (umi_wd_bounty_paid != $@umi_wd_bounty_day) {
 			umi_wd_bounty_paid = $@umi_wd_bounty_day;
-			callfunc "F_UmiOwe", 5; // Union Token
-			dispbottom "[Salem] Wanderer bounty: you defeated today's wanted " + getmonsterinfo($@umi_wd_bounty_id, MOB_NAME) + ". 5 Union Tokens!", 0xFFDD66;
+			callfunc "F_UmiDropPotions", 50; // Salem (2026-12-31): ~~callfunc "F_UmiOwe", 5;~~ the bounty drops 50 Orange Potions, 25 to a stack
+			dispbottom "[Salem] Wanderer bounty: you defeated today's wanted " + getmonsterinfo($@umi_wd_bounty_id, MOB_NAME) + ". It dropped 50 Orange Potions!", 0xFFDD66;
 			mapannounce strcharinfo(3), "[Salem] " + strcharinfo(0) + " claimed today's wanderer bounty!", bc_map, "0xFFDD66";
 		} else dispbottom "[Salem] Wanderer bounty: you've claimed today's bounty already.";
 	}
@@ -134,7 +134,7 @@ OnProwler:
 	if (#UMI_DEF_PAID < 3) {
 		#UMI_DEF_PAID++;
 		callfunc "F_UmiOwe", 2; // Union Token
-		dispbottom "[Salem] Town Defender: 2 Union Tokens (" + #UMI_DEF_PAID + " of 3 prowlers paid today). Prowlers driven off in all: " + umi_defended + ".";
+		dispbottom "[Salem] Town Defender! Prowlers driven off in all: " + umi_defended + ".";
 	} else dispbottom "[Salem] Town Defender: you've been paid for 3 prowlers today. Prowlers driven off in all: " + umi_defended + ".";
 	end;
 
@@ -171,8 +171,8 @@ umi_town,126,140,4	script	Field Watch#umi	4_BOARD3,{
 	else mes "^008800Today is peaceful^000000 on the fields and in the dungeons.";
 	mes "PvP days: every Sunday, Tuesday, Wednesday and Thursday, all day (Eastern). Cities, castles, houses and halls are always safe.";
 	mes "Every day three wandering monsters from other lands roam each field and dungeon, and one aggressive prowler roams each city.";
-	mes "Drive a city's prowler out and you're a Town Defender: 2 Union Tokens (3 prowlers a day at most).";
-	mes "^0000FFWanted today^000000: the wandering " + getmonsterinfo($@umi_wd_bounty_id, MOB_NAME) + " on " + $@umi_wd_bounty_map$ + ". 5 Union Tokens to each character who defeats it (once a day)." + (getgmlevel() >= 60 ? " #" + $@umi_wd_bounty_id : "");
+	mes "Drive a city's prowler out and you're a Town Defender.";
+	mes "^0000FFWanted today^000000: the wandering " + getmonsterinfo($@umi_wd_bounty_id, MOB_NAME) + " on " + $@umi_wd_bounty_map$ + ". It drops 50 Orange Potions for each character who defeats it (once a day)." + (getgmlevel() >= 60 ? " #" + $@umi_wd_bounty_id : "");
 	next;
 	.@gm = (getgmlevel() >= 60);
 	switch (select("Today's city prowlers:Today's wanderers on a field or dungeon:This week's field hunters:" + (.@gm ? "(GM) Turn field PvP on for today" : "") + ":" + (.@gm ? "(GM) Turn field PvP off for today" : "") + ":" + (.@gm ? "(GM) New wanderers and prowlers now" : "") + ":" + (.@gm ? "(GM) Back to the normal PvP schedule" : "") + ":Goodbye")) {
@@ -196,7 +196,7 @@ umi_town,126,140,4	script	Field Watch#umi	4_BOARD3,{
 		for (.@i = 0; .@i < 5; .@i++)
 			if ($umi_fh_top_kills[.@i] > 0) mes (.@i + 1) + ". " + $umi_fh_top_name$[.@i] + ": " + $umi_fh_top_kills[.@i];
 		if (!$umi_fh_top_kills[0]) mes "Nobody yet this week.";
-		mes "Yours this week: " + (umi_fh_week_no == $umi_fh_week ? umi_fh_week_kills : 0) + ". Every 5 pay 1 Union Token (3 a day at most).";
+		mes "Yours this week: " + (umi_fh_week_no == $umi_fh_week ? umi_fh_week_kills : 0) + ".";
 		close;
 	case 4:
 	case 5:

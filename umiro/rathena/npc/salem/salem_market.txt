@@ -53,7 +53,7 @@ umi_market,128,150,4	script	Market Quartermaster#umi	4_M_REPAIR,{
 	mes "[Market Quartermaster]";
 	if (umiro_restock_week == .@week) { mes "The market's stocked for this week, thanks to you. Come back next week."; close; }
 	if (checkquest(70027) == -1) {
-		mes "The stalls are running low. Bring me 5 Union Sardines, 1 Peak Feather and 10,000z for stock, and I'll pay 20 Union Tokens and a Union Gift Box.";
+		mes "The stalls are running low. Bring me 5 Union Sardines, 1 Peak Feather and 10,000z for stock, and I'll give you a Union Gift Box.";
 		close2;
 		setquest 70027;
 		end;
@@ -68,7 +68,7 @@ umi_market,128,150,4	script	Market Quartermaster#umi	4_M_REPAIR,{
 	callfunc "F_UmiOwe", 20;
 	getitem 1500005, 1;
 	umiro_restock_week = .@week;
-	mes "The stalls are full again. Here are 20 Union Tokens and a Union Gift Box.";
+	mes "The stalls are full again. Here is a Union Gift Box.";
 	close2;
 	erasequest 70027;
 	end;

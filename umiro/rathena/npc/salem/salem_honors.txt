@@ -32,7 +32,7 @@ umi_hall,88,60,4	script	Union Honors Clerk#umi	1_F_MERCHANT_01,{
 		setd "umiro_honor_" + .@i, 1;
 		callfunc "F_UmiOwe", .@tokens[.@i];
 		if (.@i == 3) getitem 1500005, 1;
-		mes "^0000FF" + .@name$[.@i] + "^000000: " + .@tokens[.@i] + " Union Tokens" + (.@i == 3 ? " and a Union Gift Box" : "") + ".";
+		mes "^0000FF" + .@name$[.@i] + "^000000: honored" + (.@i == 3 ? ", with a Union Gift Box" : "") + ".";
 	}
 	mes "Congratulations!";
 	close;

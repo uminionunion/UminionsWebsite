@@ -24,7 +24,7 @@ umi_marsh,207,206,4	script	Marsh Keeper#umi	4_M_UMOLDMAN,{
 	mes "[Marsh Keeper]";
 	mes "Watch your step in the bog. And listen for the Marsh King: it surfaces every three hours.";
 	next;
-	switch (select("Marsh Patrol (daily)", "Lilies of the Marsh", "The Marsh King (weekly)", "Trade 5 Lilies for a token", "Back to Union Town", "Goodbye")) {
+	switch (select("Marsh Patrol (daily)", "Lilies of the Marsh", "The Marsh King (weekly)", "", "Back to Union Town", "Goodbye")) {
 	case 1:
 		mes "[Marsh Keeper]";
 		if (umi_marsh_day == .@today) { mes "You've patrolled the marsh today. Come back tomorrow."; close; }
@@ -32,7 +32,7 @@ umi_marsh,207,206,4	script	Marsh Keeper#umi	4_M_UMOLDMAN,{
 		if (checkquest(70052, HUNTING) != 2) { mes "Not yet: 30 Marsh Toads and 15 Marsh Serpents. Look in your quest log."; close; }
 		umi_marsh_day = .@today;
 		callfunc "F_UmiOwe", 5;
-		mes "The paths through the marsh are safe again. 5 Union Tokens for you.";
+		mes "The paths through the marsh are safe again.";
 		close2;
 		erasequest 70052;
 		end;
@@ -57,7 +57,7 @@ umi_marsh,207,206,4	script	Marsh Keeper#umi	4_M_UMOLDMAN,{
 			umi_marsh_king_week = .@week;
 			callfunc "F_UmiOwe", 20;
 			getitem 1500005, 1;
-			mes "You were here when the Marsh King fell. 20 Union Tokens and a Union Gift Box, with the Union's thanks.";
+			mes "You were here when the Marsh King fell. A Union Gift Box, with the Union's thanks. (It dropped 200 Orange Potions where it fell.)";
 			close2;
 			erasequest 70054;
 			end;
@@ -69,10 +69,10 @@ umi_marsh,207,206,4	script	Marsh Keeper#umi	4_M_UMOLDMAN,{
 		end;
 	case 4:
 		mes "[Marsh Keeper]";
-		if (countitem(1500051) < 5) { mes "5 Union Marsh Lilies for a token. You have " + countitem(1500051) + "."; close; }
+		mes "That trade is closed."; close; // ~~the scale-for-a-token trade~~ (2026-12-31)
 		delitem 1500051, 5;
 		callfunc "F_UmiOwe", 1;
-		mes "A fair trade: 1 Union Token.";
+		mes "That trade is closed.";
 		close;
 	case 5:
 		warp "umi_town", 140, 145;
@@ -90,6 +90,7 @@ OnMarshKing:
 
 OnMarshKingDead:
 	if (!playerattached()) end; // cleared by a Game Master, not beaten
+	callfunc "F_UmiDropPotions", 200; // Salem (2026-12-31): the boss drops 200 Orange Potions, 25 to a stack
 	mapannounce "umi_marsh", "[Marsh Keeper] " + strcharinfo(0) + " sent the Marsh King back into the bog!", bc_map;
 	addrid 5, 1, "umi_marsh"; // 1: skip anyone mid-dialog, so nobody is interrupted
 	if (checkquest(70054) == 1) { completequest 70054; dispbottom "[Salem] The Marsh King is gone: see the Marsh Keeper."; }

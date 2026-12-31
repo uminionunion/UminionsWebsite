@@ -30,7 +30,7 @@ umi_town,134,150,4	script	Union Postman#umi	4_M_01,{
 	getexp 3000, 2000;
 	callfunc "F_UmiOwe", 6;
 	getitem 601, 5;
-	mes "Both delivered! 6 Union Tokens and 5 Fly Wings for your trouble. See you tomorrow.";
+	mes "Both delivered! 5 Fly Wings for your trouble. See you tomorrow.";
 	close;
 
 OnInit:

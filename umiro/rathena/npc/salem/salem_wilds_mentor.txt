@@ -35,7 +35,7 @@ umi_wcamp,220,228,4	script	Wilds Mentor#umi	4_M_JOB_KNIGHT2,{
 	.@w = 1502001 + .@l * 5 + .@t;
 	mes "Trial " + (.@t + 1) + ": bring 20 monster materials and 1 boss Heart from lands " + (.@first + 1) + " to " + (.@first + .@per) + ".";
 	mes "You carry " + .@mats + " material" + (.@mats == 1 ? "" : "s") + " and " + .@hearts + " Heart" + (.@hearts == 1 ? "" : "s") + " from there.";
-	mes "The prize: " + getitemname(.@w) + " and " + ((.@t + 1) * 20) + " Union Tokens.";
+	mes "The prize: " + getitemname(.@w) + ".";
 	if (.@mats < 20 || .@hearts < 1) close;
 	if (BaseLevel < .@need[.@t]) { mes "You'll need level " + .@need[.@t] + " to wield it, though."; close; }
 	next;
@@ -54,6 +54,6 @@ umi_wcamp,220,228,4	script	Wilds Mentor#umi	4_M_JOB_KNIGHT2,{
 	getitem .@w, 1;
 	callfunc "F_UmiOwe", (.@t + 1) * 20;
 	mes "[Wilds Mentor]";
-	mes "Trial passed! Here's your " + getitemname(.@w) + " and " + ((.@t + 1) * 20) + " Union Tokens.";
+	mes "Trial passed! Here's your " + getitemname(.@w) + ".";
 	close;
 }

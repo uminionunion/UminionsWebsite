@@ -49,6 +49,6 @@ umi_fild,110,290,4	script	Finish Flag#umi	4_BULLETIN_BOARD2,{
 		query_sql("REPLACE INTO `umiro_race` (`char_id`, `name`, `best_ms`) VALUES (" + getcharid(0) + ", '" + escape_sql(strcharinfo(0)) + "', " + .@ms + ")");
 		mes "That's your best time!";
 	}
-	if (umi_race_day != gettime(DT_YYYYMMDD)) { umi_race_day = gettime(DT_YYYYMMDD); callfunc "F_UmiOwe", 2; mes "Today's first finish: 2 Union Tokens."; }
+	if (umi_race_day != gettime(DT_YYYYMMDD)) { umi_race_day = gettime(DT_YYYYMMDD); callfunc "F_UmiOwe", 2; mes "Today's first finish!"; }
 	close;
 }

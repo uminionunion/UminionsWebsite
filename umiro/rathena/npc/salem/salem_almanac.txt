@@ -34,7 +34,7 @@ umi_town,116,146,4	script	Explorer Tobin#umi	4_M_JOB_HUNTER,{
 	}
 	if (.@step == .@last) {
 		if (!checkweight(1500066, 1, 1500001, 30, 1500005, 1)) { mes "Your bag is too heavy."; close; }
-		mes "The last chapter! Here's your Union Wayfarer Cape, 30 Union Tokens and a Union Gift Box. The Almanac is done.";
+		mes "The last chapter! Here's your Union Wayfarer Cape and a Union Gift Box. The Almanac is done.";
 		close2;
 		delitem .@item[.@last], 5;
 		erasequest .@q[.@last];

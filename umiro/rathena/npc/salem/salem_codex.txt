@@ -54,7 +54,7 @@ umi_hall,92,62,4	script	Hunter's Codex#umi	4_BOARD3,{
 			if (getd("umi_cx_" + $@umi_cx_id[.@i]) >= $@umi_cx_need[.@i] && !callfunc("F_UmiCodexClaimed", .@i)) { setd "umi_cx_c_" + $@umi_cx_id[.@i], 1; .@pay += $@umi_cx_pay[.@i]; }
 		callfunc "F_UmiOwe", .@pay;
 		mes "[Hunter's Codex]";
-		mes "Well hunted! " + .@pay + " Union Tokens for your finished entries.";
+		mes "Well hunted!";
 		close;
 	case 2:
 		for (.@i = 0; .@i < .@total; .@i++) setd "umi_cx_" + $@umi_cx_id[.@i], $@umi_cx_need[.@i];

@@ -63,28 +63,29 @@ function	script	F_UmiFish	{
 umi_shore,215,203,4	script	Union Fishmonger#umi	4_F_02,{
 	.@today = gettime(DT_YYYYMMDD);
 	mes "[Union Fishmonger]";
-	mes "Fresh fish? I'll buy them: Sardines 50z, Bass 200z, Isle Snappers 300z, and a Golden Carp for 5 Union Tokens.";
+	mes "Fresh fish? I'll buy them: Sardines 50z, Bass 200z, Isle Snappers 300z.";
 	next;
-	switch (select("Sell all my fish:Union Catch (daily):Goodbye")) {
+	switch (select("Sell all my fish::Goodbye")) { // ~~Union Catch (daily)~~ (2026-12-31: it paid only tokens)
 	case 1:
 		mes "[Union Fishmonger]";
-		.@s = countitem(1500017); .@b = countitem(1500018); .@g = countitem(1500019); .@k = countitem(1500038);
+		.@s = countitem(1500017); .@b = countitem(1500018); .@g = 0; .@k = countitem(1500038); // ~~.@g = countitem(1500019)~~
 		if (!(.@s + .@b + .@g + .@k)) { mes "You haven't got any fish."; close; }
 		.@z = .@s * 50 + .@b * 200 + .@k * 300;
 		if (Zeny + .@z > MAX_ZENY) { mes "Your purse is too full."; close; }
 		if (.@s) delitem 1500017, .@s;
 		if (.@b) delitem 1500018, .@b;
 		if (.@k) delitem 1500038, .@k;
-		if (.@g) { delitem 1500019, .@g; callfunc "F_UmiOwe", .@g * 5; }
+		// ~~if (.@g) { delitem 1500019, .@g; callfunc "F_UmiOwe", .@g * 5; }~~ (2026-12-31: Golden Carp no longer bought for tokens)
 		Zeny += .@z;
-		mes "Thank you! " + F_InsertComma(.@z) + "z" + (.@g ? " and " + (.@g * 5) + " Union Tokens" : "") + ".";
+		mes "Thank you! " + F_InsertComma(.@z) + "z.";
 		close;
 	case 2:
 		mes "[Union Fishmonger]";
+		mes "The daily catch is closed."; close; // 2026-12-31: it paid only tokens (the lines below are never reached)
 		if (umiro_catch_day == .@today) { mes "That's today's catch done. Come back tomorrow."; close; }
 		if (checkquest(70022) == -1) {
 			setquest 70022;
-			mes "Bring me 10 Union Sardines today and I'll give you 3 Union Tokens. It's in your quest log.";
+			mes "The daily catch is closed.";
 			close;
 		}
 		if (countitem(1500017) < 10) { mes "Ten Union Sardines, please. You have " + countitem(1500017) + "."; close; }
@@ -92,7 +93,7 @@ umi_shore,215,203,4	script	Union Fishmonger#umi	4_F_02,{
 		callfunc "F_UmiOwe", 3;
 		erasequest 70022;
 		umiro_catch_day = .@today;
-		mes "Lovely! Here are 3 Union Tokens. See you tomorrow.";
+		mes "Lovely! See you tomorrow.";
 		close;
 	}
 	close;
@@ -164,6 +165,6 @@ OnStop:
 	callfunc "F_UmiOwe", 30, .@cid[0];
 	setarray .@item[0], 1500005;
 	setarray .@amount[0], 1;
-	mail .@cid[0], "Union Fishmonger", "Fishing Derby", "You won the Sunday Fishing Derby with " + .@pts[0] + " points. Here is your Union Gift Box; Salem, outside the Payon weapon shop, is keeping 30 Union Tokens for you.", 0, .@item, .@amount;
+	mail .@cid[0], "Union Fishmonger", "Fishing Derby", "You won the Sunday Fishing Derby with " + .@pts[0] + " points. Here is your Union Gift Box.", 0, .@item, .@amount;
 	end;
 }

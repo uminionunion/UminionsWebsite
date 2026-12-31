@@ -107,8 +107,8 @@ OnAward:
 		callfunc "F_UmiOwe", 30, .@master;
 		setarray .@item[0], 1500005;
 		setarray .@amount[0], 1;
-		mail .@master, "WoE Herald", "Guild of the Week", "Your guild, " + .@name$[0] + ", held the most castles this week on Salem (" + .@days[0] + " castle-days). Here is the Union's Gift Box for its master; Salem, outside the Payon weapon shop, is keeping 30 Union Tokens for you.", 0, .@item, .@amount;
+		mail .@master, "WoE Herald", "Guild of the Week", "Your guild, " + .@name$[0] + ", held the most castles this week on Salem (" + .@days[0] + " castle-days). Here is the Union's Gift Box for its master.", 0, .@item, .@amount;
 	}
-	announce "[Salem] Guild of the Week: " + $umiro_woe_week$ + "! Its master gets a Union Gift Box by mail, and Salem in Payon keeps 30 Union Tokens for them.", bc_all|bc_woe;
+	announce "[Salem] Guild of the Week: " + $umiro_woe_week$ + "! Its master gets a Union Gift Box by mail.", bc_all|bc_woe;
 	end;
 }

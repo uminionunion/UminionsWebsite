@@ -16,11 +16,11 @@
 	umi_chest_got$ = umi_chest_got$ + "|" + .@id$ + "|";
 	callfunc "F_UmiOwe", 3;
 	callfunc "F_UmiDcBump", 4; // Union Daily Challenge: open a Union Chest (it was the Union Bank, removed Dec 24)
-	mes "You found a Union Chest! Inside: 3 Union Tokens.";
+	mes "You found a Union Chest, but it's empty.";
 	if (getd("$@umi_chest_first_" + .@id$) != .@d) {
 		setd "$@umi_chest_first_" + .@id$, .@d;
 		callfunc "F_UmiOwe", 5;
-		mes "You're the first to find it today: 5 more Union Tokens!";
+		mes "You're the first to find it today!";
 		announce "[Salem] " + strcharinfo(0) + " was the first to find today's Union Chest on " + strcharinfo(3) + "!", bc_all, "0xFFDD66";
 	}
 	close;
@@ -35,7 +35,7 @@ umi_town,132,132,4	script	Treasure Hunter#umi	4_M_EINMINER,{
 	mes "[Treasure Hunter]";
 	mes "Five Union Chests are hidden today, one on each of these fields:";
 	for (.@i = 0; .@i < 5; .@i++) mes "- " + $@umi_chest_map$[.@i];
-	mes "Each chest gives you 3 Union Tokens once a day, and its first finder 5 more. Three Chest Guardians watch over each one. New chests appear at midnight Eastern.";
+	mes "Three Chest Guardians watch over each one. New chests appear at midnight Eastern.";
 	if (getgmlevel() < 60) close;
 	next;
 	switch (select("(GM) Show the exact spots:(GM) Hide new chests now:Goodbye")) {

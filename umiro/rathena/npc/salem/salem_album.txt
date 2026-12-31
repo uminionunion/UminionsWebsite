@@ -13,7 +13,7 @@ umi_town,154,140,4	script	Union Archivist#umi	4_F_ALCHE_A,{
 	query_sql("SELECT COUNT(*) FROM `umiro_album` WHERE `account_id` = " + .@aid, .@have);
 	mes "[Union Archivist]";
 	mes "The Union keeps an album of every monster card its members find. Yours has ^0000FF" + .@have + "^000000 so far.";
-	mes "New cards pay 2 Union Tokens each, or 20 for a boss card. At 10, 50 and 100 cards there's a gift.";
+	mes "At 10, 50 and 100 cards there's a gift.";
 	next;
 	if (select("Add my new cards:Goodbye") == 2) close;
 	// The cards in your bag that aren't in your album yet (one of each, never one in use).
@@ -38,7 +38,7 @@ umi_town,154,140,4	script	Union Archivist#umi	4_F_ALCHE_A,{
 		if (.@i < 8) mes "- " + getitemname(.@new[.@i]) + (.@boss ? " (boss)" : "");
 	}
 	if (.@n > 8) mes "...and " + (.@n - 8) + " more.";
-	mes "That's " + .@pay + " Union Tokens.";
+	mes "Shall I add them to your album?";
 	next;
 	if (select("Add them:Keep my cards") == 2) close;
 	for (.@i = 0; .@i < .@n; .@i++) {
@@ -50,7 +50,7 @@ umi_town,154,140,4	script	Union Archivist#umi	4_F_ALCHE_A,{
 	.@after = 0;
 	query_sql("SELECT COUNT(*) FROM `umiro_album` WHERE `account_id` = " + .@aid, .@after);
 	mes "[Union Archivist]";
-	mes "Added! Your album has " + .@after + " cards. Here are " + .@pay + " Union Tokens.";
+	mes "Added! Your album has " + .@after + " cards.";
 	if (.@have < 10 && .@after >= 10) { getitem 1500005, 1; mes "10 cards: a Union Gift Box for you!"; }
 	if (.@have < 50 && .@after >= 50) { getitem 1500005, 3; mes "50 cards: 3 Union Gift Boxes for you!"; }
 	if (.@have < 100 && .@after >= 100) { getitem 1500002, 1; mes "100 cards: the Uminion Union Crown!"; announce "[Salem] " + strcharinfo(0) + " filled 100 pages of the Union Card Album!", bc_all; }

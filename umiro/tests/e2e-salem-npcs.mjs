@@ -181,7 +181,7 @@ const heard = (said, text) => assert.ok(said.some((s) => s.includes(text)), `exp
  */
 async function newInUnionTown(world, username, charName, cookie) {
   const first = await playWorld(world, username, charName, { slot: null, ...(cookie ? { cookie } : {}) });
-  assert.match(first.mapName.replace(/\.gat$/, ''), /^iz_int(0[1-4])?$/, 'a new Salem character starts in the Izlude Academy');
+  assert.match(first.mapName.replace(/\.gat$/, ''), /^new_[1-5]-1$/, 'a new Salem character starts in the Novice Training Grounds'); // ~~iz_int~~ (2026-12-31)
   await new Promise((r) => setTimeout(r, 1500)); // the map server saves the character on logout
   execFileSync('docker', ['exec', process.env.UMIRO_DEEP_DB_CONTAINER || 'umiro-umiro-db-1', 'sh', '-c',
     `mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" umiro_salem -e "update \\\`char\\\` set last_map='umi_town', last_x=140, last_y=140 where char_id=${Number(first.cid)}"`]);
@@ -559,11 +559,10 @@ async function gmFishing(gm) {
     const catchLine = r.said.find((t) => t.startsWith('You caught') || t.startsWith('Nothing bit'));
     assert.ok(catchLine, JSON.stringify(r.said));
     assert.equal(await gmWarp(mc, gm.charName, 'umi_shore', 213, 201), 'umi_shore');
-    r = await talk(mc, 'Union Fishmonger', [2]);
-    assert.ok(r.said.some((t) => /quest log|Ten Union Sardines|today's catch done/.test(t)), JSON.stringify(r.said));
+    // ~~the daily Union Catch~~ (2026-12-31: it paid only tokens; the option is hidden)
     r = await talk(mc, 'Union Fishmonger', [1]);
     assert.ok(r.said.some((t) => /^Thank you!|haven't got any fish/.test(t)), JSON.stringify(r.said));
-    log(`GM: fishing: bought a Union Fishing Rod, cast at a Fishing Spot (${catchLine}), took the Union Catch and sold the catch`);
+    log(`GM: fishing: bought a Union Fishing Rod, cast at a Fishing Spot (${catchLine}), and sold the catch`);
     // The Union Peak: the Peak Hermit's daily patrol, Boss Hour from the Event Master, the Peak Warden on the map, the way down.
     assert.equal(await gmWarp(mc, gm.charName, 'umi_peak', 199, 199), 'umi_peak');
     r = await talk(mc, 'Peak Hermit', [2]);
@@ -787,8 +786,7 @@ async function gmFishing(gm) {
       await new Promise((res) => setTimeout(res, 800));
       r = await talk(mc, 'Isle Keeper', ['The Pearl Diver']);
       heard(r.said, "Here's your Union Shell Ring");
-      r = await talk(mc, 'Isle Keeper', ['Trade 5 Union Pearls']);
-      heard(r.said, 'A fair trade: 1 Union Token.');
+      // ~~the 5-for-a-token trade~~ (2026-12-31: no free tokens; the option is hidden)
     }
     r = await talk(mc, 'Isle Keeper', ['The Tide Captain']);
     assert.ok(r.said.some((t) => /Be on the isle when the Tide Captain falls|seen the Captain off this week/.test(t)), JSON.stringify(r.said));
@@ -829,8 +827,7 @@ async function gmFishing(gm) {
       await new Promise((res) => setTimeout(res, 800));
       r = await talk(mc, 'Crypt Warden', ['The Lost Ledger']);
       heard(r.said, 'Be here when it falls');
-      r = await talk(mc, 'Crypt Warden', ['Trade 5 Ledger Pages']);
-      heard(r.said, 'A fair trade: 1 Union Token.');
+      // ~~the 5-for-a-token trade~~ (2026-12-31: no free tokens; the option is hidden)
     }
     r = await talk(mc, 'Crypt Gate', ['Yes']);
     assert.equal(r.map, 'umi_town', 'the Crypt Gate goes back to Union Town');
@@ -863,8 +860,7 @@ async function gmFishing(gm) {
       await new Promise((res) => setTimeout(res, 800));
       r = await talk(mc, 'Frost Ranger', ['Snow for the Union']);
       heard(r.said, "Here's your Union Frost Scarf");
-      r = await talk(mc, 'Frost Ranger', ['Trade 5 Snowflakes']);
-      heard(r.said, 'A fair trade: 1 Union Token.');
+      // ~~the 5-for-a-token trade~~ (2026-12-31: no free tokens; the option is hidden)
     }
     r = await talk(mc, 'Frost Gate', ['Yes']);
     assert.equal(r.map, 'umi_town', 'the Frost Gate goes back to Union Town');
@@ -897,8 +893,7 @@ async function gmFishing(gm) {
       await new Promise((res) => setTimeout(res, 800));
       r = await talk(mc, 'Sands Warden', ['Shards of the Sun']);
       heard(r.said, 'Here are your Union Sand Boots');
-      r = await talk(mc, 'Sands Warden', ['Trade 5 Sun Shards']);
-      heard(r.said, 'A fair trade: 1 Union Token.');
+      // ~~the 5-for-a-token trade~~ (2026-12-31: no free tokens; the option is hidden)
     }
     r = await talk(mc, 'Sands Gate', ['Yes']);
     assert.equal(r.map, 'umi_town', 'the Sands Gate goes back to Union Town');
@@ -931,8 +926,7 @@ async function gmFishing(gm) {
       await new Promise((res) => setTimeout(res, 800));
       r = await talk(mc, 'Forge Master', ['Embers for the Forge']);
       heard(r.said, "Here's your Union Forge Mail");
-      r = await talk(mc, 'Forge Master', ['Trade 5 Embers']);
-      heard(r.said, 'A fair trade: 1 Union Token.');
+      // ~~the 5-for-a-token trade~~ (2026-12-31: no free tokens; the option is hidden)
     }
     r = await talk(mc, 'Forge Gate', ['Yes']);
     assert.equal(r.map, 'umi_town', 'the Forge Gate goes back to Union Town');
@@ -965,8 +959,7 @@ async function gmFishing(gm) {
       await new Promise((res) => setTimeout(res, 800));
       r = await talk(mc, 'Marsh Keeper', ['Lilies of the Marsh']);
       heard(r.said, "Here's your Union Lily Charm");
-      r = await talk(mc, 'Marsh Keeper', ['Trade 5 Lilies']);
-      heard(r.said, 'A fair trade: 1 Union Token.');
+      // ~~the 5-for-a-token trade~~ (2026-12-31: no free tokens; the option is hidden)
     }
     r = await talk(mc, 'Marsh Gate', ['Yes']);
     assert.equal(r.map, 'umi_town', 'the Marsh Gate goes back to Union Town');
@@ -999,8 +992,7 @@ async function gmFishing(gm) {
       await new Promise((res) => setTimeout(res, 800));
       r = await talk(mc, 'Canyon Ranger', ['Quartz of the Canyon']);
       heard(r.said, "Here's your Union Canyon Cloak");
-      r = await talk(mc, 'Canyon Ranger', ['Trade 5 Quartz']);
-      heard(r.said, 'A fair trade: 1 Union Token.');
+      // ~~the 5-for-a-token trade~~ (2026-12-31: no free tokens; the option is hidden)
     }
     r = await talk(mc, 'Canyon Gate', ['Yes']);
     assert.equal(r.map, 'umi_town', 'the Canyon Gate goes back to Union Town');
@@ -1033,8 +1025,7 @@ async function gmFishing(gm) {
       await new Promise((res) => setTimeout(res, 800));
       r = await talk(mc, 'Tomb Keeper', ['Scarabs of the Tomb']);
       heard(r.said, "Here are your Union Tomb Sandals");
-      r = await talk(mc, 'Tomb Keeper', ['Trade 5 Scarabs']);
-      heard(r.said, 'A fair trade: 1 Union Token.');
+      // ~~the 5-for-a-token trade~~ (2026-12-31: no free tokens; the option is hidden)
     }
     r = await talk(mc, 'Tomb Gate', ['Yes']);
     assert.equal(r.map, 'umi_town', 'the Tomb Gate goes back to Union Town');
@@ -1067,8 +1058,7 @@ async function gmFishing(gm) {
       await new Promise((res) => setTimeout(res, 800));
       r = await talk(mc, 'Highland Shepherd', ['Wool of the Highlands']);
       heard(r.said, "Here's your Union Highland Shield");
-      r = await talk(mc, 'Highland Shepherd', ['Trade 5 Wool']);
-      heard(r.said, 'A fair trade: 1 Union Token.');
+      // ~~the 5-for-a-token trade~~ (2026-12-31: no free tokens; the option is hidden)
     }
     r = await talk(mc, 'Highland Gate', ['Yes']);
     assert.equal(r.map, 'umi_town', 'the Highland Gate goes back to Union Town');
@@ -1101,8 +1091,7 @@ async function gmFishing(gm) {
       await new Promise((res) => setTimeout(res, 800));
       r = await talk(mc, 'Clock Keeper', ['Gears of the Clockworks']);
       heard(r.said, "Here's your Union Pocket Watch");
-      r = await talk(mc, 'Clock Keeper', ['Trade 5 Gears']);
-      heard(r.said, 'A fair trade: 1 Union Token.');
+      // ~~the 5-for-a-token trade~~ (2026-12-31: no free tokens; the option is hidden)
     }
     r = await talk(mc, 'Clockworks Gate', ['Yes']);
     assert.equal(r.map, 'umi_town', 'the Clockworks Gate goes back to Union Town');
@@ -1135,8 +1124,7 @@ async function gmFishing(gm) {
       await new Promise((res) => setTimeout(res, 800));
       r = await talk(mc, 'Abyss Warden', ['Scales of the Abyss']);
       heard(r.said, "Here's your Union Dragonscale Mail");
-      r = await talk(mc, 'Abyss Warden', ['Trade 5 Scales']);
-      heard(r.said, 'A fair trade: 1 Union Token.');
+      // ~~the 5-for-a-token trade~~ (2026-12-31: no free tokens; the option is hidden)
     }
     r = await talk(mc, 'Abyss Gate', ['Yes']);
     assert.equal(r.map, 'umi_town', 'the Abyss Gate goes back to Union Town');
@@ -1169,8 +1157,7 @@ async function gmFishing(gm) {
       await new Promise((res) => setTimeout(res, 800));
       r = await talk(mc, 'Ruin Scholar', ['Cores of the Ruins']);
       heard(r.said, "Here's your Union Core Amulet");
-      r = await talk(mc, 'Ruin Scholar', ['Trade 5 Cores']);
-      heard(r.said, 'A fair trade: 1 Union Token.');
+      // ~~the 5-for-a-token trade~~ (2026-12-31: no free tokens; the option is hidden)
     }
     r = await talk(mc, 'Ruins Gate', ['Yes']);
     assert.equal(r.map, 'umi_town', 'the Ruins Gate goes back to Union Town');
@@ -1203,8 +1190,7 @@ async function gmFishing(gm) {
       await new Promise((res) => setTimeout(res, 800));
       r = await talk(mc, 'Glacier Guide', ['Shards of the Glacier']);
       heard(r.said, "Here's your Union Glacier Cloak");
-      r = await talk(mc, 'Glacier Guide', ['Trade 5 Shards']);
-      heard(r.said, 'A fair trade: 1 Union Token.');
+      // ~~the 5-for-a-token trade~~ (2026-12-31: no free tokens; the option is hidden)
     }
     r = await talk(mc, 'Glacier Gate', ['Yes']);
     assert.equal(r.map, 'umi_town', 'the Glacier Gate goes back to Union Town');
@@ -1237,8 +1223,7 @@ async function gmFishing(gm) {
       await new Promise((res) => setTimeout(res, 800));
       r = await talk(mc, 'Union Gardener', ['Petals of the Gardens']);
       heard(r.said, "Here are your Union Garden Boots");
-      r = await talk(mc, 'Union Gardener', ['Trade 5 Petals']);
-      heard(r.said, 'A fair trade: 1 Union Token.');
+      // ~~the 5-for-a-token trade~~ (2026-12-31: no free tokens; the option is hidden)
     }
     r = await talk(mc, 'Gardens Gate', ['Yes']);
     assert.equal(r.map, 'umi_town', 'the Gardens Gate goes back to Union Town');
@@ -1271,8 +1256,7 @@ async function gmFishing(gm) {
       await new Promise((res) => setTimeout(res, 800));
       r = await talk(mc, 'Keep Steward', ['Seals of the Keep']);
       heard(r.said, "Here's your Union Knight's Plate");
-      r = await talk(mc, 'Keep Steward', ['Trade 5 Seals']);
-      heard(r.said, 'A fair trade: 1 Union Token.');
+      // ~~the 5-for-a-token trade~~ (2026-12-31: no free tokens; the option is hidden)
     }
     r = await talk(mc, 'Keep Gate', ['Yes']);
     assert.equal(r.map, 'umi_town', 'the Keep Gate goes back to Union Town');
@@ -1328,15 +1312,13 @@ async function gmFishing(gm) {
     chat(mc, gm.charName, `@item ${wItem} 30`);
     chat(mc, gm.charName, '@item 1501004 3');
     await new Promise((res) => setTimeout(res, 600));
-    r = await talk(mc, 'Wilds Outfitter', ['A Union Token for 30 materials', 'Trade']);
-    heard(r.said, `30 ${wItemName} for a Union Token?`);
-    heard(r.said, "Done. Here's a Union Token.");
+    // ~~30 materials for a Union Token~~ (2026-12-31: no free tokens; the option is hidden)
     r = await talk(mc, 'Wilds Outfitter', ['Class gear for 3 Hearts']);
     heard(r.said, 'You carry 3 Hearts.');
     heard(r.said, 'I have nothing for your class yet.');
     r = await talk(mc, 'Wilds Hunt', ['Close']);
     heard(r.said, 'Wilds bosses beaten, by character:');
-    log('GM: the Wilds Outfitter trades 30 of one material for a token and counts 3 Hearts (no class gear for a Novice); the Wilds Hunt board shows');
+    log('GM: the Wilds Outfitter counts 3 Hearts (no class gear for a Novice); the Wilds Hunt board shows');
     // The Wilds Camp: the Wilds Warden takes the GM there; the Healer heals, the Keeper saves the return point, the Camp Gate goes back.
     assert.equal(await gmWarp(mc, gm.charName, 'umi_town', 140, 132), 'umi_town');
     r = await talk(mc, 'Wilds Warden', ['Wilds Camp (rest, storage, supplies)']);
@@ -1481,10 +1463,10 @@ async function gmFishing(gm) {
     r = await talk(mc, 'Union Riddler', ["Hear today's riddle", { text: 'not the answer at all' }]);
     heard(r.said, 'Not quite. You have 2 guesses left today.');
     r = await talk(mc, 'Union Riddler', ["Hear today's riddle", { text: '  The ' + riddleAnswer.toUpperCase() + ' ' }]);
-    heard(r.said, 'Right! 2 Union Tokens for you.');
+    heard(r.said, 'Right!'); // ~~Right! 2 Union Tokens for you.~~ (2026-12-31)
     r = await talk(mc, 'Union Riddler', ["Hear today's riddle"]);
     heard(r.said, "You've solved today's riddle. A new one comes tomorrow.");
-    log(`GM: the Union Riddler: a wrong guess counts down, the answer "${riddleAnswer}" (typed in capitals with "The" in front) pays 2 tokens, then the day is done`);
+    log(`GM: the Union Riddler: a wrong guess counts down, the answer "${riddleAnswer}" (typed in capitals with "The" in front) is right, then the day is done`);
     // The Union Fortune Teller: reset (GM), draw one fortune with a 30-minute blessing, then the deck rests for the day.
     assert.equal(await gmWarp(mc, gm.charName, 'umi_town', 142, 148), 'umi_town');
     r = await talk(mc, 'Union Fortune Teller', ['(GM) Reset my fortune for today']);
@@ -1628,9 +1610,9 @@ async function gmFishing(gm) {
     chat(mc, gm.charName, '@item 909 100');
     await new Promise((res) => setTimeout(res, 800));
     assert.equal(await gmWarp(mc, gm.charName, 'umi_town', 128, 148), 'umi_town');
-    r = await talk(mc, 'Union Recycler', [1]);
-    heard(r.said, "Here's a Union Token for 100 Jellopy");
-    log('GM: the Union Recycler took 100 Jellopy for a Union Token');
+    r = await talk(mc, 'Union Recycler', []);
+    heard(r.said, 'The Union Recycler is closed.'); // ~~100 Jellopy for a Union Token~~ (2026-12-31: no free tokens)
+    log('GM: the Union Recycler is closed (it paid only tokens)');
     // The Hunter's Codex: shows the 55 entries over a few pages; a GM fills it and claims 370 tokens once.
     assert.equal(await gmWarp(mc, gm.charName, 'umi_hall', 92, 60), 'umi_hall');
     r = await talk(mc, "Hunter's Codex", ['(GM) Finish my codex']);

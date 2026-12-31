@@ -24,7 +24,7 @@ umi_high,204,200,4	script	Highland Shepherd#umi	4_M_HUOLDARMY,{
 	mes "[Highland Shepherd]";
 	mes "Mind the wind up here. And watch the ridge for the Highland Giant: it comes down every three hours.";
 	next;
-	switch (select("Highland Patrol (daily)", "Wool of the Highlands", "The Highland Giant (weekly)", "Trade 5 Wool for a token", "Back to Union Town", "Goodbye")) {
+	switch (select("Highland Patrol (daily)", "Wool of the Highlands", "The Highland Giant (weekly)", "", "Back to Union Town", "Goodbye")) {
 	case 1:
 		mes "[Highland Shepherd]";
 		if (umi_high_day == .@today) { mes "You've patrolled the highlands today. Come back tomorrow."; close; }
@@ -32,7 +32,7 @@ umi_high,204,200,4	script	Highland Shepherd#umi	4_M_HUOLDARMY,{
 		if (checkquest(70061, HUNTING) != 2) { mes "Not yet: 30 Highland Goats and 15 Highland Boars. Look in your quest log."; close; }
 		umi_high_day = .@today;
 		callfunc "F_UmiOwe", 5;
-		mes "The hill paths are safe again. 5 Union Tokens for you.";
+		mes "The hill paths are safe again.";
 		close2;
 		erasequest 70061;
 		end;
@@ -57,7 +57,7 @@ umi_high,204,200,4	script	Highland Shepherd#umi	4_M_HUOLDARMY,{
 			umi_high_boss_week = .@week;
 			callfunc "F_UmiOwe", 20;
 			getitem 1500005, 1;
-			mes "You were here when the Highland Giant fell. 20 Union Tokens and a Union Gift Box, with the Union's thanks.";
+			mes "You were here when the Highland Giant fell. A Union Gift Box, with the Union's thanks. (It dropped 200 Orange Potions where it fell.)";
 			close2;
 			erasequest 70063;
 			end;
@@ -69,10 +69,10 @@ umi_high,204,200,4	script	Highland Shepherd#umi	4_M_HUOLDARMY,{
 		end;
 	case 4:
 		mes "[Highland Shepherd]";
-		if (countitem(1500057) < 5) { mes "5 Union Highland Wool for a token. You have " + countitem(1500057) + "."; close; }
+		mes "That trade is closed."; close; // ~~the scale-for-a-token trade~~ (2026-12-31)
 		delitem 1500057, 5;
 		callfunc "F_UmiOwe", 1;
-		mes "A fair trade: 1 Union Token.";
+		mes "That trade is closed.";
 		close;
 	case 5:
 		warp "umi_town", 140, 145;
@@ -90,6 +90,7 @@ OnGiant:
 
 OnGiantDead:
 	if (!playerattached()) end; // cleared by a Game Master, not beaten
+	callfunc "F_UmiDropPotions", 200; // Salem (2026-12-31): the boss drops 200 Orange Potions, 25 to a stack
 	mapannounce "umi_high", "[Highland Shepherd] " + strcharinfo(0) + " sent the Highland Giant back up the hills!", bc_map;
 	addrid 5, 1, "umi_high"; // 1: skip anyone mid-dialog, so nobody is interrupted
 	if (checkquest(70063) == 1) { completequest 70063; dispbottom "[Salem] The Highland Giant is gone: see the Highland Shepherd."; }

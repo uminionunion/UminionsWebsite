@@ -34,7 +34,7 @@ umi_hall,116,64,4	script	Union Boss Hunter#umi	4_BOARD3,{
 	.@bits = 0; .@paid = 0;
 	query_sql("SELECT `bits`, `paid` FROM `umiro_bosshunt` WHERE `char_id` = " + getcharid(0), .@bits, .@paid);
 	mes "[Union Boss Hunter]";
-	mes "Help beat each of Salem's eighteen mini bosses (be on the map when one falls) for 50 Union Tokens and a Union Hunter's Hat.";
+	mes "Help beat each of Salem's eighteen mini bosses (be on the map when one falls) for a Union Hunter's Hat.";
 	.@have = 0;
 	for (.@i = 0; .@i < 18; .@i++) {
 		if (.@bits & (1 << .@i)) { .@have++; mes "^008800[done]^000000 " + $@umi_bh_name$[.@i]; }
@@ -49,7 +49,7 @@ umi_hall,116,64,4	script	Union Boss Hunter#umi	4_BOARD3,{
 		callfunc "F_UmiOwe", 50;
 		getitem 1500035, 1;
 		mes "[Union Boss Hunter]";
-		mes "All eighteen! Here are 50 Union Tokens and your Union Hunter's Hat.";
+		mes "All eighteen! Here is your Union Hunter's Hat.";
 		close;
 	case 2:
 		query_sql("INSERT INTO `umiro_bosshunt` (`char_id`, `bits`) VALUES (" + getcharid(0) + ", 262143) ON DUPLICATE KEY UPDATE `bits` = 262143");

@@ -28,7 +28,7 @@ umi_town,136,140,4	script	Union Guide#umi	4_F_KAFRA2,{
 		close;
 	case 2:
 		mes "[Union Guide]";
-		mes "Union Tokens come from Union monsters, quests, the daily gift, trivia, arena fights and town defense.";
+		mes "Union Tokens are bought on uminion.com. Bosses and bounties drop Orange Potions.";
 		mes "Spend them with the Union Exchange (supplies), the Quartermaster in the Union Hall (scrolls, gift boxes, the Union Crown),";
 		mes "the Union Smith (Union Badge Cape), the Union Tailor (costumes) and the Guild Registrar (Emperium).";
 		close;

@@ -17,7 +17,7 @@ umi_hall,98,60,4	script	Union Quest Board#umi	2_BULLETIN_BOARD,{
 	mes "^0000FF- Sentry Badges^000000 (Cavern Warden): " + callfunc("F_SalemQuestState", 70007);
 	mes "^0000FF- Founder's Story^000000 (Union Historian, level 40+): " + callfunc("F_SalemQuestState", 70010);
 	mes "^0000FF- Union Bounty, daily^000000 (Union Bounty Board, here in the hall): a new hunt every day.";
-	mes "Also: Union Trivia in the Event Hall (daily), castle pay from the Castle Steward, and arena tokens.";
+	mes "Also: Union Trivia in the Event Hall (daily).";
 	close;
 }
 
@@ -60,7 +60,7 @@ umi_hall,108,52,4	script	Quartermaster#umi	4_M_MANAGER,{
 		callfunc "F_UmiOwe", 10;
 		getexp 1500, 1000;
 		mes "[Quartermaster]";
-		mes "Dues paid! 10 Union Tokens for your trouble.";
+		mes "Dues paid! Thank you for your trouble.";
 		close;
 	}
 	close;
@@ -70,7 +70,7 @@ S_Buy:
 	.@cost = getarg(1);
 	if (countitem(1500001) < .@cost) {
 		mes "[Quartermaster]";
-		mes "That's " + .@cost + " Union Tokens. Porings in the Union Fields and the daily gift in town give them.";
+		mes "That's " + .@cost + " Union Tokens. Union Tokens are bought on uminion.com.";
 		close;
 	}
 	if (checkweight(.@item, 1) == 0) { mes "[Quartermaster]"; mes "You're carrying too much."; close; }

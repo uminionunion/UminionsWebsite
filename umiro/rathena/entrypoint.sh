@@ -123,6 +123,14 @@ fi
 # switch off rAthena scripts. (npc/delnpc lines in conf/import/map_conf.txt are read before rAthena's lists and can't.)
 SCRIPTS="npc/custom/umiro/umiro_scripts.conf"
 if [ -f "$WORLD_DIR/scripts.conf" ]; then cp "$WORLD_DIR/scripts.conf" "$SCRIPTS"; else : > "$SCRIPTS"; fi
+# Salem (2026-12-31): "We're supposed to start somewhere else; where we enter a large castle; and then have to kill porings before we
+# meet an instructor that sends us to a town/city based off of our job." That is the classic Novice Training Grounds (new_1-1 to
+# new_5-4). New characters on Loki, Salem's Server and Athena start there (char_conf.txt start_point), not in the renewal Izlude
+# Academy dorm (iz_int). Classic worlds already load rAthena's pre-renewal copy of it; renewal worlds load rAthena's renewal copy,
+# which rAthena keeps switched off (npc/re/scripts_jobs.conf) in favour of the Academy. aRO and ScholahRO keep the Academy for now.
+if [ "${UMIRO_MODE:-renewal}" != prere ] && { [ "$UMIRO_WORLD" = loki ] || [ "$UMIRO_WORLD" = salem ] || [ "$UMIRO_WORLD" = odin ]; }; then
+  printf '\n// Added at start-up by umiro-world: the Novice Training Grounds (entrypoint.sh)\nnpc: npc/re/jobs/novice/novice.txt\n' >> "$SCRIPTS"
+fi
 grep -q "^import: ${SCRIPTS}" npc/scripts_custom.conf || printf '\n// umiRO (added at start-up by umiro-world)\nimport: %s\n' "$SCRIPTS" >> npc/scripts_custom.conf
 
 cat >> conf/import/inter_conf.txt <<EOF

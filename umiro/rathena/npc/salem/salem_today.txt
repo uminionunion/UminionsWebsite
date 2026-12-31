@@ -25,7 +25,7 @@ umi_town,128,132,4	script	Today in Salem#umi	4_BOARD3,{
 	// The festival.
 	mes "Festival: the " + callfunc("F_UmiFestival") + "; " + ($@umi_fest_boss_map$ != "" ? "its boss is out now on " + $@umi_fest_boss_map$ : "its boss comes at 8 PM Eastern") + ".";
 	// Wanted wanderer and the chests.
-	mes "Wanted: the wandering " + getmonsterinfo($@umi_wd_bounty_id, MOB_NAME) + " on " + $@umi_wd_bounty_map$ + " (5 Union Tokens).";
+	mes "Wanted: the wandering " + getmonsterinfo($@umi_wd_bounty_id, MOB_NAME) + " on " + $@umi_wd_bounty_map$ + " (it drops 50 Orange Potions).";
 	.@c$ = "";
 	for (.@i = 0; .@i < 5; .@i++) .@c$ += (.@i ? ", " : "") + $@umi_chest_map$[.@i];
 	mes "Union Chests on: " + .@c$ + ".";

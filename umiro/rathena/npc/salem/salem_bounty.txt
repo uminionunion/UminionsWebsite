@@ -15,7 +15,7 @@ umi_hall,114,60,4	script	Union Bounty Board#umi	2_BULLETIN_BOARD,{
 	for (.@i = 0; .@i < 7; .@i++)
 		if (.@i != .@d && checkquest(.@quest[.@i]) != -1) erasequest .@quest[.@i];
 	mes "[Union Bounty Board]";
-	mes "Today's bounty: ^0000FF" + .@count[.@d] + " " + .@prey$[.@d] + "^000000 in the " + .@where$[.@d] + ". Pays 10 Union Tokens.";
+	mes "Today's bounty: ^0000FF" + .@count[.@d] + " " + .@prey$[.@d] + "^000000 in the " + .@where$[.@d] + ". The last one drops 100 Orange Potions.";
 	.@s = checkquest(.@q, HUNTING);
 	if (.@s == -1) {
 		if (#UMIRO_BOUNTY_DAY == gettime(DT_YYYYMMDD)) { mes "You've claimed today's bounty. A new one goes up at midnight."; close; }
@@ -32,8 +32,19 @@ umi_hall,114,60,4	script	Union Bounty Board#umi	2_BULLETIN_BOARD,{
 	#UMIRO_BOUNTY_DAY = gettime(DT_YYYYMMDD);
 	getexp 30000, 20000;
 	callfunc "F_UmiOwe", 10;
-	mes "Bounty claimed: 10 Union Tokens. See you tomorrow!";
+	mes "Bounty claimed. See you tomorrow!";
 	close;
+
+// Salem (2026-12-31): the bounty pays where it is won. The kill that finishes today's bounty drops 100 Orange Potions (25 to a stack),
+// once a day per account; the board then hands out the experience. ~~10 Union Tokens at the board~~
+OnNPCKillEvent:
+	setarray .@quest[0], 70014, 70015, 70016, 70017, 70018, 70019, 70020;
+	.@q = .@quest[gettime(DT_DAYOFWEEK)];
+	if (checkquest(.@q, HUNTING) != 2 || #UMIRO_BOUNTY_DROP == gettime(DT_YYYYMMDD)) end;
+	#UMIRO_BOUNTY_DROP = gettime(DT_YYYYMMDD);
+	callfunc "F_UmiDropPotions", 100;
+	dispbottom "[Salem] Bounty done: the last one dropped 100 Orange Potions. Claim the rest at the Union Bounty Board.", 0xFFDD66;
+	end;
 
 OnInit:
 	questinfo QTYPE_DAILYQUEST, QMARK_YELLOW, "#UMIRO_BOUNTY_DAY != gettime(DT_YYYYMMDD)";

@@ -38,7 +38,7 @@ umi_peak,204,199,4	script	Peak Hermit#umi	4_M_SAGE_A,{
 		erasequest 70023;
 		umiro_peak_day = .@today;
 		callfunc "F_UmiOwe", 3;
-		mes "The peak is quieter already. 3 Union Tokens for you.";
+		mes "The peak is quieter already.";
 		close;
 	case 3:
 		mes "[Peak Hermit]";
@@ -51,7 +51,7 @@ umi_peak,204,199,4	script	Peak Hermit#umi	4_M_SAGE_A,{
 		if (checkquest(70026) == 2) {
 			// Words first and the window closed, then the quest and items (the game's quest packets can carry stale copies of earlier words).
 			mes "You were there when it fell. The road beyond is the Union's oldest: the founders walked it to Union Town.";
-			mes "Take these Union Wings and 20 Union Tokens. You've earned them.";
+			mes "Take these Union Wings. You've earned them. (It dropped 200 Orange Potions where it fell.)";
 			close2;
 			erasequest 70026;
 			umiro_peak_secret = 1;
@@ -105,6 +105,7 @@ OnBossHour:
 	end;
 OnWardenDead:
 	if (!playerattached()) end; // cleared by a Game Master, not beaten
+	callfunc "F_UmiDropPotions", 200; // Salem (2026-12-31): the boss drops 200 Orange Potions, 25 to a stack
 	announce "[Salem] " + strcharinfo(0) + " brought down the Peak Warden on the Union Peak!", bc_all;
 	// The Peak's Secret: everyone on the Union Peak who is on the last step gets credit.
 	addrid 5, 1, "umi_peak"; // 1: skip anyone mid-dialog, so nobody is interrupted

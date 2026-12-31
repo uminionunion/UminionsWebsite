@@ -24,7 +24,7 @@ umi_sands,164,204,4	script	Sands Warden#umi	4_M_DESERT,{
 	mes "[Sands Warden]";
 	mes "Drink often out here. And watch the dunes: the Sun King rises every three hours.";
 	next;
-	switch (select("Sands Patrol (daily)", "Shards of the Sun", "The Sun King (weekly)", "Trade 5 Sun Shards for a token", "Back to Union Town", "Goodbye")) {
+	switch (select("Sands Patrol (daily)", "Shards of the Sun", "The Sun King (weekly)", "", "Back to Union Town", "Goodbye")) {
 	case 1:
 		mes "[Sands Warden]";
 		if (umi_sands_day == .@today) { mes "You've patrolled the sands today. Come back tomorrow."; close; }
@@ -32,7 +32,7 @@ umi_sands,164,204,4	script	Sands Warden#umi	4_M_DESERT,{
 		if (checkquest(70042, HUNTING) != 2) { mes "Not yet: 30 Sand Scorpions and 15 Dune Golems. Look in your quest log."; close; }
 		umi_sands_day = .@today;
 		callfunc "F_UmiOwe", 5;
-		mes "The caravan road is safe again. 5 Union Tokens for you.";
+		mes "The caravan road is safe again.";
 		close2;
 		erasequest 70042;
 		end;
@@ -57,7 +57,7 @@ umi_sands,164,204,4	script	Sands Warden#umi	4_M_DESERT,{
 			umi_sands_king_week = .@week;
 			callfunc "F_UmiOwe", 20;
 			getitem 1500005, 1;
-			mes "You were here when the Sun King fell. 20 Union Tokens and a Union Gift Box, with the Union's thanks.";
+			mes "You were here when the Sun King fell. A Union Gift Box, with the Union's thanks. (It dropped 200 Orange Potions where it fell.)";
 			close2;
 			erasequest 70044;
 			end;
@@ -69,10 +69,10 @@ umi_sands,164,204,4	script	Sands Warden#umi	4_M_DESERT,{
 		end;
 	case 4:
 		mes "[Sands Warden]";
-		if (countitem(1500036) < 5) { mes "5 Union Sun Shards for a token. You have " + countitem(1500036) + "."; close; }
+		mes "That trade is closed."; close; // ~~the scale-for-a-token trade~~ (2026-12-31)
 		delitem 1500036, 5;
 		callfunc "F_UmiOwe", 1;
-		mes "A fair trade: 1 Union Token.";
+		mes "That trade is closed.";
 		close;
 	case 5:
 		warp "umi_town", 140, 145;
@@ -90,6 +90,7 @@ OnKing:
 
 OnKingDead:
 	if (!playerattached()) end; // cleared by a Game Master, not beaten
+	callfunc "F_UmiDropPotions", 200; // Salem (2026-12-31): the boss drops 200 Orange Potions, 25 to a stack
 	mapannounce "umi_sands", "[Sands Warden] " + strcharinfo(0) + " sent the Sun King back under the sand!", bc_map;
 	addrid 5, 1, "umi_sands"; // 1: skip anyone mid-dialog, so nobody is interrupted
 	if (checkquest(70044) == 1) { completequest 70044; dispbottom "[Salem] The Sun King is gone: see the Sands Warden."; }

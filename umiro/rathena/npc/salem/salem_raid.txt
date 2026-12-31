@@ -27,7 +27,7 @@ umi_hall,122,64,4	script	Union Raid Captain#umi	4_M_JOB_KNIGHT1,{
 		end;
 	}
 	mes "The Union Raid opens every day at 10 AM and 10 PM Eastern, for 30 minutes. Three of Salem's mini bosses wait inside.";
-	mes "Every boss beaten pays 10 Union Tokens to everyone in the raid, and all three add 20 more and a Union Gift Box.";
+	mes "Every boss drops 100 Orange Potions where it falls (the last one 300), and beating all three gives everyone in the raid a Union Gift Box.";
 	close;
 
 OnInit:
@@ -61,10 +61,12 @@ OnRaidDead2:
 	$umi_raid_left--;
 	if (playerattached()) mapannounce "umi_raid", "[Union Raid] " + strcharinfo(0) + "'s side beat a mini boss! " + $umi_raid_left + " left.", bc_map;
 	.@gift = ($umi_raid_left <= 0);
+	// Salem (2026-12-31): each raid boss drops 100 Orange Potions where it falls, the last one 300 (25 to a stack).
+	// ~~callfunc "F_UmiOwe", 10 + (.@gift ? 20 : 0);~~ (tokens to everyone in the raid)
+	if (playerattached()) callfunc "F_UmiDropPotions", (.@gift ? 300 : 100);
 	addrid 5, 0, "umi_raid";
-	callfunc "F_UmiOwe", 10 + (.@gift ? 20 : 0);
 	if (.@gift) getitem 1500005, 1;
-	dispbottom "[Union Raid] +" + (10 + (.@gift ? 20 : 0)) + " Union Tokens" + (.@gift ? " and a Union Gift Box: the raid is won!" : ".");
+	dispbottom "[Union Raid] " + (.@gift ? "The last boss dropped 300 Orange Potions, and you get a Union Gift Box: the raid is won!" : "The boss dropped 100 Orange Potions.");
 	end;
 
 OnClock1030:

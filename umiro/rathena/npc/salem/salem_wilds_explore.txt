@@ -50,7 +50,7 @@ umi_town,136,136,4	script	Wilds Explorer#umi	4_M_JOB_ASSASSIN,{
 		callfunc "F_UmiOwe", .@t;
 		getitem 1500005, .@b;
 		mes "[Wilds Explorer]";
-		mes "Explorer prizes: " + .@t + " Union Tokens and " + .@b + " Union Gift Box(es). Keep exploring!";
+		mes "Explorer prizes: " + .@b + " Union Gift Box(es). Keep exploring!";
 		close;
 	case 2:
 		mes "[Wilds Explorer]";
@@ -64,7 +64,7 @@ umi_town,136,136,4	script	Wilds Explorer#umi	4_M_JOB_ASSASSIN,{
 	case 3:
 		mes "[Wilds Explorer]";
 		mes "Once per character:";
-		for (.@i = 0; .@i < 5; .@i++) mes "- " + .@ms[.@i] + " lands: " + .@tok[.@i] + " Union Tokens and " + .@box[.@i] + " Gift Box" + (.@box[.@i] > 1 ? "es" : "");
+		for (.@i = 0; .@i < 5; .@i++) mes "- " + .@ms[.@i] + " lands: " + .@box[.@i] + " Gift Box" + (.@box[.@i] > 1 ? "es" : "");
 		close;
 	case 4:
 		for (.@k = 0; .@k < $@umi_w_n; .@k++) callfunc "F_UmiWildsVisit", .@k;
@@ -87,7 +87,7 @@ umi_town,134,144,4	script	Wilds Bounty#umi	4_BOARD3,{
 	for (.@i = 0; .@i < 3; .@i++) .@b[.@i] = callfunc("F_UmiWildsBountyLand", .@i);
 	if (umi_wb_day != gettime(DT_YYYYMMDD)) { umi_wb_day = gettime(DT_YYYYMMDD); umi_wb_done = 0; umi_wb_paid = 0; }
 	mes "[Wilds Bounty]";
-	mes "Today's bounties: beat one of these bosses for 10 Union Tokens and a Gift Box each.";
+	mes "Today's bounties: each of these bosses drops 100 Orange Potions when you beat it, and its Gift Box waits here.";
 	for (.@i = 0; .@i < 3; .@i++)
 		mes "- " + $@umi_w_boss$[.@b[.@i]] + " in " + $@umi_w_name$[.@b[.@i]] + " (Lv " + $@umi_w_lv[.@b[.@i]] + "): " + ((umi_wb_paid & (1 << .@i)) ? "paid" : (umi_wb_done & (1 << .@i)) ? "beaten, claim it!" : "not yet");
 	.@claim = 0;
@@ -100,7 +100,7 @@ umi_town,134,144,4	script	Wilds Bounty#umi	4_BOARD3,{
 		callfunc "F_UmiOwe", .@claim * 10;
 		getitem 1500005, .@claim;
 		mes "[Wilds Bounty]";
-		mes "Bounty paid: " + (.@claim * 10) + " Union Tokens and " + .@claim + " Union Gift Box(es).";
+		mes "Bounty paid: " + .@claim + " Union Gift Box(es).";
 		close;
 	case 2:
 		umi_wb_done |= 1;
@@ -117,7 +117,8 @@ OnNPCKillEvent:
 	.@land = (killedrid - 31100) / 4 - 1;
 	for (.@i = 0; .@i < 3; .@i++) if (.@b[.@i] == .@land && !(umi_wb_done & (1 << .@i))) {
 		umi_wb_done |= (1 << .@i);
-		dispbottom "Wilds Bounty: you beat the " + $@umi_w_boss$[.@land] + ". Claim your prize at the Wilds Bounty board in Union Town.";
+		callfunc "F_UmiDropPotions", 100; // Salem (2026-12-31): the bounty boss drops 100 Orange Potions, 25 to a stack
+		dispbottom "Wilds Bounty: you beat the " + $@umi_w_boss$[.@land] + ". It dropped 100 Orange Potions; your Gift Box waits at the Wilds Bounty board in Union Town.";
 	}
 	end;
 }

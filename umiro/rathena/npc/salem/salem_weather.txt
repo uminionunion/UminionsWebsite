@@ -171,7 +171,7 @@ umi_town,128,140,4	script	Weather Watcher#umi	4_M_SAGE_C,{
 		mes "[Weather Watcher]";
 		for (.@k = 0; .@k < $@umi_wk_n; .@k++) mes "^0000FF" + $@umi_wk_name$[.@k] + "^000000: " + $@umi_wk_help$[.@k] + ".";
 		mes "Weather comes 3 to 7 times a day, an hour each, sometimes during the War of Emperium. The season decides which kinds.";
-		mes "Weather beasts roam a field while its weather lasts, and the weather's Spirit pays whoever defeats it 5 Union Tokens.";
+		mes "Weather beasts roam a field while its weather lasts, and the weather's Spirit appears among them.";
 		mes "A Blizzard brings roaming Storm Gusts, a Thunderstorm roaming Lords of Vermillion, and a Meteor Shower roaming Meteor Storms: four abreast, drifting one way across the field. Keep moving!";
 		close;
 	case 2:
@@ -236,7 +236,7 @@ OnWeatherSpirit:
 	if (!playerattached()) end;
 	callfunc "F_UmiOwe", 5;
 	.@k = callfunc("F_UmiWeatherHere", strcharinfo(3));
-	announce "[Salem Weather] " + strcharinfo(0) + " defeated the " + (.@k >= 0 ? $@umi_wk_name$[.@k] + " " : "") + "Spirit on " + strcharinfo(3) + " and earned 5 Union Tokens.", bc_all, "0x88CCFF";
+	announce "[Salem Weather] " + strcharinfo(0) + " defeated the " + (.@k >= 0 ? $@umi_wk_name$[.@k] + " " : "") + "Spirit on " + strcharinfo(3) + "!", bc_all, "0x88CCFF";
 	end;
 
 // New weather: everyone already on that field gets its help at once.
