@@ -981,7 +981,7 @@ async function wanderersPart() {
     if (!gid) continue;
     const df = t.mc.buf.length;
     attack(t, gid, true);
-    try { await waitFor(t.mc, (buf) => buf.indexOf('[Salem] Town Defender: ', df) >= 0 || undefined, 8000, 'the Town Defender message'); defended = t.mc.buf.toString('latin1', df).match(/\[Salem\] Town Defender: [^\0]*/)[0]; } catch { /* moved away: look again */ }
+    try { await waitFor(t.mc, (buf) => buf.indexOf('[Salem] Town Defender', df) >= 0 || undefined, 8000, 'the Town Defender message'); defended = t.mc.buf.toString('latin1', df).match(/\[Salem\] Town Defender[^\0]*/)[0]; } catch { /* moved away: look again */ }
     stopAttack(t);
   }
   note('Town Defender', defended ? `defeated Union Town's ${pname}: "${defended}"` : `could NOT defeat Union Town's ${pname}`);
@@ -989,6 +989,16 @@ async function wanderersPart() {
   // Wanderer bounty (round 145): the Field Watch names today's wanted wanderer; defeating it pays 5 Union Tokens.
   // Round 152: some wanted kinds can't be hurt by a sword (Powerful Spell on Dec 26: every swing missed). After two tries on one
   // kind, the Game Master tester asks the Field Watch for new wanderers (its GM option), which also picks a new wanted kind.
+  // MiniChangeAgain: ten new picks in a row are all beatable kinds (level 99 or lower, at most 100,000 health).
+  const rolls = [];
+  for (let i = 0; i < 10; i++) {
+    assert.equal(await gmWarp(t.mc, t.charName, 'umi_town', 126, 138), 'umi_town');
+    await talk(t.mc, 'Field Watch', ['(GM) New wanderers and prowlers now']); await sleep(1500);
+    const w = ((await talk(t.mc, 'Field Watch', ['Goodbye'])).said.find((x) => x.startsWith('Wanted today: the wandering ')) || '').match(/the wandering (.+) \(Lv (\d+), ([\d,]+) health\) on ([a-z0-9_]+)\./);
+    if (!w || +w[2] > 99 || +w[3].replace(/,/g, '') > 100000) ok = false;
+    rolls.push(w ? `${w[1]} Lv ${w[2]} ${w[3]} on ${w[4]}` : 'NONE');
+  }
+  note('Wanted kinds', rolls.join('; '));
   let bounty = '';
   const picks = [];
   await t.cmd('@blvl 254', 900); await t.cmd('@allstats 99', 900);
@@ -1000,9 +1010,11 @@ async function wanderersPart() {
     assert.equal(await gmWarp(t.mc, t.charName, 'umi_town', 126, 138), 'umi_town');
     if (pick > 0) { await talk(t.mc, 'Field Watch', ['(GM) New wanderers and prowlers now']); await sleep(1500); }
     r = await talk(t.mc, 'Field Watch', ['Goodbye']);
-    const wanted = (r.said.find((x) => x.startsWith('Wanted today: the wandering ')) || '').match(/^Wanted today: the wandering (.+) on ([a-z0-9_]+)\..* #(\d+)$/);
+    const wanted = (r.said.find((x) => x.startsWith('Wanted today: the wandering ')) || '').match(/^Wanted today: the wandering (.+) \(Lv (\d+), ([\d,]+) health\) on ([a-z0-9_]+)\..* #(\d+)$/);
     if (!wanted) { picks.push('the Field Watch named NO wanted wanderer'); continue; }
-    const [, bname, bmap, bid] = wanted;
+    const [, bname, blv, bhp, bmap, bid] = wanted;
+    // MiniChangeAgain: the wanted kind is one a strong player can beat (level 99 or lower, at most 100,000 health on Salem's Server)
+    if (+blv > 99 || +bhp.replace(/,/g, '') > 100000) { ok = false; picks.push(`${bname} is too strong for a bounty (Lv ${blv}, ${bhp} health)`); }
     const bi = maps.indexOf(bmap);
     const why = [];
     // Today's wanted kind can be any field monster up to level 1,000: the tester has top level and stats so its swings land,
@@ -1028,7 +1040,7 @@ async function wanderersPart() {
       stopAttack(t);
       if (!bounty) why.push(`try ${tries + 1}: swung at it ${widx ? 'with the Eternal Knight blade' : 'bare-handed'} without the bounty`);
     }
-    picks.push(`${pick ? 'new pick' : 'wanted today'}: ${bname} on ${bmap}${bi < 0 ? ' (NOT a watched map)' : ''}; ${bounty ? `"${bounty}"` : `NOT claimed (${why.join('; ') || 'swings missed'})`}`);
+    picks.push(`${pick ? 'new pick' : 'wanted today'}: ${bname} (Lv ${blv}, ${bhp} health) on ${bmap}${bi < 0 ? ' (NOT a watched map)' : ''}; ${bounty ? `"${bounty}"` : `NOT claimed (${why.join('; ') || 'swings missed'})`}`);
   }
   note('Wanderer bounty', picks.join(' / '));
   if (!bounty.includes('It dropped 50 Orange Potions')) ok = false; // ~~5 Union Tokens~~ (2026-12-31: the bounty drops potions)
@@ -1412,25 +1424,25 @@ async function tokensPart() {
   r = await talk(t.mc, 'Salem', ['What are Union Tokens?']);
   assert.ok(!r.said.some((x) => x.includes('unionDollar')), `off: the explanation leaves the exchange out: ${JSON.stringify(r.said)}`);
   await setUdSwap(t, true);
-  // 5. unionDollars: $2 -> 20 tokens; then $4 more with $3 left is refused and nothing is taken.
+  // 5. unionDollars: $2 -> 2 tokens (1 to 1 since 2026-12-31); then $4 more with $3 left is refused and nothing is taken.
   from = t.mc.buf.length;
-  r = await talk(t.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 2 }, 'Yes, exchange $2.00 for 20 Union Tokens'], { timeout: 40000 });
-  assert.ok(r.said.some((x) => x.startsWith('Done: $2.00 for 20 Union Tokens.') && x.includes('$3.00 unionDollars left')), JSON.stringify(r.said));
+  r = await talk(t.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 2 }, 'Yes, exchange $2.00 for 2 Union Tokens'], { timeout: 40000 });
+  assert.ok(r.said.some((x) => x.startsWith('Done: $2.00 for 2 Union Tokens.') && x.includes('$3.00 unionDollars left')), JSON.stringify(r.said));
   await waitItem(t, 1500001, from);
-  const shown = r.said.find((x) => x.startsWith('Exchange 2 unionDollars for 20 Union Tokens'));
-  r = await talk(t.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 4 }, 'Yes, exchange $4.00 for 40 Union Tokens'], { timeout: 40000 });
+  const shown = r.said.find((x) => x.startsWith('Exchange 2 unionDollars for 2 Union Tokens'));
+  r = await talk(t.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 4 }, 'Yes, exchange $4.00 for 4 Union Tokens'], { timeout: 40000 });
   assert.ok(r.said.some((x) => x.startsWith('The website said no:') && x.includes('$3.00') && x.includes('Nothing was taken')), JSON.stringify(r.said));
   // 6. "No" takes nothing.
   r = await talk(t.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 1 }, 'No']);
   assert.ok(r.said.some((x) => x === 'Nothing was taken.'), JSON.stringify(r.said));
   // 7. The website doesn't answer (the stand-in skips its first answer for $3): Salem says nothing is lost; the portal asks again with
   //    the same request key, the exchange goes through once, and Salem hands the tokens over on the next visit.
-  r = await talk(t.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 3 }, 'Yes, exchange $3.00 for 30 Union Tokens'], { timeout: 40000 });
+  r = await talk(t.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 3 }, 'Yes, exchange $3.00 for 3 Union Tokens'], { timeout: 40000 });
   assert.ok(r.said.some((x) => x.startsWith("The website hasn't answered yet. Nothing is lost")), JSON.stringify(r.said));
   await sleep(30000); // the portal asks again after 20 seconds
   from = t.mc.buf.length;
   r = await talk(t.mc, 'Salem', ['Collect my Union Tokens']);
-  assert.ok(r.said.some((x) => x.startsWith('Here are 30 Union Tokens')), JSON.stringify(r.said));
+  assert.ok(r.said.some((x) => x.startsWith('Here are 3 Union Tokens')), JSON.stringify(r.said));
   await waitItem(t, 1500001, from);
   const rows = execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', SALEM_DB, '-e',
     `SELECT CONCAT(dollars, ':', state, ':', credited) FROM umiro_ud_exchange WHERE char_id = ${t.cid} ORDER BY id`]).toString().trim().split('\n');
@@ -1438,7 +1450,7 @@ async function tokensPart() {
   await setUdSwap(t, false); // back to off, as it starts
   chat(t.mc, t.charName, '@set $umiro_free_tokens 0'); // free tokens back to off, as they start
   await sleep(500);
-  note('Salem in Payon', `free tokens off: the Daily Gift paid nothing; switch off: no exchange offered, collecting and buying stay, the explanation leaves it out; a Game Master switched it on and back off; Daily Gift: ${kept} tokens kept by Salem, none in the bag, the player told; the Union Exchange sends buyers to Salem; collected ${kept}; 10 Fly Wings for 2 tokens; "${shown}"; $2.00 exchanged for 20 tokens ($3.00 left); $4.00 refused, nothing taken; "No" took nothing; a $3.00 exchange the website didn't answer at first went through once on the portal's second try and its 30 tokens were collected`);
+  note('Salem in Payon', `free tokens off: the Daily Gift paid nothing; switch off: no exchange offered, collecting and buying stay, the explanation leaves it out; a Game Master switched it on and back off; Daily Gift: ${kept} tokens kept by Salem, none in the bag, the player told; the Union Exchange sends buyers to Salem; collected ${kept}; 10 Fly Wings for 2 tokens; "${shown}"; $2.00 exchanged for 2 tokens ($3.00 left); $4.00 refused, nothing taken; "No" took nothing; a $3.00 exchange the website didn't answer at first went through once on the portal's second try and its 3 tokens were collected`);
   t.mc.ws.close();
   return true;
 }
@@ -1451,23 +1463,23 @@ async function tokens2Part() {
   const owedOf = (cid) => +db(`SELECT COALESCE((SELECT tokens FROM umiro_token_owed WHERE char_id = ${cid}), 0)`);
   // 0. An exchange left half-done ('sending' for 3 minutes, as when the portal restarts while asking the website) is asked again
   //    with the same key, goes through once, and its tokens reach the character on the next talk with Salem.
-  db(`INSERT INTO umiro_ud_exchange (char_id, account_id, char_name, dollars, tokens, state, updated_at) VALUES (${t.cid}, ${t.aid}, '${t.charName}', 1, 10, 'sending', NOW() - INTERVAL 3 MINUTE)`);
+  db(`INSERT INTO umiro_ud_exchange (char_id, account_id, char_name, dollars, tokens, state, updated_at) VALUES (${t.cid}, ${t.aid}, '${t.charName}', 1, 1, 'sending', NOW() - INTERVAL 3 MINUTE)`);
   await sleep(5000);
   assert.equal(db(`SELECT state FROM umiro_ud_exchange WHERE char_id = ${t.cid} ORDER BY id DESC LIMIT 1`), 'paid', 'the stuck exchange was finished');
-  // 1. Nearly full bag: 29,995 tokens carried, 12 kept by Salem -> Salem hands over 5 and keeps 7 (and the stuck exchange's 10).
+  // 1. Nearly full bag: 29,995 tokens carried, 12 kept by Salem -> Salem hands over 5 and keeps 7 (and the stuck exchange's 1).
   await t.cmd('@item 1500001 29995', 1200);
   db(`INSERT INTO umiro_token_owed (char_id, tokens) VALUES (${t.cid}, 12) ON DUPLICATE KEY UPDATE tokens = 12`);
   assert.equal(await gmWarp(t.mc, t.charName, 'payon', 140, 156), 'payon');
   await setUdSwap(t, true); // the exchange is switched off from the start (Salem, 2026-12-27)
   let r = await talk(t.mc, 'Salem', ['Collect my Union Tokens']);
-  assert.ok(r.said.some((x) => x.startsWith('Here are 5 Union Tokens.') && x.includes('keep the other 17')), JSON.stringify(r.said));
-  assert.equal(owedOf(t.cid), 17);
+  assert.ok(r.said.some((x) => x.startsWith('Here are 5 Union Tokens.') && x.includes('keep the other 8')), JSON.stringify(r.said));
+  assert.equal(owedOf(t.cid), 8);
   r = await talk(t.mc, 'Salem', ['Collect my Union Tokens']);
   assert.ok(r.said.some((x) => x.includes('as many Union Tokens as it can (30,000)')), JSON.stringify(r.said));
-  // 2. Exchange $1 with a full bag: paid, and the 10 tokens wait with Salem.
-  r = await talk(t.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 1 }, 'Yes, exchange $1.00 for 10 Union Tokens'], { timeout: 40000 });
-  assert.ok(r.said.some((x) => x.startsWith('Done: $1.00 for 10 Union Tokens.') && x.includes('$3.00 unionDollars left')), JSON.stringify(r.said));
-  assert.equal(owedOf(t.cid), 27, 'the 10 tokens wait with Salem (bag full)');
+  // 2. Exchange $1 with a full bag: paid, and the 1 token waits with Salem.
+  r = await talk(t.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 1 }, 'Yes, exchange $1.00 for 1 Union Token'], { timeout: 40000 });
+  assert.ok(r.said.some((x) => x.startsWith('Done: $1.00 for 1 Union Token.') && x.includes('$3.00 unionDollars left')), JSON.stringify(r.said));
+  assert.equal(owedOf(t.cid), 9, 'the 1 token waits with Salem (bag full)');
   t.mc.ws.close();
   await sleep(1500);
   // 3. A second character of the same member: Salem keeps nothing for it (tokens are per character); it exchanges $4 from the same
@@ -1481,11 +1493,11 @@ async function tokens2Part() {
   } catch { /* the first tester was a GM; the second character's account is the same, so it is too */ }
   r = await talk(t2.mc, 'Salem', ['Goodbye']);
   assert.ok(r.said.some((x) => x.startsWith("I'm keeping 0 Union Tokens for you.")), JSON.stringify(r.said));
-  r = await talk(t2.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 2 }, 'Yes, exchange $2.00 for 20 Union Tokens'], { timeout: 40000 });
-  assert.ok(r.said.some((x) => x.startsWith('Done: $2.00 for 20 Union Tokens.') && x.includes('$1.00 unionDollars left')), JSON.stringify(r.said));
-  r = await talk(t2.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 1 }, 'Yes, exchange $1.00 for 10 Union Tokens'], { timeout: 40000 });
-  assert.ok(r.said.some((x) => x.startsWith('Done: $1.00 for 10 Union Tokens.') && x.includes('$0.00 unionDollars left')), JSON.stringify(r.said));
-  r = await talk(t2.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 1 }, 'Yes, exchange $1.00 for 10 Union Tokens'], { timeout: 40000 });
+  r = await talk(t2.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 2 }, 'Yes, exchange $2.00 for 2 Union Tokens'], { timeout: 40000 });
+  assert.ok(r.said.some((x) => x.startsWith('Done: $2.00 for 2 Union Tokens.') && x.includes('$1.00 unionDollars left')), JSON.stringify(r.said));
+  r = await talk(t2.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 1 }, 'Yes, exchange $1.00 for 1 Union Token'], { timeout: 40000 });
+  assert.ok(r.said.some((x) => x.startsWith('Done: $1.00 for 1 Union Token.') && x.includes('$0.00 unionDollars left')), JSON.stringify(r.said));
+  r = await talk(t2.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 1 }, 'Yes, exchange $1.00 for 1 Union Token'], { timeout: 40000 });
   assert.ok(r.said.some((x) => x.startsWith('The website said no:') && x.includes('$0.00')), JSON.stringify(r.said));
   // 4. Out-of-range amounts never reach the website: 0 is turned away by Salem (MiniPatchesAgain: no top limit but what the member has).
   r = await talk(t2.mc, 'Salem', ['Exchange unionDollars', 'Exchange unionDollars', { input: 0 }]);
@@ -1493,10 +1505,10 @@ async function tokens2Part() {
   await setUdSwap(t2, false); // back to off, as it starts (the first character was logged out when this one came in)
   clearInterval(tick);
   t2.mc.ws.close();
-  assert.equal(owedOf(t.cid), 27, 'the first character keeps its 27 tokens; nothing moved between characters');
+  assert.equal(owedOf(t.cid), 9, 'the first character keeps its 9 tokens; nothing moved between characters');
   const rows = db(`SELECT CONCAT(char_id = ${t.cid}, ':', dollars, ':', state) FROM umiro_ud_exchange WHERE account_id = ${t.aid} ORDER BY id`).split('\n');
   assert.deepEqual(rows, ['1:1:paid', '1:1:paid', '0:2:paid', '0:1:paid', '0:1:refused'], 'no row for the out-of-range amount');
-  note('Salem edges', 'an exchange stuck half-done for 3 minutes was finished once and its tokens reached the character; nearly full bag: 5 handed over, 17 kept, then "bag full"; $1 with a full bag paid and kept by Salem; a second character of the same member had 0 kept, exchanged the last $3.00, and $1 more was refused; 0 dollars turned away before the website');
+  note('Salem edges', 'an exchange stuck half-done for 3 minutes was finished once and its tokens reached the character; nearly full bag: 5 handed over, 8 kept, then "bag full"; $1 with a full bag paid and kept by Salem; a second character of the same member had 0 kept, exchanged the last $3.00, and $1 more was refused; 0 dollars turned away before the website');
   return true;
 }
 

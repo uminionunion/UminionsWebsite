@@ -566,7 +566,7 @@ storeRouter.post('/api/uniondollars/pixeltickets', requireAuth, async (req: Requ
   if (!result.ok) return res.status(result.status || 409).json({ error: result.error });
   res.status(result.again ? 200 : 201).json({ ok: true, tickets: result.tickets, cents: result.cents, union_dollars: await unionDollarsOf(me(req)) });
 });
-/** umiRO round 153: unionDollars to Union Tokens (1 unionDollar = 10 tokens), asked by the umiRO portal with the member's own cookie after the member confirmed
+/** umiRO round 153: unionDollars to Union Tokens (1 unionDollar = 1 token since 2026-12-31; was 10), asked by the umiRO portal with the member's own cookie after the member confirmed
  *  the amount with Salem in the game. The tokens themselves are handed over in the game by the portal's answer. */
 storeRouter.post('/api/uniondollars/umiro-tokens', requireAuth, async (req: Request, res: Response) => {
   if (!unionDollarUses(`ud-umiro:${me(req)}`)) return res.status(429).json({ error: 'Too many tries. Please wait a little.' });

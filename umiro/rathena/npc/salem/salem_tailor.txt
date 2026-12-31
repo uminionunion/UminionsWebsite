@@ -9,6 +9,7 @@ umi_town,146,150,4	script	Union Tailor#umi	4_F_01,{
 	mes "[Union Tailor]";
 	// Round 153: Union Token goods come only from Salem outside the Payon weapon shop (salem_payon_salem.txt).
 	mes "My costumes aren't sold any more."; // Salem (2026-12-31, MiniPatchesAgain): the costumes were removed from Salem's shop
+	mes "Everything bought with Union Tokens comes from ^0000FFSalem^000000 now, outside the Payon weapon shop."; // Salem (2026-12-31): every sign sends players to Salem in Payon
 	close;
 	next;
 	switch (select("Costume Union Poring Hat:Costume Union Bunny Band:Costume Union Cat Band:Nothing")) {

@@ -149,13 +149,13 @@ export async function spendOnPixelTickets(userId: number, body: { wc_id?: unknow
 /**
  * 5. umiRO (README umiro Part 1, "unionDollars to Union Tokens", round 153; Salem, 2026-12-26: "allow this character, "Salem", be able to
  *    exchange 1 unionDollar for 10 unionTokens. This way if a user has any unionDollars, the option to convert unionDollars to unionTokens
- *    is doable"). Only the umiRO portal calls this, with the member's own login cookie from their game connection, after the member
+ *    is doable"). Rate changed 2026-12-31 (Salem: "it should be 1 union token equals 1 unionDollar"). Only the umiRO portal calls this, with the member's own login cookie from their game connection, after the member
  *    confirmed the amount with the NPC "Salem" in the game. One way (tokens never turn back into unionDollars), whole dollars only (any
  *    number up to what the member has, since MiniPatchesAgain). Ledger: seller − the dollars, union + the same (the Union sells the tokens, as with PixelTickets), logged in
  *    UnionDollarLog (kind 'spent'). One request_key = one exchange: asked again, it answers again:true and takes nothing more.
  *    Nothing is ever paid by the Union.
  */
-export const UMIRO_TOKENS_PER_DOLLAR = 10;
+export const UMIRO_TOKENS_PER_DOLLAR = 1; // ~~10~~ (Salem, 2026-12-31: "it should be 1 union token equals 1 unionDollar")
 // OneeeMorePatchhh (Salem, 2026-12-28): every umiRO world has its own exchange, and each world's tokens stay on that world. The portal
 // says which world (Salem's when it doesn't, as before).
 const UMIRO_WORLD_NAMES: Record<string, string> = { salem: "Salem's Server", loki: "Loki's Server", odin: "Athena's Server" };
@@ -179,7 +179,7 @@ export async function spendOnUnionTokens(userId: number, body: { dollars?: unkno
   await db.transaction().execute(async trx => {
     const { available } = await unionDollarsOf(userId, trx as any);
     if (available < cents) { problem = `That's ${money(cents)} and you have ${money(available)} unionDollars to use.`; return; }
-    await ledgerRow(trx as any, 'seller', userId, -cents, `${tokens} Union Tokens on umiRO's ${worldName}${character ? ` for ${character}` : ''} (1 unionDollar = ${UMIRO_TOKENS_PER_DOLLAR} tokens)`, `${ref}:seller`,
+    await ledgerRow(trx as any, 'seller', userId, -cents, `${tokens} Union Tokens on umiRO's ${worldName}${character ? ` for ${character}` : ''} (1 unionDollar = ${UMIRO_TOKENS_PER_DOLLAR} token${UMIRO_TOKENS_PER_DOLLAR === 1 ? '' : 's'})`, `${ref}:seller`,
       { kind: 'spent', detail: { for: 'umiro-union-tokens', tokens, dollars, character, world } });
     await ledgerRow(trx as any, 'union', null, cents, `umiRO Union Tokens (${worldName}) sold for unionDollars to user ${userId} (${tokens} tokens${character ? `, ${character}` : ''})`, `${ref}:union`);
   }).catch(error => { problem = problem || `Nothing was spent: ${(error as Error).message}.`; });

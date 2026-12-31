@@ -1,0 +1,42 @@
+//===== umiRO: twice the monsters on Loki's and Salem's Training Grounds (Salem, 2026-12-31, MiniChangeAgain) ====================
+//= Salem: "Double all the monsters in Loki and Salem's training grounds". Loaded only by worlds/loki/scripts.conf and
+//= worlds/salem/scripts.conf (not Athena's renewal server, not aRO or ScholahRO). Each line below is a second copy of a spawn that
+//= rAthena's renewal scripts (npc/re/jobs/novice/novice.txt, npc/re/jobs/novice/academy.txt, npc/re/mobs/championmobs.txt)
+//= or npc/umiro_training_grounds.txt already put on the five Combat Training Fields, so every kind
+//= and every count doubles: 272 monsters become 544. (rAthena's npc/re/mobs/academy.txt, a second set of
+//= 30 Little Porings, is switched off in its npc/re/scripts_monsters.conf, so it isn't counted.)
+//=   new_1-3:  82 -> 164 (Little Poring 30 -> 60, Poring 20 -> 40, Lunatic 20 -> 40, Drops 10 -> 20, Baby Poring Ringleader 2 -> 4)
+//=   new_2-3:  50 -> 100 (Poring 15 -> 30, Lunatic 15 -> 30, Chonchon 10 -> 20, Willow 10 -> 20)
+//=   new_3-3:  40 ->  80 (Lunatic 15 -> 30, Chonchon 10 -> 20, Willow 10 -> 20, Poring 5 -> 10)
+//=   new_4-3:  50 -> 100 (Picky 15 -> 30, Willow 15 -> 30, Poring 10 -> 20, Fabre 5 -> 10, Hornet 5 -> 10)
+//=   new_5-3:  50 -> 100 (the same as new_4-3)
+//= To undo: take the npc line for this file out of both worlds' scripts.conf.
+//==================================================================================================================
+
+new_1-3,0,0	monster	Little Poring	2398,30,50000
+new_1-3,0,0	monster	Poring	1002,20
+new_1-3,0,0	monster	Lunatic	1063,20
+new_1-3,0,0	monster	Drops	1113,10
+new_1-3,0,0	monster	Baby Poring Ringleader	2776,2,180000
+
+new_2-3,0,0	monster	Poring	1002,15
+new_2-3,0,0	monster	Lunatic	1063,15
+new_2-3,0,0	monster	Chonchon	1011,10
+new_2-3,0,0	monster	Willow	1010,10
+
+new_3-3,0,0	monster	Lunatic	1063,15
+new_3-3,0,0	monster	Chonchon	1011,10
+new_3-3,0,0	monster	Willow	1010,10
+new_3-3,0,0	monster	Poring	1002,5
+
+new_4-3,0,0	monster	Picky	1049,15
+new_4-3,0,0	monster	Willow	1010,15
+new_4-3,0,0	monster	Poring	1002,10
+new_4-3,0,0	monster	Fabre	1184,5
+new_4-3,0,0	monster	Hornet	1004,5
+
+new_5-3,0,0	monster	Picky	1049,15
+new_5-3,0,0	monster	Willow	1010,15
+new_5-3,0,0	monster	Poring	1002,10
+new_5-3,0,0	monster	Fabre	1184,5
+new_5-3,0,0	monster	Hornet	1004,5

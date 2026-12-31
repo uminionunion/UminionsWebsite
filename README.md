@@ -6242,6 +6242,15 @@ permission").
   neither this computer nor the VPS.
 - **Undo:** `git revert` this commit.
 
+### 22.089 (V4.01.17 MiniChangeAgain): umiRO round 17: 1 unionDollar = 1 Union Token, the wanderer bounty, twice the Training Grounds monsters (2026-12-31)
+
+- Salem: "it should be 1 union token equals 1 unionDollar." `UMIRO_TOKENS_PER_DOLLAR` 1 (`uhub-api/server/store/union-dollars.ts`, dist
+  rebuilt); Salem's exchange and the Union Token Exchanger record and say 1 token per dollar; the Exchanger takes up to 30,000 dollars.
+- The Union Tailor now sends players to Salem in Payon like the other signs. Training Grounds monster counts in umiro/README.md round 17.
+- Wanderer bounty: the wanted kind is level 99 or lower with at most 100,000 health (it could be a Union Wilds kind with nearly 2
+  million health); the Field Watch shows its level and health. Twice the monsters on Loki's and Salem's Training Grounds (272 to 544,
+  `umiro/rathena/npc/umiro_training_grounds_double.txt`).
+
 ### 22.088 (V4.01.16 MiniPatchesAgain): umiRO round 16: Salem's shop, the exchange on, the Training Grounds fixed and tested (2026-12-31)
 
 - Salem in Payon: Union goods only the Emperium, for 3 tokens; the scroll, gift box, crown and costumes removed (Quest 203 for what to

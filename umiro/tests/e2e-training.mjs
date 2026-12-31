@@ -42,7 +42,9 @@ const heard = (r) => { for (const t of r.said) words.push(t); return r; };
 // The tester plays the training as a plain player (a Game Master doesn't set off warp portals here), then becomes a Game Master in the
 // LOCAL test database and logs in again for the job levels.
 async function tester(world) {
-  const id = 100000 + Math.floor(Math.random() * 800000);
+  // A wide range of member numbers: with 100,000 to 900,000 an earlier run's member (whose only slot already held a character)
+  // came back once and the character server refused the new character (code 3).
+  const id = 1000000 + Math.floor(Math.random() * 900000000);
   const cookie = `token=tok-${id}-uTr${id.toString(36)}`;
   const made = await api('/umiro/api/account', { method: 'POST', body: { password: PASSWORD, sex: 'M' }, origin: ORIGIN, cookie });
   assert.ok(made.json?.username, `account: ${JSON.stringify(made.json)}`);
@@ -86,8 +88,11 @@ async function walk(t, x, y, cells = 20) {
   let took = false;
   let dest;
   for (let i = before; i + 12 <= t.mc.buf.length; i++) if (t.mc.buf.readUInt16LE(i) === 0x0087) {
-    took = true;
+    // The two bytes 87 00 can also turn up inside another packet (a 1023,1023 "move" stopped Loki's run once), so only a move
+    // that ends at or next to the asked cell counts.
     { const b = t.mc.buf.subarray(i + 6, i + 12); dest = [((b[2] & 0x0f) << 6) | (b[3] >> 2), ((b[3] & 0x03) << 8) | b[4]]; }
+    if (Math.abs(dest[0] - x) > 2 || Math.abs(dest[1] - y) > 2) { dest = undefined; continue; }
+    took = true;
     if (process.env.UMIRO_DEBUG) { const b = t.mc.buf.subarray(i + 6, i + 12); log(`  move ${(b[0] << 2) | (b[1] >> 6)},${((b[1] & 0x3f) << 4) | (b[2] >> 4)} -> ${((b[2] & 0x0f) << 6) | (b[3] >> 2)},${((b[3] & 0x03) << 8) | b[4]}`); }
     break;
   }
@@ -241,17 +246,55 @@ async function trainingOn(key) {
     const poring = mobInView(t.mc.buf, 'Poring', seen);
     if (!poring || t.mc.buf.subarray(seen).includes(Buffer.concat([u16(0x0080), u32(poring)]))) continue; // none here, or gone again
     const from = t.mc.buf.length;
+    if (process.env.UMIRO_DEBUG) log(`  Poring ${poring} in view at ${t.pos}`);
     for (let i = 0; i < 45 && !died(poring, from); i++) { // a level 1 novice with the Novice Knife takes about 30 seconds
+      const sent = t.mc.buf.length;
       t.mc.ws.send(Buffer.concat([u16(0x0437), u32(poring), Buffer.from([7])]));
       await sleep(1000);
+      // ZC_ATTACK_FAILURE_FOR_DISTANCE (0x0139: target id, target x, y, own x, y, range): too far away. The game client then walks
+      // up to the monster and swings again, so the tester does the same.
+      for (let k = t.mc.buf.length - 16; k >= sent; k--) {
+        if (t.mc.buf.readUInt16LE(k) === 0x0139 && t.mc.buf.readUInt32LE(k + 2) === poring) {
+          const tx = t.mc.buf.readUInt16LE(k + 6), ty = t.mc.buf.readUInt16LE(k + 8);
+          t.pos = [t.mc.buf.readUInt16LE(k + 10), t.mc.buf.readUInt16LE(k + 12)];
+          for (const [ox, oy] of [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1]]) if (await walk(t, tx + ox, ty + oy, Math.ceil(Math.hypot(tx - t.pos[0], ty - t.pos[1])) + 1)) break;
+          break;
+        }
+      }
     }
     if (died(poring, from)) { killed = true; break; }
+    if (process.env.UMIRO_DEBUG) {
+      let hits = 0, dmg = 0, mine = 0, gone = '';
+      for (let k = from; k + 34 <= t.mc.buf.length; k++) if (t.mc.buf.readUInt16LE(k) === 0x08c8) { if (t.mc.buf.readUInt32LE(k + 2) === t.aid) { mine++; if (t.mc.buf.readUInt32LE(k + 6) === poring) { hits++; dmg += t.mc.buf.readInt32LE(k + 22); } } }
+      for (let k = from; k + 7 <= t.mc.buf.length; k++) if (t.mc.buf.readUInt16LE(k) === 0x0080 && t.mc.buf.readUInt32LE(k + 2) === poring) gone += t.mc.buf[k + 6];
+      const c = {}; for (let k = from; k + 2 <= t.mc.buf.length; k++) { const op = t.mc.buf.readUInt16LE(k); if ([0x08c8, 0x0139, 0x0087, 0x0086, 0x0088, 0x0080, 0x09fe, 0x09ff, 0x09fd, 0x0b1a, 0x01de, 0x0091, 0x00b6, 0x0b18].includes(op)) c[op.toString(16)] = (c[op.toString(16)] || 0) + 1; }
+      log(`  Poring ${poring}: ${hits} hits for ${dmg} (all my hits ${mine}); vanish types ${gone || 'none'}; ops ${JSON.stringify(c)}; bytes ${t.mc.buf.length - from}; ws ${t.mc.ws.readyState}`);
+    }
     t.mc.ws.send(u16(0x0118)); // stop chasing that one
   }
   assert.ok(killed, 'a Poring on the Combat Training Field was defeated');
   await sleep(1500);
   // Back to Brade: log in again as a Game Master (for the job levels later), then step over to Brade.
   assert.equal(await makeGameMaster(t), `new_${n}-3`, 'logged in again on the Combat Training Field');
+  // Salem (2026-12-31, MiniChangeAgain): "Double all the monsters in Loki and Salem's training grounds". A Game Master counts every
+  // kind on all five Combat Training Fields with @mobsearch (one line per monster alive).
+  if (DOUBLED.includes(key)) {
+    const counts = [];
+    for (const [map, kinds] of Object.entries(FIELD_MOBS)) {
+      assert.equal(await gmWarp(t.mc, t.charName, map, 100, 100).catch(() => gmWarp(t.mc, t.charName, map, 96, 27)), map);
+      for (const [id, name, base] of kinds) {
+        const want = base * 2;
+        const f = t.mc.buf.length;
+        chat(t.mc, t.charName, `@mobsearch ${id}`);
+        await sleep(1500);
+        const got = (t.mc.buf.toString('latin1', f).match(/\d+\[ *\d+: *\d+\] /g) || []).length;
+        counts.push(`${map} ${name} ${got}/${want}`);
+        // a monster or two can be between death and respawn (the novice itself fights on its own field)
+        assert.ok(got >= want - 2 && got <= want, `${map}: ${got} ${name} alive, expected ${want} (twice rAthena's ${base})`);
+      }
+    }
+    say(`every Training Grounds monster is doubled: ${counts.join(', ')}`);
+  }
   assert.equal(await gmWarp(t.mc, t.charName, `new_${n}-3`, 96, 27), `new_${n}-3`);
   t.pos = [96, 27];
   r = heard(await talk(t.mc, 'Brade'));
@@ -293,6 +336,17 @@ async function trainingOn(key) {
   t.mc.ws.close();
   return lines;
 }
+
+// The five Combat Training Fields on renewal servers before MiniChangeAgain: [monster id, name, count]
+// (npc/re/jobs/novice/novice.txt and academy.txt, npc/re/mobs/championmobs.txt, npc/umiro_training_grounds.txt).
+const FIELD_MOBS = {
+  'new_1-3': [[2398, 'Little Poring', 30], [1002, 'Poring', 20], [1063, 'Lunatic', 20], [1113, 'Drops', 10], [2776, 'Baby Poring Ringleader', 2]],
+  'new_2-3': [[1002, 'Poring', 15], [1063, 'Lunatic', 15], [1011, 'Chonchon', 10], [1010, 'Willow', 10]],
+  'new_3-3': [[1063, 'Lunatic', 15], [1011, 'Chonchon', 10], [1010, 'Willow', 10], [1002, 'Poring', 5]],
+  'new_4-3': [[1049, 'Picky', 15], [1010, 'Willow', 15], [1002, 'Poring', 10], [1184, 'Fabre', 5], [1004, 'Hornet', 5]],
+  'new_5-3': [[1049, 'Picky', 15], [1010, 'Willow', 15], [1002, 'Poring', 10], [1184, 'Fabre', 5], [1004, 'Hornet', 5]],
+};
+const DOUBLED = ['salem', 'loki']; // npc/umiro_training_grounds_double.txt, loaded by these two worlds' scripts.conf
 
 // A second novice on each renewal server skips the training: Sprakki's "Start the game right away." and a town of its choice.
 const TOWNS = { salem: ['Payon', 'payon', 70, 100], loki: ['Geffen', 'geffen', 120, 100], odinre: ['Izlude', 'izlude', 128, 98] };

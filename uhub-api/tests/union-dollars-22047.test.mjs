@@ -167,7 +167,7 @@ test('22.047: every money scenario, with the ledger and the unionDollar log chec
     assert.equal(r.px5.tickets, 5);
     assert.equal(r.pxNone.status, 409, 'no unionDollars, no tickets');
     // Round 153: 2 unionDollars -> 20 Union Tokens, taken once; half dollars, more than 100 and an empty balance are refused.
-    assert.equal(r.tok2.ok, true); assert.equal(r.tok2.tokens, 20); assert.equal(r.tok2.cents, 200);
+    assert.equal(r.tok2.ok, true); assert.equal(r.tok2.tokens, 2); assert.equal(r.tok2.cents, 200); // 1 unionDollar = 1 Union Token (Salem, 2026-12-31)
     assert.equal(r.tok2again.again, true, 'the same request key takes nothing more');
     assert.equal(r.tokHalf.status, 400); assert.equal(r.tokTooMany.status, 400);
     assert.equal(r.tokNone.status, 409, 'no unionDollars, no tokens');
@@ -250,7 +250,7 @@ test('22.047: unionDollars wiring: seller pays costs, selling paused while owing
   assert.match(view, /void buyWithUnionDollars\(pack, label\);\s*return;\s*\}\s*openQuickBuy\(/, 'no, or not enough: the normal checkout');
   assert.doesNotMatch(view, /data-pixel-pay-with|setPayWith/, 'the old Card / unionDollars switch is gone');
   const routesCode = noComments(await readFile(path.join(root, 'server', 'store', 'routes.ts'), 'utf8'));
-  assert.deepEqual([...routesCode.matchAll(/storeRouter\.post\('(\/api\/uniondollars[^']*)'/g)].map(m => m[1]), ['/api/uniondollars/pixeltickets', '/api/uniondollars/umiro-tokens'], 'unionDollars buy PixelTickets and, since round 153 (Salem: "exchange 1 unionDollar for 10 unionTokens"), umiRO Union Tokens');
+  assert.deepEqual([...routesCode.matchAll(/storeRouter\.post\('(\/api\/uniondollars[^']*)'/g)].map(m => m[1]), ['/api/uniondollars/pixeltickets', '/api/uniondollars/umiro-tokens'], 'unionDollars buy PixelTickets and, since round 153, umiRO Union Tokens (1 to 1 since 2026-12-31: "it should be 1 union token equals 1 unionDollar")');
   const bridge = await readFile(path.join(repo, 'wp-content', 'themes', 'astra-child', 'inc', 'uminion-store-bridge.php'), 'utf8');
   assert.match(bridge, /'stripe_fee' => \(string\) \$order->get_meta\('_stripe_fee'\)/);
   const privacy = await readFile(path.join(repo, 'app-web', 'privacy-policy.html'), 'utf8');

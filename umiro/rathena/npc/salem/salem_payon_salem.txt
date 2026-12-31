@@ -10,7 +10,7 @@
 //=    Union Smith's cape, the Orchard Keeper's hat, the Shore Warden's charm, the Peak Hermit's wings and the Union Artisan's ring. Those
 //=    NPCs now send players here. MiniPatchesAgain (Salem, 2026-12-31): ~~the Quartermaster's goods, the Union Tailor's costumes~~ removed
 //=    ("it should only be Emperium for 3. the others we can remove"); ~~the Skill Trainer~~ switched off.
-//= 3. unionDollars -> Union Tokens: 1 unionDollar = 10 Union Tokens, one way, any number of whole dollars (Salem, 2026-12-31: "however many unionDollars they have"). Salem shows the amount
+//= 3. unionDollars -> Union Tokens: 1 unionDollar = 1 Union Token (Salem, 2026-12-31: "it should be 1 union token equals 1 unionDollar"; ~~1 unionDollar = 10 Union Tokens~~ from round 153), one way, any number of whole dollars (Salem, 2026-12-31: "however many unionDollars they have"). Salem shows the amount
 //=    and asks the player to confirm, then writes a row in umiro_ud_exchange. The umiRO portal (umiro/portal/server.mjs,
 //=    processExchanges) asks the website to take the dollars from the member's own unionDollars with the member's own login, and writes
 //=    the answer back ('paid' or 'refused'). Salem hands the tokens over once the row says 'paid' (credited = 1 marks them handed over).
@@ -131,7 +131,7 @@ payon,141,158,4	script	Salem#umipay	4_M_KNIGHT_GOLD,{
 		mes "Union Tokens are bought on uminion.com, and any I keep for you wait here until you collect them. Bosses and bounties drop Orange Potions.";
 		mes "Spend them with me on supplies, the Emperium, Union gear, character slots and races.";
 		mes "They're never real money.";
-		if (callfunc("F_UmiTokensOn")) mes "A member with unionDollars on uminion.com can turn them into Union Tokens here: 1 unionDollar for 10 tokens, one way.";
+		if (callfunc("F_UmiTokensOn")) mes "A member with unionDollars on uminion.com can turn them into Union Tokens here: 1 unionDollar for 1 token, one way.";
 		close;
 	case 5:
 		close;
@@ -269,7 +269,7 @@ S_Trade:
 S_Exchange:
 	mes "[Salem]";
 	if (!callfunc("F_UmiTokensOn")) { mes "I'm not exchanging unionDollars right now."; close; }
-	mes "A member with unionDollars on uminion.com can turn them into Union Tokens: ^0000FF1 unionDollar = 10 Union Tokens^000000.";
+	mes "A member with unionDollars on uminion.com can turn them into Union Tokens: ^0000FF1 unionDollar = 1 Union Token^000000.";
 	mes "It goes one way only: tokens can't be turned back into unionDollars. Any number of whole dollars, as many as you have.";
 	.@w = 0;
 	query_sql "SELECT COUNT(*) FROM `umiro_ud_exchange` WHERE `char_id` = " + getcharid(0) + " AND `state` IN ('asked','sending','unsure')", .@w;
@@ -283,11 +283,11 @@ S_Exchange:
 	if (.@d < 1 || .@d > 1000000) { mes "Whole dollars, 1 or more, please."; close; } // Salem (2026-12-31): "however many unionDollars they have"
 	next;
 	mes "[Salem]";
-	mes "Exchange ^0000FF" + .@d + " unionDollar" + (.@d == 1 ? "" : "s") + "^000000 for ^0000FF" + (.@d * 10) + " Union Tokens^000000?";
+	mes "Exchange ^0000FF" + .@d + " unionDollar" + (.@d == 1 ? "" : "s") + "^000000 for ^0000FF" + .@d + " Union Token" + (.@d == 1 ? "" : "s") + "^000000?";
 	mes "This takes $" + .@d + ".00 from your unionDollars on uminion.com. It can't be undone.";
 	next;
-	if (select("Yes, exchange $" + .@d + ".00 for " + (.@d * 10) + " Union Tokens:No") == 2) { mes "[Salem]"; mes "Nothing was taken."; close; }
-	query_sql "INSERT INTO `umiro_ud_exchange` (`char_id`, `account_id`, `char_name`, `dollars`, `tokens`) VALUES (" + getcharid(0) + ", " + getcharid(3) + ", '" + escape_sql(strcharinfo(0)) + "', " + .@d + ", " + (.@d * 10) + ")";
+	if (select("Yes, exchange $" + .@d + ".00 for " + .@d + " Union Token" + (.@d == 1 ? "" : "s") + ":No") == 2) { mes "[Salem]"; mes "Nothing was taken."; close; }
+	query_sql "INSERT INTO `umiro_ud_exchange` (`char_id`, `account_id`, `char_name`, `dollars`, `tokens`) VALUES (" + getcharid(0) + ", " + getcharid(3) + ", '" + escape_sql(strcharinfo(0)) + "', " + .@d + ", " + .@d + ")"; // tokens = dollars, 1 to 1 (Salem, 2026-12-31)
 	.@id = 0;
 	query_sql "SELECT LAST_INSERT_ID()", .@id;
 	mes "[Salem]";
@@ -310,7 +310,7 @@ S_Exchange:
 			query_sql "SELECT ROW_COUNT()", .@ok;
 			if (.@ok) getitem 1500001, .@give;
 		}
-		mes "Done: $" + .@d + ".00 for " + (.@d * 10) + " Union Tokens. " + .@msg$;
+		mes "Done: $" + .@d + ".00 for " + .@d + " Union Token" + (.@d == 1 ? "" : "s") + ". " + .@msg$;
 		mes "The website sent you an umiMail receipt.";
 		close;
 	}

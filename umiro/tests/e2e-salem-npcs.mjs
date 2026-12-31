@@ -240,6 +240,7 @@ async function main() {
 
     r = await talk(mc, 'Union Tailor', []);
     heard(r.said, "My costumes aren't sold any more."); // ~~My costumes are sold by Salem now~~ (MiniPatchesAgain: removed from Salem's shop)
+    heard(r.said, 'Everything bought with Union Tokens comes from Salem now, outside the Payon weapon shop.'); // every sign points to Salem (V4.01.17)
     log('Union Tailor:', r.said.at(-1));
 
     r = await talk(mc, 'Union Smith', [1]);

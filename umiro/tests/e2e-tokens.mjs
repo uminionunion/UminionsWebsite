@@ -50,10 +50,10 @@ try {
     r = await adminSwitch(true);
     ok = check(`${world}: the admin switch turns them on (${r.json?.on})`, r.status === 200 && r.json?.on === true) && ok;
     const from = t.mc.buf.length;
-    const res = await talk(t.mc, 'Union Token Exchanger', ['Exchange unionDollars', { input: 1 }, 'Yes, exchange $1.00 for 10 Union Tokens'], { timeout: 40000 });
+    const res = await talk(t.mc, 'Union Token Exchanger', ['Exchange unionDollars', { input: 1 }, 'Yes, exchange $1.00 for 1 Union Token'], { timeout: 40000 });
     await sleep(1500);
-    ok = check(`${world}: $1 -> 10 Union Tokens (${res.said.slice(-3).join(' | ')})`, res.said.some((x) => x.startsWith('Done: $1.00 for 10 Union Tokens.'))) && ok;
-    ok = check(`${world}: 10 tokens in the bag (${tokensIn(t, from)})`, tokensIn(t, from) === 10) && ok;
+    ok = check(`${world}: $1 -> 1 Union Token (${res.said.slice(-3).join(' | ')})`, res.said.some((x) => x.startsWith('Done: $1.00 for 1 Union Token.'))) && ok;
+    ok = check(`${world}: 1 token in the bag (${tokensIn(t, from)})`, tokensIn(t, from) === 1) && ok;
     const row = db(WORLDS[world].db, `SELECT CONCAT(state, ':', credited) FROM umiro_ud_exchange WHERE char_name = '${t.charName}' ORDER BY id DESC LIMIT 1`);
     ok = check(`${world}: its own exchange row is paid and handed over (${row})`, row === 'paid:1') && ok;
     const steps = db('umiro_login', `SELECT GROUP_CONCAT(step ORDER BY id) FROM umiro_token_log WHERE world = '${world}' AND char_name = '${t.charName}'`);

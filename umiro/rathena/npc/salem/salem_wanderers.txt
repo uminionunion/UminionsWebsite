@@ -68,17 +68,30 @@ OnUmiNewDay:
 	freeloop(0);
 	// Wanderer bounty (round 145, made reachable Dec 25): a wanted wanderer on one field (not a dungeon, where a monster can
 	// stand in a pocket nobody can walk to). It is its own spawn, away from the field's edges, of a kind that doesn't live there
-	// and isn't one of today's three; when someone defeats it, another comes a minute later. 5 Union Tokens to each character
-	// who defeats one (once a day).
+	// and isn't one of today's three; when someone defeats it, another comes a minute later. ~~5 Union Tokens~~ 50 Orange Potions
+	// drop for each character who defeats one (once a day).
+	// MiniChangeAgain (Salem, 2026-12-31: "make sure the wanderer is fixed"): the wanted kind must be one a strong player can beat
+	// in a few minutes. Salem's Server makes monsters above level 10 ten times harder, so a kind from the Union Wilds (up to level
+	// 1,000) could have millions of health: Immotal Corps (level 158, 1,984,100 health here) took 120,466 damage in three minutes
+	// from a level 254 tester with every stat at 99 and the Eternal Knight blade, about 6% of it. So the wanted kind is level 99 or
+	// lower with at most 100,000 health as it stands on this server (getmonsterinfo gives the health after the tenfold), picked
+	// together with its field. Fallback: a Poring on prt_fild08.
 	if ($@umi_wd_bounty_map$ != "") killmonster $@umi_wd_bounty_map$, strnpcinfo(3) + "::OnBounty";
-	for (.@try = 0; .@try < 200; .@try++) {
+	.@id = 0;
+	freeloop(1);
+	for (.@try = 0; .@try < 2000 && !.@id; .@try++) {
 		.@b = rand($@umi_wd_n);
-		if (compare($@umi_wd_map$[.@b], "_fild") || compare($@umi_wd_map$[.@b], "umi_w")) break;
+		if (!compare($@umi_wd_map$[.@b], "_fild") && !compare($@umi_wd_map$[.@b], "umi_w")) continue;
+		.@k = $@umi_wd_pool[rand($@umi_wd_lo[.@b], $@umi_wd_hi[.@b])];
+		if (getmonsterinfo(.@k, MOB_LV) > 99 || getmonsterinfo(.@k, MOB_MAXHP) > 100000) continue;
+		if (compare($@umi_wd_native$[.@b], "|" + .@k + "|") || compare("," + $@umi_wd_ids$[.@b] + ",", "," + .@k + ",")) continue;
+		.@id = .@k;
 	}
-	explode(.@today$, $@umi_wd_ids$[.@b], ",");
-	for (.@try = 0; .@try < 50; .@try++) {
-		.@id = $@umi_wd_pool[rand($@umi_wd_lo[.@b], $@umi_wd_hi[.@b])];
-		if (!compare($@umi_wd_native$[.@b], "|" + .@id + "|") && inarray(.@today$, "" + .@id) < 0) break;
+	freeloop(0);
+	if (!.@id) {
+		.@b = inarray($@umi_wd_map$, "prt_fild08");
+		if (.@b < 0) .@b = 0;
+		.@id = 1002;
 	}
 	$@umi_wd_bounty_map$ = $@umi_wd_map$[.@b];
 	$@umi_wd_bounty_id = .@id;
@@ -122,7 +135,8 @@ OnBounty:
 	donpcevent strnpcinfo(3) + "::OnBountySpawn";
 	end;
 
-// Town Defender (round 141): whoever defeats their city's prowler gets 2 Union Tokens (3 prowlers a day per account at most)
+// Town Defender (round 141): whoever defeats their city's prowler ~~gets 2 Union Tokens~~ (pays nothing since 2026-12-31 unless
+// $umiro_free_tokens is switched on; then 2 tokens, 3 prowlers a day per account at most)
 // and the whole city hears it.
 OnProwler:
 	if (!playerattached()) end;
@@ -135,7 +149,7 @@ OnProwler:
 		#UMI_DEF_PAID++;
 		callfunc "F_UmiOwe", 2; // Union Token
 		dispbottom "[Salem] Town Defender! Prowlers driven off in all: " + umi_defended + ".";
-	} else dispbottom "[Salem] Town Defender: you've been paid for 3 prowlers today. Prowlers driven off in all: " + umi_defended + ".";
+	} else dispbottom "[Salem] Town Defender! Prowlers driven off in all: " + umi_defended + "."; // ~~"you've been paid for 3 prowlers today"~~ (MiniChangeAgain: free rewards pay nothing)
 	end;
 
 OnPCLoginEvent:
@@ -172,7 +186,7 @@ umi_town,126,140,4	script	Field Watch#umi	4_BOARD3,{
 	mes "PvP days: every Sunday, Tuesday, Wednesday and Thursday, all day (Eastern). Cities, castles, houses and halls are always safe.";
 	mes "Every day three wandering monsters from other lands roam each field and dungeon, and one aggressive prowler roams each city.";
 	mes "Drive a city's prowler out and you're a Town Defender.";
-	mes "^0000FFWanted today^000000: the wandering " + getmonsterinfo($@umi_wd_bounty_id, MOB_NAME) + " on " + $@umi_wd_bounty_map$ + ". It drops 50 Orange Potions for each character who defeats it (once a day)." + (getgmlevel() >= 60 ? " #" + $@umi_wd_bounty_id : "");
+	mes "^0000FFWanted today^000000: the wandering " + getmonsterinfo($@umi_wd_bounty_id, MOB_NAME) + " (Lv " + getmonsterinfo($@umi_wd_bounty_id, MOB_LV) + ", " + F_InsertComma(getmonsterinfo($@umi_wd_bounty_id, MOB_MAXHP)) + " health) on " + $@umi_wd_bounty_map$ + ". It drops 50 Orange Potions for each character who defeats it (once a day)." + (getgmlevel() >= 60 ? " #" + $@umi_wd_bounty_id : "");
 	next;
 	.@gm = (getgmlevel() >= 60);
 	switch (select("Today's city prowlers:Today's wanderers on a field or dungeon:This week's field hunters:" + (.@gm ? "(GM) Turn field PvP on for today" : "") + ":" + (.@gm ? "(GM) Turn field PvP off for today" : "") + ":" + (.@gm ? "(GM) New wanderers and prowlers now" : "") + ":" + (.@gm ? "(GM) Back to the normal PvP schedule" : "") + ":Goodbye")) {

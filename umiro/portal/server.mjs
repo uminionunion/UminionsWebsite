@@ -1180,7 +1180,7 @@ export async function setTokensAdmin(on, who) {
 async function logToken(world, row, step, level, message, memberId = null) {
   try {
     await db().query(`INSERT INTO ${loginTable('umiro_token_log')} (at, world, exchange_id, member_id, account_id, char_name, dollars, tokens, step, level, message) VALUES (UTC_TIMESTAMP(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [world, Number(row.id), memberId, Number(row.account_id || 0) || null, plain(row.char_name, 30), Number(row.dollars || 0), Number(row.tokens || row.dollars * 10 || 0), step, level, plain(message, 300)]);
+      [world, Number(row.id), memberId, Number(row.account_id || 0) || null, plain(row.char_name, 30), Number(row.dollars || 0), Number(row.tokens || row.dollars || 0), step, level, plain(message, 300)]);
   } catch { /* the purchase itself goes on; its row in the world's table keeps its state */ }
 }
 /** Notes each paid purchase whose tokens the game has handed over (credited), once. */

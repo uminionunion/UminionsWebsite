@@ -52,7 +52,9 @@ test('aRO and ScholahRO: game servers, ports 2650s and 2660s, own databases, Sal
   for (const world of ['aro', 'scholah']) {
     // MiniPatchesAgain (Salem, 2026-12-31): Salem's Server switched the Union Skill Trainer off; aRO and ScholahRO keep it until Salem moves that change.
     const salemConf = (await read('umiro/rathena/worlds/salem/scripts.conf')).replace(/\/\/ Salem \(2026-12-31, MiniPatchesAgain\): "turn off entirely[^\n]*\n\/\/(npc: npc\/custom\/umiro\/salem\/salem_skills\.txt\n)/, '$1');
-    assert.equal(await read(`umiro/rathena/worlds/${world}/scripts.conf`), salemConf, `${world} runs Salem's scripts`);
+    // MiniChangeAgain: Salem's doubled Training Grounds monsters are Salem's (and Loki's) alone; aRO and ScholahRO keep rAthena's counts.
+    const salemConf2 = salemConf.replace(/\/\/ Twice the monsters on the Training Grounds[^\n]*\nnpc: npc\/custom\/umiro\/umiro_training_grounds_double\.txt\n/, '');
+    assert.equal(await read(`umiro/rathena/worlds/${world}/scripts.conf`), salemConf2, `${world} runs Salem's scripts`);
   }
 });
 
