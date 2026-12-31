@@ -5,7 +5,7 @@ while the uHub is closed). A window opens over the page, like Snake's in the uHu
 and uHub button 24 is a plain button again. In it they see the three worlds and the War of Emperium hours,
 make their game account once, and press **Play on Odin**, **Play on Loki** or **Play on Salem**. The game runs right there in the window.
 
-| World | What it is | Rates (base EXP / job EXP / drops) |
+| World | What it is | Rates (Base EXP / Job EXP / drops) |
 | --- | --- | --- |
 | **Odin** | Classic (pre-renewal), Chapter 1 Episode 1: Prontera, Izlude, Geffen, Payon, Morroc, Alberta, Al De Baran, their fields and classic dungeons. Novice, 1st jobs and the six 2-1 jobs. | 1x / 1x / 1x |
 | **Loki** | Renewal, the newest episode and classes rAthena has (3rd and 4th jobs), with a city Healer (3 a day; no Job Master or warper since round 149), warper and healer in Prontera. Max base level 255, job level 70, every stat 99. | 100x / 100x / 10x |
@@ -614,14 +614,14 @@ then `$C up -d`.
 
 | # | Race (colour) | What it does |
 |---|---|---|
-| 1 | Ghost (locked) | 1 Union Token after the character is made (Salem in Payon; the Union Token Exchanger on Loki's and Athena's). A level 10 Cloak; double magic damage taken while cloaked; double damage attacking out of Cloak. |
+| 1 | Ghost (locked; last on the creation screen) | 1 Union Token: on the creation screen from uminion.com (the Create button reads "costs 1-unionToken." until one is there), or later (Salem in Payon; the Union Token Exchanger on Loki's and Athena's). A level 10 Cloak; double magic damage taken while cloaked; double damage attacking out of Cloak. |
 | 3 | LeaveMeAlone (Caramel, default) | +0.01% ASPD a level; walks faster (like Increase AGI 7); 1 in 20 physical or ranged hits on them cast a level 4 Stone Curse on the attacker (not in WoE; not in towns during PvP). |
 | 4 | LightningFolk (golden yellow) | +1.25 AGI and +1.25 LUK a level. |
 | 6 | ChocolateBears (brown) | +1% HP a level; immune to poison, stun, freeze and stone; sleep lasts 3x and nothing wakes them; a level 1 Land Protector with no gemstones. |
 | 7 | OnyxShadows (black) | +1% VIT and +1% SP a level, +1.25% DEF and MDEF a level; a level 1 Guillotine Fist with no prerequisites. |
 | 8 | Dragons (pink) | +2.25 STR and +2.25 INT a level; +15 HP and SP a level every 6 seconds while sitting; a Talkie Box with no trap, one at a time. |
 | 9 | Minotaurs (purple) | +1.25 INT and +1.25% MATK a level; a level 7 Bash. |
-| 10 | HumanDruids (darker green) | +1.25 DEX and +1% ranged damage a level; a level 1 Spider Web with no cobweb (not in towns; one at a time; 4x the wait); a Professor who knows Spider Web keeps up to 6. |
+| 10 | Dryads (darker green) | +1.25 DEX and +1% ranged damage a level; a level 1 Spider Web with no cobweb (not in towns; one at a time; 4x the wait); a Professor who knows Spider Web keeps up to 6. |
 | 11 | MerFolk (blue) | A level 2 Deluge around them, free; it washes out Fire Walls near them; a level 1 Water Ball. |
 | 12 | The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!! (red) | +1.25 STR a level; a level 2 Fire Wall behind them as they walk (half the SP; not in towns or within 20 cells of a portal); immune to Spider Web; freeze lasts twice as long. |
 | 13 | AlienFolk (bright orange) | Physical attacks from people do nothing to them during PvP (not in WoE); ranged and magic still hurt. |
@@ -667,6 +667,29 @@ then `$C up -d`.
   in PvP, the night Heal, guilds, the Earthling's Emperium, Ghost for a Union Token, monsters x10), part `skins` (every race at the
   Mirror, every other tester female with its own hairstyle, a class change, a skill and a quest each), part `creation`;
   `tests/e2e-athena-races.mjs` (Athena's three races, Chapter 7, Episode 1, guilds); `portal/tests` (`racesForWorld`).
+
+## Round 12, MinorPatchUpdate (V4.01.11, Salem 2026-12-31, 02:03 UTC): the creation screen in pages, Ghost asks first, Dryads
+
+- **"Athena's episode:" only when there is a choice.** The box under "Chapter 1, Episode 1" (`AthenaEpisodeBox` in `UmiroGame.tsx`)
+  shows only while more than one of Athena's episodes is open (or while the member's own pick is closed, so they can move). With one
+  open, Play goes to it. With more, the newest open episode is the default ("The newest open episode"); a member who picks another
+  plays that one when they press Play.
+- **Base and Job with capitals** on all three servers' rate lines: "(Base EXP / Job EXP / drops)".
+- **The signed-in note** ("You're signed in as ...") moved out of its box into the small print, under the devices line, at the same size
+  and colour. Signed out, the Log In / Sign Up box stays as it was.
+- **Character creation** (`client/robrowser/patch-skin-tone.mjs`):
+  - Hair Style shows 3 rows of 4 at a time, with a ▶ arrow beside the third row for the next page (◀ goes back). A Doram's 6 styles fit
+    on one page, so its arrow hides.
+  - The races sit under the hair styles, where rows 4 to 6 were: "Race:", 4 to a row, 3 rows (12) to a page, with their own ▶ arrow.
+    Ghost comes last, after the light blue (The-FreshWater-RiverAquaPpl). Athena's three colours fit on one page.
+  - What the picked race does is written under the name box (`#umiro_race_about`), where it has room.
+  - **Ghost:** picking it no longer opens the store. It checks the member's unionTokens on uminion.com. With one, Create makes the Ghost
+    and the portal takes the token (unchanged). With none, the Create button reads "costs 1-unionToken."; pressing it shows "Ghost Race
+    costs 1 unionToken to unlock (for its lvl 10 Cloak), and you have none on uminion.com. ..." with two buttons: **Let's Go Ghost!**
+    (opens the store's checkout with the 1-token pack) and **Let's Check Out Something Else** (closes the question). While Ghost waits,
+    the screen asks uminion.com again every 5 seconds; once the token is in, the button is Create again and makes the Ghost.
+- **HumanDruids is now called Dryads** everywhere (the creation screen, the Union Mirror, the game's messages, the portal, this README).
+  Its number (10), colour and powers are unchanged, so characters keep it.
 
 ## Round 11, MiiiiniPatch (V4.01.10, Salem 2026-12-30, 15:22 UTC): unionTokens from the store, 1-token slots, the 100-token Mirror
 

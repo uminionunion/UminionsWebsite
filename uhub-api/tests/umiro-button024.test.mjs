@@ -496,9 +496,9 @@ test('umiRO window, second round (Salem, 2026-12-27): words, sizes, buttons, WoE
     // round 6 (7A, 7B): the 18+ parts are the "18+" notes now (UMIRO_AGE_NOTES); the about lines keep the rest.
     "(18+only; Not Moderated [There's no one to report to", 'rarely checked mailbox',
     "short: 'umiRO customs: [new maps, quests, mounts, NPCs, &'", "rest: ' more] Latest Chapter/Episode & Classes'", 'Everyone else start here; try', 'Keep the Posvibes up Yall!!',
-    'Renewal: Rates 100x / 100x / 10x (base EXP / job EXP / drops). Little-to-Medium Customizations',
-    'Renewal: Rates 50x / 50x / 10x (base EXP / job EXP / drops) Very-Heavy-in-Customizations.',
-    'preRenewal: Rates 1x / 1x / 1x (base EXP / job EXP / drops) - Classic. Very Very Very-Tiiiiiiny-Modifications. Just a Real, Core, Hard: Game.',
+    'Renewal: Rates 100x / 100x / 10x (Base EXP / Job EXP / drops). Little-to-Medium Customizations',
+    'Renewal: Rates 50x / 50x / 10x (Base EXP / Job EXP / drops) Very-Heavy-in-Customizations.',
+    'preRenewal: Rates 1x / 1x / 1x (Base EXP / Job EXP / drops) - Classic. Very Very Very-Tiiiiiiny-Modifications. Just a Real, Core, Hard: Game.',
     'This is a Very Heavily Customized Game with PVP also enabled 90% of the week.', 'join usss here at Athena',
     'data-umiro-fold="open"', '&lt;&lt;&lt;', // ~~'data-umiro-recommended'~~ round 6 (D4): the yellow label says it
     // H: WoE on the left, PvP on the right.
