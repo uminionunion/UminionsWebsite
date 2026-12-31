@@ -6242,6 +6242,18 @@ permission").
   neither this computer nor the VPS.
 - **Undo:** `git revert` this commit.
 
+### 22.085 V4.01.13 minatureChange: umiRO aRO and ScholahRO, two copies of Salem's Server for user ids 1 and 3 (2026-12-31)
+
+Salem (05:10 UTC, part D): two new servers, "aRO" ("AfricanRO") and "ScholahRO", that "work exactly like Salem's Server", seen only by
+user ids 1 and 3; "Play aRO" under Loki's card and ScholahRO under Salem's; they become their own versions later.
+
+- `umiro/portal/lib.mjs` (`onlyFor`, `like`, `salemLike`, `worldOpenTo`), `umiro/portal/server.mjs` (status list, bridge, Salem's rules),
+  `umiro/docker-compose.umiro.yml` (`umiro-aro` 2650-2652, `umiro-scholah` 2660-2662), `umiro/db/01-umiro-databases.sql`,
+  `umiro/rathena/worlds/aro` and `worlds/scholah`, `umiro/rathena/Dockerfile` (`MAX_SERVERS 30`), `umiro/client/play/*`,
+  `umiro/client/robrowser/*`, `includes/uhub/src/features/umiro/UmiroGame.tsx` (`CopyPlay`), `uhub-api/server/union-tokens.ts`.
+- Tests: `uhub-api/tests/aro-scholah.test.mjs`; `UMIRO_WORLDS=aro,scholah` in `umiro/tests/e2e-play.mjs`; `UMIRO_DEEP_WORLD` in
+  `umiro/tests/e2e-salem-deep.mjs`. umiro/README.md Round 14.
+
 ### 22.084 V4.01.12 BigPatch: umiRO race skills for first classes only, Salem's race words (2026-12-31)
 
 Salem (05:10 UTC): race skills "only for first class ... once they change to second class or transcendent or third class or fourth

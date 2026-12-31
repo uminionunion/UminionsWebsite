@@ -90,7 +90,7 @@ const UMIRO_ATHENA_COLOUR_NAMES = { 3: 'Caramel (LeaveMeAlone)', 6: 'Brown (Choc
 function umiroRaceOffer() {
 	if (window.__umiroRaceOffer) return window.__umiroRaceOffer;
 	const w = umiroWorld();
-	return w === 'salem' || w === 'loki' ? { races: null, powers: true } : { races: UMIRO_RACES_ATHENA_FIRST, powers: false };
+	return w === 'salem' || w === 'loki' || w === 'aro' || w === 'scholah' ? { races: null, powers: true } : { races: UMIRO_RACES_ATHENA_FIRST, powers: false };
 }
 function umiroRaceOffered(tone) { const o = umiroRaceOffer(); if (tone === UMIRO_RACE_GHOST) return o.powers; /* shown locked */ return !o.races || o.races.indexOf(tone) >= 0; }
 function umiroRaceName(tone) { return !umiroRaceOffer().powers && UMIRO_ATHENA_COLOUR_NAMES[tone] ? UMIRO_ATHENA_COLOUR_NAMES[tone] : UMIRO_SKIN_TONES[tone][0]; }
@@ -253,9 +253,10 @@ function umiroAddTeamPicker(root, model) {
 }
 // The world the game page was opened for (umiro.html?world=...): the tone is written to the new character on that world.
 function umiroWorld() {
-	try { const m = /[?&]world=(odin|loki|salem|odinre)(&|$)/.exec(window.location.search); return m ? m[1] : null; } catch (e) { return null; }
+	try { const m = /[?&]world=(odin|loki|salem|odinre|aro|scholah)(&|$)/.exec(window.location.search); return m ? m[1] : null; } catch (e) { return null; }
 }
-function umiroIsSalem() { return umiroWorld() === 'salem'; }
+// Salem's Server and its copies, aRO and ScholahRO (2026-12-31): Teams and Salem's rules.
+function umiroIsSalem() { const w = umiroWorld(); return w === 'salem' || w === 'aro' || w === 'scholah'; }
 // CCC.4: what each job picture on the creation window stands for (the pictures are part of Gravity's panel, so a see-through box
 // with the job's name sits on each one). Positions are inside the race panels (.human and .doram, 370 x 170).
 // Salem (2026-12-28): "TaeKwon" (~~TaeKwon Kid~~).

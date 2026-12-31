@@ -31,7 +31,7 @@ const root = process.argv[2] || '/src';
 // have 2." The game servers enforce the same numbers (UMIRO_CHARS_PER_ACCOUNT in umiro/docker-compose.umiro.yml, read by
 // rathena/entrypoint.sh as chars_per_account); change both together. More slots, unlocked with unionTokens or unionDollars, is a quest.
 // ~~export const UMIRO_CHAR_SLOTS = 2;~~ (V4.01.01: two on every world)
-export const UMIRO_CHAR_SLOTS = Object.freeze({ odin: 1, loki: 1, salem: 2, odinre: 1 }); // odinre: Athena's renewal server (OneeeMorePatchhh)
+export const UMIRO_CHAR_SLOTS = Object.freeze({ odin: 1, loki: 1, salem: 2, odinre: 1, aro: 2, scholah: 2 }); // odinre: Athena's renewal server (OneeeMorePatchhh)
 // Salem (2026-12-28): "up to a max of 6" on Loki, Salem and Athena, bought with Union Tokens (rathena/npc/umiro_char_slots.txt).
 export const UMIRO_MAX_SLOTS = 6;
 
@@ -99,7 +99,7 @@ function umiroCharSlots() {
 			card.style.display = n > umiroCharSlots() || (n === umiroCharSlots() && !umiroLocked) ? 'none' : '';
 			card.classList.toggle('umiro-locked', umiroLocked && n === umiroCharSlots());
 			card.setAttribute('aria-disabled', umiroLocked && n === umiroCharSlots() ? 'true' : 'false');
-			if (umiroLocked && n === umiroCharSlots()) card.title = window.umiroBridge && window.umiroBridge.worldId === 'salem' ? 'Buy this slot for 1 Union Token from Salem outside the Payon weapon shop.' : 'Buy this slot for 1 Union Token from the Union Token Exchanger in Prontera.';
+			if (umiroLocked && n === umiroCharSlots()) card.title = window.umiroBridge && window.umiroBridge.salemLike ? 'Buy this slot for 1 Union Token from Salem outside the Payon weapon shop.' : 'Buy this slot for 1 Union Token from the Union Token Exchanger in Prontera.';
 			else card.removeAttribute('title');
 		});
 		const umiroList = root.querySelector('.char_list');
@@ -279,8 +279,8 @@ append('src/Controls/EntityControl.js', `// umiRO red skull: who has one on Sale
 if (typeof window !== 'undefined' && !window.umiroSkullTimer) {
 	window.umiroSkullTimer = setInterval(() => {
 		const world = window.umiroBridge && window.umiroBridge.worldId;
-		if (world !== 'salem') { window.umiroSkulls = null; return; }
-		fetch('/umiro/api/skulls?world=salem', { credentials: 'include', cache: 'no-store' })
+		if (!(window.umiroBridge && window.umiroBridge.salemLike)) { window.umiroSkulls = null; return; } // Salem's Server, aRO, ScholahRO
+		fetch('/umiro/api/skulls?world=' + encodeURIComponent(world), { credentials: 'include', cache: 'no-store' })
 			.then(r => (r.ok ? r.json() : null))
 			.then(body => { if (body && Array.isArray(body.names)) window.umiroSkulls = new Set(body.names); })
 			.catch(() => {});

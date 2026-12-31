@@ -668,6 +668,36 @@ then `$C up -d`.
   Mirror, every other tester female with its own hairstyle, a class change, a skill and a quest each), part `creation`;
   `tests/e2e-athena-races.mjs` (Athena's three races, Chapter 7, Episode 1, guilds); `portal/tests` (`racesForWorld`).
 
+## Round 14, minatureChange (V4.01.13): aRO and ScholahRO (Salem 2026-12-31): two copies of Salem's Server for user ids 1 and 3
+
+Salem (05:10 UTC, part D): "We are going to create two more servers that work exactly like Salem's Server right now. [These two new
+servers are called: "aRO" (that stands for: "AfricanRO") and "ScholahRO"] except: only user id 1 and user id 3 will be able to see these
+two new servers". "Play aRO" goes in the empty space under Loki's card, ScholahRO under Salem's; later each becomes its own version.
+
+- **Same game as Salem's Server.** Both run the renewal image (`umiro-world:salem`, no build of their own), with Salem's scripts
+  (`rathena/worlds/aro`, `rathena/worlds/scholah` are copies of `worlds/salem`; only the server name in `conf/char_conf.txt`
+  differs), Salem's rates (50x / 50x / 10x), daily WoE 5:30 to 7:30 PM Eastern, field PvP Sun, Tue, Wed, Thu, Teams, every race with
+  its powers, the Ghost race for 1 Union Token, 2 character slots, monsters above level 10 and the Emperium 10x harder, start at Izlude
+  Academy. Each has its own database (`umiro_aro`, `umiro_scholah`), its own characters, Union Tokens and houses.
+- **Ports** (all in 2000 to 2999): aRO 2650 / 2651 / 2652, ScholahRO 2660 / 2661 / 2662 (login / char / map). Server accounts 5 and 6.
+  rAthena's login server only took char-server accounts 0 to 4 (`MAX_SERVERS 5` in `src/login/login.hpp`), so the Dockerfile now
+  sets it to 30; without that the two servers start but say "Connection of the char-server ... REFUSED".
+- **Who sees them.** `portal/lib.mjs` WORLDS: `onlyFor: [1, 3]` and `like: 'salem'`. `worldOpenTo(world, memberId)` decides;
+  `/umiro/api/status` lists them only for a signed-in member 1 or 3 (marked `onlyFew: true`), and the game bridge refuses everyone
+  else (403; signed out 401) whatever the game page asks. `salemLike(world)` gives them Salem's PvP rule, Teams, red skulls and the
+  "Salem" messages. To let someone else in, add their Uminion user id to `onlyFor` in `lib.mjs` (one place).
+- **The window.** `UmiroGame.tsx` `CopyPlay`: the button sits at the bottom of Loki's card (aRO) and Salem's card (ScholahRO), in Salem's
+  Play button colours, with "A copy of Salem's Server. Only you and uSalem see this." under it; drawn only when the status list has it.
+  The game page (`play/umiro.html`) takes `?world=aro` and `?world=scholah`; `umiroBridge.salemLike` drives Salem's slot words and
+  red skulls in the client patches.
+- **Optional `.env` lines** (each falls back to Salem's server password when left out):
+  `UMIRO_ARO_SERVER_PASSWORD=` and `UMIRO_SCHOLAH_SERVER_PASSWORD=`.
+- **Tests:** `tests/e2e-play.mjs` with `UMIRO_WORLDS=aro,scholah` (plays both as id 1; checks other members and signed-out visitors
+  don't see them and the bridge refuses them); `tests/e2e-salem-deep.mjs` with `UMIRO_DEEP_WORLD=aro` or `scholah` runs Salem's deep
+  checks on a copy (the portal needs `UMIRO_TESTS_OPEN_COPIES=yes-tests-only` for that, because the deep test makes new members, and
+  the copy's test database needs `$umi_c_testmode` like Salem's for the castle checks: tests only, never on the VPS);
+  `uhub-api/tests/aro-scholah.test.mjs`; `portal/tests`.
+
 ## Round 13, BigPatch (V4.01.12, Salem 2026-12-31, 05:10 to 05:24 UTC): race skills for first classes, Salem's race words
 
 - **Race skills are for first classes only.** Salem: "these special skills like cloak and fire wall and frost driver and storm gust

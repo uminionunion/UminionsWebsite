@@ -414,7 +414,7 @@ test('every umiRO port sits between 2000 and 2999 (Salem, 2026-12-27)', async ()
   const compose = await read('umiro/docker-compose.umiro.yml');
   const inRange = (n) => n >= 2000 && n <= 2999;
   const portLines = [...compose.matchAll(/(?:LOGIN|CHAR|MAP|DB)_PORT: "(\d+)"/g)].map((m) => Number(m[1]));
-  assert.equal(portLines.length, 14, "three worlds and Athena's renewal server (login, char, map), and the database for the worlds and the portal");
+  assert.equal(portLines.length, 20, "three worlds, Athena's renewal server, aRO and ScholahRO (login, char, map), and the database for the worlds and the portal");
   for (const n of portLines) assert.ok(inRange(n), `compose port ${n}`);
   assert.match(compose, /command: \["--port=2606"/, 'the database listens on 2606');
   assert.match(compose, /127\.0\.0\.1:\$\{UMIRO_PORTAL_HOST_PORT:-2600\}:2600/);
@@ -577,12 +577,12 @@ test('umiRO round three (Salem, 2026-12-27, V4.01.02): renewal steps, switches, 
     'export const REVIVE_STEP = 10;', 'export const REVIVE_HOURS = 100;', 'UNION_TOKEN_ID = 1500001', "export async function moveAthenaChars(", "export async function setAthenaStep("]) assert.ok(portal.includes(piece), piece); // ~~athenaMode~~: two servers (OneeeMorePatchhh)
   // Slots: Athena's 1, Loki's 1, Salem's 2, in the servers and the client.
   const compose = await read('umiro/docker-compose.umiro.yml');
-  assert.deepEqual([...compose.matchAll(/UMIRO_CHARS_PER_ACCOUNT: "(\d)"/g)].map(m => m[1]), ['1', '1', '1', '2']); // Athena's classic, its renewal server, Loki, Salem
+  assert.deepEqual([...compose.matchAll(/UMIRO_CHARS_PER_ACCOUNT: "(\d)"/g)].map(m => m[1]), ['1', '1', '1', '2', '2', '2']); // Athena's classic, its renewal server, Loki, Salem, aRO, ScholahRO (copies of Salem's)
   // ~~MODE: ${UMIRO_ATHENA_MODE:-prere}~~ (OneeeMorePatchhh): Athena's classic server stays classic, its renewal server runs renewal.
   assert.match(compose, /umiro-odin:[\s\S]*?MODE: prere/);
   assert.match(compose, /umiro-odinre:[\s\S]*?MODE: renewal[\s\S]*?UMIRO_WORLD: odin[\s\S]*?WORLD_DB: umiro_odinre[\s\S]*?UMIRO_ATHENA_DB: umiro_odin/);
   const ui = await read('umiro/client/robrowser/patch-umiro-ui.mjs');
-  assert.match(ui, /UMIRO_CHAR_SLOTS = Object\.freeze\(\{ odin: 1, loki: 1, salem: 2, odinre: 1 \}\)/);
+  assert.match(ui, /UMIRO_CHAR_SLOTS = Object\.freeze\(\{ odin: 1, loki: 1, salem: 2, odinre: 1, aro: 2, scholah: 2 \}\)/);
   assert.match(ui, /umiroSkulls/);
   // Game scripts: loaded on the right worlds.
   const conf = async w => read(`umiro/rathena/worlds/${w}/scripts.conf`);
@@ -619,10 +619,10 @@ test('umiRO round three (Salem, 2026-12-27, V4.01.02): renewal steps, switches, 
   assert.match(ui, /window\.umiroNoMusic\) return;/);
   assert.match(await read('umiro/client/play/umiro.html'), /window\.umiroNoMusic = true;/);
   const skin = await read('umiro/client/robrowser/patch-skin-tone.mjs');
-  assert.match(skin, /\[\?&\]world=\(odin\|loki\|salem\|odinre\)/); // odinre: Athena's renewal server (OneeeMorePatchhh)
+  assert.match(skin, /\[\?&\]world=\(odin\|loki\|salem\|odinre\|aro\|scholah\)/); // odinre: Athena's renewal server (OneeeMorePatchhh); aro, scholah: Salem's copies
   assert.match(skin, /updateCharacterGenericGrid\(\\'gender\\', 0\)\(\)/);
   for (const job of ['Swordman', 'Archer', 'Acolyte', 'Summoner']) assert.ok(skin.includes(`['${job}'`), job);
-  assert.match(portal, /if \(!\['odin', 'loki', 'salem', 'odinre'\]\.includes\(body\?\.world\)\)/);
+  assert.match(portal, /if \(!WORLD_IDS\.includes\(body\?\.world\)\)/); // every world in lib.mjs WORLDS (aRO and ScholahRO too, 2026-12-31)
   // Salem (2026-12-28): 6 hours after logging in, input or not (no longer 6 hours with no input).
   assert.match(portal, /sessionLogoutMs: Number\(env\.UMIRO_SESSION_LOGOUT_MS \|\| 6 \* 3600_000\)/);
   assert.match(portal, /Date\.now\(\) - loggedInAt >= config\.sessionLogoutMs/);
@@ -735,7 +735,7 @@ test('umiRO Teams on Salem\'s Server (Salem, 2026-12-28, OneeeMorePatchhh): pick
   assert.equal((picker.match(/^\t'[A-Za-z ()]+Team[^']*: /gm) || []).length, 8, 'Salem\'s eight explanations');
   assert.match(picker, /'GhostTeam \(PurpleTeam\): deals triple the magical damage/);
   const server = await read('umiro/portal/server.mjs');
-  assert.match(server, /if \(team && body\.world !== 'salem'\) return \{ status: 400/, 'the portal refuses a team on the other worlds');
+  assert.match(server, /if \(team && !salemLike\(body\.world\)\) return \{ status: 400/, "the portal refuses a team on the other worlds (Salem's Server and its copies have Teams)");
   const scripts = await read('umiro/rathena/worlds/salem/scripts.conf');
   assert.match(scripts, /^npc: npc\/custom\/umiro\/salem\/salem_teams\.txt$/m);
   for (const w of ['odin', 'loki']) assert.doesNotMatch(await read(`umiro/rathena/worlds/${w}/scripts.conf`), /salem_teams/);
@@ -822,7 +822,7 @@ test("umiRO OneeeMorePatchhh: Athena's two servers, every episode its own switch
   const server = await read('umiro/portal/server.mjs');
   for (const piece of ["for (const w of ['odinre', 'odin'])", 'umiro_athena_stash', "stayed.push({ name, why: 'class', opensAt: athenaStepName(jobStep) })", "stayed.push({ name, why: 'no free slot' })",
     "if (Number(on.n)) { await conn.rollback(); return { status: 409, body: { error: \"Log out of Athena's Server first, then pick the episode again.\" } }; }",
-    "world: world === 'odinre' ? 'odin' : world", 'worlds: status.worlds.filter(w => !w.hidden)'])
+    "world: world === 'odinre' ? 'odin' : world", 'worlds: status.worlds.filter(w => !w.hidden && (worldOpenTo(w.id, memberId) || config.copiesOpenForTests))'])
     assert.ok(server.includes(piece), piece);
   const game = await read('includes/uhub/src/features/umiro/UmiroGame.tsx');
   assert.match(game, /<span>Athena's episode:<\/span>/);
@@ -830,7 +830,7 @@ test("umiRO OneeeMorePatchhh: Athena's two servers, every episode its own switch
   assert.match(game, /setPlaying\(world\.id === 'odin' && account\?\.athena\?\.world === 'odinre' \? 'odinre' : world\.id\)/);
   const admin = await read('includes/uhub/src/features/umiro/UmiroAdminPanel.tsx');
   assert.match(admin, /Each episode switches on or off by itself, in any order\./);
-  assert.match(await read('umiro/client/play/umiro.html'), /asked === 'odinre' \? asked : 'odin'/);
+  assert.match(await read('umiro/client/play/umiro.html'), /asked === 'odinre' \|\| asked === 'aro' \|\| asked === 'scholah' \? asked : 'odin'/);
   assert.match(await read('umiro/tests/e2e-athena-dropdown.mjs'), /many off, some on/);
 });
 

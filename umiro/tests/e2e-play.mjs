@@ -203,6 +203,22 @@ async function main() {
   if (ONLY.includes('odin')) await playWorld({ name: 'Odin', login: 2610, char: 2611, map: 2612 }, username, `Odin${stamp}`);
   if (ONLY.includes('loki')) await playWorld({ name: 'Loki', login: 2620, char: 2621, map: 2622 }, username, `Loki${stamp}`);
   if (ONLY.includes('salem')) await playWorld({ name: 'Salem', login: 2630, char: 2631, map: 2632 }, username, `Salem${stamp}`);
+  // aRO and ScholahRO (2026-12-31): copies of Salem's Server for Uminion user ids 1 and 3 only. UMIRO_WORLDS=aro,scholah plays them
+  // as the test member (id 1 by default); any other member gets no aRO or ScholahRO in the status list and the bridge says 403.
+  if (ONLY.includes('aro') || ONLY.includes('scholah')) {
+    const ids = status.json.worlds.map(w => w.id);
+    assert.ok(ids.includes('aro') && ids.includes('scholah'), 'user ids 1 and 3 see aRO and ScholahRO');
+    const other = await api('/umiro/api/status', { cookie: 'token=tok-2-uSomeoneElse' });
+    assert.deepEqual(other.json.worlds.map(w => w.id).filter(id => id === 'aro' || id === 'scholah'), [], 'other members never see them');
+    const signedOut = await api('/umiro/api/status', { cookie: '' });
+    assert.deepEqual(signedOut.json.worlds.map(w => w.id).filter(id => id === 'aro' || id === 'scholah'), [], 'signed-out visitors never see them');
+    await refused('aro:2650', { cookie: 'token=tok-2-uSomeoneElse' }, 403);
+    await refused('scholah:2660', { cookie: 'token=tok-2-uSomeoneElse' }, 403);
+    await refused('aro:2650', { cookie: '' }, 401);
+    log('aRO and ScholahRO: hidden from other members and signed-out visitors, and their game bridge refuses them');
+  }
+  if (ONLY.includes('aro')) await playWorld({ name: 'aRO', id: 'aro', login: 2650, char: 2651, map: 2652 }, username, `aRO${stamp}`);
+  if (ONLY.includes('scholah')) await playWorld({ name: 'ScholahRO', id: 'scholah', login: 2660, char: 2661, map: 2662 }, username, `Schol${stamp}`);
   log('PASS: account, bridge rules, and login -> character -> map on every world tested (' + ONLY.join(', ') + ')');
 }
 

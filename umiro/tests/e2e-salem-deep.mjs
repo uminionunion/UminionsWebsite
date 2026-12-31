@@ -22,7 +22,16 @@ import { execFileSync } from 'node:child_process';
 const { api, playWorld, waitFor, log, PASSWORD, ORIGIN } = await import('./e2e-play.mjs');
 const { talk, chat, gmWarp, findMapMove } = await import('./e2e-salem-npcs.mjs');
 
-const SALEM = { name: 'Salem', login: 2630, char: 2631, map: 2632 };
+// UMIRO_DEEP_WORLD=aro or scholah runs these same checks on aRO or ScholahRO, the copies of Salem's Server (2026-12-31) that only
+// Uminion user ids 1 and 3 can play (the test member is id 1).
+const DEEP_WORLD = process.env.UMIRO_DEEP_WORLD || 'salem';
+const SALEM = {
+  salem: { name: 'Salem', login: 2630, char: 2631, map: 2632 },
+  aro: { name: 'aRO', id: 'aro', login: 2650, char: 2651, map: 2652 },
+  scholah: { name: 'ScholahRO', id: 'scholah', login: 2660, char: 2661, map: 2662 },
+}[DEEP_WORLD];
+if (!SALEM) throw new Error('UMIRO_DEEP_WORLD is salem, aro or scholah');
+const SALEM_DB = `umiro_${DEEP_WORLD}`;
 const NPC = new URL('../rathena/npc/salem/', import.meta.url);
 const ONLY = (process.env.UMIRO_DEEP_ONLY || 'quests,wilds,jobs,mounts,hidden,woe,weather,classes,skins,wanderers,festival,treasure,today,name,creation,weapons,teams,races').split(',');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -50,7 +59,7 @@ async function tester(tag, job, { gm = true, sex = 'M', inTown = false } = {}) {
     // Union Gate, and without Game Master powers) is moved there in the LOCAL test database and logs in again.
     mc.ws.close();
     await sleep(1500);
-    execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, container, 'mariadb', '-uroot', 'umiro_salem', '-e',
+    execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, container, 'mariadb', '-uroot', SALEM_DB, '-e',
       `UPDATE \`char\` SET last_map = 'umi_town', last_x = 140, last_y = 140 WHERE char_id = ${Number(cid)}`]);
     ({ aid, cid, mc, mapName } = await playWorld(SALEM, made.json.username, charName, { keepOpen: true, slot, cookie }));
   }
@@ -512,7 +521,7 @@ async function breakEmperium(t, map, x, y, castleName) {
   const timer = setInterval(() => attack(t, emp, true), 3000);
   try {
     // Salem's Emperium is 10x (Salem, 2026-12-30: UMIRO_MOB_HARDER_EMPERIUM on umiro-salem), so one knight takes about ten times as long.
-    const empFactor = execFileSync('docker', ['exec', 'umiro-umiro-salem-1', 'sh', '-c', 'echo "${UMIRO_MOB_HARDER_EMPERIUM:-0}"']).toString().trim() === '1' ? 10 : 1;
+    const empFactor = execFileSync('docker', ['exec', `umiro-umiro-${DEEP_WORLD}-1`, 'sh', '-c', 'echo "${UMIRO_MOB_HARDER_EMPERIUM:-0}"']).toString().trim() === '1' ? 10 : 1;
     await waitFor(t.mc, (b) => b.includes(want), 240000 * empFactor, `"${want}"`);
   } catch (e) {
     const d = hitDamage(t.mc.buf, t.aid, emp, from);
@@ -1283,16 +1292,16 @@ async function creationPart() {
   const wrong = await api('/umiro/api/skin', { method: 'POST', body: { world: 'odin', name: charName, tone: 4 }, origin: ORIGIN, cookie });
   // MiniPatchOneMore: White (0) is no longer offered, so it is refused. MiiiiniPatch (Salem, 2026-12-30): Ghost (1) is bought on the creation
   // screen with a unionToken from uminion.com; this member has none, so it answers 402 (and the window opens the store's 1-token pack).
-  const bad = await api('/umiro/api/skin', { method: 'POST', body: { world: 'salem', name: charName, tone: 0 }, origin: ORIGIN, cookie });
-  const ghost = await api('/umiro/api/skin', { method: 'POST', body: { world: 'salem', name: charName, tone: 1 }, origin: ORIGIN, cookie });
-  const other = await api('/umiro/api/skin', { method: 'POST', body: { world: 'salem', name: charName, tone: 3 }, origin: ORIGIN, cookie: 'token=tok-2-uSomeoneElse' });
-  const set = await api('/umiro/api/skin', { method: 'POST', body: { world: 'salem', name: charName, tone: 3 }, origin: ORIGIN, cookie });
-  const again = await api('/umiro/api/skin', { method: 'POST', body: { world: 'salem', name: charName, tone: 5 }, origin: ORIGIN, cookie });
+  const bad = await api('/umiro/api/skin', { method: 'POST', body: { world: DEEP_WORLD, name: charName, tone: 0 }, origin: ORIGIN, cookie });
+  const ghost = await api('/umiro/api/skin', { method: 'POST', body: { world: DEEP_WORLD, name: charName, tone: 1 }, origin: ORIGIN, cookie });
+  const other = await api('/umiro/api/skin', { method: 'POST', body: { world: DEEP_WORLD, name: charName, tone: 3 }, origin: ORIGIN, cookie: 'token=tok-2-uSomeoneElse' });
+  const set = await api('/umiro/api/skin', { method: 'POST', body: { world: DEEP_WORLD, name: charName, tone: 3 }, origin: ORIGIN, cookie });
+  const again = await api('/umiro/api/skin', { method: 'POST', body: { world: DEEP_WORLD, name: charName, tone: 5 }, origin: ORIGIN, cookie });
   const back = await playWorld(SALEM, made.json.username, charName, { keepOpen: true, slot: first.slot, cookie });
   await sleep(2500);
   const told = back.mc.buf.includes('Your race from the creation screen: LeaveMeAlone');
   back.mc.ws.close();
-  const look = execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', 'umiro_salem', '-e',
+  const look = execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', SALEM_DB, '-e',
     `SELECT clothes_color FROM \`char\` WHERE name = '${charName}'`], { encoding: 'utf8' }).trim();
   note('Creation race', `Athena refused (${wrong.status}), White refused (${bad.status}), Ghost with no unionTokens (${ghost.status}), someone else's character refused (${other.status}), LeaveMeAlone saved (${set.status}), a second change refused (${again.status}); the character's look is ${look}; told at log-in: ${told ? 'yes' : 'NO'}`);
   return wrong.status === 400 && bad.status === 400 && ghost.status === 402 && other.status !== 200 && set.status === 200 && (again.status === 409 || again.status === 429) && look === '103' && told; // 429: the member's few tries a minute ran out first
@@ -1337,7 +1346,7 @@ async function setUdSwap(t, on) {
 // 10 Union Tokens. In these tests the stand-in website gives every member $5.00 of unionDollars.
 async function tokensPart() {
   const t = await tester('Tok', 0);
-  const owed = () => +execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', 'umiro_salem', '-e',
+  const owed = () => +execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', SALEM_DB, '-e',
     `SELECT COALESCE((SELECT tokens FROM umiro_token_owed WHERE char_id = ${t.cid}), 0)`]).toString().trim();
   const tokensIn = (from) => { let n = 0; for (let i = from; i + 10 <= t.mc.buf.length; i++) { const op = t.mc.buf.readUInt16LE(i); if ((op === 0x0b41 || op === 0x0a37 || op === 0x0a0c) && t.mc.buf.readUInt32LE(i + 6) === 1500001) n += t.mc.buf.readUInt16LE(i + 4); } return n; };
   // 1. Earning: the Union Daily Gift in Union Town pays tokens, which Salem keeps (nothing lands in the bag).
@@ -1395,7 +1404,7 @@ async function tokensPart() {
   r = await talk(t.mc, 'Salem', ['Collect my Union Tokens']);
   assert.ok(r.said.some((x) => x.startsWith('Here are 30 Union Tokens')), JSON.stringify(r.said));
   await waitItem(t, 1500001, from);
-  const rows = execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', 'umiro_salem', '-e',
+  const rows = execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', SALEM_DB, '-e',
     `SELECT CONCAT(dollars, ':', state, ':', credited) FROM umiro_ud_exchange WHERE char_id = ${t.cid} ORDER BY id`]).toString().trim().split('\n');
   assert.deepEqual(rows, ['2:paid:1', '4:refused:0', '3:paid:1'], 'two exchanges paid and handed over once each, one refused, none for the "No"');
   await setUdSwap(t, false); // back to off, as it starts
@@ -1408,7 +1417,7 @@ async function tokensPart() {
 // exchanging unionDollars from the same balance (the stand-in website gives each member $5.00).
 async function tokens2Part() {
   const t = await tester('Tk2', 0);
-  const db = (q) => execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', 'umiro_salem', '-e', q]).toString().trim();
+  const db = (q) => execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', SALEM_DB, '-e', q]).toString().trim();
   const owedOf = (cid) => +db(`SELECT COALESCE((SELECT tokens FROM umiro_token_owed WHERE char_id = ${cid}), 0)`);
   // 0. An exchange left half-done ('sending' for 3 minutes, as when the portal restarts while asking the website) is asked again
   //    with the same key, goes through once, and its tokens reach the character on the next talk with Salem.
@@ -1467,7 +1476,7 @@ async function tokens2Part() {
 // No Team is -1 (never below 0); Pink is hurt when someone else heals it. The team is the character variable umi_team (set here with
 // @set; at log-in salem_teams.txt reads it from the look).
 async function teamsPart() {
-  const db = (q) => execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', 'umiro_salem', '-e', q]).toString().trim();
+  const db = (q) => execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', SALEM_DB, '-e', q]).toString().trim();
   const a = await tester('TmA', 1);
   const b = await tester('TmB');
   await a.cmd('@blvl 99'); await a.cmd('@allstats', 900);
@@ -1567,7 +1576,7 @@ function unitsBy(buf, aid, from = 0) { // ground effects the tester laid (ZC_SKI
   return { n, kinds: [...kinds] };
 }
 async function racesPart() {
-  const db = (q, base = 'umiro_salem') => execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', base, '-e', q]).toString().trim();
+  const db = (q, base = SALEM_DB) => execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', base, '-e', q]).toString().trim();
   let ok = true;
   const check = (label, cond) => { note('Races', `${cond ? 'ok' : 'WRONG'}: ${label}`); if (!cond) ok = false; };
   const pick = async (t, name) => {
@@ -1726,7 +1735,7 @@ async function racesPart() {
   check(`Ghost bought for 1 Union Token: "${g.said.slice(-1)}", Cloak level ${skillLevelOf(b.mc.buf, 135)}`, g.said.some((x) => x.startsWith('Done: you are Ghost')) && skillLevelOf(b.mc.buf, 135) === 10);
 
   // 7. Monsters above level 10 are 10x harder on Salem's and Loki's Servers (not on Athena's).
-  const mobHp = (id) => Number(execFileSync('docker', ['exec', 'umiro-umiro-salem-1', 'sh', '-c', `awk '/^  - Id: ${id}$/{f=1} f&&/^    Hp: /{print $2; exit}' db/re/mob_db.yml`]).toString().trim());
+  const mobHp = (id) => Number(execFileSync('docker', ['exec', `umiro-umiro-${DEEP_WORLD}-1`, 'sh', '-c', `awk '/^  - Id: ${id}$/{f=1} f&&/^    Hp: /{print $2; exit}' db/re/mob_db.yml`]).toString().trim());
   const shown = async (id) => { const from = b.mc.buf.length; await b.cmd(`@mobinfo ${id}`, 1200); const m = b.mc.buf.subarray(from).toString('latin1').match(/HP:\s*([\d,]+)/); return m ? Number(m[1].replace(/,/g, '')) : undefined; };
   const orc = await shown(1023), poring = await shown(1002);
   check(`Orc Warrior (level 24) HP ${orc} on Salem's (the database says ${mobHp(1023)}: x10)`, orc === mobHp(1023) * 10);
@@ -1740,7 +1749,7 @@ async function racesPart() {
   const rule = (base) => db("SELECT IFNULL((SELECT value FROM mapreg WHERE varname = '$umi_race_rule'), 0)", base);
   // Athena's servers load the races too (19:34 UTC), with the powers only for characters playing Chapter 7, Episode 1
   // (tests/e2e-athena-races.mjs).
-  check(`races are on: Salem ${rule('umiro_salem')}, Loki ${rule('umiro_loki')}, Athena ${rule('umiro_odin')} and ${rule('umiro_odinre')}`, rule('umiro_salem') === '1' && rule('umiro_loki') === '1' && rule('umiro_odin') === '1' && rule('umiro_odinre') === '1');
+  check(`races are on: Salem ${rule(SALEM_DB)}, Loki ${rule('umiro_loki')}, Athena ${rule('umiro_odin')} and ${rule('umiro_odinre')}`, rule(SALEM_DB) === '1' && rule('umiro_loki') === '1' && rule('umiro_odin') === '1' && rule('umiro_odinre') === '1');
   db(`DELETE FROM guild WHERE name = '${gname}'`);
   a.mc.ws.close(); b.mc.ws.close();
   return ok;
@@ -1853,7 +1862,7 @@ for (const name of ONLY) {
 }
 // Leave the shared boards as they were: the testers' quest points would fill the Quest Ranking's top 10.
 try {
-  execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', 'umiro_salem', '-e',
+  execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', SALEM_DB, '-e',
     "DELETE q FROM umiro_qpoints q JOIN `char` c ON c.char_id = q.char_id WHERE c.name LIKE 'Dp%'"]);
 } catch (e) { log(`could not clear the testers' quest points: ${e.message}`); }
 log('---- summary');

@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import {
   WORLDS, woeScheduleFor, buildTargetMap, wsTargetFromPath, gameUsernameFor, checkGamePassword, readTokenCookie, woeStatus, zonedTimeToUtc, parseIdList,
   LOGIN_PORTS, readLoginPacket, rewriteLoginPacket, refuseLoginPacket, newGameKey,
-  racesForWorld,
+  racesForWorld, salemLike, worldOpenTo,
 } from '../lib.mjs';
 
 const require = createRequire(import.meta.url);
@@ -49,17 +49,21 @@ test('WoE: Tuesdays and Saturdays, 5:30 to 7:30 PM Eastern, in winter and in sum
   assert.equal(zonedTimeToUtc(2026, 3, 8, 3, 0, 'America/New_York').toISOString(), '2026-03-08T07:00:00.000Z');
 });
 
-test('bridge targets: only the twelve world ports (three worlds and Athena\'s renewal server), by world name', () => {
+test('bridge targets: only the world ports (three worlds, Athena\'s renewal server, aRO and ScholahRO), by world name', () => {
   const map = buildTargetMap();
-  assert.deepEqual([...map.keys()].sort(), ['loki:2620', 'loki:2621', 'loki:2622', 'odin:2610', 'odin:2611', 'odin:2612', 'odinre:2640', 'odinre:2641', 'odinre:2642', 'salem:2630', 'salem:2631', 'salem:2632']);
+  assert.deepEqual([...map.keys()].sort(), ['aro:2650', 'aro:2651', 'aro:2652', 'loki:2620', 'loki:2621', 'loki:2622', 'odin:2610', 'odin:2611', 'odin:2612', 'odinre:2640', 'odinre:2641', 'odinre:2642', 'salem:2630', 'salem:2631', 'salem:2632', 'scholah:2660', 'scholah:2661', 'scholah:2662']);
   assert.deepEqual(map.get('odin:2610'), { host: 'umiro-odin', port: 2610, world: 'odin' });
   assert.equal(wsTargetFromPath('/umiro/ws/odin:2610'), 'odin:2610');
   assert.equal(wsTargetFromPath('/umiro/ws/odin:2610/'), 'odin:2610');
   for (const bad of ['/umiro/ws/127.0.0.1:2610', '/umiro/ws/odin:2610/../x', '/ws/odin:2610', '/umiro/ws/umiro-db:2606x', '/umiro/ws/']) assert.equal(wsTargetFromPath(bad), null, bad);
   assert.equal(map.get('umiro-db:2606'), undefined);
   assert.deepEqual(map.get('salem:2630'), { host: 'umiro-salem', port: 2630, world: 'salem' });
-  assert.equal(WORLDS.length, 4);
-  assert.deepEqual(WORLDS.filter((w) => !w.hidden).map((w) => w.id), ['odin', 'loki', 'salem']); // three world cards; odinre is part of Athena's
+  assert.equal(WORLDS.length, 6);
+  assert.deepEqual(WORLDS.filter((w) => !w.hidden && !w.onlyFor).map((w) => w.id), ['odin', 'loki', 'salem']); // three world cards; odinre is part of Athena's
+  // aRO and ScholahRO (Salem, 2026-12-31): copies of Salem's Server, for user ids 1 and 3 only.
+  assert.deepEqual(WORLDS.filter((w) => w.onlyFor).map((w) => [w.id, w.name, w.like, [...w.onlyFor].join(',')]), [['aro', 'aRO', 'salem', '1,3'], ['scholah', 'ScholahRO', 'salem', '1,3']]);
+  assert.ok(salemLike('salem') && salemLike('aro') && salemLike('scholah') && !salemLike('loki') && !salemLike('odin'));
+  assert.ok(worldOpenTo('aro', 1) && worldOpenTo('scholah', 3) && !worldOpenTo('aro', 10) && !worldOpenTo('scholah', 0) && worldOpenTo('salem', 10));
 });
 
 test('Salem holds WoE every day, Odin and Loki only Tuesdays and Saturdays', () => {
@@ -198,7 +202,7 @@ const loginPacket = (name, password) => {
   return b;
 };
 test('login packets: read, rewritten with the game key, and the refusal the game understands', () => {
-  assert.deepEqual([...LOGIN_PORTS].sort(), [2610, 2620, 2630, 2640]);
+  assert.deepEqual([...LOGIN_PORTS].sort(), [2610, 2620, 2630, 2640, 2650, 2660]);
   const p = loginPacket('uXavier', 'Right-Pass_1');
   assert.deepEqual(readLoginPacket(p), { name: 'uXavier', password: 'Right-Pass_1' });
   const r = rewriteLoginPacket(p, 'uXavier', 'KeyKeyKeyKeyKeyKey12');
