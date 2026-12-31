@@ -16,6 +16,9 @@ import { usePaginatedFeed } from '../../hooks/usePaginatedFeed';
 import UserPhotoLibrary, { PhotoZoom, type PhotoSelection } from './UserPhotoLibrary';
 import { useSiteSettings } from '../../lib/site-settings';
 import { EpisodeQuickActions, FollowHeart, RadioFavorites, RadioShowcase, ShowcaseSettings, radioApi } from '../unionradio/radio-ui';
+import UDollarLogo from '../waterfall/UDollarLogo';
+// V5.01.01 (Salem, Dec 30): the U$ button at the bottom left opens this member's UnionWaterfall#11 job shares (last 14 days); loaded only when pressed.
+const WaterfallProfileSharesGrid = React.lazy(() => import('../waterfall/WaterfallProfileShares'));
 
 interface MainUhubFeatureV001ForUserProfileModalProps {
   isOpen: boolean;
@@ -39,6 +42,18 @@ const MainUhubFeatureV001ForUserProfileModal: React.FC<MainUhubFeatureV001ForUse
    const [userStoresData, setUserStoresData] = useState<any[]>([]);
   const [isLoadingStores, setIsLoadingStores] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
+  const [waterfallSharesOpen, setWaterfallSharesOpen] = useState(false);
+  useEffect(() => { setWaterfallSharesOpen(false); }, [user?.id, isOpen]);
+  // W.002 (Salem, Dec 30): a member can hide their job shares from their profile; then the U$ button is not shown at all.
+  const [waterfallSharesVisible, setWaterfallSharesVisible] = useState(false);
+  useEffect(() => {
+    setWaterfallSharesVisible(false);
+    if (!isOpen || !user?.id || !currentUser || currentUser.id === user.id) return undefined;
+    let live = true;
+    fetch(`/api/waterfall/people/${user.id}/visible`, { credentials: 'include' }).then(r => (r.ok ? r.json() : { visible: false }))
+      .then(answer => { if (live) setWaterfallSharesVisible(!!answer?.visible); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [isOpen, user?.id, currentUser?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [isLoadingUpdate, setIsLoadingUpdate] = useState(false);
   const [zoomedBadge, setZoomedBadge] = useState<{ url: string; name: string } | null>(null);
   const [editingEntry, setEditingEntry] = useState<{ type: 'meme' | 'social' | 'episode'; id: number; title: string; description: string } | null>(null);
@@ -735,12 +750,26 @@ const MainUhubFeatureV001ForUserProfileModal: React.FC<MainUhubFeatureV001ForUse
                 <Button variant="outline" className="flex-1" onClick={() => setEditingEntry(null)} disabled={isSavingEdit}>
                   Cancel
                 </Button>
-                <Button className="flex-1 bg-orange-400 hover:bg-orange-500" onClick={handleSubmitEdit} disabled={isSavingEdit}>
+                <Button className="uhub-orange-shine flex-1 bg-orange-400 hover:bg-orange-500" onClick={handleSubmitEdit} disabled={isSavingEdit}>
                   {isSavingEdit ? 'Saving...' : 'Submit'}
                 </Button>
               </div>
             </div>
           </div>
+        )}
+        {/* V5.01.01 (Salem, Dec 30): bottom left, the same U$ as TheWaterfallButton. Someone else looking at this logged-in member's profile
+            presses it to see that member's job shares and job pictures from UnionWaterfall#11, 3x3 endless, only the last 14 days. */}
+        {currentUser && !isOwnProfile && waterfallSharesVisible && !waterfallSharesOpen && (
+          <button type="button" onClick={() => setWaterfallSharesOpen(true)} title={`${user.username}'s job shares on UnionWaterfall#11 (last 14 days)`}
+            aria-label={`${user.username}'s job shares on UnionWaterfall#11`} className="absolute bottom-3 left-3 z-40 rounded-full bg-black p-1 ring-1 ring-pink-300/50 shadow-lg shadow-pink-500/30 hover:scale-105"
+            data-profile-waterfall-button>
+            <UDollarLogo size={44} />
+          </button>
+        )}
+        {waterfallSharesOpen && (
+          <React.Suspense fallback={<div className="absolute inset-0 z-50 flex items-center justify-center bg-[#0b0b0f]/90 text-sm text-gray-300">Loading job shares...</div>}>
+            <WaterfallProfileSharesGrid memberId={user.id} username={user.username} onClose={() => setWaterfallSharesOpen(false)} />
+          </React.Suspense>
         )}
       </DialogContent>
     </Dialog>

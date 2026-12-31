@@ -39,6 +39,15 @@ export function openFromNotification(data: Record<string, unknown> | null | unde
   else if (open === 'umimail') queueOpenPlace('umimail');
 }
 
+/** 22.083: sends the words typed in a notification's Reply box (POST /api/chat/notification-reply: the key works once, for 24 hours). */
+export async function replyFromNotification(replyToken: string, text: string): Promise<boolean> {
+  try {
+    const response = await fetch('/api/chat/notification-reply', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: replyToken, text: text.slice(0, 2000) }) });
+    return response.ok;
+  } catch { return false; }
+}
+
 /** Listeners, once per page (they also catch the tap that started the app, which the plugin keeps until someone listens). */
 function listen() {
   const push = plugin();
@@ -46,7 +55,18 @@ function listen() {
   listening = true;
   push.addListener('registration', (token: { value: string }) => { if (token?.value) void saveToken(token.value); });
   push.addListener('registrationError', () => undefined);
-  push.addListener('pushNotificationActionPerformed', (action: any) => openFromNotification(action?.notification?.data));
+  // ~~push.addListener('pushNotificationActionPerformed', (action: any) => openFromNotification(action?.notification?.data));~~ (22.083)
+  // 22.083 (Salem: "reply from the notification"): the iPhone's "Reply" (category CHAT_REPLY, a text box the app registers natively,
+  // README 32.17) hands over actionId 'reply' and the typed words; they go to the chat with the notification's one-use key, without
+  // opening the app. Any other tap opens what the notification is about, as before.
+  push.addListener('pushNotificationActionPerformed', (action: any) => {
+    const data = action?.notification?.data;
+    if (action?.actionId === 'reply' && typeof action?.inputValue === 'string' && action.inputValue.trim() && data?.replyToken) {
+      void replyFromNotification(String(data.replyToken), action.inputValue);
+      return;
+    }
+    openFromNotification(data);
+  });
 }
 
 /** Asks the phone (when `ask`) and, with a yes, saves its address for the member. Answers what the phone said. */

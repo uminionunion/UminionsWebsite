@@ -85,7 +85,7 @@ export default function SiteSettingsPanel({ onClose }: { onClose: () => void }) 
         <div className="mb-3 flex flex-wrap gap-1" role="tablist" aria-label="Site settings pages">
           {([[1, 'Page 1: Site'], [2, 'Page 2: Store titles'], [3, 'Page 3: Posting'], [4, 'Page 4: Alerts']] as const).map(([n, label]) => (
             <button key={n} type="button" role="tab" aria-selected={page === n} onClick={() => setPage(n)} data-site-settings-page={n}
-              className={`rounded px-3 py-1 text-xs font-semibold ${page === n ? 'bg-orange-600 text-black' : 'border border-gray-700 bg-transparent text-gray-200'}`}>{label}</button>
+              className={`rounded px-3 py-1 text-xs font-semibold ${page === n ? 'uhub-orange-shine bg-orange-600 text-black' : 'border border-gray-700 bg-transparent text-gray-200'}`}>{label}</button>
           ))}
         </div>
         <p className="mb-3 text-xs text-gray-400">Only user id 1 can change these. They are saved on the server and show for everyone on their next page load / refresh (not live).</p>
@@ -99,6 +99,9 @@ export default function SiteSettingsPanel({ onClose }: { onClose: () => void }) 
           {/* 22.030 (Salem, 2026-12-17): the big platinum record button at the top of the phone layout; off (everyone) by default */}
           {toggle('frontPageMicNeedsLogin', 'Only Logged in Users can use: the front page microphone', 'Off (the start): everyone can record with the big platinum button at the top of the phone layout, logged-out visitors too (anonymous, at most 30 a day per connection). On: only logged-in members can. Separate from the Share-a-Thought switch above.')}
           {/* 22.041 (Salem I): pause / resume the Black tickets TheGardenBux gives at every +10 mark */}
+          {/* README-UnionWaterfall11.md (V5.01.01): UnionWaterfall#11 (TheWaterfallButton). */}
+          {toggle('waterfallReadLinks', 'UnionWaterfall#11 reads shared links', 'On (the start): when a member shares a job link, the server reads that page safely (public sites only, 6 seconds, 1.5 MB, no cookies) to find the pay, company and location. Off: only what the member typed (and the link\'s own words) is checked; postings without a pay are rejected with a Contest button.')}
+          {toggle('waterfallBusinessPaidTiers', 'UnionWaterfall#11 paid business tiers (unionDollars)', 'Off (the start): nobody can buy High ($20/month), High-High ($100/week) or High-High-High ($100/day) business tiers; the free plan (10 postings a month) keeps working. On: verified businesses can buy them with their own unionDollars (logged in the ledger and UnionDollarLog). The Union pays nothing either way.')}
           {toggle('gardenBuxGivingTickets', 'Bux From TheGardenBux Being Given Out: Yes or No?', 'On (Yes, the start): a post that first reaches +10, +20, +30 … gives its owner 1 Black ticket (at most 100 each). Off (No): nobody gets one; marks reached while paused are paid at that post\'s next vote or +10 after you switch it back on. Votes and posts keep working.')}
           {/* 22.047 (Salem F): the crypto (Tether) switch is READY but commented out, so crypto stays off. To bring it back, put this line back
               with the rest listed in README 23.4 "Crypto: ready, not switched on":
@@ -119,7 +122,7 @@ export default function SiteSettingsPanel({ onClose }: { onClose: () => void }) 
               </label>
             ))}
           </div>
-          <div><Button type="button" size="sm" className="bg-orange-600 text-black hover:bg-orange-500" disabled={!!saving}
+          <div><Button type="button" size="sm" className="uhub-orange-shine bg-orange-600 text-black hover:bg-orange-500" disabled={!!saving}
             onClick={() => void save({ storeTitles: Object.fromEntries(Object.entries(titles).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v)) }, 'Store titles')} data-save-store-titles>Save the store titles</Button></div>
         </div>}
         {!settings ? <div className="uhub-skeleton h-40 w-full rounded" role="status" aria-label="Loading site settings" /> : page === 1 && <div className="grid gap-2">
@@ -174,7 +177,7 @@ export default function SiteSettingsPanel({ onClose }: { onClose: () => void }) 
             </div>
             <input value={words} onChange={e => setWords(e.target.value)} maxLength={200} aria-label="The words on the event card"
               className="w-full rounded border border-gray-700 bg-black px-2 py-1 text-sm text-white" data-site-setting="monthly24thWords" />
-            <div><Button type="button" size="sm" className="bg-orange-600 text-black hover:bg-orange-500" disabled={!!saving || !words.trim() || words === settings.monthly24thWords} onClick={() => void save({ monthly24thWords: words.trim() }, 'Event words')}>Save the words</Button></div>
+            <div><Button type="button" size="sm" className="uhub-orange-shine bg-orange-600 text-black hover:bg-orange-500" disabled={!!saving || !words.trim() || words === settings.monthly24thWords} onClick={() => void save({ monthly24thWords: words.trim() }, 'Event words')}>Save the words</Button></div>
           </section>
           {saving && <p className="text-xs text-gray-400" role="status">Saving {saving}…</p>}
         </div>}

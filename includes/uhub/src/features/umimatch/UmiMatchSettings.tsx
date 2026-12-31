@@ -280,7 +280,7 @@ const UmiMatchSettings = ({ profile, onProfile }: { profile: OwnProfile; onProfi
         <div className="relative flex h-[80vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border bg-black shadow-2xl">
           <div className="flex flex-wrap items-center justify-between gap-2 bg-gray-900 p-3 text-white">
             <div className="flex items-center gap-3">
-              <Button type="button" variant="ghost" size="sm" className="bg-orange-500 text-white hover:bg-orange-600" onClick={() => setMapMode(null)}><ChevronLeft className="h-4 w-4" /> Back</Button>
+              <Button type="button" variant="ghost" size="sm" className="uhub-orange-shine bg-orange-500 text-white hover:bg-orange-600" onClick={() => setMapMode(null)}><ChevronLeft className="h-4 w-4" /> Back</Button>
               <h3 className="font-bold">{mapMode === 'pick' ? 'Click your town on the map' : 'Press and drag to draw around the area you want'}</h3>
             </div>
             {mapMode === 'pick' ? <div className="flex items-center gap-3">

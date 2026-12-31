@@ -104,7 +104,7 @@ export const FrontPageSocial = ({ user, stacked = false, compact = false, draft 
         <textarea className="w-full resize-none rounded border bg-gray-800 p-2 text-xs text-white placeholder-gray-500" style={{ color: '#ffffff', height: '2.5rem' }} aria-label="My Posts" placeholder={user ? 'Write a post...' : 'Log in to post to the World Feed'} maxLength={1000} value={content} onChange={(event) => setContent(event.target.value)} disabled={!user} />
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-gray-400" aria-live="polite">{1000 - content.length}/1000</span>
-          <Button size="sm" className="h-7 bg-orange-400 px-3 text-xs hover:bg-orange-500" onClick={createPost} disabled={!user || isPosting || !content.trim()}>{isPosting ? 'Posting...' : 'Create Post'}</Button>
+          <Button size="sm" className="uhub-orange-shine h-7 bg-orange-400 px-3 text-xs hover:bg-orange-500" onClick={createPost} disabled={!user || isPosting || !content.trim()}>{isPosting ? 'Posting...' : 'Create Post'}</Button>
         </div>
       </div>
     </div>

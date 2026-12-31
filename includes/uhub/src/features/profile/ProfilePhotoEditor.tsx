@@ -143,10 +143,10 @@ export default function ProfilePhotoEditor({ userId, purpose, currentImageUrl, o
         <div className="min-w-0 space-y-3">
           <label htmlFor={inputId} className="block font-semibold">Change {label}</label>
           <input ref={inputRef} id={inputId} type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" disabled={saving}
-            onChange={selectFile} className="block w-full min-w-0 text-sm file:mr-2 file:rounded file:border-0 file:bg-orange-400 file:px-2 file:py-2 file:text-black" />
+            onChange={selectFile} className="uhub-orange-shine-file block w-full min-w-0 text-sm file:mr-2 file:rounded file:border-0 file:bg-orange-400 file:px-2 file:py-2 file:text-black" />
           <p className="text-xs text-gray-300">JPG, JPEG, or PNG. Maximum 25 GiB.</p>
           {file && <div className="flex gap-2">
-            <Button type="button" disabled={saving || !previewReady} onClick={() => void save()} className="bg-orange-400 text-black hover:bg-orange-500">{saving ? 'Saving…' : 'Save'}</Button>
+            <Button type="button" disabled={saving || !previewReady} onClick={() => void save()} className="uhub-orange-shine bg-orange-400 text-black hover:bg-orange-500">{saving ? 'Saving…' : 'Save'}</Button>
             <Button type="button" variant="outline" disabled={saving} onClick={cancelSelection}>Cancel</Button>
           </div>}
           {!file && <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>}

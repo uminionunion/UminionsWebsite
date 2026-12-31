@@ -12,6 +12,7 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Checkbox } from '../../components/ui/checkbox';
 import { useAuth } from '../../hooks/useAuth';
+import BanAppealView from './BanAppealView'; // 22.083: one appeal per ban
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, mode, onSwitchMo
   const [termsAgreed, setTermsAgreed] = useState(false);
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [appealToken, setAppealToken] = useState<string | null>(null); // 22.083
   const { login } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -57,6 +59,8 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, mode, onSwitchMo
         onClose();
       } else {
         // 13.059: the server answers with `error` (e.g. the 3-hour lock after 5 wrong passwords, the sign-up limit); ~~data.message only~~ (out of date)
+        // 22.083 (Salem): a PermaBanned member with the right password sees only their chance to appeal (one appeal per ban).
+        if (data.permabanned && data.appeal?.token) { setAppealToken(String(data.appeal.token)); return; }
         setError(data.error || data.message || 'An error occurred.');
       }
     } catch (err) {
@@ -64,11 +68,12 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, mode, onSwitchMo
     }
   };
 
-  const termsText = `TERMS OF SERVICE AND USE:> By checking this box, you agree (that you are 18+ & agree:) to receive emails and/or text messages from the uminion union (and/or its active G.U.S (General Union Secretary)). Your email will be used for future password recovery measures and updates from the union; while your phone number will be used for future verification (required to gain access to the uminion union website) along with some union updates. Standard messaging rates may apply. COMMUNITY RULES:> There is no tolerance for objectionable content or abusive members on Uminion: no hate, harassment, threats, sexual content involving minors, spam or scams. You can report any post, message or member and block anyone. The admin reviews reports within 24 hours, removes content that breaks these rules and can ban the member who posted it. umiRO:> umiRO (the "Play umiRO?" button) is a private Ragnarok Online game server run fully and only by Salem (StorytellingSalem), in a personal capacity, as the host of a game shared with friends, family and strangers across the internet. It is a Fan Server, filled with customization, with no association tied to iRO nor Gravity. You play with your Uminion login, and your first visit downloads the game's pictures, maps, sounds and English game text into your browser. These Terms of Service & Use may evolve overtime. -Last Updated: 12/27/26`; // 22.057 (Salem: "Add this in ... to proper place so we can pass with apple"): + COMMUNITY RULES (Apple 1.2); was "-Last Updated: 1:45am on 12/14/25"; 22.071 (Salem, 2026-12-27): + UMIRO, was "-Last Updated: 12/20/26"
+  const termsText = `TERMS OF SERVICE AND USE:> By checking this box, you agree (that you are 18+ & agree:) to receive emails and/or text messages from the uminion union (and/or its active G.U.S (General Union Secretary)). Your email will be used for future password recovery measures and updates from the union; while your phone number will be used for future verification (required to gain access to the uminion union website) along with some union updates. Standard messaging rates may apply. COMMUNITY RULES:> There is no tolerance for objectionable content or abusive members on Uminion: no hate, harassment, threats, sexual content involving minors, spam or scams. You can report any post, message or member and block anyone. The admin reviews reports within 24 hours, removes content that breaks these rules and can ban the member who posted it. umiRO:> umiRO (the "Play umiRO?" button) is a private Ragnarok Online game server run fully and only by Salem (StorytellingSalem), in a personal capacity, as the host of a game shared with friends, family and strangers across the internet. It is a Fan Server, filled with customization, with no association tied to iRO nor Gravity. You play with your Uminion login, and your first visit downloads the game's pictures, maps, sounds and English game text into your browser. CHAT ROOMS:> Everything you write in the uHome-Hub chat rooms is public to everyone who can open that room. Each room shows only today's messages; earlier days are kept 7 days. To keep the rooms safe: everyone may send 3 messages a minute; logged-out visitors may send one message every 5 minutes, up to 1,000 characters, with no pictures or links; the same message sent to 3 rooms within 2 minutes pauses the sender for 100 seconds; a member may give the same person at most 10 thumbs-down a day; messages with certain words wait for the admin to look at them; the admin may make a room members-only for a while. A PermaBanned member may send one appeal per ban; if the admin keeps the ban, that account can no longer log in or use umiMail. Links in messages may show a preview read by our server, and Translate uses your own browser's translator. These Terms of Service & Use may evolve overtime. -Last Updated: 12/31/26`; // 22.084 (Salem: terms must mention what needs mentioning): + CHAT ROOMS; was "-Last Updated: 12/27/26" // 22.057 (Salem: "Add this in ... to proper place so we can pass with apple"): + COMMUNITY RULES (Apple 1.2); was "-Last Updated: 1:45am on 12/14/25"; 22.071 (Salem, 2026-12-27): + UMIRO, was "-Last Updated: 12/20/26"
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent>
+        {appealToken ? <BanAppealView token={appealToken} onDone={() => { setAppealToken(null); setPassword(''); onClose(); }} /> : <>
         <DialogHeader>
           <DialogTitle>{mode === 'login' ? 'Log In' : 'Sign Up'}</DialogTitle>
           <DialogDescription>
@@ -218,13 +223,14 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, mode, onSwitchMo
               className={`${
                 mode === 'signup' && !termsAgreed
                   ? 'bg-gray-400 text-gray-600 cursor-not-allowed hover:bg-gray-400'
-                  : 'bg-orange-500 hover:bg-orange-600'
+                  : 'uhub-orange-shine bg-orange-500 hover:bg-orange-600'
               }`}
             >
               {mode === 'login' ? 'Log In' : 'Sign Up'}
             </Button>
           </DialogFooter>
         </form>
+        </>}
       </DialogContent>
     </Dialog>
   );

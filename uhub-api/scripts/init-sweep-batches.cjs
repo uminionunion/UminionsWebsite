@@ -144,6 +144,9 @@ module.exports = function initSweepBatches(db, dataDir) {
 
   // 22.041 (Salem): at most 50,000 new accounts a day, site-wide (server/auth.ts signupCapReached counts users.signed_up_at).
   if (tableExists('users') && columnsOf('users').includes('signed_up_at')) db.exec('CREATE INDEX IF NOT EXISTS users_signed_up_at ON users(signed_up_at)');
+
+  // 22.082 (Salem, 2026-12-30): the uHome-Hub chatrooms #01–#30 upgrade (archive with names, green dots, chatroom 7 motions, chat looks).
+  require('./init-chatrooms.cjs')(db, { tableExists, columnsOf, addColumn });
 };
 
 function createStoreMailRecords(db) {

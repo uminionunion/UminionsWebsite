@@ -6309,6 +6309,194 @@ make sure our website (uminion) recognizes these unionTokens (and places them fr
   **unionTokens** (user id 1 only): the wallet, who bought, who tried, and every refusal or failure with where and why.
 - **Never into unionDollars:** unionDollars still turn into Union Tokens in the game (round 153, switched off), and nothing turns tokens
   back (`uhub-api/tests/union-tokens.test.mjs`). The game side is `umiro/README.md`, "Round 11, MiiiiniPatch".
+### 22.082 Chatrooms #01–#30, round 2: today-only rooms, a working midnight archive, room clocks, light green dots, chatroom 7 motions and new looks (2026-12-30)
+
+(Numbered 22.082 to follow the umiRO branch's entries 22.064–22.081, which are not on this branch. Built on the umiRO branch and moved onto
+this job-board branch as "PatchPatch".)
+
+- **What (Salem A–I, 2026-12-30):**
+  - **A/C (today only + midnight):** each room shows only the newest 10 messages of *its own* today; "View More?" adds the rest of today 50 at
+    a time. Every 60 s `sweepChatDays()` (`uhub-api/server/chat.ts`) moves every message older than the room's local midnight into
+    `ChatArchiveMessages` (with the username) and tells open windows (`messagesCleared`). **Bug fixed:** `chat_reset_schedule` was never filled,
+    so the old midnight archive never ran; that is why chatroom 10 showed days-old messages.
+  - **D/G (archive):** "Earlier days" (it was unreachable: `showArchive` was never set) reads `ChatArchiveMessages` 50 at a time, newest day
+    first, with day dividers and real names (it showed everyone as Anonymous). Old `chat_message_archives` blobs are copied into rows once
+    (marker `chat-archive-blobs-v1`). A reply to yesterday's message no longer says "removed".
+  - **E (room clocks):** `uhub-api/server/chat-days.ts` `pageTimeZone()`: pages 1–4 Eastern, 5–6 Central, 7 Mountain, 8 Pacific, 9–30 Eastern
+    (IANA zones, so daylight saving is right). Times are now sent with a `Z` (they showed off by the time-zone offset).
+  - **F (green dots):** `server/chat-dots.ts` keeps only the newest message time per page in memory and sends one tiny `chatPageActivity`
+    note per page at most every 3 s, only to open uHubs that asked (`watchChatDots`). A member's "last opened" is one row per page
+    (`ChatPageReads`, ≤ 30 per member, rows of deleted members removed at start-up); guests keep theirs in the browser
+    (`uhub-chat-reads-v1`). `chatroom_unread_status` is emptied at every start and no longer written. Opening a page clears its dot; the open
+    chat no longer lights its own dot. The old global "new message" broadcast to every visitor is gone.
+  - **H (chatroom 7 motions):** `server/chat-motions.ts` + browser `features/uminion/ChatMotionsPanel.tsx`. Make a Motion from 12:01 am on the
+    25th until the 30th ends (Salem's answer: it closes when voting begins, since a motion made on the 31st can't get its two checks;
+    ~~until 11:59 pm on the 31st~~), only in months with a 31st, in the page's own time zone; logged in, not anonymous; title ≤ 24,
+    text ≤ 10,000; numbers start at 301 per page ("[Motion 301]"). Two other members tick the green checks (the maker can't, one member can't
+    tick both); on the 31st "Time To Vote!" (✓/✗, changeable all day, tally hidden except for user id 1; the maker may vote on their own
+    motion once, and that vote can't be changed: Salem "Yes. Once."); results replace the buttons after
+    11:59 pm; nothing carries over. Page #10 has no motions. Talking-banned or chat-banned members can't tick or vote. At most 3 motions per member per
+    month in each page's chatroom 7 (Salem: "3 please per chatroom 7 per months"; `MOTIONS_PER_MEMBER_PER_CYCLE`, checked before the send count). Admin Hub → Members → 🗳 Motions (user id 1): who
+    voted (never how), makers/seconders/thirders, most motions, most passed, failed motions, by month and year.
+  - **I (looks):** title alone in the header; tab row only on page #10, every other page has "☰ < CH N >" centred above the room description;
+    under the message box: Make a Motion · Post Anonymously? · More options (3–25, disabled); the "<" arrow is gone. Bottom-left "A" shows or
+    hides Size+, Size−, T (text colour, every chat text incl. the description and "No messages yet today"), palette (background) and B
+    (next background picture). All colours are metallic gradients like UnionRadio's gold/platinum (`features/uminion/chat-look.ts`); choices
+    are kept per browser (`uhub-chat-look-v1`).
+  - **I.6 (Admin Hub → Pictures → 💬 Chatrooms, user id 1):** page and room titles, background pictures for area 1 (chat, a list: a random one
+    each time the chat opens), 2 (header), 3 (right panel), 4 (footer), "merge all 4" / "merge only 1 and 3". `server/chat-looks.ts`,
+    table `ChatroomLooks`, uploads in `uploads/chatroom-backgrounds` (through `safe-picture.ts`). **One-time seed** (marker
+    `chatroom-backgrounds-v1`): each page's area-1 list starts with its own store's product pictures (store #N → page N, merged "all").
+    It never runs again, so a picture you delete stays deleted after every deploy.
+- **Also fixed:** `mark-as-read` used a wrong room name; the shared link to room 7 didn't ask for login (now 2, 4, 5, 6, 7);
+  `roomHasMessages` read every row (now 1).
+- **New tables (init `uhub-api/scripts/init-chatrooms.cjs`, required at the end of `init-sweep-batches.cjs`):** `ChatInitMarkers`,
+  `ChatArchiveMessages`, `ChatPageReads`, `ChatMotions`, `ChatMotionVotes`, `ChatroomLooks`; columns `messages.motion_number`,
+  `messages.motion_title`; index `messages_room_time`. `db-types.ts` + `schema-expected.ts` updated.
+- **New routes:** `GET /api/chat/unread-status`, `POST /api/chat/mark-as-read` (both replaced the old ones), `GET /api/chat/page-activity`,
+  `GET /api/chat/motions/:page`, `POST /api/chat/motions/:id/approve`, `POST /api/chat/motions/:id/vote`, `GET /api/admin/motions`,
+  `GET /api/chatroom-looks/:page`, `GET /api/admin/chatroom-looks`, `PUT /api/admin/chatroom-looks/:page`,
+  `POST /api/admin/chatroom-looks/picture` (in `tests/upload-inventory.test.mjs`).
+- **B (sending limit, Salem's answer):** "nobdy should be able to send more than 3 messages per minute. After 3; within one minute; they have
+  to wait one minute." `makeChatSendLimiter` (`server/chat-days.ts`): the 3rd message inside a minute starts a one-minute wait, counted per
+  member (all their tabs), per connection, and per internet address for logged-out visitors; refused tries (wrong room, too long, bans, the
+  motion cap) cost nothing and never make the wait longer. The window shows "Wait 42s" on Send and puts a refused message back in the box.
+  A loose flood guard (20 tries per 10 s per connection) runs before the checks. ~~5 per 10 s per connection and 30 a minute per member~~
+  (21.002, out of date). Tests can shorten the minute with `UMINION_CHAT_SEND_WAIT_MS` (only when `NODE_ENV=test`).
+- **Tests:** new `uhub-api/tests/chatrooms-22082.test.mjs` (clock rules incl. daylight saving; a live API at three fake times: midnight
+  archive with names, Pacific day, 10/50 paging, archive pages, dots, every motion refusal, the 3-motion cap, checks, voting, the maker's
+  single vote, no motions on the 31st, 3 messages a minute for members and visitors, results, admin log, picture checks, seed not re-run).
+  Whole suite 297/297 on the umiRO branch; 273/273 on this job-board branch with PatchPatch applied. The chat window was also rendered on the server for pages 3, 7 and 10 (no crash; switcher,
+  page-10 tabs, A button and footer buttons present). No real browser was available, so the look itself wasn't seen.
+- **Undo:** `git revert` the commit, then rebuild both `dist/` folders. The new tables can stay (nothing reads them after the revert); to drop
+  them, stop uhub-api and in `database.sqlite` run `DROP TABLE ChatInitMarkers, ChatArchiveMessages, ChatPageReads, ChatMotions,
+  ChatMotionVotes, ChatroomLooks;` one table at a time. Archived messages live in `ChatArchiveMessages`, so copy that table out first if you
+  want to keep them.
+
+### 22.083 MiiiiniPatchUpdate: the chatrooms' third batch (Salem's 26-point list, 2026-12-31)
+
+(Built on top of PatchPatch (22.082) on the job-board branch. The full guide is the new **README section 32**; this entry lists what changed
+and how to undo it.)
+
+- **What (Salem's first list, in order):**
+  1. A name and purpose for each of the 210 rooms (Admin Hub → 💬 Chatrooms; `ChatroomLooks.room_descriptions`): 32.2.
+  2. @mentions → a phone notification with its own switch (`chat_mentions`): 32.4.
+  3. Follow a room → one short phone note or umiMail at most once an hour ("12 new messages in #28 Sports, Chatroom 1"): 32.7.
+  4. One picture per message (members, `safe-picture.ts`, 15 MB, hidden by thumbs): 32.5.
+  5. Traffic → page 23 Chat (counts only): 32.16.
+  6. Guests: one message every 5 minutes, 1,000 characters, no pictures, no links: 32.3.
+  7. Translate in A (Chrome's translator, else the browser's own Translate): 32.14.
+  8. Side threads ("3 replies", moved into the archive with their message): 32.5.
+  9. Safe link previews (https, public addresses only, fetched once): 32.5.
+  10. Passed-motions wall, user id 1 only, with the steps to make it public (`PASSED_WALL_PUBLIC`): 32.10.
+  11. Guest nudge after the first message, with Sign Up: 32.3.
+  12. /roll and /flip as server lines nobody can fake: 32.4.
+  13. One-tap report reasons (spam, hate, scam, personal info, other): 32.8.
+  14. "This is public, send anyway?" before a phone number, email or address: 32.4.
+  15. Raid lock (members-only 15 min / 3 hrs, two buttons): 32.9.
+  16. Hold-for-check words, edited by user id 1: 32.4.
+  17. Copy-paste guard (3 rooms in 2 minutes → 100 seconds): 32.4.
+  18. Pile-on limit (10 thumbs-down a day on the same person): 32.8.
+  19. Member history in reports (user id 1 only): 32.8.
+  20. One appeal per ban (login shows only the appeal; umiMail conversation; Unban or Keep PermaBan; all umiMail sanitized): 32.11.
+  21. A options: easy font, contrast, keys, big buttons, low data: 32.14.
+  22. Phone and app: swipe, reply from the notification (iPhone; Android = Quest 227), delivered buzz, draft keeper, sending later, share
+      into a room, pull for earlier messages, tablet split view: 32.15, 32.17.
+  23. Nightly archive copy into `backups/`: 32.6.
+  24. Earlier days kept 7 days, with the steps to change it (`CHAT_ARCHIVE_KEEP_DAYS`): 32.6.
+  25. Big-night load test script, preview only: 32.18.
+  26. Member-room invite links with an end date: 32.12.
+- **Salem's second list** went into the Quests file as "Part 7, continued: Chatroom ideas to tackle later", Quests 200–226 (+ 227 for
+  Android's notification Reply), placed before Part 8 so Quest 43 stays last.
+- **New server files:** `chat-extras.ts`, `chat-previews.ts`, `chat-safety.ts`, `ban-appeals.ts`, `chat-stats.ts`; init
+  `scripts/init-chat-extras.cjs`; `scripts/chat-load-test.mjs`. **Changed:** `chat.ts`, `chat-looks.ts`, `push.ts`, `friends.ts`,
+  `site-bans.ts`, `auth.ts`, `umimail-queue.ts`, `user-chatrooms.ts`, `monitor.ts`, `index.ts`, `db-types.ts` (+ `schema-expected.ts`).
+- **New browser files:** `features/uminion/chat-helpers.ts`, `features/profile/ChatSafetyAdminPanel.tsx`, `PassedMotionsPanel.tsx`,
+  `BanAppealsPanel.tsx`, `features/auth/BanAppealView.tsx`, `features/hub/ChatTrafficPage.tsx`. **Changed:** the chat window, `chat-look.ts`,
+  `ChatroomsAdminPanel.tsx`, `AdminHub.tsx`, `ReportDialog.tsx`, `FriendReportsPanel.tsx`, `AuthModal.tsx`, `PhoneNotificationsPanel.tsx`,
+  `lib/native-push.ts`, `lib/post-share.ts`, `App.tsx`, the hub file (invite links), `TrafficModal.tsx`, `HealthPages.tsx`, `index.css`,
+  `admin-help-pages.ts`. **Apps:** `app-web/uminion.webmanifest` (`share_target`), Android `AndroidManifest.xml` + `MainActivity.java`, iOS
+  `AppDelegate.swift`.
+- **New routes:** `POST /api/chat/picture` (in `tests/upload-inventory.test.mjs`), `GET|POST /api/chat/follows`,
+  `POST /api/chat/notification-reply`, `GET /api/admin/chat-safety`, `POST /api/admin/chat-safety/raid-lock`,
+  `POST|DELETE /api/admin/chat-safety/hold-words`, `POST /api/admin/chat-safety/held/:id/release|delete`, `GET /api/admin/motions/passed`,
+  `GET /api/chat/passed-motions` (404 until `PASSED_WALL_PUBLIC`), `POST /api/chatrooms/:id/private`, `GET|POST /api/chatrooms/:id/invites`,
+  `POST /api/chatrooms/invites/:token/revoke|join`, `GET|POST /api/ban-appeal`, `POST /api/ban-appeal/reply`, `GET /api/admin/ban-appeals`,
+  `POST /api/admin/ban-appeals/:id/answer|unban|keep`, `GET /api/monitor/chat`. Socket events: `loadThread` → `loadedThread`, `threadCount`,
+  `messagePreview`, `roomRules`, `roomRaidLocked`, `messageHeld`, `guestNudge`; `sendMessage` takes `pictureId` and `threadParentId`.
+- **Not done here:** Android's notification Reply (native code, Quest 227); no app was compiled; no real browser was available, so the new
+  window parts were checked by build and tests, not by eye.
+- **Tests:** new `uhub-api/tests/chatrooms-22083.test.mjs`; updated `push-22058.test.mjs` (two new switches), `upload-inventory.test.mjs`
+  (the picture route), `chatrooms-22082.test.mjs` (keeps its sample days past the 7-day clean-up).
+- **Undo:** `git revert` the commit, then rebuild both `dist/` folders. The new tables and columns can stay (nothing reads them after the
+  revert). To drop them, stop uhub-api and in `database.sqlite` drop, one at a time: `ChatRoomFollows`, `ChatPictures`, `LinkPreviews`,
+  `ChatRaidLocks`, `ChatHoldWords`, `ChatHeldMessages`, `ChatDownvoteLog`, `ChatDailyStats`, `BanAppeals`, `user_chatroom_members`,
+  `ChatroomInvites`, `ChatReplyTokens`. Before reverting, set `users.ban_appeal_blocked` back to 0 for anyone whose appeal was closed if they
+  should be able to receive umiMail again (after the revert that column is ignored anyway).
+
+### 22.084 SmallPatchVeryVerySmall: followed rooms send umiMail to everyone with two switches; Easy font = OpenDyslexic (Salem, 2026-12-31)
+
+- **What:** Salem's answer: "app users should get the umimail too. No at most once a day. They can have a toggle in their users settings to
+  turn off push notifications and another to turn off umiMail notifications too." A followed room's note (still at most one an hour per room)
+  now goes as a phone notification AND a umiMail; the once-a-day umiMail limit is gone (`FOLLOW_MAIL_EVERY_MS` struck out).
+- **Where:** `uhub-api/server/chat-extras.ts` (`followSettingsFor`, `runFollowNotices`, `GET|PUT /api/chat/follows/settings`), new table
+  `ChatFollowSettings` (`scripts/init-chat-extras.cjs`, `db-types.ts`), new `includes/uhub/src/features/profile/FollowedRoomsPanel.tsx` in
+  Settings (website and app). README 32.7 updated. Test: `chatrooms-22083.test.mjs` (follows part).
+- **Easy font = OpenDyslexic** (Salem: "lets use opendyslexic"): `includes/uhub/src/assets/fonts/opendyslexic/` (two woff2 files from the
+  `@fontsource/opendyslexic` 6.0.1 package, copied not installed, + `OFL.txt` + README), `features/uminion/open-dyslexic.ts` (FontFace,
+  loaded on first use, files inside its chunk), `src/fonts.d.ts`, the chat window's effect, `index.css` (`"OpenDyslexic"` first). README 32.14.
+- **Share links and Translate:** Salem said both are fine as built (no change).
+- **Privacy policy and terms** (Salem: "Make sure privacy notice and terms of use mentions anything that needs to be mentioned like this
+  opendyslexic download"): `app-web/privacy-policy.html` (served at /privacy-policy.html, linked from the Log In window) now covers the chat
+  rooms of 22.082–22.084: messages, pictures, side threads, votes, follows, motions and votes, green-dot read times, 7-day earlier days + 14
+  nightly copies, held messages, link previews (read by our server only), @mention and follow notifications + the reply key, report reasons +
+  member history + the pile-on count, ban appeals, the 2-hour appeal key, chat items kept in the browser (look, drafts, unsent messages), the
+  OpenDyslexic download from our own site, Chrome's built-in translator, sharing into the chat, the Traffic chat counts, and the two follow
+  switches. The sign-up terms (`termsText` in `AuthModal.tsx`) got a CHAT ROOMS paragraph (limits, slow mode, hold words, raid lock, appeals,
+  previews, Translate) and "Last Updated: 12/31/26". **Not changed:** the Terms of Use & Service page (button 9999) is text an admin saves in
+  the uHub (`/api/site-pages/terms`), not in the code; ~~the same CHAT ROOMS paragraph can be pasted there~~ (Salem: "Modify it in button
+  9999 too", see the next point). ~~the front page's terms tooltip
+  … needs Salem's OK~~ Salem: "Edit front-page.php too": the front page's "Terms of Service & Privacy Policy" tooltip (`front-page.php`,
+  the `showTooltip(elem, "…")` text, only that string changed) ends with the same CHAT ROOMS paragraph and "Last Updated: 12/31/26".
+- **Terms of Use & Service page (button 9999):** its text lives in the database: `UhubManagedCarouselItems`, the row with `slot = 'page-terms'`
+  (`description` = the page's HTML, `title` '1'/'0' = shown or hidden, `price` = "Last Updated"; read and saved by `/api/site-pages/terms` in
+  `server/broadcasts.ts`). There is no seed text in the code. A one-time start-up step, `addChatRoomsToTermsPage` in
+  `scripts/init-chat-extras.cjs`, adds the same CHAT ROOMS paragraph (and "Last Updated: 12/31/26") to the END of whatever an admin saved,
+  sets "Last Updated" to December 31, 2026 and logs `[INIT] Terms page (button 9999): …`. It never replaces or removes the admin's text, never
+  changes whether the page is shown, skips it if the paragraph is already there, and runs only once (marker `terms-chat-rooms-v1` in
+  `ChatInitMarkers`), so an admin may later edit or remove the paragraph in the uHub's editor and it won't come back. A database with no
+  Terms page yet gets a hidden page holding only this paragraph, for an admin to finish and switch on. To run it again: delete that marker row
+  and restart the API.
+- **One buzz, not two** (Salem: "Skip it works"): a follow note's umiMail no longer sends the umiMail phone notification
+  (`QueuedMail.noPhone` → new column `UmiMailQueue.no_phone`, `sendSystemNotice` 7th argument), so the follow note's own buzz is the only one.
+- **Undo:** revert these lines (and delete the font folder, `open-dyslexic.ts` and `src/fonts.d.ts`); the `ChatFollowSettings` table can stay (nothing reads it after the revert).
+
+### 22.085 chaaaangeMini: every orange button gets the orange version of the UnionRadio gold, with its shine (Salem, 2026-12-31)
+
+- **What:** Salem: "I really like the gold platinum color gradient in uminionRadio button background … upgrade the orange uHub buttons with a
+  similar orange gradient" and, after the list of 37, "Lets upgrade all of em to the shine version". Every orange button now has a diagonal
+  orange stripe (dark burnt orange, orange, bright tangerine, pale peach, orange, dark orange; bottom left → top right), an orange edge,
+  dark text and the white shine sliding across every 2.8 s, exactly like the UnionRadio gold (13.056). Less motion on the device = no shine.
+  Hover a little brighter, pressed a little darker, a disabled button faded; an empty cart's Checkout stays grey.
+- **How:** one class, `.uhub-orange-shine` (colours in the CSS variable `--uhub-orange-shine`), in the 22.085 block at the end of
+  `includes/uhub/src/index.css`. The older `.uhub-orange-gradient` (Save in Edit Br. & Ep. Imagery, the UnionRadio tab you're on, umiMail's
+  Compose and Send) now looks the same. Pause / Listen take it only while pressed (`.uhub-radio-pause-button:active`), the small video control
+  only on hover (`.uhub-orange-shine-hover`), the Main Cart's Checkout through `.uhub-cart-checkout:not(:disabled)`, and the browser's own
+  "Choose file" button gets the stripe with a gentle moving sheen (`.uhub-orange-shine-file`; a browser button can't hold the sliding shine).
+- **The 37 places** (the numbers Salem saw): 1–2 Sign Up (computer, phone), 3 the Log In window's button, 4 Admin Hub, 5 the profile-picture
+  pencils, 6 Users' Stores "+", 7 Add Product in a store, 8 Add/Update Product + Create Store, 9 Update Product, 10 Send Message to the
+  seller, 11 Checkout, 12–13 Create Post (Broadcasts, Home), 14 Post (comments), 15 Submit (profile post edit), 16 Choose file + Save
+  (picture editor), 17 Save Caption, 18 Log in to share (UnionWaterfall#11), 19 My Broadcasts, 20 the upload button, 21 Send (radio
+  comments), 22 radio switches when on, 23 the Episode choice, 24 calendar days with shows, 25 Pause/Listen while pressed, 26 the video
+  control on hover, 27 the older orange gradients, 28 the chat room you're in, 29 Traffic (Admin Hub), 30 the Admin Hub category you're on,
+  31 Site settings page tabs + Save, 32 the Store admin tab you're on, 33 Chat safety "Members-only 15 min" (the 3-hour one is red and stays
+  red), 34 Send in Draft uminionMail, 35 Save/Update on About + Terms, 36 Back on the UmiMatch map, 37 the front page's header buttons
+  (`front-page.php`, the `.header-center-container button` rule; Salem's "all of em" after the list that said it needs his OK).
+- **Not changed:** orange dots, counts, progress bars, panel-resize strips and the highlighted search result are not buttons.
+- **Test:** `uhub-api/tests/orange-shine-22085.test.mjs`. **Undo:** delete the 22.085 block in `index.css` and the `uhub-orange-shine*`
+  class names (the old Tailwind orange classes are still next to each one), restore the struck-out lines, and revert the `front-page.php`
+  rule; rebuild `includes/uhub`.
+
 
 ## 23. How the store works, step by step: side-panel checkout, bought items into the inventory, and the money path (2026-12-19)
 
@@ -10348,3 +10536,218 @@ A small hitch could still happen at the moment an image or carousel transitioned
 - Do not preload the next carousel image before the scheduler's turn.
 - Do not bring back the startup fetch of stores 1-30 / Everything, or the 15-second / 30-second pollers.
 - The then-known 500s (`union-news-14/images`, `products/store/0`, `products/everything/all`, `chat/unread-status`, `products/user/1/stores`) were handled separately from lag work. Subsequent startup-schema repairs and validation are documented in the current guide; this historical list is not a statement that they still fail.
+## 32. uHome-Hub chatrooms: how everything works (chatrooms #01–#30, rooms 1–7; 2026-12-31)
+
+This section is the guide to the uHome-Hub chat rooms after the MiiiiniPatchUpdate batch (entry 22.083; earlier rounds: 22.082 "PatchPatch").
+Start here before changing any chat code. Numbered 32 so it never meets the umiRO branch's sections 27–31. Everything below names its file.
+Rules that hold everywhere: a member's own words decide nothing about other members; every chat number shown to admins is a count, never
+what anyone wrote; user id 1 checks are exact id 1; the "u" in front of every username stays.
+
+### 32.1 Where things live
+
+| Part | Server (`uhub-api/server/`) | Browser (`includes/uhub/src/`) |
+|---|---|---|
+| Rooms, sending, threads, archive move | `chat.ts` (Socket.IO handlers, `saveAndSend`, `sweepChatDays`) | `features/uminion/MainUhubFeatureV001ForChatModal.tsx` |
+| Room clocks, the 3-a-minute limiter, motion calendar | `chat-days.ts` | `features/uminion/ChatMotionsPanel.tsx` |
+| Guests, copy-paste guard, /roll /flip, mentions, follows, pictures, reply keys, 7-day clean-up, nightly copy, counts | `chat-extras.ts` | `features/uminion/chat-helpers.ts` (personal-info warning, drafts, "sending…", translate, share/invite links) |
+| Safe link previews | `chat-previews.ts` | (the preview card in the chat window) |
+| Raid lock, hold words, held messages, passed-motions wall, invite links | `chat-safety.ts` | `features/profile/ChatSafetyAdminPanel.tsx`, `PassedMotionsPanel.tsx` |
+| One appeal per ban | `ban-appeals.ts` (+ `auth.ts` login, `site-bans.ts`, `umimail-queue.ts`) | `features/auth/BanAppealView.tsx`, `features/profile/BanAppealsPanel.tsx` |
+| Traffic → Chat (page 23) | `chat-stats.ts` | `features/hub/ChatTrafficPage.tsx` |
+| Room names, purposes, backgrounds | `chat-looks.ts` | `features/profile/ChatroomsAdminPanel.tsx`, `features/uminion/chat-look.ts` |
+| Report reasons + member history | `friends.ts` (`/report`, `/admin/reports`, `memberHistories`) | `features/friends/ReportDialog.tsx`, `FriendReportsPanel.tsx` |
+| Phone notifications | `push.ts` (kinds `chat_mentions`, `chat_follows`; `CHAT_REPLY` category) | `lib/native-push.ts`, `features/profile/PhoneNotificationsPanel.tsx` |
+
+Tables (made by `uhub-api/scripts/init-chat-extras.cjs`, called at the end of `init-chatrooms.cjs`, all "add only when missing"):
+`ChatRoomFollows`, `ChatPictures`, `LinkPreviews`, `ChatRaidLocks`, `ChatHoldWords`, `ChatHeldMessages`, `ChatDownvoteLog`, `ChatDailyStats`,
+`BanAppeals`, `user_chatroom_members`, `ChatroomInvites`, `ChatReplyTokens`; new columns `messages`/`ChatArchiveMessages` `.picture_url`,
+`.thread_parent_id`, `.system_kind`, `.preview_url`; `ChatroomLooks.room_descriptions`; `reports.reason_kind`; `users.permabanned_at`,
+`users.ban_appeal_blocked`; `user_chatrooms.is_private`; `PushPreferences.chat_mentions`, `.chat_follows`. After changing `db-types.ts`, run
+`node scripts/schema-list.cjs` (the build does it) and add the column in the init script too.
+
+### 32.2 A name and a purpose for each of the 210 rooms
+
+Admin Hub → Pictures + carousels → 💬 Chatrooms (user id 1): pick a page, and under each Chatroom 1–7 type its **name** (top left while it is
+open) and its **purpose** (the right panel, up to 300 characters, e.g. "Buy, Sell, Trade" in #24 UnionMarket). A purpose replaces the
+built-in line, which still shows under it in small letters (who may come in). Saved in `ChatroomLooks.room_titles` / `.room_descriptions`
+(JSON `{"1": "…"}`), read by everyone from `GET /api/chatroom-looks/:page`. Page #10 has 3 rooms plus member-made rooms.
+
+### 32.3 Guests (logged-out visitors) in chatroom 1
+
+Only chatroom 1 lets logged-out visitors in (2, 4, 5, 6, 7 need a login; 3 needs its password). Guests write in **slow mode**: one message
+every 5 minutes (`GUEST_WAIT_MS`, counted per connection AND per internet address, so a new tab doesn't skip it), at most 1,000 characters
+(`GUEST_MAX_CHARS`, half of 2,000), **no pictures and no links** (`hasLink` catches https://, www. and name.com forms). After a guest's first
+message they get one gentle line with a Sign Up button: they are free to keep chatting anonymously as much as they want, but their next
+message can only be sent once every 5+ minutes. A refused message goes back in their box.
+
+### 32.4 Sending: limits, guards and server lines
+
+- **3 messages a minute** for everyone, then a one-minute wait (22.082, `makeChatSendLimiter`).
+- **Copy-paste guard:** the same text (ignoring case and spaces, 6+ characters) in 3 different rooms within 2 minutes → that sender can't post
+  anywhere for 100 seconds (`makeCopyPasteGuard`, members by account, guests by address).
+- **Hold-for-check words:** a message with a word on user id 1's list waits in `ChatHeldMessages` instead of showing; the writer is told it
+  waits for a quick look. Plain words match whole words ("scam" holds "SCAM!" but not "scampi"); phrases match anywhere. User id 1 gets one
+  umiMail at most every 10 minutes and handles them in Admin Hub → 🛡 Chat safety (Let it through / Delete; handled ones kept 30 days).
+- **Personal-info warning (browser):** before sending, a message that looks like a phone number, an email address (not an @umiMail.com one) or
+  a street address asks "This is public, send anyway?" (`looksPersonal` in `chat-helpers.ts`).
+- **/roll and /flip:** `/roll` (a d6), `/roll d20`, `/roll 3d6` (up to 10 dice of up to 1,000 sides) and `/flip`. The SERVER rolls with
+  `crypto.randomInt` and saves the line with `messages.system_kind = 'roll' | 'flip'`; the window draws it as a yellow pill. A member typing
+  "🎲 rolled a d20: 20" gets an ordinary message (no `system_kind`), so a real roll can't be faked. Add a new command in
+  `parseDiceCommand` (chat-extras.ts) and give it its own `system_kind`.
+- **@mentions:** "@uName" tags up to 5 members per message; each gets a phone notification (switch "Someone tags me", `chat_mentions`),
+  never across a block, never for an invite-only room they can't enter, never from a guest.
+
+### 32.5 Pictures, side threads and safe link previews
+
+- **Pictures:** members only, one per message. The picture is uploaded first (`POST /api/chat/picture`, field `picture`, JPG/PNG/WebP/HEIC,
+  15 MB, re-saved by `safe-picture.ts`, 30 an hour) and can be used once, by the member who uploaded it, within an hour. It is hidden with the
+  message when thumbs hide it. Files: `uploads/chat-pictures/`.
+- **Side threads:** "Reply in thread" (message menu) or "3 replies" (under a message) opens the thread in the right panel. Thread replies
+  (`messages.thread_parent_id`) never show in the room itself. At midnight a thread moves into the archive WITH its message, even replies
+  written after midnight (`archiveRoomBefore`). An earlier day's thread opens read-only from Earlier days.
+- **Safe link previews:** the first https:// address in a member's message gets a card (title, site, small picture). `chat-previews.ts`:
+  https and port 443 only, no login part, no number-hosts; every DNS answer must be a public address and the connection is pinned to it; at most
+  3 redirects (each checked); 5 seconds and 512 KB; the picture is re-saved by sharp as a 240-px WebP in `uploads/link-previews/` (readers'
+  browsers never contact the other site). Each address is fetched once (`LinkPreviews`, 30 days, failures too). Low-data mode hides them.
+
+### 32.6 Earlier days: kept 7 days, copied every night
+
+- Each room shows only its own today; at the room's midnight its messages move into `ChatArchiveMessages` (22.082).
+- **Kept 7 days:** once an hour `purgeOldChat()` deletes archived messages older than `CHAT_ARCHIVE_KEEP_DAYS` days (by when they were
+  written). It also clears used reply keys, unused picture records, 30-day-old previews, old pile-on counts and 400-day-old counts.
+- **How to change how long earlier days are kept:** open `uhub-api/server/chat-extras.ts`, find
+  `export const CHAT_ARCHIVE_KEEP_DAYS = testOr('UMINION_CHAT_ARCHIVE_KEEP_DAYS', 7);` and change the `7` (for example `30`). Rebuild the
+  API (`npm run build` in `uhub-api`), commit `dist/`, deploy. Messages already removed don't come back (the nightly copies below have them).
+  Making the number bigger keeps more from then on; smaller removes the older ones within the hour. (`UMINION_CHAT_ARCHIVE_KEEP_DAYS` works only
+  in tests, `NODE_ENV=test`.) Also update this paragraph and the privacy page if the time changes a lot.
+- **Nightly copy:** after 3 am Eastern, once a night, every archived message is written as gzipped JSON lines to
+  `DATA_DIRECTORY/backups/chat-archive-YYYY-MM-DD.json.gz` (the backups folder Traffic → Growth already watches). The newest 14 copies are kept
+  (`CHAT_BACKUP_COPIES`). The `backups` folder is never served (`private-paths.ts`). To read one: `zcat chat-archive-2026-12-31.json.gz | head`.
+
+### 32.7 Follow a room, and notifications
+
+- **Follow** (bell beside Share): members follow up to 50 rooms. Every minute the sweeper checks follows; a room with new messages from others
+  since the last note gets one short note at most **once an hour**: "12 new messages in #28 Sports, Chatroom 1" (the room's own name from
+  32.2 when set). ~~With a phone (the app), it is a phone notification; without one, a umiMail at most once a day per room.~~ (22.084, Salem:)
+  every follower gets BOTH a phone notification (in the app) and a umiMail, with no once-a-day limit, each with its own switch in
+  **Settings → Followed chat rooms** (`FollowedRoomsPanel.tsx`; `GET|PUT /api/chat/follows/settings`): "Phone notifications" is
+  `PushPreferences.chat_follows` (the same switch as Phone notifications → "A chat room I follow…"), "umiMail notices" is
+  `ChatFollowSettings.mail_on`. Both start on; with both off nothing is sent. Nobody is told while they are in the room. Unfollow with the
+  same button. ~~Note: a new umiMail also buzzes the phone… two buzzes for one note~~ (Salem: "Skip it"): a follow note's umiMail is queued
+  with `UmiMailQueue.no_phone = 1` (`sendSystemNotice(…, noPhone)`), so it never buzzes; the only buzz for a followed room is its own
+  "Phone notifications" switch. To change how often a room may send a note, change
+  `FOLLOW_NOTICE_EVERY_MS` in `uhub-api/server/chat-extras.ts`.
+- **Reply from the notification:** reply and mention notifications carry a one-use key (`ChatReplyTokens`, 24 hours, that room only). On iPhone
+  the notification has a Reply box (category `CHAT_REPLY`, registered in `AppDelegate.swift`); the words go to
+  `POST /api/chat/notification-reply` and are posted as that member with every usual check (bans, 3 a minute, copy-paste, hold words; never
+  anonymous; not for password rooms). Android needs native code first: Quest 227.
+
+### 32.8 Reports: one-tap reasons, member history, the pile-on limit
+
+- **Report reasons:** the Report window has Spam · Hate · Scam · Personal info · Other; one tap is enough (Other needs a few words). Saved in
+  `reports.reason_kind`; Admin Hub → Reports can show one reason at a time.
+- **Member history (user id 1 only):** each report shows the reported member's past reports (by status), automatic reports, messages hidden by
+  thumbs today, removals, chat and World Feed bans, talking bans, PermaBans and the last 10 admin actions with dates (`memberHistories`). The
+  server sends it to user id 1 only.
+- **Pile-on limit:** one member can give the same person at most 10 thumbs-down a day (`DOWNVOTES_PER_PERSON_PER_DAY`, `ChatDownvoteLog`;
+  anonymous posts count by their anonymous name that day). Thumbs-up and taking a vote back are never limited.
+
+### 32.9 Raid lock
+
+Admin Hub → Members + reports → 🛡 Chat safety (user id 1): pick a page and a room, then **Members-only 15 min** or **Members-only 3 hrs**
+(`RAID_LOCK_MINUTES`). Meanwhile guests can't join that room and guests already inside can't write; members carry on. "Open again" ends it.
+Saved in `ChatRaidLocks`, so a restart keeps it.
+
+### 32.10 The passed-motions wall (user id 1 only for now) and how to make it public
+
+**Today:** Admin Hub → Members + reports → 🏛 Passed motions (user id 1) lists every motion that passed (`ChatMotions.result = 'passed'`),
+grouped by Sister Union page, newest first: number, title, month ("December 2026"), votes for/against, maker, and the full text on tap.
+Server: `GET /api/admin/motions/passed` in `chat-safety.ts` (user id 1 only). Browser: `features/profile/PassedMotionsPanel.tsx`, a
+stand-alone component that only needs a list.
+
+**To show it to everyone later (for a future coder or AI agent), in this order:**
+1. In `uhub-api/server/chat-safety.ts` set `export const PASSED_WALL_PUBLIC = true;`. The public route `GET /api/chat/passed-motions` then
+   answers anyone (no login needed; 60-second private cache) with the same list. While it is `false` the route answers 404 so nothing leaks early.
+2. In the chat window (`MainUhubFeatureV001ForChatModal.tsx`), add a button in chatroom 7's right panel (next to `ChatMotionsPanel`) that
+   opens `<PassedMotionsPanel source="/api/chat/passed-motions" onClose={…} />` (lazy-load it like the Admin Hub does). The component already
+   takes `source`; its text "Only you see this for now" should be changed for the public view.
+3. Optionally filter it to the page being viewed (the panel already has a page picker; set it from `modalNumber`).
+4. Keep the Admin Hub button (user id 1 still uses it), update the adminHelp page `passed-motions`, this section, the privacy page if needed,
+   and `tests/chatrooms-22083.test.mjs` (it checks the public route is 404 while the switch is off; change that check to 200).
+Motions themselves: README 22.082 (made 25th–30th in months with a 31st, two approvals, voting on the 31st, 3 per member per month per page).
+
+### 32.11 One appeal per ban
+
+1. **Log in:** a PermaBanned member who types the right password gets no login cookie. `auth.ts` answers 403 with
+   `{ permabanned: true, appeal: { token } }`; the Log In window shows only `BanAppealView` (their one chance to appeal). The token is a
+   2-hour key with purpose `ban-appeal` that opens only `/api/ban-appeal…` (allowed through for PermaBanned people by `site-bans.ts`
+   `ALWAYS_ALLOWED`). A wrong password still says only "Invalid username or password".
+2. **One appeal per ban:** up to 1,000 characters, at least 10, cleaned (control characters and `<` `>` removed), saved in `BanAppeals` and sent
+   to user id 1 by umiMail (from the member). The key of a ban is its start time `users.permabanned_at` (set when the PermaBan switch turns
+   on through Reports, UmiMatch or TheGardenBux; a ban typed by hand into the database has the key `before-appeals`). A new ban later = a new appeal.
+3. **The conversation:** Admin Hub → Members + reports → ⚖ Ban appeals (user id 1). **Answer** sends a umiMail (kept 3 years) and shows in the
+   member's appeal panel the next time they log in; after each answer they may reply once (also by umiMail to user 1).
+4. **The end:** **Unban** lifts the PermaBan (`is_permabanned` 0, `permabanned_at` cleared) and tells them by umiMail. **Keep PermaBan** sends
+   a last umiMail, closes the appeal and sets `users.ban_appeal_blocked = 1`: from then on that account can't log in at all (no appeal panel)
+   and gets and sends no umiMail (`umimail-queue.ts` drops it both ways). Undo by hand: set `ban_appeal_blocked` to 0 in uhub-sqlite-web.
+5. **All umiMail is sanitized:** every umiMail, from any part of the site, passes `queueUmiMail`, which removes control characters and `<` `>`
+   from the subject, body and link (`sanitizeMailText`). umiMail has no attachments today; if one is ever added it must go through
+   `safe-picture.ts` (pictures) or be refused.
+
+### 32.12 Member-room invite links
+
+On page #10 → "+ User Created Chatrooms", a room's maker presses **Invite links**: a link that works for 1 hour, 1 day or 7 days
+(`/?uhubinvite=<token>`, copied to the clipboard; at most 20 working links per room). Making a link turns the room **invite-only** (the maker
+can switch that off): only the maker, user id 1 and people who came in by a link (`user_chatroom_members`) can open it; others see a lock in
+the room list. A signed-in member who opens a link is let in and page #10's chat opens on that room; a logged-out one is asked to log in first
+(the link waits for that visit). "End link" stops a link early; a room's ban still wins over a link.
+
+### 32.13 Admin Hub chat tools (user id 1)
+
+💬 Chatrooms (names, purposes, backgrounds: 32.2), 🗳 Motions (22.082), 🛡 Chat safety (raid lock 32.9, hold words + held messages 32.4),
+🏛 Passed motions (32.10), ⚖ Ban appeals (32.11), Reports (reasons + history: 32.8). Each has its adminHelp page
+(`features/admin-help/admin-help-pages.ts`; `tests/admin-help-22034.test.mjs` fails if a new button has none).
+
+### 32.14 The "A" options (bottom left of the chat)
+
+Size+ · Size− · T · palette · B (22.082), then **Translate** (Chrome's built-in translator when the browser has it, Chrome 138+ on computers;
+otherwise a line says where the browser's own Translate button is: Chrome/Edge right-click → Translate, Safari aA → Translate; the window is
+marked `translate="yes"`), **Easy font** (~~Verdana/Tahoma with extra spacing, nothing downloaded~~ 22.084, Salem: **OpenDyslexic**, kept on the site itself in `includes/uhub/src/assets/fonts/opendyslexic/` under its SIL Open Font License (`OFL.txt`), Latin letters, regular + bold; `features/uminion/open-dyslexic.ts` loads it as its own small chunk the first time a member turns Easy font on, so nobody else downloads it; Verdana/Tahoma stand in until it loads and for other letters), **Contrast** (plain
+white on black, pictures off), **Keys** (computers: Alt+← / Alt+→ change rooms, Esc closes a thread, / jumps to the message box), **Big
+buttons** (phones: 44-px tap areas), **Low data** (no background pictures, no link previews). Kept per browser (`uhub-chat-look-v1`).
+CSS in `includes/uhub/src/index.css` (data-chat-easy-font / -contrast / -big-taps).
+
+### 32.15 Phones, tablets and the app
+
+Swipe left/right on the messages to change rooms (pages other than #10); pull down at the top to load earlier messages of today; a light
+vibration when your own message went out; the **draft keeper** (each room's unsent text stays in this browser for 7 days); **sending later**:
+messages typed with no connection show as "sending…" and go out when the connection is back (3 a minute, like any message; kept a day);
+**share into a room**: the phone's share menu lists Uminion (installed web app: `share_target` in `app-web/uminion.webmanifest`; Android app:
+the `SEND` intent in `AndroidManifest.xml` + `MainActivity.java`), the hub opens and the next chat room's box holds the text; nothing is sent
+until the member presses Send. **Tablet split view:** tablets in landscape get the room list on the left and the chat on the right.
+
+### 32.16 Traffic → page 23 "Chat"
+
+Every Traffic viewer (watch only): messages per day for 14 days (guests' share, pictures), the time until a room's first messages show (server
+side, join → messages sent; goal 0.33–0.50 s), busiest hours (each room's own clock), the busiest rooms, messages per room per day for the 10
+busiest, and the Sister Union rooms (of 210) with nothing in a week. From `ChatDailyStats` (counts only, kept 400 days; never text or names).
+
+### 32.17 Native app steps (Salem, when building the apps)
+
+- **iPhone:** `AppDelegate.swift` registers the notification category `CHAT_REPLY` with a text Reply action (`UNTextInputNotificationAction`).
+  Rebuild in Xcode (`npx cap sync ios`, then Product → Archive) as in README 24. Nothing else to set.
+- **Android:** share into a room works after a rebuild (`npx cap sync android`, then build in Android Studio, README 24). Reply from the
+  notification needs a small native service first (Quest 227).
+- Neither app could be compiled in the session that wrote this; the web parts are tested.
+
+### 32.18 Big-night load test (preview only)
+
+`node uhub-api/scripts/chat-load-test.mjs --url http://localhost:4002 --connections 1000 --seconds 120 --send 0.1` opens up to 5,000 guest
+connections over the 30 pages' chatroom 1, measures how fast each room shows its first messages (median, 95th, worst) and, with `--send`, has
+that share send one message each (slow mode applies). It **refuses any address that is not this computer**, so it can't hit uminion.com.
+Needs `npm run build` in uhub-api and `npm ci` in includes/uhub (socket.io-client). Its guest messages start with "load test"; they move into
+the archive at midnight like any others.
+
+### 32.19 Tests and undo
+
+`uhub-api/tests/chatrooms-22083.test.mjs` (rules, database helpers, a running API through every feature above, wiring). Undo: README 22.083.

@@ -8,8 +8,14 @@ import { blocksChanged, friendsApi, type ReportContext } from './friends-api';
 
 export type ReportTarget = { context: ReportContext; reportedId?: number; username?: string; messageId?: number; postId?: number; commentId?: number; what?: string };
 
+// 22.083 (Salem): one tap picks the reason, so the Reports list sorts itself; the words are optional then (needed only for "Other").
+export const REPORT_REASONS: { kind: string; label: string }[] = [
+  { kind: 'spam', label: 'Spam' }, { kind: 'hate', label: 'Hate' }, { kind: 'scam', label: 'Scam' }, { kind: 'personal-info', label: 'Personal info' }, { kind: 'other', label: 'Other' },
+];
 const ReportDialog = ({ target, onClose: close }: { target: ReportTarget; onClose: () => void }) => {
   const [reason, setReason] = useState('');
+  const [reasonKind, setReasonKind] = useState<string | null>(null);
+  const ready = !!reasonKind && (reasonKind !== 'other' || !!reason.trim()) || (!reasonKind && !!reason.trim());
   const [alsoBlock, setAlsoBlock] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -22,12 +28,12 @@ const ReportDialog = ({ target, onClose: close }: { target: ReportTarget; onClos
 
   const send = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!reason.trim()) return;
+    if (!ready) return;
     setBusy(true);
     setError('');
     try {
       const { what: _what, username: _username, ...body } = target;
-      const answer = await friendsApi<{ message: string }>('/report', { ...body, reason: reason.trim(), alsoBlock: canBlock && alsoBlock });
+      const answer = await friendsApi<{ message: string }>('/report', { ...body, reason: reason.trim(), ...(reasonKind ? { reasonKind } : {}), alsoBlock: canBlock && alsoBlock });
       if (canBlock && alsoBlock) setBlocked(true);
       setDone(answer.message);
     } catch (e) {
@@ -48,15 +54,23 @@ const ReportDialog = ({ target, onClose: close }: { target: ReportTarget; onClos
         <p role="status" className="text-sm text-green-300">{done}</p>
         <div className="flex justify-end"><Button type="button" onClick={onClose}>Close</Button></div>
       </> : <>
-        <label className="block text-sm">Why are you reporting?
-          <textarea value={reason} onChange={e => setReason(e.target.value)} maxLength={1000} rows={3} required className="mt-1 w-full rounded border bg-gray-900 p-2 text-sm" placeholder="Tell the admin what happened" />
+        <div className="space-y-1" data-report-reasons>
+          <p className="text-sm">Why are you reporting?</p>
+          <div className="flex flex-wrap gap-1">{REPORT_REASONS.map(r => (
+            <button key={r.kind} type="button" aria-pressed={reasonKind === r.kind} onClick={() => setReasonKind(current => (current === r.kind ? null : r.kind))}
+              className={`rounded-full border px-3 py-1 text-sm ${reasonKind === r.kind ? 'border-red-400 bg-red-700 text-white' : 'border-gray-600 bg-gray-900 text-gray-200 hover:bg-gray-800'}`}
+              data-report-reason={r.kind}>{r.label}</button>
+          ))}</div>
+        </div>
+        <label className="block text-sm">{reasonKind && reasonKind !== 'other' ? 'Anything to add? (optional)' : 'Tell the admin what happened'}
+          <textarea value={reason} onChange={e => setReason(e.target.value)} maxLength={1000} rows={3} className="mt-1 w-full rounded border bg-gray-900 p-2 text-sm" placeholder="A few words help the admin decide" />
         </label>
         {canBlock && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={alsoBlock} onChange={e => setAlsoBlock(e.target.checked)} />Also block them (no friend requests or messages; their chat messages are hidden for you)</label>}
         <p className="text-xs text-gray-400">The admin sees your report and a copy of what you reported. The person is not told who reported them.</p>
         {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="destructive" disabled={busy || !reason.trim()}>{busy ? 'Sending…' : 'Send report'}</Button>
+          <Button type="submit" variant="destructive" disabled={busy || !ready}>{busy ? 'Sending…' : 'Send report'}</Button>
         </div>
       </>}
     </form>

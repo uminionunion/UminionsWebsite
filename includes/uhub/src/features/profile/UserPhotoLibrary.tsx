@@ -177,7 +177,7 @@ export default function UserPhotoLibrary({ userId, ownProfile, editMode, onSelec
         <textarea aria-label="Photo caption" value={caption} onChange={event => setCaption(Array.from(event.target.value).slice(0, 1000).join(''))} className="w-full bg-gray-900 border p-2" disabled={busy} />
         <p className="text-xs mb-3">{Array.from(caption).length} / 1,000 characters</p>
         <div className="flex gap-2">
-          <Button disabled={busy} onClick={() => void save(false)} className="bg-orange-400 text-black">Save Caption</Button>
+          <Button disabled={busy} onClick={() => void save(false)} className="uhub-orange-shine bg-orange-400 text-black">Save Caption</Button>
           <Button disabled={busy} onClick={() => void save(true)} className="bg-red-700 text-white">Delete Image</Button>
           <Button disabled={busy} variant="outline" onClick={() => setSelected(null)}>Cancel</Button>
         </div>

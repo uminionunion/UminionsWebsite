@@ -137,7 +137,7 @@ const FeedEntryCard: React.FC<FeedEntryCardProps> = ({ entry, onChanged }) => {
             onChange={(e) => setCommentText(e.target.value)}
             placeholder="Write a comment..."
           />
-          <Button size="sm" className="bg-orange-400 hover:bg-orange-500" onClick={submitComment} disabled={isSubmittingComment}>
+          <Button size="sm" className="uhub-orange-shine bg-orange-400 hover:bg-orange-500" onClick={submitComment} disabled={isSubmittingComment}>
             {isSubmittingComment ? '...' : 'Post'}
           </Button>
         </div>

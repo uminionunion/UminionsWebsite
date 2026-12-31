@@ -79,14 +79,29 @@ export type QueuedMail = {
   link?: string | null;
   keepSaved?: boolean; // kept 3 years like saved mail (announcements, receipts)
   immediate?: boolean;
+  noPhone?: boolean; // 22.084: no umiMail phone buzz (a followed room's note already sent its own)
 };
+// 22.083 (Salem: "all umiMail messages and attachments must be sanitized"): every umiMail passes here, whoever writes it, so the subject,
+// body and link are cleaned here once more (control characters and < > removed, lengths capped). umiMail has no attachments today; if
+// one is ever added it must go through safe-picture.ts (pictures) or be refused (README 32.11).
+export const sanitizeMailText = (value: unknown, max: number) => String(value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f<>]/g, '').slice(0, max);
+/** 22.083: accounts whose ban appeal ended with "Keep PermaBan" (users.ban_appeal_blocked = 1) get and send no umiMail at all. */
+async function mailBlockedAccounts(ids: number[]): Promise<Set<number>> {
+  if (!ids.length) return new Set();
+  const rows = await db.selectFrom('users').select('id').where('id', 'in', ids).where('ban_appeal_blocked', '=', 1).execute().catch(() => []);
+  return new Set(rows.map(r => r.id));
+}
 export async function queueUmiMail(mail: QueuedMail): Promise<number> {
-  const ids = [...new Set(mail.toUserIds.filter(id => Number.isInteger(id) && id > 0))];
+  mail = { ...mail, subject: sanitizeMailText(mail.subject, 150), body: sanitizeMailText(mail.body, 10_000), link: mail.link ? sanitizeMailText(mail.link, 300) : null };
+  let ids = [...new Set(mail.toUserIds.filter(id => Number.isInteger(id) && id > 0))];
+  const blockedAccounts = await mailBlockedAccounts(mail.fromUserId ? [...ids, mail.fromUserId] : ids);
+  if (mail.fromUserId && blockedAccounts.has(mail.fromUserId)) return 0;
+  ids = ids.filter(id => !blockedAccounts.has(id));
   if (!ids.length) return 0;
   const row = await db.insertInto('UmiMailQueue').values({
     kind: mail.kind, from_user_id: mail.fromUserId, to_user_id: ids.length === 1 ? ids[0] : null,
     recipients_json: ids.length === 1 ? null : JSON.stringify(ids), subject: mail.subject, body: mail.body, link: mail.link ?? null,
-    keep_saved: mail.keepSaved ? 1 : 0, immediate: mail.immediate ? 1 : 0, deliver_by: new Date(Date.now() + MAX_DELAY_MS).toISOString(),
+    keep_saved: mail.keepSaved ? 1 : 0, immediate: mail.immediate ? 1 : 0, ...(mail.noPhone ? { no_phone: 1 } : {}), deliver_by: new Date(Date.now() + MAX_DELAY_MS).toISOString(),
   }).returning('id').executeTakeFirstOrThrow();
   if (mail.immediate || queueOff()) await deliverQueued({ onlyId: row.id }).catch(error => console.error('[UMIMAIL-QUEUE] immediate delivery failed:', error));
   return ids.length;
@@ -127,7 +142,8 @@ export async function deliverQueued(options: { onlyId?: number; force?: boolean;
         await db.updateTable('UmiMailQueue').set({ status: 'delivered', delivered_at: created, attempts: sql`attempts + 1` as any }).where('id', '=', row.id).execute();
         delivered += 1;
         // 22.058 (v3.7): phones buzz for a umiMail from a member, or a notice to a few people (never for site-wide announcements).
-        if (ids.length && (row.kind === 'mail' || (row.kind === 'notice' && ids.length <= PUSH_NOTICE_MAX))) {
+        // 22.084 (Salem): no buzz for a umiMail queued with noPhone (a followed room's note, which already buzzed as "chat_follows").
+        if (ids.length && !Number(row.no_phone || 0) && (row.kind === 'mail' || (row.kind === 'notice' && ids.length <= PUSH_NOTICE_MAX))) {
           const from = row.kind === 'mail' && row.from_user_id ? await db.selectFrom('users').select('username').where('id', '=', row.from_user_id).executeTakeFirst() : undefined;
           notifyPhonesLater(ids, 'umimail', { title: from?.username ? `umiMail from ${from.username}` : 'New umiMail', body: row.subject || 'You have a new umiMail.', data: { open: 'umimail' } });
         }

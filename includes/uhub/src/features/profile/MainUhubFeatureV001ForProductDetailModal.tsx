@@ -270,7 +270,7 @@ const MainUhubFeatureV001ForProductDetailModal: React.FC<MainUhubFeatureV001ForP
               <Button
                 onClick={handleSendMessage}
                 disabled={isSendingMessage || !messageText.trim()}
-                className="w-full bg-orange-400 text-white hover:bg-orange-500"
+                className="uhub-orange-shine w-full bg-orange-400 text-white hover:bg-orange-500"
               >
                 {isSendingMessage ? 'Sending...' : 'Send Message'}
               </Button>

@@ -45,7 +45,7 @@ export default function DraftUminionMail({ onClose }: { onClose: () => void }) {
         </label>
         {error && <p className="mb-2 rounded bg-red-950 p-2 text-sm text-red-200" role="alert">{error}</p>}
         {note && <p className="mb-2 rounded bg-green-950 p-2 text-sm text-green-200" role="status">{note}</p>}
-        <Button type="button" className={`${confirming ? 'bg-red-600 hover:bg-red-700' : 'bg-orange-600 hover:bg-orange-500'} font-bold text-black`} disabled={sending || !subject.trim() || !body.trim()} onClick={() => void send()} data-draft-send>
+        <Button type="button" className={`${confirming ? 'bg-red-600 hover:bg-red-700' : 'uhub-orange-shine bg-orange-600 hover:bg-orange-500'} font-bold text-black`} disabled={sending || !subject.trim() || !body.trim()} onClick={() => void send()} data-draft-send>
           {sending ? 'Sending…' : confirming ? 'Click again to send it to EVERY account' : 'Send to everyone'}
         </Button>
       </div>

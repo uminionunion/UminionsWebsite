@@ -142,10 +142,191 @@ export const EXPECTED_SCHEMA = {
             "downvotes",
             "id",
             "is_anonymous",
+            "motion_number",
+            "motion_title",
+            "picture_url",
+            "preview_url",
             "reply_to_id",
             "room",
+            "system_kind",
+            "thread_parent_id",
             "timestamp",
             "upvotes",
+            "user_id"
+        ],
+        "ChatArchiveMessages": [
+            "anonymous_username",
+            "archived_at",
+            "content",
+            "downvotes",
+            "id",
+            "is_anonymous",
+            "local_day",
+            "motion_number",
+            "motion_title",
+            "original_id",
+            "picture_url",
+            "preview_url",
+            "reply_to_id",
+            "room",
+            "system_kind",
+            "thread_parent_id",
+            "timestamp",
+            "upvotes",
+            "user_id",
+            "username"
+        ],
+        "ChatPageReads": [
+            "page",
+            "read_at",
+            "user_id"
+        ],
+        "ChatMotions": [
+            "body",
+            "closed_at",
+            "created_at",
+            "cycle",
+            "id",
+            "message_id",
+            "no_votes",
+            "number",
+            "page",
+            "result",
+            "seconded_at",
+            "seconded_by",
+            "status",
+            "thirded_at",
+            "thirded_by",
+            "title",
+            "user_id",
+            "yes_votes"
+        ],
+        "ChatMotionVotes": [
+            "id",
+            "motion_id",
+            "updated_at",
+            "user_id",
+            "vote"
+        ],
+        "ChatroomLooks": [
+            "bg1",
+            "bg2",
+            "bg3",
+            "bg4",
+            "merge_mode",
+            "page",
+            "room_descriptions",
+            "room_titles",
+            "title",
+            "updated_at",
+            "updated_by"
+        ],
+        "ChatInitMarkers": [
+            "done_at",
+            "name"
+        ],
+        "ChatRoomFollows": [
+            "created_at",
+            "mailed_at",
+            "notified_at",
+            "room",
+            "user_id"
+        ],
+        "ChatFollowSettings": [
+            "mail_on",
+            "updated_at",
+            "user_id"
+        ],
+        "ChatPictures": [
+            "created_at",
+            "file_name",
+            "id",
+            "used_at",
+            "user_id"
+        ],
+        "LinkPreviews": [
+            "fetched_at",
+            "image_file",
+            "site",
+            "status",
+            "title",
+            "url"
+        ],
+        "ChatRaidLocks": [
+            "room",
+            "set_at",
+            "set_by",
+            "until"
+        ],
+        "ChatHoldWords": [
+            "added_at",
+            "added_by",
+            "word"
+        ],
+        "ChatHeldMessages": [
+            "anonymous_username",
+            "content",
+            "created_at",
+            "handled_at",
+            "handled_by",
+            "id",
+            "is_anonymous",
+            "picture_url",
+            "reply_to_id",
+            "room",
+            "status",
+            "thread_parent_id",
+            "user_id",
+            "word"
+        ],
+        "ChatDownvoteLog": [
+            "count",
+            "day",
+            "target_key",
+            "voter_id"
+        ],
+        "ChatDailyStats": [
+            "day",
+            "first_ms_count",
+            "first_ms_total",
+            "guest_messages",
+            "hours",
+            "messages",
+            "pictures",
+            "room"
+        ],
+        "BanAppeals": [
+            "ban_key",
+            "created_at",
+            "handled_at",
+            "handled_by",
+            "id",
+            "message",
+            "replies",
+            "status",
+            "user_id"
+        ],
+        "user_chatroom_members": [
+            "added_at",
+            "invite_token",
+            "room_id",
+            "user_id"
+        ],
+        "ChatroomInvites": [
+            "created_at",
+            "created_by",
+            "expires_at",
+            "revoked_at",
+            "room_id",
+            "token",
+            "uses"
+        ],
+        "ChatReplyTokens": [
+            "expires_at",
+            "message_id",
+            "room",
+            "token",
+            "used_at",
             "user_id"
         ],
         "reports": [
@@ -157,6 +338,7 @@ export const EXPECTED_SCHEMA = {
             "id",
             "images",
             "reason",
+            "reason_kind",
             "reported_id",
             "reporter_id",
             "status"
@@ -191,6 +373,7 @@ export const EXPECTED_SCHEMA = {
             "creator_id",
             "font_color",
             "id",
+            "is_private",
             "last_active_at",
             "password",
             "title"
@@ -212,6 +395,7 @@ export const EXPECTED_SCHEMA = {
         ],
         "users": [
             "account_deleted_at",
+            "ban_appeal_blocked",
             "cover_photo_url",
             "email",
             "id",
@@ -221,9 +405,13 @@ export const EXPECTED_SCHEMA = {
             "is_banned_from_unionradio",
             "is_banned_from_worldfeed",
             "is_blocked",
+            "is_business_user",
             "is_high_admin",
+            "is_high_business_user",
             "is_high_high_admin",
+            "is_high_high_business_user",
             "is_high_high_high_admin",
+            "is_high_high_high_business_user",
             "is_limited_admin",
             "is_new_user",
             "is_permabanned",
@@ -233,6 +421,7 @@ export const EXPECTED_SCHEMA = {
             "is_special_user",
             "is_traffic_viewer",
             "password",
+            "permabanned_at",
             "personal_data_purged_at",
             "phone_number",
             "profile_image_url",
@@ -240,7 +429,8 @@ export const EXPECTED_SCHEMA = {
             "signed_up_at",
             "token_version",
             "unionradio_takeover",
-            "username"
+            "username",
+            "waterfall_hide_shares"
         ],
         "user_stores": [
             "badge_url",
@@ -715,6 +905,7 @@ export const EXPECTED_SCHEMA = {
             "kind",
             "last_error",
             "link",
+            "no_phone",
             "recipients_json",
             "status",
             "subject",
@@ -890,6 +1081,8 @@ export const EXPECTED_SCHEMA = {
             "user_id"
         ],
         "PushPreferences": [
+            "chat_follows",
+            "chat_mentions",
             "chat_replies",
             "direct_messages",
             "umimail",
@@ -1027,6 +1220,157 @@ export const EXPECTED_SCHEMA = {
             "reported_at",
             "upvotes",
             "user_id"
+        ],
+        "WaterfallPosts": [
+            "applies",
+            "clicks",
+            "company",
+            "company_website",
+            "contest_note",
+            "contested_at",
+            "created_at",
+            "decided_at",
+            "decided_by",
+            "description",
+            "example_look",
+            "id",
+            "is_example",
+            "job_title_key",
+            "kind",
+            "location",
+            "pay_found_in",
+            "pay_high_cents",
+            "pay_hourly_cents",
+            "pay_low_cents",
+            "pay_text",
+            "pay_unit",
+            "pay_yearly_cents",
+            "picture_url",
+            "posted_by_ai",
+            "reason",
+            "source",
+            "status",
+            "title",
+            "updated_at",
+            "url",
+            "url_host",
+            "user_id",
+            "views"
+        ],
+        "WaterfallApplications": [
+            "created_at",
+            "id",
+            "method",
+            "post_id",
+            "thread_id",
+            "user_id"
+        ],
+        "WaterfallProfiles": [
+            "code",
+            "created_at",
+            "cv_text",
+            "example_week",
+            "experience_json",
+            "headline",
+            "id",
+            "is_ai",
+            "is_example",
+            "skills",
+            "updated_at",
+            "user_id",
+            "visible"
+        ],
+        "WaterfallBusinesses": [
+            "background_url",
+            "created_at",
+            "id",
+            "is_example",
+            "location",
+            "logo_url",
+            "name",
+            "refused_reason",
+            "status",
+            "tier",
+            "tier_until",
+            "updated_at",
+            "user_id",
+            "verified_at",
+            "verified_by",
+            "website"
+        ],
+        "WaterfallTierPayments": [
+            "cents",
+            "created_at",
+            "ends_at",
+            "id",
+            "request_key",
+            "starts_at",
+            "tier",
+            "user_id"
+        ],
+        "WaterfallSeen": [
+            "action",
+            "day",
+            "target_id",
+            "target_kind",
+            "viewer"
+        ],
+        "WaterfallDaily": [
+            "clicks",
+            "contributions",
+            "day",
+            "featured",
+            "target_id",
+            "target_kind",
+            "top3",
+            "views"
+        ],
+        "WaterfallThreads": [
+            "business_user_id",
+            "created_at",
+            "id",
+            "last_at",
+            "post_id",
+            "profile_id",
+            "revealed",
+            "worker_user_id"
+        ],
+        "WaterfallMessages": [
+            "body",
+            "created_at",
+            "from_user_id",
+            "id",
+            "thread_id"
+        ],
+        "WaterfallBans": [
+            "banned_by",
+            "created_at",
+            "id",
+            "kind",
+            "lifted_at",
+            "lifted_by",
+            "reason",
+            "until",
+            "user_id"
+        ],
+        "WaterfallReports": [
+            "created_at",
+            "handled_at",
+            "id",
+            "post_id",
+            "profile_id",
+            "reason",
+            "reporter_id",
+            "status"
+        ],
+        "WaterfallAdminLog": [
+            "action",
+            "admin_id",
+            "created_at",
+            "detail",
+            "id",
+            "post_id",
+            "target_user_id"
         ],
         "GardenBuxMedia": [
             "display_order",

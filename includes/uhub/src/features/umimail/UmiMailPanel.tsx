@@ -7,6 +7,27 @@ import { Mail, Star, Send, Trash2, Ban, Reply, PenSquare, Inbox } from 'lucide-r
 import { setUmiMailUnread } from '../../lib/umimail';
 import { MILLION_PIXEL_LINK, requestOpenPlace } from '../../lib/product-share'; // 22.050 (Salem): the welcome umiMail's button
 
+// README-UnionWaterfall11.md (V5.01.01): the Contest button of a rejected UnionWaterfall#11 posting (uhub-api/server/waterfall.ts CONTEST_LINK_PREFIX).
+const WATERFALL_CONTEST_PREFIX = 'waterfall-contest:';
+function WaterfallContestButton({ postId }: { postId: number }) {
+  const [state, setState] = React.useState<'ready' | 'busy' | 'done' | string>('ready');
+  if (!Number.isInteger(postId) || postId <= 0) return null;
+  const contest = async () => {
+    setState('busy');
+    try {
+      const response = await fetch(`/api/waterfall/posts/${postId}/contest`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const body = await response.json().catch(() => ({}));
+      setState(response.ok ? 'done' : (body.error || 'Could not contest it just now.'));
+    } catch { setState('Could not contest it just now.'); }
+  };
+  if (state === 'done') return <p className="mt-2 text-sm text-green-300" data-umimail-contested>Contested: your posting is back up while an admin checks it.</p>;
+  return <div className="mt-2">
+    <button type="button" disabled={state === 'busy'} onClick={() => void contest()} className="rounded bg-amber-500 px-3 py-1 text-sm font-bold text-black disabled:opacity-50" data-umimail-contest>Contest</button>
+    {state !== 'ready' && state !== 'busy' && <p className="mt-1 text-xs text-red-300">{state}</p>}
+  </div>;
+}
+
+
 type Folder = 'inbox' | 'saved' | 'sent';
 interface UmiMail {
   id: number; folder: string; kind: 'mail' | 'notice'; subject: string; body: string; link: string | null; created_at: string;
@@ -132,7 +153,11 @@ export default function UmiMailPanel() {
               <p className="mb-2 text-[10px] text-gray-500">{keptUntil(open)}</p>
               <div className="whitespace-pre-wrap break-words rounded border border-gray-800 bg-black/60 p-2 text-sm text-gray-100">{open.body || '(no words)'}</div>
               {/* 22.050 (Salem): "after the last sentence, there should be a button that when clicked, clicks the millionpixelButton" */}
-              {open.link === MILLION_PIXEL_LINK
+              {/* README-UnionWaterfall11.md (V5.01.01, Salem): a rejected UnionWaterfall#11 posting's umiMail ends with a Contest button. Pressing it puts the
+                  posting back up and tells user id 1 (Admin Hub → UnionWaterfall#11). The link is never opened as an address. */}
+              {open.link && open.link.startsWith(WATERFALL_CONTEST_PREFIX)
+                ? <WaterfallContestButton postId={Number(open.link.slice(WATERFALL_CONTEST_PREFIX.length))} />
+                : open.link === MILLION_PIXEL_LINK
                 ? <button type="button" onClick={() => requestOpenPlace('millionpixel')} className="uhub-millionpixel-button mt-2 inline-block rounded px-3 py-1 text-sm font-bold text-black" data-umimail-millionpixel>Go to the MillionPixelBoard</button>
                 : open.link && <a href={open.link} className="mt-2 inline-block text-sm text-orange-300 underline" data-umimail-link>Open it</a>}
               <div className="mt-3 flex flex-wrap gap-1">

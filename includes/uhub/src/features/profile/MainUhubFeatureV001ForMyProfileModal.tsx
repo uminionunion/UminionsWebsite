@@ -128,9 +128,26 @@ import { showUmiMatchNotification } from '../umimatch/umimatch-notify'; // 13.04
 import { hasNoUmiMatch } from '@/lib/umimatch-access'; // 22.039
 
 const SnakeGame = React.lazy(() => import('./SnakeGame'));
+const WaterfallModal = React.lazy(() => import('../waterfall/WaterfallModal')); // README-UnionWaterfall11.md (V5.01.01): TheWaterfallButton → UnionWaterfall#11
+import UDollarLogo from '../waterfall/UDollarLogo'; // README-UnionWaterfall11.md: the pink U$ on the phones' bottom-bar rotation
 const GardenBuxModal = React.lazy(() => import('../gardenbux/GardenBuxModal')); // 22.041 (button 14; 22.042: everyone once the Million-Pixel switch is on)
+// README-UnionWaterfall11.md (V5.01.01, Salem): the phones' bottom slot turns through THREE: Food Pantry → TheWaterfallButton → Coming Soon → Food
+// Pantry … over and over (same 7.6 s step as before). The top slot keeps its two (UmiMatch / Coming Soon) with the hook above.
+export const MOBILE_BOTTOM_ROTATION = ['pantry', 'waterfall', 'soon'] as const;
+const useRotatingFeatureSlot = (intervalMs: number, enabled: boolean) => {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    setStep(0);
+    if (!enabled) return;
+    const timer = window.setInterval(() => setStep(current => (current + 1) % MOBILE_BOTTOM_ROTATION.length), intervalMs);
+    return () => window.clearInterval(timer);
+  }, [intervalMs, enabled]);
+  return MOBILE_BOTTOM_ROTATION[step];
+};
 import { featuresOpenNow, refreshFeaturesOpen, mayUseMillionPixel, mayUseGardenBux } from '../../lib/features-open'; // 22.042; 22.050: mayUseMillionPixel; 22.052: mayUseGardenBux
-import { peekSharedPost, clearSharedPost, peekSharedChat } from '../../lib/post-share'; // 22.052 (Salem): shared MemeBox / TheGardenBux posts; 22.053: chatrooms
+import { loadChatDots, markChatPageRead, unreadPages, type DotTimes } from '../../lib/chat-dots'; // 22.082 (Salem F): green dots
+import { peekSharedPost, clearSharedPost, peekSharedChat, setSharedChat } from '../../lib/post-share'; // 22.052 (Salem): shared MemeBox / TheGardenBux posts; 22.053: chatrooms
+import { peekInvite, clearInvite } from '../uminion/chat-helpers'; // 22.083: member-room invite links
 // Quest 25 (README 13.038): the Admin Hub and its carousel editor load only when a high-high-high admin opens them.
 const AdminHubModal = React.lazy(() => import('./AdminHub'));
 const TrafficModal = React.lazy(() => import('../hub/TrafficModal')); // 13.042 round 2: TrafficButton's window
@@ -215,6 +232,10 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   // 13.041: the 10,000 Customizable-Buttons live in ../custom-buttons/ (pages, actions, grid + scroll box; README section 3).
   const customButtonPager = useCustomButtonPager({ page: customizableButtonPage, setPage: setCustomizableButtonPage, isMobile, mobileSection });
   const [activeChatModal, setActiveChatModal] = useState<number | null>(null);
+  // 22.082 (Salem F): the open chat page (never lit) and the dot times (newest message per page, this person's read time per page).
+  const activeChatModalRef = useRef<number | null>(null);
+  activeChatModalRef.current = activeChatModal;
+  const chatDotTimes = useRef<{ latest: DotTimes; reads: DotTimes }>({ latest: {}, reads: {} });
   const [storeProducts, setStoreProducts] = useState<{ [key: number]: Product[] }>({});
   const [loadingStoreIds, setLoadingStoreIds] = useState<Set<number>>(new Set());
   const [storeProductErrors, setStoreProductErrors] = useState<{ [key: number]: string }>({});
@@ -282,6 +303,12 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   const [isButton18Active, setIsButton18Active] = useState(false);
   const [isSnakeModalOpen, setIsSnakeModalOpen] = useState(false);
   const [isGardenBuxOpen, setIsGardenBuxOpen] = useState(false); // 22.041
+  // README-UnionWaterfall11.md: the phones' bottom slot turns pantry → waterfall → soon (showBottomAnvilFeature above is left as main has it, unused).
+  const bottomSlot = useRotatingFeatureSlot(MOBILE_BOTTOM_ANVIL_ROTATE_MS, isMobile);
+  const [isWaterfallOpen, setIsWaterfallOpen] = useState(false); // README-UnionWaterfall11.md (V5.01.01): TheWaterfallButton's window (UnionWaterfall#11)
+  // README-UnionWaterfall11.md: Log In / Sign Up from inside the window closes it (the sign-in window sits under it) and opens it again once signed in.
+  const waterfallAfterLogin = useRef(false);
+  useEffect(() => { if (user && waterfallAfterLogin.current) { waterfallAfterLogin.current = false; setIsWaterfallOpen(true); } }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [openSitePage, setOpenSitePage] = useState<SitePageKey | null>(null);
   const aboutPage = useSitePage('about', customizableButtonPage === 715);
   const termsPage = useSitePage('terms', customizableButtonPage === 715);
@@ -586,63 +613,23 @@ useEffect(() => {
   }
 }, [isOpen, broadcastView]);
 
-  // Load unread chatroom status for logged-in users OR load rooms with messages for all users
+  // 22.082 (Salem F): the green dots. The newest-message time of each page and this person's read times (server for members, this
+  // browser for visitors: lib/chat-dots.ts). ~~Members: chatroom_unread_status rows; visitors: a dot on every page with any message~~ (out of date).
 useEffect(() => {
   let cancelled = false;
   if (isOpen) {
     setUnreadStatusError('');
-    // For logged-in users, get their unread status
-    if (user && user.id) {
-      fetch('/api/chat/unread-status', { credentials: 'include' })
-        .then(res => {
-          if (!res.ok) throw new Error(`Could not load unread chat status (HTTP ${res.status}).`);
-          return res.json();
-        })
-        .then(data => {
-          if (cancelled) return;
-          if (!Array.isArray(data)) throw new Error('The server returned invalid unread chat status.');
-          if (Array.isArray(data)) {
-            const unreadSet = new Set<number>();
-            data.forEach((item: any) => {
-              const match = typeof item.chatroom_room_name === 'string' && item.chatroom_room_name.match(/chatroom-(\d+)/);
-              if (match) {
-                // Extract the Sister Union number from the room name
-                const sisterUnionNum = parseInt(item.chatroom_room_name.split('-chatroom')[0].match(/\d+/)?.[0] || '0');
-                unreadSet.add(sisterUnionNum);
-              }
-            });
-            setUnreadChatrooms(unreadSet);
-            // Enable when debugging initial unread-room loading.
-            // console.log('[PROFILE] Loaded unread chatrooms for logged-in user:', Array.from(unreadSet));
-          }
-        })
-        .catch(error => {
-          if (cancelled) return;
-          console.error('[PROFILE] Error loading unread chatrooms:', error);
-          setUnreadStatusError(error instanceof Error ? error.message : 'Could not load unread chat status.');
-        });
-    } else {
-      // For non-logged-in users, show green circle for ANY room with messages
-      fetch('/api/chat/rooms-with-messages')
-        .then(res => {
-          if (!res.ok) throw new Error(`Could not load chatroom message status (HTTP ${res.status}).`);
-          return res.json();
-        })
-        .then(data => {
-          if (cancelled) return;
-          if (!Array.isArray(data)) throw new Error('The server returned invalid chatroom message status.');
-          if (Array.isArray(data)) {
-            const roomsWithMessagesSet = new Set<number>(data);
-            setUnreadChatrooms(roomsWithMessagesSet);
-            console.log('[PROFILE] Loaded rooms with messages for non-logged-in user:', Array.from(roomsWithMessagesSet));
-          }
-        })
-        .catch(error => {
-          if (cancelled) return;
-          console.error('[PROFILE] Error loading rooms with messages:', error);
-          setUnreadStatusError(error instanceof Error ? error.message : 'Could not load chatroom message status.');
-        });
-    }
+    loadChatDots(!!user?.id)
+      .then(({ latest, reads }) => {
+        if (cancelled) return;
+        chatDotTimes.current = { latest: { ...latest }, reads: { ...reads } };
+        setUnreadChatrooms(unreadPages(chatDotTimes.current.latest, chatDotTimes.current.reads, activeChatModalRef.current));
+      })
+      .catch(error => {
+        if (cancelled) return;
+        console.error('[PROFILE] Error loading the chat dots:', error);
+        setUnreadStatusError(error instanceof Error ? error.message : 'Could not load unread chat status.');
+      });
   }
   return () => { cancelled = true; };
 }, [user?.id, isOpen]);
@@ -944,12 +931,32 @@ useEffect(() => {
   const chat = peekSharedChat();
   if (!chat) return;
   setActiveChatModal(chat.page);
-  const needsLogin = 'userRoomId' in chat || [2, 4, 5, 6].includes(chat.room);
+  markPageRead(chat.page); // 22.082: a shared link opens the chat, so its dot clears too
+  // 22.082: ~~[2, 4, 5, 6]~~ (out of date: chatroom 7 needs a login too, and a shared link to it did not say so)
+  const needsLogin = 'userRoomId' in chat || [2, 4, 5, 6, 7].includes(chat.room);
   if (needsLogin && !user) {
     showUhubToast('Log in to join this chatroom.', { tone: 'orange' });
     onOpenAuthModal('login');
   }
 }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+// 22.083 (Salem): an invite link to a member-made room. Logged in: the member is let in (POST …/join) and page 10's chat opens on that
+// room. Logged out: they are asked to log in first; the link waits for this visit (chat-helpers.ts peekInvite).
+useEffect(() => {
+  if (!isOpen) return;
+  const token = peekInvite();
+  if (!token) return;
+  if (!user) { showUhubToast('Log in to open the chat room you were invited to.', { tone: 'orange' }); onOpenAuthModal('login'); return; }
+  clearInvite();
+  fetch(`/api/chatrooms/invites/${encodeURIComponent(token)}/join`, { method: 'POST', credentials: 'include' })
+    .then(async response => ({ ok: response.ok, body: await response.json().catch(() => ({})) }))
+    .then(({ ok, body }) => {
+      if (!ok || !body.room) { showUhubToast(body.error || 'That invite link does not work.', { tone: 'orange' }); return; }
+      setSharedChat({ page: 10, userRoomId: Number(body.room.id) });
+      setActiveChatModal(10);
+    })
+    .catch(() => showUhubToast('That invite link could not be opened just now.', { tone: 'orange' }));
+}, [isOpen, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
 const memeBoxReplacedByFeatureRef = useRef(false);
 useEffect(() => {
@@ -968,28 +975,7 @@ useEffect(() => {
   };
 }, [isOpen, centerView, broadcastView, isMobile, isDesktopCartOpen]);
 
-// Listen for new messages in chatrooms
-useEffect(() => {
-  const handleChatroomNewMessage = (event: Event) => {
-    const customEvent = event as CustomEvent;
-    const { chatroomNumber } = customEvent.detail;
-    
-    // Add to unread set if not already there
-    setUnreadChatrooms(prev => {
-      const newSet = new Set(prev);
-      newSet.add(chatroomNumber);
-      return newSet;
-    });
-    
-    console.log('[PROFILE] Chatroom', chatroomNumber, 'has new messages');
-  };
-  
-  window.addEventListener('chatroomNewMessage', handleChatroomNewMessage);
-  
-  return () => {
-    window.removeEventListener('chatroomNewMessage', handleChatroomNewMessage);
-  };
-}, []);
+// ~~Listen for 'chatroomNewMessage': the OPEN chat lit its own page's dot~~ (out of date, 22.082: the open page is read, never lit).
 
 // Fetch user stores data (all user stores with products)
   useEffect(() => {
@@ -1040,31 +1026,24 @@ useEffect(() => {
 
     socketRef.current = socket;
 
-    // Listen for unread notifications from any chatroom
-    socket.on('chatroomUnreadNotification', (notification: { room: string; hasUnread: boolean }) => {
-      // Extract the chatroom number from the room name
-      // Room name format: "SisterUnion001NewEngland-chatroom-1"
-      const match = notification.room.match(/SisterUnion(\d+)/);
-      if (match) {
-        const chatroomNum = parseInt(match[1], 10);
-        setUnreadChatrooms(prev => {
-          const newSet = new Set(prev);
-          if (notification.hasUnread) {
-            newSet.add(chatroomNum);
-          } else {
-            newSet.delete(chatroomNum);
-          }
-          return newSet;
-        });
-        console.log(`[PROFILE] Green circle updated for chatroom: ${chatroomNum}`);
-      }
+    // 22.082 (Salem F): only this window asks for the dot notes; a page with a new message lights unless its chat is open (then it is read).
+    // ~~'chatroomUnreadNotification', sent to every visitor for every message~~ (out of date).
+    const watchDots = () => socket.emit('watchChatDots');
+    socket.on('connect', watchDots);
+    socket.on('chatPageActivity', (note: { page: number; at: string }) => {
+      const page = Number(note?.page);
+      if (!(page >= 1 && page <= 30) || typeof note?.at !== 'string') return;
+      chatDotTimes.current.latest[page] = note.at;
+      if (activeChatModalRef.current === page) chatDotTimes.current.reads[page] = note.at; // read as it arrives
+      setUnreadChatrooms(unreadPages(chatDotTimes.current.latest, chatDotTimes.current.reads, activeChatModalRef.current));
     });
 
     // 13.041: UmiMatch notifications (likes, Supah-Interested, matches, messages) for members who said Yes when signing up.
     socket.on('umimatchNotify', showUmiMatchNotification);
 
     return () => {
-      socket.off('chatroomUnreadNotification');
+      socket.off('connect', watchDots);
+      socket.off('chatPageActivity');
       socket.off('umimatchNotify', showUmiMatchNotification);
       socket.disconnect();
     };
@@ -1187,35 +1166,20 @@ const resetRightSection = () => {
   ];
   const MainUhubFeatureV001ForModalColors = Array.from({ length: 30 }, (_, i) => `hsl(${i * 12}, 70%, 50%)`);
 
+  // 22.082 (Salem F): opening a page's chat clears its dot and saves "read now"; closing it saves again (the messages read while it was open).
+  const markPageRead = (page: number) => {
+    chatDotTimes.current.reads[page] = new Date().toISOString();
+    setUnreadChatrooms(prev => { const next = new Set(prev); next.delete(page); return next; });
+    void markChatPageRead(page, !!user?.id).then(at => { chatDotTimes.current.reads[page] = at; });
+  };
   const handleUHomeHubClick = (buttonNumber: number) => {
     setActiveChatModal(buttonNumber);
-    // Clear the green circle for this chatroom
-    setUnreadChatrooms(prev => {
-      const newSet = new Set(prev);
-      newSet.delete(buttonNumber);
-      return newSet;
-    });
+    markPageRead(buttonNumber);
   };
   const handleCloseChatModal = async () => {
   if (activeChatModal !== null) {
-    // Mark chatroom as read
-    try {
-      await fetch('/api/chat/mark-as-read', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chatroomNumber: activeChatModal,
-        }),
-      });
-      
-      // Remove from unread set
-      const newUnread = new Set(unreadChatrooms);
-      newUnread.delete(activeChatModal);
-      setUnreadChatrooms(newUnread);
-      console.log('[PROFILE] Chatroom', activeChatModal, 'marked as read');
-    } catch (error) {
-      console.error('[PROFILE] Error marking chatroom as read:', error);
-    }
+    // ~~POST /api/chat/mark-as-read for 'SisterUnion01-chatroom-1', a room name that did not exist~~ (out of date, 22.082)
+    markPageRead(activeChatModal);
   }
   setActiveChatModal(null);
 };
@@ -1350,7 +1314,7 @@ const resetRightSection = () => {
     <div id="MainUhubFeatureV001ForUsersStores" className="border rounded-md p-2 flex flex-col h-full" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
   <div className="flex justify-between items-center mb-2 sticky top-0 z-10 uhub-users-stores-header" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
     <div className="flex items-center flex-1">
-      <Button variant="outline" size="icon" className="bg-orange-400 hover:bg-orange-500 text-white mr-2" onClick={() => {
+      <Button variant="outline" size="icon" className="uhub-orange-shine bg-orange-400 hover:bg-orange-500 text-white mr-2" onClick={() => {
         if (!user) {
           alert('You must be logged in to add a product.');
           return;
@@ -1829,6 +1793,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
     setCustomizableButtonPage, handleTopLeftButtonClick, setIsButton18Active, setIsSnakeModalOpen, setOpenSitePage,
     setAreProfileSurfacesOpaque, setAreFeatureIconsActive, setMobileSection, setCenterView, setBroadcastView, setIsQuadrantsModalOpen,
     openRadio, // 13.059 (Salem B.2.6): button 15
+    openWaterfall: () => setIsWaterfallOpen(true), // README-UnionWaterfall11.md (v5.01.02): button 20 on page 2 = TheWaterfallButton
     openGardenBux: () => setIsGardenBuxOpen(true), // 22.041 (button 14; 22.042: everyone once open)
     closeHub: onClose, // 22.071 (Salem): button 25 closes the uHub and opens umiRO
   });
@@ -1902,7 +1867,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
               <button type="button" className="uhub-mobile-brand" aria-label="Uminion Union - About Us" onClick={() => setMobileAboutOpen(true)}>Uminion Union</button>
               {user ? <div className="uhub-mobile-username truncate text-xs text-gray-200">{user.username}</div> : <div className="uhub-mobile-inline-auth">
                   <Button type="button" size="sm" onClick={() => onOpenAuthModal('login')}>Log In</Button>
-                  <Button type="button" size="sm" className="bg-orange-400 text-black hover:bg-orange-500" onClick={() => onOpenAuthModal('signup')}>Sign Up</Button>
+                  <Button type="button" size="sm" className="uhub-orange-shine bg-orange-400 text-black hover:bg-orange-500" onClick={() => onOpenAuthModal('signup')}>Sign Up</Button>
                 </div>}
               {/* 13.056 (Salem A): ~~SiteWideMuteButton~~ (out of date): the unmute that plays what is live, with "ON AIR" beside it. */}
               {/* 22.029 (Salem's white circle): the big platinum record button (Share-A-Thought, "front page button version"). To move it, move this ONE line. */}
@@ -2011,7 +1976,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
     {user && (
       <button 
         onClick={handleEditProfileImageClick}
-        className="absolute bottom-1 right-1 bg-orange-400 hover:bg-orange-500 text-white rounded-full p-2 transition shadow-lg"
+        className="uhub-orange-shine absolute bottom-1 right-1 bg-orange-400 hover:bg-orange-500 text-white rounded-full p-2 transition shadow-lg"
         title="Edit profile picture"
       >
         <Pencil className="h-4 w-4" />
@@ -2020,7 +1985,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
   </div>
   </div>{/* 22.059: end of data-avatar-corner-anchor */}
     <div className="absolute bottom-0 right-0 flex items-center gap-2">
-      {user ? <AccountStatusButton showLogout={showLogout} onClick={() => { if (showLogout) void logout(); else setShowLogout(true); }} /> : <div className="flex gap-1"><Button size="sm" className="h-7 text-xs" onClick={() => onOpenAuthModal('login')}>Log In</Button><Button size="sm" className="h-7 text-xs bg-orange-400 hover:bg-orange-500 text-black" onClick={() => onOpenAuthModal('signup')}>Sign Up</Button></div>}
+      {user ? <AccountStatusButton showLogout={showLogout} onClick={() => { if (showLogout) void logout(); else setShowLogout(true); }} /> : <div className="flex gap-1"><Button size="sm" className="h-7 text-xs" onClick={() => onOpenAuthModal('login')}>Log In</Button><Button size="sm" className="uhub-orange-shine h-7 text-xs bg-orange-400 hover:bg-orange-500 text-black" onClick={() => onOpenAuthModal('signup')}>Sign Up</Button></div>}
   </div>
 </div>
          </div>
@@ -2034,8 +1999,11 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
             <Avatar className="h-5 w-5 border border-orange-400"><AvatarImage src={user?.profile_image_url || '/defaultUminionUassets/defaultUminionUbadge.webp'} alt="" className="object-contain" /><AvatarFallback>U</AvatarFallback></Avatar><span>Home</span>
           </button>}
       <button type="button" aria-current={mobileSection === 'stores' ? 'page' : undefined} onClick={() => setMobileSection('stores')}><ShoppingCart /><span>Stores</span></button>
-      {showBottomAnvilFeature
+      {/* README-UnionWaterfall11.md (V5.01.01): ~~showBottomAnvilFeature ? Find a Pantry : Coming Soon~~ (two-step, out of date) → three-step rotation. */}
+      {bottomSlot === 'pantry'
         ? <button id="uhub-mobile-coming-soon-footer" type="button" title="Find a Pantry" style={{ backgroundColor: '#2563eb', borderColor: '#2563eb', color: '#ffffff' }} onClick={() => activateBannerButton(5)}><span className="uhub-mobile-lion-icon" aria-hidden="true">𓃮</span><span>Find a Pantry</span></button>
+        : bottomSlot === 'waterfall'
+        ? <button id="uhub-mobile-coming-soon-footer" type="button" title="TheWaterfallButton: UnionWaterfall#11 job board" className="uhub-waterfall-footer-button" onClick={() => setIsWaterfallOpen(true)} data-mobile-waterfall><UDollarLogo size={26} /><span className="uhub-waterfall-text">Find Work</span></button>
         : <button id="uhub-mobile-coming-soon-footer" type="button" disabled><Anvil /><span>Coming Soon</span></button>}
       <button type="button" aria-current={mobileSection === 'more' ? 'page' : undefined} onClick={() => setMobileSection('more')}><MoreHorizontal /><span>More</span></button>
       {/* 13.056 (Salem J): top admins (like user id 1) get the Admin Hub on phones too, right of More. Members never see it. */}
@@ -2228,6 +2196,8 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
 
         {isSnakeModalOpen && <React.Suspense fallback={null}><SnakeGame onClose={closeSnakeGame} /></React.Suspense>}
         {isGardenBuxOpen && user && <React.Suspense fallback={null}><GardenBuxModal userId={user.id} onClose={() => setIsGardenBuxOpen(false)} /></React.Suspense>}
+        {/* README-UnionWaterfall11.md (V5.01.01): TheWaterfallButton's window; open to everyone (logged-out visitors can look, members post and apply) */}
+        {isWaterfallOpen && <React.Suspense fallback={null}><WaterfallModal onClose={() => setIsWaterfallOpen(false)} onOpenAuthModal={mode => { setIsWaterfallOpen(false); waterfallAfterLogin.current = true; onOpenAuthModal(mode); }} /></React.Suspense>}
 
         {isAddProductModalOpen && (
   <MainUhubFeatureV001ForAddProductModal 

@@ -1,0 +1,326 @@
+// README-UnionWaterfall11.md (V5.01.01 ItBegins, Salem 2026-12-28): UnionWaterfall#11, TheWaterfallButton's job board.
+// The PURE rules (no database, no network), so they can be tested alone and changed in one place:
+//   * the pay floor ($30.22 an hour and/or $62,500 a year) and the pay reader,
+//   * cleaning ("sanitizing") a job link before anyone can click it, and which job site it is,
+//   * the contribution tiers (10+ / 25+ / 100+ a week) and the business tiers (free / high / high-high / high-high-high),
+//   * the order of the endless 3×3 grids (who sits in the top 3, the 5th, 15th, 25th … places).
+// Everything that touches the database is in waterfall.ts; the guide is README-UnionWaterfall11.md.
+// ---------------------------------------------------------------- the pay floor
+export const PAY_FLOOR_HOURLY_CENTS = 3022; // $30.22 an hour
+export const PAY_FLOOR_YEARLY_CENTS = 6250000; // $62,500 a year
+export const HOURS_PER_YEAR = 2080; // 40 hours × 52 weeks (used only to compare a yearly pay with the hourly floor)
+export const PAY_FLOOR_TEXT = '$30.22+/hr and/or $62,500+/yr';
+const UNIT_WORDS = [
+    [/^(?:\/|per |an? |each )?\s*(?:hr|hrs|hour|hours|hourly|h)\b/i, 'hour'],
+    [/^(?:\/|per |an? |each )?\s*(?:day|daily|shift)\b/i, 'day'],
+    [/^(?:\/|per |an? |each )?\s*(?:wk|week|weekly)\b/i, 'week'],
+    [/^(?:\/|per |an? |each )?\s*(?:mo|month|monthly)\b/i, 'month'],
+    [/^(?:\/|per |an? |each )?\s*(?:yr|year|yearly|annual|annually|annum|salary|a year)\b/i, 'year'],
+];
+const PER_YEAR = { hour: HOURS_PER_YEAR, day: 260, week: 52, month: 12, year: 1 };
+/** "$62.5k", "62,500", "30.22" → cents. */
+function amountCents(raw, k) {
+    const n = Number(raw.replace(/,/g, ''));
+    if (!Number.isFinite(n) || n <= 0)
+        return 0;
+    const mult = k && /k/i.test(k) ? 1000 : k && /m/i.test(k) ? 1000000 : 1;
+    return Math.round(n * mult * 100);
+}
+/**
+ * Reads a pay out of free text: "$30.22/hr", "$28 - $35 an hour", "$62,500 a year", "$70k–$90k", "USD 95,000 per annum", "$5,500/month".
+ * A range keeps both ends; the job counts when its TOP end reaches the floor (Salem's range rule is an open question in the README).
+ * With no unit, a number of 1,000 or more is read as a year and a smaller one as an hour. Returns null when no pay is written.
+ */
+export function parsePay(text) {
+    const source = String(text ?? '').replace(/\s+/g, ' ').slice(0, 20000);
+    const money = /(?:\$|usd\s?|us\$)\s?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d{1,2})?)\s?(k|m)?\b(?:\s?(?:-|–|—|to)\s?(?:\$|usd\s?|us\$)?\s?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d{1,2})?)\s?(k|m)?\b)?/gi;
+    let best = null;
+    for (const m of source.matchAll(money)) {
+        const low = amountCents(m[1], m[2]);
+        const high = m[3] ? amountCents(m[3], m[4] || m[2]) : low;
+        if (!low || !high)
+            continue;
+        const after = source.slice((m.index || 0) + m[0].length, (m.index || 0) + m[0].length + 24).trim();
+        let unit = null;
+        for (const [re, u] of UNIT_WORDS)
+            if (re.test(after)) {
+                unit = u;
+                break;
+            }
+        const top = Math.max(low, high);
+        if (!unit)
+            unit = top >= 100000 ? 'year' : 'hour'; // $1,000+ with no unit = a year; less = an hour
+        if (unit === 'hour' && top > 100000)
+            continue; // "$2,000/hr" is not a wage, it is a typo or a fee
+        const yearlyCents = Math.round(top * PER_YEAR[unit]);
+        const hourlyCents = unit === 'hour' ? top : Math.round(yearlyCents / HOURS_PER_YEAR);
+        const pay = { lowCents: Math.min(low, high), highCents: top, unit, hourlyCents, yearlyCents, text: '' };
+        pay.text = payLabel(pay);
+        if (!best || pay.yearlyCents > best.yearlyCents)
+            best = pay;
+    }
+    return best;
+}
+/** Pay from JSON-LD baseSalary ({ value: { minValue, maxValue, value, unitText } }), as job pages publish it for Google. */
+export function payFromBaseSalary(baseSalary) {
+    try {
+        const value = baseSalary?.value ?? baseSalary;
+        const unitText = String(value?.unitText ?? baseSalary?.unitText ?? '').toLowerCase();
+        const min = Number(value?.minValue ?? value?.value ?? (typeof value === 'number' ? value : NaN));
+        const max = Number(value?.maxValue ?? value?.value ?? min);
+        if (!Number.isFinite(min) && !Number.isFinite(max))
+            return null;
+        const unit = unitText.startsWith('hour') ? 'hour' : unitText.startsWith('day') ? 'day' : unitText.startsWith('week') ? 'week'
+            : unitText.startsWith('month') ? 'month' : unitText.startsWith('year') ? 'year' : (Math.max(min || 0, max || 0) >= 1000 ? 'year' : 'hour');
+        const lowCents = Math.round((Number.isFinite(min) ? min : max) * 100);
+        const highCents = Math.round((Number.isFinite(max) ? max : min) * 100);
+        const top = Math.max(lowCents, highCents);
+        if (top <= 0)
+            return null;
+        const yearlyCents = Math.round(top * PER_YEAR[unit]);
+        return { lowCents: Math.min(lowCents, highCents), highCents: top, unit, yearlyCents, hourlyCents: unit === 'hour' ? top : Math.round(yearlyCents / HOURS_PER_YEAR),
+            text: payLabel({ lowCents: Math.min(lowCents, highCents), highCents: top, unit }) };
+    }
+    catch {
+        return null;
+    }
+}
+/** Salem's floor: $30.22+ an hour and/or $62,500+ a year (a yearly pay is also compared as hours, so both readings agree). */
+// An hourly pay is held to the hourly floor and a yearly pay to the yearly floor ($30.21/hr fails even though x 2,080 hours tops $62,500).
+// A daily, weekly or monthly pay may meet either one.
+export const payMeetsFloor = (pay) => !!pay && (pay.unit === 'hour' ? pay.hourlyCents >= PAY_FLOOR_HOURLY_CENTS
+    : pay.unit === 'year' ? pay.yearlyCents >= PAY_FLOOR_YEARLY_CENTS
+        : pay.hourlyCents >= PAY_FLOOR_HOURLY_CENTS || pay.yearlyCents >= PAY_FLOOR_YEARLY_CENTS);
+export const showMoney = (cents) => {
+    const dollars = cents / 100;
+    return dollars >= 1000 ? `$${Math.round(dollars).toLocaleString('en-US')}` : `$${dollars.toFixed(dollars % 1 ? 2 : 0)}`;
+};
+/** The short price shown in a tile's top-left corner. */
+export function payLabel(pay) {
+    if (!pay)
+        return '';
+    const short = (c) => (pay.unit === 'year' && c >= 1000000 ? `$${Math.round(c / 10000) / 10}k` : showMoney(c));
+    const unit = pay.unit === 'hour' ? '/hr' : pay.unit === 'year' ? '/yr' : `/${pay.unit}`;
+    return `${short(pay.lowCents)}${pay.highCents !== pay.lowCents ? `–${short(pay.highCents)}` : ''}${unit}`;
+}
+/** One colour per job site (Salem: "diff tile colors would represent linkedin indeed ziprecruiter and or other niches one color per one"). */
+export const SOURCE_LOOK = {
+    linkedin: { name: 'LinkedIn', colour: '#0a66c2', text: '#ffffff' },
+    indeed: { name: 'Indeed', colour: '#1e3a8a', text: '#ffffff' },
+    ziprecruiter: { name: 'ZipRecruiter', colour: '#15803d', text: '#ffffff' },
+    glassdoor: { name: 'Glassdoor', colour: '#0f766e', text: '#ffffff' },
+    monster: { name: 'Monster', colour: '#6d28d9', text: '#ffffff' },
+    usajobs: { name: 'USAJobs', colour: '#b91c1c', text: '#ffffff' },
+    dice: { name: 'Dice', colour: '#be123c', text: '#ffffff' },
+    careerbuilder: { name: 'CareerBuilder', colour: '#0369a1', text: '#ffffff' },
+    simplyhired: { name: 'SimplyHired', colour: '#4338ca', text: '#ffffff' },
+    wellfound: { name: 'Wellfound', colour: '#111827', text: '#ffffff' },
+    upwork: { name: 'Upwork', colour: '#4d7c0f', text: '#ffffff' },
+    instawork: { name: 'Instawork', colour: '#c2410c', text: '#ffffff' },
+    bluecrew: { name: 'Bluecrew', colour: '#1d4ed8', text: '#ffffff' },
+    greenhouse: { name: 'Greenhouse', colour: '#166534', text: '#ffffff' },
+    lever: { name: 'Lever', colour: '#334155', text: '#ffffff' },
+    workday: { name: 'Workday', colour: '#b45309', text: '#ffffff' },
+    company: { name: 'Company website', colour: '#a16207', text: '#ffffff' },
+    picture: { name: 'Screenshot', colour: '#be185d', text: '#ffffff' },
+    business: { name: 'Business posting', colour: '#16a34a', text: '#052e16' },
+};
+const HOSTS = [
+    [/(^|\.)linkedin\.com$/, 'linkedin'], [/(^|\.)lnkd\.in$/, 'linkedin'], [/(^|\.)indeed\.(com|ca|co\.uk)$/, 'indeed'],
+    [/(^|\.)ziprecruiter\.com$/, 'ziprecruiter'], [/(^|\.)glassdoor\.(com|ca)$/, 'glassdoor'], [/(^|\.)monster\.com$/, 'monster'],
+    [/(^|\.)usajobs\.gov$/, 'usajobs'], [/(^|\.)dice\.com$/, 'dice'], [/(^|\.)careerbuilder\.com$/, 'careerbuilder'],
+    [/(^|\.)simplyhired\.com$/, 'simplyhired'], [/(^|\.)wellfound\.com$/, 'wellfound'], [/(^|\.)upwork\.com$/, 'upwork'],
+    [/(^|\.)instawork\.com$/, 'instawork'], [/(^|\.)bluecrew\.com$/, 'bluecrew'], [/(^|\.)greenhouse\.io$/, 'greenhouse'],
+    [/(^|\.)lever\.co$/, 'lever'], [/(^|\.)myworkdayjobs\.com$/, 'workday'], [/(^|\.)workday\.com$/, 'workday'],
+];
+export const sourceOfHost = (host) => HOSTS.find(([re]) => re.test(host.toLowerCase()))?.[1] || 'company';
+/** The job sites whose apply step lives on their own site (the Apply button opens a new tab there). Grows over time. */
+export const KNOWN_JOB_SITES = new Set(HOSTS.map(([, s]) => s));
+// Tracking bits that say nothing about the job and may follow a person around: removed from every link.
+const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_[a-z]+|_hs[a-z]+|igshid|trk|trkInfo|trackingId|refId|lipi|midToken|midSig|eid|otpToken|src|from|ref|referrer|ref_src|campaign|cmp|share_id|shareId|si|spm)$/i;
+const PRIVATE_HOST = /^(localhost|.*\.local|.*\.internal|.*\.localhost|.*\.lan|.*\.home|.*\.corp|.*\.intranet)$/i;
+/**
+ * Salem: "when a link gets uploaded … it gets 'sanitized' before offering it as a click for people". Only plain web addresses survive:
+ * https (an http address is upgraded), no user name or password in it, no odd port, no bare IP address or private name, no look-alike
+ * (punycode) host, at most 600 characters; tracking bits and the #part are removed. The result is what every Apply button opens.
+ */
+export function sanitizeJobLink(raw) {
+    const text = String(raw ?? '').trim().replace(/[\u0000-\u001f\u007f\s]+/g, '');
+    if (!text)
+        return { error: 'Add a link or a picture of the job.' };
+    if (text.length > 1200)
+        return { error: 'That link is too long.' };
+    let url;
+    try {
+        url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`);
+    }
+    catch {
+        return { error: 'That is not a web address we can use.' };
+    }
+    if (url.protocol === 'http:')
+        url.protocol = 'https:';
+    if (url.protocol !== 'https:')
+        return { error: 'Only web links (https://…) can be shared.' };
+    if (url.username || url.password)
+        return { error: 'Links with a user name or password in them cannot be shared.' };
+    if (url.port && url.port !== '443')
+        return { error: 'Links with a special port cannot be shared.' };
+    const host = url.hostname.toLowerCase().replace(/\.$/, '');
+    if (!host.includes('.') || PRIVATE_HOST.test(host))
+        return { error: 'That link does not go to a public website.' };
+    if (/^[\d.]+$/.test(host) || host.startsWith('[') || host.includes(':'))
+        return { error: 'Links to a bare number address cannot be shared.' };
+    if (host.split('.').some(part => part.startsWith('xn--')))
+        return { error: 'That link uses look-alike letters, so it cannot be shared.' };
+    if (!/^[a-z0-9.-]+$/.test(host) || host.length > 253)
+        return { error: 'That link does not go to a website we can check.' };
+    url.hash = '';
+    for (const key of [...url.searchParams.keys()])
+        if (TRACKING.test(key))
+            url.searchParams.delete(key);
+    url.hostname = host;
+    const clean = url.toString();
+    if (clean.length > 600)
+        return { error: 'That link is too long.' };
+    return { url: clean, host, source: sourceOfHost(host) };
+}
+/** A company's own website for its card (top right, under the location): the bare https://host only. */
+export function cleanCompanyWebsite(raw) {
+    if (!String(raw ?? '').trim())
+        return null;
+    const link = sanitizeJobLink(raw);
+    return 'error' in link ? null : `https://${link.host}`;
+}
+export const TIER_AT = { blue10: 10, purple25: 25, gold100: 100 };
+/** Approved contributions in the last 7 days (Salem: "a week; even first week counts") → the tile's tier. */
+export const contributorTier = (weekCount) => weekCount >= TIER_AT.gold100 ? 'gold100' : weekCount >= TIER_AT.purple25 ? 'purple25' : weekCount >= TIER_AT.blue10 ? 'blue10' : 'base';
+/** The users table's own "special" switches each tier turns on (README-UnionWaterfall11.md: they stay on once earned; Salem can flip them by hand). */
+export const TIER_USER_COLUMN = {
+    blue10: 'is_special_user', purple25: 'is_special_special_user', gold100: 'is_special_special_special_user',
+};
+export const TIER_NAME = { base: 'Member', blue10: 'Special (10+ this week)', purple25: 'Special-Special (25+ this week)', gold100: 'Special-Special-Special (100+ this week)' };
+/** Salem's business tiers. Prices are in unionDollars (cents). These numbers can change later; change them here only. */
+export const BUSINESS_TIERS = {
+    free: { name: 'Business', priceCents: 0, per: null, posts: 10, postsPer: 'month', featured: false, column: 'is_business_user' },
+    high: { name: 'High Business', priceCents: 2000, per: 'month', posts: 25, postsPer: 'month', featured: false, column: 'is_high_business_user' },
+    high_high: { name: 'High-High Business', priceCents: 10000, per: 'week', posts: 25, postsPer: 'week', featured: false, column: 'is_high_high_business_user' },
+    high_high_high: { name: 'High-High-High Business', priceCents: 10000, per: 'day', posts: 25, postsPer: 'week', featured: true, column: 'is_high_high_high_business_user' },
+};
+export const BUSINESS_POSTS_PER_TITLE_PER_YEAR = 10; // "once 10 for a certain job is reached; no more for one year"
+export const FEATURED_SHOWINGS_PER_DAY = 100; // $100/day: "showing up … for atleast 100times"
+export const PERIOD_MS = { day: 86400000, week: 7 * 86400000, month: 30 * 86400000 };
+/** "Sr. Project Manager!!" and "senior project manager" are one job title for the 10-a-year rule. */
+export function jobTitleKey(title) {
+    return String(title ?? '').toLowerCase().replace(/\b(sr|snr)\b\.?/g, 'senior').replace(/\b(jr)\b\.?/g, 'junior').replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 80);
+}
+// ---------------------------------------------------------------- limits
+export const POSTS_PER_WINDOW = 100; // logged-in members: up to 100 jobs and links per 3 hours
+export const APPLIES_PER_WINDOW = 100; // logged-in members: up to 100 applies per 3 hours
+export const LIMIT_WINDOW_MS = 3 * 3600000;
+export const TOP3_SHOWINGS_PER_DAY = 10; // 25+ contributors: in the top 3 at least 10 times a day
+export const TOP3_SHOWINGS_PER_WEEK = 70; // … at most 70 a week
+export const GOLD_SHOWINGS_PER_DAY = 25; // 100+ contributors: the 5th, 15th, 25th … place, at least 25 times a day (all of them together)
+export const VIEWS_SHOWN_FROM = 11; // "only starts to show how many people looked at their tile when it goes over 10"
+export const CLICKS_SHOWN_FROM = 1; // "only shows how many people clicked it starting at 1+"
+// ---------------------------------------------------------------- the grids' order
+/** A small seeded random number source, so one viewer's endless scroll keeps the same order page after page. */
+export function seededRandom(seed) {
+    let h = 1779033703 ^ seed.length;
+    for (let i = 0; i < seed.length; i += 1) {
+        h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
+        h = (h << 13) | (h >>> 19);
+    }
+    return () => {
+        h = Math.imul(h ^ (h >>> 16), 2246822507);
+        h = Math.imul(h ^ (h >>> 13), 3266489909);
+        h ^= h >>> 16;
+        return (h >>> 0) / 4294967296;
+    };
+}
+export function shuffled(items, random) {
+    const out = items.slice();
+    for (let i = out.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(random() * (i + 1));
+        [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+}
+/**
+ * "Looking for Workers": blocks of 10. Places 1–3 = members with 10+ contributions this week (the 25+ members who still owe showings go
+ * first: yesterday's shortfall, then today's 10, never past 70 a week); places 4–10 = everyone else at random; place 5 of every block
+ * (5th, 15th, 25th …) = a 100+ member when there is one (100+ members go in the top 3 only after every 10+ and 25+ member). People always come before AI agents. Each person shows once per pass; after
+ * everyone has shown, a new pass starts in a new random order, so the scroll never ends.
+ */
+export function orderWorkers(cards, seed, length) {
+    const random = seededRandom(seed);
+    const people = cards.filter(c => !c.isAi);
+    const agents = shuffled(cards.filter(c => c.isAi), random);
+    if (!cards.length)
+        return [];
+    const out = [];
+    let pass = 0;
+    while (out.length < length && pass < 50) {
+        pass += 1;
+        // 100+ members have their own place (the 5th, 15th …), so the top-3 quota is for 25+ members; 100+ members fill the top 3 only last.
+        const owes = (c) => c.tier === 'purple25' ? (c.weekTop3 < TOP3_SHOWINGS_PER_WEEK ? c.owedFromYesterday + Math.max(0, TOP3_SHOWINGS_PER_DAY - c.todayTop3) : 0) : 0;
+        const top = [
+            ...shuffled(people.filter(c => owes(c) > 0), random).sort((a, b) => b.owedFromYesterday - a.owedFromYesterday || owes(b) - owes(a)),
+            ...shuffled(people.filter(c => (c.tier === 'blue10' || c.tier === 'purple25') && owes(c) === 0), random),
+            ...shuffled(people.filter(c => c.tier === 'gold100'), random),
+        ];
+        const gold = shuffled(people.filter(c => c.tier === 'gold100'), random);
+        const used = new Set();
+        const rest = shuffled(people, random);
+        const take = (list) => { const next = list.find(c => !used.has(c.id)); if (next)
+            used.add(next.id); return next; };
+        const passLength = people.length;
+        let block = 0;
+        while (used.size < passLength && out.length < length) {
+            for (let slot = 0; slot < 10 && used.size < passLength && out.length < length; slot += 1) {
+                const pick = slot < 3 ? (take(top) || take(rest)) : slot === 4 ? (take(gold) || take(rest)) : take(rest);
+                if (pick)
+                    out.push(pick.id);
+            }
+            block += 1;
+            if (block > 100000)
+                break;
+        }
+        for (const agent of agents) {
+            if (out.length >= length)
+                break;
+            out.push(agent.id);
+        }
+    }
+    return out;
+}
+/**
+ * "Looking for Work": jobs posted by people first (newest first), then jobs posted by AI agents (Salem: "ppl always get top priority over
+ * ai"). The 5th, 15th, 25th … places go to High-High-High businesses' postings, the ones shown least today first, again and again.
+ */
+export function orderJobs(cards, length) {
+    const byNewest = (a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.id - a.id);
+    const featured = cards.filter(c => c.featured).sort((a, b) => a.featuredToday - b.featuredToday || byNewest(a, b));
+    const normal = [...cards.filter(c => !c.isAi).sort(byNewest), ...cards.filter(c => c.isAi).sort(byNewest)];
+    const out = [];
+    let f = 0;
+    let n = 0;
+    while (out.length < length && n < normal.length) {
+        if (featured.length && (out.length + 1) % 10 === 5) {
+            out.push(featured[f % featured.length].id);
+            f += 1;
+            continue;
+        }
+        out.push(normal[n++].id);
+    }
+    return out;
+}
+// ---------------------------------------------------------------- text
+export const cleanText = (value, max) => String(value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f<>]/g, '').replace(/[ \t]+/g, ' ').trim().slice(0, max);
+/** A worker tile must never carry a name, an email, a phone number or a link (it is anonymous on purpose). */
+export function scrubTileText(value, max) {
+    return cleanText(value, max)
+        .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email removed]')
+        .replace(/(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, '[phone removed]')
+        .replace(/\bhttps?:\/\/\S+|\bwww\.\S+/gi, '[link removed]');
+}
+//# sourceMappingURL=waterfall-rules.js.map

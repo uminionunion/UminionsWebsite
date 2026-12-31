@@ -50,9 +50,10 @@ export async function sendNotices(recipientIds: number[], authorId: number | nul
 }
 
 /** 21.006: a store / admin notice from Uminion (no author). immediate = delivered at once (does not use anyone's weekly immediates). */
-export async function sendSystemNotice(recipientIds: number[], subject: string, body: string, link: string | null = null, immediate = false, keepSaved = false) {
+export async function sendSystemNotice(recipientIds: number[], subject: string, body: string, link: string | null = null, immediate = false, keepSaved = false, noPhone = false) {
   try {
-    return await queueUmiMail({ kind: 'notice', fromUserId: null, toUserIds: recipientIds, subject: clean(subject, 150), body: clean(body, 5000), link: link ? clean(link, 300) : null, immediate, keepSaved });
+    // 22.084: noPhone = deliver without the umiMail phone buzz (followed chat rooms send their own phone note).
+    return await queueUmiMail({ kind: 'notice', fromUserId: null, toUserIds: recipientIds, subject: clean(subject, 150), body: clean(body, 5000), link: link ? clean(link, 300) : null, immediate, keepSaved, noPhone });
   } catch (error) {
     console.error('[UMIMAIL] system notice failed:', error);
     return 0;

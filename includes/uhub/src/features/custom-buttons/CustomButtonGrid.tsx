@@ -14,6 +14,7 @@ import { Users, Code, Settings, Heart, TreePalm, Skull, ShipWheel, Ship, Star, B
 import { Button } from '../../components/ui/button';
 import { CUSTOM_BUTTON_PAGE_COUNT, customButtonSlots, isNextPageButton, isPreviousPageButton, type CustomButtonSlot } from './custom-button-pages';
 import type { FeatureIcons } from './custom-button-actions';
+import UDollarLogo from '../waterfall/UDollarLogo'; // README-UnionWaterfall11.md (v5.01.02): TheWaterfallButton's pink U$ on button 20
 import { OwnButton, useOwnButtonsFor } from './own-button'; // 22.060: every button through its own file (10,000buttons/)
 
 // ---------- the page store (Quest 46) ----------
@@ -176,6 +177,7 @@ function buttonTitle(page: number, slot: number | string) {
   if (isNextPageButton(slot)) return 'Next button page';
   if (page === 1 && slot === 8) return 'Toggle transparency';
   if (page === 1 && slot === 15) return 'Go-Live! / unionTV#15 (click again to switch)';
+  if (page === 2 && slot === 20) return 'TheWaterfallButton: UnionWaterfall#11 job board ($30.22+/hr and/or $62,500+/yr)'; // README-UnionWaterfall11.md (v5.01.02)
   return `Custom ${slot}`;
 }
 
@@ -204,6 +206,8 @@ function buttonFace(page: number, slot: number | string, p: CustomButtonGridProp
       case 15: return <Projector color="#ffffff" />;
     }
   }
+  // README-UnionWaterfall11.md (v5.01.02, Salem): TheWaterfallButton moved from button 24 to button 20 on page 2, so it never clashes with main.
+  if (page === 2 && slot === 20) return <UDollarLogo size={22} title="TheWaterfallButton" />;
   if (isPreviousPageButton(slot)) return <SkipBack />;
   if (isNextPageButton(slot)) return <SkipForward />;
   if (page === 715 && slot === 9998) return <GroupIcon />;

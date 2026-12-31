@@ -98,6 +98,97 @@ export interface Messages {
   downvotes?: Generated<number>;
   reply_to_id?: number | null;
   auto_reported?: Generated<number>;
+  // 22.082 (Salem H): a chatroom-7 motion's message carries its number and title ("[Motion 301] uSalem")
+  motion_number?: number | null;
+  motion_title?: string | null;
+  // 22.083 (MiiiiniPatchUpdate): one picture, side threads, server-made /roll and /flip lines, the link a safe preview was made for
+  picture_url?: string | null;
+  thread_parent_id?: number | null;
+  system_kind?: string | null;
+  preview_url?: string | null;
+}
+
+/** 22.082 (Salem C, D, G): a chat message from an earlier day, with its writer's name kept (anonymous ones stay anonymous). */
+export interface ChatArchiveMessages {
+  id: Generated<number>;
+  original_id: number | null;
+  room: string;
+  user_id: number | null;
+  username: string | null;
+  content: string;
+  is_anonymous: Generated<number>;
+  anonymous_username: string | null;
+  timestamp: string | null;
+  reply_to_id: number | null;
+  upvotes: Generated<number>;
+  downvotes: Generated<number>;
+  motion_number: number | null;
+  motion_title: string | null;
+  picture_url?: string | null; // 22.083
+  thread_parent_id?: number | null;
+  system_kind?: string | null;
+  preview_url?: string | null;
+  local_day: string | null;
+  archived_at: Generated<string | null>;
+}
+
+/** 22.082 (Salem F): when a member last opened each Sister Union page's chat (one row per member per page, at most 30). */
+export interface ChatPageReads {
+  user_id: number;
+  page: number;
+  read_at: string;
+}
+
+/** 22.082 (Salem H): a motion made in a page's chatroom 7 (25th–31st of months with a 31st). */
+export interface ChatMotions {
+  id: Generated<number>;
+  number: number;
+  page: number;
+  cycle: string;
+  user_id: number;
+  title: string;
+  body: string;
+  message_id: number | null;
+  created_at: string;
+  seconded_by: number | null;
+  seconded_at: string | null;
+  thirded_by: number | null;
+  thirded_at: string | null;
+  status: string; // 'table' (waiting for a second and a third) | 'vote' (seconded + thirded) | 'closed'
+  result: string | null; // null while open | 'passed' | 'failed' | 'not-seconded'
+  yes_votes: Generated<number>;
+  no_votes: Generated<number>;
+  closed_at: string | null;
+}
+
+/** 22.082 (Salem H): one member's vote on one motion (1 = checkmark, -1 = X); changing it updates this one row. */
+export interface ChatMotionVotes {
+  id: Generated<number>;
+  motion_id: number;
+  user_id: number;
+  vote: number;
+  updated_at: string;
+}
+
+/** 22.082 (Salem I.6): each Sister Union page's chat title and background pictures, set by user id 1 in the Admin Hub. */
+export interface ChatroomLooks {
+  page: number;
+  title: string | null;
+  room_titles: string | null; // JSON {"1": "…", … "7": "…"}
+  bg1: string | null; // JSON list of picture addresses (one is picked each time the chat opens)
+  bg2: string | null;
+  bg3: string | null;
+  bg4: string | null;
+  merge_mode: Generated<string>; // 'none' | 'all' (1–4 as one picture) | '1and3' (chat + right panel as one picture)
+  room_descriptions?: string | null; // 22.083: JSON {"1": "…", … "7": "…"}
+  updated_at: string | null;
+  updated_by: number | null;
+}
+
+/** 22.082: one-time jobs of the chatrooms that must never run twice (archive move, background fill). */
+export interface ChatInitMarkers {
+  name: string;
+  done_at: Generated<string | null>;
 }
 
 /** 13.055: one member's 👍 (1) or 👎 (-1) on a chat-room message. */
@@ -132,6 +223,7 @@ export interface Reports {
   status: Generated<string>;
   handled_by: number | null;
   handled_at: string | null;
+  reason_kind?: string | null; // 22.083: spam | hate | scam | personal-info | other
 }
 
 // 13.044: direct messages between friends
@@ -172,6 +264,7 @@ export interface UserChatrooms {
   font_color: string | null;
   created_at: Generated<string | null>;
   last_active_at: Generated<string | null>;
+  is_private?: Generated<number>; // 22.083: 1 = only the maker and friends with an invite link can go in
 }
 
 export interface Users {
@@ -190,6 +283,8 @@ export interface Users {
   is_special_special_special_user: Boolean;
   is_blocked: Boolean;
   is_banned_from_chatrooms: Boolean;
+  permabanned_at?: string | null; // 22.083: when the current PermaBan started (one appeal per ban)
+  ban_appeal_blocked?: Generated<number>; // 22.083: 1 = user id 1 kept the ban: no log-in, no appeal, no umiMail
   is_permabanned?: Generated<number>; // 13.047: 1 = PermaBanned (uHub closed); set to 0 by hand to undo (site-bans.ts)
   is_banned_from_umimatch?: Generated<number>; // 13.047: 1 = removed from UmiMatch
   personal_data_purged_at?: string | null; // 21.027 (Salem J): leftover personal data erased 30 days after the delete
@@ -205,6 +300,12 @@ export interface Users {
   is_limited_admin?: Generated<number>; // 1 = a high-high admin who reaches ONLY the switches above (regional stores 1–30 stay closed)
   is_banned_from_unionradio?: Generated<number>; // 1 = may listen/watch, but not share, vote or comment on UnionRadio#15 / unionTV#15
   is_new_user: Boolean;
+  // README-UnionWaterfall11.md (V5.01.01): UnionWaterfall#11 business tiers (scripts/init-waterfall.cjs; kept true by waterfall.ts).
+  is_business_user?: Generated<number>; // 1 = a business user id 1 verified
+  is_high_business_user?: Generated<number>; // 1 = High Business ($20 a month in unionDollars) running now
+  is_high_high_business_user?: Generated<number>; // 1 = High-High Business ($100 a week) running now
+  is_high_high_high_business_user?: Generated<number>; // 1 = High-High-High Business ($100 a day) running now
+  waterfall_hide_shares?: Generated<number>; // W.002: 1 = job shares hidden from the profile U$ grid (README-UnionWaterfall11.md)
   signed_up_at?: string | null; // 13.045: sign-up time (UTC) for "came back after 1/7/30 days"; NULL for older accounts
 }
 
@@ -902,6 +1003,25 @@ export interface DB {
   chat_reset_schedule: ChatResetSchedule;
   chatroom_unread_status: ChatroomUnreadStatus;
   messages: Messages;
+  ChatArchiveMessages: ChatArchiveMessages;
+  ChatPageReads: ChatPageReads;
+  ChatMotions: ChatMotions;
+  ChatMotionVotes: ChatMotionVotes;
+  ChatroomLooks: ChatroomLooks;
+  ChatInitMarkers: ChatInitMarkers;
+  ChatRoomFollows: ChatRoomFollows; // 22.083
+  ChatFollowSettings: ChatFollowSettings; // 22.084: the umiMail switch for followed rooms
+  ChatPictures: ChatPictures;
+  LinkPreviews: LinkPreviews;
+  ChatRaidLocks: ChatRaidLocks;
+  ChatHoldWords: ChatHoldWords;
+  ChatHeldMessages: ChatHeldMessages;
+  ChatDownvoteLog: ChatDownvoteLog;
+  ChatDailyStats: ChatDailyStats;
+  BanAppeals: BanAppeals;
+  user_chatroom_members: UserChatroomMembers;
+  ChatroomInvites: ChatroomInvites;
+  ChatReplyTokens: ChatReplyTokens;
   reports: Reports;
   FriendMessages: FriendMessages;
   CommunityBans: CommunityBans;
@@ -993,6 +1113,18 @@ export interface DB {
   UnionTokenLog: UnionTokenLog; // 22.082
   UminionUnionTokenWallet: UminionUnionTokenWallet; // 22.082
   GardenBuxPosts: GardenBuxPosts; // 22.041 TheGardenBux
+  WaterfallPosts: WaterfallPosts; // README-UnionWaterfall11.md (V5.01.01) UnionWaterfall#11
+  WaterfallApplications: WaterfallApplications;
+  WaterfallProfiles: WaterfallProfiles;
+  WaterfallBusinesses: WaterfallBusinesses;
+  WaterfallTierPayments: WaterfallTierPayments;
+  WaterfallSeen: WaterfallSeen;
+  WaterfallDaily: WaterfallDaily;
+  WaterfallThreads: WaterfallThreads;
+  WaterfallMessages: WaterfallMessages;
+  WaterfallBans: WaterfallBans;
+  WaterfallReports: WaterfallReports;
+  WaterfallAdminLog: WaterfallAdminLog;
   GardenBuxMedia: GardenBuxMedia; // 22.041
   GardenBuxVotes: GardenBuxVotes; // 22.041
   GardenBuxRewards: GardenBuxRewards; // 22.041
@@ -1010,6 +1142,7 @@ export interface UmiMailQueue {
   id: Generated<number>; kind: Generated<string>; from_user_id: number | null; to_user_id: number | null; recipients_json: string | null;
   subject: string; body: string; link: string | null; keep_saved: Generated<number>; immediate: Generated<number>; status: Generated<string>;
   attempts: Generated<number>; last_error: string | null; created_at: Generated<string>; deliver_by: string; delivered_at: string | null;
+  no_phone?: Generated<number>; // 22.084: 1 = deliver without the umiMail phone buzz (a followed room's note already buzzed)
 }
 export interface UmiMailImmediateUse { id: Generated<number>; user_id: number; week_key: string; used_at: Generated<string>; }
 export interface WooProducts {
@@ -1141,4 +1274,59 @@ export interface GardenBuxAdminLog {
 
 // 22.058 (v3.7): phone notifications (server/push.ts).
 export interface PushDevices { id: Generated<number>; user_id: number; token: string; platform: 'android' | 'ios'; created_at: Generated<string>; last_seen_at: Generated<string>; }
-export interface PushPreferences { user_id: number; umimail: Generated<number>; direct_messages: Generated<number>; chat_replies: Generated<number>; updated_at: Generated<string>; }
+export interface PushPreferences { user_id: number; umimail: Generated<number>; direct_messages: Generated<number>; chat_replies: Generated<number>; updated_at: Generated<string>;
+  chat_mentions?: Generated<number>; chat_follows?: Generated<number>; } // 22.083: + @mentions, followed rooms
+
+// ---- 22.083 (MiiiiniPatchUpdate): chatrooms batch 3, created in scripts/init-chat-extras.cjs (README section 32) ----
+export interface ChatFollowSettings { user_id: number; mail_on: Generated<number>; updated_at: string; } // 22.084
+export interface ChatRoomFollows { user_id: number; room: string; created_at: string; notified_at: string | null; mailed_at: string | null; }
+export interface ChatPictures { id: Generated<number>; user_id: number; file_name: string; created_at: string; used_at: string | null; }
+export interface LinkPreviews { url: string; title: string | null; site: string | null; image_file: string | null; status: Generated<string>; fetched_at: string; }
+export interface ChatRaidLocks { room: string; until: string; set_by: number | null; set_at: string; }
+export interface ChatHoldWords { word: string; added_by: number | null; added_at: string; }
+export interface ChatHeldMessages {
+  id: Generated<number>; room: string; user_id: number | null; is_anonymous: Generated<number>; anonymous_username: string | null; content: string;
+  picture_url: string | null; reply_to_id: number | null; thread_parent_id: number | null; word: string | null; created_at: string;
+  status: Generated<string>; handled_by: number | null; handled_at: string | null;
+}
+export interface ChatDownvoteLog { voter_id: number; target_key: string; day: string; count: Generated<number>; }
+export interface ChatDailyStats {
+  room: string; day: string; messages: Generated<number>; guest_messages: Generated<number>; pictures: Generated<number>; hours: Generated<string>;
+  first_ms_total: Generated<number>; first_ms_count: Generated<number>;
+}
+export interface BanAppeals {
+  id: Generated<number>; user_id: number; ban_key: string; message: string; created_at: string; replies: string | null; status: Generated<string>;
+  handled_by: number | null; handled_at: string | null;
+}
+export interface UserChatroomMembers { room_id: number; user_id: number; added_at: string; invite_token: string | null; }
+export interface ChatroomInvites { token: string; room_id: number; created_by: number; created_at: string; expires_at: string; uses: Generated<number>; revoked_at: string | null; }
+export interface ChatReplyTokens { token: string; user_id: number; room: string; message_id: number | null; expires_at: string; used_at: string | null; }
+
+// ---- README-UnionWaterfall11.md (V5.01.01 ItBegins): UnionWaterfall#11 tables, created in scripts/init-waterfall.cjs ----
+export interface WaterfallPosts {
+  id: Generated<number>; user_id: number | null; kind: string; source: string; url: string | null; url_host: string | null; picture_url: string | null;
+  title: string | null; company: string | null; location: string | null; company_website: string | null; description: string | null;
+  pay_low_cents: number | null; pay_high_cents: number | null; pay_unit: string | null; pay_hourly_cents: number | null; pay_yearly_cents: number | null;
+  pay_text: string | null; pay_found_in: string | null; status: Generated<string>; reason: string | null; job_title_key: string | null;
+  posted_by_ai: Generated<number>; is_example: Generated<number>; example_look: string | null; views: Generated<number>; clicks: Generated<number>;
+  applies: Generated<number>; contested_at: string | null; contest_note: string | null; decided_at: string | null; decided_by: number | null;
+  created_at: Generated<string>; updated_at: string | null;
+}
+export interface WaterfallApplications { id: Generated<number>; post_id: number; user_id: number; method: string; thread_id: number | null; created_at: Generated<string>; }
+export interface WaterfallProfiles {
+  id: Generated<number>; user_id: number | null; code: string; headline: string; experience_json: string | null; cv_text: string | null; skills: string | null;
+  is_ai: Generated<number>; visible: Generated<number>; is_example: Generated<number>; example_week: Generated<number>; created_at: Generated<string>; updated_at: string | null;
+}
+export interface WaterfallBusinesses {
+  id: Generated<number>; user_id: number | null; name: string; location: string; website: string; logo_url: string | null; background_url: string | null;
+  status: Generated<string>; verified_at: string | null; verified_by: number | null; refused_reason: string | null; tier: Generated<string>; tier_until: string | null;
+  is_example: Generated<number>; created_at: Generated<string>; updated_at: string | null;
+}
+export interface WaterfallTierPayments { id: Generated<number>; user_id: number; tier: string; cents: number; starts_at: string; ends_at: string; request_key: string; created_at: Generated<string>; }
+export interface WaterfallSeen { day: string; viewer: string; target_kind: string; target_id: number; action: Generated<string>; }
+export interface WaterfallDaily { day: string; target_kind: string; target_id: number; views: Generated<number>; clicks: Generated<number>; contributions: Generated<number>; top3: Generated<number>; featured: Generated<number>; }
+export interface WaterfallThreads { id: Generated<number>; business_user_id: number; worker_user_id: number; profile_id: number | null; post_id: number | null; revealed: Generated<number>; created_at: Generated<string>; last_at: Generated<string>; }
+export interface WaterfallMessages { id: Generated<number>; thread_id: number; from_user_id: number; body: string; created_at: Generated<string>; }
+export interface WaterfallBans { id: Generated<number>; user_id: number; kind: string; until: string | null; reason: string | null; banned_by: number | null; created_at: Generated<string>; lifted_at: string | null; lifted_by: number | null; }
+export interface WaterfallReports { id: Generated<number>; post_id: number | null; profile_id: number | null; reporter_id: number; reason: string | null; status: Generated<string>; created_at: Generated<string>; handled_at: string | null; }
+export interface WaterfallAdminLog { id: Generated<number>; admin_id: number | null; action: string; post_id: number | null; target_user_id: number | null; detail: string | null; created_at: Generated<string>; }

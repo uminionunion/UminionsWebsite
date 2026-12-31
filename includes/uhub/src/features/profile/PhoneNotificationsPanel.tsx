@@ -7,11 +7,13 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { phonePushAvailable, turnOnPhonePush } from '../../lib/native-push';
 
-type Prefs = { umimail: boolean; direct_messages: boolean; chat_replies: boolean; phones: number };
+type Prefs = { umimail: boolean; direct_messages: boolean; chat_replies: boolean; chat_mentions?: boolean; chat_follows?: boolean; phones: number }; // 22.083: + mentions, follows
 const ROWS: { key: keyof Omit<Prefs, 'phones'>; label: string }[] = [
   { key: 'umimail', label: 'A new umiMail' },
   { key: 'direct_messages', label: 'A message from a friend' },
   { key: 'chat_replies', label: 'Someone replies to me in a chat room' },
+  { key: 'chat_mentions', label: 'Someone tags me (@my name) in a chat room' }, // 22.083
+  { key: 'chat_follows', label: 'A chat room I follow has new messages' }, // 22.083
 ];
 
 export function PhoneNotificationsPanel() {
@@ -45,7 +47,7 @@ export function PhoneNotificationsPanel() {
       <div className="space-y-3">
         {ROWS.map(row => (
           <div key={row.key} className="flex items-center gap-2">
-            <Switch id={`push-${row.key}`} checked={prefs ? prefs[row.key] : true} disabled={!prefs} onCheckedChange={value => void change(row.key, value)} data-phone-notification-switch={row.key} />
+            <Switch id={`push-${row.key}`} checked={prefs ? prefs[row.key] ?? true : true} disabled={!prefs} onCheckedChange={value => void change(row.key, value)} data-phone-notification-switch={row.key} />
             <Label htmlFor={`push-${row.key}`}>{row.label}</Label>
           </div>
         ))}

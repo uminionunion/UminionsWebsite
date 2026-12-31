@@ -326,7 +326,7 @@ function RadioComments({ episodeId }: { episodeId: number }) {
       {user && <form onSubmit={send} className="mt-2 flex gap-1">
         <input value={text} onChange={e => setText(e.target.value)} maxLength={1000} placeholder="Add a comment" aria-label="Add a comment"
           className="min-w-0 flex-1 rounded border border-gray-700 bg-black px-2 py-1 text-xs text-white" />
-        <Button type="submit" size="sm" className="h-7 bg-orange-600 text-xs hover:bg-orange-700">Send</Button>
+        <Button type="submit" size="sm" className="uhub-orange-shine h-7 bg-orange-600 text-xs hover:bg-orange-700">Send</Button>
       </form>}
     </div>
   );

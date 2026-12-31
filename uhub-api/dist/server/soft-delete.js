@@ -42,6 +42,9 @@ const PLAN = {
     gardenbux: { main: 'GardenBuxPosts', children: [['GardenBuxMedia', 'post_id'], ['GardenBuxVotes', 'post_id'], ['GardenBuxCommentVotes', 'post_id'], ['GardenBuxComments', 'post_id']] },
     // 22.044 (Salem C): one comment under a TheGardenBux post, with its votes.
     gardenbuxcomment: { main: 'GardenBuxComments', children: [['GardenBuxCommentVotes', 'comment_id']] },
+    // README-UnionWaterfall11.md (V5.01.01): a UnionWaterfall#11 posting. Its applications stay (they are each applicant's own record and count
+    // toward their 100-per-3-hours limit).
+    waterfall: { main: 'WaterfallPosts', children: [] },
 };
 const PLAN_EPISODE_FOLLOWS = ['UserEpisodeFollows', 'episode_id']; // 13.059
 PLAN.episode.children.push(PLAN_EPISODE_FOLLOWS);

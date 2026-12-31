@@ -20,6 +20,8 @@ export type SiteSettings = {
   shareAThoughtNeedsLogin: boolean; // 13.059 (Salem B.2.9)
   goLiveNeedsLogin: boolean; // 13.059
   gardenBuxGivingTickets: boolean; // 22.041 (Salem I): Bux From TheGardenBux Being Given Out (Black tickets at +10 marks); on by default
+  waterfallReadLinks: boolean; // README-UnionWaterfall11.md (V5.01.01): UnionWaterfall#11 reads shared job links safely to find the pay; on by default
+  waterfallBusinessPaidTiers: boolean; // README-UnionWaterfall11.md: UnionWaterfall#11 paid business tiers (unionDollars); OFF by default
   // withdrawCryptoOpen: boolean; // 22.047 (Salem F): crypto withdrawals are ready but commented out and off (README 23.4)
   frontPageMicNeedsLogin: boolean; // 22.030 (Salem): the phone's front-page record button; off (default) = everyone
   worldFeedVisitorsCanRead: boolean; // 13.060 (Salem A): Quest 115 switch
@@ -41,6 +43,8 @@ export const SITE_SETTING_DEFAULTS: SiteSettings = {
   shareAThoughtNeedsLogin: true,
   goLiveNeedsLogin: true,
   gardenBuxGivingTickets: true,
+  waterfallReadLinks: true, // README-UnionWaterfall11.md
+  waterfallBusinessPaidTiers: false, // README-UnionWaterfall11.md: off until user id 1 switches it on
   // withdrawCryptoOpen: false, // 22.047 (Salem F): ready, off
   frontPageMicNeedsLogin: false,
   worldFeedVisitorsCanRead: true,

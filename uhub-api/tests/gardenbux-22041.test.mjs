@@ -339,7 +339,8 @@ test('TheGardenBux: the sign-up cap, ledger guard and source wiring', async () =
     // Salem 2026-12-18: one post at a time; a hidden post is tapped to show it, or Next post, or it moves on by itself like MemeBox posts.
     for (const piece of ['Next post', 'data-gardenbux-nav', 'ROTATE_PICTURE_MS = 6000', 'ROTATE_VIDEO_MS = 16000', 'onPointerEnter', "trackGardenBux('next post')", '.gif', 'goNext(false)']) assert.ok(modal.includes(piece), piece);
     assert.match(await src('features/profile/SiteSettingsPanel.tsx'), /toggle\('gardenBuxGivingTickets', 'Bux From TheGardenBux Being Given Out: Yes or No\?'/);
-    assert.match(await src('features/hub/TrafficModal.tsx'), /'TheGardenBux'\]/);
+    // ~~assert.match(await src('features/hub/TrafficModal.tsx'), /'TheGardenBux'\]/);~~ (out of date, 32.001: page 22 UnionWaterfall#11 comes after it)
+    assert.match(await src('features/hub/TrafficModal.tsx'), /'TheGardenBux', \/\/ 22\.041/);
     assert.match(await src('features/hub/HealthPages.tsx'), /title: 'TheGardenBux', Page: GardenBuxTrafficPage/);
     const readme = await readFile(path.join(repo, 'README.md'), 'utf8');
     assert.match(readme, /22\.041/);

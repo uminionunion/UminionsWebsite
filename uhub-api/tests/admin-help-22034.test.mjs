@@ -41,7 +41,8 @@ test('every Admin Hub button, Store tab and Traffic page has an adminHelp page',
   const traffic = await read('features/hub/TrafficModal.tsx');
   const block = traffic.slice(traffic.indexOf('const PAGE_TITLES'), traffic.indexOf('];', traffic.indexOf('const PAGE_TITLES')));
   const titles = [...block.matchAll(/'([^']+)'/g)].map(m => m[1]);
-  assert.equal(titles.length, 21); // 22.038: + page 20 Million-Pixel; 22.041: + page 21 TheGardenBux
+  // ~~assert.equal(titles.length, 21);~~ (out of date, 32.001: + page 22 UnionWaterfall#11)
+  assert.equal(titles.length, 22); // 22.038: + page 20 Million-Pixel; 22.041: + page 21 TheGardenBux; 32.001: + page 22 UnionWaterfall#11
   for (const title of titles) assert.ok(covered.has(title), `Traffic page "${title}" has no adminHelp page`);
 });
 

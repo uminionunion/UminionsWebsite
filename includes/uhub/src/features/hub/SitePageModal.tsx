@@ -87,7 +87,7 @@ const SitePageModal = ({ pageKey, isAdmin, onClose, onChanged, defaultContent = 
           </div>
           {isAdmin && (
             <div className="flex gap-2">
-              <Button type="button" onClick={handleUpdateOrSave} disabled={isSaving} className="bg-orange-400 text-black hover:bg-orange-500">{isSaving ? 'Saving...' : isEditing ? 'Save?' : 'Update?'}</Button>
+              <Button type="button" onClick={handleUpdateOrSave} disabled={isSaving} className="uhub-orange-shine bg-orange-400 text-black hover:bg-orange-500">{isSaving ? 'Saving...' : isEditing ? 'Save?' : 'Update?'}</Button>
               {pageKey !== 'welcome' && <Button type="button" onClick={toggleEnabled} disabled={isEditing} className={page.enabled ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-600 text-white hover:bg-gray-500'}>{page.enabled ? 'Enabled' : 'Disabled'}</Button>}
             </div>
           )}
