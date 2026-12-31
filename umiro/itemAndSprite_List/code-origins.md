@@ -1,17 +1,17 @@
 # Code origins: what is original, what is ours
 
-<!-- Made by umiro/itemAndSprite_List/tools/compare-code.py on 2026-12-28. Remade each run; notes go in README.md. -->
+<!-- Made by umiro/itemAndSprite_List/tools/compare-code.py on 2026-12-31. Remade each run; notes go in README.md. -->
 
 umiRO runs on free open-source code that the builds download and then change. The repository never stores that original code. It only stores our patches and our own files. This page compares each original with the copy umiRO really runs, file by file. "Common" lines are blank lines, lines of only brackets and commas, and tiny words like `}` or `end;`. Nobody owns those, so they are counted on their own. Gravity's art, maps and sounds are not code and are not here (see the other lists in this folder).
 
 **The short version:**
 
-- **rAthena (game server):** 4,927 files unchanged, 11 changed, 0 removed, 4 new of ours. 2,779,333 original lines: 2,779,327 still the same (388,913 of them common), 560 changed or added by us (100 common), 6 removed.
-- **roBrowserLegacy (browser client):** 1,644 files unchanged, 17 changed, 0 removed, 0 new of ours. 705,726 original lines: 705,706 still the same (170,795 of them common), 612 changed or added by us (76 common), 20 removed.
+- **rAthena (game server):** 4,926 files unchanged, 12 changed, 0 removed, 4 new of ours. 2,779,333 original lines: 2,779,326 still the same (388,913 of them common), 575 changed or added by us (101 common), 7 removed.
+- **roBrowserLegacy (browser client):** 1,643 files unchanged, 18 changed, 0 removed, 0 new of ours. 705,726 original lines: 705,706 still the same (170,795 of them common), 838 changed or added by us (99 common), 20 removed.
 - **roBrowserLegacy-RemoteClient-JS (file server):** 39 files unchanged, 0 changed, 24 removed, 0 new of ours. 10,199 original lines: 7,918 still the same (2,397 of them common), 0 changed or added by us (0 common), 2,281 removed.
-- **Our own code (repository):** 235 files, 220,162 lines (10,190 common). 38,182 of those lines are documents (.md).
+- **Our own code (repository):** 237 files, 221,668 lines (10,344 common). 38,458 of those lines are documents (.md).
 
-So almost all engine code is still the original. Not counting common lines, 2,925,325 original lines are still theirs. In rAthena that is 1,364,128 lines of database tables (`db/`), 616,760 of stock NPC scripts (`npc/`), 253,307 of C++ source (`src/`) and the rest in libraries, settings and documents. In roBrowser, 508,174 lines of its `src/`. Our edits inside the engines' own files are small: 700 lines. We also add 4 new files of ours to rAthena's source (472 lines, copied from `umiro/rathena/tools/`). Most of umiRO lives in our own files instead (last table).
+So almost all engine code is still the original. Not counting common lines, 2,925,324 original lines are still theirs. In rAthena that is 1,364,128 lines of database tables (`db/`), 616,760 of stock NPC scripts (`npc/`), 253,306 of C++ source (`src/`) and the rest in libraries, settings and documents. In roBrowser, 508,174 lines of its `src/`. Our edits inside the engines' own files are small: 927 lines. We also add 4 new files of ours to rAthena's source (486 lines, copied from `umiro/rathena/tools/`). Most of umiRO lives in our own files instead (last table).
 
 ## Where each original came from
 
@@ -36,10 +36,10 @@ Compared: the clean checkout against the copy in the `umiro-world:loki` image, w
 | doc | 114 | 0 | 0 | 0 | 30,413 | 30,413 (7,048) | 0 (0) | 0 |
 | npc | 1,178 | 0 | 0 | 0 | 819,886 | 819,886 (203,126) | 0 (0) | 0 |
 | sql-files | 107 | 0 | 0 | 0 | 6,164 | 6,164 (679) | 0 (0) | 0 |
-| src | 2,740 | 11 | 0 | 4 | 365,638 | 365,632 (112,325) | 560 (100) | 6 |
+| src | 2,739 | 12 | 0 | 4 | 365,638 | 365,631 (112,325) | 575 (101) | 7 |
 | tools | 34 | 0 | 0 | 0 | 2,613 | 2,613 (577) | 0 (0) | 0 |
 | (top files) | 19 | 0 | 0 | 0 | 12,653 | 12,653 (3,404) | 0 (0) | 0 |
-| **All** | **4,927** | **11** | **0** | **4** | **2,779,333** | **2,779,327 (388,913)** | **560 (100)** | **6** |
+| **All** | **4,926** | **12** | **0** | **4** | **2,779,333** | **2,779,326 (388,913)** | **575 (101)** | **7** |
 
 22 binary files (not compared line by line): .dll 6, .lib 6, .dat 5, .png 2, .mwb 1, .vpp 1, .scpt 1.
 
@@ -56,9 +56,10 @@ Compared: the clean checkout against the copy in the `umiro-world:loki` image, w
 | `src/map/guild.cpp` | 2,763 | 2,763 | 4 (2) | 0 |
 | `src/char/char_logif.cpp` | 891 | 891 | 2 (0) | 0 |
 | `src/common/mmo.hpp` | 1,219 | 1,218 | 1 (0) | 1 |
+| `src/login/login.hpp` | 241 | 240 | 1 (0) | 1 |
 | `src/map/mob.cpp` | 7,380 | 7,380 | 2 (0) | 0 |
 | `src/map/script.cpp` | 28,660 | 28,660 | 1 (0) | 0 |
-| `src/map/umiro_races.hpp` (new, ours: copied from umiro/rathena/tools/umiro_races.hpp) | 0 | 0 | 236 (45) | 0 |
+| `src/map/umiro_races.hpp` (new, ours: copied from umiro/rathena/tools/umiro_races.hpp) | 0 | 0 | 250 (46) | 0 |
 | `src/map/umiro_teams.hpp` (new, ours: copied from umiro/rathena/tools/umiro_teams.hpp) | 0 | 0 | 130 (25) | 0 |
 | `src/char/umiro_slots.hpp` (new, ours: copied from umiro/rathena/tools/umiro_slots.hpp) | 0 | 0 | 59 (12) | 0 |
 | `src/map/umiro_skull.hpp` (new, ours: copied from umiro/rathena/tools/umiro_skull.hpp) | 0 | 0 | 47 (8) | 0 |
@@ -76,11 +77,11 @@ Compared: the clean checkout against the patched source the client image is buil
 | docs | 37 | 0 | 0 | 0 | 6,882 | 6,882 (1,798) | 0 (0) | 0 |
 | rathena | 4 | 0 | 0 | 0 | 51 | 51 (8) | 0 (0) | 0 |
 | roBrowserLegacy-RemoteClient-PHP | 1 | 0 | 0 | 0 | 0 | 0 (0) | 0 (0) | 0 |
-| src | 1,414 | 17 | 0 | 0 | 669,755 | 669,735 (161,561) | 612 (76) | 20 |
+| src | 1,413 | 18 | 0 | 0 | 669,755 | 669,735 (161,561) | 838 (99) | 20 |
 | tests | 101 | 0 | 0 | 0 | 8,685 | 8,685 (2,386) | 0 (0) | 0 |
 | vite | 2 | 0 | 0 | 0 | 59 | 59 (21) | 0 (0) | 0 |
 | (top files) | 24 | 0 | 0 | 0 | 2,731 | 2,731 (580) | 0 (0) | 0 |
-| **All** | **1,644** | **17** | **0** | **0** | **705,726** | **705,706 (170,795)** | **612 (76)** | **20** |
+| **All** | **1,643** | **18** | **0** | **0** | **705,726** | **705,706 (170,795)** | **838 (99)** | **20** |
 
 25 binary files (not compared line by line): .png 21, .ico 1, .gif 1, .jpg 1, .wasm 1.
 
@@ -88,16 +89,17 @@ Compared: the clean checkout against the patched source the client image is buil
 
 | File | Original lines | Same | Changed by us (common) | Removed |
 |---|---:|---:|---:|---:|
-| `src/UI/Components/CharCreate/CharCreateCommon.js` | 1,122 | 1,116 | 390 (37) | 6 |
+| `src/UI/Components/CharCreate/CharCreateCommon.js` | 1,122 | 1,116 | 601 (56) | 6 |
 | `src/UI/Components/WinLogin/WinLoginCommon.js` | 210 | 208 | 38 (9) | 2 |
+| `src/Engine/CharEngine.js` | 860 | 857 | 36 (7) | 3 |
 | `src/Engine/LoginEngine.js` | 1,120 | 1,120 | 39 (10) | 0 |
 | `src/UI/Components/CharSelect/CharSelectCommon.js` | 1,551 | 1,551 | 36 (7) | 0 |
-| `src/Engine/CharEngine.js` | 860 | 857 | 27 (5) | 3 |
 | `src/UI/Components/WinLogin/WinLoginV2/WinLoginV2.css` | 85 | 85 | 17 (1) | 0 |
 | `src/Controls/EntityControl.js` | 610 | 610 | 16 (3) | 0 |
 | `src/UI/Components/CharSelect/CharSelectV4/CharSelectV4.css` | 264 | 264 | 13 (1) | 0 |
 | `src/Renderer/Entity/EntityView.js` | 1,243 | 1,241 | 9 (1) | 2 |
 | `src/Renderer/Entity/EntityRender.js` | 1,883 | 1,882 | 8 (1) | 1 |
+| `src/Engine/MapEngine/NPC.js` | 443 | 443 | 6 (2) | 0 |
 | `src/Core/FileManager.js` | 770 | 769 | 4 (0) | 1 |
 | `src/UI/Components/WinLogin/WinLoginV2/WinLoginV2.html` | 46 | 45 | 4 (0) | 1 |
 | `src/UI/UIManager.js` | 318 | 318 | 5 (1) | 0 |
@@ -157,25 +159,25 @@ Compared: the clean checkout against `/app` in the `umiro-client:latest` image. 
 
 ## Our own code (in the repository)
 
-All of this is written by us. Counted from the working copy (committed and new files).
+All of this is written by us. Counted from the working copy (committed and new files). aRO's and ScholahRO's own files are counted in their own lists: [aro/code.md](aro/code.md) and [scholah/code.md](scholah/code.md).
 
 | Folder | Files | Lines | Common | Of which documents (.md) |
 |---|---:|---:|---:|---:|
-| includes/uhub/src/features/umiro | 3 | 1,001 | 207 | 0 files, 0 lines |
-| umiro (top files) | 8 | 4,942 | 759 | 4 files, 4,662 lines |
+| includes/uhub/src/features/umiro | 3 | 1,094 | 217 | 0 files, 0 lines |
+| umiro (top files) | 8 | 5,262 | 793 | 4 files, 4,935 lines |
 | umiro/client (top files) | 12 | 2,325 | 161 | 0 files, 0 lines |
-| umiro/client/play | 2 | 202 | 21 | 0 files, 0 lines |
-| umiro/client/robrowser | 3 | 928 | 127 | 0 files, 0 lines |
-| umiro/db | 1 | 15 | 0 | 0 files, 0 lines |
-| umiro/itemAndSprite_List | 22 | 34,138 | 187 | 21 files, 33,432 lines |
-| umiro/portal | 7 | 2,220 | 361 | 0 files, 0 lines |
+| umiro/client/play | 2 | 236 | 24 | 0 files, 0 lines |
+| umiro/client/robrowser | 3 | 1,161 | 150 | 0 files, 0 lines |
+| umiro/db | 1 | 19 | 0 | 0 files, 0 lines |
+| umiro/itemAndSprite_List | 23 | 34,274 | 200 | 21 files, 33,435 lines |
+| umiro/portal | 7 | 2,414 | 387 | 0 files, 0 lines |
 | umiro/quests | 4 | 88 | 13 | 4 files, 88 lines |
-| umiro/rathena (top files) | 2 | 412 | 43 | 0 files, 0 lines |
-| umiro/rathena/npc | 110 | 30,610 | 7,582 | 0 files, 0 lines |
-| umiro/rathena/tools | 18 | 2,344 | 199 | 0 files, 0 lines |
+| umiro/rathena (top files) | 2 | 417 | 43 | 0 files, 0 lines |
+| umiro/rathena/npc | 110 | 30,737 | 7,602 | 0 files, 0 lines |
+| umiro/rathena/tools | 18 | 2,382 | 200 | 0 files, 0 lines |
 | umiro/rathena/worlds | 29 | 135,574 | 39 | 0 files, 0 lines |
-| umiro/tests | 14 | 5,363 | 491 | 0 files, 0 lines |
-| **All** | **235** | **220,162** | **10,190** | **38,182 lines** |
+| umiro/tests | 15 | 5,685 | 515 | 0 files, 0 lines |
+| **All** | **237** | **221,668** | **10,344** | **38,458 lines** |
 
 ## Run it again
 

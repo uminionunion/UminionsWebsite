@@ -692,6 +692,10 @@ two new servers". "Play aRO" goes in the empty space under Loki's card, ScholahR
   red skulls in the client patches.
 - **Optional `.env` lines** (each falls back to Salem's server password when left out):
   `UMIRO_ARO_SERVER_PASSWORD=` and `UMIRO_SCHOLAH_SERVER_PASSWORD=`.
+- **Their own lists of sprites and code** (Salem, 2026-12-31: "each in its own readme list of sprites and code so we can grow those two
+  seperately than the other 3"): `itemAndSprite_List/aro/` and `itemAndSprite_List/scholah/` (README with "Salem's changes" for that
+  server, items, monsters, maps, NPC looks, and code.md with every file it runs and whose it is), made by
+  `itemAndSprite_List/tools/server-lists.py`. The main list and code-origins.md now cover Loki's, Salem's and Athena's servers.
 - **Tests:** `tests/e2e-play.mjs` with `UMIRO_WORLDS=aro,scholah` (plays both as id 1; checks other members and signed-out visitors
   don't see them and the bridge refuses them); `tests/e2e-salem-deep.mjs` with `UMIRO_DEEP_WORLD=aro` or `scholah` runs Salem's deep
   checks on a copy (the portal needs `UMIRO_TESTS_OPEN_COPIES=yes-tests-only` for that, because the deep test makes new members, and

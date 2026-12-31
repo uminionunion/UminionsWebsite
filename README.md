@@ -6242,6 +6242,16 @@ permission").
   neither this computer nor the VPS.
 - **Undo:** `git revert` this commit.
 
+### 22.086 V4.01.14 ReadmePatchUpdate: umiRO code comparison remade, aRO and ScholahRO get their own lists (2026-12-31)
+
+Salem (12:04 UTC): redo the code comparison, and "count all the stuff in aRO and ScholahRO each in its own readme list of sprites and
+code so we can grow those two seperately than the other 3".
+
+- `umiro/itemAndSprite_List/code-origins.md` remade; `umiro/itemAndSprite_List/aro/` and `scholah/` (README, items, monsters, maps,
+  NPC looks, code.md) by the new `umiro/itemAndSprite_List/tools/server-lists.py`; `umiro/rathena/tools/gen-item-sprite-list.py`
+  (worlds and `--own-only`); `umiro/itemAndSprite_List/tools/compare-code.py` (aRO and ScholahRO counted apart).
+- Tests: `uhub-api/tests/aro-scholah.test.mjs`.
+
 ### 22.085 V4.01.13 minatureChange: umiRO aRO and ScholahRO, two copies of Salem's Server for user ids 1 and 3 (2026-12-31)
 
 Salem (05:10 UTC, part D): two new servers, "aRO" ("AfricanRO") and "ScholahRO", that "work exactly like Salem's Server", seen only by

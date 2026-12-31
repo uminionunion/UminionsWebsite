@@ -72,3 +72,24 @@ test("aRO and ScholahRO: the window's buttons, the game page and the client", as
   assert.match(skin, /w === 'salem' \|\| w === 'loki' \|\| w === 'aro' \|\| w === 'scholah' \? \{ races: null, powers: true \}/, 'every race on the copies');
   assert.match(await read('uhub-api/server/union-tokens.ts'), /aro: "aRO", scholah: "ScholahRO"/);
 });
+
+test("aRO and ScholahRO: each has its own list of sprites and code (Salem, 2026-12-31)", async () => {
+  for (const [world, name] of [['aro', 'aRO'], ['scholah', 'ScholahRO']]) {
+    const dir = `umiro/itemAndSprite_List/${world}`;
+    const readme = await read(`${dir}/README.md`);
+    assert.match(readme, new RegExp(`## Salem's changes for ${name}`));
+    assert.match(readme, new RegExp(`server-lists.py /path/to/rathena ${world}`));
+    assert.match(await read(`${dir}/items.md`), new RegExp(`## ${name}'s own items`));
+    assert.match(await read(`${dir}/monsters.md`), new RegExp(`## ${name}'s own monsters`));
+    assert.match(await read(`${dir}/maps.md`), new RegExp(`## ${name}'s own maps`));
+    assert.match(await read(`${dir}/npc-looks.md`), new RegExp(`## Looks ${name}'s own NPCs wear`));
+    const code = await read(`${dir}/code.md`);
+    assert.match(code, new RegExp(`# ${name}: its code`));
+    assert.ok(code.includes(`umiro/rathena/worlds/${world}/scripts.conf`));
+    assert.ok(code.includes("shared with Salem's Server"));
+  }
+  const origins = await read('umiro/itemAndSprite_List/code-origins.md');
+  assert.ok(origins.includes('[aro/code.md](aro/code.md)'), 'the main comparison points to their own lists');
+  assert.doesNotMatch(origins, /worlds\/aro\//, 'and does not count their files');
+  assert.match(await read('umiro/itemAndSprite_List/README.md'), /\[aro\/README\.md\]\(aro\/README\.md\) and \[scholah\/README\.md\]/);
+});
