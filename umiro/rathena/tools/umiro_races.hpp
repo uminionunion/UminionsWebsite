@@ -54,6 +54,12 @@ inline bool umiro_race_class_knows(const map_session_data* sd, uint16 skill_id) 
 	const uint16 idx = skill_get_index(skill_id);
 	return sd != nullptr && idx > 0 && sd->status.skill[idx].id == skill_id && sd->status.skill[idx].lv > 0 && sd->status.skill[idx].flag == SKILL_FLAG_PERMANENT;
 }
+// BigPatch (Salem, 2026-12-31, A): race skills are for first classes only (Baby first classes count; second, transcendent, third
+// and fourth classes, rebirthed first classes and Super Novices don't). MerFolk and The Kind HolyUndeadFolk keep theirs in every class
+// (npc/umiro_races.txt).
+inline bool umiro_race_first_class(const map_session_data* sd) {
+	return sd != nullptr && (sd->class_ & (JOBL_2 | JOBL_UPPER | JOBL_THIRD | JOBL_FOURTH)) == 0;
+}
 inline bool umiro_race_town(int16 m) { return map_getmapflag(m, MF_TOWN) != 0; }
 inline bool umiro_race_woe(int16 m) { const map_data* md = map_getmapdata(m); return md != nullptr && mapdata_flag_gvg(md); }
 inline bool umiro_race_pvp(int16 m) { return map_getmapflag(m, MF_PVP) != 0; }
@@ -83,9 +89,13 @@ inline int64 umiro_race_damage(block_list* src, block_list* bl, int32 flag, int6
 	double m = 1.0;
 	// AlienFolk: physical attacks from people do nothing during PvP (not in the War of Emperium); range and magic still hurt.
 	if (rb == UR_ALIEN && a != nullptr && phys && bl != nullptr && umiro_race_pvp(bl->m) && !umiro_race_woe(bl->m)) return 0;
+	// Minotaurs and Ghosts are allies (Salem, 2026-12-31, BigPatch E.6, E.15): neither hurts the other with physical, ranged or magic
+	// attacks, except in the War of Emperium.
+	if (a != nullptr && bl != nullptr && !umiro_race_woe(bl->m) && ((ra == UR_MINOTAUR && rb == UR_GHOST) || (ra == UR_GHOST && rb == UR_MINOTAUR))) return 0;
 	// Ghost: double magic damage taken while cloaked; double damage dealt attacking out of Cloak.
-	if (rb == UR_GHOST && magic && umiro_race_cloaked(bl, false)) m *= 2.0;
-	if (ra == UR_GHOST && a != nullptr && umiro_race_cloaked(a, true)) m *= 2.0;
+	// BigPatch: the Cloak is a first-class race skill, so both Cloak rules go with it (an Assassin's own Cloaking gets neither).
+	if (rb == UR_GHOST && magic && umiro_race_first_class(reinterpret_cast<map_session_data*>(bl)) && umiro_race_cloaked(bl, false)) m *= 2.0;
+	if (ra == UR_GHOST && a != nullptr && umiro_race_first_class(a) && umiro_race_cloaked(a, true)) m *= 2.0;
 	// Earthlings: everything hurts twice as much.
 	if (rb == UR_EARTHLING) m *= 2.0;
 	// AquaFolk: a Frost Diver of a class that knows it does twice the damage.

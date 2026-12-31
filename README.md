@@ -6242,6 +6242,17 @@ permission").
   neither this computer nor the VPS.
 - **Undo:** `git revert` this commit.
 
+### 22.084 V4.01.12 BigPatch: umiRO race skills for first classes only, Salem's race words (2026-12-31)
+
+Salem (05:10 UTC): race skills "only for first class ... once they change to second class or transcendent or third class or fourth
+class or even rebirthed first class; these race skills do not follow them"; MerFolk and The Kind HolyUndeadFolk keep theirs in every
+class (05:17, 05:24). GlacialFolk cast Storm Gust; Dragons recover only sitting; Minotaurs and Ghosts are allies outside WoE; the race
+words on the creation screen in Salem's own text; the empty Create button after Ghost's question fixed.
+
+- `umiro/rathena/npc/umiro_races.txt` (`F_UmiRaceBonus`, `OnRaceTick`), `umiro/rathena/tools/umiro_races.hpp`
+  (`umiro_race_first_class`, the Minotaur and Ghost truce), `umiro/client/robrowser/patch-skin-tone.mjs` (race words, the Create fix).
+- Tests: deep part `raceclasses`; `uhub-api/tests/big-patch.test.mjs`. umiro/README.md Round 13.
+
 ### 22.083 V4.01.11 MinorPatchUpdate: umiRO creation screen in pages, Ghost asks before the store, Dryads (2026-12-31)
 
 Salem (02:03 UTC): the episode box only when more than one Athena episode is open, newest by default; "Base" and "Job" with capitals;

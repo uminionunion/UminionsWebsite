@@ -619,13 +619,13 @@ then `$C up -d`.
 | 4 | LightningFolk (golden yellow) | +1.25 AGI and +1.25 LUK a level. |
 | 6 | ChocolateBears (brown) | +1% HP a level; immune to poison, stun, freeze and stone; sleep lasts 3x and nothing wakes them; a level 1 Land Protector with no gemstones. |
 | 7 | OnyxShadows (black) | +1% VIT and +1% SP a level, +1.25% DEF and MDEF a level; a level 1 Guillotine Fist with no prerequisites. |
-| 8 | Dragons (pink) | +2.25 STR and +2.25 INT a level; +15 HP and SP a level every 6 seconds while sitting; a Talkie Box with no trap, one at a time. |
-| 9 | Minotaurs (purple) | +1.25 INT and +1.25% MATK a level; a level 7 Bash. |
+| 8 | Dragons (pink) | +2.25 STR and +2.25 INT a level; +15 HP and SP a level every 6 seconds while sitting, and no natural recovery standing (BigPatch); a Talkie Box with no trap, one at a time (first classes only). |
+| 9 | Minotaurs (purple) | +1.25 INT and +1.25% MATK a level; a level 7 Bash (first classes only); allies of the Ghosts: neither hurts the other outside WoE (BigPatch). |
 | 10 | Dryads (darker green) | +1.25 DEX and +1% ranged damage a level; a level 1 Spider Web with no cobweb (not in towns; one at a time; 4x the wait); a Professor who knows Spider Web keeps up to 6. |
 | 11 | MerFolk (blue) | A level 2 Deluge around them, free; it washes out Fire Walls near them; a level 1 Water Ball. |
 | 12 | The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!! (red) | +1.25 STR a level; a level 2 Fire Wall behind them as they walk (half the SP; not in towns or within 20 cells of a portal); immune to Spider Web; freeze lasts twice as long. |
 | 13 | AlienFolk (bright orange) | Physical attacks from people do nothing to them during PvP (not in WoE); ranged and magic still hurt. |
-| 14 | GlacialFolk (deep navy blue) | A level 2 Storm Gust around them every 6 seconds (not in towns); +0.25% MATK and MDEF a level; a level 2 Ice Wall behind them as they walk (half the SP; not in WoE, towns, or within 20 cells of a portal). |
+| 14 | GlacialFolk (deep navy blue) | +0.25% MATK and MDEF a level; a level 2 Storm Gust they cast (BigPatch; ~~one laid around them by itself~~) and a level 2 Ice Wall behind them as they walk (half the SP; not in WoE, towns, or within 20 cells of a portal); both first classes only. |
 | 15 | Earthlings (very light green) | Everything hurts twice as much; poison, stun, freeze and stone last twice as long; ASPD 0.01% slower a level; +3.25 LUK and +1.25% crit damage a level; only Earthlings found guilds with an Emperium; born carrying one. |
 | 16 | The Kind HolyUndeadFolk (dark gray) | A level 3 Heal that heals from 8 AM to 8 PM and hurts from 8 PM to 8 AM (Eastern); immune to poison, stone and sleep; a level 5 Enchant Poison. |
 | 17 | The-FreshWater-RiverAquaPpl (aqua) | Immune to freeze; +0.1% ASPD a level; a level 2 Frost Diver (1 second cast, 10 second wait, not in WoE); a class that knows Frost Diver does double damage with it. |
@@ -668,6 +668,33 @@ then `$C up -d`.
   Mirror, every other tester female with its own hairstyle, a class change, a skill and a quest each), part `creation`;
   `tests/e2e-athena-races.mjs` (Athena's three races, Chapter 7, Episode 1, guilds); `portal/tests` (`racesForWorld`).
 
+## Round 13, BigPatch (V4.01.12, Salem 2026-12-31, 05:10 to 05:24 UTC): race skills for first classes, Salem's race words
+
+- **Race skills are for first classes only.** Salem: "these special skills like cloak and fire wall and frost driver and storm gust
+  acquired through picking a race; is only for first class". First classes: Novice, Swordman, Mage, Archer, Acolyte, Thief, Merchant,
+  Gunslinger, Ninja, TaeKwon, and their Baby versions. Second, transcendent, third and fourth classes, rebirthed first classes and Super
+  Novices lose the race's skills ("they grew out of them"); the race's colour, stat bonuses and other effects stay and keep growing.
+  - Lost after first class: Land Protector (ChocolateBears), Guillotine Fist (OnyxShadows), Talkie Box (Dragons), Bash (Minotaurs),
+    Spider Web (Dryads), the Fire Wall trail (FireHorses), Storm Gust and the Ice Wall trail (GlacialFolk), Frost Diver (AquaPpl), and
+    Ghost's Cloak with both of its damage rules.
+  - **Kept in every class:** MerFolk's Deluge around them and Water Ball, and The Kind HolyUndeadFolk's Heal and Enchant Poison
+    (Salem, 05:17 and 05:24 UTC).
+  - Where: `F_UmiRaceBonus` in `npc/umiro_races.txt` (`if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH)))` around the
+    skills; the bonus is worked out again at every job change), the walls in `OnRaceTick` (`.@first`), and Ghost's Cloak rules in
+    `tools/umiro_races.hpp` (`umiro_race_first_class`). A class that learns one of these skills itself keeps its own.
+- **GlacialFolk cast their Storm Gust** (level 2) instead of one laid around them by itself every 6 seconds.
+- **Dragons recover HP and SP only while sitting** ("unable to heal HP and SP if not sitting": `bonus bNoRegen` 1 and 2, with the
+  +15 per level every 6 seconds while sitting).
+- **Minotaurs and Ghosts are allies:** neither hurts the other with physical, ranged or magic attacks, except in the War of Emperium
+  (`umiro_race_damage`).
+- **The creation screen's race words** are Salem's own (E.1 to E.15), shown line by line under the name box.
+- **Fix:** after Ghost's question and "Let's Check Out Something Else", picking another race left the Create button empty (it kept the
+  button's words from before roBrowser wrote "Create"). It now keeps them only when Ghost's price goes on.
+- These rules are for every world with races: Loki's, Salem's, Athena's (where the races' powers open at Chapter 7, Episode 1) and the
+  coming aRO and ScholahRO.
+- Test: `UMIRO_DEEP_ONLY=raceclasses` in `tests/e2e-salem-deep.mjs` (every race skill across 16 classes, MerFolk and HolyUndeadFolk in
+  every class, Ghost's Cloak, the FireHorse walls); `uhub-api/tests/big-patch.test.mjs`.
+
 ## Round 12, MinorPatchUpdate (V4.01.11, Salem 2026-12-31, 02:03 UTC): the creation screen in pages, Ghost asks first, Dryads
 
 - **"Athena's episode:" only when there is a choice.** The box under "Chapter 1, Episode 1" (`AthenaEpisodeBox` in `UmiroGame.tsx`)
@@ -688,7 +715,7 @@ then `$C up -d`.
     costs 1 unionToken to unlock (for its lvl 10 Cloak), and you have none on uminion.com. ..." with two buttons: **Let's Go Ghost!**
     (opens the store's checkout with the 1-token pack) and **Let's Check Out Something Else** (closes the question). While Ghost waits,
     the screen asks uminion.com again every 5 seconds; once the token is in, the button is Create again and makes the Ghost.
-- **HumanDruids is now called Dryads** everywhere (the creation screen, the Union Mirror, the game's messages, the portal, this README).
+- **The darker green race is now called Dryads** (its old name is gone) everywhere (the creation screen, the Union Mirror, the game's messages, the portal, this README).
   Its number (10), colour and powers are unchanged, so characters keep it.
 
 ## Round 11, MiiiiniPatch (V4.01.10, Salem 2026-12-30, 15:22 UTC): unionTokens from the store, 1-token slots, the 100-token Mirror

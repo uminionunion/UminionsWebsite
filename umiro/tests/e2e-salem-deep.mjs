@@ -102,15 +102,29 @@ function findMob(buf, name, from = 0) {
   return found;
 }
 /** Our level in a skill, from the last skill list the server sent (ZC_SKILLINFO_LIST 0x010f, 37-byte entries: id, kind, level). */
-function skillLevelOf(buf, skill) {
+function skillLevelOf(buf, skill, from = 0) {
   let lv;
-  for (let at = 0; at + 4 <= buf.length; at++) {
+  for (let at = from; at + 4 <= buf.length; at++) {
     if (buf.readUInt16LE(at) !== 0x010f) continue;
     const len = buf.readUInt16LE(at + 2);
     if (len < 4 || at + len > buf.length || (len - 4) % 37) continue;
     for (let e = at + 4; e + 37 <= at + len; e += 37) if (buf.readUInt16LE(e) === skill) lv = buf.readUInt16LE(e + 6);
   }
   return lv;
+}
+/** The level of a skill in the newest skill list after `from` (0 when that list doesn't have it; undefined with no list). */
+function skillInLastList(buf, skill, from = 0) {
+  let last = -1;
+  for (let at = from; at + 4 <= buf.length; at++) {
+    if (buf.readUInt16LE(at) !== 0x010f) continue;
+    const len = buf.readUInt16LE(at + 2);
+    if (len < 4 || at + len > buf.length || (len - 4) % 37) continue;
+    last = at;
+  }
+  if (last < 0) return undefined;
+  const len = buf.readUInt16LE(last + 2);
+  for (let e = last + 4; e + 37 <= last + len; e += 37) if (buf.readUInt16LE(e) === skill) return buf.readUInt16LE(e + 6);
+  return 0;
 }
 /** Our character's look flags (ZC_STATE_CHANGE3 0x0229: id, body, health, effect): hiding 0x2, cloaking 0x4, Peco 0x20. */
 function lastEffect(buf, aid, from = 0) {
@@ -1585,6 +1599,11 @@ async function racesPart() {
   assert.equal(await gmWarp(a.mc, a.charName, 'prt_fild08', 200, 200), 'prt_fild08');
   // Basic Skill: a Novice sits from Basic Skill level 3. (@heal -5000 fells the tester, and the fallen don't sit.)
   await a.cmd('@allskill', 900); await a.cmd('@heal -400 0', 900);
+  // BigPatch (Salem, 2026-12-31, E.5): standing, a Dragon recovers nothing by itself.
+  const stand0 = hpOf(a);
+  await sleep(9000);
+  const stand1 = hpOf(a);
+  check(`Dragons standing: HP ${stand0} -> ${stand1} in 9 s (no natural recovery)`, stand1 <= stand0);
   const low = hpOf(a), top = lastPar(a.mc.buf, 6);
   a.mc.ws.send(Buffer.concat([u16(0x0437), u32(0), Buffer.from([2])])); // sit
   await sleep(7500);
@@ -1620,7 +1639,8 @@ async function racesPart() {
   let w = await walking(a, 'The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!');
   check(`FireHorses walking: ${w.n} ground effects laid (Fire Wall), SP ${w.sp0} -> ${w.sp1}`, w.n > 0 && w.sp1 < w.sp0);
   w = await walking(a, 'GlacialFolk');
-  check(`GlacialFolk walking: ${w.n} ground effects laid (Storm Gust, Ice Wall)`, w.n > 1);
+  // BigPatch (Salem, 2026-12-31, B and E.11): Storm Gust is a skill they cast (~~one laid around them by itself~~); Ice Walls as they walk.
+  check(`GlacialFolk: Storm Gust level ${skillLevelOf(a.mc.buf, 89)} to cast; walking laid ${w.n} ground effects (Ice Wall)`, skillLevelOf(a.mc.buf, 89) === 2 && w.n > 0);
   w = await walking(a, 'MerFolk');
   check(`MerFolk walking: ${w.n} ground effects laid (Deluge)`, w.n > 0);
   // ... and none in a town.
@@ -1645,6 +1665,14 @@ async function racesPart() {
   await b.cmd('@set umi_race 14', 600); // AlienFolk
   let h = await swing();
   check(`AlienFolk hit by a person in PvP: ${h.hits} hits for ${h.total} (should be 0)`, h.hits > 0 && h.total === 0);
+  // BigPatch (Salem, 2026-12-31, E.6, E.15): Minotaurs and Ghosts can't hurt each other outside the War of Emperium.
+  await a.cmd('@set umi_race 10', 600); await b.cmd('@set umi_race 2', 600); await b.cmd('@alive', 600); await b.cmd('@heal 99999 0', 600);
+  h = await swing();
+  check(`a Minotaur hitting a Ghost in PvP: ${h.hits} hits for ${h.total} (should be 0)`, h.hits > 0 && h.total === 0);
+  await a.cmd('@set umi_race 2', 600); await b.cmd('@set umi_race 10', 600);
+  h = await swing();
+  check(`a Ghost hitting a Minotaur in PvP: ${h.hits} hits for ${h.total} (should be 0)`, h.hits > 0 && h.total === 0);
+  await a.cmd('@set umi_race 4', 600); // back to LeaveMeAlone
   // A short round each, the tester healed in between (a long one can fell a level 50 tester and end the swings).
   // A fallen tester takes no heal, so @alive first; short rounds (double damage can fell even a level 99 tester in a few seconds).
   const fresh = async () => { await b.cmd('@alive', 600); await b.cmd('@heal 99999 0', 600); };
@@ -1718,7 +1746,99 @@ async function racesPart() {
   return ok;
 }
 
-const parts = { start: startPart, tokens: tokensPart, tokens2: tokens2Part, quests: questPart, wilds: wildsPart, jobs: jobsPart, mounts: mountsPart, hidden: hiddenPart, woe: woePart, weather: weatherPart, classes: classesPart, skins: skinsPart, wanderers: wanderersPart, festival: festivalPart, treasure: treasurePart, today: todayPart, name: namePart, creation: creationPart, weapons: weaponsPart, teams: teamsPart, races: racesPart };
+// ---------------------------------------------------------------- race skills by class (Salem, 2026-12-31, BigPatch A)
+// "these special skills ... acquired through picking a race; is only for first class" (Novice, Swordman, Mage, Archer, Acolyte, Thief,
+// Merchant, Gunslinger, Ninja, TaeKwon, and the Baby versions); second, transcendent, third and fourth classes, rebirthed first classes
+// and Super Novices lose them, keeping the stat bonuses; MerFolk and The Kind HolyUndeadFolk keep theirs in every class.
+async function raceClassesPart() {
+  let ok = true;
+  const check = (label, cond) => { note('Race skills by class', `${cond ? 'ok' : 'WRONG'}: ${label}`); if (!cond) ok = false; };
+  const pick = async (t, name) => {
+    assert.equal(await gmWarp(t.mc, t.charName, 'umi_town', 138, 140), 'umi_town');
+    await t.cmd('@item 1500001 100', 700);
+    const r = await talk(t.mc, 'Union Mirror', [name, (o) => o.findIndex((x) => x.startsWith('Change to'))], { timeout: 40000 });
+    await sleep(800);
+    return r.said.some((x) => x.startsWith(`There you are: ${name}.`));
+  };
+  const FIRST = [[0, 'Novice'], [2, 'Mage'], [24, 'Gunslinger'], [25, 'Ninja'], [4046, 'TaeKwon'], [4025, 'Baby Mage']];
+  const LATER = [[9, 'Wizard'], [7, 'Knight'], [23, 'Super Novice'], [4001, 'High Novice'], [4010, 'High Wizard'], [4047, 'Star Gladiator'],
+    [4215, 'Rebellion'], [4055, 'Warlock'], [4054, 'Rune Knight'], [4252, 'Dragon Knight']];
+  const t = await tester('RkA', 0, { sex: 'F' });
+  await t.cmd('@blvl 98', 1200);
+  const asJob = async (job) => { await t.cmd(`@jobchange ${job}`, 1400); };
+  const levelAs = async (job, skill) => { const from = t.mc.buf.length; await asJob(job); await sleep(400); return skillInLastList(t.mc.buf, skill, from); };
+  // The races whose skills stay with first classes, and one stat bonus each that every class keeps (ZC_COUPLESTATUS type, at least).
+  const races = [['ChocolateBears', [288]], ['OnyxShadows', [271]], ['Dragons', [125], [13, 222]], ['Minotaurs', [5], [16, 123]],
+    ['Dryads', [405], [17, 123]], ['GlacialFolk', [89]], ['The-FreshWater-RiverAquaPpl', [15]]];
+  for (const [name, skills, stat] of races) {
+    await asJob(2); // a Mage picks the race
+    check(`${name} picked`, await pick(t, name));
+    for (const [job, jobName] of [...FIRST, ...LATER]) {
+      const from = t.mc.buf.length;
+      const lv = [];
+      for (const sk of skills) lv.push(await levelAs(job, sk));
+      const first = FIRST.some(([j]) => j === job);
+      // A class that learns the skill itself keeps its own (a Wizard's Storm Gust and Frost Diver, ...): @jobchange gives no skill points,
+      // so a later class here knows none of its own skills and shows only what the race gives.
+      const has = lv.every((x) => x > 0), none = lv.every((x) => !x);
+      let line = `${name} as ${jobName}: ${skills.map((sk, i) => `skill ${sk} level ${lv[i]}`).join(', ')} (${first ? 'has them' : 'lost'})`;
+      let good = first ? has : none;
+      // the newest bonus the server sent (it sends one only when it changes, so a bonus that stays shows its last value)
+      if (stat) { const v = statBonus(t.mc.buf, stat[0]); line += `, stat ${stat[0]} +${v} (kept)`; good = good && v >= stat[1]; }
+      check(line, good);
+    }
+  }
+  // Ghost: the Cloak only for first classes.
+  await asJob(2); await t.cmd('@item 1500001 1', 900); // Ghost from Salem outside the Payon weapon shop (the Mirror doesn't sell it)
+  assert.equal(await gmWarp(t.mc, t.charName, 'payon', 141, 155), 'payon');
+  const g = await talk(t.mc, 'Salem', ['Buy with Union Tokens', 'The Ghost race (1 token)', 'Become Ghost for 1 Union Token'], { timeout: 20000 });
+  await sleep(1200);
+  check(`Ghost bought (${g.said.slice(-1)})`, g.said.some((x) => x.startsWith('Done: you are Ghost')));
+  for (const [job, jobName] of [[4025, 'Baby Mage'], [9, 'Wizard'], [2, 'Mage'], [4013, 'Assassin Cross']]) { // never the job it already has (no new skill list)
+    const lv = await levelAs(job, 135);
+    const first = job === 2 || job === 4025;
+    check(`Ghost as ${jobName}: Cloak level ${lv} (${first ? 'has it' : 'lost'})`, first ? lv === 10 : !lv);
+  }
+  // MerFolk keep Water Ball and the Deluge around them in every class.
+  await asJob(2);
+  check('MerFolk picked', await pick(t, 'MerFolk'));
+  for (const [job, jobName] of [...FIRST, ...LATER]) {
+    const lv = await levelAs(job, 86);
+    check(`MerFolk as ${jobName}: Water Ball level ${lv} (kept in every class)`, lv === 1);
+  }
+  const walk = (who, x, y) => who.mc.ws.send(Buffer.concat([u16(0x035f), Buffer.from([x >> 2, ((x & 3) << 6) | (y >> 4), (y & 0xf) << 4])]));
+  const lays = async (job) => {
+    await asJob(job);
+    assert.equal(await gmWarp(t.mc, t.charName, 'prt_fild08', 200, 200), 'prt_fild08');
+    await t.cmd('@heal 0 9999', 600);
+    const from = t.mc.buf.length;
+    for (const [x, y] of [[205, 200], [210, 200], [210, 205], [205, 205], [200, 205]]) { walk(t, x, y); await sleep(3200); }
+    return unitsBy(t.mc.buf, t.aid, from).n;
+  };
+  for (const [job, jobName] of [[9, 'Wizard'], [4010, 'High Wizard'], [4055, 'Warlock'], [4252, 'Dragon Knight']]) {
+    const n = await lays(job);
+    check(`MerFolk as ${jobName}: ${n} Deluges laid while walking (kept)`, n > 0);
+  }
+  // The Kind HolyUndeadFolk keep Heal and Enchant Poison in every class too (Salem, 2026-12-31 05:24 UTC).
+  await asJob(2);
+  check('The Kind HolyUndeadFolk picked', await pick(t, 'The Kind HolyUndeadFolk'));
+  for (const [job, jobName] of [...FIRST, ...LATER]) {
+    const heal = await levelAs(job, 28);
+    const ep = skillInLastList(t.mc.buf, 138);
+    check(`The Kind HolyUndeadFolk as ${jobName}: Heal level ${heal}, Enchant Poison level ${ep} (kept in every class)`, heal === 3 && ep === 5);
+  }
+  // The walls: Fire Wall behind a first-class FireHorse only.
+  await asJob(2);
+  check('FireHorses picked', await pick(t, 'The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!'));
+  const fireMage = await lays(2);
+  const fireWiz = await lays(9);
+  check(`FireHorses walking as a Mage: ${fireMage} Fire Walls; as a Wizard: ${fireWiz} (should be 0)`, fireMage > 0 && fireWiz === 0);
+  await asJob(2);
+  t.mc.ws.close();
+  return ok;
+}
+
+const parts = { start: startPart, tokens: tokensPart, tokens2: tokens2Part, quests: questPart, wilds: wildsPart, jobs: jobsPart, mounts: mountsPart, hidden: hiddenPart, woe: woePart, weather: weatherPart, classes: classesPart, skins: skinsPart, wanderers: wanderersPart, festival: festivalPart, treasure: treasurePart, today: todayPart, name: namePart, creation: creationPart, weapons: weaponsPart, teams: teamsPart, races: racesPart, raceclasses: raceClassesPart };
 let allOk = true;
 for (const name of ONLY) {
   const started = Date.now();

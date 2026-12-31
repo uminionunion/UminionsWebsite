@@ -58,23 +58,23 @@ const UMIRO_DORAM = 4218;      // roBrowser's RACE.DORAM
 // takes Tan's colours (skin-palettes.mjs TONES[3]), so it no longer looks like Brown, and Tan's own square is gone.
 const UMIRO_SKIN_TONES = [
 	// [name, square colour, hidden, locked, what the race does (shown when the pointer rests on the square)]
-	['White', '#f6e3d6', true], ['Ghost', '#efc9a6', false, true, 'Locked: 1 Union Token. Can cast a level 10 Cloak; takes double magic damage while cloaked and deals double damage attacking out of Cloak.'],
+	['White', '#f6e3d6', true], ['Ghost', '#efc9a6', false, true, 'Extra: Able to cast a lvl 10 Cloak (Able to walk around while hidden).\\n-Deals Double Damage when attacking out of a Cloak.\\n-Takes Double Damage when attacked by Magic, WHILE, Cloaked.\\n-Are Allies with the Minotaurs (and so Ghosts are: immune from Physical, Range, and Magical attacks from The Minotaur Race (except in WoE).\\n-Locked: Costs 1-unionToken (All others races are free).'],
 	['Tan', '#d9a477', true],
-	['LeaveMeAlone', '#d9a477', false, false, '+0.01% attack speed per level, walks faster (like Increase AGI 7), and 1 in 20 physical or ranged hits on them turn the attacker to stone (level 4 Stone Curse; not in WoE or in towns).'],
-	['LightningFolk', '#e7c25a', false, false, '+1.25 AGI and +1.25 LUK per level.'],
+	['LeaveMeAlone', '#d9a477', false, false, 'Extra: +.01% ASPD per level-up.\\n-Walks Faster\\n-1 in 20 physical and/or range hits on them, may turn attacker to Stone (does not work in WoE or in Towns).'],
+	['LightningFolk', '#e7c25a', false, false, 'Extra: +1.25 AGI and +1.25 LUK per level-up'],
 	['Olive', '#a99a5b', true],
-	['ChocolateBears', '#8a5a3b', false, false, '+1% HP per level; immune to poison, stun, freeze and stone; sleep lasts 3x longer and nothing wakes them; a level 1 Land Protector with no gemstones.'],
-	['OnyxShadows', '#4a2f22', false, false, '+1% VIT and +1% SP per level, +1.25% DEF and MDEF per level, and a level 1 Guillotine Fist with no prerequisites.'],
-	['Dragons', '#f2a6c0', false, false, '+2.25 STR and +2.25 INT per level, +15 HP and SP recovery per level while sitting, and a Talkie Box with no trap (one at a time).'],
-	['Minotaurs', '#9b72c9', false, false, '+1.25 INT and +1.25% MATK per level, and a level 7 Bash.'],
-	['Dryads', '#2e7834', false, false, '+1.25 DEX and +1% ranged damage per level, and a level 1 Spider Web with no cobweb (fields, dungeons and PvP; one web at a time, 4x cooldown).'],
-	['MerFolk', '#6f97d6', false, false, 'A level 2 Deluge always around them (no SP) that washes out Fire Walls, and a level 1 Water Ball.'],
-	['The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!', '#d6342e', false, false, '+1.25 STR per level, a level 2 Fire Wall behind them as they walk (half SP), immune to Spider Web; freeze lasts twice as long.'],
-	['AlienFolk', '#ff8c1a', false, false, 'Immune to physical attacks from people during PvP (not in WoE); range and magic still hurt them.'],
-	['GlacialFolk', '#243880', false, false, 'A level 2 Storm Gust around them, +0.25% MATK and MDEF per level, and a level 2 Ice Wall behind them as they walk (half SP; not in WoE or towns).'],
-	['Earthlings', '#b0f0a0', false, false, 'Everything hurts twice as much and poison, stun, freeze and stone last twice as long; ASPD 0.01% slower per level; +3.25 LUK and +1.25% crit damage per level. Only Earthlings can found guilds from an Emperium, and they start with one.'],
-	['The Kind HolyUndeadFolk', '#606064', false, false, 'A level 3 Heal that heals from 8 AM to 8 PM and hurts from 8 PM to 8 AM; immune to poison, stone and sleep; a level 5 Enchant Poison.'],
-	['The-FreshWater-RiverAquaPpl', '#82e0ec', false, false, 'Immune to freeze, +0.1% ASPD per level, and a level 2 Frost Diver (1 second cast, 10 second delay; not in WoE).']
+	['ChocolateBears', '#8a5a3b', false, false, 'Extra: +1% HP per level-up.\\n-immune to poison, stun, freeze, and stone.\\n-Sleep lasts 3x longer (and nothing wakes them).\\n-are able to also cast a lvl 1 Land Protector (while using up no Gemstones).'],
+	['OnyxShadows', '#4a2f22', false, false, 'Extra: +1% VIT, +1% Max SP, +1.25% DEF, and +1.25% MDEF per level-up.\\n-Are able to cast a lvl 1 Guillotine Fist (with no pre-requisites).'],
+	['Dragons', '#f2a6c0', false, false, 'Extra: +2.25 STR and +2.25 INT per level-up.\\n+15 HP and SP recovery per level-up while sitting.\\n-Able to cast a Talkie Box (with no trap requirement).\\n-unable to heal HP and SP if not sitting.'],
+	['Minotaurs', '#9b72c9', false, false, 'Extra: +1.25 INT and +1.25% MATK per level-up.\\n-Are able to cast a lvl 7 Bash.\\n-Are Allies with the Ghosts (and so Minotaurs are: immune from Physical, Range, and Magical attacks from The Ghost Race (except in WoE).'],
+	['Dryads', '#2e7834', false, false, 'Extra: +1.25 DEX and +1% Ranged Damage per level-up.\\n-Able to cast a lvl 1 Spider Web (with no cobweb requirement; & a cooldown 4x as long).'],
+	['MerFolk', '#6f97d6', false, false, 'Extra: Walks around with a lvl 2 Deluge around them (that washes out Fire Walls).\\n-Able to cast a lvl 1 Water Ball'],
+	['The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!', '#d6342e', false, false, 'Extra: +1.25 STR per level-up.\\n-Constantly consuming SP to cast a lvl 2 Fire Wall behind them wherever they walk (but not in Towns)\\n-Immune to Spider Webs\\n-Freeze lasts twice as long.'],
+	['AlienFolk', '#ff8c1a', false, false, 'Extra: Immune to physical attacks from people during PvP (not in WoE); range and magic still hurt them.'],
+	['GlacialFolk', '#243880', false, false, 'Extra: .25% MATK and MDEF per level-up.\\n-Able to cast a lvl 2 Storm Gust.\\n-Constantly consuming SP to cast a lvl 2 Ice Wall behind them wherever they walk (but not in WoE or Towns).'],
+	['Earthlings', '#b0f0a0', false, false, 'Extra: +3.25 LUK and +1.25% Crit-Damage per level-up.\\n-Everything HURTS twice as much.\\n-Poison, Stun, Freeze, and Stone; lasts TWICE as long.\\n-ASPD gets .01% SLOWER per level-up.\\n-& Only Earthlings can create Guilds using Emperiums.'],
+	['The Kind HolyUndeadFolk', '#606064', false, false, 'Extra: Are able to cast a lvl 3 Heal that only heals from 8AM to 8PM (or else).\\n-immune to poison, stone, & sleep.\\n-Able to cast a lvl 5 Enchant Poison'],
+	['The-FreshWater-RiverAquaPpl', '#82e0ec', false, false, 'Extra: +.1% ASPD per level-up.\\n-Immune to Freeze.\\n- & Able to cast a lvl 2 Frost Diver (not in WoE)']
 ];
 // Races (Salem, 2026-12-28, MiniPatchOneMore): "Skin Tone" is now "Race:", first on Salem's and Loki's Servers ("All these skin tones are
 // for Salem's Server and Loki's Server"). The numbers stay those of the tones (characters keep theirs); White, Tan and Olive are
@@ -385,6 +385,7 @@ function umiroAddSkinPicker(root, model) {
 	aboutName.style.cssText = 'font-weight:bold;';
 	const aboutText = document.createElement('div');
 	aboutText.dataset.umiroRaceText = '1';
+	aboutText.style.cssText = 'white-space:pre-line;';
 	const aboutNote = document.createElement('div');
 	aboutNote.dataset.umiroRaceNote = '1';
 	aboutNote.style.cssText = 'margin-top:2px;color:#7c2d12;font-weight:bold;';
@@ -397,9 +398,17 @@ function umiroAddSkinPicker(root, model) {
 	const makeText = (ghostUnpaid) => {
 		const m = make();
 		if (!m) return;
-		if (m.dataset.umiroText === undefined) m.dataset.umiroText = m.textContent;
-		m.textContent = ghostUnpaid ? UMIRO_GHOST_MAKE : m.dataset.umiroText;
-		m.dataset.umiroGhostCost = ghostUnpaid ? '1' : '';
+		// E.16 (Salem, 2026-12-31): roBrowser writes "Create" on the button after this screen is set up, so the button's own words are
+		// kept only when Ghost's price goes on, and put back only when it comes off (~~kept at the first call, before "Create" was there,
+		// so a later race left the button empty~~).
+		if (ghostUnpaid) {
+			if (m.dataset.umiroGhostCost !== '1') m.dataset.umiroText = m.textContent;
+			m.textContent = UMIRO_GHOST_MAKE;
+			m.dataset.umiroGhostCost = '1';
+		} else if (m.dataset.umiroGhostCost === '1') {
+			m.textContent = m.dataset.umiroText || 'Create';
+			m.dataset.umiroGhostCost = '';
+		}
 	};
 	let poll = null;
 	const stopPoll = () => { if (poll) { clearInterval(poll); poll = null; } };
