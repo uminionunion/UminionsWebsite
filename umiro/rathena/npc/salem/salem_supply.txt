@@ -1,0 +1,27 @@
+//===== umiRO Salem: the WoE Supply Officer ====================
+//= In the Union Hall, sells war supplies for zeny to guild members only, up to 100 of one supply at a time.
+//= Items by number: 504 White Potion, 505 Blue Potion, 506 Green Potion, 656 Awakening Potion, 657 Berserk Potion, 601 Fly Wing.
+//==================================================================
+
+umi_hall,100,64,4	script	WoE Supply Officer#umi	4_M_JOB_KNIGHT2,{
+	setarray .@item[0], 504, 505, 506, 656, 657, 601;
+	setarray .@cost[0], 1500, 6000, 50, 1500, 3000, 100;
+	mes "[WoE Supply Officer]";
+	if (!getcharid(2)) { mes "Supplies are for guild members heading to war. Join a guild first; the Guild Registrar can help."; close; }
+	mes "Stocking up for the war, " + strcharinfo(2) + "?";
+	next;
+	.@menu$ = "";
+	for (.@i = 0; .@i < getarraysize(.@item); .@i++) .@menu$ += getitemname(.@item[.@i]) + " (" + F_InsertComma(.@cost[.@i]) + "z each):";
+	.@pick = select(.@menu$ + "Nothing today") - 1;
+	if (.@pick >= getarraysize(.@item)) close;
+	mes "[WoE Supply Officer]";
+	mes "How many " + getitemname(.@item[.@pick]) + "? (1 to 100)";
+	input .@n, 1, 100;
+	.@total = .@n * .@cost[.@pick];
+	if (Zeny < .@total) { mes "That's " + F_InsertComma(.@total) + "z, more than you have."; close; }
+	if (!checkweight(.@item[.@pick], .@n)) { mes "You can't carry that many."; close; }
+	Zeny -= .@total;
+	getitem .@item[.@pick], .@n;
+	mes "Here are " + .@n + " " + getitemname(.@item[.@pick]) + " for " + F_InsertComma(.@total) + "z. Good luck out there.";
+	close;
+}

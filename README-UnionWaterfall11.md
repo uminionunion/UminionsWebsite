@@ -1625,6 +1625,21 @@ both sides' lines:
 ~~After v5.01.02 only the mobile-dashboard test clashed~~ (out of date, W.004). Button 24 is still word for word `main`'s and the board is still
 on button 20. `dist/` always differs and is rebuilt after a merge.
 
+### W.008 v5.01.08 Blend: main's newest code blended into the job board branch (Dec 31)
+
+- **Why:** GitHub said "Can't automatically merge" for a pull request from this branch into `main`, because both had changed the same files.
+  Salem chose to blend `main` into this branch (title "Blend"), keeping both sides, so the pull request can merge.
+- **What:** a merge of `main` (4db2c1d4) into this branch. Every clash kept both sides: CLAUDE.md and README.md (both change logs, `main`'s
+  sections 27–31 then this branch's section 32), the sign-up terms and the front page terms tooltip (`main`'s paragraph and this branch's
+  CHAT ROOMS paragraph; the tooltip's end keeps "Last Updated: 12/31/26"), the privacy page (both, dated December 31), the Admin Hub (both
+  sets of buttons and panels) and the phones' menu test (`main`'s Front Page / Home slot and this board's Find a Pantry / TheWaterfallButton /
+  Coming Soon slot, side by side). Both dist folders were rebuilt rather than merged by hand.
+- **Quests file:** `main` moved `Quests-To-Tackle-On-Before-3rd-Birthday.md` into README.md section 27 and deleted the file; this branch had
+  added Quests 200–227 to it. The file is kept here with this branch's version, so nothing is lost; those quests can be moved into section 27 later.
+- **Two numbering notes:** both sides used README.md entry numbers 22.082–22.086 for different work; both sets are kept as they are.
+- **Job board:** unchanged (button 20 on page 2, the phones' rotation, its tests all pass).
+- **Tests:** whole suite 328 of 328; secret scan clean.
+
 ### W.007 v5.01.07 chaaaangeMini: every orange button gets the orange shine (Dec 31)
 
 - **What:** the main channel's next small patch (README.md entry 22.085), meant to be committed as "v5.01.07 chaaaangeMini" right after

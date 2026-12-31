@@ -2,7 +2,7 @@
 // Old version (out of date, before 13.040): one form sent everything at once, always including `priority_image` (a column that
 // didn't exist), so every save failed with no message. Photos showed by object-key order, so labels could be wrong.
 // Now: photos upload/replace/remove on their own right away (slots stay filled from 1 up, one empty "Add photo" slot at a time,
-// Salem's spec in umimatch-ui-upgrade.md); "First photo" shows only with 2+ photos; Save sends the text choices; every error shows.
+// Salem's spec in README section 29, was umimatch-ui-upgrade.md); "First photo" shows only with 2+ photos; Save sends the text choices; every error shows.
 // 13.042 (Salem): profile tips (only ever shown here), a prompt behind each photo (only matches can flip to it) with a count of
 // how many matches flipped it, prompts, voice hello, 3 interests, intention + "show me people here for", distance OR a drawn area,
 // hide my town / hide my marker, and "On-screen arrows" for phones. Toggles save right away; text saves with its own button.

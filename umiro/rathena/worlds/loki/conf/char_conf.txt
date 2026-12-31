@@ -1,0 +1,3 @@
+// umiRO Loki (latest renewal content and classes)
+// No 4-digit PIN screen: players already signed in to Uminion to get here.
+pincode_enabled: no

@@ -1,0 +1,105 @@
+//===== umiRO Salem: the Union Glacier ====================
+//= A frozen cave (umi_glacier, an ice dungeon floor under a new name), reached from the Union Gatekeeper.
+//= Ice Golems (31050) and Glacier Wolves (31051) roam it and drop Union Glacier Shards (1500073). Every three hours, at a quarter
+//= to the hour (12:45 AM, 3:45 AM ... 9:45 PM Eastern), the Glacier Beast (31052, a mini boss) breaks out of the ice.
+//= The Glacier Guide gives:
+//=   Glacier Patrol (quest 70078, daily): 30 Ice Golems and 15 Glacier Wolves for 5 Union Tokens (1500001).
+//=   Shards of the Glacier (quest 70079, once per character): bring 15 Union Glacier Shards for a Union Glacier Cloak (1500074).
+//=   The Glacier Beast (quest 70080, once a week per character): be in the glacier when the Beast falls, for 20 Union Tokens
+//=   and a Union Gift Box (1500005).
+//=   Shard trade: 5 Union Glacier Shards for 1 Union Token, any time.
+//= Zeny and tokens only.
+//==================================================================
+
+umi_glacier	mapflag	nomemo
+umi_glacier	mapflag	nobranch
+umi_glacier	mapflag	nosave	SavePoint
+
+umi_glacier,0,0	monster	Ice Golem	31050,45,5000
+umi_glacier,0,0	monster	Glacier Wolf	31051,25,5000
+
+umi_glacier,154,150,4	script	Glacier Guide#umi	4_M_HUBOY,{
+	.@today = gettime(DT_YYYYMMDD);
+	.@week = atoi(gettimestr("%Y%W", 7));
+	mes "[Glacier Guide]";
+	mes "Watch your footing on the ice. And the Glacier Beast breaks out every three hours.";
+	next;
+	switch (select("Glacier Patrol (daily)", "Shards of the Glacier", "The Glacier Beast (weekly)", "Trade 5 Shards for a token", "Back to Union Town", "Goodbye")) {
+	case 1:
+		mes "[Glacier Guide]";
+		if (umi_glacier_day == .@today) { mes "You've patrolled the glacier today. Come back tomorrow."; close; }
+		if (checkquest(70078) == -1) { mes "Clear 30 Ice Golems and 15 Glacier Wolves, then come back. It's in your quest log."; close2; setquest 70078; end; }
+		if (checkquest(70078, HUNTING) != 2) { mes "Not yet: 30 Ice Golems and 15 Glacier Wolves. Look in your quest log."; close; }
+		umi_glacier_day = .@today;
+		callfunc "F_UmiOwe", 5;
+		mes "The ice paths are safe again. 5 Union Tokens for you.";
+		close2;
+		erasequest 70078;
+		end;
+	case 2:
+		mes "[Glacier Guide]";
+		if (umi_glacier_cloak) { mes "That cloak suits you. The cold can't touch you now."; close; }
+		if (checkquest(70079) == -1) { mes "The golems and wolves carry Union Glacier Shards. Bring me 15 and I'll make you a cloak."; close2; setquest 70079; end; }
+		if (countitem(1500073) < 15) { mes "15 Union Glacier Shards, please. You have " + countitem(1500073) + "."; close; }
+		if (!checkweight(1500074, 1)) { mes "Your bag is too heavy."; close; }
+		delitem 1500073, 15;
+		umi_glacier_cloak = 1;
+		getitem 1500074, 1;
+		mes "Here's your Union Glacier Cloak: INT +1, max SP +5%, and water hits you less.";
+		close2;
+		erasequest 70079;
+		end;
+	case 3:
+		mes "[Glacier Guide]";
+		if (umi_glacier_boss_week == .@week) { mes "You've seen the Beast off this week. Come back next week."; close; }
+		if (checkquest(70080) == 2) {
+			if (!checkweight(1500001, 20, 1500005, 1)) { mes "Your bag is too heavy."; close; }
+			umi_glacier_boss_week = .@week;
+			callfunc "F_UmiOwe", 20;
+			getitem 1500005, 1;
+			mes "You were here when the Glacier Beast fell. 20 Union Tokens and a Union Gift Box, with the Union's thanks.";
+			close2;
+			erasequest 70080;
+			end;
+		}
+		if (checkquest(70080) == 1) { mes "Be in the glacier when the Glacier Beast falls. It breaks out every three hours, at a quarter to the hour."; close; }
+		mes "Be in the glacier when the Glacier Beast falls, then come back to me. It's in your quest log.";
+		close2;
+		setquest 70080;
+		end;
+	case 4:
+		mes "[Glacier Guide]";
+		if (countitem(1500073) < 5) { mes "5 Union Glacier Shards for a token. You have " + countitem(1500073) + "."; close; }
+		delitem 1500073, 5;
+		callfunc "F_UmiOwe", 1;
+		mes "A fair trade: 1 Union Token.";
+		close;
+	case 5:
+		warp "umi_town", 140, 145;
+		end;
+	}
+	close;
+
+OnMinute45:
+	if (gettime(DT_HOUR) % 3 != 0) end;
+OnBeast:
+	if (mobcount("umi_glacier", strnpcinfo(3) + "::OnBeastDead")) end;
+	monster "umi_glacier", 0, 0, "Glacier Beast", 31052, 1, strnpcinfo(3) + "::OnBeastDead";
+	mapannounce "umi_glacier", "[Glacier Guide] The Glacier Beast has broken out in the Union Glacier!", bc_map;
+	end;
+
+OnBeastDead:
+	if (!playerattached()) end; // cleared by a Game Master, not beaten
+	mapannounce "umi_glacier", "[Glacier Guide] " + strcharinfo(0) + " froze the Glacier Beast for good!", bc_map;
+	addrid 5, 1, "umi_glacier"; // 1: skip anyone mid-dialog, so nobody is interrupted
+	if (checkquest(70080) == 1) { completequest 70080; dispbottom "[Salem] The Glacier Beast is down: see the Glacier Guide."; }
+	end;
+}
+
+umi_glacier,146,150,4	script	Glacier Gate#umi	4_M_EDEN_GUARDER,{
+	mes "[Glacier Gate]";
+	mes "Back to Union Town?";
+	next;
+	if (select("Yes:No") == 1) warp "umi_town", 140, 145;
+	close;
+}

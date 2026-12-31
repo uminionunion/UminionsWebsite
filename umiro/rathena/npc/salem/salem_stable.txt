@@ -1,0 +1,29 @@
+//===== umiRO Salem: the Union Stable ====================
+//= The Union Stable Master in Union Town sells Reins of Mount (item 12622) for 50,000z, one per character.
+//= With the reins, any job can ride (the reins themselves, or a word with the Stable Master to saddle up or get off).
+//= Zeny only.
+//==================================================================
+
+umi_town,156,152,4	script	Union Stable Master#umi	4_M_DWARF,{
+	mes "[Union Stable Master]";
+	mes "Every member deserves a ride. Reins of Mount let any job ride, for 50,000z.";
+	next;
+	switch (select("Buy Reins of Mount (50,000z)", (countitem(12622) ? (ismounting() ? "Get off my mount" : "Saddle up") : ""), "Nothing today")) {
+	case 1:
+		mes "[Union Stable Master]";
+		if (countitem(12622)) { mes "You already have reins. One pair rides forever."; close; }
+		if (Zeny < 50000) { mes "That's 50,000z. Come back when you have it."; close; }
+		if (!checkweight(12622, 1)) { mes "You're carrying too much."; close; }
+		Zeny -= 50000;
+		getitem 12622, 1;
+		mes "Here are your Reins of Mount. Use them any time to ride.";
+		close;
+	case 2:
+		mes "[Union Stable Master]";
+		if (!setmounting()) { mes "Get off your class mount first."; close; }
+		mes (ismounting() ? "You're riding now. Enjoy the view." : "You're on your feet again.");
+		close;
+	default:
+		close;
+	}
+}

@@ -1,0 +1,57 @@
+//===== umiRO Salem: the Union Boss Calendar ====================
+//= A board in the Union Hall (120,64), beside the Union Boss Hunter, that works out which of Salem's mini bosses come next and
+//= how long until each one, from the same schedules their own scripts use (server time, Eastern). It only reads the clock.
+//= Each row of the arrays below is one boss: name, map name, the minute past the hour it comes, how many hours apart, and which
+//= hour it starts on (it comes when the hour divided by "every" leaves "on"). Keep these in step with each boss's OnMinute label
+//= when a schedule changes, and add a row for a new boss.
+//==================================================================
+
+umi_hall,120,64,4	script	Union Boss Calendar#umi	4_BOARD3,{
+	setarray .@who$[0], "Peak Warden", "Grove Elder", "Tide Captain", "Crypt Archivist", "Frost Titan", "Sun King", "Forge Wyrm",
+		"Marsh King", "Canyon Firebrand", "Tomb Pharaoh", "Highland Giant", "Clockmaster", "Abyss Dragon", "Ruin Colossus",
+		"Glacier Beast", "Garden Queen", "Keep Lord";
+	setarray .@where$[0], "Union Peak", "Union Grove", "Union Isle", "Union Crypt", "Union Frostfield", "Union Sands", "Union Forge",
+		"Union Marsh", "Union Canyon", "Union Tomb", "Union Highlands", "Union Clockworks", "Union Abyss", "Union Ruins",
+		"Union Glacier", "Union Gardens", "Union Keep";
+	setarray .@min[0], 0, 30, 15, 45, 40, 50, 5, 25, 35, 55, 20, 10, 0, 30, 45, 50, 40;
+	setarray .@every[0], 24, 2, 3, 4, 2, 3, 4, 3, 4, 3, 3, 4, 4, 4, 3, 2, 2;
+	setarray .@on[0], 21, 0, 0, 3, 1, 1, 2, 2, 3, 1, 0, 0, 1, 2, 0, 0, 0;
+	.@n = getarraysize(.@who$);
+	.@h = gettime(DT_HOUR);
+	.@m = gettime(DT_MINUTE);
+	// Minutes until each boss's next arrival (0 means this very minute).
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@wait[.@i] = -1;
+		for (.@d = 0; .@d <= 24 && .@wait[.@i] < 0; .@d++) {
+			.@hh = (.@h + .@d) % 24;
+			.@t = .@d * 60 + .@min[.@i] - .@m;
+			if (.@t >= 0 && .@hh % .@every[.@i] == .@on[.@i]) { .@wait[.@i] = .@t; .@at[.@i] = .@hh; }
+		}
+	}
+	// Order them, soonest first (a simple selection sort over at most a few dozen rows).
+	for (.@i = 0; .@i < .@n; .@i++) .@order[.@i] = .@i;
+	for (.@i = 0; .@i < .@n - 1; .@i++)
+		for (.@j = .@i + 1; .@j < .@n; .@j++)
+			if (.@wait[.@order[.@j]] < .@wait[.@order[.@i]]) { .@x = .@order[.@i]; .@order[.@i] = .@order[.@j]; .@order[.@j] = .@x; }
+	mes "[Union Boss Calendar]";
+	mes "Salem's mini bosses, soonest first (Eastern time):";
+	.@show = (.@n < 8 ? .@n : 8);
+	for (.@i = 0; .@i < .@show; .@i++) {
+		.@k = .@order[.@i];
+		.@hr = .@at[.@k] % 12;
+		if (!.@hr) .@hr = 12;
+		.@when$ = .@hr + ":" + (.@min[.@k] < 10 ? "0" : "") + .@min[.@k] + (.@at[.@k] < 12 ? " AM" : " PM");
+		.@left$ = (.@wait[.@k] == 0 ? "now" : (.@wait[.@k] < 60 ? "in " + .@wait[.@k] + " min" : "in " + (.@wait[.@k] / 60) + " h " + (.@wait[.@k] % 60) + " min"));
+		mes "- " + .@who$[.@k] + " (" + .@where$[.@k] + "): " + .@when$ + ", " + .@left$;
+	}
+	next;
+	if (select("See all " + .@n + ":Close") == 2) close;
+	mes "[Union Boss Calendar]";
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@k = .@order[.@i];
+		.@hr = .@at[.@k] % 12;
+		if (!.@hr) .@hr = 12;
+		mes "- " + .@who$[.@k] + ": " + .@hr + ":" + (.@min[.@k] < 10 ? "0" : "") + .@min[.@k] + (.@at[.@k] < 12 ? " AM" : " PM");
+	}
+	close;
+}

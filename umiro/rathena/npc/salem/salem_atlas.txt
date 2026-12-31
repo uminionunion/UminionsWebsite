@@ -1,0 +1,49 @@
+//===== umiRO Salem: The Union Atlas ====================
+//= Explorer Mara in Union Town (118,146) is mapping Salem's four newest lands. Bring her 5 of each land's treasure, in order:
+//=   The Union Atlas (1/4): 5 Union Pearls (1500025) from the Union Isle      (quest 70045)
+//=   The Union Atlas (2/4): 5 Union Ledger Pages (1500027) from the Union Crypt (quest 70046)
+//=   The Union Atlas (3/4): 5 Union Snowflakes (1500032) from the Union Frostfield (quest 70047)
+//=   The Union Atlas (4/4): 5 Union Sun Shards (1500036) from the Union Sands   (quest 70048)
+//= Reward, once per character: the Union Atlas (1500040), a Travel Scroll that is never used up (once a minute), and 20 Union
+//= Tokens (1500001).
+//==================================================================
+
+umi_town,118,146,4	script	Explorer Mara#umi	4_F_JOB_HUNTER,{
+	setarray .@q[0], 70045, 70046, 70047, 70048;
+	setarray .@item[0], 1500025, 1500027, 1500032, 1500036;
+	setarray .@land$[0], "the Union Isle", "the Union Crypt", "the Union Frostfield", "the Union Sands";
+	setarray .@iname$[0], "Union Pearls", "Union Ledger Pages", "Union Snowflakes", "Union Sun Shards";
+	mes "[Explorer Mara]";
+	if (umi_atlas_done) { mes "The Union Atlas is finished, thanks to you. Safe travels!"; close; }
+	// Which step is open?
+	.@step = -1;
+	for (.@i = 0; .@i < 4; .@i++) if (checkquest(.@q[.@i]) == 1) .@step = .@i;
+	if (.@step == -1) {
+		mes "I'm drawing the Union Atlas: a map of Salem's four newest lands. Will you bring me a treasure from each?";
+		mes "First, 5 Union Pearls from " + .@land$[0] + ". It's in your quest log.";
+		close2;
+		setquest .@q[0];
+		end;
+	}
+	if (countitem(.@item[.@step]) < 5) {
+		mes "5 " + .@iname$[.@step] + " from " + .@land$[.@step] + ", please. You have " + countitem(.@item[.@step]) + ".";
+		close;
+	}
+	if (.@step == 3) {
+		if (!checkweight(1500040, 1, 1500001, 20)) { mes "Your bag is too heavy."; close; }
+		mes "The last piece! Here's the Union Atlas: read it to travel to any of Salem's places, as often as once a minute. And 20 Union Tokens.";
+		close2;
+		delitem .@item[3], 5;
+		erasequest .@q[3];
+		umi_atlas_done = 1;
+		getitem 1500040, 1;
+		callfunc "F_UmiOwe", 20;
+		end;
+	}
+	mes "Wonderful. Next: 5 " + .@iname$[.@step + 1] + " from " + .@land$[.@step + 1] + ". It's in your quest log.";
+	close2;
+	delitem .@item[.@step], 5;
+	erasequest .@q[.@step];
+	setquest .@q[.@step + 1];
+	end;
+}

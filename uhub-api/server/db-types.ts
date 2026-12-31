@@ -1110,6 +1110,8 @@ export interface DB {
   MillionPixelPaintLog: MillionPixelPaintLog; // 22.044
   UserInventoryItems: UserInventoryItems; // 22.038
   UserInventoryLedger: UserInventoryLedger; // 22.038
+  UnionTokenLog: UnionTokenLog; // 22.082
+  UminionUnionTokenWallet: UminionUnionTokenWallet; // 22.082
   GardenBuxPosts: GardenBuxPosts; // 22.041 TheGardenBux
   WaterfallPosts: WaterfallPosts; // README-UnionWaterfall11.md (V5.01.01) UnionWaterfall#11
   WaterfallApplications: WaterfallApplications;
@@ -1149,6 +1151,7 @@ export interface WooProducts {
   stock_quantity: number | null; purchasable: Generated<number>; virtual: Generated<number>; permalink: string | null; image_url: string | null;
   categories_json: string | null; attributes_json: string | null; uhub_product_id: number | null; pixeltickets: Generated<number>;
   synced_at: string; missing_since: string | null;
+  uniontokens: Generated<number>; // 22.082: "5 -UnionToken" = 5
 }
 export interface StoreOrders {
   wc_order_id: number; status: string; is_paid: Generated<number>; currency: string | null; total_cents: Generated<number>;
@@ -1161,6 +1164,7 @@ export interface StoreOrderLines {
   sku: string | null; name: string | null; quantity: Generated<number>; line_cents: Generated<number>; tax_cents: Generated<number>;
   shipping_share_cents: Generated<number>; refunded_cents: Generated<number>; uhub_product_id: number | null; seller_user_id: number | null;
   kind: Generated<string>; pixeltickets_each: Generated<number>;
+  uniontokens_each: Generated<number>; // 22.082
 }
 export interface SellerEscrow {
   id: Generated<number>; wc_order_id: number; wc_item_id: number; seller_user_id: number; uhub_product_id: number | null;
@@ -1230,6 +1234,14 @@ export interface UserInventoryItems {
 export interface UserInventoryLedger {
   id: Generated<number>; user_id: number; kind: string; item_key: string; delta: number; reason: string | null; ref: string; source: string | null;
   created_at: Generated<string>;
+}
+// 22.082 (MiiiiniPatch): every unionToken try (server/union-tokens.ts), and the uminionUnionTokenWallet where spent tokens go.
+export interface UnionTokenLog {
+  id: Generated<number>; user_id: number | null; world: string | null; what: string; tokens: Generated<number>; source: string; result: string;
+  reason: string | null; ref: string | null; balance_after: number | null; created_at: Generated<string>;
+}
+export interface UminionUnionTokenWallet {
+  id: Generated<number>; tokens: number; from_user_id: number | null; world: string | null; what: string; source: string; ref: string; created_at: Generated<string>;
 }
 export interface PixelTicketLedger { id: Generated<number>; user_id: number; delta: number; reason: string; ref: string; created_at: Generated<string>;
   source: string | null; balance_after: number | null; } // 22.040: where the tickets came from or went + the balance right after

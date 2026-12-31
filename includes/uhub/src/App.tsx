@@ -26,6 +26,9 @@ import { takeInviteFromAddress, takeSharedFromAddress } from './features/uminion
 import { showUhubToast } from './lib/uhub-toast';
 import { loadSiteSettings } from './lib/site-settings';
 import { getBanState, PERMABAN_TEXT, refreshBanStatus, showBanNotice, useBanState } from './lib/ban-status';
+// umiRO (Salem, 2026-12-25): the game window opens from the front page's "Play umiRO?" button (front-page.php), not from the uHub.
+const UmiroGame = React.lazy(() => import('./features/umiro/UmiroGame'));
+export const UMIRO_OPEN_EVENT = 'umiro:open';
 
 const MainUhubFeatureV001Layout = () => {
   const [isLoading, setIsLoading] = useState(true);
@@ -39,6 +42,18 @@ const MainUhubFeatureV001Layout = () => {
   useEffect(() => { startRadioPresence(); }, []); // 13.055: "I'm here" every 30 s (Traffic → UnionRadio audience)
   useEffect(() => { void loadSiteSettings(); }, []); // 13.056: the Admin Hub's site settings (read once per page load)
   useEffect(() => { setRadioSignedIn(!!user); }, [user]); // 13.056: was in the old mini bar (deleted, 22.010)
+  // umiRO: the front page's "Play umiRO?" button sends this event; the button hides while the uHub is open (body class).
+  const [isUmiroOpen, setIsUmiroOpen] = useState(false);
+  useEffect(() => {
+    const open = () => setIsUmiroOpen(true);
+    window.addEventListener(UMIRO_OPEN_EVENT, open);
+    return () => window.removeEventListener(UMIRO_OPEN_EVENT, open);
+  }, []);
+  // Salem (2026-12-27): Log In / Sign Up inside the umiRO window. The window steps aside for the login box, and opens again once the
+  // member is logged in.
+  const [reopenUmiroAfterAuth, setReopenUmiroAfterAuth] = useState(false);
+  useEffect(() => { if (user && reopenUmiroAfterAuth) { setReopenUmiroAfterAuth(false); setIsUmiroOpen(true); } }, [user, reopenUmiroAfterAuth]);
+  useEffect(() => { document.body.classList.toggle('uhub-is-open', isProfileModalOpen); }, [isProfileModalOpen]);
   const [sharedProfileUser, setSharedProfileUser] = useState<any>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -344,6 +359,7 @@ useEffect(() => {
         </div>
       )}
 
+      {isUmiroOpen && <React.Suspense fallback={null}><UmiroGame onClose={() => setIsUmiroOpen(false)} isSignedIn={Boolean(user)} onAuth={(mode) => { setIsUmiroOpen(false); setReopenUmiroAfterAuth(true); handleOpenAuthModal(mode); }} /></React.Suspense>}
       <BanNotice />
       <CheckoutPanel isLoggedIn={Boolean(user)} />
 
@@ -374,7 +390,7 @@ useEffect(() => {
         <AuthModal
           isOpen={authModal.isOpen}
           mode={authModal.mode}
-          onClose={() => setAuthModal({ isOpen: false, mode: 'login' })}
+          onClose={() => { setAuthModal({ isOpen: false, mode: 'login' }); if (reopenUmiroAfterAuth) { setReopenUmiroAfterAuth(false); setIsUmiroOpen(true); } }}
           onSwitchMode={(newMode) => setAuthModal({ isOpen: true, mode: newMode })}
         />
       )}

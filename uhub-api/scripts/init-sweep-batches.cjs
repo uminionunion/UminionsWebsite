@@ -126,6 +126,22 @@ module.exports = function initSweepBatches(db, dataDir) {
     user_id INTEGER PRIMARY KEY, umimail INTEGER NOT NULL DEFAULT 1, direct_messages INTEGER NOT NULL DEFAULT 1,
     chat_replies INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')))`);
 
+  // 22.082 (Salem 2026-12-30, MiiiiniPatch): unionTokens. WooCommerce products named "1 -UnionToken" … "100 -UnionToken" (WooProducts.uniontokens,
+  // StoreOrderLines.uniontokens_each), bought in the UnionArena#25 store and kept in the member's inventory (UserInventoryItems, kind
+  // 'uniontokens'). UnionTokenLog = every try: bought, spent in umiRO, refused, failed, or "not enough" (with why and where). When tokens are
+  // spent, they go to the uminionUnionTokenWallet (UminionUnionTokenWallet: one row per purchase, ref UNIQUE; only user id 1 sees it).
+  addColumn('WooProducts', 'uniontokens', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('StoreOrderLines', 'uniontokens_each', 'INTEGER NOT NULL DEFAULT 0');
+  db.exec(`CREATE TABLE IF NOT EXISTS UnionTokenLog (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, world TEXT, what TEXT NOT NULL, tokens INTEGER NOT NULL DEFAULT 0,
+    source TEXT NOT NULL, result TEXT NOT NULL, reason TEXT, ref TEXT, balance_after INTEGER,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')))`);
+  db.exec('CREATE INDEX IF NOT EXISTS UnionTokenLog_user ON UnionTokenLog(user_id, id)');
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS UnionTokenLog_ref ON UnionTokenLog(ref) WHERE ref IS NOT NULL');
+  db.exec(`CREATE TABLE IF NOT EXISTS UminionUnionTokenWallet (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, tokens INTEGER NOT NULL, from_user_id INTEGER, world TEXT, what TEXT NOT NULL, source TEXT NOT NULL,
+    ref TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')))`);
+
   // 22.041 (Salem): at most 50,000 new accounts a day, site-wide (server/auth.ts signupCapReached counts users.signed_up_at).
   if (tableExists('users') && columnsOf('users').includes('signed_up_at')) db.exec('CREATE INDEX IF NOT EXISTS users_signed_up_at ON users(signed_up_at)');
 

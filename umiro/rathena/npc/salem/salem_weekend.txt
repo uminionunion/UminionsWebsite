@@ -1,0 +1,33 @@
+//===== umiRO Salem: the Lucky Weekend ====================
+//= From Saturday midnight to Monday midnight (Eastern), Salem's item drop rates double (10x -> 20x), with announcements.
+//= A restart during the weekend picks it back up. Game Masters can start or end one from the Union Event Master.
+//==================================================================
+
+-	script	salem_weekend	-1,{
+OnInit:
+	setarray .flag$[0], "item_rate_common", "item_rate_common_boss", "item_rate_common_mvp", "item_rate_heal", "item_rate_heal_boss",
+		"item_rate_heal_mvp", "item_rate_use", "item_rate_use_boss", "item_rate_use_mvp", "item_rate_equip", "item_rate_equip_boss",
+		"item_rate_equip_mvp", "item_rate_card", "item_rate_card_boss", "item_rate_card_mvp", "item_rate_mvp", "item_rate_adddrop",
+		"item_rate_treasure";
+	.n = getarraysize(.flag$);
+	if (!.saved) { for (.@i = 0; .@i < .n; .@i++) .base[.@i] = getbattleflag(.flag$[.@i]); .saved = 1; }
+	.@d = gettime(DT_DAYOFWEEK);
+	if (.@d == SATURDAY || .@d == SUNDAY) donpcevent strnpcinfo(3) + "::OnStart";
+	end;
+
+OnSat0000:
+OnStart:
+	if ($@umi_weekend) end;
+	$@umi_weekend = 1;
+	for (.@i = 0; .@i < .n; .@i++) setbattleflag .flag$[.@i], .base[.@i] * 2, (.@i == .n - 1);
+	announce "[Salem] Lucky Weekend: item drops are doubled until Monday!", bc_all;
+	end;
+
+OnMon0000:
+OnStop:
+	if (!$@umi_weekend) end;
+	$@umi_weekend = 0;
+	for (.@i = 0; .@i < .n; .@i++) setbattleflag .flag$[.@i], .base[.@i], (.@i == .n - 1);
+	announce "[Salem] The Lucky Weekend is over. Drops are back to normal.", bc_all;
+	end;
+}

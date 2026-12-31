@@ -13,7 +13,7 @@ import MainUhubFeatureV001ForSettingsView from './MainUhubFeatureV001ForSettings
 import ProductQueuedImage from '../../components/ProductQueuedImage';
 import ProductSkeletons from '../../components/ProductSkeletons';
 import { IMAGE_LOAD_PRIORITY } from '../../lib/image-load-queue';
-import { MoreHorizontal, Radio, Heart, Shield, Activity } from 'lucide-react';
+import { MoreHorizontal, Radio, Heart, Shield, Activity, Swords } from 'lucide-react';
 // Quest 3: enqueueProductImageBatch (bulk preload of every product picture) is no longer used here.
 import { addToMainCart, sellsThroughUnion, LOGIN_REQUEST_EVENT, MAIN_CART_OPEN_EVENT } from '../../lib/internal-cart'; // 22.061: + sellsThroughUnion
 import { QuickAddToCartButton } from '../store/QuickAddToCartButton'; // 22.045 (Salem B): +cart left of each eye
@@ -187,6 +187,27 @@ const useAlternatingFeatureSlot = (intervalMs: number, enabled: boolean) => {
   return showFeature;
 };
 
+// Salem (2026-12-28, MiniPatchOneMore F): the bottom-left slot on phones turns too, on its own time: Front Page, then Home (the old
+// top-left button), then any entry added after them, and round again. Its time differs from the pantry slot's and the UmiMatch slot's.
+const MOBILE_BOTTOM_LEFT_ROTATE_MS = 8900;
+const MOBILE_BOTTOM_LEFT_ENTRIES = 2; // 0 Front Page, 1 Home (one more entry: raise this and add its button in the footer below)
+const useRotatingSlot = (count: number, intervalMs: number, enabled: boolean) => {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    setIndex(0);
+    if (!enabled || count < 2) return;
+    const timer = window.setInterval(() => setIndex(current => (current + 1) % count), intervalMs);
+    return () => window.clearInterval(timer);
+  }, [count, intervalMs, enabled]);
+  return index;
+};
+// Salem (2026-12-28, MiniPatchOneMore D and G): the umiRO double-sword button closes the uHub and opens the umiRO window, like
+// button 25 (custom-buttons/.../Button00025.tsx) and the front page's "Play umiRO?" button (App.tsx UMIRO_OPEN_EVENT).
+const openUmiroFromHub = (closeHub: () => void) => {
+  closeHub();
+  window.dispatchEvent(new CustomEvent('umiro:open'));
+};
+
 // Quest 25 (2026-12-12): the stores window (QuadrantsModal) moved to its own file, ./QuadrantsModal.tsx.
 
 const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyProfileModalProps> = ({ isOpen, onClose, onOpenAuthModal, onBadgeZoom, mobileWorldFeedDraft, onMobileWorldFeedDraftChange: setMobileWorldFeedDraft }) => {
@@ -194,6 +215,7 @@ const MainUhubFeatureV001ForMyProfileModal: React.FC<MainUhubFeatureV001ForMyPro
   const isMobile = useMobileViewport();
   const showTopAnvilFeature = useAlternatingFeatureSlot(MOBILE_TOP_ANVIL_ROTATE_MS, isMobile);
   const showBottomAnvilFeature = useAlternatingFeatureSlot(MOBILE_BOTTOM_ANVIL_ROTATE_MS, isMobile);
+  const bottomLeftEntry = useRotatingSlot(MOBILE_BOTTOM_LEFT_ENTRIES, MOBILE_BOTTOM_LEFT_ROTATE_MS, isMobile);
   const [mobileSection, setMobileSection] = useState<'front' | 'hub' | 'stores' | 'features' | 'more'>('front');
   const [mobileFooterOpen, setMobileFooterOpen] = useState(false);
   const [mobileAboutOpen, setMobileAboutOpen] = useState(false);
@@ -1773,6 +1795,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
     openRadio, // 13.059 (Salem B.2.6): button 15
     openWaterfall: () => setIsWaterfallOpen(true), // README-UnionWaterfall11.md (v5.01.02): button 20 on page 2 = TheWaterfallButton
     openGardenBux: () => setIsGardenBuxOpen(true), // 22.041 (button 14; 22.042: everyone once open)
+    closeHub: onClose, // 22.071 (Salem): button 25 closes the uHub and opens umiRO
   });
   // 22.042: ask whether the Million-Pixel switch is on as the hub opens, so the palm tree / bee (and banners to them) work on the first tap.
   useEffect(() => { if (isOpen) { featuresOpenNow(); void refreshFeaturesOpen(); } }, [isOpen]);
@@ -1836,11 +1859,10 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
         {isMobile && (
           <header className="uhub-mobile-identity">
             <div className="uhub-mobile-account-row">
-              <button type="button" onClick={handleProfileImageClick} aria-label={user ? 'Open my profile' : 'Log in to your account'} className="uhub-mobile-avatar-button">
-                <Avatar className="h-12 w-12 border-2 border-orange-400">
-                  <AvatarImage src={user?.profile_image_url || '/defaultUminionUassets/defaultUminionUbadge.webp'} alt="" className="object-contain" queuePriority={IMAGE_LOAD_PRIORITY.critical} />
-                  <AvatarFallback>U</AvatarFallback>
-                </Avatar>
+              {/* Salem (2026-12-28, MiniPatchOneMore D): ~~the round Home button (profile picture) here~~: the umiRO double swords, like
+                  button 25. Home moved to the bottom-left slot, where it takes turns with Front Page (E, F). Phones only. */}
+              <button type="button" onClick={() => openUmiroFromHub(onClose)} aria-label="Play umiRO" title="Play umiRO" className="uhub-mobile-avatar-button uhub-mobile-umiro-button" data-umiro-button="mobile-top">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-amber-400 bg-black"><Swords className="h-7 w-7" color="#fbbf24" aria-hidden /></span>
               </button>
               <button type="button" className="uhub-mobile-brand" aria-label="Uminion Union - About Us" onClick={() => setMobileAboutOpen(true)}>Uminion Union</button>
               {user ? <div className="uhub-mobile-username truncate text-xs text-gray-200">{user.username}</div> : <div className="uhub-mobile-inline-auth">
@@ -1924,6 +1946,11 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
 
             {/* 8-Button Grid - SMALLER BUTTONS - HIDDEN ON MOBILE */}
 <div className="uhub-feature-pages hidden md:flex md:w-1/4 justify-center items-center md:pl-4" style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>
+  {/* Salem (2026-12-28, MiniPatchOneMore G, computers): a big umiRO double sword (the umiRO window's own logo, top left) in the space
+      left of the buttons; pressing it closes the uHub and opens the umiRO window, like button 25. */}
+  <button type="button" onClick={() => openUmiroFromHub(onClose)} title="Play umiRO" aria-label="Play umiRO" className="uhub-desktop-umiro-button mr-3 flex shrink-0 items-center justify-center rounded-xl border-2 border-amber-400 bg-black p-3 transition hover:scale-105 hover:border-amber-300" data-umiro-button="desktop-big">
+    <Swords className="h-20 w-20" color="#fbbf24" aria-hidden />
+  </button>
   <CustomButtonPagesPanel pager={customButtonPager} />
 </div>
 
@@ -1965,7 +1992,12 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
 
   {isMobile && (
     <nav className="uhub-mobile-navigation" aria-label="Mobile sections">
-      <button type="button" aria-current={mobileSection === 'front' ? 'page' : undefined} onClick={() => { setMobileSection('front'); setCenterView('broadcasts'); setBroadcastView('UnionNews#14'); }}><Megaphone /><span>Front Page</span></button>
+      {/* Salem (2026-12-28, MiniPatchOneMore E, F): Front Page and Home take turns here, on their own time (MOBILE_BOTTOM_LEFT_ROTATE_MS). */}
+      {bottomLeftEntry === 0
+        ? <button id="uhub-mobile-bottom-left" type="button" aria-current={mobileSection === 'front' ? 'page' : undefined} onClick={() => { setMobileSection('front'); setCenterView('broadcasts'); setBroadcastView('UnionNews#14'); }}><Megaphone /><span>Front Page</span></button>
+        : <button id="uhub-mobile-bottom-left" type="button" onClick={handleProfileImageClick} aria-label={user ? 'Home: open my profile' : 'Home: log in to your account'} data-mobile-home>
+            <Avatar className="h-5 w-5 border border-orange-400"><AvatarImage src={user?.profile_image_url || '/defaultUminionUassets/defaultUminionUbadge.webp'} alt="" className="object-contain" /><AvatarFallback>U</AvatarFallback></Avatar><span>Home</span>
+          </button>}
       <button type="button" aria-current={mobileSection === 'stores' ? 'page' : undefined} onClick={() => setMobileSection('stores')}><ShoppingCart /><span>Stores</span></button>
       {/* README-UnionWaterfall11.md (V5.01.01): ~~showBottomAnvilFeature ? Find a Pantry : Coming Soon~~ (two-step, out of date) → three-step rotation. */}
       {bottomSlot === 'pantry'

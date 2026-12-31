@@ -938,6 +938,7 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "synced_at",
       "type",
       "uhub_product_id",
+      "uniontokens",
       "virtual",
       "wc_id"
     ],
@@ -972,6 +973,7 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "sku",
       "tax_cents",
       "uhub_product_id",
+      "uniontokens_each",
       "wc_item_id",
       "wc_order_id",
       "wc_product_id",
@@ -1184,6 +1186,29 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "ref",
       "source",
       "user_id"
+    ],
+    "UnionTokenLog": [
+      "balance_after",
+      "created_at",
+      "id",
+      "reason",
+      "ref",
+      "result",
+      "source",
+      "tokens",
+      "user_id",
+      "what",
+      "world"
+    ],
+    "UminionUnionTokenWallet": [
+      "created_at",
+      "from_user_id",
+      "id",
+      "ref",
+      "source",
+      "tokens",
+      "what",
+      "world"
     ],
     "GardenBuxPosts": [
       "admin_bonus",

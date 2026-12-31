@@ -1,0 +1,253 @@
+//===== umiRO Salem: 30 more War of Emperium castles ====================
+//= The castles (umi_c01 to umi_c30), their flags and NPCs are listed in npc/salem/salem_castles_list.txt, made by
+//= tools/gen-salem-castles.py. Each copies an official WoE 1 castle under its own name, with its own guild owner (castle ids
+//= 100 to 129 in worlds/salem/db/castle_db.yml).
+//= War days: each castle fights on two days a week, never Tuesday or Saturday, three or four days apart (the generator's
+//= DAY_PAIRS), at Salem's usual time: Salem's War of Emperium runs every day from 5:30 to 7:30 PM Eastern (salem_woe.txt), and
+//= a castle joins in only on its own days. On those days its Emperium and three Soldier Guardians appear, the castle becomes a
+//= war zone, and whoever's guild breaks the Emperium takes the castle (the guild needs Official Guild Approval, as always).
+//= On other days the castle is closed to everyone but its owners.
+//= Flag (on an official field): who holds the castle, its war days, and the way in (open to everyone during its war, and to
+//= the owners any time). Castle Steward (inside): the way out and the guild's storage. Castle Kafra (inside): storage.
+//= The Union Hall's Castle Steward pays these castles' holders like the official ones (salem_rewards.txt), and the end-of-war
+//= results count them (salem_woe.txt).
+//= Game Masters can open or close a castle's war at any time from its flag, and give their guild Official Guild Approval, to test.
+//==================================================================
+
+// The index (0 to 29) of castle map getarg(0), or -1.
+function	script	F_UmiCastleIndex	{
+	callfunc "F_UmiCastleCatalog";
+	for (.@i = 0; .@i < $@umi_c_n; .@i++) if ($@umi_c_map$[.@i] == getarg(0)) return .@i;
+	return -1;
+}
+
+// "Sunday and Wednesday": castle getarg(0)'s war days.
+function	script	F_UmiCastleDays	{
+	setarray .@d$[0], "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday";
+	return .@d$[$@umi_c_d1[getarg(0)]] + " and " + .@d$[$@umi_c_d2[getarg(0)]];
+}
+
+// Opens castle getarg(0)'s war: a war zone with its Emperium and guardians; everyone not of the owners' guild is sent out.
+function	script	F_UmiCastleOpen	{
+	.@k = getarg(0);
+	.@m$ = $@umi_c_map$[.@k];
+	$@umi_c_open[.@k] = 1;
+	setmapflag .@m$, mf_gvg_castle;
+	GvgOn .@m$;
+	MapRespawnGuildID .@m$, GetCastleData(.@m$, CD_GUILD_ID), 6;
+	donpcevent "Agit#" + .@m$ + "::OnStartArena";
+	return;
+}
+
+// Closes castle getarg(0)'s war (Emperium and guardians go; the owners keep the castle).
+function	script	F_UmiCastleClose	{
+	.@k = getarg(0);
+	.@m$ = $@umi_c_map$[.@k];
+	if (!$@umi_c_open[.@k]) return;
+	$@umi_c_open[.@k] = 0;
+	GvgOff .@m$;
+	removemapflag .@m$, mf_gvg_castle;
+	killmonster .@m$, "Agit#" + .@m$ + "::OnAgitBreak";
+	killmonster .@m$, "Agit#" + .@m$ + "::OnGuardianDied";
+	return;
+}
+
+// Time zones (round 148, Salem's choice, Dec 24): each of the 30 new castles fights 5:30 to 7:30 PM in its own North American
+// time zone, on its two days; the official castles keep Eastern time. Castle k's zone is k % 8.
+function	script	F_UmiCastleZone	{
+	setarray .@z$[0], "Eastern", "Central", "Mountain", "Pacific", "Alaska", "Hawaii", "Atlantic", "Newfoundland";
+	return .@z$[getarg(0) % 8];
+}
+
+// Minutes the castle's zone is ahead of Eastern time (negative: behind). Hawaii keeps no daylight time, so it is worked out
+// from the server's own offset from UTC (the server runs on Eastern time).
+function	script	F_UmiCastleShift	{
+	setarray .@m[0], 0, -60, -120, -180, -240, 0, 60, 90;
+	.@z = getarg(0) % 8;
+	if (.@z != 5) return .@m[.@z];
+	.@utc_h = (gettimetick(2) % 86400) / 3600;
+	.@et = (gettime(DT_HOUR) - .@utc_h + 24) % 24;
+	if (.@et > 12) .@et -= 24; // -5 in winter, -4 in summer
+	return (-10 - .@et) * 60; // Hawaii is UTC-10 all year
+}
+
+// "4:30 PM": a time of day in minutes, as text.
+function	script	F_UmiClockText	{
+	.@t = (getarg(0) + 1440) % 1440;
+	.@h = .@t / 60; .@mi = .@t % 60;
+	return ((.@h + 11) % 12 + 1) + ":" + (.@mi < 10 ? "0" : "") + .@mi + (.@h < 12 ? " AM" : " PM");
+}
+
+// Castle getarg(0)'s war start, in Eastern minutes of the day (it can pass midnight: Hawaii's ends at 12:30 AM Eastern).
+function	script	F_UmiCastleStart	{
+	return 17 * 60 + 30 - callfunc("F_UmiCastleShift", getarg(0));
+}
+
+// Opens the castles whose war is on at Eastern minute getarg(0) of weekday getarg(1), and closes the others.
+function	script	F_UmiCastleTick	{
+	callfunc "F_UmiCastleCatalog";
+	.@now = getarg(0); .@day = getarg(1);
+	for (.@k = 0; .@k < $@umi_c_n; .@k++) {
+		.@st = callfunc("F_UmiCastleStart", .@k);
+		.@on = 0;
+		if (.@now >= .@st && .@now < .@st + 120 && (.@day == $@umi_c_d1[.@k] || .@day == $@umi_c_d2[.@k])) .@on = 1;
+		// A war that started before midnight Eastern and runs past it (Hawaii): the start day was yesterday.
+		.@y = (.@day + 6) % 7;
+		if (.@st + 120 > 1440 && .@now < .@st + 120 - 1440 && (.@y == $@umi_c_d1[.@k] || .@y == $@umi_c_d2[.@k])) .@on = 1;
+		if (.@on && !$@umi_c_open[.@k]) {
+			callfunc "F_UmiCastleOpen", .@k;
+			announce "[Salem] The War of Emperium has begun at " + $@umi_c_name$[.@k] + " (5:30 PM " + callfunc("F_UmiCastleZone", .@k) + " time)! Its flag stands on " + $@umi_c_field$[.@k] + ".", bc_all|bc_woe;
+		} else if (!.@on && $@umi_c_open[.@k] && !$@umi_c_held[.@k]) {
+			callfunc "F_UmiCastleClose", .@k;
+			announce "[Salem] The War of Emperium at " + $@umi_c_name$[.@k] + " is over.", bc_all|bc_woe;
+		}
+	}
+	return;
+}
+
+-	script	Union Castle Clock	-1,{
+	end;
+OnInit:
+	sleep 3000; // after the castles are set up
+OnMinute00:
+OnMinute30:
+	if ($@umi_c_manual > gettimetick(2)) end; // a test server ran the clock by hand: the real clock waits 15 minutes
+	callfunc "F_UmiCastleTick", gettime(DT_HOUR) * 60 + gettime(DT_MINUTE), gettime(DT_DAYOFWEEK);
+	end;
+}
+
+// The war controller of each castle (duplicated as Agit#umi_cNN, standing on the Emperium's spot).
+-	script	UmiCastleAgit	-1,{
+	end;
+
+OnStartArena:
+	.@m$ = strnpcinfo(2);
+	.@k = callfunc("F_UmiCastleIndex", .@m$);
+	if (.@k < 0 || !$@umi_c_open[.@k]) end;
+	if (!mobcount(.@m$, "Agit#" + .@m$ + "::OnAgitBreak"))
+		monster .@m$, $@umi_c_ex[.@k], $@umi_c_ey[.@k], "Emperium", 1288, 1, "Agit#" + .@m$ + "::OnAgitBreak";
+	if (!mobcount(.@m$, "Agit#" + .@m$ + "::OnGuardianDied"))
+		for (.@i = 0; .@i < 3; .@i++)
+			guardian .@m$, $@umi_c_ex[.@k], $@umi_c_ey[.@k], "Soldier Guardian", 1287, "Agit#" + .@m$ + "::OnGuardianDied";
+	end;
+
+OnAgitBreak:
+	.@m$ = strnpcinfo(2);
+	.@k = callfunc("F_UmiCastleIndex", .@m$);
+	.@gid = getcharid(2);
+	if (.@gid <= 0) { donpcevent "Agit#" + .@m$ + "::OnStartArena"; end; }
+	SetCastleData .@m$, CD_GUILD_ID, .@gid;
+	mapannounce .@m$, "The emperium has been destroyed.", bc_map|bc_woe, "0x00CCFF", FW_NORMAL, 12;
+	MapRespawnGuildID .@m$, .@gid, 6;
+	donpcevent $@umi_c_name$[.@k] + "#c" + (.@k < 9 ? "0" : "") + (.@k + 1) + "::OnUmiFlag";
+	sleep 500;
+	if ($@umi_c_open[.@k]) donpcevent "Agit#" + .@m$ + "::OnStartArena";
+	announce "The [" + $@umi_c_name$[.@k] + "] castle has been conquered by the [" + getguildname(.@gid) + "] guild.", bc_all|bc_woe;
+	end;
+
+OnGuardianDied:
+	end;
+
+// The owning guild broke up: the castle has no owner.
+OnGuildBreak:
+	SetCastleData strnpcinfo(2), CD_GUILD_ID, 0;
+	end;
+}
+
+// The flag on the field: the way in. Duplicated as "<castle name>#cNN".
+-	script	UmiCastleFlag	-1,{
+	callfunc "F_UmiCastleCatalog";
+	.@k = atoi(delchar(strnpcinfo(2), 0)) - 1;
+	.@m$ = $@umi_c_map$[.@k];
+	.@gid = GetCastleData(.@m$, CD_GUILD_ID);
+	mes "[" + $@umi_c_name$[.@k] + "]";
+	if (.@gid) mes "This castle belongs to the ^ff0000" + getguildname(.@gid) + "^000000 guild.";
+	else mes "This castle has no master yet. Break its Emperium during its war to claim it for your guild.";
+	.@st = callfunc("F_UmiCastleStart", .@k);
+	mes "Its war days are " + callfunc("F_UmiCastleDays", .@k) + ", 5:30 to 7:30 PM " + callfunc("F_UmiCastleZone", .@k) + " time (" + callfunc("F_UmiClockText", .@st) + " to " + callfunc("F_UmiClockText", .@st + 120) + " Eastern).";
+	if ($@umi_c_open[.@k]) mes "^0000FFThe war is on right now!^000000";
+	next;
+	.@in = ($@umi_c_open[.@k] || (.@gid && getcharid(2) == .@gid));
+	// Game Masters can't open or close a war on the real server (Salem's choice, Dec 24). Only a test server, whose database
+	// sets $umi_c_testmode, shows these options, so the automated test can check every castle without waiting for its hour.
+	.@gm = (getgmlevel() >= 60 && $umi_c_testmode);
+	switch (select((.@in ? "Enter the castle" : "") + ":" + (.@gm ? "(Test server) Open this castle's war now" : "") + ":" + (.@gm ? "(Test server) Close this castle's war" : "") + ":" + (.@gm ? "(Test server) Give my guild Official Guild Approval" : "") + ":" + (.@gm ? "(Test server) Run the castle clock at a time" : "") + ":Goodbye")) {
+	case 1:
+		warp .@m$, $@umi_c_ax[.@k], $@umi_c_ay[.@k];
+		end;
+	case 2:
+		callfunc "F_UmiCastleOpen", .@k;
+		$@umi_c_held[.@k] = 1; // the clock leaves a test-opened war alone until it's closed by hand
+		mes "[" + $@umi_c_name$[.@k] + "]";
+		mes "The war is open here now.";
+		close;
+	case 3:
+		$@umi_c_held[.@k] = 0;
+		callfunc "F_UmiCastleClose", .@k;
+		mes "[" + $@umi_c_name$[.@k] + "]";
+		mes "The war is closed here now.";
+		close;
+	case 4:
+		if (!getcharid(2)) { mes "[" + $@umi_c_name$[.@k] + "]"; mes "You're not in a guild."; close; }
+		guildskill "GD_APPROVAL", 1;
+		mes "[" + $@umi_c_name$[.@k] + "]";
+		mes "Your guild has Official Guild Approval.";
+		close;
+	case 5:
+		mes "[" + $@umi_c_name$[.@k] + "]";
+		mes "Eastern time as hour and minute, like 1630, and the weekday (0 = Sunday)?";
+		next;
+		input .@hm;
+		input .@wd, 0, 6;
+		$@umi_c_manual = gettimetick(2) + 900;
+		callfunc "F_UmiCastleTick", (.@hm / 100) * 60 + .@hm % 100, .@wd;
+		.@n = 0;
+		for (.@i = 0; .@i < $@umi_c_n; .@i++) if ($@umi_c_open[.@i]) .@n++;
+		mes "[" + $@umi_c_name$[.@k] + "]";
+		mes "Castle clock run at " + .@hm + " on day " + .@wd + ": " + .@n + " new castles at war.";
+		close;
+	}
+	close;
+
+OnAgitInit:
+OnUmiFlag:
+	if (strnpcinfo(2) == "") end; // the template itself (delchar of nothing would stop the server)
+	callfunc "F_UmiCastleCatalog";
+	.@k = atoi(delchar(strnpcinfo(2), 0)) - 1;
+	FlagEmblem GetCastleData($@umi_c_map$[.@k], CD_GUILD_ID);
+	end;
+}
+
+// Inside: the Castle Steward. Duplicated as "Castle Steward#cNN".
+-	script	UmiCastleSteward	-1,{
+	callfunc "F_UmiCastleCatalog";
+	.@k = atoi(delchar(strnpcinfo(2), 0)) - 1;
+	.@gid = GetCastleData($@umi_c_map$[.@k], CD_GUILD_ID);
+	mes "[Castle Steward]";
+	mes "Welcome to " + $@umi_c_name$[.@k] + ". " + (.@gid ? "It belongs to the " + getguildname(.@gid) + " guild." : "It has no master yet.");
+	mes "Its war days are " + callfunc("F_UmiCastleDays", .@k) + ". The Union Hall's Castle Steward pays its holders each day.";
+	next;
+	switch (select("Leave the castle:" + ((.@gid && getcharid(2) == .@gid) ? "Open my guild's storage" : "") + ":Goodbye")) {
+	case 1:
+		warp $@umi_c_field$[.@k], $@umi_c_fx[.@k], $@umi_c_fy[.@k] - 2;
+		end;
+	case 2:
+		close2;
+		guildopenstorage;
+		end;
+	}
+	close;
+}
+
+// Inside: the Castle Kafra, for the owners. Duplicated as "Castle Kafra#cNN".
+-	script	UmiCastleKafra	-1,{
+	callfunc "F_UmiCastleCatalog";
+	.@k = atoi(delchar(strnpcinfo(2), 0)) - 1;
+	.@gid = GetCastleData($@umi_c_map$[.@k], CD_GUILD_ID);
+	mes "[Castle Kafra]";
+	if (!.@gid || getcharid(2) != .@gid) { mes "I serve the guild that holds this castle."; close; }
+	mes "How can I help the castle's guild?";
+	next;
+	if (select("Open my storage:Goodbye") == 1) { close2; openstorage; end; }
+	close;
+}

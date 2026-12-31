@@ -22,6 +22,7 @@ import alertSettingsRouter from './alert-settings.js'; // 22.014 (Quest 75)
 import umiMatchRouter, { attachUmiMatchSockets } from './umimatch.js';
 import millionPixelRouter from './million-pixel.js';
 import { inventoryRouter } from './inventory.js'; // 22.038: GET /api/inventory (Home → My Inventory)
+import { unionTokensRouter } from './union-tokens.js'; // 22.082: unionTokens for umiRO (MiiiiniPatch)
 import userPhotosRouter from './user-photos.js';
 import { validateRequestInput } from './input-validation.js';
 import os from 'os';
@@ -259,6 +260,7 @@ app.use((await import('./gardenbux.js')).default); // 22.041 (Salem): TheGardenB
     waterfall.startWaterfallHousekeeping();
 }
 app.use(inventoryRouter); // 22.038
+app.use(unionTokensRouter); // 22.082
 app.use(pushRouter); // 22.058 (v3.7): /api/push/* (phone notifications)
 // 13.044: site-health pages (top admin only) + the browser's anonymous beacon. Prefixes of the mounted routers, so the
 // Endpoints page can list every endpoint by its full address.

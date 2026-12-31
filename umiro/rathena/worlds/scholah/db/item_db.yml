@@ -1,0 +1,8803 @@
+# umiRO Salem: custom items (ids 1500001 and up; official items stop at 1,270,141).
+# The game works with them as they are; the browser shows their names and pictures only once umiRO's item text is added
+# to the client (umiro/README.md "Salem customs", needs client files).
+Header:
+  Type: ITEM_DB
+  Version: 3
+
+Body:
+  - Id: 1500001
+    AegisName: Umi_Union_Token
+    Name: Union Token
+    Type: Etc
+    Weight: 0
+  - Id: 1500002
+    AegisName: Umi_Union_Crown
+    Name: Uminion Union Crown
+    Type: Armor
+    Weight: 100
+    Defense: 5
+    Jobs:
+      All: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    Refineable: true
+    View: 45
+    Trade:
+      NoDrop: true
+      NoTrade: true
+      NoSell: true
+      NoMail: true
+      NoAuction: true
+    Script: |
+      bonus bAllStats,2;
+      bonus bMaxHPrate,5;
+      bonus bMaxSPrate,5;
+  - Id: 1500003
+    AegisName: Umi_Union_Mount_Whistle
+    Name: Union Mount Whistle
+    Type: Usable
+    Weight: 0
+    Flags:
+      NoConsume: true
+    Delay:
+      Duration: 3000
+      Status: All_Riding_Reuse_Limit
+    Trade:
+      NoDrop: true
+      NoTrade: true
+      NoSell: true
+      NoCart: true
+      NoStorage: true
+      NoGuildStorage: true
+      NoMail: true
+      NoAuction: true
+    Script: |
+      if (getmapflag(strcharinfo(3), MF_GVG_CASTLE) && agitcheck())
+         dispbottom "[Salem] Mounts stay in the stable during War of Emperium castles.";
+      else
+         setmounting();
+    UnEquipScript: |
+      if (ismounting())
+         setmounting();
+  - Id: 1500004
+    AegisName: Umi_Union_Spirit_Scroll
+    Name: Union Spirit Scroll
+    Type: Usable
+    Weight: 10
+    Script: |
+      specialeffect2 EF_ANGEL2;
+      sc_start SC_BLESSING, 600000, 10;
+      sc_start SC_INCREASEAGI, 600000, 10;
+      sc_start SC_GLORIA, 600000, 5;
+      dispbottom "[Salem] The Union's spirit is with you for 10 minutes.";
+  - Id: 1500005
+    AegisName: Umi_Union_Gift_Box
+    Name: Union Gift Box
+    Type: Usable
+    Weight: 20
+    Script: |
+      .@r = rand(100);
+      if (.@r < 40) callfunc "F_UmiOwe", 5; // round 153: tokens are kept by Salem in Payon
+      else if (.@r < 70) getitem 504, 10;
+      else if (.@r < 85) getitem 1500004, 2;
+      else if (.@r < 97) getitem 616, 1;
+      else getitem 1500002, 1;
+  - Id: 1500006
+    AegisName: Umi_Union_Sentry_Badge
+    Name: Union Sentry Badge
+    Type: Etc
+    Weight: 10
+  - Id: 1500007
+    AegisName: Umi_Union_Return_Charm
+    Name: Union Return Charm
+    Type: Usable
+    Weight: 5
+    Script: |
+      .@map$ = strcharinfo(3);
+      if (getmapflag(.@map$, MF_GVG_CASTLE) || getmapflag(.@map$, MF_PVP) || getmapflag(.@map$, MF_BATTLEGROUND)) {
+         getitem 1500007, 1;
+         dispbottom "[Salem] The charm won't work in castles, PvP or battlegrounds.";
+         end;
+      }
+      specialeffect2 EF_TELEPORTATION;
+      warp "umi_town", 140, 145;
+  - Id: 1500008
+    AegisName: Umi_Union_Rally_Horn
+    Name: Union Rally Horn
+    Type: Usable
+    Weight: 30
+    Flags:
+      NoConsume: true
+    Delay:
+      Duration: 300000  # milliseconds: 5 minutes
+    Trade:
+      NoDrop: true
+      NoTrade: true
+      NoSell: true
+      NoMail: true
+      NoAuction: true
+    Script: |
+      // Union Rally: Blessing 10 and Increase AGI 10 for 5 minutes on you and every party member on your map. Reusable every 5 minutes.
+      .@map$ = strcharinfo(3);
+      if (getcharid(1)) {
+         getpartymember getcharid(1), 2, .@aid;
+         .@n = $@partymembercount;
+      } else {
+         .@aid[0] = getcharid(3);
+         .@n = 1;
+      }
+      for (.@i = 0; .@i < .@n; .@i++) {
+         if (!isloggedin(.@aid[.@i])) continue;
+         if (strcharinfo(3, convertpcinfo(.@aid[.@i], CPC_CHAR)) != .@map$) continue;
+         sc_start SC_BLESSING, 300000, 10, 10000, SCSTART_NOAVOID, .@aid[.@i];
+         sc_start SC_INCREASEAGI, 300000, 10, 10000, SCSTART_NOAVOID, .@aid[.@i];
+         .@rallied++;
+      }
+      specialeffect2 EF_ANGELUS;
+      dispbottom "[Salem] Union Rally! " + .@rallied + " member(s) blessed for 5 minutes.";
+  - Id: 1500009
+    AegisName: Umi_Union_Badge_Cape
+    Name: Union Badge Cape
+    Type: Armor
+    Weight: 200
+    Defense: 3
+    Jobs:
+      All: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 30
+    Refineable: true
+    Script: |
+      bonus bMdef,3;
+      bonus bMaxHPrate,3;
+  - Id: 1500010
+    AegisName: Umi_Union_Apple_Hat
+    Name: Union Apple Hat
+    Type: Armor
+    Weight: 100
+    Defense: 2
+    Jobs:
+      All: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 10
+    Refineable: true
+    View: 72
+    Script: |
+      bonus bDex,2;
+      bonus bLuk,2;
+      bonus2 bAddRace,RC_BRUTE,5;
+  - Id: 1500011
+    AegisName: Umi_Union_Shell_Charm
+    Name: Union Shell Charm
+    Type: Armor
+    Weight: 100
+    Jobs:
+      All: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 20
+    Script: |
+      bonus bAgi,1;
+      bonus bFlee,5;
+  - Id: 1500012
+    AegisName: Umi_Costume_Poring_Hat
+    Name: Costume Union Poring Hat
+    Type: Armor
+    Weight: 0
+    Jobs:
+      All: true
+    Locations:
+      Costume_Head_Top: true
+    ArmorLevel: 1
+    View: 120
+    Trade:
+      NoDrop: true
+      NoTrade: true
+      NoSell: true
+      NoMail: true
+      NoAuction: true
+  - Id: 1500013
+    AegisName: Umi_Costume_Bunny_Band
+    Name: Costume Union Bunny Band
+    Type: Armor
+    Weight: 0
+    Jobs:
+      All: true
+    Locations:
+      Costume_Head_Top: true
+    ArmorLevel: 1
+    View: 15
+    Trade:
+      NoDrop: true
+      NoTrade: true
+      NoSell: true
+      NoMail: true
+      NoAuction: true
+  - Id: 1500014
+    AegisName: Umi_Costume_Cat_Band
+    Name: Costume Union Cat Band
+    Type: Armor
+    Weight: 0
+    Jobs:
+      All: true
+    Locations:
+      Costume_Head_Top: true
+    ArmorLevel: 1
+    View: 2
+    Trade:
+      NoDrop: true
+      NoTrade: true
+      NoSell: true
+      NoMail: true
+      NoAuction: true
+  - Id: 1500015
+    AegisName: Umi_Union_Home_Key
+    Name: Union Home Key
+    Type: Usable
+    Weight: 0
+    Flags:
+      NoConsume: true
+    Delay:
+      Duration: 10000  # milliseconds
+    Trade:
+      NoDrop: true
+      NoTrade: true
+      NoSell: true
+      NoMail: true
+      NoAuction: true
+    Script: |
+      callfunc "F_UmiHomeKey";
+  - Id: 1500016
+    AegisName: Umi_Union_Fishing_Rod
+    Name: Union Fishing Rod
+    Type: Etc
+    Buy: 5000
+    Weight: 50
+  - Id: 1500017
+    AegisName: Umi_Union_Sardine
+    Name: Union Sardine
+    Type: Etc
+    Buy: 100
+    Weight: 5
+  - Id: 1500018
+    AegisName: Umi_Union_Bass
+    Name: Union Bass
+    Type: Etc
+    Buy: 400
+    Weight: 10
+  - Id: 1500019
+    AegisName: Umi_Golden_Carp
+    Name: Golden Union Carp
+    Type: Etc
+    Buy: 2000
+    Weight: 10
+  - Id: 1500020
+    AegisName: Umi_Peak_Feather
+    Name: Union Peak Feather
+    Type: Etc
+    Buy: 200
+    Weight: 1
+  - Id: 1500021
+    AegisName: Umi_Union_Wings
+    Name: Union Wings
+    Type: Armor
+    Buy: 20000
+    Weight: 300
+    Defense: 4
+    Slots: 1
+    Jobs:
+      All: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 40
+    Script: |
+      bonus bAgi,2;
+      bonus bFlee,5;
+      bonus bMaxHPrate,2;
+  - Id: 1500022
+    AegisName: Umi_Grilled_Sardine
+    Name: Grilled Union Sardine
+    Type: Usable
+    Buy: 200
+    Weight: 5
+    Delay:
+      Duration: 1000  # milliseconds
+    Script: |
+      percentheal 10,0;
+      sc_start SC_STRFOOD,600000,5;
+  - Id: 1500023
+    AegisName: Umi_Bass_Stew
+    Name: Union Bass Stew
+    Type: Usable
+    Buy: 600
+    Weight: 10
+    Delay:
+      Duration: 1000  # milliseconds
+    Script: |
+      percentheal 15,5;
+      sc_start SC_VITFOOD,600000,5;
+  - Id: 1500024
+    AegisName: Umi_Union_Shovel
+    Name: Union Shovel
+    Type: Usable
+    Buy: 2000
+    Weight: 50
+    Flags:
+      NoConsume: true
+    Delay:
+      Duration: 3000  # milliseconds
+    Trade:
+      NoDrop: true
+      NoTrade: true
+    Script: |
+      callfunc "F_UmiDig";
+  - Id: 1500025
+    AegisName: Umi_Union_Pearl
+    Name: Union Pearl
+    Type: Etc
+    Buy: 400
+    Weight: 10
+  - Id: 1500026
+    AegisName: Umi_Shell_Ring
+    Name: Union Shell Ring
+    Type: Armor
+    Buy: 20
+    Weight: 10
+    Defense: 0
+    Slots: 1
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 30
+    Script: |
+      bonus bLuk,2;
+      bonus bMaxHPrate,3;
+      bonus2 bSubEle,Ele_Water,5;
+  - Id: 1500027
+    AegisName: Umi_Ledger_Page
+    Name: Union Ledger Page
+    Type: Etc
+    Buy: 400
+    Weight: 5
+  - Id: 1500028
+    AegisName: Umi_Union_Lantern
+    Name: Union Lantern
+    Type: Armor
+    Buy: 20
+    Weight: 10
+    Defense: 0
+    Slots: 1
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 45
+    Script: |
+      bonus bInt,2;
+      bonus bMaxSPrate,5;
+      bonus2 bSubRace,RC_Undead,5;
+  - Id: 1500029
+    AegisName: Umi_Union_Elixir
+    Name: Union Elixir
+    Type: Healing
+    Buy: 1000
+    Weight: 10
+    Script: |
+      percentheal 30,30;
+  - Id: 1500030
+    AegisName: Umi_Travel_Scroll
+    Name: Union Travel Scroll
+    Type: Usable
+    Buy: 1000
+    Weight: 5
+    Delay:
+      Duration: 3000  # milliseconds
+    Script: |
+      doevent "salem_travel::OnUse";
+  - Id: 1500031
+    AegisName: Umi_Masterwork_Ring
+    Name: Union Masterwork Ring
+    Type: Armor
+    Buy: 20
+    Weight: 10
+    Defense: 0
+    Slots: 1
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 50
+    Script: |
+      bonus bLuk,2;
+      bonus bInt,2;
+      bonus bMaxHPrate,3;
+      bonus bMaxSPrate,5;
+      bonus2 bSubEle,Ele_Water,5;
+      bonus2 bSubRace,RC_Undead,5;
+  - Id: 1500032
+    AegisName: Umi_Union_Snowflake
+    Name: Union Snowflake
+    Type: Etc
+    Buy: 400
+    Weight: 5
+  - Id: 1500033
+    AegisName: Umi_Frost_Scarf
+    Name: Union Frost Scarf
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 3
+    Slots: 1
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 50
+    Script: |
+      bonus bVit,2;
+      bonus bMaxHPrate,3;
+      bonus2 bSubEle,Ele_Water,10;
+  - Id: 1500034
+    AegisName: Umi_Union_Cocoa
+    Name: Union Cocoa
+    Type: Usable
+    Buy: 300
+    Weight: 5
+    Delay:
+      Duration: 1000  # milliseconds
+    Script: |
+      percentheal 10,10;
+      sc_start SC_AGIFOOD,600000,5;
+  - Id: 1500035
+    AegisName: Umi_Hunters_Hat
+    Name: Union Hunter's Hat
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 4
+    Slots: 1
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 50
+    View: 159
+    Trade:
+      NoDrop: true
+      NoTrade: true
+    Script: |
+      bonus bStr,2;
+      bonus bDex,2;
+      bonus2 bAddClass,Class_Boss,5;
+  - Id: 1500036
+    AegisName: Umi_Sun_Shard
+    Name: Union Sun Shard
+    Type: Etc
+    Buy: 400
+    Weight: 5
+  - Id: 1500037
+    AegisName: Umi_Sand_Boots
+    Name: Union Sand Boots
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 4
+    Slots: 1
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 60
+    Script: |
+      bonus bAgi,2;
+      bonus bFlee,5;
+      bonus bMaxHPrate,3;
+      bonus2 bSubEle,Ele_Fire,10;
+  - Id: 1500038
+    AegisName: Umi_Isle_Snapper
+    Name: Isle Snapper
+    Type: Etc
+    Buy: 600
+    Weight: 10
+  - Id: 1500039
+    AegisName: Umi_Snapper_Skewers
+    Name: Union Snapper Skewers
+    Type: Usable
+    Buy: 400
+    Weight: 5
+    Delay:
+      Duration: 1000  # milliseconds
+    Script: |
+      percentheal 12,3;
+      sc_start SC_DEXFOOD,600000,5;
+  - Id: 1500040
+    AegisName: Umi_Union_Atlas
+    Name: Union Atlas
+    Type: Usable
+    Buy: 20
+    Weight: 10
+    Flags:
+      NoConsume: true
+    Delay:
+      Duration: 60000  # milliseconds
+    Trade:
+      NoDrop: true
+      NoTrade: true
+    Script: |
+      doevent "salem_travel::OnAtlas";
+  - Id: 1500041
+    AegisName: Umi_Union_Ember
+    Name: Union Ember
+    Type: Etc
+    Buy: 400
+    Weight: 5
+  - Id: 1500042
+    AegisName: Umi_Forge_Mail
+    Name: Union Forge Mail
+    Type: Armor
+    Buy: 20
+    Weight: 150
+    Defense: 40
+    Slots: 1
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 70
+    Script: |
+      bonus bVit,2;
+      bonus bMaxHPrate,5;
+      bonus2 bSubEle,Ele_Fire,10;
+  - Id: 1500043
+    AegisName: Umi_Sentry_Captain_Card
+    Name: Sentry Captain Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus bVit,2;
+      bonus2 bSubRace,RC_DemiHuman,5;
+  - Id: 1500044
+    AegisName: Umi_Peak_Warden_Card
+    Name: Peak Warden Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus bFlee,10;
+  - Id: 1500045
+    AegisName: Umi_Grove_Elder_Card
+    Name: Grove Elder Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bHPrecovRate,10;
+  - Id: 1500046
+    AegisName: Umi_Tide_Captain_Card
+    Name: Tide Captain Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus bLuk,3;
+      bonus bCritical,3;
+  - Id: 1500047
+    AegisName: Umi_Crypt_Archivist_Card
+    Name: Crypt Archivist Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Head_Top: true
+      Head_Mid: true
+      Head_Low: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus bInt,2;
+      bonus bMaxSPrate,5;
+  - Id: 1500048
+    AegisName: Umi_Frost_Titan_Card
+    Name: Frost Titan Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Left_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus bDef,2;
+      bonus2 bSubEle,Ele_Water,10;
+  - Id: 1500049
+    AegisName: Umi_Sun_King_Card
+    Name: Sun King Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bAddRace,RC_Undead,10;
+  - Id: 1500050
+    AegisName: Umi_Forge_Wyrm_Card
+    Name: Forge Wyrm Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus bMaxHPrate,3;
+      bonus2 bSubEle,Ele_Fire,10;
+  - Id: 1500051
+    AegisName: Umi_Marsh_Lily
+    Name: Union Marsh Lily
+    Type: Etc
+    Buy: 400
+    Weight: 5
+  - Id: 1500052
+    AegisName: Umi_Lily_Charm
+    Name: Union Lily Charm
+    Type: Armor
+    Buy: 20
+    Weight: 10
+    Defense: 0
+    Slots: 1
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 70
+    Script: |
+      bonus bInt,1;
+      bonus bDex,1;
+      bonus bMaxSPrate,5;
+      bonus2 bSubEle,Ele_Poison,10;
+  - Id: 1500053
+    AegisName: Umi_Canyon_Quartz
+    Name: Union Canyon Quartz
+    Type: Etc
+    Buy: 400
+    Weight: 5
+  - Id: 1500054
+    AegisName: Umi_Canyon_Cloak
+    Name: Union Canyon Cloak
+    Type: Armor
+    Buy: 20
+    Weight: 40
+    Defense: 2
+    Slots: 1
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 70
+    Script: |
+      bonus bAgi,1;
+      bonus bFlee,5;
+      bonus2 bSubEle,Ele_Earth,10;
+  - Id: 1500055
+    AegisName: Umi_Tomb_Scarab
+    Name: Union Tomb Scarab
+    Type: Etc
+    Buy: 400
+    Weight: 5
+  - Id: 1500056
+    AegisName: Umi_Tomb_Sandals
+    Name: Union Tomb Sandals
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 3
+    Slots: 1
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 70
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bSpeedRate,5;
+      bonus2 bSubEle,Ele_Undead,10;
+  - Id: 1500057
+    AegisName: Umi_Highland_Wool
+    Name: Union Highland Wool
+    Type: Etc
+    Buy: 400
+    Weight: 5
+  - Id: 1500058
+    AegisName: Umi_Highland_Shield
+    Name: Union Highland Shield
+    Type: Armor
+    Buy: 20
+    Weight: 80
+    Defense: 6
+    Slots: 1
+    Locations:
+      Left_Hand: true
+    ArmorLevel: 1
+    EquipLevelMin: 70
+    Script: |
+      bonus bVit,1;
+      bonus bMaxHPrate,5;
+      bonus2 bSubRace,RC_Brute,10;
+  - Id: 1500059
+    AegisName: Umi_Brass_Gear
+    Name: Union Brass Gear
+    Type: Etc
+    Buy: 400
+    Weight: 5
+  - Id: 1500060
+    AegisName: Umi_Pocket_Watch
+    Name: Union Pocket Watch
+    Type: Armor
+    Buy: 20
+    Weight: 10
+    Defense: 0
+    Slots: 1
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 70
+    Script: |
+      bonus bDex,2;
+      bonus bVariableCastrate,-5;
+      bonus bAspdRate,3;
+  - Id: 1500061
+    AegisName: Umi_Marsh_King_Card
+    Name: Marsh King Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSubEle,Ele_Poison,15;
+      bonus bMaxHPrate,2;
+  - Id: 1500062
+    AegisName: Umi_Canyon_Firebrand_Card
+    Name: Canyon Firebrand Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bAddRace,RC_Brute,10;
+  - Id: 1500063
+    AegisName: Umi_Tomb_Pharaoh_Card
+    Name: Tomb Pharaoh Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Left_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSubRace,RC_Undead,15;
+  - Id: 1500064
+    AegisName: Umi_Highland_Giant_Card
+    Name: Highland Giant Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus bVit,1;
+      bonus bMaxHPrate,5;
+  - Id: 1500065
+    AegisName: Umi_Clockmaster_Card
+    Name: Clockmaster Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus bDex,2;
+      bonus bVariableCastrate,-3;
+  - Id: 1500066
+    AegisName: Umi_Wayfarer_Cape
+    Name: Union Wayfarer Cape
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 4
+    Slots: 1
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 70
+    Trade:
+      NoDrop: true
+      NoTrade: true
+      NoSell: true
+      NoCart: true
+      NoGuildStorage: true
+      NoMail: true
+      NoAuction: true
+    Script: |
+      bonus bAgi,2;
+      bonus bDex,2;
+      bonus bMaxHPrate,3;
+      bonus bFlee,5;
+  - Id: 1500067
+    AegisName: Umi_Abyss_Scale
+    Name: Union Abyss Scale
+    Type: Etc
+    Buy: 400
+    Weight: 5
+  - Id: 1500068
+    AegisName: Umi_Dragonscale_Mail
+    Name: Union Dragonscale Mail
+    Type: Armor
+    Buy: 20
+    Weight: 160
+    Defense: 45
+    Slots: 1
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 80
+    Script: |
+      bonus bVit,1;
+      bonus bInt,1;
+      bonus bMaxHPrate,5;
+      bonus2 bSubEle,Ele_Fire,5;
+      bonus2 bSubEle,Ele_Water,5;
+  - Id: 1500069
+    AegisName: Umi_Abyss_Dragon_Card
+    Name: Abyss Dragon Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Head_Top: true
+      Head_Mid: true
+      Head_Low: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bAddRace,RC_Dragon,10;
+      bonus2 bSubRace,RC_Dragon,10;
+  - Id: 1500070
+    AegisName: Umi_Ruin_Core
+    Name: Union Ruin Core
+    Type: Etc
+    Buy: 400
+    Weight: 5
+  - Id: 1500071
+    AegisName: Umi_Core_Amulet
+    Name: Union Core Amulet
+    Type: Armor
+    Buy: 20
+    Weight: 10
+    Defense: 0
+    Slots: 1
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 80
+    Script: |
+      bonus bStr,2;
+      bonus bBaseAtk,10;
+      bonus bMatk,10;
+  - Id: 1500072
+    AegisName: Umi_Ruin_Colossus_Card
+    Name: Ruin Colossus Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bAddRace,RC_Formless,10;
+      bonus bBaseAtk,5;
+  - Id: 1500073
+    AegisName: Umi_Glacier_Shard
+    Name: Union Glacier Shard
+    Type: Etc
+    Buy: 400
+    Weight: 5
+  - Id: 1500074
+    AegisName: Umi_Glacier_Cloak
+    Name: Union Glacier Cloak
+    Type: Armor
+    Buy: 20
+    Weight: 40
+    Defense: 3
+    Slots: 1
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 80
+    Script: |
+      bonus bInt,1;
+      bonus bMaxSPrate,5;
+      bonus2 bSubEle,Ele_Water,10;
+  - Id: 1500075
+    AegisName: Umi_Glacier_Beast_Card
+    Name: Glacier Beast Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSubEle,Ele_Water,15;
+      bonus bMaxSPrate,2;
+  - Id: 1500076
+    AegisName: Umi_Rose_Petal
+    Name: Union Rose Petal
+    Type: Etc
+    Buy: 400
+    Weight: 5
+  - Id: 1500077
+    AegisName: Umi_Garden_Boots
+    Name: Union Garden Boots
+    Type: Armor
+    Buy: 20
+    Weight: 40
+    Defense: 4
+    Slots: 1
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 80
+    Script: |
+      bonus bAgi,1;
+      bonus bMaxHPrate,3;
+      bonus bHPrecovRate,15;
+  - Id: 1500078
+    AegisName: Umi_Garden_Queen_Card
+    Name: Garden Queen Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus bHPrecovRate,10;
+      bonus bSPrecovRate,10;
+      bonus bAgi,1;
+  - Id: 1500079
+    AegisName: Umi_Keep_Seal
+    Name: Union Keep Seal
+    Type: Etc
+    Buy: 400
+    Weight: 5
+  - Id: 1500080
+    AegisName: Umi_Knight_Plate
+    Name: Union Knight's Plate
+    Type: Armor
+    Buy: 20
+    Weight: 180
+    Defense: 50
+    Slots: 1
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 80
+    Script: |
+      bonus bStr,1;
+      bonus bVit,1;
+      bonus bMaxHPrate,3;
+      bonus2 bSubRace,RC_DemiHuman,5;
+  - Id: 1500081
+    AegisName: Umi_Keep_Lord_Card
+    Name: Keep Lord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Left_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSubRace,RC_Demon,15;
+      bonus bDef,2;
+  # ---- Union Wilds (generated by tools/gen-salem-wilds.py; do not edit below this line) ----
+  - Id: 1501001
+    AegisName: Umi_Wild_M001
+    Name: Emberfall Marina Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501002
+    AegisName: Umi_Wild_M002
+    Name: Emberfall Vadon Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501003
+    AegisName: Umi_Wild_M003
+    Name: Emberfall Frog Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501004
+    AegisName: Umi_Wild_M004
+    Name: Emberfall Tyrant Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501005
+    AegisName: Umi_Wild_M005
+    Name: Thornreach Chepet Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501006
+    AegisName: Umi_Wild_M006
+    Name: Thornreach Galapago Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501007
+    AegisName: Umi_Wild_M007
+    Name: Thornreach Warrior Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501008
+    AegisName: Umi_Wild_M008
+    Name: Thornreach Overlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501009
+    AegisName: Umi_Wild_M009
+    Name: Mistvale Whisper Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501010
+    AegisName: Umi_Wild_M010
+    Name: Mistvale Baby Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501011
+    AegisName: Umi_Wild_M011
+    Name: Mistvale Drainliar Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501012
+    AegisName: Umi_Wild_M012
+    Name: Mistvale Matriarch Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501013
+    AegisName: Umi_Wild_M013
+    Name: Gloamdeep Megalodon Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501014
+    AegisName: Umi_Wild_M014
+    Name: Gloamdeep Argos Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501015
+    AegisName: Umi_Wild_M015
+    Name: Gloamdeep Marse Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501016
+    AegisName: Umi_Wild_M016
+    Name: Gloamdeep Warlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501017
+    AegisName: Umi_Wild_M017
+    Name: Duskmire Raggler Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501018
+    AegisName: Umi_Wild_M018
+    Name: Duskmire Whisper Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501019
+    AegisName: Umi_Wild_M019
+    Name: Duskmire Galapago Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501020
+    AegisName: Umi_Wild_M020
+    Name: Duskmire Colossus Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501021
+    AegisName: Umi_Wild_M021
+    Name: Stormhollow Seal Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501022
+    AegisName: Umi_Wild_M022
+    Name: Stormhollow Marse Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501023
+    AegisName: Umi_Wild_M023
+    Name: Stormhollow Fist Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501024
+    AegisName: Umi_Wild_M024
+    Name: Stormhollow Sovereign Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501025
+    AegisName: Umi_Wild_M025
+    Name: Saltcaves Chonchon Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501026
+    AegisName: Umi_Wild_M026
+    Name: Saltcaves Cornutus Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501027
+    AegisName: Umi_Wild_M027
+    Name: Saltcaves Fist Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501028
+    AegisName: Umi_Wild_M028
+    Name: Saltcaves Behemoth Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501029
+    AegisName: Umi_Wild_M029
+    Name: Brightwater Sphere Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501030
+    AegisName: Umi_Wild_M030
+    Name: Brightwater Skeleton Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501031
+    AegisName: Umi_Wild_M031
+    Name: Brightwater Choco Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501032
+    AegisName: Umi_Wild_M032
+    Name: Brightwater Archon Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501033
+    AegisName: Umi_Wild_M033
+    Name: Ironwood Aster Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501034
+    AegisName: Umi_Wild_M034
+    Name: Ironwood Phen Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501035
+    AegisName: Umi_Wild_M035
+    Name: Ironwood Zombie Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501036
+    AegisName: Umi_Wild_M036
+    Name: Ironwood Dread Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501037
+    AegisName: Umi_Wild_M037
+    Name: Glimmerfen Shellfish Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501038
+    AegisName: Umi_Wild_M038
+    Name: Glimmerfen Magnolia Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501039
+    AegisName: Umi_Wild_M039
+    Name: Glimmerfen Zenorc Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501040
+    AegisName: Umi_Wild_M040
+    Name: Glimmerfen Ancient Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501041
+    AegisName: Umi_Wild_M041
+    Name: Frostvault Goblin Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501042
+    AegisName: Umi_Wild_M042
+    Name: Frostvault Phen Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501043
+    AegisName: Umi_Wild_M043
+    Name: Frostvault Metaller Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501044
+    AegisName: Umi_Wild_M044
+    Name: Frostvault Monarch Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501045
+    AegisName: Umi_Wild_M045
+    Name: Ashgrove Magnolia Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501046
+    AegisName: Umi_Wild_M046
+    Name: Ashgrove Zenorc Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501047
+    AegisName: Umi_Wild_M047
+    Name: Ashgrove Leader Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501048
+    AegisName: Umi_Wild_M048
+    Name: Ashgrove Devourer Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501049
+    AegisName: Umi_Wild_M049
+    Name: Frostmere Skeleton Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501050
+    AegisName: Umi_Wild_M050
+    Name: Frostmere Zenorc Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501051
+    AegisName: Umi_Wild_M051
+    Name: Frostmere Swordfish Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501052
+    AegisName: Umi_Wild_M052
+    Name: Frostmere Tyrant Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501053
+    AegisName: Umi_Wild_M053
+    Name: Clockbelow Grove Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501054
+    AegisName: Umi_Wild_M054
+    Name: Clockbelow Jr. Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501055
+    AegisName: Umi_Wild_M055
+    Name: Clockbelow King Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501056
+    AegisName: Umi_Wild_M056
+    Name: Clockbelow Overlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501057
+    AegisName: Umi_Wild_M057
+    Name: Sunscar Isis Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501058
+    AegisName: Umi_Wild_M058
+    Name: Sunscar Mobster Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501059
+    AegisName: Umi_Wild_M059
+    Name: Sunscar Jr. Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501060
+    AegisName: Umi_Wild_M060
+    Name: Sunscar Matriarch Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501061
+    AegisName: Umi_Wild_M061
+    Name: Moonwell Swordfish Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501062
+    AegisName: Umi_Wild_M062
+    Name: Moonwell Guardian Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501063
+    AegisName: Umi_Wild_M063
+    Name: Moonwell Bongun Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501064
+    AegisName: Umi_Wild_M064
+    Name: Moonwell Warlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501065
+    AegisName: Umi_Wild_M065
+    Name: Antspire Ghoul Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501066
+    AegisName: Umi_Wild_M066
+    Name: Antspire Munak Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501067
+    AegisName: Umi_Wild_M067
+    Name: Antspire Deviace Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501068
+    AegisName: Umi_Wild_M068
+    Name: Antspire Colossus Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501069
+    AegisName: Umi_Wild_M069
+    Name: Ravenridge Savage Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501070
+    AegisName: Umi_Wild_M070
+    Name: Ravenridge Strouf Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501071
+    AegisName: Umi_Wild_M071
+    Name: Ravenridge Child Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501072
+    AegisName: Umi_Wild_M072
+    Name: Ravenridge Sovereign Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501073
+    AegisName: Umi_Wild_M073
+    Name: Coldharbor Hode Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501074
+    AegisName: Umi_Wild_M074
+    Name: Coldharbor Golem Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501075
+    AegisName: Umi_Wild_M075
+    Name: Coldharbor Fly Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501076
+    AegisName: Umi_Wild_M076
+    Name: Coldharbor Behemoth Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501077
+    AegisName: Umi_Wild_M077
+    Name: Wyrmrest Golem Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501078
+    AegisName: Umi_Wild_M078
+    Name: Wyrmrest Sandman Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501079
+    AegisName: Umi_Wild_M079
+    Name: Wyrmrest Cannon Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501080
+    AegisName: Umi_Wild_M080
+    Name: Wyrmrest Archon Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501081
+    AegisName: Umi_Wild_M081
+    Name: Ironbelly Horong Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501082
+    AegisName: Umi_Wild_M082
+    Name: Ironbelly Fly Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501083
+    AegisName: Umi_Wild_M083
+    Name: Ironbelly Whisper Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501084
+    AegisName: Umi_Wild_M084
+    Name: Ironbelly Dread Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501085
+    AegisName: Umi_Wild_M085
+    Name: Shadowfen Horong Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501086
+    AegisName: Umi_Wild_M086
+    Name: Shadowfen Deviruchi Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501087
+    AegisName: Umi_Wild_M087
+    Name: Shadowfen Jakk Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501088
+    AegisName: Umi_Wild_M088
+    Name: Shadowfen Ancient Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501089
+    AegisName: Umi_Wild_M089
+    Name: Goldmeadow Megalith Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501090
+    AegisName: Umi_Wild_M090
+    Name: Goldmeadow Cannon Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501091
+    AegisName: Umi_Wild_M091
+    Name: Goldmeadow Joint Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501092
+    AegisName: Umi_Wild_M092
+    Name: Goldmeadow Monarch Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501093
+    AegisName: Umi_Wild_M093
+    Name: Sewermaw Fighter Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501094
+    AegisName: Umi_Wild_M094
+    Name: Sewermaw Cannon Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501095
+    AegisName: Umi_Wild_M095
+    Name: Sewermaw Steamrider Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501096
+    AegisName: Umi_Wild_M096
+    Name: Sewermaw Devourer Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501097
+    AegisName: Umi_Wild_M097
+    Name: Saltmarsh Fighter Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501098
+    AegisName: Umi_Wild_M098
+    Name: Saltmarsh Winder Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501099
+    AegisName: Umi_Wild_M099
+    Name: Saltmarsh Nightmare Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501100
+    AegisName: Umi_Wild_M100
+    Name: Saltmarsh Tyrant Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501101
+    AegisName: Umi_Wild_M101
+    Name: Briarwood Leopard Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501102
+    AegisName: Umi_Wild_M102
+    Name: Briarwood Dryad Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501103
+    AegisName: Umi_Wild_M103
+    Name: Briarwood Nightmare Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501104
+    AegisName: Umi_Wild_M104
+    Name: Briarwood Overlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501105
+    AegisName: Umi_Wild_M105
+    Name: Sandcrypt Leopard Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501106
+    AegisName: Umi_Wild_M106
+    Name: Sandcrypt Brilight Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501107
+    AegisName: Umi_Wild_M107
+    Name: Sandcrypt Requiem Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501108
+    AegisName: Umi_Wild_M108
+    Name: Sandcrypt Matriarch Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501109
+    AegisName: Umi_Wild_M109
+    Name: Starfall Golem Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501110
+    AegisName: Umi_Wild_M110
+    Name: Starfall Tail Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501111
+    AegisName: Umi_Wild_M111
+    Name: Starfall Zerom Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501112
+    AegisName: Umi_Wild_M112
+    Name: Starfall Warlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501113
+    AegisName: Umi_Wild_M113
+    Name: Hollowpeak Sasquatch Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501114
+    AegisName: Umi_Wild_M114
+    Name: Hollowpeak Rideword Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501115
+    AegisName: Umi_Wild_M115
+    Name: Hollowpeak Frame Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501116
+    AegisName: Umi_Wild_M116
+    Name: Hollowpeak Colossus Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501117
+    AegisName: Umi_Wild_M117
+    Name: Cinderveil Venatu Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501118
+    AegisName: Umi_Wild_M118
+    Name: Cinderveil Frame Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501119
+    AegisName: Umi_Wild_M119
+    Name: Cinderveil Geographer Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501120
+    AegisName: Umi_Wild_M120
+    Name: Cinderveil Sovereign Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501121
+    AegisName: Umi_Wild_M121
+    Name: Spirebelow Bowman Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501122
+    AegisName: Umi_Wild_M122
+    Name: Spirebelow Argiope Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501123
+    AegisName: Umi_Wild_M123
+    Name: Spirebelow Parasite Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501124
+    AegisName: Umi_Wild_M124
+    Name: Spirebelow Behemoth Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501125
+    AegisName: Umi_Wild_M125
+    Name: Rimeholt Wraith Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501126
+    AegisName: Umi_Wild_M126
+    Name: Rimeholt Argiope Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501127
+    AegisName: Umi_Wild_M127
+    Name: Rimeholt Dimik Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501128
+    AegisName: Umi_Wild_M128
+    Name: Rimeholt Archon Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501129
+    AegisName: Umi_Wild_M129
+    Name: Dawnfield Sleeper Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501130
+    AegisName: Umi_Wild_M130
+    Name: Dawnfield Clock Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501131
+    AegisName: Umi_Wild_M131
+    Name: Dawnfield Dimik Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501132
+    AegisName: Umi_Wild_M132
+    Name: Dawnfield Dread Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501133
+    AegisName: Umi_Wild_M133
+    Name: Chainhold Sleeper Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501134
+    AegisName: Umi_Wild_M134
+    Name: Chainhold Pasana Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501135
+    AegisName: Umi_Wild_M135
+    Name: Chainhold Metaling Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501136
+    AegisName: Umi_Wild_M136
+    Name: Chainhold Ancient Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501137
+    AegisName: Umi_Wild_M137
+    Name: Gloomwater Guard Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501138
+    AegisName: Umi_Wild_M138
+    Name: Gloomwater Guai Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501139
+    AegisName: Umi_Wild_M139
+    Name: Gloomwater Orc Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501140
+    AegisName: Umi_Wild_M140
+    Name: Gloomwater Monarch Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501141
+    AegisName: Umi_Wild_M141
+    Name: Silverbrook Metaling Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501142
+    AegisName: Umi_Wild_M142
+    Name: Silverbrook Damon Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501143
+    AegisName: Umi_Wild_M143
+    Name: Silverbrook Guard Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501144
+    AegisName: Umi_Wild_M144
+    Name: Silverbrook Devourer Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501145
+    AegisName: Umi_Wild_M145
+    Name: Bramblemoor Novus Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501146
+    AegisName: Umi_Wild_M146
+    Name: Bramblemoor Harpy Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501147
+    AegisName: Umi_Wild_M147
+    Name: Bramblemoor Lesavka Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501148
+    AegisName: Umi_Wild_M148
+    Name: Bramblemoor Tyrant Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501149
+    AegisName: Umi_Wild_M149
+    Name: Tidecavern Penomena Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501150
+    AegisName: Umi_Wild_M150
+    Name: Tidecavern Novus Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501151
+    AegisName: Umi_Wild_M151
+    Name: Tidecavern Kikimora Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501152
+    AegisName: Umi_Wild_M152
+    Name: Tidecavern Overlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501153
+    AegisName: Umi_Wild_M153
+    Name: Stonewatch Kapha Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501154
+    AegisName: Umi_Wild_M154
+    Name: Stonewatch Novus Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501155
+    AegisName: Umi_Wild_M155
+    Name: Stonewatch Mavka Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501156
+    AegisName: Umi_Wild_M156
+    Name: Stonewatch Matriarch Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501157
+    AegisName: Umi_Wild_M157
+    Name: Driftsand Tail Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501158
+    AegisName: Umi_Wild_M158
+    Name: Driftsand Guardian Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501159
+    AegisName: Umi_Wild_M159
+    Name: Driftsand Bathory Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501160
+    AegisName: Umi_Wild_M160
+    Name: Driftsand Warlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501161
+    AegisName: Umi_Wild_M161
+    Name: Knightsfall Tail Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501162
+    AegisName: Umi_Wild_M162
+    Name: Knightsfall Undead Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501163
+    AegisName: Umi_Wild_M163
+    Name: Knightsfall Baba-Yaga Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501164
+    AegisName: Umi_Wild_M164
+    Name: Knightsfall Colossus Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501165
+    AegisName: Umi_Wild_M165
+    Name: Whisperwood Prisoner Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501166
+    AegisName: Umi_Wild_M166
+    Name: Whisperwood Jun Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501167
+    AegisName: Umi_Wild_M167
+    Name: Whisperwood Noxious Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501168
+    AegisName: Umi_Wild_M168
+    Name: Whisperwood Sovereign Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501169
+    AegisName: Umi_Wild_M169
+    Name: Copperdale Noxious Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501170
+    AegisName: Umi_Wild_M170
+    Name: Copperdale Jun Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501171
+    AegisName: Umi_Wild_M171
+    Name: Copperdale Joker Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501172
+    AegisName: Umi_Wild_M172
+    Name: Copperdale Behemoth Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501173
+    AegisName: Umi_Wild_M173
+    Name: Drakemaw Bear Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501174
+    AegisName: Umi_Wild_M174
+    Name: Drakemaw Alarm Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501175
+    AegisName: Umi_Wild_M175
+    Name: Drakemaw Soldier Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501176
+    AegisName: Umi_Wild_M176
+    Name: Drakemaw Archon Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501177
+    AegisName: Umi_Wild_M177
+    Name: Nightbloom Marionette Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501178
+    AegisName: Umi_Wild_M178
+    Name: Nightbloom Flag Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501179
+    AegisName: Umi_Wild_M179
+    Name: Nightbloom Permeter Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501180
+    AegisName: Umi_Wild_M180
+    Name: Nightbloom Dread Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501181
+    AegisName: Umi_Wild_M181
+    Name: Highcrag Flag Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501182
+    AegisName: Umi_Wild_M182
+    Name: Highcrag Storage Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501183
+    AegisName: Umi_Wild_M183
+    Name: Highcrag Bear Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501184
+    AegisName: Umi_Wild_M184
+    Name: Highcrag Ancient Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501185
+    AegisName: Umi_Wild_M185
+    Name: Lowmire Prisoner Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501186
+    AegisName: Umi_Wild_M186
+    Name: Lowmire Flag Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501187
+    AegisName: Umi_Wild_M187
+    Name: Lowmire Novus Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501188
+    AegisName: Umi_Wild_M188
+    Name: Lowmire Monarch Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501189
+    AegisName: Umi_Wild_M189
+    Name: Gutterdark Deviruchi Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501190
+    AegisName: Umi_Wild_M190
+    Name: Gutterdark Tree Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501191
+    AegisName: Umi_Wild_M191
+    Name: Gutterdark Elder Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501192
+    AegisName: Umi_Wild_M192
+    Name: Gutterdark Devourer Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501193
+    AegisName: Umi_Wild_M193
+    Name: Ivoryshore Bear Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501194
+    AegisName: Umi_Wild_M194
+    Name: Ivoryshore Butterfly Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501195
+    AegisName: Umi_Wild_M195
+    Name: Ivoryshore Solider Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501196
+    AegisName: Umi_Wild_M196
+    Name: Ivoryshore Tyrant Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501197
+    AegisName: Umi_Wild_M197
+    Name: Blackthorn Tree Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501198
+    AegisName: Umi_Wild_M198
+    Name: Blackthorn Roween Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501199
+    AegisName: Umi_Wild_M199
+    Name: Blackthorn Solider Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501200
+    AegisName: Umi_Wild_M200
+    Name: Blackthorn Overlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501201
+    AegisName: Umi_Wild_M201
+    Name: Bogdeep Injustice Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501202
+    AegisName: Umi_Wild_M202
+    Name: Bogdeep Breeze Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501203
+    AegisName: Umi_Wild_M203
+    Name: Bogdeep Mineral Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501204
+    AegisName: Umi_Wild_M204
+    Name: Bogdeep Matriarch Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501205
+    AegisName: Umi_Wild_M205
+    Name: Windscour Anopheles Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501206
+    AegisName: Umi_Wild_M206
+    Name: Windscour Roween Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501207
+    AegisName: Umi_Wild_M207
+    Name: Windscour Ungoliant Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501208
+    AegisName: Umi_Wild_M208
+    Name: Windscour Warlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501209
+    AegisName: Umi_Wild_M209
+    Name: Fernhollow Roween Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501210
+    AegisName: Umi_Wild_M210
+    Name: Fernhollow Kaho Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501211
+    AegisName: Umi_Wild_M211
+    Name: Fernhollow Heater Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501212
+    AegisName: Umi_Wild_M212
+    Name: Fernhollow Colossus Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501213
+    AegisName: Umi_Wild_M213
+    Name: Lanterncrypt Kaho Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501214
+    AegisName: Umi_Wild_M214
+    Name: Lanterncrypt Priest Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501215
+    AegisName: Umi_Wild_M215
+    Name: Lanterncrypt Rybio Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501216
+    AegisName: Umi_Wild_M216
+    Name: Lanterncrypt Sovereign Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501217
+    AegisName: Umi_Wild_M217
+    Name: Redcliff Rybio Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501218
+    AegisName: Umi_Wild_M218
+    Name: Redcliff Nereid Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501219
+    AegisName: Umi_Wild_M219
+    Name: Redcliff Chest Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501220
+    AegisName: Umi_Wild_M220
+    Name: Redcliff Behemoth Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501221
+    AegisName: Umi_Wild_M221
+    Name: Mossgate Chest Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501222
+    AegisName: Umi_Wild_M222
+    Name: Mossgate Heater Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501223
+    AegisName: Umi_Wild_M223
+    Name: Mossgate Barricade Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501224
+    AegisName: Umi_Wild_M224
+    Name: Mossgate Archon Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501225
+    AegisName: Umi_Wild_M225
+    Name: Shardplain Chest Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501226
+    AegisName: Umi_Wild_M226
+    Name: Shardplain Barricade Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501227
+    AegisName: Umi_Wild_M227
+    Name: Shardplain Siroma Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501228
+    AegisName: Umi_Wild_M228
+    Name: Shardplain Dread Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501229
+    AegisName: Umi_Wild_M229
+    Name: Vinemaw Chest Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501230
+    AegisName: Umi_Wild_M230
+    Name: Vinemaw Barricade Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501231
+    AegisName: Umi_Wild_M231
+    Name: Vinemaw Siroma Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501232
+    AegisName: Umi_Wild_M232
+    Name: Vinemaw Ancient Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501233
+    AegisName: Umi_Wild_M233
+    Name: Hazelglen Chest Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501234
+    AegisName: Umi_Wild_M234
+    Name: Hazelglen Barricade Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501235
+    AegisName: Umi_Wild_M235
+    Name: Hazelglen Siroma Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501236
+    AegisName: Umi_Wild_M236
+    Name: Hazelglen Monarch Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501237
+    AegisName: Umi_Wild_M237
+    Name: Gravelstep Chest Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501238
+    AegisName: Umi_Wild_M238
+    Name: Gravelstep Barricade Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501239
+    AegisName: Umi_Wild_M239
+    Name: Gravelstep Siroma Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501240
+    AegisName: Umi_Wild_M240
+    Name: Gravelstep Devourer Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501241
+    AegisName: Umi_Wild_M241
+    Name: Rustforge Chest Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501242
+    AegisName: Umi_Wild_M242
+    Name: Rustforge Barricade Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501243
+    AegisName: Umi_Wild_M243
+    Name: Rustforge Siroma Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501244
+    AegisName: Umi_Wild_M244
+    Name: Rustforge Tyrant Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501245
+    AegisName: Umi_Wild_M245
+    Name: Sablewood Chest Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501246
+    AegisName: Umi_Wild_M246
+    Name: Sablewood Barricade Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501247
+    AegisName: Umi_Wild_M247
+    Name: Sablewood Siroma Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501248
+    AegisName: Umi_Wild_M248
+    Name: Sablewood Overlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501249
+    AegisName: Umi_Wild_M249
+    Name: Tidebreak Chest Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501250
+    AegisName: Umi_Wild_M250
+    Name: Tidebreak Barricade Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501251
+    AegisName: Umi_Wild_M251
+    Name: Tidebreak Siroma Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501252
+    AegisName: Umi_Wild_M252
+    Name: Tidebreak Matriarch Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501253
+    AegisName: Umi_Wild_M253
+    Name: Saintsrest Chest Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501254
+    AegisName: Umi_Wild_M254
+    Name: Saintsrest Anacondaq Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501255
+    AegisName: Umi_Wild_M255
+    Name: Saintsrest Gargoyle Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501256
+    AegisName: Umi_Wild_M256
+    Name: Saintsrest Warlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501257
+    AegisName: Umi_Wild_M257
+    Name: Kingsrest Chest Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501258
+    AegisName: Umi_Wild_M258
+    Name: Kingsrest Anacondaq Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501259
+    AegisName: Umi_Wild_M259
+    Name: Kingsrest Gargoyle Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501260
+    AegisName: Umi_Wild_M260
+    Name: Kingsrest Colossus Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501261
+    AegisName: Umi_Wild_M261
+    Name: Wolfden Chest Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501262
+    AegisName: Umi_Wild_M262
+    Name: Wolfden Anacondaq Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501263
+    AegisName: Umi_Wild_M263
+    Name: Wolfden Gargoyle Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501264
+    AegisName: Umi_Wild_M264
+    Name: Wolfden Sovereign Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501265
+    AegisName: Umi_Wild_M265
+    Name: Lanternmoor Gig Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501266
+    AegisName: Umi_Wild_M266
+    Name: Lanternmoor Chest Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501267
+    AegisName: Umi_Wild_M267
+    Name: Lanternmoor Explosion Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501268
+    AegisName: Umi_Wild_M268
+    Name: Lanternmoor Behemoth Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501269
+    AegisName: Umi_Wild_M269
+    Name: Bellmoor Blazer Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501270
+    AegisName: Umi_Wild_M270
+    Name: Bellmoor Alice Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501271
+    AegisName: Umi_Wild_M271
+    Name: Bellmoor Explosion Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501272
+    AegisName: Umi_Wild_M272
+    Name: Bellmoor Archon Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501273
+    AegisName: Umi_Wild_M273
+    Name: Skyreach Anacondaq Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501274
+    AegisName: Umi_Wild_M274
+    Name: Skyreach Drosera Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501275
+    AegisName: Umi_Wild_M275
+    Name: Skyreach Kobold Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501276
+    AegisName: Umi_Wild_M276
+    Name: Skyreach Dread Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501277
+    AegisName: Umi_Wild_M277
+    Name: Quillfield Kobold Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501278
+    AegisName: Umi_Wild_M278
+    Name: Quillfield Wind Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501279
+    AegisName: Umi_Wild_M279
+    Name: Quillfield Drosera Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501280
+    AegisName: Umi_Wild_M280
+    Name: Quillfield Ancient Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501281
+    AegisName: Umi_Wild_M281
+    Name: Godsrest Medusa Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501282
+    AegisName: Umi_Wild_M282
+    Name: Godsrest Blazer Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501283
+    AegisName: Umi_Wild_M283
+    Name: Godsrest Carat Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501284
+    AegisName: Umi_Wild_M284
+    Name: Godsrest Monarch Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501285
+    AegisName: Umi_Wild_M285
+    Name: Rustvale Diabolic Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501286
+    AegisName: Umi_Wild_M286
+    Name: Rustvale Medusa Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501287
+    AegisName: Umi_Wild_M287
+    Name: Rustvale Disguise Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501288
+    AegisName: Umi_Wild_M288
+    Name: Rustvale Devourer Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501289
+    AegisName: Umi_Wild_M289
+    Name: Grimhold Diabolic Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501290
+    AegisName: Umi_Wild_M290
+    Name: Grimhold Disguise Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501291
+    AegisName: Umi_Wild_M291
+    Name: Grimhold Zealotus Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501292
+    AegisName: Umi_Wild_M292
+    Name: Grimhold Tyrant Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501293
+    AegisName: Umi_Wild_M293
+    Name: Petalwind Golem Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501294
+    AegisName: Umi_Wild_M294
+    Name: Petalwind Wolf Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501295
+    AegisName: Umi_Wild_M295
+    Name: Petalwind Angel Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501296
+    AegisName: Umi_Wild_M296
+    Name: Petalwind Overlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501297
+    AegisName: Umi_Wild_M297
+    Name: Clockhollow Arclouze Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501298
+    AegisName: Umi_Wild_M298
+    Name: Clockhollow Muscipular Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501299
+    AegisName: Umi_Wild_M299
+    Name: Clockhollow Deleter Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501300
+    AegisName: Umi_Wild_M300
+    Name: Clockhollow Matriarch Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501301
+    AegisName: Umi_Wild_M301
+    Name: Voidscar Archer Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501302
+    AegisName: Umi_Wild_M302
+    Name: Voidscar Terror Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501303
+    AegisName: Umi_Wild_M303
+    Name: Voidscar Gazeti Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501304
+    AegisName: Umi_Wild_M304
+    Name: Voidscar Warlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501305
+    AegisName: Umi_Wild_M305
+    Name: Oakenshade Master Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501306
+    AegisName: Umi_Wild_M306
+    Name: Oakenshade Ruri Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501307
+    AegisName: Umi_Wild_M307
+    Name: Oakenshade Archer Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501308
+    AegisName: Umi_Wild_M308
+    Name: Oakenshade Colossus Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501309
+    AegisName: Umi_Wild_M309
+    Name: Abyssgate Arclouze Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501310
+    AegisName: Umi_Wild_M310
+    Name: Abyssgate Constant Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501311
+    AegisName: Umi_Wild_M311
+    Name: Abyssgate Terror Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501312
+    AegisName: Umi_Wild_M312
+    Name: Abyssgate Sovereign Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501313
+    AegisName: Umi_Wild_M313
+    Name: Glassdune Dullahan Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501314
+    AegisName: Umi_Wild_M314
+    Name: Glassdune Constant Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501315
+    AegisName: Umi_Wild_M315
+    Name: Glassdune Murderer Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501316
+    AegisName: Umi_Wild_M316
+    Name: Glassdune Behemoth Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501317
+    AegisName: Umi_Wild_M317
+    Name: Thunderveld Venatu Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501318
+    AegisName: Umi_Wild_M318
+    Name: Thunderveld Titan Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501319
+    AegisName: Umi_Wild_M319
+    Name: Thunderveld Leader Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501320
+    AegisName: Umi_Wild_M320
+    Name: Thunderveld Archon Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501321
+    AegisName: Umi_Wild_M321
+    Name: Thunderdeep Word Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501322
+    AegisName: Umi_Wild_M322
+    Name: Thunderdeep Titan Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501323
+    AegisName: Umi_Wild_M323
+    Name: Thunderdeep Venatu Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501324
+    AegisName: Umi_Wild_M324
+    Name: Thunderdeep Dread Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501325
+    AegisName: Umi_Wild_M325
+    Name: Wraithwood Alicel Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501326
+    AegisName: Umi_Wild_M326
+    Name: Wraithwood Hellhound Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501327
+    AegisName: Umi_Wild_M327
+    Name: Wraithwood Venatu Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501328
+    AegisName: Umi_Wild_M328
+    Name: Wraithwood Ancient Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501329
+    AegisName: Umi_Wild_M329
+    Name: Amberlight Mineral Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501330
+    AegisName: Umi_Wild_M330
+    Name: Amberlight Venatu Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501331
+    AegisName: Umi_Wild_M331
+    Name: Amberlight Mummy Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501332
+    AegisName: Umi_Wild_M332
+    Name: Amberlight Monarch Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501333
+    AegisName: Umi_Wild_M333
+    Name: Deepsorrow Raydric Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501334
+    AegisName: Umi_Wild_M334
+    Name: Deepsorrow Dimik Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501335
+    AegisName: Umi_Wild_M335
+    Name: Deepsorrow Knight Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501336
+    AegisName: Umi_Wild_M336
+    Name: Deepsorrow Devourer Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501337
+    AegisName: Umi_Wild_M337
+    Name: Sphinxveil Khalitzburg Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501338
+    AegisName: Umi_Wild_M338
+    Name: Sphinxveil Dimik Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501339
+    AegisName: Umi_Wild_M339
+    Name: Sphinxveil Fear Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501340
+    AegisName: Umi_Wild_M340
+    Name: Sphinxveil Tyrant Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501341
+    AegisName: Umi_Wild_M341
+    Name: Crownfall Knight Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501342
+    AegisName: Umi_Wild_M342
+    Name: Crownfall Plasma Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501343
+    AegisName: Umi_Wild_M343
+    Name: Crownfall Violy Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501344
+    AegisName: Umi_Wild_M344
+    Name: Crownfall Overlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501345
+    AegisName: Umi_Wild_M345
+    Name: Hearthstone Succubus Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501346
+    AegisName: Umi_Wild_M346
+    Name: Hearthstone Violy Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501347
+    AegisName: Umi_Wild_M347
+    Name: Hearthstone Plasma Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501348
+    AegisName: Umi_Wild_M348
+    Name: Hearthstone Matriarch Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501349
+    AegisName: Umi_Wild_M349
+    Name: Toyfall Plasma Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501350
+    AegisName: Umi_Wild_M350
+    Name: Toyfall Archdam Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501351
+    AegisName: Umi_Wild_M351
+    Name: Toyfall Wanderer Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501352
+    AegisName: Umi_Wild_M352
+    Name: Toyfall Warlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501353
+    AegisName: Umi_Wild_M353
+    Name: Bonefield Plasma Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501354
+    AegisName: Umi_Wild_M354
+    Name: Bonefield Violy Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501355
+    AegisName: Umi_Wild_M355
+    Name: Bonefield Larva Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501356
+    AegisName: Umi_Wild_M356
+    Name: Bonefield Colossus Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501357
+    AegisName: Umi_Wild_M357
+    Name: Spireglen Master Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501358
+    AegisName: Umi_Wild_M358
+    Name: Spireglen Larva Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501359
+    AegisName: Umi_Wild_M359
+    Name: Spireglen Wanderer Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501360
+    AegisName: Umi_Wild_M360
+    Name: Spireglen Sovereign Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501361
+    AegisName: Umi_Wild_M361
+    Name: Dragonmaw Beholder Bone
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501362
+    AegisName: Umi_Wild_M362
+    Name: Dragonmaw Remover Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501363
+    AegisName: Umi_Wild_M363
+    Name: Dragonmaw Worm Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501364
+    AegisName: Umi_Wild_M364
+    Name: Dragonmaw Behemoth Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501365
+    AegisName: Umi_Wild_M365
+    Name: Mirrorlake Knight Feather
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501366
+    AegisName: Umi_Wild_M366
+    Name: Mirrorlake Vanberk Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501367
+    AegisName: Umi_Wild_M367
+    Name: Mirrorlake Vesper Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501368
+    AegisName: Umi_Wild_M368
+    Name: Mirrorlake Archon Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501369
+    AegisName: Umi_Wild_M369
+    Name: Dreadmarch Hodremlin Ember
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501370
+    AegisName: Umi_Wild_M370
+    Name: Dreadmarch Worm Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501371
+    AegisName: Umi_Wild_M371
+    Name: Dreadmarch Zombie Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501372
+    AegisName: Umi_Wild_M372
+    Name: Dreadmarch Dread Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501373
+    AegisName: Umi_Wild_M373
+    Name: Solstice Vanberk Core
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501374
+    AegisName: Umi_Wild_M374
+    Name: Solstice Centipede Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501375
+    AegisName: Umi_Wild_M375
+    Name: Solstice Ferus Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501376
+    AegisName: Umi_Wild_M376
+    Name: Solstice Ancient Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501377
+    AegisName: Umi_Wild_M377
+    Name: Snowcrypt Centipede Husk
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501378
+    AegisName: Umi_Wild_M378
+    Name: Snowcrypt Knight Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501379
+    AegisName: Umi_Wild_M379
+    Name: Snowcrypt Hodremlin Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501380
+    AegisName: Umi_Wild_M380
+    Name: Snowcrypt Monarch Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501381
+    AegisName: Umi_Wild_M381
+    Name: Eclipse Slaughter Sliver
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501382
+    AegisName: Umi_Wild_M382
+    Name: Eclipse Knocker Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501383
+    AegisName: Umi_Wild_M383
+    Name: Eclipse Frus Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501384
+    AegisName: Umi_Wild_M384
+    Name: Eclipse Devourer Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501385
+    AegisName: Umi_Wild_M385
+    Name: Worldsedge Tres Fang
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501386
+    AegisName: Umi_Wild_M386
+    Name: Worldsedge Ferus Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501387
+    AegisName: Umi_Wild_M387
+    Name: Worldsedge Agav Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501388
+    AegisName: Umi_Wild_M388
+    Name: Worldsedge Tyrant Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501389
+    AegisName: Umi_Wild_M389
+    Name: Ashcellar Tatacho Shard
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501390
+    AegisName: Umi_Wild_M390
+    Name: Ashcellar Ebecee Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501391
+    AegisName: Umi_Wild_M391
+    Name: Ashcellar General Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501392
+    AegisName: Umi_Wild_M392
+    Name: Ashcellar Overlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501393
+    AegisName: Umi_Wild_M393
+    Name: Starforge Weinder Hide
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501394
+    AegisName: Umi_Wild_M394
+    Name: Starforge Ebecee Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501395
+    AegisName: Umi_Wild_M395
+    Name: Starforge Sorin Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501396
+    AegisName: Umi_Wild_M396
+    Name: Starforge Matriarch Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501397
+    AegisName: Umi_Wild_M397
+    Name: Eternity Alt-Eisen Claw
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501398
+    AegisName: Umi_Wild_M398
+    Name: Eternity Icarus Essence
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501399
+    AegisName: Umi_Wild_M399
+    Name: Eternity General Scale
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1501400
+    AegisName: Umi_Wild_M400
+    Name: Eternity Warlord Heart
+    Type: Etc
+    Buy: 20
+    Weight: 10
+  - Id: 1502001
+    AegisName: Umi_Wild_W011
+    Name: Wildling Greatsword
+    Type: Weapon
+    SubType: 2hSword
+    Buy: 20
+    Weight: 1000
+    Attack: 150
+    Range: 1
+    Slots: 2
+    Jobs:
+      Knight: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Refineable: true
+    View: 1116
+    Script: |
+      bonus bStr,1;
+      bonus2 bSkillAtk,"KN_BOWLINGBASH",10;
+      bonus2 bSkillAtk,"KN_PIERCE",8;
+      bonus bHit,20;
+  - Id: 1502002
+    AegisName: Umi_Wild_W012
+    Name: Warden's Greatsword
+    Type: Weapon
+    SubType: 2hSword
+    Buy: 20
+    Weight: 1000
+    Attack: 200
+    Range: 1
+    Slots: 2
+    Jobs:
+      Knight: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Refineable: true
+    View: 1116
+    Script: |
+      bonus bStr,2;
+      bonus2 bSkillAtk,"KN_BOWLINGBASH",20;
+      bonus2 bSkillAtk,"KN_PIERCE",16;
+      bonus bHit,40;
+  - Id: 1502003
+    AegisName: Umi_Wild_W013
+    Name: Elder Greatsword
+    Type: Weapon
+    SubType: 2hSword
+    Buy: 20
+    Weight: 1000
+    Attack: 260
+    Range: 1
+    Slots: 2
+    Jobs:
+      Knight: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Refineable: true
+    View: 1116
+    Script: |
+      bonus bStr,3;
+      bonus2 bSkillAtk,"KN_BOWLINGBASH",30;
+      bonus2 bSkillAtk,"KN_PIERCE",24;
+      bonus bHit,60;
+  - Id: 1502004
+    AegisName: Umi_Wild_W014
+    Name: Mythic Greatsword
+    Type: Weapon
+    SubType: 2hSword
+    Buy: 20
+    Weight: 1000
+    Attack: 330
+    Range: 1
+    Slots: 2
+    Jobs:
+      Knight: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Refineable: true
+    View: 1116
+    Script: |
+      bonus bStr,4;
+      bonus2 bSkillAtk,"KN_BOWLINGBASH",40;
+      bonus2 bSkillAtk,"KN_PIERCE",32;
+      bonus bHit,80;
+  - Id: 1502005
+    AegisName: Umi_Wild_W015
+    Name: Eternal Greatsword
+    Type: Weapon
+    SubType: 2hSword
+    Buy: 20
+    Weight: 1000
+    Attack: 420
+    Range: 1
+    Slots: 2
+    Jobs:
+      Knight: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Refineable: true
+    View: 1116
+    Script: |
+      bonus bStr,5;
+      bonus2 bSkillAtk,"KN_BOWLINGBASH",50;
+      bonus2 bSkillAtk,"KN_PIERCE",40;
+      bonus bHit,100;
+  - Id: 1502006
+    AegisName: Umi_Wild_W021
+    Name: Wildling Halberd
+    Type: Weapon
+    SubType: 2hSpear
+    Buy: 20
+    Weight: 1000
+    Attack: 150
+    Range: 1
+    Slots: 2
+    Jobs:
+      Crusader: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Refineable: true
+    View: 1410
+    Script: |
+      bonus bVit,1;
+      bonus2 bSkillAtk,"CR_HOLYCROSS",10;
+      bonus2 bSkillAtk,"CR_GRANDCROSS",8;
+      bonus bHit,20;
+  - Id: 1502007
+    AegisName: Umi_Wild_W022
+    Name: Warden's Halberd
+    Type: Weapon
+    SubType: 2hSpear
+    Buy: 20
+    Weight: 1000
+    Attack: 200
+    Range: 1
+    Slots: 2
+    Jobs:
+      Crusader: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Refineable: true
+    View: 1410
+    Script: |
+      bonus bVit,2;
+      bonus2 bSkillAtk,"CR_HOLYCROSS",20;
+      bonus2 bSkillAtk,"CR_GRANDCROSS",16;
+      bonus bHit,40;
+  - Id: 1502008
+    AegisName: Umi_Wild_W023
+    Name: Elder Halberd
+    Type: Weapon
+    SubType: 2hSpear
+    Buy: 20
+    Weight: 1000
+    Attack: 260
+    Range: 1
+    Slots: 2
+    Jobs:
+      Crusader: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Refineable: true
+    View: 1410
+    Script: |
+      bonus bVit,3;
+      bonus2 bSkillAtk,"CR_HOLYCROSS",30;
+      bonus2 bSkillAtk,"CR_GRANDCROSS",24;
+      bonus bHit,60;
+  - Id: 1502009
+    AegisName: Umi_Wild_W024
+    Name: Mythic Halberd
+    Type: Weapon
+    SubType: 2hSpear
+    Buy: 20
+    Weight: 1000
+    Attack: 330
+    Range: 1
+    Slots: 2
+    Jobs:
+      Crusader: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Refineable: true
+    View: 1410
+    Script: |
+      bonus bVit,4;
+      bonus2 bSkillAtk,"CR_HOLYCROSS",40;
+      bonus2 bSkillAtk,"CR_GRANDCROSS",32;
+      bonus bHit,80;
+  - Id: 1502010
+    AegisName: Umi_Wild_W025
+    Name: Eternal Halberd
+    Type: Weapon
+    SubType: 2hSpear
+    Buy: 20
+    Weight: 1000
+    Attack: 420
+    Range: 1
+    Slots: 2
+    Jobs:
+      Crusader: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Refineable: true
+    View: 1410
+    Script: |
+      bonus bVit,5;
+      bonus2 bSkillAtk,"CR_HOLYCROSS",50;
+      bonus2 bSkillAtk,"CR_GRANDCROSS",40;
+      bonus bHit,100;
+  - Id: 1502011
+    AegisName: Umi_Wild_W031
+    Name: Wildling Stormstaff
+    Type: Weapon
+    SubType: 2hStaff
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 150
+    Range: 1
+    Slots: 2
+    Jobs:
+      Wizard: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Refineable: true
+    View: 1472
+    Script: |
+      bonus bInt,1;
+      bonus2 bSkillAtk,"WZ_STORMGUST",10;
+      bonus2 bSkillAtk,"WZ_JUPITEL",8;
+      bonus bHit,20;
+      bonus bVariableCastrate,-3;
+  - Id: 1502012
+    AegisName: Umi_Wild_W032
+    Name: Warden's Stormstaff
+    Type: Weapon
+    SubType: 2hStaff
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 200
+    Range: 1
+    Slots: 2
+    Jobs:
+      Wizard: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Refineable: true
+    View: 1472
+    Script: |
+      bonus bInt,2;
+      bonus2 bSkillAtk,"WZ_STORMGUST",20;
+      bonus2 bSkillAtk,"WZ_JUPITEL",16;
+      bonus bHit,40;
+      bonus bVariableCastrate,-6;
+  - Id: 1502013
+    AegisName: Umi_Wild_W033
+    Name: Elder Stormstaff
+    Type: Weapon
+    SubType: 2hStaff
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 260
+    Range: 1
+    Slots: 2
+    Jobs:
+      Wizard: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Refineable: true
+    View: 1472
+    Script: |
+      bonus bInt,3;
+      bonus2 bSkillAtk,"WZ_STORMGUST",30;
+      bonus2 bSkillAtk,"WZ_JUPITEL",24;
+      bonus bHit,60;
+      bonus bVariableCastrate,-9;
+  - Id: 1502014
+    AegisName: Umi_Wild_W034
+    Name: Mythic Stormstaff
+    Type: Weapon
+    SubType: 2hStaff
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 330
+    Range: 1
+    Slots: 2
+    Jobs:
+      Wizard: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Refineable: true
+    View: 1472
+    Script: |
+      bonus bInt,4;
+      bonus2 bSkillAtk,"WZ_STORMGUST",40;
+      bonus2 bSkillAtk,"WZ_JUPITEL",32;
+      bonus bHit,80;
+      bonus bVariableCastrate,-12;
+  - Id: 1502015
+    AegisName: Umi_Wild_W035
+    Name: Eternal Stormstaff
+    Type: Weapon
+    SubType: 2hStaff
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 420
+    Range: 1
+    Slots: 2
+    Jobs:
+      Wizard: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Refineable: true
+    View: 1472
+    Script: |
+      bonus bInt,5;
+      bonus2 bSkillAtk,"WZ_STORMGUST",50;
+      bonus2 bSkillAtk,"WZ_JUPITEL",40;
+      bonus bHit,100;
+      bonus bVariableCastrate,-15;
+  - Id: 1502016
+    AegisName: Umi_Wild_W041
+    Name: Wildling Tome
+    Type: Weapon
+    SubType: Book
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 150
+    Range: 1
+    Slots: 2
+    Jobs:
+      Sage: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Refineable: true
+    View: 1550
+    Script: |
+      bonus bInt,1;
+      bonus2 bSkillAtk,"MG_COLDBOLT",10;
+      bonus2 bSkillAtk,"MG_FIREBOLT",8;
+      bonus bHit,20;
+      bonus bVariableCastrate,-3;
+  - Id: 1502017
+    AegisName: Umi_Wild_W042
+    Name: Warden's Tome
+    Type: Weapon
+    SubType: Book
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 200
+    Range: 1
+    Slots: 2
+    Jobs:
+      Sage: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Refineable: true
+    View: 1550
+    Script: |
+      bonus bInt,2;
+      bonus2 bSkillAtk,"MG_COLDBOLT",20;
+      bonus2 bSkillAtk,"MG_FIREBOLT",16;
+      bonus bHit,40;
+      bonus bVariableCastrate,-6;
+  - Id: 1502018
+    AegisName: Umi_Wild_W043
+    Name: Elder Tome
+    Type: Weapon
+    SubType: Book
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 260
+    Range: 1
+    Slots: 2
+    Jobs:
+      Sage: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Refineable: true
+    View: 1550
+    Script: |
+      bonus bInt,3;
+      bonus2 bSkillAtk,"MG_COLDBOLT",30;
+      bonus2 bSkillAtk,"MG_FIREBOLT",24;
+      bonus bHit,60;
+      bonus bVariableCastrate,-9;
+  - Id: 1502019
+    AegisName: Umi_Wild_W044
+    Name: Mythic Tome
+    Type: Weapon
+    SubType: Book
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 330
+    Range: 1
+    Slots: 2
+    Jobs:
+      Sage: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Refineable: true
+    View: 1550
+    Script: |
+      bonus bInt,4;
+      bonus2 bSkillAtk,"MG_COLDBOLT",40;
+      bonus2 bSkillAtk,"MG_FIREBOLT",32;
+      bonus bHit,80;
+      bonus bVariableCastrate,-12;
+  - Id: 1502020
+    AegisName: Umi_Wild_W045
+    Name: Eternal Tome
+    Type: Weapon
+    SubType: Book
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 420
+    Range: 1
+    Slots: 2
+    Jobs:
+      Sage: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Refineable: true
+    View: 1550
+    Script: |
+      bonus bInt,5;
+      bonus2 bSkillAtk,"MG_COLDBOLT",50;
+      bonus2 bSkillAtk,"MG_FIREBOLT",40;
+      bonus bHit,100;
+      bonus bVariableCastrate,-15;
+  - Id: 1502021
+    AegisName: Umi_Wild_W051
+    Name: Wildling Longbow
+    Type: Weapon
+    SubType: Bow
+    Buy: 20
+    Weight: 1000
+    Attack: 150
+    Range: 9
+    Slots: 2
+    Jobs:
+      Hunter: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Refineable: true
+    View: 1701
+    Script: |
+      bonus bDex,1;
+      bonus2 bSkillAtk,"HT_BLITZBEAT",10;
+      bonus2 bSkillAtk,"AC_DOUBLE",8;
+      bonus bHit,20;
+  - Id: 1502022
+    AegisName: Umi_Wild_W052
+    Name: Warden's Longbow
+    Type: Weapon
+    SubType: Bow
+    Buy: 20
+    Weight: 1000
+    Attack: 200
+    Range: 9
+    Slots: 2
+    Jobs:
+      Hunter: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Refineable: true
+    View: 1701
+    Script: |
+      bonus bDex,2;
+      bonus2 bSkillAtk,"HT_BLITZBEAT",20;
+      bonus2 bSkillAtk,"AC_DOUBLE",16;
+      bonus bHit,40;
+  - Id: 1502023
+    AegisName: Umi_Wild_W053
+    Name: Elder Longbow
+    Type: Weapon
+    SubType: Bow
+    Buy: 20
+    Weight: 1000
+    Attack: 260
+    Range: 9
+    Slots: 2
+    Jobs:
+      Hunter: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Refineable: true
+    View: 1701
+    Script: |
+      bonus bDex,3;
+      bonus2 bSkillAtk,"HT_BLITZBEAT",30;
+      bonus2 bSkillAtk,"AC_DOUBLE",24;
+      bonus bHit,60;
+  - Id: 1502024
+    AegisName: Umi_Wild_W054
+    Name: Mythic Longbow
+    Type: Weapon
+    SubType: Bow
+    Buy: 20
+    Weight: 1000
+    Attack: 330
+    Range: 9
+    Slots: 2
+    Jobs:
+      Hunter: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Refineable: true
+    View: 1701
+    Script: |
+      bonus bDex,4;
+      bonus2 bSkillAtk,"HT_BLITZBEAT",40;
+      bonus2 bSkillAtk,"AC_DOUBLE",32;
+      bonus bHit,80;
+  - Id: 1502025
+    AegisName: Umi_Wild_W055
+    Name: Eternal Longbow
+    Type: Weapon
+    SubType: Bow
+    Buy: 20
+    Weight: 1000
+    Attack: 420
+    Range: 9
+    Slots: 2
+    Jobs:
+      Hunter: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Refineable: true
+    View: 1701
+    Script: |
+      bonus bDex,5;
+      bonus2 bSkillAtk,"HT_BLITZBEAT",50;
+      bonus2 bSkillAtk,"AC_DOUBLE",40;
+      bonus bHit,100;
+  - Id: 1502026
+    AegisName: Umi_Wild_W061
+    Name: Wildling Lute
+    Type: Weapon
+    SubType: Musical
+    Buy: 20
+    Weight: 1000
+    Attack: 150
+    Range: 1
+    Slots: 2
+    Jobs:
+      BardDancer: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Gender: Male
+    Refineable: true
+    View: 1900
+    Script: |
+      bonus bDex,1;
+      bonus2 bSkillAtk,"BA_MUSICALSTRIKE",10;
+      bonus2 bSkillAtk,"AC_DOUBLE",8;
+      bonus bHit,20;
+  - Id: 1502027
+    AegisName: Umi_Wild_W062
+    Name: Warden's Lute
+    Type: Weapon
+    SubType: Musical
+    Buy: 20
+    Weight: 1000
+    Attack: 200
+    Range: 1
+    Slots: 2
+    Jobs:
+      BardDancer: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Gender: Male
+    Refineable: true
+    View: 1900
+    Script: |
+      bonus bDex,2;
+      bonus2 bSkillAtk,"BA_MUSICALSTRIKE",20;
+      bonus2 bSkillAtk,"AC_DOUBLE",16;
+      bonus bHit,40;
+  - Id: 1502028
+    AegisName: Umi_Wild_W063
+    Name: Elder Lute
+    Type: Weapon
+    SubType: Musical
+    Buy: 20
+    Weight: 1000
+    Attack: 260
+    Range: 1
+    Slots: 2
+    Jobs:
+      BardDancer: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Gender: Male
+    Refineable: true
+    View: 1900
+    Script: |
+      bonus bDex,3;
+      bonus2 bSkillAtk,"BA_MUSICALSTRIKE",30;
+      bonus2 bSkillAtk,"AC_DOUBLE",24;
+      bonus bHit,60;
+  - Id: 1502029
+    AegisName: Umi_Wild_W064
+    Name: Mythic Lute
+    Type: Weapon
+    SubType: Musical
+    Buy: 20
+    Weight: 1000
+    Attack: 330
+    Range: 1
+    Slots: 2
+    Jobs:
+      BardDancer: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Gender: Male
+    Refineable: true
+    View: 1900
+    Script: |
+      bonus bDex,4;
+      bonus2 bSkillAtk,"BA_MUSICALSTRIKE",40;
+      bonus2 bSkillAtk,"AC_DOUBLE",32;
+      bonus bHit,80;
+  - Id: 1502030
+    AegisName: Umi_Wild_W065
+    Name: Eternal Lute
+    Type: Weapon
+    SubType: Musical
+    Buy: 20
+    Weight: 1000
+    Attack: 420
+    Range: 1
+    Slots: 2
+    Jobs:
+      BardDancer: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Gender: Male
+    Refineable: true
+    View: 1900
+    Script: |
+      bonus bDex,5;
+      bonus2 bSkillAtk,"BA_MUSICALSTRIKE",50;
+      bonus2 bSkillAtk,"AC_DOUBLE",40;
+      bonus bHit,100;
+  - Id: 1502031
+    AegisName: Umi_Wild_W071
+    Name: Wildling Lash
+    Type: Weapon
+    SubType: Whip
+    Buy: 20
+    Weight: 1000
+    Attack: 150
+    Range: 1
+    Slots: 2
+    Jobs:
+      BardDancer: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Gender: Female
+    Refineable: true
+    View: 1950
+    Script: |
+      bonus bDex,1;
+      bonus2 bSkillAtk,"DC_THROWARROW",10;
+      bonus2 bSkillAtk,"AC_DOUBLE",8;
+      bonus bHit,20;
+  - Id: 1502032
+    AegisName: Umi_Wild_W072
+    Name: Warden's Lash
+    Type: Weapon
+    SubType: Whip
+    Buy: 20
+    Weight: 1000
+    Attack: 200
+    Range: 1
+    Slots: 2
+    Jobs:
+      BardDancer: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Gender: Female
+    Refineable: true
+    View: 1950
+    Script: |
+      bonus bDex,2;
+      bonus2 bSkillAtk,"DC_THROWARROW",20;
+      bonus2 bSkillAtk,"AC_DOUBLE",16;
+      bonus bHit,40;
+  - Id: 1502033
+    AegisName: Umi_Wild_W073
+    Name: Elder Lash
+    Type: Weapon
+    SubType: Whip
+    Buy: 20
+    Weight: 1000
+    Attack: 260
+    Range: 1
+    Slots: 2
+    Jobs:
+      BardDancer: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Gender: Female
+    Refineable: true
+    View: 1950
+    Script: |
+      bonus bDex,3;
+      bonus2 bSkillAtk,"DC_THROWARROW",30;
+      bonus2 bSkillAtk,"AC_DOUBLE",24;
+      bonus bHit,60;
+  - Id: 1502034
+    AegisName: Umi_Wild_W074
+    Name: Mythic Lash
+    Type: Weapon
+    SubType: Whip
+    Buy: 20
+    Weight: 1000
+    Attack: 330
+    Range: 1
+    Slots: 2
+    Jobs:
+      BardDancer: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Gender: Female
+    Refineable: true
+    View: 1950
+    Script: |
+      bonus bDex,4;
+      bonus2 bSkillAtk,"DC_THROWARROW",40;
+      bonus2 bSkillAtk,"AC_DOUBLE",32;
+      bonus bHit,80;
+  - Id: 1502035
+    AegisName: Umi_Wild_W075
+    Name: Eternal Lash
+    Type: Weapon
+    SubType: Whip
+    Buy: 20
+    Weight: 1000
+    Attack: 420
+    Range: 1
+    Slots: 2
+    Jobs:
+      BardDancer: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Gender: Female
+    Refineable: true
+    View: 1950
+    Script: |
+      bonus bDex,5;
+      bonus2 bSkillAtk,"DC_THROWARROW",50;
+      bonus2 bSkillAtk,"AC_DOUBLE",40;
+      bonus bHit,100;
+  - Id: 1502036
+    AegisName: Umi_Wild_W081
+    Name: Wildling Sceptre
+    Type: Weapon
+    SubType: Mace
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 150
+    Range: 1
+    Slots: 2
+    Jobs:
+      Priest: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Refineable: true
+    View: 1340
+    Script: |
+      bonus bInt,1;
+      bonus2 bSkillAtk,"PR_MAGNUS",10;
+      bonus2 bSkillAtk,"AL_HOLYLIGHT",8;
+      bonus bHit,20;
+      bonus bVariableCastrate,-3;
+      bonus bHealPower,4;
+  - Id: 1502037
+    AegisName: Umi_Wild_W082
+    Name: Warden's Sceptre
+    Type: Weapon
+    SubType: Mace
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 200
+    Range: 1
+    Slots: 2
+    Jobs:
+      Priest: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Refineable: true
+    View: 1340
+    Script: |
+      bonus bInt,2;
+      bonus2 bSkillAtk,"PR_MAGNUS",20;
+      bonus2 bSkillAtk,"AL_HOLYLIGHT",16;
+      bonus bHit,40;
+      bonus bVariableCastrate,-6;
+      bonus bHealPower,8;
+  - Id: 1502038
+    AegisName: Umi_Wild_W083
+    Name: Elder Sceptre
+    Type: Weapon
+    SubType: Mace
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 260
+    Range: 1
+    Slots: 2
+    Jobs:
+      Priest: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Refineable: true
+    View: 1340
+    Script: |
+      bonus bInt,3;
+      bonus2 bSkillAtk,"PR_MAGNUS",30;
+      bonus2 bSkillAtk,"AL_HOLYLIGHT",24;
+      bonus bHit,60;
+      bonus bVariableCastrate,-9;
+      bonus bHealPower,12;
+  - Id: 1502039
+    AegisName: Umi_Wild_W084
+    Name: Mythic Sceptre
+    Type: Weapon
+    SubType: Mace
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 330
+    Range: 1
+    Slots: 2
+    Jobs:
+      Priest: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Refineable: true
+    View: 1340
+    Script: |
+      bonus bInt,4;
+      bonus2 bSkillAtk,"PR_MAGNUS",40;
+      bonus2 bSkillAtk,"AL_HOLYLIGHT",32;
+      bonus bHit,80;
+      bonus bVariableCastrate,-12;
+      bonus bHealPower,16;
+  - Id: 1502040
+    AegisName: Umi_Wild_W085
+    Name: Eternal Sceptre
+    Type: Weapon
+    SubType: Mace
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 420
+    Range: 1
+    Slots: 2
+    Jobs:
+      Priest: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Refineable: true
+    View: 1340
+    Script: |
+      bonus bInt,5;
+      bonus2 bSkillAtk,"PR_MAGNUS",50;
+      bonus2 bSkillAtk,"AL_HOLYLIGHT",40;
+      bonus bHit,100;
+      bonus bVariableCastrate,-15;
+      bonus bHealPower,20;
+  - Id: 1502041
+    AegisName: Umi_Wild_W091
+    Name: Wildling Knuckles
+    Type: Weapon
+    SubType: Knuckle
+    Buy: 20
+    Weight: 1000
+    Attack: 150
+    Range: 1
+    Slots: 2
+    Jobs:
+      Monk: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Refineable: true
+    View: 1800
+    Script: |
+      bonus bStr,1;
+      bonus2 bSkillAtk,"MO_EXTREMITYFIST",10;
+      bonus2 bSkillAtk,"MO_TRIPLEATTACK",8;
+      bonus bHit,20;
+  - Id: 1502042
+    AegisName: Umi_Wild_W092
+    Name: Warden's Knuckles
+    Type: Weapon
+    SubType: Knuckle
+    Buy: 20
+    Weight: 1000
+    Attack: 200
+    Range: 1
+    Slots: 2
+    Jobs:
+      Monk: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Refineable: true
+    View: 1800
+    Script: |
+      bonus bStr,2;
+      bonus2 bSkillAtk,"MO_EXTREMITYFIST",20;
+      bonus2 bSkillAtk,"MO_TRIPLEATTACK",16;
+      bonus bHit,40;
+  - Id: 1502043
+    AegisName: Umi_Wild_W093
+    Name: Elder Knuckles
+    Type: Weapon
+    SubType: Knuckle
+    Buy: 20
+    Weight: 1000
+    Attack: 260
+    Range: 1
+    Slots: 2
+    Jobs:
+      Monk: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Refineable: true
+    View: 1800
+    Script: |
+      bonus bStr,3;
+      bonus2 bSkillAtk,"MO_EXTREMITYFIST",30;
+      bonus2 bSkillAtk,"MO_TRIPLEATTACK",24;
+      bonus bHit,60;
+  - Id: 1502044
+    AegisName: Umi_Wild_W094
+    Name: Mythic Knuckles
+    Type: Weapon
+    SubType: Knuckle
+    Buy: 20
+    Weight: 1000
+    Attack: 330
+    Range: 1
+    Slots: 2
+    Jobs:
+      Monk: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Refineable: true
+    View: 1800
+    Script: |
+      bonus bStr,4;
+      bonus2 bSkillAtk,"MO_EXTREMITYFIST",40;
+      bonus2 bSkillAtk,"MO_TRIPLEATTACK",32;
+      bonus bHit,80;
+  - Id: 1502045
+    AegisName: Umi_Wild_W095
+    Name: Eternal Knuckles
+    Type: Weapon
+    SubType: Knuckle
+    Buy: 20
+    Weight: 1000
+    Attack: 420
+    Range: 1
+    Slots: 2
+    Jobs:
+      Monk: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Refineable: true
+    View: 1800
+    Script: |
+      bonus bStr,5;
+      bonus2 bSkillAtk,"MO_EXTREMITYFIST",50;
+      bonus2 bSkillAtk,"MO_TRIPLEATTACK",40;
+      bonus bHit,100;
+  - Id: 1502046
+    AegisName: Umi_Wild_W101
+    Name: Wildling Warhammer
+    Type: Weapon
+    SubType: 2hAxe
+    Buy: 20
+    Weight: 1000
+    Attack: 150
+    Range: 1
+    Slots: 2
+    Jobs:
+      Blacksmith: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Refineable: true
+    View: 1314
+    Script: |
+      bonus bStr,1;
+      bonus2 bSkillAtk,"WS_CARTTERMINATION",10;
+      bonus2 bSkillAtk,"MC_MAMMONITE",8;
+      bonus bHit,20;
+  - Id: 1502047
+    AegisName: Umi_Wild_W102
+    Name: Warden's Warhammer
+    Type: Weapon
+    SubType: 2hAxe
+    Buy: 20
+    Weight: 1000
+    Attack: 200
+    Range: 1
+    Slots: 2
+    Jobs:
+      Blacksmith: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Refineable: true
+    View: 1314
+    Script: |
+      bonus bStr,2;
+      bonus2 bSkillAtk,"WS_CARTTERMINATION",20;
+      bonus2 bSkillAtk,"MC_MAMMONITE",16;
+      bonus bHit,40;
+  - Id: 1502048
+    AegisName: Umi_Wild_W103
+    Name: Elder Warhammer
+    Type: Weapon
+    SubType: 2hAxe
+    Buy: 20
+    Weight: 1000
+    Attack: 260
+    Range: 1
+    Slots: 2
+    Jobs:
+      Blacksmith: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Refineable: true
+    View: 1314
+    Script: |
+      bonus bStr,3;
+      bonus2 bSkillAtk,"WS_CARTTERMINATION",30;
+      bonus2 bSkillAtk,"MC_MAMMONITE",24;
+      bonus bHit,60;
+  - Id: 1502049
+    AegisName: Umi_Wild_W104
+    Name: Mythic Warhammer
+    Type: Weapon
+    SubType: 2hAxe
+    Buy: 20
+    Weight: 1000
+    Attack: 330
+    Range: 1
+    Slots: 2
+    Jobs:
+      Blacksmith: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Refineable: true
+    View: 1314
+    Script: |
+      bonus bStr,4;
+      bonus2 bSkillAtk,"WS_CARTTERMINATION",40;
+      bonus2 bSkillAtk,"MC_MAMMONITE",32;
+      bonus bHit,80;
+  - Id: 1502050
+    AegisName: Umi_Wild_W105
+    Name: Eternal Warhammer
+    Type: Weapon
+    SubType: 2hAxe
+    Buy: 20
+    Weight: 1000
+    Attack: 420
+    Range: 1
+    Slots: 2
+    Jobs:
+      Blacksmith: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Refineable: true
+    View: 1314
+    Script: |
+      bonus bStr,5;
+      bonus2 bSkillAtk,"WS_CARTTERMINATION",50;
+      bonus2 bSkillAtk,"MC_MAMMONITE",40;
+      bonus bHit,100;
+  - Id: 1502051
+    AegisName: Umi_Wild_W111
+    Name: Wildling Hatchet
+    Type: Weapon
+    SubType: 1hAxe
+    Buy: 20
+    Weight: 1000
+    Attack: 150
+    Range: 1
+    Slots: 2
+    Jobs:
+      Alchemist: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Refineable: true
+    View: 1300
+    Script: |
+      bonus bStr,1;
+      bonus2 bSkillAtk,"AM_ACIDTERROR",10;
+      bonus2 bSkillAtk,"CR_ACIDDEMONSTRATION",8;
+      bonus bHit,20;
+  - Id: 1502052
+    AegisName: Umi_Wild_W112
+    Name: Warden's Hatchet
+    Type: Weapon
+    SubType: 1hAxe
+    Buy: 20
+    Weight: 1000
+    Attack: 200
+    Range: 1
+    Slots: 2
+    Jobs:
+      Alchemist: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Refineable: true
+    View: 1300
+    Script: |
+      bonus bStr,2;
+      bonus2 bSkillAtk,"AM_ACIDTERROR",20;
+      bonus2 bSkillAtk,"CR_ACIDDEMONSTRATION",16;
+      bonus bHit,40;
+  - Id: 1502053
+    AegisName: Umi_Wild_W113
+    Name: Elder Hatchet
+    Type: Weapon
+    SubType: 1hAxe
+    Buy: 20
+    Weight: 1000
+    Attack: 260
+    Range: 1
+    Slots: 2
+    Jobs:
+      Alchemist: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Refineable: true
+    View: 1300
+    Script: |
+      bonus bStr,3;
+      bonus2 bSkillAtk,"AM_ACIDTERROR",30;
+      bonus2 bSkillAtk,"CR_ACIDDEMONSTRATION",24;
+      bonus bHit,60;
+  - Id: 1502054
+    AegisName: Umi_Wild_W114
+    Name: Mythic Hatchet
+    Type: Weapon
+    SubType: 1hAxe
+    Buy: 20
+    Weight: 1000
+    Attack: 330
+    Range: 1
+    Slots: 2
+    Jobs:
+      Alchemist: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Refineable: true
+    View: 1300
+    Script: |
+      bonus bStr,4;
+      bonus2 bSkillAtk,"AM_ACIDTERROR",40;
+      bonus2 bSkillAtk,"CR_ACIDDEMONSTRATION",32;
+      bonus bHit,80;
+  - Id: 1502055
+    AegisName: Umi_Wild_W115
+    Name: Eternal Hatchet
+    Type: Weapon
+    SubType: 1hAxe
+    Buy: 20
+    Weight: 1000
+    Attack: 420
+    Range: 1
+    Slots: 2
+    Jobs:
+      Alchemist: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Refineable: true
+    View: 1300
+    Script: |
+      bonus bStr,5;
+      bonus2 bSkillAtk,"AM_ACIDTERROR",50;
+      bonus2 bSkillAtk,"CR_ACIDDEMONSTRATION",40;
+      bonus bHit,100;
+  - Id: 1502056
+    AegisName: Umi_Wild_W121
+    Name: Wildling Katar
+    Type: Weapon
+    SubType: Katar
+    Buy: 20
+    Weight: 1000
+    Attack: 150
+    Range: 1
+    Slots: 2
+    Jobs:
+      Assassin: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Refineable: true
+    View: 1250
+    Script: |
+      bonus bAgi,1;
+      bonus2 bSkillAtk,"AS_SONICBLOW",10;
+      bonus2 bSkillAtk,"ASC_BREAKER",8;
+      bonus bHit,20;
+  - Id: 1502057
+    AegisName: Umi_Wild_W122
+    Name: Warden's Katar
+    Type: Weapon
+    SubType: Katar
+    Buy: 20
+    Weight: 1000
+    Attack: 200
+    Range: 1
+    Slots: 2
+    Jobs:
+      Assassin: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Refineable: true
+    View: 1250
+    Script: |
+      bonus bAgi,2;
+      bonus2 bSkillAtk,"AS_SONICBLOW",20;
+      bonus2 bSkillAtk,"ASC_BREAKER",16;
+      bonus bHit,40;
+  - Id: 1502058
+    AegisName: Umi_Wild_W123
+    Name: Elder Katar
+    Type: Weapon
+    SubType: Katar
+    Buy: 20
+    Weight: 1000
+    Attack: 260
+    Range: 1
+    Slots: 2
+    Jobs:
+      Assassin: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Refineable: true
+    View: 1250
+    Script: |
+      bonus bAgi,3;
+      bonus2 bSkillAtk,"AS_SONICBLOW",30;
+      bonus2 bSkillAtk,"ASC_BREAKER",24;
+      bonus bHit,60;
+  - Id: 1502059
+    AegisName: Umi_Wild_W124
+    Name: Mythic Katar
+    Type: Weapon
+    SubType: Katar
+    Buy: 20
+    Weight: 1000
+    Attack: 330
+    Range: 1
+    Slots: 2
+    Jobs:
+      Assassin: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Refineable: true
+    View: 1250
+    Script: |
+      bonus bAgi,4;
+      bonus2 bSkillAtk,"AS_SONICBLOW",40;
+      bonus2 bSkillAtk,"ASC_BREAKER",32;
+      bonus bHit,80;
+  - Id: 1502060
+    AegisName: Umi_Wild_W125
+    Name: Eternal Katar
+    Type: Weapon
+    SubType: Katar
+    Buy: 20
+    Weight: 1000
+    Attack: 420
+    Range: 1
+    Slots: 2
+    Jobs:
+      Assassin: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Refineable: true
+    View: 1250
+    Script: |
+      bonus bAgi,5;
+      bonus2 bSkillAtk,"AS_SONICBLOW",50;
+      bonus2 bSkillAtk,"ASC_BREAKER",40;
+      bonus bHit,100;
+  - Id: 1502061
+    AegisName: Umi_Wild_W131
+    Name: Wildling Stiletto
+    Type: Weapon
+    SubType: Dagger
+    Buy: 20
+    Weight: 1000
+    Attack: 150
+    Range: 1
+    Slots: 2
+    Jobs:
+      Rogue: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Refineable: true
+    View: 1201
+    Script: |
+      bonus bAgi,1;
+      bonus2 bSkillAtk,"RG_BACKSTAP",10;
+      bonus2 bSkillAtk,"RG_RAID",8;
+      bonus bHit,20;
+  - Id: 1502062
+    AegisName: Umi_Wild_W132
+    Name: Warden's Stiletto
+    Type: Weapon
+    SubType: Dagger
+    Buy: 20
+    Weight: 1000
+    Attack: 200
+    Range: 1
+    Slots: 2
+    Jobs:
+      Rogue: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Refineable: true
+    View: 1201
+    Script: |
+      bonus bAgi,2;
+      bonus2 bSkillAtk,"RG_BACKSTAP",20;
+      bonus2 bSkillAtk,"RG_RAID",16;
+      bonus bHit,40;
+  - Id: 1502063
+    AegisName: Umi_Wild_W133
+    Name: Elder Stiletto
+    Type: Weapon
+    SubType: Dagger
+    Buy: 20
+    Weight: 1000
+    Attack: 260
+    Range: 1
+    Slots: 2
+    Jobs:
+      Rogue: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Refineable: true
+    View: 1201
+    Script: |
+      bonus bAgi,3;
+      bonus2 bSkillAtk,"RG_BACKSTAP",30;
+      bonus2 bSkillAtk,"RG_RAID",24;
+      bonus bHit,60;
+  - Id: 1502064
+    AegisName: Umi_Wild_W134
+    Name: Mythic Stiletto
+    Type: Weapon
+    SubType: Dagger
+    Buy: 20
+    Weight: 1000
+    Attack: 330
+    Range: 1
+    Slots: 2
+    Jobs:
+      Rogue: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Refineable: true
+    View: 1201
+    Script: |
+      bonus bAgi,4;
+      bonus2 bSkillAtk,"RG_BACKSTAP",40;
+      bonus2 bSkillAtk,"RG_RAID",32;
+      bonus bHit,80;
+  - Id: 1502065
+    AegisName: Umi_Wild_W135
+    Name: Eternal Stiletto
+    Type: Weapon
+    SubType: Dagger
+    Buy: 20
+    Weight: 1000
+    Attack: 420
+    Range: 1
+    Slots: 2
+    Jobs:
+      Rogue: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Refineable: true
+    View: 1201
+    Script: |
+      bonus bAgi,5;
+      bonus2 bSkillAtk,"RG_BACKSTAP",50;
+      bonus2 bSkillAtk,"RG_RAID",40;
+      bonus bHit,100;
+  - Id: 1502066
+    AegisName: Umi_Wild_W141
+    Name: Wildling Huuma
+    Type: Weapon
+    SubType: Huuma
+    Buy: 20
+    Weight: 1000
+    Attack: 150
+    Range: 1
+    Slots: 2
+    Jobs:
+      Ninja: true
+      KagerouOboro: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Refineable: true
+    View: 1339
+    Script: |
+      bonus bDex,1;
+      bonus2 bSkillAtk,"NJ_HUUMA",10;
+      bonus2 bSkillAtk,"NJ_KUNAI",8;
+      bonus bHit,20;
+  - Id: 1502067
+    AegisName: Umi_Wild_W142
+    Name: Warden's Huuma
+    Type: Weapon
+    SubType: Huuma
+    Buy: 20
+    Weight: 1000
+    Attack: 200
+    Range: 1
+    Slots: 2
+    Jobs:
+      Ninja: true
+      KagerouOboro: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Refineable: true
+    View: 1339
+    Script: |
+      bonus bDex,2;
+      bonus2 bSkillAtk,"NJ_HUUMA",20;
+      bonus2 bSkillAtk,"NJ_KUNAI",16;
+      bonus bHit,40;
+  - Id: 1502068
+    AegisName: Umi_Wild_W143
+    Name: Elder Huuma
+    Type: Weapon
+    SubType: Huuma
+    Buy: 20
+    Weight: 1000
+    Attack: 260
+    Range: 1
+    Slots: 2
+    Jobs:
+      Ninja: true
+      KagerouOboro: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Refineable: true
+    View: 1339
+    Script: |
+      bonus bDex,3;
+      bonus2 bSkillAtk,"NJ_HUUMA",30;
+      bonus2 bSkillAtk,"NJ_KUNAI",24;
+      bonus bHit,60;
+  - Id: 1502069
+    AegisName: Umi_Wild_W144
+    Name: Mythic Huuma
+    Type: Weapon
+    SubType: Huuma
+    Buy: 20
+    Weight: 1000
+    Attack: 330
+    Range: 1
+    Slots: 2
+    Jobs:
+      Ninja: true
+      KagerouOboro: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Refineable: true
+    View: 1339
+    Script: |
+      bonus bDex,4;
+      bonus2 bSkillAtk,"NJ_HUUMA",40;
+      bonus2 bSkillAtk,"NJ_KUNAI",32;
+      bonus bHit,80;
+  - Id: 1502070
+    AegisName: Umi_Wild_W145
+    Name: Eternal Huuma
+    Type: Weapon
+    SubType: Huuma
+    Buy: 20
+    Weight: 1000
+    Attack: 420
+    Range: 1
+    Slots: 2
+    Jobs:
+      Ninja: true
+      KagerouOboro: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Refineable: true
+    View: 1339
+    Script: |
+      bonus bDex,5;
+      bonus2 bSkillAtk,"NJ_HUUMA",50;
+      bonus2 bSkillAtk,"NJ_KUNAI",40;
+      bonus bHit,100;
+  - Id: 1502071
+    AegisName: Umi_Wild_W151
+    Name: Wildling Rifle
+    Type: Weapon
+    SubType: Rifle
+    Buy: 20
+    Weight: 1000
+    Attack: 150
+    Range: 9
+    Slots: 2
+    Jobs:
+      Gunslinger: true
+      Rebellion: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Refineable: true
+    View: 13150
+    Script: |
+      bonus bDex,1;
+      bonus2 bSkillAtk,"GS_TRACKING",10;
+      bonus2 bSkillAtk,"GS_PIERCINGSHOT",8;
+      bonus bHit,20;
+  - Id: 1502072
+    AegisName: Umi_Wild_W152
+    Name: Warden's Rifle
+    Type: Weapon
+    SubType: Rifle
+    Buy: 20
+    Weight: 1000
+    Attack: 200
+    Range: 9
+    Slots: 2
+    Jobs:
+      Gunslinger: true
+      Rebellion: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Refineable: true
+    View: 13150
+    Script: |
+      bonus bDex,2;
+      bonus2 bSkillAtk,"GS_TRACKING",20;
+      bonus2 bSkillAtk,"GS_PIERCINGSHOT",16;
+      bonus bHit,40;
+  - Id: 1502073
+    AegisName: Umi_Wild_W153
+    Name: Elder Rifle
+    Type: Weapon
+    SubType: Rifle
+    Buy: 20
+    Weight: 1000
+    Attack: 260
+    Range: 9
+    Slots: 2
+    Jobs:
+      Gunslinger: true
+      Rebellion: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Refineable: true
+    View: 13150
+    Script: |
+      bonus bDex,3;
+      bonus2 bSkillAtk,"GS_TRACKING",30;
+      bonus2 bSkillAtk,"GS_PIERCINGSHOT",24;
+      bonus bHit,60;
+  - Id: 1502074
+    AegisName: Umi_Wild_W154
+    Name: Mythic Rifle
+    Type: Weapon
+    SubType: Rifle
+    Buy: 20
+    Weight: 1000
+    Attack: 330
+    Range: 9
+    Slots: 2
+    Jobs:
+      Gunslinger: true
+      Rebellion: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Refineable: true
+    View: 13150
+    Script: |
+      bonus bDex,4;
+      bonus2 bSkillAtk,"GS_TRACKING",40;
+      bonus2 bSkillAtk,"GS_PIERCINGSHOT",32;
+      bonus bHit,80;
+  - Id: 1502075
+    AegisName: Umi_Wild_W155
+    Name: Eternal Rifle
+    Type: Weapon
+    SubType: Rifle
+    Buy: 20
+    Weight: 1000
+    Attack: 420
+    Range: 9
+    Slots: 2
+    Jobs:
+      Gunslinger: true
+      Rebellion: true
+    Locations:
+      Both_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Refineable: true
+    View: 13150
+    Script: |
+      bonus bDex,5;
+      bonus2 bSkillAtk,"GS_TRACKING",50;
+      bonus2 bSkillAtk,"GS_PIERCINGSHOT",40;
+      bonus bHit,100;
+  - Id: 1502076
+    AegisName: Umi_Wild_W161
+    Name: Wildling Wand
+    Type: Weapon
+    SubType: Staff
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 150
+    Range: 1
+    Slots: 2
+    Jobs:
+      SoulLinker: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Refineable: true
+    View: 1600
+    Script: |
+      bonus bInt,1;
+      bonus2 bSkillAtk,"SL_SMA",10;
+      bonus2 bSkillAtk,"SL_STUN",8;
+      bonus bHit,20;
+      bonus bVariableCastrate,-3;
+  - Id: 1502077
+    AegisName: Umi_Wild_W162
+    Name: Warden's Wand
+    Type: Weapon
+    SubType: Staff
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 200
+    Range: 1
+    Slots: 2
+    Jobs:
+      SoulLinker: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Refineable: true
+    View: 1600
+    Script: |
+      bonus bInt,2;
+      bonus2 bSkillAtk,"SL_SMA",20;
+      bonus2 bSkillAtk,"SL_STUN",16;
+      bonus bHit,40;
+      bonus bVariableCastrate,-6;
+  - Id: 1502078
+    AegisName: Umi_Wild_W163
+    Name: Elder Wand
+    Type: Weapon
+    SubType: Staff
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 260
+    Range: 1
+    Slots: 2
+    Jobs:
+      SoulLinker: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Refineable: true
+    View: 1600
+    Script: |
+      bonus bInt,3;
+      bonus2 bSkillAtk,"SL_SMA",30;
+      bonus2 bSkillAtk,"SL_STUN",24;
+      bonus bHit,60;
+      bonus bVariableCastrate,-9;
+  - Id: 1502079
+    AegisName: Umi_Wild_W164
+    Name: Mythic Wand
+    Type: Weapon
+    SubType: Staff
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 330
+    Range: 1
+    Slots: 2
+    Jobs:
+      SoulLinker: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Refineable: true
+    View: 1600
+    Script: |
+      bonus bInt,4;
+      bonus2 bSkillAtk,"SL_SMA",40;
+      bonus2 bSkillAtk,"SL_STUN",32;
+      bonus bHit,80;
+      bonus bVariableCastrate,-12;
+  - Id: 1502080
+    AegisName: Umi_Wild_W165
+    Name: Eternal Wand
+    Type: Weapon
+    SubType: Staff
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 420
+    Range: 1
+    Slots: 2
+    Jobs:
+      SoulLinker: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Refineable: true
+    View: 1600
+    Script: |
+      bonus bInt,5;
+      bonus2 bSkillAtk,"SL_SMA",50;
+      bonus2 bSkillAtk,"SL_STUN",40;
+      bonus bHit,100;
+      bonus bVariableCastrate,-15;
+  - Id: 1502081
+    AegisName: Umi_Wild_W171
+    Name: Wildling Starbook
+    Type: Weapon
+    SubType: Book
+    Buy: 20
+    Weight: 1000
+    Attack: 150
+    Range: 1
+    Slots: 2
+    Jobs:
+      StarGladiator: true
+      Taekwon: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Refineable: true
+    View: 1550
+    Script: |
+      bonus bStr,1;
+      bonus2 bSkillAtk,"TK_STORMKICK",10;
+      bonus2 bSkillAtk,"SJ_FULLMOONKICK",8;
+      bonus bHit,20;
+  - Id: 1502082
+    AegisName: Umi_Wild_W172
+    Name: Warden's Starbook
+    Type: Weapon
+    SubType: Book
+    Buy: 20
+    Weight: 1000
+    Attack: 200
+    Range: 1
+    Slots: 2
+    Jobs:
+      StarGladiator: true
+      Taekwon: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Refineable: true
+    View: 1550
+    Script: |
+      bonus bStr,2;
+      bonus2 bSkillAtk,"TK_STORMKICK",20;
+      bonus2 bSkillAtk,"SJ_FULLMOONKICK",16;
+      bonus bHit,40;
+  - Id: 1502083
+    AegisName: Umi_Wild_W173
+    Name: Elder Starbook
+    Type: Weapon
+    SubType: Book
+    Buy: 20
+    Weight: 1000
+    Attack: 260
+    Range: 1
+    Slots: 2
+    Jobs:
+      StarGladiator: true
+      Taekwon: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Refineable: true
+    View: 1550
+    Script: |
+      bonus bStr,3;
+      bonus2 bSkillAtk,"TK_STORMKICK",30;
+      bonus2 bSkillAtk,"SJ_FULLMOONKICK",24;
+      bonus bHit,60;
+  - Id: 1502084
+    AegisName: Umi_Wild_W174
+    Name: Mythic Starbook
+    Type: Weapon
+    SubType: Book
+    Buy: 20
+    Weight: 1000
+    Attack: 330
+    Range: 1
+    Slots: 2
+    Jobs:
+      StarGladiator: true
+      Taekwon: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Refineable: true
+    View: 1550
+    Script: |
+      bonus bStr,4;
+      bonus2 bSkillAtk,"TK_STORMKICK",40;
+      bonus2 bSkillAtk,"SJ_FULLMOONKICK",32;
+      bonus bHit,80;
+  - Id: 1502085
+    AegisName: Umi_Wild_W175
+    Name: Eternal Starbook
+    Type: Weapon
+    SubType: Book
+    Buy: 20
+    Weight: 1000
+    Attack: 420
+    Range: 1
+    Slots: 2
+    Jobs:
+      StarGladiator: true
+      Taekwon: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Refineable: true
+    View: 1550
+    Script: |
+      bonus bStr,5;
+      bonus2 bSkillAtk,"TK_STORMKICK",50;
+      bonus2 bSkillAtk,"SJ_FULLMOONKICK",40;
+      bonus bHit,100;
+  - Id: 1502086
+    AegisName: Umi_Wild_W181
+    Name: Wildling Dirk
+    Type: Weapon
+    SubType: Dagger
+    Buy: 20
+    Weight: 1000
+    Attack: 150
+    Range: 1
+    Slots: 2
+    Jobs:
+      SuperNovice: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Refineable: true
+    View: 1201
+    Script: |
+      bonus bLuk,1;
+      bonus2 bSkillAtk,"SM_BASH",10;
+      bonus2 bSkillAtk,"MG_FIREBOLT",8;
+      bonus bHit,20;
+  - Id: 1502087
+    AegisName: Umi_Wild_W182
+    Name: Warden's Dirk
+    Type: Weapon
+    SubType: Dagger
+    Buy: 20
+    Weight: 1000
+    Attack: 200
+    Range: 1
+    Slots: 2
+    Jobs:
+      SuperNovice: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Refineable: true
+    View: 1201
+    Script: |
+      bonus bLuk,2;
+      bonus2 bSkillAtk,"SM_BASH",20;
+      bonus2 bSkillAtk,"MG_FIREBOLT",16;
+      bonus bHit,40;
+  - Id: 1502088
+    AegisName: Umi_Wild_W183
+    Name: Elder Dirk
+    Type: Weapon
+    SubType: Dagger
+    Buy: 20
+    Weight: 1000
+    Attack: 260
+    Range: 1
+    Slots: 2
+    Jobs:
+      SuperNovice: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Refineable: true
+    View: 1201
+    Script: |
+      bonus bLuk,3;
+      bonus2 bSkillAtk,"SM_BASH",30;
+      bonus2 bSkillAtk,"MG_FIREBOLT",24;
+      bonus bHit,60;
+  - Id: 1502089
+    AegisName: Umi_Wild_W184
+    Name: Mythic Dirk
+    Type: Weapon
+    SubType: Dagger
+    Buy: 20
+    Weight: 1000
+    Attack: 330
+    Range: 1
+    Slots: 2
+    Jobs:
+      SuperNovice: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Refineable: true
+    View: 1201
+    Script: |
+      bonus bLuk,4;
+      bonus2 bSkillAtk,"SM_BASH",40;
+      bonus2 bSkillAtk,"MG_FIREBOLT",32;
+      bonus bHit,80;
+  - Id: 1502090
+    AegisName: Umi_Wild_W185
+    Name: Eternal Dirk
+    Type: Weapon
+    SubType: Dagger
+    Buy: 20
+    Weight: 1000
+    Attack: 420
+    Range: 1
+    Slots: 2
+    Jobs:
+      SuperNovice: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Refineable: true
+    View: 1201
+    Script: |
+      bonus bLuk,5;
+      bonus2 bSkillAtk,"SM_BASH",50;
+      bonus2 bSkillAtk,"MG_FIREBOLT",40;
+      bonus bHit,100;
+  - Id: 1502091
+    AegisName: Umi_Wild_W191
+    Name: Wildling Catstaff
+    Type: Weapon
+    SubType: Staff
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 150
+    Range: 1
+    Slots: 2
+    Jobs:
+      Summoner: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 100
+    Refineable: true
+    View: 1600
+    Script: |
+      bonus bInt,1;
+      bonus2 bSkillAtk,"SU_LUNATICCARROTBEAT",10;
+      bonus2 bSkillAtk,"SU_PICKYPECK",8;
+      bonus bHit,20;
+      bonus bVariableCastrate,-3;
+  - Id: 1502092
+    AegisName: Umi_Wild_W192
+    Name: Warden's Catstaff
+    Type: Weapon
+    SubType: Staff
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 200
+    Range: 1
+    Slots: 2
+    Jobs:
+      Summoner: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 130
+    Refineable: true
+    View: 1600
+    Script: |
+      bonus bInt,2;
+      bonus2 bSkillAtk,"SU_LUNATICCARROTBEAT",20;
+      bonus2 bSkillAtk,"SU_PICKYPECK",16;
+      bonus bHit,40;
+      bonus bVariableCastrate,-6;
+  - Id: 1502093
+    AegisName: Umi_Wild_W193
+    Name: Elder Catstaff
+    Type: Weapon
+    SubType: Staff
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 260
+    Range: 1
+    Slots: 2
+    Jobs:
+      Summoner: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 160
+    Refineable: true
+    View: 1600
+    Script: |
+      bonus bInt,3;
+      bonus2 bSkillAtk,"SU_LUNATICCARROTBEAT",30;
+      bonus2 bSkillAtk,"SU_PICKYPECK",24;
+      bonus bHit,60;
+      bonus bVariableCastrate,-9;
+  - Id: 1502094
+    AegisName: Umi_Wild_W194
+    Name: Mythic Catstaff
+    Type: Weapon
+    SubType: Staff
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 330
+    Range: 1
+    Slots: 2
+    Jobs:
+      Summoner: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 200
+    Refineable: true
+    View: 1600
+    Script: |
+      bonus bInt,4;
+      bonus2 bSkillAtk,"SU_LUNATICCARROTBEAT",40;
+      bonus2 bSkillAtk,"SU_PICKYPECK",32;
+      bonus bHit,80;
+      bonus bVariableCastrate,-12;
+  - Id: 1502095
+    AegisName: Umi_Wild_W195
+    Name: Eternal Catstaff
+    Type: Weapon
+    SubType: Staff
+    Buy: 20
+    Weight: 1000
+    Attack: 50
+    MagicAttack: 420
+    Range: 1
+    Slots: 2
+    Jobs:
+      Summoner: true
+    Locations:
+      Right_Hand: true
+    WeaponLevel: 4
+    EquipLevelMin: 240
+    Refineable: true
+    View: 1600
+    Script: |
+      bonus bInt,5;
+      bonus2 bSkillAtk,"SU_LUNATICCARROTBEAT",50;
+      bonus2 bSkillAtk,"SU_PICKYPECK",40;
+      bonus bHit,100;
+      bonus bVariableCastrate,-15;
+  - Id: 1503001
+    AegisName: Umi_Wild_G011
+    Name: Knight's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      Knight: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bStr,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"KN_BOWLINGBASH",15;
+  - Id: 1503002
+    AegisName: Umi_Wild_G012
+    Name: Knight's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      Knight: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bAspdRate,5;
+      bonus bHit,30;
+  - Id: 1503003
+    AegisName: Umi_Wild_G013
+    Name: Knight's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      Knight: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"KN_PIERCE",15;
+      bonus bAllStats,1;
+  - Id: 1503004
+    AegisName: Umi_Wild_G014
+    Name: Knight's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      Knight: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_INCAGI",3;
+      bonus bStr,2;
+      bonus bMaxHPrate,5;
+  - Id: 1503005
+    AegisName: Umi_Wild_G015
+    Name: Knight's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      Knight: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"KN_BOWLINGBASH",10;
+  - Id: 1503006
+    AegisName: Umi_Wild_G021
+    Name: Crusader's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      Crusader: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bVit,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"CR_HOLYCROSS",15;
+  - Id: 1503007
+    AegisName: Umi_Wild_G022
+    Name: Crusader's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      Crusader: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bAspdRate,5;
+      bonus bHit,30;
+  - Id: 1503008
+    AegisName: Umi_Wild_G023
+    Name: Crusader's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      Crusader: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"CR_GRANDCROSS",15;
+      bonus bAllStats,1;
+  - Id: 1503009
+    AegisName: Umi_Wild_G024
+    Name: Crusader's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      Crusader: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_INCAGI",3;
+      bonus bVit,2;
+      bonus bMaxHPrate,5;
+  - Id: 1503010
+    AegisName: Umi_Wild_G025
+    Name: Crusader's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      Crusader: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"CR_HOLYCROSS",10;
+  - Id: 1503011
+    AegisName: Umi_Wild_G031
+    Name: Wizard's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      Wizard: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bInt,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"WZ_STORMGUST",15;
+  - Id: 1503012
+    AegisName: Umi_Wild_G032
+    Name: Wizard's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      Wizard: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bVariableCastrate,-8;
+      bonus bMaxSPrate,5;
+  - Id: 1503013
+    AegisName: Umi_Wild_G033
+    Name: Wizard's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      Wizard: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"WZ_JUPITEL",15;
+      bonus bAllStats,1;
+  - Id: 1503014
+    AegisName: Umi_Wild_G034
+    Name: Wizard's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      Wizard: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_BLESSING",3;
+      bonus bInt,2;
+      bonus bMaxSPrate,8;
+  - Id: 1503015
+    AegisName: Umi_Wild_G035
+    Name: Wizard's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      Wizard: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"WZ_STORMGUST",10;
+  - Id: 1503016
+    AegisName: Umi_Wild_G041
+    Name: Sage's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      Sage: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bInt,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"MG_COLDBOLT",15;
+  - Id: 1503017
+    AegisName: Umi_Wild_G042
+    Name: Sage's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      Sage: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bVariableCastrate,-8;
+      bonus bMaxSPrate,5;
+  - Id: 1503018
+    AegisName: Umi_Wild_G043
+    Name: Sage's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      Sage: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"MG_FIREBOLT",15;
+      bonus bAllStats,1;
+  - Id: 1503019
+    AegisName: Umi_Wild_G044
+    Name: Sage's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      Sage: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_BLESSING",3;
+      bonus bInt,2;
+      bonus bMaxSPrate,8;
+  - Id: 1503020
+    AegisName: Umi_Wild_G045
+    Name: Sage's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      Sage: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"MG_COLDBOLT",10;
+  - Id: 1503021
+    AegisName: Umi_Wild_G051
+    Name: Hunter's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      Hunter: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bDex,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"HT_BLITZBEAT",15;
+  - Id: 1503022
+    AegisName: Umi_Wild_G052
+    Name: Hunter's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      Hunter: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bAspdRate,5;
+      bonus bHit,30;
+  - Id: 1503023
+    AegisName: Umi_Wild_G053
+    Name: Hunter's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      Hunter: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"AC_DOUBLE",15;
+      bonus bAllStats,1;
+  - Id: 1503024
+    AegisName: Umi_Wild_G054
+    Name: Hunter's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      Hunter: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_INCAGI",3;
+      bonus bDex,2;
+      bonus bMaxHPrate,5;
+  - Id: 1503025
+    AegisName: Umi_Wild_G055
+    Name: Hunter's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      Hunter: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"HT_BLITZBEAT",10;
+  - Id: 1503026
+    AegisName: Umi_Wild_G061
+    Name: Bard's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      BardDancer: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bDex,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"BA_MUSICALSTRIKE",15;
+  - Id: 1503027
+    AegisName: Umi_Wild_G062
+    Name: Bard's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      BardDancer: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bAspdRate,5;
+      bonus bHit,30;
+  - Id: 1503028
+    AegisName: Umi_Wild_G063
+    Name: Bard's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      BardDancer: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"AC_DOUBLE",15;
+      bonus bAllStats,1;
+  - Id: 1503029
+    AegisName: Umi_Wild_G064
+    Name: Bard's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      BardDancer: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_INCAGI",3;
+      bonus bDex,2;
+      bonus bMaxHPrate,5;
+  - Id: 1503030
+    AegisName: Umi_Wild_G065
+    Name: Bard's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      BardDancer: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"BA_MUSICALSTRIKE",10;
+  - Id: 1503031
+    AegisName: Umi_Wild_G071
+    Name: Dancer's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      BardDancer: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bDex,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"DC_THROWARROW",15;
+  - Id: 1503032
+    AegisName: Umi_Wild_G072
+    Name: Dancer's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      BardDancer: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bAspdRate,5;
+      bonus bHit,30;
+  - Id: 1503033
+    AegisName: Umi_Wild_G073
+    Name: Dancer's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      BardDancer: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"AC_DOUBLE",15;
+      bonus bAllStats,1;
+  - Id: 1503034
+    AegisName: Umi_Wild_G074
+    Name: Dancer's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      BardDancer: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_INCAGI",3;
+      bonus bDex,2;
+      bonus bMaxHPrate,5;
+  - Id: 1503035
+    AegisName: Umi_Wild_G075
+    Name: Dancer's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      BardDancer: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"DC_THROWARROW",10;
+  - Id: 1503036
+    AegisName: Umi_Wild_G081
+    Name: Priest's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      Priest: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bInt,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"PR_MAGNUS",15;
+  - Id: 1503037
+    AegisName: Umi_Wild_G082
+    Name: Priest's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      Priest: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bVariableCastrate,-8;
+      bonus bMaxSPrate,5;
+  - Id: 1503038
+    AegisName: Umi_Wild_G083
+    Name: Priest's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      Priest: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"AL_HOLYLIGHT",15;
+      bonus bAllStats,1;
+      bonus bHealPower,10;
+  - Id: 1503039
+    AegisName: Umi_Wild_G084
+    Name: Priest's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      Priest: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_BLESSING",3;
+      bonus bInt,2;
+      bonus bMaxSPrate,8;
+  - Id: 1503040
+    AegisName: Umi_Wild_G085
+    Name: Priest's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      Priest: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"PR_MAGNUS",10;
+  - Id: 1503041
+    AegisName: Umi_Wild_G091
+    Name: Monk's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      Monk: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bStr,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"MO_EXTREMITYFIST",15;
+  - Id: 1503042
+    AegisName: Umi_Wild_G092
+    Name: Monk's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      Monk: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bAspdRate,5;
+      bonus bHit,30;
+  - Id: 1503043
+    AegisName: Umi_Wild_G093
+    Name: Monk's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      Monk: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"MO_TRIPLEATTACK",15;
+      bonus bAllStats,1;
+  - Id: 1503044
+    AegisName: Umi_Wild_G094
+    Name: Monk's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      Monk: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_INCAGI",3;
+      bonus bStr,2;
+      bonus bMaxHPrate,5;
+  - Id: 1503045
+    AegisName: Umi_Wild_G095
+    Name: Monk's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      Monk: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"MO_EXTREMITYFIST",10;
+  - Id: 1503046
+    AegisName: Umi_Wild_G101
+    Name: Blacksmith's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      Blacksmith: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bStr,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"WS_CARTTERMINATION",15;
+  - Id: 1503047
+    AegisName: Umi_Wild_G102
+    Name: Blacksmith's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      Blacksmith: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bAspdRate,5;
+      bonus bHit,30;
+  - Id: 1503048
+    AegisName: Umi_Wild_G103
+    Name: Blacksmith's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      Blacksmith: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"MC_MAMMONITE",15;
+      bonus bAllStats,1;
+  - Id: 1503049
+    AegisName: Umi_Wild_G104
+    Name: Blacksmith's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      Blacksmith: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_INCAGI",3;
+      bonus bStr,2;
+      bonus bMaxHPrate,5;
+  - Id: 1503050
+    AegisName: Umi_Wild_G105
+    Name: Blacksmith's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      Blacksmith: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"WS_CARTTERMINATION",10;
+  - Id: 1503051
+    AegisName: Umi_Wild_G111
+    Name: Alchemist's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      Alchemist: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bStr,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"AM_ACIDTERROR",15;
+  - Id: 1503052
+    AegisName: Umi_Wild_G112
+    Name: Alchemist's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      Alchemist: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bAspdRate,5;
+      bonus bHit,30;
+  - Id: 1503053
+    AegisName: Umi_Wild_G113
+    Name: Alchemist's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      Alchemist: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"CR_ACIDDEMONSTRATION",15;
+      bonus bAllStats,1;
+  - Id: 1503054
+    AegisName: Umi_Wild_G114
+    Name: Alchemist's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      Alchemist: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_INCAGI",3;
+      bonus bStr,2;
+      bonus bMaxHPrate,5;
+  - Id: 1503055
+    AegisName: Umi_Wild_G115
+    Name: Alchemist's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      Alchemist: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"AM_ACIDTERROR",10;
+  - Id: 1503056
+    AegisName: Umi_Wild_G121
+    Name: Assassin's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      Assassin: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bAgi,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"AS_SONICBLOW",15;
+  - Id: 1503057
+    AegisName: Umi_Wild_G122
+    Name: Assassin's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      Assassin: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bAspdRate,5;
+      bonus bHit,30;
+  - Id: 1503058
+    AegisName: Umi_Wild_G123
+    Name: Assassin's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      Assassin: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"ASC_BREAKER",15;
+      bonus bAllStats,1;
+  - Id: 1503059
+    AegisName: Umi_Wild_G124
+    Name: Assassin's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      Assassin: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_INCAGI",3;
+      bonus bAgi,2;
+      bonus bMaxHPrate,5;
+  - Id: 1503060
+    AegisName: Umi_Wild_G125
+    Name: Assassin's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      Assassin: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"AS_SONICBLOW",10;
+  - Id: 1503061
+    AegisName: Umi_Wild_G131
+    Name: Rogue's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      Rogue: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bAgi,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"RG_BACKSTAP",15;
+  - Id: 1503062
+    AegisName: Umi_Wild_G132
+    Name: Rogue's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      Rogue: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bAspdRate,5;
+      bonus bHit,30;
+  - Id: 1503063
+    AegisName: Umi_Wild_G133
+    Name: Rogue's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      Rogue: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"RG_RAID",15;
+      bonus bAllStats,1;
+  - Id: 1503064
+    AegisName: Umi_Wild_G134
+    Name: Rogue's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      Rogue: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_INCAGI",3;
+      bonus bAgi,2;
+      bonus bMaxHPrate,5;
+  - Id: 1503065
+    AegisName: Umi_Wild_G135
+    Name: Rogue's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      Rogue: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"RG_BACKSTAP",10;
+  - Id: 1503066
+    AegisName: Umi_Wild_G141
+    Name: Ninja's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      Ninja: true
+      KagerouOboro: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bDex,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"NJ_HUUMA",15;
+  - Id: 1503067
+    AegisName: Umi_Wild_G142
+    Name: Ninja's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      Ninja: true
+      KagerouOboro: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bAspdRate,5;
+      bonus bHit,30;
+  - Id: 1503068
+    AegisName: Umi_Wild_G143
+    Name: Ninja's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      Ninja: true
+      KagerouOboro: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"NJ_KUNAI",15;
+      bonus bAllStats,1;
+  - Id: 1503069
+    AegisName: Umi_Wild_G144
+    Name: Ninja's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      Ninja: true
+      KagerouOboro: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_INCAGI",3;
+      bonus bDex,2;
+      bonus bMaxHPrate,5;
+  - Id: 1503070
+    AegisName: Umi_Wild_G145
+    Name: Ninja's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      Ninja: true
+      KagerouOboro: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"NJ_HUUMA",10;
+  - Id: 1503071
+    AegisName: Umi_Wild_G151
+    Name: Gunslinger's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      Gunslinger: true
+      Rebellion: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bDex,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"GS_TRACKING",15;
+  - Id: 1503072
+    AegisName: Umi_Wild_G152
+    Name: Gunslinger's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      Gunslinger: true
+      Rebellion: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bAspdRate,5;
+      bonus bHit,30;
+  - Id: 1503073
+    AegisName: Umi_Wild_G153
+    Name: Gunslinger's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      Gunslinger: true
+      Rebellion: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"GS_PIERCINGSHOT",15;
+      bonus bAllStats,1;
+  - Id: 1503074
+    AegisName: Umi_Wild_G154
+    Name: Gunslinger's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      Gunslinger: true
+      Rebellion: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_INCAGI",3;
+      bonus bDex,2;
+      bonus bMaxHPrate,5;
+  - Id: 1503075
+    AegisName: Umi_Wild_G155
+    Name: Gunslinger's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      Gunslinger: true
+      Rebellion: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"GS_TRACKING",10;
+  - Id: 1503076
+    AegisName: Umi_Wild_G161
+    Name: Soul Linker's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      SoulLinker: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bInt,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"SL_SMA",15;
+  - Id: 1503077
+    AegisName: Umi_Wild_G162
+    Name: Soul Linker's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      SoulLinker: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bVariableCastrate,-8;
+      bonus bMaxSPrate,5;
+  - Id: 1503078
+    AegisName: Umi_Wild_G163
+    Name: Soul Linker's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      SoulLinker: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"SL_STUN",15;
+      bonus bAllStats,1;
+  - Id: 1503079
+    AegisName: Umi_Wild_G164
+    Name: Soul Linker's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      SoulLinker: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_BLESSING",3;
+      bonus bInt,2;
+      bonus bMaxSPrate,8;
+  - Id: 1503080
+    AegisName: Umi_Wild_G165
+    Name: Soul Linker's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      SoulLinker: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"SL_SMA",10;
+  - Id: 1503081
+    AegisName: Umi_Wild_G171
+    Name: Star Gladiator's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      StarGladiator: true
+      Taekwon: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bStr,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"TK_STORMKICK",15;
+  - Id: 1503082
+    AegisName: Umi_Wild_G172
+    Name: Star Gladiator's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      StarGladiator: true
+      Taekwon: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bAspdRate,5;
+      bonus bHit,30;
+  - Id: 1503083
+    AegisName: Umi_Wild_G173
+    Name: Star Gladiator's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      StarGladiator: true
+      Taekwon: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"SJ_FULLMOONKICK",15;
+      bonus bAllStats,1;
+  - Id: 1503084
+    AegisName: Umi_Wild_G174
+    Name: Star Gladiator's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      StarGladiator: true
+      Taekwon: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_INCAGI",3;
+      bonus bStr,2;
+      bonus bMaxHPrate,5;
+  - Id: 1503085
+    AegisName: Umi_Wild_G175
+    Name: Star Gladiator's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      StarGladiator: true
+      Taekwon: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"TK_STORMKICK",10;
+  - Id: 1503086
+    AegisName: Umi_Wild_G181
+    Name: Super Novice's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      SuperNovice: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bLuk,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"SM_BASH",15;
+  - Id: 1503087
+    AegisName: Umi_Wild_G182
+    Name: Super Novice's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      SuperNovice: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bAspdRate,5;
+      bonus bHit,30;
+  - Id: 1503088
+    AegisName: Umi_Wild_G183
+    Name: Super Novice's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      SuperNovice: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"MG_FIREBOLT",15;
+      bonus bAllStats,1;
+  - Id: 1503089
+    AegisName: Umi_Wild_G184
+    Name: Super Novice's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      SuperNovice: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_INCAGI",3;
+      bonus bLuk,2;
+      bonus bMaxHPrate,5;
+  - Id: 1503090
+    AegisName: Umi_Wild_G185
+    Name: Super Novice's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      SuperNovice: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"SM_BASH",10;
+  - Id: 1503091
+    AegisName: Umi_Wild_G191
+    Name: Summoner's Wilds Mail
+    Type: Armor
+    Buy: 20
+    Weight: 200
+    Defense: 80
+    Slots: 1
+    Jobs:
+      Summoner: true
+    Locations:
+      Armor: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bInt,3;
+      bonus bMaxHPrate,5;
+      bonus2 bSkillAtk,"SU_LUNATICCARROTBEAT",15;
+  - Id: 1503092
+    AegisName: Umi_Wild_G192
+    Name: Summoner's Wilds Mantle
+    Type: Armor
+    Buy: 20
+    Weight: 60
+    Defense: 20
+    Slots: 1
+    Jobs:
+      Summoner: true
+    Locations:
+      Garment: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bVariableCastrate,-8;
+      bonus bMaxSPrate,5;
+  - Id: 1503093
+    AegisName: Umi_Wild_G193
+    Name: Summoner's Wilds Sigil
+    Type: Armor
+    Buy: 20
+    Weight: 20
+    Defense: 5
+    Slots: 0
+    Jobs:
+      Summoner: true
+    Locations:
+      Both_Accessory: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: false
+    Script: |
+      bonus2 bSkillAtk,"SU_PICKYPECK",15;
+      bonus bAllStats,1;
+  - Id: 1503094
+    AegisName: Umi_Wild_G194
+    Name: Summoner's Wilds Crown
+    Type: Armor
+    Buy: 20
+    Weight: 30
+    Defense: 8
+    Slots: 1
+    Jobs:
+      Summoner: true
+    Locations:
+      Head_Top: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    View: 45
+    Script: |
+      skill "AL_BLESSING",3;
+      bonus bInt,2;
+      bonus bMaxSPrate,8;
+  - Id: 1503095
+    AegisName: Umi_Wild_G195
+    Name: Summoner's Wilds Greaves
+    Type: Armor
+    Buy: 20
+    Weight: 50
+    Defense: 15
+    Slots: 1
+    Jobs:
+      Summoner: true
+    Locations:
+      Shoes: true
+    ArmorLevel: 1
+    EquipLevelMin: 150
+    Refineable: true
+    Script: |
+      bonus bMaxHPrate,5;
+      bonus bDelayrate,-5;
+      bonus2 bSkillAtk,"SU_LUNATICCARROTBEAT",10;
+  - Id: 1504001
+    AegisName: Umi_Wild_C001
+    Name: Emberfall Tyrant Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"KN_BOWLINGBASH",5;
+      bonus bStr,1;
+  - Id: 1504002
+    AegisName: Umi_Wild_C002
+    Name: Thornreach Overlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"CR_HOLYCROSS",5;
+      bonus bVit,1;
+  - Id: 1504003
+    AegisName: Umi_Wild_C003
+    Name: Mistvale Matriarch Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"WZ_STORMGUST",5;
+      bonus bInt,1;
+  - Id: 1504004
+    AegisName: Umi_Wild_C004
+    Name: Gloamdeep Warlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"MG_COLDBOLT",5;
+      bonus bInt,1;
+  - Id: 1504005
+    AegisName: Umi_Wild_C005
+    Name: Duskmire Colossus Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"HT_BLITZBEAT",5;
+      bonus bDex,1;
+  - Id: 1504006
+    AegisName: Umi_Wild_C006
+    Name: Stormhollow Sovereign Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"BA_MUSICALSTRIKE",5;
+      bonus bDex,1;
+  - Id: 1504007
+    AegisName: Umi_Wild_C007
+    Name: Saltcaves Behemoth Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"DC_THROWARROW",5;
+      bonus bDex,1;
+  - Id: 1504008
+    AegisName: Umi_Wild_C008
+    Name: Brightwater Archon Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"PR_MAGNUS",5;
+      bonus bInt,1;
+  - Id: 1504009
+    AegisName: Umi_Wild_C009
+    Name: Ironwood Dread Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"MO_EXTREMITYFIST",5;
+      bonus bStr,1;
+  - Id: 1504010
+    AegisName: Umi_Wild_C010
+    Name: Glimmerfen Ancient Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"WS_CARTTERMINATION",5;
+      bonus bStr,1;
+  - Id: 1504011
+    AegisName: Umi_Wild_C011
+    Name: Frostvault Monarch Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"AM_ACIDTERROR",5;
+      bonus bStr,1;
+  - Id: 1504012
+    AegisName: Umi_Wild_C012
+    Name: Ashgrove Devourer Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"AS_SONICBLOW",5;
+      bonus bAgi,1;
+  - Id: 1504013
+    AegisName: Umi_Wild_C013
+    Name: Frostmere Tyrant Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"RG_BACKSTAP",5;
+      bonus bAgi,1;
+  - Id: 1504014
+    AegisName: Umi_Wild_C014
+    Name: Clockbelow Overlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"NJ_HUUMA",5;
+      bonus bDex,1;
+  - Id: 1504015
+    AegisName: Umi_Wild_C015
+    Name: Sunscar Matriarch Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"GS_TRACKING",5;
+      bonus bDex,1;
+  - Id: 1504016
+    AegisName: Umi_Wild_C016
+    Name: Moonwell Warlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"SL_SMA",5;
+      bonus bInt,1;
+  - Id: 1504017
+    AegisName: Umi_Wild_C017
+    Name: Antspire Colossus Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"TK_STORMKICK",5;
+      bonus bStr,1;
+  - Id: 1504018
+    AegisName: Umi_Wild_C018
+    Name: Ravenridge Sovereign Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"SM_BASH",5;
+      bonus bLuk,1;
+  - Id: 1504019
+    AegisName: Umi_Wild_C019
+    Name: Coldharbor Behemoth Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"SU_LUNATICCARROTBEAT",5;
+      bonus bInt,1;
+  - Id: 1504020
+    AegisName: Umi_Wild_C020
+    Name: Wyrmrest Archon Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"KN_BOWLINGBASH",5;
+      bonus bStr,1;
+  - Id: 1504021
+    AegisName: Umi_Wild_C021
+    Name: Ironbelly Dread Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"CR_HOLYCROSS",7;
+      bonus bVit,1;
+  - Id: 1504022
+    AegisName: Umi_Wild_C022
+    Name: Shadowfen Ancient Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"WZ_STORMGUST",7;
+      bonus bInt,1;
+  - Id: 1504023
+    AegisName: Umi_Wild_C023
+    Name: Goldmeadow Monarch Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"MG_COLDBOLT",7;
+      bonus bInt,1;
+  - Id: 1504024
+    AegisName: Umi_Wild_C024
+    Name: Sewermaw Devourer Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"HT_BLITZBEAT",7;
+      bonus bDex,1;
+  - Id: 1504025
+    AegisName: Umi_Wild_C025
+    Name: Saltmarsh Tyrant Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"BA_MUSICALSTRIKE",7;
+      bonus bDex,1;
+  - Id: 1504026
+    AegisName: Umi_Wild_C026
+    Name: Briarwood Overlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"DC_THROWARROW",7;
+      bonus bDex,1;
+  - Id: 1504027
+    AegisName: Umi_Wild_C027
+    Name: Sandcrypt Matriarch Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"PR_MAGNUS",7;
+      bonus bInt,1;
+  - Id: 1504028
+    AegisName: Umi_Wild_C028
+    Name: Starfall Warlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"MO_EXTREMITYFIST",7;
+      bonus bStr,1;
+  - Id: 1504029
+    AegisName: Umi_Wild_C029
+    Name: Hollowpeak Colossus Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"WS_CARTTERMINATION",7;
+      bonus bStr,1;
+  - Id: 1504030
+    AegisName: Umi_Wild_C030
+    Name: Cinderveil Sovereign Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"AM_ACIDTERROR",7;
+      bonus bStr,1;
+  - Id: 1504031
+    AegisName: Umi_Wild_C031
+    Name: Spirebelow Behemoth Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"AS_SONICBLOW",7;
+      bonus bAgi,1;
+  - Id: 1504032
+    AegisName: Umi_Wild_C032
+    Name: Rimeholt Archon Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"RG_BACKSTAP",7;
+      bonus bAgi,1;
+  - Id: 1504033
+    AegisName: Umi_Wild_C033
+    Name: Dawnfield Dread Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"NJ_HUUMA",7;
+      bonus bDex,1;
+  - Id: 1504034
+    AegisName: Umi_Wild_C034
+    Name: Chainhold Ancient Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"GS_TRACKING",7;
+      bonus bDex,1;
+  - Id: 1504035
+    AegisName: Umi_Wild_C035
+    Name: Gloomwater Monarch Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"SL_SMA",7;
+      bonus bInt,1;
+  - Id: 1504036
+    AegisName: Umi_Wild_C036
+    Name: Silverbrook Devourer Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"TK_STORMKICK",7;
+      bonus bStr,1;
+  - Id: 1504037
+    AegisName: Umi_Wild_C037
+    Name: Bramblemoor Tyrant Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"SM_BASH",7;
+      bonus bLuk,1;
+  - Id: 1504038
+    AegisName: Umi_Wild_C038
+    Name: Tidecavern Overlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"SU_LUNATICCARROTBEAT",7;
+      bonus bInt,1;
+  - Id: 1504039
+    AegisName: Umi_Wild_C039
+    Name: Stonewatch Matriarch Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"KN_BOWLINGBASH",7;
+      bonus bStr,1;
+  - Id: 1504040
+    AegisName: Umi_Wild_C040
+    Name: Driftsand Warlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"CR_HOLYCROSS",7;
+      bonus bVit,1;
+  - Id: 1504041
+    AegisName: Umi_Wild_C041
+    Name: Knightsfall Colossus Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"WZ_STORMGUST",9;
+      bonus bInt,2;
+  - Id: 1504042
+    AegisName: Umi_Wild_C042
+    Name: Whisperwood Sovereign Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"MG_COLDBOLT",9;
+      bonus bInt,2;
+  - Id: 1504043
+    AegisName: Umi_Wild_C043
+    Name: Copperdale Behemoth Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"HT_BLITZBEAT",9;
+      bonus bDex,2;
+  - Id: 1504044
+    AegisName: Umi_Wild_C044
+    Name: Drakemaw Archon Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"BA_MUSICALSTRIKE",9;
+      bonus bDex,2;
+  - Id: 1504045
+    AegisName: Umi_Wild_C045
+    Name: Nightbloom Dread Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"DC_THROWARROW",9;
+      bonus bDex,2;
+  - Id: 1504046
+    AegisName: Umi_Wild_C046
+    Name: Highcrag Ancient Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"PR_MAGNUS",9;
+      bonus bInt,2;
+  - Id: 1504047
+    AegisName: Umi_Wild_C047
+    Name: Lowmire Monarch Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"MO_EXTREMITYFIST",9;
+      bonus bStr,2;
+  - Id: 1504048
+    AegisName: Umi_Wild_C048
+    Name: Gutterdark Devourer Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"WS_CARTTERMINATION",9;
+      bonus bStr,2;
+  - Id: 1504049
+    AegisName: Umi_Wild_C049
+    Name: Ivoryshore Tyrant Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"AM_ACIDTERROR",9;
+      bonus bStr,2;
+  - Id: 1504050
+    AegisName: Umi_Wild_C050
+    Name: Blackthorn Overlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"AS_SONICBLOW",9;
+      bonus bAgi,2;
+  - Id: 1504051
+    AegisName: Umi_Wild_C051
+    Name: Bogdeep Matriarch Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"RG_BACKSTAP",9;
+      bonus bAgi,2;
+  - Id: 1504052
+    AegisName: Umi_Wild_C052
+    Name: Windscour Warlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"NJ_HUUMA",9;
+      bonus bDex,2;
+  - Id: 1504053
+    AegisName: Umi_Wild_C053
+    Name: Fernhollow Colossus Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"GS_TRACKING",9;
+      bonus bDex,2;
+  - Id: 1504054
+    AegisName: Umi_Wild_C054
+    Name: Lanterncrypt Sovereign Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"SL_SMA",9;
+      bonus bInt,2;
+  - Id: 1504055
+    AegisName: Umi_Wild_C055
+    Name: Redcliff Behemoth Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"TK_STORMKICK",9;
+      bonus bStr,2;
+  - Id: 1504056
+    AegisName: Umi_Wild_C056
+    Name: Mossgate Archon Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"SM_BASH",9;
+      bonus bLuk,2;
+  - Id: 1504057
+    AegisName: Umi_Wild_C057
+    Name: Shardplain Dread Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"SU_LUNATICCARROTBEAT",9;
+      bonus bInt,2;
+  - Id: 1504058
+    AegisName: Umi_Wild_C058
+    Name: Vinemaw Ancient Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"KN_BOWLINGBASH",9;
+      bonus bStr,2;
+  - Id: 1504059
+    AegisName: Umi_Wild_C059
+    Name: Hazelglen Monarch Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"CR_HOLYCROSS",9;
+      bonus bVit,2;
+  - Id: 1504060
+    AegisName: Umi_Wild_C060
+    Name: Gravelstep Devourer Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"WZ_STORMGUST",9;
+      bonus bInt,2;
+  - Id: 1504061
+    AegisName: Umi_Wild_C061
+    Name: Rustforge Tyrant Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"MG_COLDBOLT",11;
+      bonus bInt,2;
+  - Id: 1504062
+    AegisName: Umi_Wild_C062
+    Name: Sablewood Overlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"HT_BLITZBEAT",11;
+      bonus bDex,2;
+  - Id: 1504063
+    AegisName: Umi_Wild_C063
+    Name: Tidebreak Matriarch Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"BA_MUSICALSTRIKE",11;
+      bonus bDex,2;
+  - Id: 1504064
+    AegisName: Umi_Wild_C064
+    Name: Saintsrest Warlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"DC_THROWARROW",11;
+      bonus bDex,2;
+  - Id: 1504065
+    AegisName: Umi_Wild_C065
+    Name: Kingsrest Colossus Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"PR_MAGNUS",11;
+      bonus bInt,2;
+  - Id: 1504066
+    AegisName: Umi_Wild_C066
+    Name: Wolfden Sovereign Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"MO_EXTREMITYFIST",11;
+      bonus bStr,2;
+  - Id: 1504067
+    AegisName: Umi_Wild_C067
+    Name: Lanternmoor Behemoth Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"WS_CARTTERMINATION",11;
+      bonus bStr,2;
+  - Id: 1504068
+    AegisName: Umi_Wild_C068
+    Name: Bellmoor Archon Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"AM_ACIDTERROR",11;
+      bonus bStr,2;
+  - Id: 1504069
+    AegisName: Umi_Wild_C069
+    Name: Skyreach Dread Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"AS_SONICBLOW",11;
+      bonus bAgi,2;
+  - Id: 1504070
+    AegisName: Umi_Wild_C070
+    Name: Quillfield Ancient Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"RG_BACKSTAP",11;
+      bonus bAgi,2;
+  - Id: 1504071
+    AegisName: Umi_Wild_C071
+    Name: Godsrest Monarch Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"NJ_HUUMA",11;
+      bonus bDex,2;
+  - Id: 1504072
+    AegisName: Umi_Wild_C072
+    Name: Rustvale Devourer Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"GS_TRACKING",11;
+      bonus bDex,2;
+  - Id: 1504073
+    AegisName: Umi_Wild_C073
+    Name: Grimhold Tyrant Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"SL_SMA",11;
+      bonus bInt,2;
+  - Id: 1504074
+    AegisName: Umi_Wild_C074
+    Name: Petalwind Overlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"TK_STORMKICK",11;
+      bonus bStr,2;
+  - Id: 1504075
+    AegisName: Umi_Wild_C075
+    Name: Clockhollow Matriarch Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"SM_BASH",11;
+      bonus bLuk,2;
+  - Id: 1504076
+    AegisName: Umi_Wild_C076
+    Name: Voidscar Warlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"SU_LUNATICCARROTBEAT",11;
+      bonus bInt,2;
+  - Id: 1504077
+    AegisName: Umi_Wild_C077
+    Name: Oakenshade Colossus Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"KN_BOWLINGBASH",11;
+      bonus bStr,2;
+  - Id: 1504078
+    AegisName: Umi_Wild_C078
+    Name: Abyssgate Sovereign Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"CR_HOLYCROSS",11;
+      bonus bVit,2;
+  - Id: 1504079
+    AegisName: Umi_Wild_C079
+    Name: Glassdune Behemoth Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"WZ_STORMGUST",11;
+      bonus bInt,2;
+  - Id: 1504080
+    AegisName: Umi_Wild_C080
+    Name: Thunderveld Archon Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"MG_COLDBOLT",11;
+      bonus bInt,2;
+  - Id: 1504081
+    AegisName: Umi_Wild_C081
+    Name: Thunderdeep Dread Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"HT_BLITZBEAT",13;
+      bonus bDex,3;
+  - Id: 1504082
+    AegisName: Umi_Wild_C082
+    Name: Wraithwood Ancient Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"BA_MUSICALSTRIKE",13;
+      bonus bDex,3;
+  - Id: 1504083
+    AegisName: Umi_Wild_C083
+    Name: Amberlight Monarch Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"DC_THROWARROW",13;
+      bonus bDex,3;
+  - Id: 1504084
+    AegisName: Umi_Wild_C084
+    Name: Deepsorrow Devourer Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"PR_MAGNUS",13;
+      bonus bInt,3;
+  - Id: 1504085
+    AegisName: Umi_Wild_C085
+    Name: Sphinxveil Tyrant Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"MO_EXTREMITYFIST",13;
+      bonus bStr,3;
+  - Id: 1504086
+    AegisName: Umi_Wild_C086
+    Name: Crownfall Overlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"WS_CARTTERMINATION",13;
+      bonus bStr,3;
+  - Id: 1504087
+    AegisName: Umi_Wild_C087
+    Name: Hearthstone Matriarch Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"AM_ACIDTERROR",13;
+      bonus bStr,3;
+  - Id: 1504088
+    AegisName: Umi_Wild_C088
+    Name: Toyfall Warlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"AS_SONICBLOW",13;
+      bonus bAgi,3;
+  - Id: 1504089
+    AegisName: Umi_Wild_C089
+    Name: Bonefield Colossus Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"RG_BACKSTAP",13;
+      bonus bAgi,3;
+  - Id: 1504090
+    AegisName: Umi_Wild_C090
+    Name: Spireglen Sovereign Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"NJ_HUUMA",13;
+      bonus bDex,3;
+  - Id: 1504091
+    AegisName: Umi_Wild_C091
+    Name: Dragonmaw Behemoth Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"GS_TRACKING",13;
+      bonus bDex,3;
+  - Id: 1504092
+    AegisName: Umi_Wild_C092
+    Name: Mirrorlake Archon Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"SL_SMA",13;
+      bonus bInt,3;
+  - Id: 1504093
+    AegisName: Umi_Wild_C093
+    Name: Dreadmarch Dread Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"TK_STORMKICK",13;
+      bonus bStr,3;
+  - Id: 1504094
+    AegisName: Umi_Wild_C094
+    Name: Solstice Ancient Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"SM_BASH",13;
+      bonus bLuk,3;
+  - Id: 1504095
+    AegisName: Umi_Wild_C095
+    Name: Snowcrypt Monarch Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"SU_LUNATICCARROTBEAT",13;
+      bonus bInt,3;
+  - Id: 1504096
+    AegisName: Umi_Wild_C096
+    Name: Eclipse Devourer Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"KN_BOWLINGBASH",13;
+      bonus bStr,3;
+  - Id: 1504097
+    AegisName: Umi_Wild_C097
+    Name: Worldsedge Tyrant Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Armor: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"CR_HOLYCROSS",13;
+      bonus bVit,3;
+  - Id: 1504098
+    AegisName: Umi_Wild_C098
+    Name: Ashcellar Overlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Garment: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"WZ_STORMGUST",13;
+      bonus bInt,3;
+  - Id: 1504099
+    AegisName: Umi_Wild_C099
+    Name: Starforge Matriarch Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Shoes: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"MG_COLDBOLT",13;
+      bonus bInt,3;
+  - Id: 1504100
+    AegisName: Umi_Wild_C100
+    Name: Eternity Warlord Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Both_Accessory: true
+    Flags:
+      DropEffect: CLIENT
+    Script: |
+      bonus2 bSkillAtk,"HT_BLITZBEAT",13;
+      bonus bDex,3;

@@ -14,7 +14,7 @@ import { ExternalLink, Loader2, Minus, Plus, ShoppingCart, Trash2, X } from 'luc
 import { Button } from '../../components/ui/button';
 import { removeFromMainCart, requestLogin, useMainCart, MAIN_CART_UPDATED_EVENT, type MainCartEntry } from '../../lib/internal-cart';
 import {
-  OPEN_CHECKOUT_EVENT, ORDER_PLACED_EVENT, addStoreItem, clearStoreCart, estimateShipping, fetchWooInfo, formatMinor, getStoreCart, removeStoreItem,
+  OPEN_CHECKOUT_EVENT, ORDER_PLACED_EVENT, CHECKOUT_CLOSED_EVENT, addStoreItem, clearStoreCart, estimateShipping, fetchWooInfo, formatMinor, getStoreCart, removeStoreItem,
   selectShippingRate, setMainCartQuantity, stripTags, updateStoreItem, type QuickBuy, type StoreCart, type WooInfo,
 } from '../../lib/woo-cart';
 import { isNativeApp } from '../../lib/native-app';
@@ -75,6 +75,13 @@ const CheckoutPanel = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
     window.addEventListener(OPEN_CHECKOUT_EVENT, show);
     return () => window.removeEventListener(OPEN_CHECKOUT_EVENT, show);
   }, []);
+
+  // 22.082: tell the umiRO window when the panel closes (it steps behind the panel while a unionTokens pack is being bought).
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) window.dispatchEvent(new CustomEvent(CHECKOUT_CLOSED_EVENT));
+    wasOpen.current = open;
+  }, [open]);
 
   // 22.062: logging in or out closes the panel, so one person's cart never stays on screen for the next.
   const wasLoggedIn = useRef(isLoggedIn);

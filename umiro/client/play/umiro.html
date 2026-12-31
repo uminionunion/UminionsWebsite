@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<title>umiRO</title>
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+	<meta name="robots" content="noindex" />
+	<style>
+		html, body { margin: 0; padding: 0; border: 0; height: 100%; width: 100%; overflow: hidden; background: #06080f; }
+		#robrowser { height: 100%; width: 100%; }
+		#umiro-loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+			color: #e8b84b; font: 600 15px/1.4 Georgia, serif; letter-spacing: 2px; text-transform: uppercase; z-index: 99999; background: #06080f; }
+		/* Salem (2026-12-28): "OPENING: umiRO", the name in its own lowercase "umi" (~~"Opening umiRO" in capitals, UMIRO~~). */
+		#umiro-loading .umiro-name { text-transform: none; }
+		#umiro-loading small { margin-top: 10px; color: #9ca3af; letter-spacing: 0; text-transform: none; font: 13px/1.4 system-ui, sans-serif; max-width: 22em; text-align: center; }
+		#umiro-loading .spin { width: 44px; height: 44px; margin-bottom: 14px; border: 4px solid rgba(232,184,75,.2); border-top-color: #e8b84b; border-radius: 50%; animation: s .8s linear infinite; }
+		@keyframes s { to { transform: rotate(360deg); } }
+		/* Phones (round 152, Salem: "works for mobile aswell very well"): a note to turn the phone sideways, shown on touch
+		   screens held upright; it can be closed, and goes by itself when the phone turns. */
+		#umiro-turn { position: fixed; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 99998; display: none;
+			align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #8a7a52; border-radius: 10px; background: rgba(16,16,24,.94);
+			color: #f0e6c8; font: 14px/1.35 system-ui, sans-serif; }
+		#umiro-turn button { flex: none; min-height: 40px; padding: 0 14px; border: 1px solid #e8b84b; border-radius: 8px; background: transparent;
+			color: #e8b84b; font: 600 14px system-ui, sans-serif; touch-action: manipulation; }
+		@media (pointer: coarse) and (orientation: portrait) { body:not(.umiro-turn-closed) #umiro-turn { display: flex; } }
+		html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+	</style>
+	<script src="umiro-worlds.js"></script>
+	<script>
+		// umiRO launcher: ?world=odin, ?world=loki, ?world=salem (or ?world=odinre, ?world=aro, ?world=scholah) picks the world; everything else is fixed here, so this page
+		// never needs a Config.local.js. Opened inside the Button024 window on uminion.com (same site, so the
+		// Uminion login cookie reaches the game bridge).
+		(function () {
+			var params = new URLSearchParams(location.search);
+			var asked = params.get('world');
+			// ?world=odinre: Athena's renewal server (Chapters 5 to 7; OneeeMorePatchhh), opened by Athena's card for those episodes.
+			// ?world=aro, ?world=scholah: aRO and ScholahRO, copies of Salem's Server (2026-12-31); the umiRO portal lets only Uminion
+			// user ids 1 and 3 in, whatever this page is asked.
+			var id = asked === 'loki' || asked === 'salem' || asked === 'odinre' || asked === 'aro' || asked === 'scholah' ? asked : 'odin';
+			var world = window.UMIRO_WORLDS[id];
+			var base = location.pathname.replace(/[^/]*$/, ''); // "/umiro/play/"
+			var wsScheme = location.protocol === 'https:' ? 'wss://' : 'ws://';
+			var server = Object.assign({}, world, {
+				socketProxy: wsScheme + location.host + '/umiro/ws/',
+				remoteClient: location.origin + base,
+				forceUseAddress: true,
+				adminList: []
+			});
+			document.title = 'umiRO · ' + world.display;
+			// The umiRO window (UmiroGame.tsx) and this game talk with messages, only on this site (Salem, 2026-12-27; see
+			// robrowser/patch-umiro-ui.mjs): a message with an OK button shows as the site's toast, an X goes back to the world list,
+			// and the world box on the login screen switches worlds. Outside the window (this page opened alone) nothing changes.
+			var embedded = window.parent !== window;
+			window.umiroBridge = {
+				worldId: id,
+				order: ['loki', 'salem', 'odin'].concat(id === 'aro' || id === 'scholah' ? [id] : []), // Loki's Server, Salem's Server, Athena's (Salem's order); aRO or ScholahRO only while on it
+				// Salem's Server and its copies (aRO, ScholahRO) share Salem's rules: Teams, red skulls, Salem in Payon.
+				salemLike: id === 'salem' || id === 'aro' || id === 'scholah',
+				send: function (message) {
+					if (!embedded) return false;
+					try { window.parent.postMessage(message, location.origin); return true; } catch (e) { return false; }
+				},
+				toast: function (text) {
+					// The game's colour codes (^RRGGBB) and any markup are left out; the toast is plain words.
+					var words = String(text == null ? '' : text).replace(/<[^>]*>/g, ' ').replace(/\^[0-9a-fA-F]{6}/g, '').replace(/\s+/g, ' ').trim();
+					return words ? this.send({ type: 'umiro:toast', text: words }) : false;
+				},
+				leave: function () { return this.send({ type: 'umiro:leave' }); },
+				// MiiiiniPatch (Salem, 2026-12-30): not enough unionTokens: the umiRO window opens the store's checkout with the next pack size up.
+				buyTokens: function (missing) {
+					var n = Math.floor(Number(missing));
+					return n > 0 && n <= 10000 ? this.send({ type: 'umiro:buy-tokens', tokens: n }) : false;
+				},
+				world: function (next) {
+					if (!window.UMIRO_WORLDS[next] || next === id || (next === 'odin' && id === 'odinre')) return false;
+					if (this.send({ type: 'umiro:world', world: next })) return true;
+					location.search = '?world=' + next;
+					return true;
+				}
+			};
+			window.UMIRO_NO_USERCONFIG = true; // umiRO keeps hotkeys in the browser (no /userconfig/load on the website)
+			// Phones (round 152): a phone screen has 2 to 3 device pixels per CSS pixel. Drawing the 3D world at all of them is slow
+			// and drains the battery, so on a touch screen the world is drawn at 1.5 device pixels per CSS pixel at most (roBrowser's
+			// "quality"); the windows and words stay sharp (they are page elements, not the 3D picture). Computers are unchanged.
+			var finger = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+			var dpr = window.devicePixelRatio || 1;
+			var quality = finger && dpr > 1.5 ? Math.max(40, Math.round(150 / dpr)) : 100;
+			// No music files yet (the community client has none): the game asks for none until umiRO's own music is on the VPS
+			// (README Quest 155; then set this to false and rebuild the client).
+			window.umiroNoMusic = true;
+			window.ROConfig = {
+				development: false,
+				remoteClient: server.remoteClient,
+				servers: [server],
+				forceUseAddress: true,
+				skipServerList: true,
+				skipIntro: true,
+				packetDump: false,
+				aura: {},
+				autoLogin: [],
+				BGMFileExtension: ['mp3'],
+				calculateHash: false,
+				CameraMaxZoomOut: 5,
+				charBlockSize: 0,
+				clientHash: null,
+				clientVersionMode: 'PacketVer',
+				disableConsole: true,
+				enableAchievements: world.renewal,
+				enableBank: world.renewal,
+				enableCashShop: false,
+				enableCheckAttendance: false,
+				enableDmgSuffix: world.renewal,
+				enableHomunAutoFeed: true,
+				enableMapName: world.renewal,
+				enableRefineUI: world.renewal,
+				songEffects: 'auto',
+				FirstPersonCamera: false,
+				ThirdPersonCamera: false,
+				grfList: null,
+				hashFiles: [],
+				// Salem (2026-12-27): the community English translation (llchrisll's Ragnarok Translation Project) lies over the Korean client
+				// on the VPS (README "English game text"). roBrowser reads it from SystemEN/ and the data folder's lua files.
+				loadLua: true,
+				usingEnglishProject: true,
+				plugins: {},
+				registrationweb: '',
+				saveFiles: true,
+				transitionDuration: 500,
+				quality: quality,
+				version: 20261223.0001
+			};
+			window.addEventListener('load', function () {
+				var script = document.createElement('script');
+				script.type = 'module';
+				script.src = 'Online.js';
+				// roBrowser shows its own loading screen once Online.js is in; this page's note is only for the first seconds.
+				script.onload = function () { var note = document.getElementById('umiro-loading'); if (note) note.remove(); };
+				script.onerror = function () {
+					var note = document.getElementById('umiro-loading');
+					if (note) note.innerHTML = 'umiRO could not start<small>The game files did not load. Close this window and try again in a minute.</small>';
+				};
+				document.body.appendChild(script);
+			});
+		})();
+	</script>
+</head>
+<body>
+	<div id="umiro-loading"><div class="spin"></div><span>OPENING: <span class="umiro-name">umiRO</span></span><small>The first visit downloads the game's pictures and maps, which can take a minute.</small></div>
+	<div id="robrowser"></div>
+	<div id="umiro-turn" role="note">
+		<span>Turn your phone sideways for the most room. Touch controls appear the first time you touch the game.</span>
+		<button type="button" onclick="document.body.classList.add('umiro-turn-closed')">OK</button>
+	</div>
+</body>
+</html>

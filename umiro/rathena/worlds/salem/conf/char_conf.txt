@@ -1,0 +1,7 @@
+// umiRO Salem (renewal, umiRO's custom world)
+// No 4-digit PIN screen: players already signed in to Uminion to get here.
+pincode_enabled: no
+// New characters start where they do on Odin and Loki (Salem, Dec 25: "Salem should start in same place as loki and odin"):
+// rAthena's own start points, so no start_point lines here. Salem is renewal like Loki, so that is the Izlude Academy (iz_int)
+// for humans and Lasagna (lasa_fild01) for Doram. ~~start_point: umi_town,140,140~~ (rounds 1 to 150: Union Town). Union Town
+// is one step away from Prontera and Izlude: the Union Gate there (npc/salem/salem_town.txt).

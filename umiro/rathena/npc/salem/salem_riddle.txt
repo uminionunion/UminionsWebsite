@@ -1,0 +1,138 @@
+//===== umiRO Salem: the Union Riddler ====================
+//= An NPC in Union Town (140,140) with one riddle a day, the same for everyone, picked from the list below by the date.
+//= A right answer, once per character per day, pays 2 Union Tokens (1500001); three wrong guesses end the day's tries.
+//= Every 7 right answers (a running count, char var umi_riddle_right) pay a Union Gift Box (1500005) too.
+//= Answers are matched without caring about capitals or spaces at the ends, and a leading "a", "an" or "the" is ignored.
+//= To add riddles: add a line to .q$ and the same position in .a$ (both in OnInit). Answers are lower case; list other
+//= accepted answers after a | (for example "clock|watch").
+//= Char vars: umi_riddle_day (YYYYMMDD of the last right answer), umi_riddle_try_day / umi_riddle_tries (wrong guesses today).
+//= Zeny and tokens only.
+//==================================================================
+
+umi_town,140,140,4	script	Union Riddler#umi	4_M_SAGE_A,{
+	.@today = gettime(DT_YYYYMMDD);
+	.@k = callsub(S_Today);
+	if (umi_riddle_try_day != .@today) { umi_riddle_try_day = .@today; umi_riddle_tries = 0; }
+	mes "[Union Riddler]";
+	mes "One riddle a day, the same for everyone. Answer it for 2 Union Tokens.";
+	next;
+	.@menu$ = "Hear today's riddle:How it works:Goodbye";
+	if (getgmlevel() >= 60) .@menu$ = .@menu$ + ":(GM) Show today's answer:(GM) Reset my riddle for today";
+	switch (select(.@menu$)) {
+	case 1:
+		mes "[Union Riddler]";
+		mes .q$[.@k];
+		if (umi_riddle_day == .@today) { mes "You've solved today's riddle. A new one comes tomorrow."; close; }
+		if (umi_riddle_tries >= 3) { mes "That's three guesses today. Try tomorrow's riddle."; close; }
+		next;
+		input .@guess$;
+		.@g$ = callsub(S_Clean, .@guess$);
+		mes "[Union Riddler]";
+		explode(.@ok$, .a$[.@k], "|");
+		.@n = getarraysize(.@ok$);
+		.@right = 0;
+		for (.@i = 0; .@i < .@n; .@i++) if (.@g$ == .@ok$[.@i]) .@right = 1;
+		if (!.@right) {
+			umi_riddle_tries++;
+			if (umi_riddle_tries >= 3) mes "Not quite, and that was your third guess. Come back tomorrow for a new riddle.";
+			else mes "Not quite. You have " + (3 - umi_riddle_tries) + " guess" + (3 - umi_riddle_tries == 1 ? "" : "es") + " left today.";
+			close;
+		}
+		if (!checkweight(1500001, 2, 1500005, 1)) { mes "Right! But your bag is too heavy for the prize. Make room and answer again."; close; }
+		umi_riddle_day = .@today;
+		umi_riddle_right++;
+		callfunc "F_UmiOwe", 2;
+		mes "Right! 2 Union Tokens for you.";
+		if (umi_riddle_right % 7 == 0) { getitem 1500005, 1; mes "That's " + umi_riddle_right + " riddles solved. Here's a Union Gift Box too."; }
+		close;
+	case 2:
+		mes "[Union Riddler]";
+		mes "Everyone gets the same riddle each day. Type your answer; capitals don't matter.";
+		mes "A right answer pays 2 Union Tokens, and every 7th right answer adds a Union Gift Box. Three wrong guesses end the day.";
+		mes "You've solved " + umi_riddle_right + " so far.";
+		close;
+	case 4:
+		mes "[Union Riddler]";
+		explode(.@ok$, .a$[.@k], "|");
+		mes "Today's answer: " + .@ok$[0];
+		close;
+	case 5:
+		umi_riddle_day = 0;
+		umi_riddle_tries = 0;
+		mes "[Union Riddler]";
+		mes "Your riddle for today is reset.";
+		close;
+	}
+	close;
+
+S_Today:
+	return gettime(DT_YYYYMMDD) % getarraysize(.q$);
+
+S_Clean:
+	.@s$ = strtolower(getarg(0));
+	while (charat(.@s$, 0) == " ") .@s$ = delchar(.@s$, 0);
+	while (getstrlen(.@s$) > 0 && charat(.@s$, getstrlen(.@s$) - 1) == " ") .@s$ = delchar(.@s$, getstrlen(.@s$) - 1);
+	if (strpos(.@s$, "the ") == 0) .@s$ = substr(.@s$, 4, getstrlen(.@s$) - 1);
+	else if (strpos(.@s$, "an ") == 0) .@s$ = substr(.@s$, 3, getstrlen(.@s$) - 1);
+	else if (strpos(.@s$, "a ") == 0) .@s$ = substr(.@s$, 2, getstrlen(.@s$) - 1);
+	return .@s$;
+
+OnInit:
+	setarray .q$[0],
+		"What has keys but can't open locks?",
+		"What gets wetter the more it dries?",
+		"What has a neck but no head?",
+		"What can you catch but not throw?",
+		"What has hands but can't clap?",
+		"What runs but never walks?",
+		"What has teeth but can't bite?",
+		"What goes up but never comes down?",
+		"What has one eye but can't see?",
+		"What can travel around the world while staying in a corner?",
+		"What has a ring but no finger?",
+		"What belongs to you but others use it more than you do?",
+		"What is full of holes but still holds water?",
+		"What gets bigger the more you take away?",
+		"What has words but never speaks?",
+		"What can fill a room but takes up no space?",
+		"What has a bed but never sleeps?",
+		"What has many needles but doesn't sew?",
+		"What comes once in a minute, twice in a moment, but never in a thousand years?",
+		"What has four legs in the morning, two at noon and three in the evening?",
+		"What is always in front of you but can't be seen?",
+		"What breaks when you say it?",
+		"In Rune-Midgard, what pink blob says nothing and eats loot off the floor?",
+		"What do Union members spend at the Union Exchange instead of zeny?",
+		"Which Salem field is covered in snow all year?",
+		"What has a head and a tail but no body?",
+		"What can you keep after giving it to someone?",
+		"What has cities but no houses, forests but no trees, and water but no fish?",
+		"The more of them you take, the more you leave behind. What are they?",
+		"What kind of room has no doors or windows?",
+		"What has a thumb and four fingers but isn't alive?",
+		"Which month of the year has 28 days?",
+		"What has to be broken before you can use it?",
+		"What is tall when it's young and short when it's old?",
+		"What goes through towns and fields but never moves?",
+		"What can you hold in your right hand but never in your left?",
+		"What has legs but never walks?",
+		"What is black when you buy it, red when you use it and gray when you throw it away?",
+		"What flies all day without any wings?",
+		"What has a bark but no bite?",
+		"Which Rune-Midgard city is the capital, home of the knights?",
+		"Which first job in Rune-Midgard sells goods from a cart?",
+		"What fills the Union Passport as you visit Salem's maps?",
+		"Which Salem land is ruled by the Keep Lord?",
+		"What gets sharper the more you use it?",
+		"What is taller than any tree, with roots nobody sees?",
+		"What starts with T, ends with T and has T in it?",
+		"What has one head, one foot and four legs?",
+		"What kind of coat is best put on wet?",
+		"What has a spine but no bones?";
+	setarray .a$[0],
+		"piano|keyboard", "towel", "bottle", "cold|a cold", "clock|watch", "river|water", "comb|saw", "age|your age", "needle", "stamp|postage stamp",
+		"phone|telephone|bell", "name|your name", "sponge", "hole", "book|dictionary", "light", "river", "pine tree|pine|christmas tree|cactus|porcupine", "m|letter m", "human|man|person|people",
+		"future|the future", "silence", "poring", "union tokens|union token|tokens|token", "union frostfield|frostfield|umi_frost", "coin|penny", "promise|your word", "map", "footsteps|steps|footprints", "mushroom",
+		"glove", "all|all of them|every month|all months|every one", "egg", "candle", "road|street|path", "left hand|your left hand|left elbow|your left elbow", "table|chair", "charcoal|coal", "time", "tree", "prontera", "merchant", "stamps|stamp", "union keep|keep|umi_keep", "brain|mind|your brain|your mind", "mountain", "teapot", "bed", "paint|coat of paint", "book";
+	end;
+}

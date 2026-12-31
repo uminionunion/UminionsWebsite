@@ -33,6 +33,7 @@ export interface CustomButtonContext {
   openRadio?: (tab: 'air' | 'schedule' | 'archive' | 'favorites' | 'mine') => void; // 13.059 (button 15)
   openWaterfall?: () => void; // README-UnionWaterfall11.md (v5.01.02): button 20 on page 2 = TheWaterfallButton (UnionWaterfall#11)
   openGardenBux?: () => void; // 22.041 (button 14 for user id 1)
+  closeHub?: () => void; // 22.071 (Salem, 2026-12-27): button 25 closes the uHub before it opens umiRO
 }
 
 /** Runs button `buttonNumber` as if it were clicked on button page `page`. */

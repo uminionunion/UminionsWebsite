@@ -1,0 +1,1 @@
+const a={odin:"Athena's Server",loki:"Loki's Server",salem:"Salem's Server"},o=["loki","salem","odin"],s={aro:"aRO",scholah:"ScholahRO"},e={loki:"aro",salem:"scholah"};export{o as U,e as a,s as b,a as c};

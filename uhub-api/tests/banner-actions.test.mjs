@@ -83,6 +83,7 @@ test('ads invoke the actual shared button dispatcher independently of the visibl
     setIsButton18Active: update => update(false), setIsSnakeModalOpen: value => events.push(['snake', value]),
     setIsQuadrantsModalOpen: value => events.push(['quadrants', value]),
     openRadio: tab => events.push(['radio', tab]), // 13.059: the projector (slot 15) opens UnionRadio's upload form
+    onClose: () => events.push(['close hub']), // 22.071: button 25 closes the uHub before it opens umiRO
     aboutPage: { page: { enabled: false } }, termsPage: { page: { enabled: false } },
     window: { open: (...args) => events.push(['external', ...args]) }, console: { error: (...args) => errors.push(args) },
     // 13.047: lib/ban-status.ts stand-ins (not banned unless a check below says so).

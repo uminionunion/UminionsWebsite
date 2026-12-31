@@ -1,0 +1,105 @@
+//===== umiRO Salem: the Union Highlands ====================
+//= Windy hills (umi_high, a Hugel field under a new name), reached from the Union Gatekeeper.
+//= Highland Goats (31038) and Highland Boars (31039) roam it and drop Union Highland Wool (1500057). Every three hours, at twenty
+//= past (12:20 AM, 3:20 AM ... 9:20 PM Eastern), the Highland Giant (31040, a mini boss) comes down from the hills.
+//= The Highland Shepherd gives:
+//=   Highland Patrol (quest 70061, daily): 30 Highland Goats and 15 Highland Boars for 5 Union Tokens (1500001).
+//=   Wool of the Highlands (quest 70062, once per character): bring 15 Union Highland Wool for a Union Highland Shield (1500058).
+//=   The Highland Giant (quest 70063, once a week per character): be in the highlands when the Giant falls, for 20 Union Tokens
+//=   and a Union Gift Box (1500005).
+//=   Wool trade: 5 Union Highland Wool for 1 Union Token, any time.
+//= Zeny and tokens only.
+//==================================================================
+
+umi_high	mapflag	nomemo
+umi_high	mapflag	nobranch
+umi_high	mapflag	nosave	SavePoint
+
+umi_high,0,0	monster	Highland Goat	31038,45,5000
+umi_high,0,0	monster	Highland Boar	31039,25,5000
+
+umi_high,204,200,4	script	Highland Shepherd#umi	4_M_HUOLDARMY,{
+	.@today = gettime(DT_YYYYMMDD);
+	.@week = atoi(gettimestr("%Y%W", 7));
+	mes "[Highland Shepherd]";
+	mes "Mind the wind up here. And watch the ridge for the Highland Giant: it comes down every three hours.";
+	next;
+	switch (select("Highland Patrol (daily)", "Wool of the Highlands", "The Highland Giant (weekly)", "Trade 5 Wool for a token", "Back to Union Town", "Goodbye")) {
+	case 1:
+		mes "[Highland Shepherd]";
+		if (umi_high_day == .@today) { mes "You've patrolled the highlands today. Come back tomorrow."; close; }
+		if (checkquest(70061) == -1) { mes "Clear 30 Highland Goats and 15 Highland Boars, then come back. It's in your quest log."; close2; setquest 70061; end; }
+		if (checkquest(70061, HUNTING) != 2) { mes "Not yet: 30 Highland Goats and 15 Highland Boars. Look in your quest log."; close; }
+		umi_high_day = .@today;
+		callfunc "F_UmiOwe", 5;
+		mes "The hill paths are safe again. 5 Union Tokens for you.";
+		close2;
+		erasequest 70061;
+		end;
+	case 2:
+		mes "[Highland Shepherd]";
+		if (umi_high_shield) { mes "That shield suits you. The highlands look after their own."; close; }
+		if (checkquest(70062) == -1) { mes "The goats and boars carry Union Highland Wool. Bring me 15 and I'll make you a shield."; close2; setquest 70062; end; }
+		if (countitem(1500057) < 15) { mes "15 Union Highland Wool, please. You have " + countitem(1500057) + "."; close; }
+		if (!checkweight(1500058, 1)) { mes "Your bag is too heavy."; close; }
+		delitem 1500057, 15;
+		umi_high_shield = 1;
+		getitem 1500058, 1;
+		mes "Here's your Union Highland Shield: VIT +1, max HP +5%, and beasts hit you less.";
+		close2;
+		erasequest 70062;
+		end;
+	case 3:
+		mes "[Highland Shepherd]";
+		if (umi_high_boss_week == .@week) { mes "You've seen the Giant off this week. Come back next week."; close; }
+		if (checkquest(70063) == 2) {
+			if (!checkweight(1500001, 20, 1500005, 1)) { mes "Your bag is too heavy."; close; }
+			umi_high_boss_week = .@week;
+			callfunc "F_UmiOwe", 20;
+			getitem 1500005, 1;
+			mes "You were here when the Highland Giant fell. 20 Union Tokens and a Union Gift Box, with the Union's thanks.";
+			close2;
+			erasequest 70063;
+			end;
+		}
+		if (checkquest(70063) == 1) { mes "Be in the highlands when the Highland Giant falls. It comes down every three hours, at twenty past."; close; }
+		mes "Be in the highlands when the Highland Giant falls, then come back to me. It's in your quest log.";
+		close2;
+		setquest 70063;
+		end;
+	case 4:
+		mes "[Highland Shepherd]";
+		if (countitem(1500057) < 5) { mes "5 Union Highland Wool for a token. You have " + countitem(1500057) + "."; close; }
+		delitem 1500057, 5;
+		callfunc "F_UmiOwe", 1;
+		mes "A fair trade: 1 Union Token.";
+		close;
+	case 5:
+		warp "umi_town", 140, 145;
+		end;
+	}
+	close;
+
+OnMinute20:
+	if (gettime(DT_HOUR) % 3 != 0) end;
+OnGiant:
+	if (mobcount("umi_high", strnpcinfo(3) + "::OnGiantDead")) end;
+	monster "umi_high", 0, 0, "Highland Giant", 31040, 1, strnpcinfo(3) + "::OnGiantDead";
+	mapannounce "umi_high", "[Highland Shepherd] The Highland Giant has come down to the Union Highlands!", bc_map;
+	end;
+
+OnGiantDead:
+	if (!playerattached()) end; // cleared by a Game Master, not beaten
+	mapannounce "umi_high", "[Highland Shepherd] " + strcharinfo(0) + " sent the Highland Giant back up the hills!", bc_map;
+	addrid 5, 1, "umi_high"; // 1: skip anyone mid-dialog, so nobody is interrupted
+	if (checkquest(70063) == 1) { completequest 70063; dispbottom "[Salem] The Highland Giant is gone: see the Highland Shepherd."; }
+	end;
+}
+
+umi_high,196,200,4	script	Highland Gate#umi	4_M_EDEN_GUARDER,{
+	mes "[Highland Gate]";
+	mes "Back to Union Town?";
+	next;
+	if (select("Yes:No") == 1) warp "umi_town", 140, 145;
+	close;
+}

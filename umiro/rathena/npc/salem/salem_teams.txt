@@ -1,0 +1,122 @@
+//===== umiRO Salem: Teams ====================
+//= Salem (2026-12-28): a "Team:" choice on the character creation screen, on Salem's Server only. No Team is the default and
+//= dyes nothing. The seven teams dye the clothes (never the skin) and carry the rules below. umiro/README-salem.md "Teams" has
+//= the full table and how to change it.
+//=   0 No Team       1 Onyx (Black)   2 Fire (Red)   3 Water (Blue)   4 Lightning (Gold)   5 Earth (Green)
+//=   6 Power (Pink)  7 Ghost (Purple)
+//= How it works:
+//= - The look. The team and the race share the body palette (the "clothes color" look): 100 + team x 19 + race (~~x 13 + tone~~), where race is
+//=   0 to 17 (npc/umiro_races.txt's races) and 18 means none (Doram, or a human with the class's own colours). So the
+//=   No Team races are 100 to 117, and the last number is 100 + 7 x 19 + 18 = 251 (Salem's max_cloth_color; MiniPatchOneMore, ~~x 13, 203~~). umiRO's browser
+//=   client draws the palettes itself (umiro/client/skin-palettes.mjs): the tone on the skin, the team's colour on the clothes.
+//= - The team. At log-in this script reads the team from the look into the character variable umi_team, which the game server's
+//=   team rules read (umiro/rathena/tools/umiro_teams.hpp: damage between teams, the same team can't hurt each other outside the
+//=   War of Emperium, heals). $umi_team_rule = 1 switches those rules on, and only this world sets it.
+//= - The team's other boosts are stat bonuses given here at log-in (HP, SP, recovery, speed, item heals, magic defense).
+//= - Changing team: StorytellingSalem, the Lottery Salesman in Prontera (salem_lottery.txt), for 100 /TeamRankings points (or, once
+//=   Union Tokens are on, 24 Union Tokens: F_UmiTokensOn in npc/umiro_tokens.txt).
+//= - /TeamRankings (also @teamrankings): who has destroyed the most players of the other teams. A kill of another team's
+//=   player is +1. Killing a No Team player with a ranged attack or magic outside the War of Emperium is -1 (never below 0);
+//=   with a physical killing blow it changes nothing. Kills of your own team (only possible in the War of Emperium) and kills by
+//=   No Team players count nothing. The points are in the table umiro_team_kills.
+//==================================================================
+
+function	script	F_UmiTeams	{
+	setarray $@umi_team$[0], "No Team", "Onyx", "Fire", "Water", "Lightning", "Earth", "Power", "Ghost";
+	setarray $@umi_team_dye$[0], "", "Black", "Red", "Blue", "Gold", "Green", "Pink", "Purple";
+	// The stat bonuses of each team (the rest of the rules are in the game server, tools/umiro_teams.hpp).
+	setarray $@umi_team_bonus$[0],
+		"",
+		"",
+		"",
+		"{ bonus bHPrecovRate,100; bonus bSPrecovRate,100; }",
+		"{ bonus bAspdRate,15; bonus bSpeedRate,100; bonus bAddItemHealRate,100; bonus bAddItemSPHealRate,100; }",
+		"{ bonus bMaxHPrate,100; bonus bMaxSPrate,-50; bonus bHPrecovRate,300; bonus bSPrecovRate,-50; }",
+		"",
+		"{ bonus bMaxSPrate,100; bonus bMdefRate,-100; }";
+	return;
+}
+
+// The team of a clothes color look (getarg 0): 0 to 7.
+function	script	F_UmiTeamOfLook	{
+	.@c = getarg(0);
+	if (.@c < 100 || .@c > 251) return 0;
+	return (.@c - 100) / 19; // MiniPatchOneMore: 18 races, so x 19 (~~x 13, 203~~)
+}
+
+// The look for a team (getarg 0) and a race (getarg 1: 1 to 18, the race's number + 1, or 0 for none).
+function	script	F_UmiTeamLook	{
+	.@t = getarg(0); .@s = getarg(1);
+	if (.@t == 0 && .@s == 0) return 0;
+	return 100 + .@t * 19 + (.@s ? .@s - 1 : 18);
+}
+
+// Gives the attached player its team's stat bonuses (a timed bonus kept while logged in; a team change clears the old one first).
+function	script	F_UmiTeamApply	{
+	callfunc "F_UmiTeams";
+	if (umi_team > 0 && $@umi_team_bonus$[umi_team] != "")
+		bonus_script $@umi_team_bonus$[umi_team], 86400, BSF_REM_ON_LOGOUT|BSF_FORCE_REPLACE;
+	return;
+}
+
+// Changes the attached player's team to getarg(0) (0 to 7): the look keeps its skin tone, the old team's bonuses go, the new ones come.
+function	script	F_UmiTeamSet	{
+	.@t = getarg(0);
+	.@look = getlook(LOOK_CLOTHES_COLOR);
+	.@tone = (.@look >= 100 && .@look <= 251 && (.@look - 100) % 19 < 18) ? (.@look - 100) % 19 + 1 : 0;
+	setlook LOOK_CLOTHES_COLOR, callfunc("F_UmiTeamLook", .@t, .@tone);
+	umi_team = .@t;
+	// The other timed bonuses (class upgrade, weather) come back within a minute; there is no way to take off only the old team's.
+	bonus_script_clear;
+	callfunc "F_UmiTeamApply";
+	callfunc "F_UmiRaceApply"; // the race's bonuses go back too (npc/umiro_races.txt)
+	return;
+}
+
+-	script	Salem Teams#umi	-1,{
+OnInit:
+	$umi_team_rule = 1;
+	callfunc "F_UmiTeams";
+	query_sql("CREATE TABLE IF NOT EXISTS `umiro_team_kills` (`char_id` INT UNSIGNED NOT NULL PRIMARY KEY, `name` VARCHAR(30) NOT NULL DEFAULT '', `team` TINYINT NOT NULL DEFAULT 0, `points` INT NOT NULL DEFAULT 0)");
+	bindatcmd "teamrankings", strnpcinfo(3) + "::OnRankings", 0, 99;
+	end;
+
+OnPCLoginEvent:
+	callfunc "F_UmiTeams";
+	umi_team = callfunc("F_UmiTeamOfLook", getlook(LOOK_CLOTHES_COLOR));
+	callfunc "F_UmiTeamApply";
+	if (umi_team > 0 && !umi_team_told) {
+		umi_team_told = 1;
+		dispbottom "[Teams] You're on Team " + $@umi_team$[umi_team] + " (" + $@umi_team_dye$[umi_team] + "). Your team can't hurt you outside the War of Emperium. /TeamRankings shows the best fighters.", 0xFFCC00;
+	}
+	end;
+
+OnPCKillEvent:
+	.@kt = umi_team;
+	.@victim$ = rid2name(killedrid);
+	.@vcid = getcharid(0, .@victim$);
+	if (.@kt == 0 || .@vcid == 0) end;
+	.@vt = getvar(umi_team, .@vcid);
+	.@woe = getmapflag(strcharinfo(3), mf_gvg) || getmapflag(strcharinfo(3), mf_gvg_castle) || getmapflag(strcharinfo(3), mf_gvg_te_castle);
+	.@d = 0;
+	if (.@vt > 0 && .@vt != .@kt) .@d = 1;
+	else if (.@vt == 0 && !.@woe && getvar(@umi_hit, .@vcid) >= 2) .@d = -1;
+	if (.@d == 0) end;
+	.@cid = getcharid(0);
+	.@name$ = escape_sql(strcharinfo(0));
+	query_sql("INSERT INTO `umiro_team_kills` (`char_id`, `name`, `team`, `points`) VALUES (" + .@cid + ", '" + .@name$ + "', " + .@kt + ", " + (.@d > 0 ? 1 : 0) + ") ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `team` = VALUES(`team`), `points` = GREATEST(0, `points` + (" + .@d + "))");
+	if (.@d > 0) dispbottom "[Teams] +1 on /TeamRankings for destroying " + .@victim$ + " of Team " + $@umi_team$[.@vt] + ".", 0xFFCC00;
+	else dispbottom "[Teams] -1 on /TeamRankings: a ranged or magic finish on a No Team player outside the War of Emperium.", 0xFF8866;
+	end;
+
+OnRankings:
+	callfunc "F_UmiTeams";
+	.@n = query_sql("SELECT `name`, `team`, `points` FROM `umiro_team_kills` WHERE `points` > 0 ORDER BY `points` DESC, `char_id` ASC LIMIT 10", .@who$, .@team, .@pts);
+	dispbottom "[Team Rankings] Who has destroyed the most players of the other teams:", 0xFFCC00;
+	if (.@n == 0) dispbottom "  Nobody yet.", 0xFFCC00;
+	for (.@i = 0; .@i < .@n; .@i++)
+		dispbottom "  " + (.@i + 1) + ". " + .@who$[.@i] + " (Team " + $@umi_team$[.@team[.@i]] + "): " + .@pts[.@i], 0xFFCC00;
+	query_sql("SELECT `points` FROM `umiro_team_kills` WHERE `char_id` = " + getcharid(0), .@mine);
+	dispbottom "  You: " + .@mine + (umi_team ? " (Team " + $@umi_team$[umi_team] + ")" : " (No Team: join a team on a new character to count)"), 0xFFCC00;
+	end;
+}

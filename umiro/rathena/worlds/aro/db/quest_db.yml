@@ -1,0 +1,311 @@
+# umiRO Salem: custom quests (ids 70000 and up). The server tracks them; the client's quest log shows their titles
+# only once umiRO's quest text is added to the client (umiro/README.md "Salem customs").
+Header:
+  Type: QUEST_DB
+  Version: 3
+
+Body:
+  - Id: 70000
+    Title: Poring Trouble
+    Targets:
+      - Mob: UNION_PORING
+        Count: 10
+  - Id: 70001
+    Title: Union Dues
+  - Id: 70002
+    Title: Field Sweep (daily)
+    TimeLimit: +1d
+    Targets:
+      - Mob: UNION_PORING
+        Count: 25
+  - Id: 70003
+    Title: Hall Errand - see the Quartermaster
+  - Id: 70004
+    Title: Hall Errand - see the WoE Herald
+  - Id: 70005
+    Title: Treasure Hunter
+    Targets:
+      - Mob: TREASURE_PORING
+        Count: 3
+  - Id: 70006
+    Title: Cavern Patrol
+    Targets:
+      - Mob: UNION_SENTRY
+        Count: 30
+  - Id: 70007
+    Title: Sentry Badges
+  - Id: 70008
+    Title: "Founder's Story: the Lost Charter"
+  - Id: 70009
+    Title: "Founder's Story: the Sentry Captain"
+    Targets:
+      - Mob: SENTRY_CAPTAIN
+        Count: 1
+  - Id: 70010
+    Title: "Founder's Story: Return the Charter"
+  - Id: 70011
+    Title: Orchard Harvest (daily)
+    Targets:
+      - Mob: APPLE_THIEF
+        Count: 20
+  - Id: 70012
+    Title: "Union Post: letter for the Orchard Keeper"
+  - Id: 70013
+    Title: "Union Post: letter for the Cavern Warden"
+  - Id: 70014
+    Title: "Union Bounty (Sunday): Union Porings"
+    Targets:
+      - Mob: UNION_PORING
+        Count: 40
+  - Id: 70015
+    Title: "Union Bounty (Monday): Apple Thieves"
+    Targets:
+      - Mob: APPLE_THIEF
+        Count: 40
+  - Id: 70016
+    Title: "Union Bounty (Tuesday): Zombies"
+    Targets:
+      - Mob: ZOMBIE
+        Count: 40
+  - Id: 70017
+    Title: "Union Bounty (Wednesday): Union Sentries"
+    Targets:
+      - Mob: UNION_SENTRY
+        Count: 30
+  - Id: 70018
+    Title: "Union Bounty (Thursday): Orc Warriors"
+    Targets:
+      - Mob: ORK_WARRIOR
+        Count: 30
+  - Id: 70019
+    Title: "Union Bounty (Friday): Rockers"
+    Targets:
+      - Mob: ROCKER
+        Count: 40
+  - Id: 70020
+    Title: "Union Bounty (Saturday): Skeletons"
+    Targets:
+      - Mob: SKELETON
+        Count: 40
+  - Id: 70021
+    Title: Shore Cleanup (daily)
+    Targets:
+      - Mob: TIDE_SPIRIT
+        Count: 25
+  - Id: 70022
+    Title: Union Catch (daily)
+  - Id: 70023
+    Title: Peak Patrol (daily)
+    Targets:
+      - Mob: PEAK_HARPY
+        Count: 30
+  - Id: 70024
+    Title: "The Peak's Secret (1/3): Feathers"
+  - Id: 70025
+    Title: "The Peak's Secret (2/3): Wolves"
+    Targets:
+      - Mob: PEAK_WOLF
+        Count: 10
+  - Id: 70026
+    Title: "The Peak's Secret (3/3): The Warden"
+  - Id: 70027
+    Title: Market Restock (weekly)
+  - Id: 70028
+    Title: Grove Clearing (daily)
+    Targets:
+      - Mob: GROVE_WILLOW
+        Count: 40
+  - Id: 70029
+    Title: "The Grove's Heart (1/3): Wood"
+  - Id: 70030
+    Title: "The Grove's Heart (2/3): Willows"
+    Targets:
+      - Mob: GROVE_WILLOW
+        Count: 15
+  - Id: 70031
+    Title: "The Grove's Heart (3/3): The Elder"
+  - Id: 70032
+    Title: Isle Patrol (daily)
+    Targets:
+      - Mob: ISLE_CRAB
+        Count: 30
+      - Mob: ISLE_LOOKOUT
+        Count: 15
+  - Id: 70033
+    Title: The Pearl Diver
+  - Id: 70034
+    Title: The Tide Captain
+  - Id: 70035
+    Title: Crypt Sweep (daily)
+    Targets:
+      - Mob: CRYPT_GHOUL
+        Count: 30
+      - Mob: CRYPT_WRAITH
+        Count: 15
+  - Id: 70036
+    Title: "The Lost Ledger (1/2): Pages"
+  - Id: 70037
+    Title: "The Lost Ledger (2/2): The Archivist"
+  - Id: 70038
+    Title: Workshop Apprentice
+  - Id: 70039
+    Title: Frost Patrol (daily)
+    Targets:
+      - Mob: FROST_SIROMA
+        Count: 30
+      - Mob: FROST_WISP
+        Count: 15
+  - Id: 70040
+    Title: Snow for the Union
+  - Id: 70041
+    Title: The Frost Titan
+  - Id: 70042
+    Title: Sands Patrol (daily)
+    Targets:
+      - Mob: SAND_SCORPION
+        Count: 30
+      - Mob: DUNE_GOLEM
+        Count: 15
+  - Id: 70043
+    Title: Shards of the Sun
+  - Id: 70044
+    Title: The Sun King
+  - Id: 70045
+    Title: "The Union Atlas (1/4): The Isle"
+  - Id: 70046
+    Title: "The Union Atlas (2/4): The Crypt"
+  - Id: 70047
+    Title: "The Union Atlas (3/4): The Frostfield"
+  - Id: 70048
+    Title: "The Union Atlas (4/4): The Sands"
+  - Id: 70049
+    Title: Forge Patrol (daily)
+    Targets:
+      - Mob: CINDER_IMP
+        Count: 30
+      - Mob: EMBER_GOLEM
+        Count: 15
+  - Id: 70050
+    Title: Embers for the Forge
+  - Id: 70051
+    Title: The Forge Wyrm
+  - Id: 70052
+    Title: Marsh Patrol (daily)
+    Targets:
+      - Mob: MARSH_TOAD
+        Count: 30
+      - Mob: MARSH_SERPENT
+        Count: 15
+  - Id: 70053
+    Title: Lilies of the Marsh
+  - Id: 70054
+    Title: The Marsh King
+  - Id: 70055
+    Title: Canyon Patrol (daily)
+    Targets:
+      - Mob: CANYON_BEETLE
+        Count: 30
+      - Mob: CANYON_MOTH
+        Count: 15
+  - Id: 70056
+    Title: Quartz of the Canyon
+  - Id: 70057
+    Title: The Canyon Firebrand
+  - Id: 70058
+    Title: Tomb Patrol (daily)
+    Targets:
+      - Mob: TOMB_MUMMY
+        Count: 30
+      - Mob: TOMB_PRIESTESS
+        Count: 15
+  - Id: 70059
+    Title: Scarabs of the Tomb
+  - Id: 70060
+    Title: The Tomb Pharaoh
+  - Id: 70061
+    Title: Highland Patrol (daily)
+    Targets:
+      - Mob: HIGHLAND_GOAT
+        Count: 30
+      - Mob: HIGHLAND_BOAR
+        Count: 15
+  - Id: 70062
+    Title: Wool of the Highlands
+  - Id: 70063
+    Title: The Highland Giant
+  - Id: 70064
+    Title: Clockworks Patrol (daily)
+    Targets:
+      - Mob: CLOCK_SENTRY
+        Count: 30
+      - Mob: ALARM_BELL
+        Count: 15
+  - Id: 70065
+    Title: Gears of the Clockworks
+  - Id: 70066
+    Title: The Clockmaster
+  - Id: 70067
+    Title: "The Union Almanac (1/5): The Marsh"
+  - Id: 70068
+    Title: "The Union Almanac (2/5): The Canyon"
+  - Id: 70069
+    Title: "The Union Almanac (3/5): The Tomb"
+  - Id: 70070
+    Title: "The Union Almanac (4/5): The Highlands"
+  - Id: 70071
+    Title: "The Union Almanac (5/5): The Clockworks"
+  - Id: 70072
+    Title: Abyss Patrol (daily)
+    Targets:
+      - Mob: ABYSS_DRAKE
+        Count: 30
+      - Mob: ABYSS_WYRMLING
+        Count: 15
+  - Id: 70073
+    Title: Scales of the Abyss
+  - Id: 70074
+    Title: The Abyss Dragon
+  - Id: 70075
+    Title: Ruins Patrol (daily)
+    Targets:
+      - Mob: RUIN_SENTINEL
+        Count: 30
+      - Mob: RUIN_DRONE
+        Count: 15
+  - Id: 70076
+    Title: Cores of the Ruins
+  - Id: 70077
+    Title: The Ruin Colossus
+  - Id: 70078
+    Title: Glacier Patrol (daily)
+    Targets:
+      - Mob: GLACIER_GOLEM
+        Count: 30
+      - Mob: GLACIER_WOLF
+        Count: 15
+  - Id: 70079
+    Title: Shards of the Glacier
+  - Id: 70080
+    Title: The Glacier Beast
+  - Id: 70081
+    Title: Garden Weeding (daily)
+    Targets:
+      - Mob: GARDEN_FLORA
+        Count: 30
+      - Mob: GARDEN_MANDRAGORA
+        Count: 15
+  - Id: 70082
+    Title: Petals of the Gardens
+  - Id: 70083
+    Title: The Garden Queen
+  - Id: 70084
+    Title: Keep Patrol (daily)
+    Targets:
+      - Mob: KEEP_KNIGHT
+        Count: 30
+      - Mob: KEEP_ARCHER
+        Count: 15
+  - Id: 70085
+    Title: Seals of the Keep
+  - Id: 70086
+    Title: The Keep Lord

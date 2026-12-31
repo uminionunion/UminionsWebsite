@@ -1,0 +1,138 @@
+//===== umiRO Salem: Union Treasure Hunt, the daily chests (round 144) =====
+//= Every day at midnight Eastern (and when the server starts) five Union Chests appear at random spots on five of these 40 fields.
+//= The Treasure Hunter in Union Town (132,132) names today's five fields. Each chest pays 3 Union Tokens to each character
+//= once a day; the first character to open each chest that day gets 5 more and the server hears their name.
+//= Three Chest Guardians (monsters of that field's own level, from the wanderer pool) stand around each chest (round 146).
+//= To add a field, add a duplicate line at the end with the next number (and raise .n in OnUmiChests).
+//= Items by number: 1500001 Union Token.
+//==================================================================
+-	script	UmiChest	-1,{
+	if (strnpcinfo(2) == "") end;
+	.@id$ = strnpcinfo(2); // c01 to c40
+	.@d = gettime(DT_YYYYMMDD);
+	if (umi_chest_day != .@d) { umi_chest_day = .@d; umi_chest_got$ = ""; }
+	mes "[Union Chest]";
+	if (compare(umi_chest_got$, "|" + .@id$ + "|")) { mes "You've already opened this chest today. Four more wait on other fields."; close; }
+	umi_chest_got$ = umi_chest_got$ + "|" + .@id$ + "|";
+	callfunc "F_UmiOwe", 3;
+	callfunc "F_UmiDcBump", 4; // Union Daily Challenge: open a Union Chest (it was the Union Bank, removed Dec 24)
+	mes "You found a Union Chest! Inside: 3 Union Tokens.";
+	if (getd("$@umi_chest_first_" + .@id$) != .@d) {
+		setd "$@umi_chest_first_" + .@id$, .@d;
+		callfunc "F_UmiOwe", 5;
+		mes "You're the first to find it today: 5 more Union Tokens!";
+		announce "[Salem] " + strcharinfo(0) + " was the first to find today's Union Chest on " + strcharinfo(3) + "!", bc_all, "0xFFDD66";
+	}
+	close;
+
+OnInit:
+	if (strnpcinfo(2) == "") end;
+	disablenpc strnpcinfo(0);
+	end;
+}
+
+umi_town,132,132,4	script	Treasure Hunter#umi	4_M_EINMINER,{
+	mes "[Treasure Hunter]";
+	mes "Five Union Chests are hidden today, one on each of these fields:";
+	for (.@i = 0; .@i < 5; .@i++) mes "- " + $@umi_chest_map$[.@i];
+	mes "Each chest gives you 3 Union Tokens once a day, and its first finder 5 more. Three Chest Guardians watch over each one. New chests appear at midnight Eastern.";
+	if (getgmlevel() < 60) close;
+	next;
+	switch (select("(GM) Show the exact spots:(GM) Hide new chests now:Goodbye")) {
+	case 1:
+		mes "[Treasure Hunter]";
+		for (.@i = 0; .@i < 5; .@i++) mes $@umi_chest_map$[.@i] + " " + $@umi_chest_x[.@i] + "," + $@umi_chest_y[.@i] + " (" + $@umi_chest_npc$[.@i] + ")";
+		close;
+	case 2:
+		donpcevent "Union Treasure::OnUmiChests";
+		mes "[Treasure Hunter]";
+		mes "New chests are hidden.";
+		close;
+	}
+	close;
+}
+
+-	script	Union Treasure	-1,{
+	end;
+
+OnInit:
+	sleep 2000; // after every chest's own OnInit has hidden it
+	donpcevent strnpcinfo(3) + "::OnUmiChests";
+	end;
+
+// A guardian counts for the Union Daily Challenge's hunt and the festival task (monsters with their own event skip those hooks).
+OnGuardian:
+	if (!playerattached()) end;
+	callfunc "F_UmiDcBump", 0;
+	callfunc "F_UmiFestKill";
+	end;
+
+OnClock0000:
+OnUmiChests:
+	.n = 40;
+	for (.@i = 0; .@i < 5; .@i++) if ($@umi_chest_npc$[.@i] != "") {
+		disablenpc $@umi_chest_npc$[.@i];
+		killmonster $@umi_chest_map$[.@i], strnpcinfo(3) + "::OnGuardian";
+	}
+	callfunc "F_UmiWanderList";
+	deletearray $@umi_chest_map$; deletearray $@umi_chest_npc$; deletearray $@umi_chest_x; deletearray $@umi_chest_y;
+	deletearray .@picked;
+	for (.@i = 0; .@i < 5; .@i++) {
+		do .@k = rand(1, .n); while (inarray(.@picked, .@k) >= 0);
+		.@picked[.@i] = .@k;
+		.@npc$ = "Union Chest#c" + (.@k < 10 ? "0" : "") + .@k;
+		.@m$ = strnpcinfo(4, getnpcid(0, .@npc$));
+		getfreecell .@m$, .@x, .@y;
+		movenpc .@npc$, .@x, .@y;
+		enablenpc .@npc$;
+		// Round 146: three guardians, monsters of the field's own level, stand watch around each chest.
+		.@w = inarray($@umi_wd_map$, .@m$);
+		for (.@g = 0; .@g < 3; .@g++) {
+			.@mob = (.@w >= 0 ? $@umi_wd_pool[rand($@umi_wd_lo[.@w], $@umi_wd_hi[.@w])] : 1002);
+			areamonster .@m$, .@x - 3, .@y - 3, .@x + 3, .@y + 3, "Chest Guardian", .@mob, 1, strnpcinfo(3) + "::OnGuardian";
+		}
+		$@umi_chest_npc$[.@i] = .@npc$; $@umi_chest_map$[.@i] = .@m$; $@umi_chest_x[.@i] = .@x; $@umi_chest_y[.@i] = .@y;
+	}
+	end;
+}
+
+ama_fild01,1,1,0	duplicate(UmiChest)	Union Chest#c01	4_TREASURE_BOX
+bif_fild02,1,1,0	duplicate(UmiChest)	Union Chest#c02	4_TREASURE_BOX
+cmd_fild04,1,1,0	duplicate(UmiChest)	Union Chest#c03	4_TREASURE_BOX
+cmd_fild09,1,1,0	duplicate(UmiChest)	Union Chest#c04	4_TREASURE_BOX
+ecl_fild01,1,1,0	duplicate(UmiChest)	Union Chest#c05	4_TREASURE_BOX
+ein_fild06,1,1,0	duplicate(UmiChest)	Union Chest#c06	4_TREASURE_BOX
+gef_fild00,1,1,0	duplicate(UmiChest)	Union Chest#c07	4_TREASURE_BOX
+gef_fild04,1,1,0	duplicate(UmiChest)	Union Chest#c08	4_TREASURE_BOX
+gef_fild08,1,1,0	duplicate(UmiChest)	Union Chest#c09	4_TREASURE_BOX
+gon_fild01,1,1,0	duplicate(UmiChest)	Union Chest#c10	4_TREASURE_BOX
+hu_fild05,1,1,0	duplicate(UmiChest)	Union Chest#c11	4_TREASURE_BOX
+lhz_fild03,1,1,0	duplicate(UmiChest)	Union Chest#c12	4_TREASURE_BOX
+man_fild01,1,1,0	duplicate(UmiChest)	Union Chest#c13	4_TREASURE_BOX
+moc_fild02,1,1,0	duplicate(UmiChest)	Union Chest#c14	4_TREASURE_BOX
+moc_fild12,1,1,0	duplicate(UmiChest)	Union Chest#c15	4_TREASURE_BOX
+moc_fild18,1,1,0	duplicate(UmiChest)	Union Chest#c16	4_TREASURE_BOX
+mosk_fild02,1,1,0	duplicate(UmiChest)	Union Chest#c17	4_TREASURE_BOX
+pay_fild02,1,1,0	duplicate(UmiChest)	Union Chest#c18	4_TREASURE_BOX
+pay_fild07,1,1,0	duplicate(UmiChest)	Union Chest#c19	4_TREASURE_BOX
+prt_fild00,1,1,0	duplicate(UmiChest)	Union Chest#c20	4_TREASURE_BOX
+prt_fild04,1,1,0	duplicate(UmiChest)	Union Chest#c21	4_TREASURE_BOX
+prt_fild08,1,1,0	duplicate(UmiChest)	Union Chest#c22	4_TREASURE_BOX
+ra_fild01,1,1,0	duplicate(UmiChest)	Union Chest#c23	4_TREASURE_BOX
+ra_fild06,1,1,0	duplicate(UmiChest)	Union Chest#c24	4_TREASURE_BOX
+spl_fild02,1,1,0	duplicate(UmiChest)	Union Chest#c25	4_TREASURE_BOX
+um_fild03,1,1,0	duplicate(UmiChest)	Union Chest#c26	4_TREASURE_BOX
+ve_fild01,1,1,0	duplicate(UmiChest)	Union Chest#c27	4_TREASURE_BOX
+ve_fild07,1,1,0	duplicate(UmiChest)	Union Chest#c28	4_TREASURE_BOX
+yuno_fild03,1,1,0	duplicate(UmiChest)	Union Chest#c29	4_TREASURE_BOX
+yuno_fild08,1,1,0	duplicate(UmiChest)	Union Chest#c30	4_TREASURE_BOX
+ayo_fild02,1,1,0	duplicate(UmiChest)	Union Chest#c31	4_TREASURE_BOX
+cmd_fild02,1,1,0	duplicate(UmiChest)	Union Chest#c32	4_TREASURE_BOX
+cmd_fild07,1,1,0	duplicate(UmiChest)	Union Chest#c33	4_TREASURE_BOX
+dic_fild01,1,1,0	duplicate(UmiChest)	Union Chest#c34	4_TREASURE_BOX
+ein_fild04,1,1,0	duplicate(UmiChest)	Union Chest#c35	4_TREASURE_BOX
+ein_fild08,1,1,0	duplicate(UmiChest)	Union Chest#c36	4_TREASURE_BOX
+gef_fild02,1,1,0	duplicate(UmiChest)	Union Chest#c37	4_TREASURE_BOX
+gef_fild06,1,1,0	duplicate(UmiChest)	Union Chest#c38	4_TREASURE_BOX
+gef_fild10,1,1,0	duplicate(UmiChest)	Union Chest#c39	4_TREASURE_BOX
+hu_fild02,1,1,0	duplicate(UmiChest)	Union Chest#c40	4_TREASURE_BOX

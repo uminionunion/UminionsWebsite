@@ -1,0 +1,37 @@
+//===== umiRO: PvP hours on Loki's Server and Athena's Server (Salem, 2026-12-27) ===================================
+//= Loki's Server (umiro_pvp_loki.txt): PvP on every map every night, 8 PM to 8 AM Eastern (the server's clock): every field, dungeon
+//=   and town, except Prontera and the auctioneer's room (the Clock Tower's first floor, c_tower1) (Salem, 2026-12-27).
+//= Athena's Server, the odin world (umiro_pvp_odin.txt): no PvP until the step after the last castles open (Chapter 5, Episode 4),
+//=   then weekends only (all day Saturday and Sunday).
+//= Salem's Server keeps its own PvP days (salem/salem_wanderers.txt). Towns stay safe on Salem's and Athena's; castles keep their own War of
+//= Emperium rules. The umiRO portal shows the same hours in the game window (umiro/portal/lib.mjs PVP_RULES): change both together.
+//= The list of fields and dungeons is Salem's (salem/salem_wanderers_list.txt); maps a world doesn't have are skipped.
+//==================================================================================================================
+
+// getarg(0): 1 = PvP on, 0 = off, on every field and dungeon this world has. getarg(1), if 1: towns too. getarg(2): maps to leave out,
+// written "|map|map|" (Loki: "|prontera|c_tower1|" = Prontera and the auctioneer's room).
+function	script	F_UmiPvpFields	{
+	callfunc "F_UmiWanderList";
+	.@on = getarg(0);
+	.@towns = getarg(1, 0);
+	.@skip$ = getarg(2, "");
+	copyarray .@m$[0], $@umi_wd_map$[0], $@umi_wd_n;
+	.@n = $@umi_wd_n;
+	if (.@towns) {
+		copyarray .@m$[.@n], $@umi_wd_city$[0], $@umi_wd_cityn;
+		.@n += $@umi_wd_cityn;
+	}
+	freeloop(1);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		if (.@skip$ != "" && compare(.@skip$, "|" + .@m$[.@i] + "|")) { // left out: make sure it stays peaceful
+			if (getmapusers(.@m$[.@i]) >= 0 && getmapflag(.@m$[.@i], mf_pvp)) removemapflag .@m$[.@i], mf_pvp;
+			continue;
+		}
+		if (getmapusers(.@m$[.@i]) < 0) continue; // this world doesn't have the map
+		if (getmapflag(.@m$[.@i], MF_GVG_CASTLE)) continue;
+		if (.@on) { if (!getmapflag(.@m$[.@i], mf_pvp)) setmapflag .@m$[.@i], mf_pvp; }
+		else if (getmapflag(.@m$[.@i], mf_pvp)) removemapflag .@m$[.@i], mf_pvp;
+	}
+	freeloop(0);
+	return;
+}

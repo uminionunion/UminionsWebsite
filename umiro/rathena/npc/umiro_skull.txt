@@ -1,0 +1,64 @@
+//===== umiRO: the red skull on Salem's Server (Salem, 2026-12-27; umiro/README-salem.md "Red skull") =========================
+//= Salem's words: PvP only in the fields (towns never). A red skull over a player for 48 hours after attacking another player in
+//= the PvP fields. Skull holders can attack and be attacked inside towns; players without skulls can attack skull holders in towns
+//= but not each other. A skull keeps PvP live for that player even after PvP ends. The green PvP light ignores skulls.
+//=
+//= The rule itself is in the game server (rathena/tools/umiro_skull.hpp, built into every world but switched on only here with
+//= $umi_skull_rule). This script switches it on, tells players about their skull, and keeps the list the game page reads to draw
+//= the skull (table umiro_skulls; the umiRO portal's GET /umiro/api/skulls; client/robrowser/patch-umiro-ui.mjs part 9).
+//= @skull <name> 0 takes a skull off (Game Masters).
+//==================================================================================================================
+-	script	umiro_skull	-1,{
+	end;
+
+OnInit:
+	$umi_skull_rule = 1;
+	query_sql "CREATE TABLE IF NOT EXISTS `umiro_skulls` (`char_id` INT UNSIGNED NOT NULL PRIMARY KEY, `name` VARCHAR(30) NOT NULL, `until` INT UNSIGNED NOT NULL) ENGINE=InnoDB";
+	bindatcmd "skull", strnpcinfo(3) + "::OnSkull", 99, 99;
+	initnpctimer;
+	end;
+
+OnPCLoginEvent:
+	if (umi_skull_until > gettimetick(2)) {
+		dispbottom "[Red skull] You have a red skull for " + ((umi_skull_until - gettimetick(2)) / 3600) + " more hours: anyone can fight you anywhere but War of Emperium, in towns too.", 0xFF4040;
+		@umi_skull_seen = umi_skull_until;
+		query_sql "REPLACE INTO `umiro_skulls` (`char_id`, `name`, `until`) VALUES (" + getcharid(0) + ", '" + escape_sql(strcharinfo(0)) + "', " + umi_skull_until + ")";
+	}
+	end;
+
+// Every 5 seconds: new skulls get a message, and the list the game page reads is brought up to date.
+OnTimer5000:
+	initnpctimer;
+	.@now = gettimetick(2);
+	.@n = getunits(BL_PC, .@aid);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		if (!attachrid(.@aid[.@i])) continue;
+		if (umi_skull_until > .@now && @umi_skull_seen != umi_skull_until) {
+			if (@umi_skull_seen < .@now) {
+				dispbottom "[Red skull] You attacked a player on a PvP field: you have a red skull for 48 hours. Anyone can fight you anywhere but War of Emperium, in towns too, even after PvP hours.", 0xFF4040;
+				specialeffect2 EF_REDBODY;
+			}
+			@umi_skull_seen = umi_skull_until;
+			query_sql "REPLACE INTO `umiro_skulls` (`char_id`, `name`, `until`) VALUES (" + getcharid(0) + ", '" + escape_sql(strcharinfo(0)) + "', " + umi_skull_until + ")";
+		} else if (umi_skull_until && umi_skull_until <= .@now && @umi_skull_seen) {
+			dispbottom "[Red skull] Your red skull is gone.";
+			@umi_skull_seen = 0;
+			umi_skull_until = 0;
+			query_sql "DELETE FROM `umiro_skulls` WHERE `char_id` = " + getcharid(0);
+		}
+		detachrid;
+	}
+	query_sql "DELETE FROM `umiro_skulls` WHERE `until` <= " + .@now;
+	end;
+
+OnSkull:
+	if (.@atcmd_numparameters < 1) { dispbottom "Use @skull <character name> 0 to take a red skull off."; end; }
+	.@who$ = .@atcmd_parameters$[0];
+	.@aid = getcharid(3, .@who$);
+	if (!.@aid || !attachrid(.@aid)) { message strcharinfo(0), .@who$ + " isn't on now."; end; }
+	umi_skull_until = 0;
+	@umi_skull_seen = 0;
+	query_sql "DELETE FROM `umiro_skulls` WHERE `char_id` = " + getcharid(0);
+	dispbottom "[Red skull] A Game Master took your red skull off.";
+	end;
+}

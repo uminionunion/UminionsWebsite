@@ -179,7 +179,8 @@ test('guest checkout in the uHub: own browser cart, no log-in walls, PixelTicket
 
   const bridge = await readFile(path.join(repo, 'wp-content', 'themes', 'astra-child', 'inc', 'uminion-store-bridge.php'), 'utf8');
   assert.ok(bridge.includes("add_filter('pre_option_woocommerce_enable_guest_checkout', function () { return 'yes'; });"), 'WooCommerce takes guest orders');
-  assert.match(bridge, /add_filter\('woocommerce_add_to_cart_validation'[\s\S]*?uminion_store_pixeltickets_of\(\$product\) > 0 && uminion_store_uhub_user_id\(\) <= 0/, 'PixelTickets refused for guests when added');
+  // ~~uminion_store_pixeltickets_of($product) > 0 && uminion_store_uhub_user_id() <= 0~~ (22.082: unionTokens are members only too)
+  assert.match(bridge, /add_filter\('woocommerce_add_to_cart_validation'[\s\S]*?\(uminion_store_pixeltickets_of\(\$product\) > 0 \|\| uminion_store_uniontokens_of\(\$product\) > 0\) && uminion_store_uhub_user_id\(\) <= 0/, 'PixelTickets and unionTokens refused for guests when added');
   assert.ok(bridge.includes("if (uminion_store_cart_has_pixeltickets() && uminion_store_uhub_user_id() <= 0) { $errors->add('uminion_login'"), 'and again at checkout');
   assert.match(bridge, /function uminion_store_tag_order\(\$order\) \{\s*\$user = uminion_store_uhub_user_id\(\);/, 'an order is tied to an account only by that account\'s own checked login');
 

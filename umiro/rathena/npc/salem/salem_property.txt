@@ -1,0 +1,563 @@
+//===== umiRO Salem: houses and stores anyone can buy ====================
+//= Salem's rules (December 23, 2026):
+//= - Every house and every store in the game starts at 1,000,000 zeny (round 138, Salem's rule). Each time it is bought, its
+//=   price doubles, up to the most zeny a character can hold (2,147,483,647, the game's own limit), where it stays.
+//= - Until someone buys it, its owner is the Lottery Salesman, StorytellingSalem (the Union Lottery in Prontera).
+//= - Anyone can buy any property at any time if they can afford it, even one that someone else owns.
+//= - The zeny never goes to the old owner: it goes into the lottery pot (salem_lottery.txt, Lottery NPC in Prontera).
+//= - When a house changes hands, everyone inside who isn't the new owner is sent out.
+//= - A sign (Deed) at every house door and beside every shopkeeper shows the owner, the price to buy it, the perk that
+//=   owning it gives, and whether it is public or private. You can buy it right at the sign.
+//= - Owners make a home public (anyone can go in) or private (only the owner and up to 3 guests the owner names can go in;
+//=   table umiro_deed_guest, cleared whenever the home is bought). A new owner's home starts private.
+//= - Houses with an NPC inside, or that a quest sends players into, always stay public so quests keep working; nobody is
+//=   sent out of them. Stores always stay public too.
+//= - A store pays its owner 1% of what it sold that day (at least 1 zeny), by mail just after midnight.
+//= The list of houses and stores is salem_property_list.txt (tools/gen-salem-properties.py). Owners are kept in the
+//= database (table umiro_deed in umiro_salem). The Property Registrar in Union Town lists everything by town.
+//= Buying a first house comes with a Union Home Key (item 1500015), which takes you straight into a house you own.
+//==================================================================
+
+-	script	salem_property	-1,{
+	end;
+
+OnInit:
+	freeloop(1); // 400+ properties: more steps than a script may usually take at once
+	query_sql("CREATE TABLE IF NOT EXISTS `umiro_deed` (`id` VARCHAR(8) NOT NULL PRIMARY KEY, `owner_cid` INT UNSIGNED NOT NULL DEFAULT 0, `owner_name` VARCHAR(24) NOT NULL DEFAULT '', `is_public` TINYINT NOT NULL DEFAULT 0, `price` BIGINT UNSIGNED NOT NULL DEFAULT 1000000, `sold` INT UNSIGNED NOT NULL DEFAULT 0, `bought_at` DATETIME NULL)");
+	query_sql("ALTER TABLE `umiro_deed` ALTER `price` SET DEFAULT 1000000"); // tables made before round 138 started at 1
+	query_sql("CREATE TABLE IF NOT EXISTS `umiro_deed_guest` (`id` VARCHAR(8) NOT NULL, `guest_cid` INT UNSIGNED NOT NULL, `guest_name` VARCHAR(24) NOT NULL, PRIMARY KEY (`id`, `guest_cid`))");
+	query_sql("CREATE TABLE IF NOT EXISTS `umiro_store_pay` (`store_id` VARCHAR(8) NOT NULL, `day` INT NOT NULL, `owner_cid` INT UNSIGNED NOT NULL, `sales` BIGINT NOT NULL, `paid` BIGINT NOT NULL, PRIMARY KEY (`store_id`, `day`))");
+	// The catalog, in memory: one entry per property.
+	deletearray $@umi_prop_id$;
+	deletearray $@umi_prop_room$;
+	deletearray $@umi_stock$;
+	$@umi_prop_n = 0;
+	callfunc "F_UmiPropertyCatalog";
+	callfunc "F_UmiStoreStock";
+	deletearray $@umi_prop_town$;
+	for (.@i = 0; .@i < $@umi_prop_n; .@i++) {
+		if (inarray($@umi_prop_town$[0], $@umi_prop_townof$[.@i]) == -1)
+			$@umi_prop_town$[getarraysize($@umi_prop_town$)] = $@umi_prop_townof$[.@i];
+	}
+	// Perks: what owning a property gives its owner's character. Each property gives one kind of perk in units: a town
+	// house 2 units, a store 3, a wild house 1 to 3. Perks of the same kind add up (two STR +2 houses give STR +4).
+	setarray $@umi_perk_name$[0], "STR", "AGI", "VIT", "INT", "DEX", "LUK", "Max HP", "Max SP", "Hit", "Flee", "Weight limit",
+		"HP recovery", "EXP from monsters", "Item drops", "Critical", "Max HP";
+	setarray $@umi_perk_bonus$[0], "bonus bStr,", "bonus bAgi,", "bonus bVit,", "bonus bInt,", "bonus bDex,", "bonus bLuk,",
+		"bonus bMaxHPrate,", "bonus bMaxSPrate,", "bonus bHit,", "bonus bFlee,", "bonus bAddMaxWeight,", "bonus bHPrecovRate,",
+		"bonus2 bExpAddRace,RC_All,", "bonus2 bDropAddRace,RC_All,", "bonus bCritical,", "bonus bMaxHP,";
+	setarray $@umi_perk_val[0], 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2000, 4, 1, 1, 1, 100; // per unit, as the bonus counts it
+	setarray $@umi_perk_show[0], 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 200, 4, 1, 1, 1, 100; // per unit, as players read it
+	setarray $@umi_perk_pct$[0], "", "", "", "", "", "", "%", "%", "", "", "", "%", "%", "%", "", "";
+	// Every sign shows its owner and price.
+	for (.@i = 0; .@i < $@umi_prop_n; .@i++) callfunc "F_UmiSignShow", .@i;
+	freeloop(0);
+	callfunc "F_UmiPropertySweep"; // owners deleted or banned while the server was down
+	end;
+
+// Perks: given at login and refreshed every 10 minutes for 11 minutes, so a property bought away loses its perk soon after.
+OnPCLoginEvent:
+	callfunc "F_UmiPerks";
+	addtimer 600000, strnpcinfo(3) + "::OnPerkTick";
+	end;
+OnPerkTick:
+	callfunc "F_UmiPerks";
+	addtimer 600000, strnpcinfo(3) + "::OnPerkTick";
+	end;
+
+// Every hour (and at start-up): houses and stores whose owner's character was deleted, or whose owner's account is banned
+// (for now or for good), go back to StorytellingSalem, the Lottery Salesman, at their current price (Salem's choice, Dec 24).
+OnMinute07:
+OnUmiSweep:
+	callfunc "F_UmiPropertySweep";
+	end;
+
+// Just after midnight: each owned store pays its owner 1% of what it sold yesterday, at least 1 zeny.
+OnClock0005:
+	callfunc "F_UmiStorePay", atoi(gettimestr("%Y%m%d", 21, gettimetick(2) - 3600)), 1, .@owners;
+	end;
+}
+
+// Called by the generated catalog, once per property, at start-up.
+function	script	F_UmiPropertyAdd	{
+	.@n = $@umi_prop_n;
+	$@umi_prop_id$[.@n] = getarg(0);
+	$@umi_prop_kind$[.@n] = getarg(1);
+	$@umi_prop_name$[.@n] = getarg(2);
+	$@umi_prop_map$[.@n] = getarg(3);
+	$@umi_prop_x[.@n] = getarg(4);
+	$@umi_prop_y[.@n] = getarg(5);
+	$@umi_prop_townof$[.@n] = getarg(6);
+	$@umi_prop_npc$[.@n] = getarg(7);
+	$@umi_prop_room$[.@n] = getarg(8, "");
+	$@umi_prop_rx[.@n] = getarg(9, 0);
+	$@umi_prop_ry[.@n] = getarg(10, 0);
+	$@umi_prop_x1[.@n] = getarg(11, 0);
+	$@umi_prop_y1[.@n] = getarg(12, 0);
+	$@umi_prop_x2[.@n] = getarg(13, 0);
+	$@umi_prop_y2[.@n] = getarg(14, 0);
+	$@umi_prop_out$[.@n] = getarg(15, "");
+	$@umi_prop_ox[.@n] = getarg(16, 0);
+	$@umi_prop_oy[.@n] = getarg(17, 0);
+	$@umi_prop_n++;
+	return;
+}
+
+// What a store sells, with each item's price (-1 = the item's own price).
+function	script	F_UmiStock	{
+	.@k = callfunc("F_UmiPropertyIndex", getarg(0));
+	if (.@k < 0) return;
+	explode(.@pair$, getarg(2), ",");
+	.@out$ = "";
+	for (.@i = 0; .@i < getarraysize(.@pair$); .@i++) {
+		explode(.@p$, .@pair$[.@i], ":");
+		.@id = atoi(.@p$[0]); .@price = atoi(.@p$[1]);
+		if (.@price < 0) .@price = getiteminfo(.@id, ITEMINFO_BUY);
+		.@out$ += (.@out$ == "" ? "" : ",") + .@id + ":" + .@price;
+	}
+	$@umi_stock$[.@k] = .@out$;
+	return;
+}
+
+function	script	F_UmiPropertyIndex	{
+	return inarray($@umi_prop_id$[0], getarg(0));
+}
+
+function	script	F_UmiPerk	{
+	.@id$ = $@umi_prop_id$[getarg(0)];
+	.@num = atoi(substr(.@id$, 1, getstrlen(.@id$) - 1));
+	if (charat(.@id$, 0) == "S") return 12 + .@num % 4;
+	return .@num % 12;
+}
+
+// How strong a property's perk is: a town house 2 units, a store 3, a wild house 1 to 3.
+function	script	F_UmiPerkUnits	{
+	.@id$ = $@umi_prop_id$[getarg(0)];
+	.@num = atoi(substr(.@id$, 1, getstrlen(.@id$) - 1));
+	if (charat(.@id$, 0) == "S") return 3;
+	if (charat(.@id$, 0) == "W") return .@num / 12 % 3 + 1;
+	return 2;
+}
+
+// "STR +2": a perk kind at a number of units.
+function	script	F_UmiPerkText	{
+	.@kind = getarg(0); .@units = getarg(1);
+	return $@umi_perk_name$[.@kind] + " +" + ($@umi_perk_show[.@kind] * .@units) + $@umi_perk_pct$[.@kind];
+}
+
+function	script	F_UmiPerkOf	{
+	.@k = getarg(0);
+	return callfunc("F_UmiPerkText", callfunc("F_UmiPerk", .@k), callfunc("F_UmiPerkUnits", .@k));
+}
+
+// The deed of property getarg(0): owner, owner's name, public, price (into the variables passed).
+function	script	F_UmiDeed	{
+	.@k = getarg(0);
+	.@owner = 0; .@name$ = ""; .@public = 0; .@price = 1000000; // unsold: 1,000,000z, owned by the Lottery Salesman
+	query_sql("SELECT `owner_cid`, `owner_name`, `is_public`, `price` FROM `umiro_deed` WHERE `id` = '" + $@umi_prop_id$[.@k] + "'", .@owner, .@name$, .@public, .@price);
+	set getarg(1), .@owner;
+	set getarg(2), .@name$;
+	set getarg(3), .@public;
+	set getarg(4), .@price;
+	return;
+}
+
+function	script	F_UmiOpenText	{
+	.@k = getarg(0);
+	if ($@umi_prop_kind$[.@k] == "store") return "Public (a store is always open)";
+	if ($@umi_prop_kind$[.@k] == "house") return "Public (a quest or NPC needs it, so it always stays open)";
+	callfunc "F_UmiDeed", .@k, .@owner, .@name$, .@public, .@price;
+	if (!.@owner || .@public) return "Public: anyone can go in";
+	return "Private: only the owner and their guests can go in";
+}
+
+// The sign's name above it: "StorytellingSalem 1.0mz" (unsold: the Lottery Salesman) or "<owner> 2.0mz".
+// Frees every property whose owner's character no longer exists or whose account is banned; returns how many. The login
+// table lives in the login database (umiro_login, the LOGIN_DB of docker-compose.umiro.yml).
+function	script	F_UmiPropertySweep	{
+	.@n = query_sql("SELECT d.`id` FROM `umiro_deed` d LEFT JOIN `char` c ON c.`char_id` = d.`owner_cid` LEFT JOIN `umiro_login`.`login` l ON l.`account_id` = c.`account_id` WHERE d.`owner_cid` > 0 AND (c.`char_id` IS NULL OR l.`state` <> 0 OR l.`unban_time` > UNIX_TIMESTAMP())", .@id$);
+	if (!.@n) return 0;
+	freeloop(1);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		query_sql("UPDATE `umiro_deed` SET `owner_cid` = 0, `owner_name` = '', `is_public` = 0 WHERE `id` = '" + escape_sql(.@id$[.@i]) + "'");
+		query_sql("DELETE FROM `umiro_deed_guest` WHERE `id` = '" + escape_sql(.@id$[.@i]) + "'");
+		.@k = callfunc("F_UmiPropertyIndex", .@id$[.@i]);
+		if (.@k >= 0) callfunc "F_UmiSignShow", .@k;
+	}
+	freeloop(0);
+	return .@n;
+}
+
+function	script	F_UmiSignShow	{
+	.@k = getarg(0);
+	callfunc "F_UmiDeed", .@k, .@owner, .@name$, .@public, .@price;
+	.@label$ = (.@owner ? .@name$ : "StorytellingSalem") + " " + callfunc("F_UmiShortZeny", .@price);
+	if (getstrlen(.@label$) > 23) .@label$ = substr(.@label$, 0, 22);
+	.@n$ = "Deed#" + $@umi_prop_id$[.@k];
+	setnpcdisplay .@n$, .@label$;
+	for (.@s = 1; .@s < 6; .@s++) {
+		.@extra$ = .@n$ + charat("abcdef", .@s);
+		if (getnpcid(0, .@extra$) == 0) break;
+		setnpcdisplay .@extra$, .@label$;
+	}
+	return;
+}
+
+function	script	F_UmiShortZeny	{
+	.@z = getarg(0);
+	if (.@z >= 1000000000) return (.@z / 1000000000) + "." + (.@z / 100000000 % 10) + "bz";
+	if (.@z >= 1000000) return (.@z / 1000000) + "." + (.@z / 100000 % 10) + "mz";
+	if (.@z >= 10000) return (.@z / 1000) + "kz";
+	return .@z + "z";
+}
+
+// Buying property getarg(0): anyone, any time, for its price; the zeny goes to the lottery pot and the price doubles.
+function	script	F_UmiBuyProperty	{
+	.@k = getarg(0);
+	.@id$ = $@umi_prop_id$[.@k];
+	.@cid = getcharid(0);
+	callfunc "F_UmiDeed", .@k, .@owner, .@owner$, .@public, .@price;
+	if (.@owner == .@cid) { mes "It's already yours."; return 0; }
+	mes "Buy ^0000FF" + $@umi_prop_name$[.@k] + "^000000 for ^FF0000" + F_InsertComma(.@price) + "z^000000?";
+	mes "The zeny goes into the lottery pot, and the price then doubles. You have " + F_InsertComma(Zeny) + "z.";
+	next;
+	if (select("Buy it:Not now") == 2) return 0;
+	if (Zeny < .@price) { mes "You don't have enough zeny."; return 0; }
+	// Look again, in case someone bought it while you decided.
+	callfunc "F_UmiDeed", .@k, .@now, .@now$, .@p2, .@now_price;
+	if (.@now != .@owner || .@now_price != .@price) { mes "Someone was quicker: it just changed hands. Have another look."; return 0; }
+	Zeny -= .@price;
+	$umiro_lotto_pot += .@price;
+	.@next = .@price * 2;
+	if (.@next > MAX_ZENY) .@next = MAX_ZENY;
+	query_sql("INSERT INTO `umiro_deed` (`id`, `owner_cid`, `owner_name`, `is_public`, `price`, `sold`, `bought_at`) VALUES ('" + .@id$ + "', " + .@cid + ", '" + escape_sql(strcharinfo(0)) + "', 0, " + .@next + ", 1, NOW()) ON DUPLICATE KEY UPDATE `owner_cid` = VALUES(`owner_cid`), `owner_name` = VALUES(`owner_name`), `is_public` = 0, `price` = VALUES(`price`), `sold` = `sold` + 1, `bought_at` = NOW()");
+	query_sql("DELETE FROM `umiro_deed_guest` WHERE `id` = '" + .@id$ + "'");
+	mes "Congratulations! " + $@umi_prop_name$[.@k] + " is yours. Its price is now " + F_InsertComma(.@next) + "z.";
+	if (charat(.@id$, 0) == "H" && !countitem(1500015)) {
+		getitem 1500015, 1; // Union Home Key
+		mes "Here is your Union Home Key: use it anywhere (not in castles, PvP or battlegrounds) to go straight home.";
+	}
+	announce "[Salem] " + strcharinfo(0) + " bought " + $@umi_prop_name$[.@k] + " from " + (.@owner$ != "" ? .@owner$ : "StorytellingSalem, the Lottery Salesman,") + " for " + F_InsertComma(.@price) + "z! Lottery pot: " + F_InsertComma($umiro_lotto_pot) + "z.", bc_all;
+	callfunc "F_UmiSignShow", .@k;
+	callfunc "F_UmiDcBump", 2; // Union Daily Challenge: a property
+	callfunc "F_UmiClearRoom", .@k, .@cid;
+	callfunc "F_UmiPerks";
+	return 1;
+}
+
+// Sends everyone but the owner out of a home's room (homes only; quest buildings and stores are left alone).
+function	script	F_UmiClearRoom	{
+	.@k = getarg(0); .@keep = getarg(1);
+	if ($@umi_prop_kind$[.@k] != "home") return;
+	.@n = getareaunits(BL_PC, $@umi_prop_room$[.@k], $@umi_prop_x1[.@k], $@umi_prop_y1[.@k], $@umi_prop_x2[.@k], $@umi_prop_y2[.@k], .@aid);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@who = convertpcinfo(.@aid[.@i], CPC_CHAR);
+		if (!.@who || .@who == .@keep) continue;
+		.@guest = 0;
+		query_sql("SELECT COUNT(*) FROM `umiro_deed_guest` WHERE `id` = '" + $@umi_prop_id$[.@k] + "' AND `guest_cid` = " + .@who, .@guest);
+		if (.@guest) continue;
+		message convertpcinfo(.@aid[.@i], CPC_NAME), "[Salem] " + $@umi_prop_name$[.@k] + " is private now: only its owner and their guests can go in.";
+		warp $@umi_prop_out$[.@k], $@umi_prop_ox[.@k], $@umi_prop_oy[.@k], .@who;
+	}
+	return;
+}
+
+// The attached player's perks: every property they own adds its units to its kind of perk.
+function	script	F_UmiPerks	{
+	freeloop(1); // someone may own hundreds of properties
+	.@n = query_sql("SELECT `id` FROM `umiro_deed` WHERE `owner_cid` = " + getcharid(0), .@id$);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@k = callfunc("F_UmiPropertyIndex", .@id$[.@i]);
+		if (.@k < 0) continue;
+		.@units[callfunc("F_UmiPerk", .@k)] += callfunc("F_UmiPerkUnits", .@k);
+	}
+	for (.@p = 0; .@p < 16; .@p++)
+		if (.@units[.@p]) bonus_script "{ " + $@umi_perk_bonus$[.@p] + ($@umi_perk_val[.@p] * .@units[.@p]) + "; }", 660, 1024, 1;
+	return;
+}
+
+// The Union Home Key (item 1500015): straight into a house you own; with more than one, you pick.
+function	script	F_UmiHomeKey	{
+	.@map$ = strcharinfo(3);
+	if (getmapflag(.@map$, MF_GVG_CASTLE) || getmapflag(.@map$, MF_PVP) || getmapflag(.@map$, MF_BATTLEGROUND)) {
+		dispbottom "[Salem] The Home Key won't work in castles, PvP or battlegrounds.";
+		end;
+	}
+	.@n = query_sql("SELECT `id` FROM `umiro_deed` WHERE `owner_cid` = " + getcharid(0) + " AND (`id` LIKE 'H%' OR `id` LIKE 'W%') ORDER BY `id`", .@id$);
+	if (!.@n) {
+		dispbottom "[Salem] You don't own a house right now. Every house has a sign by its door: buy one there.";
+		end;
+	}
+	// Inside a home you own, the key opens your storage and lets you rest (full HP and SP).
+	getmapxy(.@m$, .@x, .@y);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@h = callfunc("F_UmiPropertyIndex", .@id$[.@i]);
+		if (.@h < 0 || $@umi_prop_room$[.@h] != .@m$) continue;
+		if (.@x < $@umi_prop_x1[.@h] || .@x > $@umi_prop_x2[.@h] || .@y < $@umi_prop_y1[.@h] || .@y > $@umi_prop_y2[.@h]) continue;
+		percentheal 100, 100;
+		dispbottom "[Salem] Rested at home in " + $@umi_prop_name$[.@h] + ": HP and SP full, and your storage is open.";
+		openstorage;
+		end;
+	}
+	.@k = callfunc("F_UmiPropertyIndex", .@id$[0]);
+	if (.@n > 1) {
+		mes "[Union Home Key]";
+		mes "Which home?";
+		.@menu$ = "";
+		for (.@i = 0; .@i < .@n; .@i++) .@menu$ += $@umi_prop_name$[callfunc("F_UmiPropertyIndex", .@id$[.@i])] + ":";
+		.@k = callfunc("F_UmiPropertyIndex", .@id$[select(.@menu$) - 1]);
+		close2;
+	}
+	if (.@k < 0 || $@umi_prop_room$[.@k] == "") end;
+	dispbottom "[Salem] Welcome home: " + $@umi_prop_name$[.@k] + ".";
+	specialeffect2 EF_TELEPORTATION;
+	warp $@umi_prop_room$[.@k], $@umi_prop_rx[.@k], $@umi_prop_ry[.@k];
+	end;
+}
+
+// A home's door: open for everyone unless its owner made it private.
+function	script	F_UmiHouseDoor	{
+	.@k = callfunc("F_UmiPropertyIndex", getarg(0));
+	callfunc "F_UmiDeed", .@k, .@owner, .@name$, .@public, .@price;
+	if (.@owner && !.@public && .@owner != getcharid(0)) {
+		.@guest = 0;
+		query_sql("SELECT COUNT(*) FROM `umiro_deed_guest` WHERE `id` = '" + $@umi_prop_id$[.@k] + "' AND `guest_cid` = " + getcharid(0), .@guest);
+		if (!.@guest) {
+			dispbottom "[Salem] " + $@umi_prop_name$[.@k] + " is " + .@name$ + "'s home, and it's private: only the owner and their guests can go in.";
+			end;
+		}
+		dispbottom "[Salem] Welcome, guest of " + .@name$ + ".";
+	}
+	dispbottom "[Salem] " + $@umi_prop_name$[.@k] + (.@owner ? ": " + .@name$ + "'s home." : ": for sale (see the sign by the door).");
+	warp $@umi_prop_room$[.@k], $@umi_prop_rx[.@k], $@umi_prop_ry[.@k];
+	end;
+}
+
+// The sign at a door or beside a shopkeeper.
+function	script	F_UmiSign	{
+	.@k = callfunc("F_UmiPropertyIndex", getarg(0));
+	callfunc "F_UmiDeed", .@k, .@owner, .@name$, .@public, .@price;
+	mes "[Deed: " + $@umi_prop_name$[.@k] + "]";
+	mes "Owner: " + (.@owner ? "^0000FF" + .@name$ + "^000000" : "^0000FFStorytellingSalem^000000, the Lottery Salesman (until someone buys it)");
+	mes "Price to buy it: ^FF0000" + F_InsertComma(.@price) + "z^000000 (it doubles each time it's bought)";
+	mes "Perk for the owner: " + callfunc("F_UmiPerkOf", .@k);
+	mes callfunc("F_UmiOpenText", .@k);
+	mes "Lottery pot in Prontera: " + F_InsertComma($umiro_lotto_pot) + "z";
+	next;
+	.@mine = (.@owner == getcharid(0));
+	.@can_toggle = (.@mine && $@umi_prop_kind$[.@k] == "home");
+	switch (select((.@mine ? "" : "Buy it for " + F_InsertComma(.@price) + "z") + ":" + (.@can_toggle ? (.@public ? "Make it private" : "Make it public") : "") + ":Leave")) {
+	case 1:
+		mes "[Deed: " + $@umi_prop_name$[.@k] + "]";
+		callfunc "F_UmiBuyProperty", .@k;
+		break;
+	case 2:
+		mes "[Deed: " + $@umi_prop_name$[.@k] + "]";
+		callfunc "F_UmiSetPublic", .@k, !.@public;
+		break;
+	}
+	close;
+}
+
+function	script	F_UmiSetPublic	{
+	.@k = getarg(0); .@on = getarg(1);
+	if ($@umi_prop_kind$[.@k] != "home") { mes "This one always stays public."; return; }
+	query_sql("UPDATE `umiro_deed` SET `is_public` = " + .@on + " WHERE `id` = '" + $@umi_prop_id$[.@k] + "' AND `owner_cid` = " + getcharid(0));
+	if (.@on) mes "It's public now: anyone can go in.";
+	else {
+		mes "It's private now: only you can go in.";
+		callfunc "F_UmiClearRoom", .@k, getcharid(0);
+	}
+	return;
+}
+
+// Pays store owners 1% of what each store sold on day getarg(0) (YYYYMMDD), at least 1 zeny per store, one mail per owner.
+// getarg(1) = 1 notes the day as paid (the midnight run); a Game Master's test payment doesn't. getarg(2) gets the owner count.
+function	script	F_UmiStorePay	{
+	freeloop(1); // every owned store
+	.@day = getarg(0); .@record = getarg(1);
+	.@from$ = (.@day / 10000) + "-" + (.@day / 100 % 100) + "-" + (.@day % 100) + " 00:00:00";
+	.@n = query_sql("SELECT d.`id`, d.`owner_cid` FROM `umiro_deed` d LEFT JOIN `umiro_store_pay` p ON p.`store_id` = d.`id` AND p.`day` = " + .@day + " WHERE d.`owner_cid` > 0 AND d.`id` LIKE 'S%' AND p.`store_id` IS NULL ORDER BY d.`owner_cid`, d.`id`", .@sid$, .@owner);
+	.@owners = 0; .@all = 0; .@total = 0; .@sold = 0; .@stores = 0;
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@k = callfunc("F_UmiPropertyIndex", .@sid$[.@i]);
+		.@sales = 0;
+		if (.@k >= 0) {
+			// What this store sold that day: its own items bought from shops on its map (rAthena's item log, type S).
+			deletearray .@item; deletearray .@qty;
+			.@m = query_logsql("SELECT `nameid`, SUM(`amount`) FROM `picklog` WHERE `type` = 'S' AND `amount` > 0 AND `map` = '" + $@umi_prop_map$[.@k] + "' AND `time` >= '" + .@from$ + "' AND `time` < DATE_ADD('" + .@from$ + "', INTERVAL 1 DAY) GROUP BY `nameid`", .@item, .@qty);
+			explode(.@pair$, $@umi_stock$[.@k], ",");
+			for (.@j = 0; .@j < .@m; .@j++) {
+				for (.@p = 0; .@p < getarraysize(.@pair$); .@p++) {
+					explode(.@ip$, .@pair$[.@p], ":");
+					if (atoi(.@ip$[0]) == .@item[.@j]) { .@sales += .@qty[.@j] * atoi(.@ip$[1]); break; }
+				}
+			}
+		}
+		.@pay = .@sales / 100;
+		if (.@pay < 1) .@pay = 1;
+		if (.@record) query_sql("INSERT IGNORE INTO `umiro_store_pay` (`store_id`, `day`, `owner_cid`, `sales`, `paid`) VALUES ('" + .@sid$[.@i] + "', " + .@day + ", " + .@owner[.@i] + ", " + .@sales + ", " + .@pay + ")");
+		.@total += .@pay; .@sold += .@sales; .@stores++;
+		// One mail per owner, after their last store.
+		if (.@i == .@n - 1 || .@owner[.@i + 1] != .@owner[.@i]) {
+			mail .@owner[.@i], "Property Registrar", "Store earnings", "Your " + .@stores + " store(s) sold " + F_InsertComma(.@sold) + "z of goods. Your share, 1% (at least 1 zeny a store): " + F_InsertComma(.@total) + "z.", .@total;
+			.@owners++; .@all += .@total;
+			.@total = 0; .@sold = 0; .@stores = 0;
+		}
+	}
+	set getarg(2), .@owners;
+	return .@all;
+}
+
+umi_town,150,146,4	script	Property Registrar#umi	4_M_BIBI,{
+	freeloop(1); // the lists run over 1,250 properties
+	mes "[Property Registrar]";
+	mes "Every house and every store in the game can be yours on Salem. Each starts at 1,000,000 zeny, owned by StorytellingSalem, the Lottery Salesman, and the price doubles every time it's bought.";
+	mes "Lottery pot in Prontera: " + F_InsertComma($umiro_lotto_pot) + "z.";
+	next;
+	switch (select("Browse by town:My properties:How does it work?:The 5 most valuable properties:Goodbye" + (getgmlevel() >= 60 ? ":(GM) Pay store owners for today so far:(GM) Reset a property:(GM) Return deleted or banned owners' property now" : ""))) {
+	case 1: callsub S_Browse; break;
+	case 2: callsub S_Mine; break;
+	case 3:
+		mes "[Property Registrar]";
+		mes "Anyone can buy any house or store at any time for its price, even one somebody owns. The zeny goes into the lottery pot in Prontera, never to the old owner, and the price doubles.";
+		next;
+		mes "[Property Registrar]";
+		mes "Each property gives its owner a perk, and perks of the same kind add up. A home can be public or private; houses that a quest or NPC needs, and stores, always stay public.";
+		mes "A store pays its owner 1% of what it sold each day, at least 1 zeny, by mail after midnight. The sign by every door shows it all.";
+		break;
+	case 4:
+		mes "[Property Registrar]";
+		.@n = query_sql("SELECT `id`, `owner_name`, `price` FROM `umiro_deed` WHERE `sold` > 0 ORDER BY `price` DESC, `bought_at` LIMIT 5", .@pid$, .@who$, .@cost$);
+		if (!.@n) { mes "Nothing has been bought yet. Everything is still 1,000,000 zeny, owned by StorytellingSalem!"; break; }
+		mes "The " + .@n + " most valuable right now (their price to buy):";
+		for (.@i = 0; .@i < .@n; .@i++) {
+			.@k = callfunc("F_UmiPropertyIndex", .@pid$[.@i]);
+			mes "- " + (.@k < 0 ? .@pid$[.@i] : $@umi_prop_name$[.@k]) + ", " + F_InsertComma(atoi(.@cost$[.@i])) + "z" + (.@who$[.@i] == "" ? "" : ", owned by " + .@who$[.@i]);
+		}
+		break;
+	case 6:
+		.@all = callfunc("F_UmiStorePay", gettime(DT_YYYYMMDD), 0, .@owners);
+		mes "[Property Registrar]";
+		mes "Paid " + .@owners + " store owner(s) " + F_InsertComma(.@all) + "z by mail (today so far; not noted as paid).";
+		break;
+	case 7:
+		mes "[Property Registrar]";
+		mes "Which property (its id, like H012 or S001)?";
+		input .@id$;
+		.@k = callfunc("F_UmiPropertyIndex", strtoupper(.@id$));
+		if (.@k < 0) { mes "No such property."; break; }
+		query_sql("DELETE FROM `umiro_deed` WHERE `id` = '" + $@umi_prop_id$[.@k] + "'");
+		query_sql("DELETE FROM `umiro_deed_guest` WHERE `id` = '" + $@umi_prop_id$[.@k] + "'");
+		callfunc "F_UmiSignShow", .@k;
+		mes $@umi_prop_name$[.@k] + " is back to 1,000,000 zeny, owned by StorytellingSalem again.";
+		break;
+	case 8:
+		.@n = callfunc("F_UmiPropertySweep");
+		mes "[Property Registrar]";
+		mes .@n + " propert" + (.@n == 1 ? "y" : "ies") + " went back to StorytellingSalem at their current price.";
+		break;
+	}
+	close;
+
+S_Browse:
+	// Towns, 20 to a page.
+	.@towns = getarraysize($@umi_prop_town$);
+	.@page = 0;
+	while (1) {
+		.@menu$ = "";
+		for (.@i = .@page * 20; .@i < .@towns && .@i < (.@page + 1) * 20; .@i++) .@menu$ += callfunc("F_UmiTownName", $@umi_prop_town$[.@i]) + ":";
+		.@menu$ += ((.@page + 1) * 20 < .@towns ? "Next page" : "") + ":Back";
+		.@pick = select(.@menu$) - 1;
+		.@shown = min(20, .@towns - .@page * 20);
+		if (.@pick < .@shown) { .@town$ = $@umi_prop_town$[.@page * 20 + .@pick]; break; }
+		if (.@pick == .@shown && (.@page + 1) * 20 < .@towns) { .@page++; continue; }
+		return;
+	}
+	// Properties in that town, 12 to a page.
+	// (a counter, not getarraysize: an entry holding 0, the first property, wouldn't count)
+	deletearray .@idx;
+	.@total = 0;
+	for (.@i = 0; .@i < $@umi_prop_n; .@i++) if ($@umi_prop_townof$[.@i] == .@town$) .@idx[.@total++] = .@i;
+	.@page = 0;
+	while (1) {
+		.@menu$ = "";
+		.@from = .@page * 12;
+		.@shown = min(12, .@total - .@from);
+		for (.@j = .@from; .@j < .@from + .@shown; .@j++) {
+			.@k = .@idx[.@j];
+			callfunc "F_UmiDeed", .@k, .@owner, .@owner$, .@public, .@price;
+			.@menu$ += $@umi_prop_name$[.@k] + " - " + (.@owner ? .@owner$ + "'s, " : "") + F_InsertComma(.@price) + "z:";
+		}
+		.@menu$ += (.@from + .@shown < .@total ? "Next page" : "") + ":Back";
+		.@pick = select(.@menu$) - 1;
+		if (.@pick < .@shown) { callsub S_Show, .@idx[.@from + .@pick]; return; }
+		if (.@pick == .@shown && .@from + .@shown < .@total) { .@page++; continue; }
+		return;
+	}
+
+S_Show:
+	.@k = getarg(0);
+	callfunc "F_UmiDeed", .@k, .@owner, .@owner$, .@public, .@price;
+	clear;
+	mes "[Property Registrar]";
+	mes "^0000FF" + $@umi_prop_name$[.@k] + "^000000 (" + callfunc("F_UmiTownName", $@umi_prop_townof$[.@k]) + ")";
+	mes "Owner: " + (.@owner ? .@owner$ : "StorytellingSalem, the Lottery Salesman") + ". Perk: " + callfunc("F_UmiPerkOf", .@k) + ".";
+	mes callfunc("F_UmiOpenText", .@k) + ".";
+	callfunc "F_UmiBuyProperty", .@k;
+	return;
+
+S_Mine:
+	.@n = query_sql("SELECT `id`, `is_public` FROM `umiro_deed` WHERE `owner_cid` = " + getcharid(0) + " ORDER BY `id`", .@id$, .@public);
+	mes "[Property Registrar]";
+	if (!.@n) { mes "You don't own anything yet. Browse by town, or read the sign by any door."; return; }
+	.@menu$ = "";
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@k = callfunc("F_UmiPropertyIndex", .@id$[.@i]);
+		.@menu$ += $@umi_prop_name$[.@k] + ($@umi_prop_kind$[.@k] == "home" ? (.@public[.@i] ? " (public)" : " (private)") : "") + ":";
+	}
+	mes "Your properties:";
+	.@pick = select(.@menu$ + "Back") - 1;
+	if (.@pick >= .@n) return;
+	.@k = callfunc("F_UmiPropertyIndex", .@id$[.@pick]);
+	clear;
+	mes "[Property Registrar]";
+	mes "^0000FF" + $@umi_prop_name$[.@k] + "^000000. Perk: " + callfunc("F_UmiPerkOf", .@k) + ".";
+	if ($@umi_prop_kind$[.@k] != "home") { mes callfunc("F_UmiOpenText", .@k) + "."; return; }
+	switch (select((.@public[.@pick] ? "Make it private" : "Make it public") + ":Guests:Back")) {
+	case 1: callfunc "F_UmiSetPublic", .@k, !.@public[.@pick]; break;
+	case 2: callfunc "F_UmiGuests", .@k; break;
+	}
+	return;
+}
+
+// Guests of a private home (up to 3, by character name): they may go in while the home is private.
+function	script	F_UmiGuests	{
+	.@k = getarg(0); .@id$ = $@umi_prop_id$[.@k];
+	clear;
+	mes "[Property Registrar]";
+	.@n = query_sql("SELECT `guest_cid`, `guest_name` FROM `umiro_deed_guest` WHERE `id` = '" + .@id$ + "' ORDER BY `guest_name`", .@gcid, .@gname$);
+	mes "Guests of " + $@umi_prop_name$[.@k] + " (up to 3) can go in while it's private.";
+	if (.@n) mes "Now: " + implode(.@gname$, ", ") + "."; // (not in a ?: : both sides run)
+	else mes "No guests yet.";
+	switch (select((.@n < 3 ? "Add a guest" : "") + ":" + (.@n ? "Remove a guest" : "") + ":Back")) {
+	case 1:
+		mes "Your guest's character name?";
+		input .@who$;
+		.@found = query_sql("SELECT `char_id`, `name` FROM `char` WHERE `name` = '" + escape_sql(.@who$) + "'", .@cid, .@cname$);
+		if (!.@found) { mes "There's no character called " + .@who$ + "."; return; }
+		if (.@cid == getcharid(0)) { mes "You can always go into your own home."; return; }
+		query_sql("INSERT IGNORE INTO `umiro_deed_guest` (`id`, `guest_cid`, `guest_name`) VALUES ('" + .@id$ + "', " + .@cid + ", '" + escape_sql(.@cname$) + "')");
+		mes .@cname$ + " is now a guest of " + $@umi_prop_name$[.@k] + ".";
+		return;
+	case 2:
+		.@menu$ = "";
+		for (.@i = 0; .@i < .@n; .@i++) .@menu$ += .@gname$[.@i] + ":";
+		.@pick = select(.@menu$ + "Back") - 1;
+		if (.@pick >= .@n) return;
+		query_sql("DELETE FROM `umiro_deed_guest` WHERE `id` = '" + .@id$ + "' AND `guest_cid` = " + .@gcid[.@pick]);
+		mes .@gname$[.@pick] + " is no longer a guest.";
+		return;
+	}
+	return;
+}

@@ -1,0 +1,285 @@
+//===== umiRO: Athena's Server, earlier episodes and the one-life rule (Salem, 2026-12-27) ===============================
+//= Loaded on Athena's Server only (the odin world). README: umiro/README-athena.md and umiro/README.md "Athena's Server".
+//=
+//= 1. Playing an earlier episode. In the umiRO window each member can pick an episode Athena's has already opened (the umiRO portal
+//=    writes it to umiro_athena_choice). A character then plays by that episode's rules (Salem, 2026-12-27):
+//=    - its lands only (the episode switch sends players back from later lands: F_UmiPlayStep in umiro_episode_gate.txt);
+//=    - a class that opened later can't be played there: "unavailable", and the character goes back to the character screen;
+//=    - items that first appear in a later episode (table umi_item_step, from worlds/odin/item-steps.sql) are taken off and stay
+//=      off while playing there (checked every 10 seconds);
+//=    - buffs from another episode are taken off when the character moves between episodes.
+//=    Two servers (Salem, 2026-12-28, OneeeMorePatchhh): the classic server runs Chapters 1 to 4, the renewal server Chapters 5 to 7,
+//=    and every episode has its own switch (umiro_episode_gate.txt). Picking an episode on the other server moves the member's
+//=    characters there (the umiRO portal, README-athena.md "Athena's two servers"); a character whose class came later stays behind.
+//=    An episode that is switched off is closed for now: its players can't come in until they pick another one.
+//=
+//= 2. One life on the last episode (Quest 177). From the last step there is (ATHENA_LAST_STEP, step 201 today) a character that dies is
+//=    gone until its member revives it in the umiRO window: 100 Union Tokens the first time, 10 more each time after (110, 120 ...;
+//=    per member, table umiro_athena_revives), taken from their Athena's Server characters by the umiRO portal (OneeeMorePatchhh:
+//=    ~~Salem's Server characters~~; each world's tokens stay on that world).
+//=    - With only one character slot on Athena's (today), a 100-hour window starts: after 100 hours, or as soon as the member deletes
+//=      the dead character to make a new one, everything it had (inventory, cart and storage) goes to the Auctioneer.
+//=    - With another character slot, nothing goes to auction: the dead character just can't be played until it is revived.
+//=    The Auctioneer is on the first floor of the Clock Tower in Al De Baran (c_tower1): one lot per item, 24 hours of bids each,
+//=    starting at the item's sell price. The highest bid wins and the lot comes by mail; zeny spent on bids leaves the game; outbid
+//=    zeny comes back by mail; a lot nobody bids on goes by mail to StorytellingSalem. Database triggers (made below, on Athena's
+//=    database) move the items into lots whenever the game deletes them, so a deleted character's things are never lost.
+//=    A Game Master can switch the rule on to test it: @onelife on / @onelife off.
+//==================================================================================================================
+
+// The step a class opens at on Athena's Server (job ids: rAthena's src/common/mmo.hpp).
+function	script	F_UmiJobStep	{
+	.@c = getarg(0);
+	if (.@c >= 4252) return 172;                // fourth classes (Chapter 6, Episode 1)
+	if (.@c == 4218 || .@c == 4220) return 162; // Summoner (Doram)
+	if (.@c >= 4054) return 141;                // third classes and the expanded classes (renewal begins)
+	if (.@c >= 4046 && .@c <= 4049) return 103; // TaeKwon, Star Gladiator, Soul Linker
+	if (.@c >= 4001 && .@c <= 4045) return 91;  // transcendent and baby classes (Rebirth)
+	if (.@c == 24 || .@c == 25) return 104;     // Gunslinger, Ninja
+	if (.@c == 23) return 41;                   // Super Novice
+	if (.@c >= 14 && .@c <= 21) return 31;      // the 2-2 classes
+	return 11;
+}
+
+// Athena's character slots per account (UMIRO_CHARS_PER_ACCOUNT in docker-compose.umiro.yml, written to umiro_world_info).
+function	script	F_UmiCharSlots	{
+	if (query_sql("SELECT `v` FROM `umiro_world_info` WHERE `k` = 'char_slots'", .@v$) < 1) return 1;
+	return atoi(.@v$[0]);
+}
+
+// What the next revive costs this account: 100 Union Tokens, then 10 more each time (Salem, 2026-12-27).
+function	script	F_UmiRevivePrice	{
+	if (query_sql("SELECT `revives` FROM `umiro_athena_revives` WHERE `account_id` = " + getarg(0), .@n) < 1) return 100;
+	return 100 + 10 * .@n[0];
+}
+
+// 1 while a character that dies on Athena's is gone (the last step, or a Game Master's test switch).
+// Two servers (OneeeMorePatchhh): the player's own episode decides, so a character playing an earlier episode keeps its lives.
+function	script	F_UmiOneLife	{
+	if ($umi_onelife_test) return 1;
+	if (playerattached()) return (callfunc("F_UmiPlayStep") >= 201);
+	return (callfunc("F_UmiEpisodeIsOpen", 201));
+}
+
+// Takes off every equipped item that first appears after the step the player plays at. Returns how many were taken off.
+function	script	F_UmiEpisodeItems	{
+	.@play = callfunc("F_UmiPlayStep");
+	// ~~if (.@play >= callfunc("F_UmiEpisodeNow")) return 0;~~ a character that came from the renewal server can carry later items
+	setarray .@slot[0], EQI_HEAD_TOP, EQI_HEAD_MID, EQI_HEAD_LOW, EQI_ARMOR, EQI_HAND_L, EQI_HAND_R, EQI_GARMENT, EQI_SHOES, EQI_ACC_L, EQI_ACC_R, EQI_AMMO;
+	.@off = 0;
+	for (.@i = 0; .@i < getarraysize(.@slot); .@i++) {
+		.@id = getequipid(.@slot[.@i]);
+		if (.@id <= 0) continue;
+		if (query_sql("SELECT `step` FROM `umi_item_step` WHERE `nameid` = " + .@id, .@step) < 1) continue;
+		if (.@step[0] <= .@play) continue;
+		unequip .@slot[.@i];
+		dispbottom "[Athena's Server] " + getitemname(.@id) + " is unavailable in " + callfunc("F_UmiEpisodeName", .@play) + " (it first appears in " + callfunc("F_UmiEpisodeName", .@step[0]) + "), so it was taken off.";
+		.@off++;
+	}
+	return .@off;
+}
+
+-	script	umiro_athena	-1,{
+	end;
+
+OnInit:
+	query_sql "CREATE TABLE IF NOT EXISTS `" + callfunc("F_UmiAthenaDb") + "`.`umiro_athena_choice` (`account_id` INT UNSIGNED NOT NULL PRIMARY KEY, `step` INT NOT NULL, `chosen_at` DATETIME NOT NULL) ENGINE=InnoDB";
+	query_sql "CREATE TABLE IF NOT EXISTS `umiro_athena_dead` (`char_id` INT UNSIGNED NOT NULL PRIMARY KEY, `account_id` INT UNSIGNED NOT NULL, `name` VARCHAR(30) NOT NULL, `died_at` DATETIME NOT NULL, `revived_at` DATETIME NULL, `auctioned_at` DATETIME NULL, KEY `account` (`account_id`)) ENGINE=InnoDB";
+	query_sql "CREATE TABLE IF NOT EXISTS `umiro_athena_lots` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, `from_name` VARCHAR(30) NOT NULL, `nameid` INT UNSIGNED NOT NULL, `amount` INT UNSIGNED NOT NULL, `refine` TINYINT UNSIGNED NOT NULL DEFAULT 0, `attribute` TINYINT UNSIGNED NOT NULL DEFAULT 0, `identify` SMALLINT NOT NULL DEFAULT 1, `card0` INT UNSIGNED NOT NULL DEFAULT 0, `card1` INT UNSIGNED NOT NULL DEFAULT 0, `card2` INT UNSIGNED NOT NULL DEFAULT 0, `card3` INT UNSIGNED NOT NULL DEFAULT 0, `start_price` INT UNSIGNED NOT NULL, `top_bid` INT UNSIGNED NOT NULL DEFAULT 0, `top_char_id` INT UNSIGNED NOT NULL DEFAULT 0, `top_name` VARCHAR(30) NOT NULL DEFAULT '', `made_at` DATETIME NOT NULL, `ends_at` DATETIME NOT NULL, `state` VARCHAR(8) NOT NULL DEFAULT 'open', KEY `state_ends` (`state`, `ends_at`)) ENGINE=InnoDB";
+	query_sql "CREATE TABLE IF NOT EXISTS `umiro_athena_revives` (`account_id` INT UNSIGNED NOT NULL PRIMARY KEY, `revives` INT UNSIGNED NOT NULL DEFAULT 0, `last_at` DATETIME NULL) ENGINE=InnoDB";
+	// The triggers: an item the game deletes from a dead character (not revived, not yet auctioned, out of the game for 2 minutes, on a
+	// world with one slot) becomes a lot. That covers the 100-hour auction below and a member deleting the dead character.
+	.@when$ = "d.`revived_at` IS NULL AND d.`auctioned_at` IS NULL AND d.`died_at` < UTC_TIMESTAMP() - INTERVAL 2 MINUTE AND (SELECT `v` FROM `umiro_world_info` WHERE `k` = 'char_slots') < 2";
+	.@cols$ = "(`from_name`, `nameid`, `amount`, `refine`, `attribute`, `identify`, `card0`, `card1`, `card2`, `card3`, `start_price`, `made_at`, `ends_at`)";
+	.@vals$ = "d.`name`, OLD.`nameid`, OLD.`amount`, OLD.`refine`, OLD.`attribute`, OLD.`identify`, OLD.`card0`, OLD.`card1`, OLD.`card2`, OLD.`card3`, 0, UTC_TIMESTAMP(), UTC_TIMESTAMP() + INTERVAL 24 HOUR";
+	query_sql "DROP TRIGGER IF EXISTS `umiro_dead_inventory`";
+	query_sql "CREATE TRIGGER `umiro_dead_inventory` BEFORE DELETE ON `inventory` FOR EACH ROW INSERT INTO `umiro_athena_lots` " + .@cols$ + " SELECT " + .@vals$ + " FROM `umiro_athena_dead` d JOIN `char` c ON c.`char_id` = d.`char_id` WHERE d.`char_id` = OLD.`char_id` AND c.`online` = 0 AND " + .@when$;
+	query_sql "DROP TRIGGER IF EXISTS `umiro_dead_cart`";
+	query_sql "CREATE TRIGGER `umiro_dead_cart` BEFORE DELETE ON `cart_inventory` FOR EACH ROW INSERT INTO `umiro_athena_lots` " + .@cols$ + " SELECT " + .@vals$ + " FROM `umiro_athena_dead` d JOIN `char` c ON c.`char_id` = d.`char_id` WHERE d.`char_id` = OLD.`char_id` AND c.`online` = 0 AND " + .@when$;
+	query_sql "DROP TRIGGER IF EXISTS `umiro_dead_storage`";
+	query_sql "CREATE TRIGGER `umiro_dead_storage` BEFORE DELETE ON `storage` FOR EACH ROW INSERT INTO `umiro_athena_lots` " + .@cols$ + " SELECT " + .@vals$ + " FROM `umiro_athena_dead` d WHERE d.`account_id` = OLD.`account_id` AND NOT EXISTS (SELECT 1 FROM `char` o WHERE o.`account_id` = OLD.`account_id` AND o.`online` = 1) AND " + .@when$ + " LIMIT 1";
+	// A dead character deleted by its member: its storage goes too, and the auction starts now.
+	query_sql "DROP TRIGGER IF EXISTS `umiro_dead_char`";
+	query_sql "CREATE TRIGGER `umiro_dead_char` BEFORE DELETE ON `char` FOR EACH ROW BEGIN IF EXISTS (SELECT 1 FROM `umiro_athena_dead` d WHERE d.`char_id` = OLD.`char_id` AND " + .@when$ + ") THEN DELETE FROM `storage` WHERE `account_id` = OLD.`account_id`; UPDATE `umiro_athena_dead` SET `auctioned_at` = UTC_TIMESTAMP() WHERE `char_id` = OLD.`char_id`; END IF; END";
+	bindatcmd "onelife", strnpcinfo(3) + "::OnOneLife", 99, 99;
+	end;
+
+OnPCLoginEvent:
+	// One life: a character that died on the last episode doesn't come back unless its member revived it.
+	if (query_sql("SELECT IF(`auctioned_at` IS NULL, 0, 1), TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), `died_at` + INTERVAL 100 HOUR) FROM `umiro_athena_dead` WHERE `char_id` = " + getcharid(0) + " AND `revived_at` IS NULL", .@gone, .@left) > 0) {
+		.@price = callfunc("F_UmiRevivePrice", getcharid(3));
+		if (callfunc("F_UmiCharSlots") >= 2) dispbottom "[Athena's Server] Unavailable: dead. Revive? = " + .@price + " Union Tokens, in the umiRO window on uminion.com. Until then, play your other character.";
+		else if (.@gone[0] || .@left[0] <= 0) dispbottom "[Athena's Server] Unavailable: dead. Everything it had has gone to the Auctioneer in Al De Baran's Clock Tower. Revive? = " + .@price + " Union Tokens, in the umiRO window, or make a new character.";
+		else dispbottom "[Athena's Server] Unavailable: dead. Revive? = " + .@price + " Union Tokens, in the umiRO window on uminion.com (" + (.@left[0] / 60) + " hours left before its belongings go to the Auctioneer).";
+		sleep2 2500;
+		atcommand "@kick " + strcharinfo(0);
+		end;
+	}
+	// The episode this member picked in the umiRO window (kept in the classic server's database for both of Athena's servers).
+	@umi_choice = 0;
+	if (query_sql("SELECT `step` FROM `" + callfunc("F_UmiAthenaDb") + "`.`umiro_athena_choice` WHERE `account_id` = " + getcharid(3), .@ch) > 0) @umi_choice = .@ch[0];
+	// Two servers, each episode its own switch (Salem, 2026-12-28): an episode that is switched off is closed for now (maintenance),
+	// and so is this whole server when none of its episodes is on. Game Masters still come in.
+	if (getgroupid() < 99) {
+		.@why$ = "";
+		if (@umi_choice > 0 && !callfunc("F_UmiEpisodeServes", @umi_choice)) .@why$ = callfunc("F_UmiEpisodeName", @umi_choice) + " runs on Athena's other server. Pick it again in the umiRO window on uminion.com.";
+		else if (@umi_choice > 0 && !callfunc("F_UmiEpisodeIsOpen", @umi_choice)) .@why$ = callfunc("F_UmiEpisodeName", @umi_choice) + " is closed for now (maintenance). Pick another episode in the umiRO window on uminion.com.";
+		else if (!$@umi_open_top) .@why$ = "This part of Athena's Server (" + (checkre(0) ? "Chapters 5 to 7" : "Chapters 1 to 4") + ") is closed for now (maintenance). Pick another episode in the umiRO window on uminion.com.";
+		if (.@why$ != "") {
+			dispbottom "[Athena's Server] Unavailable: " + .@why$;
+			sleep2 2500;
+			atcommand "@kick " + strcharinfo(0);
+			end;
+		}
+	}
+	.@play = callfunc("F_UmiPlayStep");
+	.@now = callfunc("F_UmiEpisodeNow");
+	if (umi_last_step && umi_last_step != .@play) {
+		sc_end SC_ALL; // buffs from another episode don't come along
+		dispbottom "[Athena's Server] You moved to " + callfunc("F_UmiEpisodeName", .@play) + ": buffs from the episode you came from were taken off.";
+	}
+	umi_last_step = .@play;
+	// ~~Only when playing an earlier episode~~: any character whose class came later than the episode it plays.
+	if (getgroupid() < 99 && callfunc("F_UmiJobStep", Class) > .@play) {
+		dispbottom "[Athena's Server] Unavailable: " + jobname(Class) + " opens at " + callfunc("F_UmiEpisodeName", callfunc("F_UmiJobStep", Class)) + ", so it can't be played in " + callfunc("F_UmiEpisodeName", .@play) + ". Pick a later episode in the umiRO window, or make a new character for this one.";
+		sleep2 2500;
+		atcommand "@kick " + strcharinfo(0);
+		end;
+	}
+	if (.@play < .@now) {
+		dispbottom "[Athena's Server] You're playing " + callfunc("F_UmiEpisodeName", .@play) + " (this server's newest open episode is " + callfunc("F_UmiEpisodeName", .@now) + "). Lands, classes and items from later episodes are unavailable here.";
+		if (callfunc("F_UmiEpisodeStageOf", strcharinfo(3)) > .@play) warp "prontera", 156, 191;
+		callfunc "F_UmiEpisodeItems";
+		addtimer 10000, strnpcinfo(3) + "::OnItems";
+		end;
+	}
+	callfunc "F_UmiEpisodeItems"; // the newest episode here can still be earlier than a moved character's items
+	end;
+
+OnItems:
+	callfunc "F_UmiEpisodeItems";
+	if (callfunc("F_UmiPlayStep") < callfunc("F_UmiEpisodeNow")) addtimer 10000, strnpcinfo(3) + "::OnItems";
+	end;
+
+OnPCDieEvent:
+	if (!callfunc("F_UmiOneLife") || getgroupid() >= 99) end;
+	query_sql "INSERT INTO `umiro_athena_dead` (`char_id`, `account_id`, `name`, `died_at`) VALUES (" + getcharid(0) + ", " + getcharid(3) + ", '" + escape_sql(strcharinfo(0)) + "', UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE `died_at` = UTC_TIMESTAMP(), `revived_at` = NULL, `auctioned_at` = NULL";
+	logmes "umiRO one life: " + strcharinfo(0) + " died on Athena's Server";
+	.@price = callfunc("F_UmiRevivePrice", getcharid(3));
+	if (callfunc("F_UmiCharSlots") >= 2) dispbottom "[Athena's Server] Your character died, and on the last episode that is the end until you revive it: " + .@price + " Union Tokens in the umiRO window. Your other character can play meanwhile.";
+	else dispbottom "[Athena's Server] Your character died, and on the last episode that is the end. Within 100 hours you can revive it for " + .@price + " Union Tokens in the umiRO window; after 100 hours, or if you delete it to make a new character, everything it had goes to the Auctioneer in Al De Baran's Clock Tower.";
+	sleep2 6000;
+	atcommand "@kick " + strcharinfo(0);
+	end;
+
+OnOneLife:
+	if (.@atcmd_parameters$[0] == "on") $umi_onelife_test = 1;
+	else if (.@atcmd_parameters$[0] == "off") $umi_onelife_test = 0;
+	dispbottom "One life on Athena's Server: " + (callfunc("F_UmiOneLife") ? "on" : "off") + (callfunc("F_UmiEpisodeNow") >= 201 ? " (the last episode is open)" : ($umi_onelife_test ? " (Game Master's test switch)" : "")) + ". Use @onelife on or @onelife off.";
+	end;
+}
+
+// The Auctioneer: first floor of the Clock Tower in Al De Baran, by the way in from the town. No PvP here (umiro_pvp_odin.txt leaves
+// c_tower1 out); monsters still can attack.
+c_tower1,199,163,4	script	Auctioneer#umiro	4_M_KHMAN,{
+	mes "[Auctioneer]";
+	mes "When a hero of Athena's Server falls on the last episode and isn't revived within 100 hours, everything they had comes here.";
+	mes "Each lot takes bids for 24 hours. The highest bid wins and the lot comes to you by mail. You pay when you bid; if someone bids more, your zeny comes back by mail.";
+	next;
+	.@n = query_sql("SELECT `id`, `nameid`, `amount`, `refine`, `start_price`, `top_bid`, GREATEST(0, TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), `ends_at`)), `from_name`, `top_char_id` FROM `umiro_athena_lots` WHERE `state` = 'open' AND `start_price` > 0 ORDER BY `ends_at` LIMIT 60", .@id, .@item, .@amount, .@refine, .@start, .@top, .@left, .@from$, .@topchar);
+	if (.@n < 1) {
+		mes "[Auctioneer]";
+		mes "There's nothing up for bids right now.";
+		close;
+	}
+	.@menu$ = "";
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@price = .@top[.@i] ? .@top[.@i] : .@start[.@i];
+		.@menu$ += (.@refine[.@i] ? "+" + .@refine[.@i] + " " : "") + getitemname(.@item[.@i]) + (.@amount[.@i] > 1 ? " x" + .@amount[.@i] : "") + " - " + F_InsertComma(.@price) + "z, " + (.@left[.@i] / 60) + "h" + (.@left[.@i] % 60) + "m left:";
+	}
+	.@s = select(.@menu$ + "Leave") - 1;
+	if (.@s >= .@n) close;
+	.@least = .@top[.@s] ? .@top[.@s] + max(1, .@top[.@s] / 20) : .@start[.@s];
+	mes "[Auctioneer]";
+	mes (.@refine[.@s] ? "+" + .@refine[.@s] + " " : "") + getitemname(.@item[.@s]) + (.@amount[.@s] > 1 ? " x" + .@amount[.@s] : "") + ", from " + .@from$[.@s] + ".";
+	mes (.@top[.@s] ? "Highest bid: " + F_InsertComma(.@top[.@s]) + " zeny" + (.@topchar[.@s] == getcharid(0) ? " (yours)." : ".") : "No bids yet; it starts at " + F_InsertComma(.@start[.@s]) + " zeny.");
+	mes "The lowest bid now is " + F_InsertComma(.@least) + " zeny.";
+	next;
+	if (input(.@bid, .@least, max(.@least, Zeny)) != 0 || .@bid < .@least) {
+		mes "[Auctioneer]";
+		mes (Zeny < .@least ? "You don't have enough zeny for that lot." : "That's below the lowest bid.");
+		close;
+	}
+	Zeny -= .@bid;
+	// Only if nobody bid in the meantime: the lot still has the bid we read.
+	query_sql "UPDATE `umiro_athena_lots` SET `top_bid` = " + .@bid + ", `top_char_id` = " + getcharid(0) + ", `top_name` = '" + escape_sql(strcharinfo(0)) + "' WHERE `id` = " + .@id[.@s] + " AND `state` = 'open' AND `top_bid` = " + .@top[.@s] + " AND `ends_at` > UTC_TIMESTAMP()";
+	if (query_sql("SELECT `top_char_id`, `top_bid` FROM `umiro_athena_lots` WHERE `id` = " + .@id[.@s], .@nowchar, .@nowbid) < 1 || .@nowchar[0] != getcharid(0) || .@nowbid[0] != .@bid) {
+		Zeny += .@bid;
+		mes "[Auctioneer]";
+		mes "Someone bid on that lot just now, or its time ran out. Your zeny is back with you. Have another look.";
+		close;
+	}
+	if (.@topchar[.@s] && .@top[.@s]) callfunc "F_UmiAuctionMail", .@topchar[.@s], "Outbid at the Auctioneer", "Someone bid more for " + getitemname(.@item[.@s]) + ". Here is your " + .@top[.@s] + " zeny back.", .@top[.@s], 0;
+	mes "[Auctioneer]";
+	mes "Your bid of " + F_InsertComma(.@bid) + " zeny is the highest. If nobody bids more before the lot ends, it comes to you by mail.";
+	close;
+
+OnInit:
+	initnpctimer;
+	end;
+
+// Every minute: dead characters past 100 hours go up for auction (one slot only); ended lots go to their winners.
+OnTimer60000:
+	initnpctimer;
+	freeloop(1);
+	if (callfunc("F_UmiCharSlots") < 2) {
+		.@d = query_sql("SELECT d.`char_id`, d.`account_id`, d.`name` FROM `umiro_athena_dead` d JOIN `char` c ON c.`char_id` = d.`char_id` WHERE d.`revived_at` IS NULL AND d.`auctioned_at` IS NULL AND d.`died_at` <= UTC_TIMESTAMP() - INTERVAL 100 HOUR AND c.`online` = 0 LIMIT 5", .@cid, .@aid, .@cname$);
+		for (.@i = 0; .@i < .@d; .@i++) {
+			// The triggers above turn each deleted item into a lot.
+			query_sql "DELETE FROM `inventory` WHERE `char_id` = " + .@cid[.@i];
+			query_sql "DELETE FROM `cart_inventory` WHERE `char_id` = " + .@cid[.@i];
+			query_sql "DELETE FROM `storage` WHERE `account_id` = " + .@aid[.@i];
+			query_sql "UPDATE `umiro_athena_dead` SET `auctioned_at` = UTC_TIMESTAMP() WHERE `char_id` = " + .@cid[.@i];
+			logmes "umiRO one life: " + .@cname$[.@i] + "'s belongings went to the Auctioneer after 100 hours";
+		}
+	}
+	// New lots (from the loop above or a deleted dead character) get their starting price (the item's sell price) and an announcement.
+	.@p = query_sql("SELECT `id`, `nameid`, `amount`, `from_name` FROM `umiro_athena_lots` WHERE `start_price` = 0 LIMIT 500", .@pid, .@pn, .@pa, .@pfrom$);
+	for (.@i = 0; .@i < .@p; .@i++) {
+		// (max() with an array element reads the rest of the array too, so plain ifs here.)
+		.@sell = getiteminfo(.@pn[.@i], ITEMINFO_SELL);
+		if (.@sell < 1) .@sell = 1;
+		.@amt = .@pa[.@i];
+		if (.@amt < 1) .@amt = 1;
+		query_sql "UPDATE `umiro_athena_lots` SET `start_price` = " + (.@sell * .@amt) + " WHERE `id` = " + .@pid[.@i];
+		if (.@pfrom$[.@i] != .@last$) announce "[Auctioneer] " + .@pfrom$[.@i] + "'s belongings are up for bids in the Clock Tower of Al De Baran (24 hours).", bc_all, "0xFFD700";
+		.@last$ = .@pfrom$[.@i];
+	}
+	.@e = query_sql("SELECT `id`, `nameid`, `amount`, `refine`, `attribute`, `identify`, `card0`, `card1`, `card2`, `card3`, `top_char_id`, `top_bid`, `from_name` FROM `umiro_athena_lots` WHERE `state` = 'open' AND `ends_at` <= UTC_TIMESTAMP() LIMIT 50", .@lid, .@lnid, .@lamt, .@lref, .@latt, .@lidf, .@lc0, .@lc1, .@lc2, .@lc3, .@ltop, .@lbid, .@lfrom$);
+	for (.@i = 0; .@i < .@e; .@i++) {
+		.@to = .@ltop[.@i];
+		.@state$ = "sold";
+		if (!.@to) {
+			.@state$ = "unsold";
+			if (query_sql("SELECT `char_id` FROM `char` WHERE `name` = 'StorytellingSalem' LIMIT 1", .@ss) > 0) .@to = .@ss[0];
+		}
+		if (.@to) {
+			callfunc "F_UmiAuctionMail", .@to, (.@state$ == "sold" ? "You won a lot at the Auctioneer" : "A lot nobody bid on"), "From " + .@lfrom$[.@i] + "'s belongings" + (.@state$ == "sold" ? ", for " + .@lbid[.@i] + " zeny." : "."), 0, .@lnid[.@i], .@lamt[.@i], .@lref[.@i], .@latt[.@i], .@lidf[.@i], .@lc0[.@i], .@lc1[.@i], .@lc2[.@i], .@lc3[.@i];
+			query_sql "UPDATE `umiro_athena_lots` SET `state` = 'done' WHERE `id` = " + .@lid[.@i];
+		} else {
+			query_sql "UPDATE `umiro_athena_lots` SET `state` = 'unsold' WHERE `id` = " + .@lid[.@i];
+		}
+	}
+	freeloop(0);
+	end;
+}
+
+// A mail from the Auctioneer: getarg(0) character id, (1) title, (2) message, (3) zeny, then an item (nameid, amount, refine,
+// attribute, identify, card0..3) or nameid 0 for none.
+function	script	F_UmiAuctionMail	{
+	if (query_sql("SELECT `name` FROM `char` WHERE `char_id` = " + getarg(0), .@to$) < 1) return 0;
+	query_sql "INSERT INTO `mail` (`send_name`, `send_id`, `dest_name`, `dest_id`, `title`, `message`, `time`, `status`, `zeny`, `type`) VALUES ('Auctioneer', 0, '" + escape_sql(.@to$[0]) + "', " + getarg(0) + ", '" + escape_sql(getarg(1)) + "', '" + escape_sql(getarg(2)) + "', UNIX_TIMESTAMP(), 0, " + getarg(3) + ", 0)";
+	query_sql "SELECT LAST_INSERT_ID()", .@mail;
+	if (getarg(4, 0)) query_sql "INSERT INTO `mail_attachments` (`id`, `index`, `nameid`, `amount`, `refine`, `attribute`, `identify`, `card0`, `card1`, `card2`, `card3`) VALUES (" + .@mail[0] + ", 0, " + getarg(4) + ", " + getarg(5, 1) + ", " + getarg(6, 0) + ", " + getarg(7, 0) + ", " + getarg(8, 1) + ", " + getarg(9, 0) + ", " + getarg(10, 0) + ", " + getarg(11, 0) + ", " + getarg(12, 0) + ")";
+	return .@mail[0];
+}

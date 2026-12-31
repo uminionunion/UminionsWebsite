@@ -1,0 +1,49 @@
+//===== umiRO Salem: the Guild Expedition ====================
+//= A board in the Union Hall (112,64). Each week (Thursday to Thursday, by the server's week number) every guild's members hunt
+//= together: every monster a member kills counts for the guild. At 1,000, each member can claim 10 Union Tokens (1500001)
+//= once that week. Counts are kept in server variables ($umi_gx_<guild id>, $umi_gx_week).
+//==================================================================
+
+umi_hall,112,64,4	script	Guild Expedition#umi	2_BULLETIN_BOARD,{
+	callsub S_Week;
+	.@gid = getcharid(2);
+	mes "[Guild Expedition]";
+	if (!.@gid) { mes "Guild members hunt together here: 1,000 monsters a week, and everyone in the guild earns 10 Union Tokens. Join a guild first."; close; }
+	.@have = getd("$umi_gx_" + .@gid);
+	mes "This week, " + strcharinfo(2) + " has hunted " + F_InsertComma(.@have > 1000 ? 1000 : .@have) + " of 1,000 monsters.";
+	mes (umi_gx_claimed == $umi_gx_week ? "You've claimed this week's reward." : (.@have >= 1000 ? "^008800Done! Claim your 10 Union Tokens.^000000" : "Every monster any member kills counts."));
+	next;
+	switch (select((.@have >= 1000 && umi_gx_claimed != $umi_gx_week ? "Claim my reward" : "") + ":" + (getgmlevel() >= 60 ? "(GM) Add 1,000 to my guild" : "") + ":Close")) {
+	case 1:
+		mes "[Guild Expedition]";
+		if (!checkweight(1500001, 10)) { mes "You're carrying too much."; close; }
+		umi_gx_claimed = $umi_gx_week;
+		callfunc "F_UmiOwe", 10;
+		mes "Well hunted! Here are 10 Union Tokens.";
+		close;
+	case 2:
+		setd "$umi_gx_" + .@gid, getd("$umi_gx_" + .@gid) + 1000;
+		mes "[Guild Expedition]";
+		mes "Added. " + strcharinfo(2) + " is at " + F_InsertComma(getd("$umi_gx_" + .@gid)) + ".";
+		close;
+	}
+	close;
+
+S_Week:
+	.@w = gettimetick(2) / 604800;
+	if ($umi_gx_week != .@w) {
+		// A new week: clear every guild's count.
+		.@n = query_sql("SELECT `guild_id` FROM `guild`", .@g);
+		for (.@i = 0; .@i < .@n; .@i++) setd "$umi_gx_" + .@g[.@i], 0;
+		$umi_gx_week = .@w;
+	}
+	return;
+
+OnNPCKillEvent:
+	.@gid = getcharid(2);
+	if (!.@gid) end;
+	callsub S_Week;
+	setd "$umi_gx_" + .@gid, getd("$umi_gx_" + .@gid) + 1;
+	if (getd("$umi_gx_" + .@gid) == 1000) announce "[Guild Expedition] Your guild hunted 1,000 monsters this week! Claim 10 Union Tokens at the board in the Union Hall.", bc_guild;
+	end;
+}

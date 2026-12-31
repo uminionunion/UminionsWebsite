@@ -11,7 +11,7 @@
      999999–9999999, 1000005–1000010  badge zoom toast, profile photo editor
      2147483000    BanNotice (PermaBan / UmiMatch ban)
      99000         the +18 badge (radio-engine.ts; front page only, hidden while the uHub is open; 13.060)
-     2147483646–7  top of the page: Snake, About/Terms page windows, radio takeover pieces, dialogs, popovers,
+     2147483646–7  top of the page: Snake, umiRO (the front page's "Play umiRO?" button), About/Terms page windows, radio takeover pieces, dialogs, popovers,
                    MemeBox zoom (~~the +18 badge~~, moved down in 13.060)
    A new piece should pick the step it belongs to above instead of a new number. */
 @tailwind base;

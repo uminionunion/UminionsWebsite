@@ -175,18 +175,26 @@ test('mobile viewport follows breakpoint changes and removes its listener on unm
 test('mobile footer orders Front Page, Stores, rotating Find a Pantry / TheWaterfallButton / Coming Soon and More', () => {
   const nav = findNode(node => ts.isJsxElement(node) && node.openingElement.tagName.getText(tree) === 'nav' && node.openingElement.getText(tree).includes('Mobile sections'));
   const createElement = (type, props, ...children) => ({ type, props: { ...props, children } });
-  const render = compile(`function navigation(mobileSection, setMobileSection, setCenterView, setBroadcastView, unreadChatrooms, bottomSlot, activateBannerButton) { return (${nav.getText(tree)}); }; navigation`, {
+  const render = compile(`function navigation(mobileSection, setMobileSection, setCenterView, setBroadcastView, unreadChatrooms, bottomSlot, activateBannerButton, bottomLeftEntry, handleProfileImageClick) { return (${nav.getText(tree)}); }; navigation`, {
     React: { createElement }, Megaphone: 'Megaphone', Anvil: 'Anvil', ShoppingCart: 'ShoppingCart', MoreHorizontal: 'MoreHorizontal',
     isAdmin: false, canAdminHub: false, canTraffic: false, isAdminHubOpen: false, // 22.034: the buttons follow canAdminHub / canTraffic
     setIsAdminHubOpen: () => {}, Shield: 'Shield', isTrafficOpen: false, setIsTrafficOpen: () => {}, Activity: 'Activity', // 13.056 (Salem J): members get no Admin button
     UDollarLogo: 'UDollarLogo', setIsWaterfallOpen: value => { waterfallOpened = value; }, // README-UnionWaterfall11.md
+    user: null, Avatar: 'Avatar', AvatarImage: 'AvatarImage', AvatarFallback: 'AvatarFallback', // MiniPatchOneMore: Home in the bottom-left slot
   });
   let waterfallOpened = false;
   let section = 'front';
   let center = 'settings';
   let broadcast = 'UnionRadio#15';
   const banners = [];
-  const renderNav = (slot = 'soon') => render(section, value => { section = value; }, value => { center = value; }, value => { broadcast = value; }, new Set([1]), slot, value => banners.push(value));
+  let homes = 0;
+  const renderNav = (slot = 'soon', bottomLeft = 0) => render(section, value => { section = value; }, value => { center = value; }, value => { broadcast = value; }, new Set([1]), slot, value => banners.push(value), bottomLeft, () => { homes++; });
+  // Salem (2026-12-28, MiniPatchOneMore E, F): the bottom-left slot takes turns: Front Page, then Home (the profile / log-in button).
+  const home = renderNav('soon', 1).props.children.flat().filter(node => node?.type === 'button')[0];
+  assert.equal(home.props.id, 'uhub-mobile-bottom-left');
+  assert.equal(home.props['data-mobile-home'], true);
+  home.props.onClick();
+  assert.equal(homes, 1);
   const buttons = renderNav().props.children.flat().filter(node => node?.type === 'button');
   assert.equal(buttons.length, 4);
   assert.equal(buttons.filter(node => node.props['aria-current'] === 'page').length, 1);
@@ -219,7 +227,7 @@ test('mobile footer orders Front Page, Stores, rotating Find a Pantry / TheWater
   // 13.056 (Salem J): top admins get a fifth button, Admin, right of More; it opens the Admin Hub.
   let adminOpened = false;
   let trafficOpened = false;
-  const adminNav = compile(`function navigation(mobileSection, setMobileSection, setCenterView, setBroadcastView, unreadChatrooms, bottomSlot, activateBannerButton) { return (${nav.getText(tree)}); }; navigation`, {
+  const adminNav = compile(`function navigation(mobileSection, setMobileSection, setCenterView, setBroadcastView, unreadChatrooms, bottomSlot, activateBannerButton, bottomLeftEntry = 0) { return (${nav.getText(tree)}); }; navigation`, {
     React: { createElement }, Megaphone: 'Megaphone', Anvil: 'Anvil', ShoppingCart: 'ShoppingCart', MoreHorizontal: 'MoreHorizontal',
     isAdmin: true, canAdminHub: true, canTraffic: true, isAdminHubOpen: false, // 22.034
     setIsAdminHubOpen: value => { adminOpened = value; }, Shield: 'Shield', isTrafficOpen: false, setIsTrafficOpen: value => { trafficOpened = value; }, Activity: 'Activity',

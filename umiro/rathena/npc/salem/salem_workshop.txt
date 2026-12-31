@@ -1,0 +1,103 @@
+//===== umiRO Salem: the Union Workshop ====================
+//= The Union Artisan in Union Town (126,146) makes things from what Salem's maps drop. Zeny and tokens only.
+//=   Union Elixir (1500029): 3 Union Pearls (1500025) + 1 Union Ledger Page (1500027) + 500z. Restores 30% HP and SP.
+//=   Union Travel Scroll (1500030): 2 Union Peak Feathers (1500020) + 2 Union Ledger Pages + 1,000z. Read it to go straight to one
+//=   of Salem's own places (F_UmiTravel, run by the hidden salem_travel NPC).
+//=   Union Masterwork Ring (1500031): a Union Shell Ring (1500026) + a Union Lantern (1500028) + 30 Union Tokens (1500001).
+//=   One ring with both rings' strengths.
+//=   Union Cocoa (1500034): 3 Union Snowflakes (1500032) + 300z. Restores 10% HP and SP, AGI +5 for 10 minutes.
+//= Workshop Apprentice (quest 70038, once per character): make 3 things here, for 10 Union Tokens.
+//==================================================================
+
+// Where a Union Travel Scroll can take you: Salem's own outdoor places.
+function	script	F_UmiTravel	{
+	if (getmapflag(strcharinfo(3), MF_NOWARP) || agitcheck() && getmapflag(strcharinfo(3), MF_GVG_CASTLE)) {
+		dispbottom "[Salem] The scroll won't work here.";
+		return 0;
+	}
+	mes "[Union Travel Scroll]";
+	mes "Where to?";
+	switch (select("Union Town:Union Hall:Union Fields:Union Orchard:Union Shore:Union Peak:Union Grove:Union Isle:Union Crypt:Union Frostfield:Union Sands:Union Forge:Union Marsh:Union Canyon:Union Tomb:Union Highlands:Union Clockworks:Union Abyss:Union Ruins:Union Glacier:Union Gardens:Union Keep:Stay here")) {
+	case 1: close2; warp "umi_town", 140, 145; return 1;
+	case 2: close2; warp "umi_hall", 102, 40; return 1;
+	case 3: close2; warp "umi_fild", 200, 200; return 1;
+	case 4: close2; warp "umi_fild2", 200, 200; return 1;
+	case 5: close2; warp "umi_shore", 199, 201; return 1;
+	case 6: close2; warp "umi_peak", 199, 199; return 1;
+	case 7: close2; warp "umi_grove", 140, 200; return 1;
+	case 8: close2; warp "umi_isle", 70, 66; return 1;
+	case 9: close2; warp "umi_crypt", 120, 240; return 1;
+	case 10: close2; warp "umi_frost", 146, 150; return 1;
+	case 11: close2; warp "umi_sands", 160, 200; return 1;
+	case 12: close2; warp "umi_forge", 126, 68; return 1;
+	case 13: close2; warp "umi_marsh", 203, 202; return 1;
+	case 14: close2; warp "umi_canyon", 200, 200; return 1;
+	case 15: close2; warp "umi_tomb", 150, 50; return 1;
+	case 16: close2; warp "umi_high", 200, 200; return 1;
+	case 17: close2; warp "umi_clock", 100, 100; return 1;
+	case 18: close2; warp "umi_abyss", 160, 160; return 1;
+	case 19: close2; warp "umi_ruins", 100, 100; return 1;
+	case 20: close2; warp "umi_glacier", 150, 150; return 1;
+	case 21: close2; warp "umi_garden", 150, 150; return 1;
+	case 22: close2; warp "umi_keep", 200, 200; return 1;
+	}
+	close2;
+	return 0;
+}
+
+// The Union Travel Scroll runs its menu here (an item's own script can't hold a dialog open); it's given back if you stay.
+-	script	salem_travel	-1,{
+	end;
+OnUse:
+	if (callfunc("F_UmiTravel") == 0) getitem 1500030, 1;
+	end;
+OnAtlas:
+	callfunc "F_UmiTravel"; // the Union Atlas (salem_atlas.txt) is never used up
+	end;
+}
+
+umi_town,126,146,4	script	Union Artisan#umi	4_M_REPAIR,{
+	mes "[Union Artisan]";
+	mes "Bring me what Salem's monsters carry, and I'll make something useful of it.";
+	if (umi_ws_made < 3 && !umi_ws_paid) mes "Make 3 things here and I'll pay you 10 Union Tokens for the practice.";
+	next;
+	switch (select("Union Elixir (3 Pearls, 1 Ledger Page, 500z)", "Union Travel Scroll (2 Peak Feathers, 2 Ledger Pages, 1,000z)", "Union Masterwork Ring (Shell Ring, Lantern, 30 tokens)", "Union Cocoa (3 Snowflakes, 300z)", "Goodbye")) {
+	case 1:
+		setarray .@need[0], 1500025, 3, 1500027, 1; .@z = 500; .@make = 1500029; break;
+	case 2:
+		setarray .@need[0], 1500020, 2, 1500027, 2; .@z = 1000; .@make = 1500030; break;
+	case 3:
+		mes "[Union Artisan]"; mes "Everything bought with Union Tokens comes from ^0000FFSalem^000000 now, outside the Payon weapon shop. The Masterwork Ring (Shell Ring, Lantern and 30 tokens) is there."; close; // round 153
+		setarray .@need[0], 1500026, 1, 1500028, 1, 1500001, 30; .@z = 0; .@make = 1500031; break;
+	case 4:
+		setarray .@need[0], 1500032, 3; .@z = 300; .@make = 1500034; break;
+	default:
+		close;
+	}
+	mes "[Union Artisan]";
+	.@n = getarraysize(.@need);
+	for (.@i = 0; .@i < .@n; .@i += 2) {
+		if (countitem(.@need[.@i]) < .@need[.@i + 1]) {
+			mes "You need " + .@need[.@i + 1] + " " + getitemname(.@need[.@i]) + "; you have " + countitem(.@need[.@i]) + ".";
+			close;
+		}
+	}
+	if (Zeny < .@z) { mes "That takes " + F_InsertComma(.@z) + "z as well."; close; }
+	if (!checkweight(.@make, 1)) { mes "Your bag is too heavy."; close; }
+	for (.@i = 0; .@i < .@n; .@i += 2) delitem .@need[.@i], .@need[.@i + 1];
+	Zeny -= .@z;
+	getitem .@make, 1;
+	umi_ws_made++;
+	mes "Done: one " + getitemname(.@make) + ".";
+	if (umi_ws_made >= 3 && !umi_ws_paid) {
+		umi_ws_paid = 1;
+		callfunc "F_UmiOwe", 10;
+		mes "That's three things made. Here are 10 Union Tokens: you're a Workshop Apprentice now.";
+		close2;
+		if (checkquest(70038) != -1) erasequest 70038;
+		end;
+	}
+	close2;
+	if (!umi_ws_paid && checkquest(70038) == -1) setquest 70038;
+	end;
+}

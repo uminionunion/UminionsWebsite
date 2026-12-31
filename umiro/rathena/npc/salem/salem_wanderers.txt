@@ -1,0 +1,222 @@
+//===== umiRO Salem: daily wanderers, city prowlers and PvP days ====================
+//= Rounds 134 to 136. The maps and monster pools are in npc/salem/salem_wanderers_list.txt (tools/gen-salem-wanderers.py):
+//= every field and dungeon that has monsters (431: rAthena's fields and dungeons and Salem's own lands), and 36 cities.
+//= Wanderers (round 134): every day at midnight Eastern (and when the server starts), each field and dungeon gets three random
+//=   monsters that don't live there, from other fields and dungeons, none of them bosses, near the map's own level (so a beginner
+//=   field gets beginner-to-middle monsters). They walk the map until they're defeated and don't come back that day; aggressive
+//=   kinds attack whoever they meet. The next day brings three others.
+//= City prowlers (round 135): every city gets one random non-boss monster a day, made aggressive whatever its kind, so it goes
+//=   for anyone standing about (AFK players included); Union Town's (where many new characters go first) is level 20 or lower. Cities
+//=   are never PvP.
+//= PvP days (round 136): every Sunday, Tuesday, Wednesday and Thursday (Salem's choice, Dec 24; first Mon, Wed, Fri), midnight to midnight Eastern, every field and dungeon is PvP:
+//=   players' attacks and skills can hit other players as well as monsters. Cities, castles, houses, Union Town, the Union Hall,
+//=   the arena, the Wilds Camp and other indoor places stay safe. A sign in Union Town (Field Watch, 126,140) says whether
+//=   today is a PvP day, the schedule, each city's prowler, and any field's or dungeon's wanderers; on PvP days everyone hears
+//=   it at midnight and when they log in.
+//= Game Masters can turn field PvP on or off at once and roll new wanderers and prowlers from the Field Watch, to test.
+//==================================================================
+
+-	script	Union Wanderers	-1,{
+	end;
+
+OnInit:
+	callfunc "F_UmiWanderList";
+	donpcevent strnpcinfo(3) + "::OnUmiNewDay";
+	end;
+
+OnClock0000:
+	donpcevent strnpcinfo(3) + "::OnUmiNewDay";
+	if (callfunc("F_UmiPvpDay"))
+		announce "[Salem] Today is a PvP day: on every field and dungeon, players can hit each other. Cities stay safe.", bc_all, "0xFF8866";
+	else
+		announce "[Salem] Today is a peaceful day on the fields and in the dungeons.", bc_all, "0x88FF88";
+	end;
+
+OnUmiNewDay:
+	callfunc "F_UmiWanderList";
+	freeloop(1);
+	// Wanderers: three per field and dungeon.
+	for (.@i = 0; .@i < $@umi_wd_n; .@i++) {
+		.@m$ = $@umi_wd_map$[.@i];
+		killmonster .@m$, strnpcinfo(3) + "::OnWanderer";
+		.@names$ = "";
+		deletearray .@got;
+		for (.@n = 0; .@n < 3; .@n++) {
+			for (.@try = 0; .@try < 20; .@try++) {
+				.@id = $@umi_wd_pool[rand($@umi_wd_lo[.@i], $@umi_wd_hi[.@i])];
+				if (!compare($@umi_wd_native$[.@i], "|" + .@id + "|") && inarray(.@got, .@id) < 0) break;
+			}
+			.@got[.@n] = .@id;
+			monster .@m$, 0, 0, "--ja--", .@id, 1, strnpcinfo(3) + "::OnWanderer";
+			.@names$ = .@names$ + (.@n ? ", " : "") + getmonsterinfo(.@id, MOB_NAME) + " (Lv " + getmonsterinfo(.@id, MOB_LV) + ")";
+		}
+		$@umi_wd_today$[.@i] = .@names$;
+		$@umi_wd_ids$[.@i] = .@got[0] + "," + .@got[1] + "," + .@got[2];
+	}
+	// City prowlers: one per city, always aggressive.
+	for (.@c = 0; .@c < $@umi_wd_cityn; .@c++) {
+		.@m$ = $@umi_wd_city$[.@c];
+		killmonster .@m$, strnpcinfo(3) + "::OnProwler";
+		.@id = $@umi_wd_prowl[rand($@umi_wd_prowln)];
+		// Union Town is where many new characters go first (round 152: they start in the Izlude Academy and take the Union Gate): its prowler is one of the low-level kinds (level 20 or lower).
+		if (.@m$ == "umi_town") for (.@try = 0; .@try < 50 && getmonsterinfo(.@id, MOB_LV) > 20; .@try++) .@id = $@umi_wd_prowl[rand($@umi_wd_prowln)];
+		monster .@m$, 0, 0, "--ja--", .@id, 1, strnpcinfo(3) + "::OnProwler";
+		if ($@mobid[0]) setunitdata $@mobid[0], UMOB_MODE, MD_CANMOVE|MD_CANATTACK|MD_AGGRESSIVE|MD_CHANGETARGETMELEE|MD_CHANGETARGETCHASE;
+		$@umi_pw_today$[.@c] = getmonsterinfo(.@id, MOB_NAME) + " (Lv " + getmonsterinfo(.@id, MOB_LV) + ")";
+		$@umi_pw_id[.@c] = .@id;
+	}
+	freeloop(0);
+	// Wanderer bounty (round 145, made reachable Dec 25): a wanted wanderer on one field (not a dungeon, where a monster can
+	// stand in a pocket nobody can walk to). It is its own spawn, away from the field's edges, of a kind that doesn't live there
+	// and isn't one of today's three; when someone defeats it, another comes a minute later. 5 Union Tokens to each character
+	// who defeats one (once a day).
+	if ($@umi_wd_bounty_map$ != "") killmonster $@umi_wd_bounty_map$, strnpcinfo(3) + "::OnBounty";
+	for (.@try = 0; .@try < 200; .@try++) {
+		.@b = rand($@umi_wd_n);
+		if (compare($@umi_wd_map$[.@b], "_fild") || compare($@umi_wd_map$[.@b], "umi_w")) break;
+	}
+	explode(.@today$, $@umi_wd_ids$[.@b], ",");
+	for (.@try = 0; .@try < 50; .@try++) {
+		.@id = $@umi_wd_pool[rand($@umi_wd_lo[.@b], $@umi_wd_hi[.@b])];
+		if (!compare($@umi_wd_native$[.@b], "|" + .@id + "|") && inarray(.@today$, "" + .@id) < 0) break;
+	}
+	$@umi_wd_bounty_map$ = $@umi_wd_map$[.@b];
+	$@umi_wd_bounty_id = .@id;
+	$@umi_wd_bounty_day = gettime(DT_YYYYMMDD);
+	donpcevent strnpcinfo(3) + "::OnBountySpawn";
+	callfunc "F_UmiPvpApply", callfunc("F_UmiPvpDay");
+	end;
+
+// A monster with its own event doesn't count for "every monster" hooks, so these call them: the Union Daily Challenge's hunt
+// and the festival task. A wanderer also counts for the festival task in town-free maps only (F_UmiFestKill checks).
+OnWanderer:
+	if (!playerattached()) end;
+	callfunc "F_UmiDcBump", 0;
+	callfunc "F_UmiFestKill";
+	end;
+
+// The wanted wanderer: away from its field's edges, back a minute after each defeat.
+OnBountySpawn:
+	.@m$ = $@umi_wd_bounty_map$;
+	if (.@m$ == "" || mobcount(.@m$, strnpcinfo(3) + "::OnBounty")) end;
+	// Away from the edges, where pockets nobody can walk to are most often (most fields are 200 to 400 cells across).
+	.@x = -1;
+	getfreecell .@m$, .@x, .@y, 150, 150, 110, 110;
+	// getfreecell hands back the centre when it finds nothing, so check the cell it gave (round 151).
+	if (!checkcell(.@m$, .@x, .@y, CELL_CHKPASS)) getfreecell .@m$, .@x, .@y;
+	monster .@m$, .@x, .@y, "--ja--", $@umi_wd_bounty_id, 1, strnpcinfo(3) + "::OnBounty";
+	end;
+
+OnBounty:
+	if (playerattached()) {
+		callfunc "F_UmiDcBump", 0;
+		callfunc "F_UmiFestKill";
+		if (umi_wd_bounty_paid != $@umi_wd_bounty_day) {
+			umi_wd_bounty_paid = $@umi_wd_bounty_day;
+			callfunc "F_UmiOwe", 5; // Union Token
+			dispbottom "[Salem] Wanderer bounty: you defeated today's wanted " + getmonsterinfo($@umi_wd_bounty_id, MOB_NAME) + ". 5 Union Tokens!", 0xFFDD66;
+			mapannounce strcharinfo(3), "[Salem] " + strcharinfo(0) + " claimed today's wanderer bounty!", bc_map, "0xFFDD66";
+		} else dispbottom "[Salem] Wanderer bounty: you've claimed today's bounty already.";
+	}
+	sleep 60000;
+	donpcevent strnpcinfo(3) + "::OnBountySpawn";
+	end;
+
+// Town Defender (round 141): whoever defeats their city's prowler gets 2 Union Tokens (3 prowlers a day per account at most)
+// and the whole city hears it.
+OnProwler:
+	if (!playerattached()) end;
+	callfunc "F_UmiDcBump", 0;
+	.@m$ = strcharinfo(3);
+	umi_defended++;
+	if (#UMI_DEF_DAY != gettime(DT_YYYYMMDD)) { #UMI_DEF_DAY = gettime(DT_YYYYMMDD); #UMI_DEF_PAID = 0; }
+	mapannounce .@m$, "[Salem] " + strcharinfo(0) + " drove today's prowler out of town! Thank you, Town Defender.", bc_map, "0x88CCFF";
+	if (#UMI_DEF_PAID < 3) {
+		#UMI_DEF_PAID++;
+		callfunc "F_UmiOwe", 2; // Union Token
+		dispbottom "[Salem] Town Defender: 2 Union Tokens (" + #UMI_DEF_PAID + " of 3 prowlers paid today). Prowlers driven off in all: " + umi_defended + ".";
+	} else dispbottom "[Salem] Town Defender: you've been paid for 3 prowlers today. Prowlers driven off in all: " + umi_defended + ".";
+	end;
+
+OnPCLoginEvent:
+	if (callfunc("F_UmiPvpDay") && !getmapflag(strcharinfo(3), mf_town))
+		dispbottom "[Salem] Today is a PvP day: on every field and dungeon, players can hit each other. Cities stay safe.", 0xFF8866;
+	end;
+}
+
+// Is today a PvP day on the fields? Sunday, Tuesday, Wednesday and Thursday, unless a Game Master turned it on or off for the day
+// ($umi_pvp_force_day and $umi_pvp_force: 1 on, 2 off).
+function	script	F_UmiPvpDay	{
+	if ($umi_pvp_force_day == gettime(DT_YYYYMMDD) && $umi_pvp_force) return ($umi_pvp_force == 1);
+	.@d = gettime(DT_DAYOFWEEK);
+	return (.@d == SUNDAY || .@d == TUESDAY || .@d == WEDNESDAY || .@d == THURSDAY);
+}
+
+// Sets (getarg(0) 1) or clears (0) PvP on every field and dungeon in the list.
+function	script	F_UmiPvpApply	{
+	callfunc "F_UmiWanderList";
+	freeloop(1);
+	for (.@i = 0; .@i < $@umi_wd_n; .@i++) {
+		if (getarg(0)) { if (!getmapflag($@umi_wd_map$[.@i], mf_pvp)) setmapflag $@umi_wd_map$[.@i], mf_pvp; }
+		else if (getmapflag($@umi_wd_map$[.@i], mf_pvp)) removemapflag $@umi_wd_map$[.@i], mf_pvp;
+	}
+	freeloop(0);
+	return;
+}
+
+umi_town,126,140,4	script	Field Watch#umi	4_BOARD3,{
+	callfunc "F_UmiWanderList";
+	mes "[Field Watch]";
+	if (callfunc("F_UmiPvpDay")) mes "^FF0000Today is a PvP day^000000: on every field and dungeon, players can hit each other as well as monsters.";
+	else mes "^008800Today is peaceful^000000 on the fields and in the dungeons.";
+	mes "PvP days: every Sunday, Tuesday, Wednesday and Thursday, all day (Eastern). Cities, castles, houses and halls are always safe.";
+	mes "Every day three wandering monsters from other lands roam each field and dungeon, and one aggressive prowler roams each city.";
+	mes "Drive a city's prowler out and you're a Town Defender: 2 Union Tokens (3 prowlers a day at most).";
+	mes "^0000FFWanted today^000000: the wandering " + getmonsterinfo($@umi_wd_bounty_id, MOB_NAME) + " on " + $@umi_wd_bounty_map$ + ". 5 Union Tokens to each character who defeats it (once a day)." + (getgmlevel() >= 60 ? " #" + $@umi_wd_bounty_id : "");
+	next;
+	.@gm = (getgmlevel() >= 60);
+	switch (select("Today's city prowlers:Today's wanderers on a field or dungeon:This week's field hunters:" + (.@gm ? "(GM) Turn field PvP on for today" : "") + ":" + (.@gm ? "(GM) Turn field PvP off for today" : "") + ":" + (.@gm ? "(GM) New wanderers and prowlers now" : "") + ":" + (.@gm ? "(GM) Back to the normal PvP schedule" : "") + ":Goodbye")) {
+	case 1:
+		mes "[Field Watch]";
+		for (.@c = 0; .@c < $@umi_wd_cityn; .@c++) mes "- " + $@umi_wd_city$[.@c] + ": " + $@umi_pw_today$[.@c] + (.@gm ? " #" + $@umi_pw_id[.@c] : "");
+		close;
+	case 2:
+		mes "[Field Watch]";
+		mes "Which field or dungeon? (for example prt_fild08)";
+		next;
+		input .@m$;
+		.@i = inarray($@umi_wd_map$, .@m$);
+		mes "[Field Watch]";
+		if (.@i < 0) mes .@m$ + " isn't a field or dungeon I watch.";
+		else mes "Today on " + .@m$ + ": " + $@umi_wd_today$[.@i] + "." + (.@gm ? " (#" + $@umi_wd_ids$[.@i] + ")" : "");
+		close;
+	case 3:
+		mes "[Field Watch]";
+		mes "Field hunters this week (player defeats on PvP-day fields and dungeons; prizes by mail on Saturdays at 8 PM Eastern):";
+		for (.@i = 0; .@i < 5; .@i++)
+			if ($umi_fh_top_kills[.@i] > 0) mes (.@i + 1) + ". " + $umi_fh_top_name$[.@i] + ": " + $umi_fh_top_kills[.@i];
+		if (!$umi_fh_top_kills[0]) mes "Nobody yet this week.";
+		mes "Yours this week: " + (umi_fh_week_no == $umi_fh_week ? umi_fh_week_kills : 0) + ". Every 5 pay 1 Union Token (3 a day at most).";
+		close;
+	case 4:
+	case 5:
+		$umi_pvp_force_day = gettime(DT_YYYYMMDD);
+		$umi_pvp_force = (@menu == 4 ? 1 : 2);
+		callfunc "F_UmiPvpApply", (@menu == 4);
+		mes "[Field Watch]";
+		mes "Field and dungeon PvP is " + (@menu == 4 ? "on" : "off") + " for the rest of today.";
+		close;
+	case 6:
+		donpcevent "Union Wanderers::OnUmiNewDay";
+		mes "[Field Watch]";
+		mes "New wanderers and prowlers are out.";
+		close;
+	case 7:
+		$umi_pvp_force = 0; $umi_pvp_force_day = 0;
+		callfunc "F_UmiPvpApply", callfunc("F_UmiPvpDay");
+		mes "[Field Watch]";
+		mes "Field PvP follows the normal schedule again: today is " + (callfunc("F_UmiPvpDay") ? "a PvP day" : "peaceful") + ".";
+		close;
+	}
+	close;
+}

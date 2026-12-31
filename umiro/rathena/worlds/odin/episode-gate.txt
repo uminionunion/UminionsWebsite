@@ -1,0 +1,209 @@
+# umiRO Odin: true to Ragnarok Online's episodes, opened one step at a time by a Game Master (Salem, 2026-12-24).
+#
+# HOW THIS FILE WORKS (umiro/README.md Part 2, "Odin's episode switch", explains it in full):
+#   episode: E.C   Every line after it, until the next "episode:" line, belongs to Episode E, Chapter C (C is 1 when left out).
+#                  A chapter is one part of an episode, the way Gravity released Episode 10 in four parts (10.1 Einbroch ...
+#                  10.4 Hugel). Odin starts at Chapter 1, Episode 1, which is everything NOT listed here.
+#   map-prefix: X  Every map in rAthena's conf/maps_athena.conf whose name starts with X is closed until its step opens.
+#                  "[0-9]@" means the memorial (instance) dungeons such as 1@tower.
+#   job-script: Y  Every job-change script npc/jobs/Y... (or the era's npc/pre-re/jobs/Y...) is loaded, but its NPCs stay hidden
+#                  until its step opens.
+#   war-of-emperium: The War of Emperium (castle wars, Tuesdays and Saturdays 5:30 to 7:30 PM Eastern) starts at this step.
+#
+# The world's current step is kept in the game database (mapreg $umi_episode and $umi_chapter), so a restart keeps it.
+# Account 1 (StorytellingSalem) and other Game Masters of group 99 change it in game: talk to the "Episode Keeper" by the
+# Prontera fountain, or type @episode (shows it), @episode next, @episode back, @episode 3 4 (umiRO's Chapter 3, Episode 4) or
+# @episode step 103. The "episode: E.C" lines below are Gravity's numbers (the step's number, 10.3 = step 103); players see umiRO's own
+# names (Salem, 2026-12-28): the table in umiro/portal/lib.mjs ATHENA_STEP_NAMES and npc/umiro_episode_gate.txt F_UmiEpisodeNames.
+# Every class and when it opens: umiro/README-athena.md, "Classes: when each one opens, and how".
+# Nothing needs a rebuild to move Odin forward. Editing THIS file (to move a land to another step) needs a restart of Odin.
+#
+# Dates follow iRO's update history (umiRO's knowledge notes, episodes.md). Where Gravity never said which episode a class came
+# in (the 2-2 classes and Super Novice), umiRO puts them with the land their job change needs: 2-2 with Comodo (the Bard and
+# Dancer guilds are there; the Sage's is in Juno, which opens at Episode 5), Super Novice with Episode 4.
+
+episode: 2
+# Episode 2 - Lutie and the Toy Factory (Dec 2002)
+map-prefix: xmas
+map-prefix: niflxmas
+
+episode: 3
+# Episode 3 - Comodo and its beach caves (Feb 2003), and the 2-2 classes
+map-prefix: comodo
+map-prefix: cmd_
+map-prefix: beach_dun
+job-script: 2-2/
+
+episode: 4
+# Episode 4 - War of Emperium (Apr 2003): the WoE 1 castles and guild dungeons, Turtle Island, Super Novice
+war-of-emperium:
+map-prefix: prtg_cas
+map-prefix: payg_cas
+map-prefix: gefg_cas
+map-prefix: aldeg_cas
+map-prefix: gld_dun
+map-prefix: tur_dun
+job-script: novice/supernovice
+
+episode: 5
+# Episode 5 - Juno and Magma Dungeon (Jul 2003)
+map-prefix: yuno
+map-prefix: mag_dun
+
+episode: 6.1
+# Episode 6 - Beyond Rune-Midgarts, the Global Project (Oct 2003): Chapter 1 Amatsu, Chapter 2 Gonryun, Chapter 3 Louyang
+map-prefix: amatsu
+map-prefix: ama_
+episode: 6.2
+map-prefix: gonryun
+map-prefix: gon_
+episode: 6.3
+map-prefix: louyang
+map-prefix: lou_
+
+episode: 7
+# Episode 7 - Umbala and the Yggdrasil tree (Jan 2004)
+map-prefix: umbala
+map-prefix: um_
+map-prefix: yggdrasil
+
+episode: 8
+# Episode 8 - Niflheim, City of the Dead (Feb 2004)
+map-prefix: niflheim
+map-prefix: nif_
+
+episode: 9.1
+# Episode 9 - Rebirth (Apr 2004): Chapter 1 Valkyrie Hall, the transcendent classes and Jawaii; Chapter 2 Ayothaya (Oct 2004)
+map-prefix: valkyrie
+map-prefix: jawaii
+job-script: valkyrie
+job-script: 2-1a/
+job-script: 2-2a/
+episode: 9.2
+map-prefix: ayothaya
+map-prefix: ayo_
+
+episode: 10.1
+# Episode 10 - The Republic of Schwarzwald (2005-2006), in four chapters
+# Chapter 1 - Einbroch, Einbech and the airship (Mar 2005)
+map-prefix: einbroch
+map-prefix: einbech
+map-prefix: ein_
+map-prefix: airplane
+map-prefix: airport
+episode: 10.2
+# Chapter 2 - Lighthalzen, Rekenber and the Biolabs (Jun 2005)
+map-prefix: lighthalzen
+map-prefix: lhz_
+episode: 10.3
+# Chapter 3 - Noghalt: Thanatos Tower, Abyss Lake; TaeKwon, Star Gladiator and Soul Linker (Sep 2005)
+map-prefix: tha_
+map-prefix: thana
+map-prefix: abyss_
+job-script: 1-1e/taekwon
+job-script: 2-1e/
+job-script: 2-2e/
+episode: 10.4
+# Chapter 4 - Hugel, Odin Temple, Juperos and Kiel Hyre's land; then Ninja and Gunslinger (Jan to Mar 2006)
+map-prefix: hugel
+map-prefix: hu_
+map-prefix: odin_tem
+map-prefix: juperos
+map-prefix: jupe_
+map-prefix: kh_
+job-script: 1-1e/ninja
+job-script: 1-1e/gunslinger
+
+episode: 11.1
+# Episode 11 - The Religious Nation, Arunafeltz (2006-2007), in three chapters
+# Chapter 1 - Rachel, the Ice Cave and the WoE 2 castles of Schwarzwald
+map-prefix: rachel
+map-prefix: ra_
+map-prefix: ice_dun
+map-prefix: schg_
+map-prefix: sch_gld
+episode: 11.2
+# Chapter 2 - Veins, Thor's Volcano and the WoE 2 castles of Arunafeltz
+map-prefix: veins
+map-prefix: ve_
+map-prefix: thor_v
+map-prefix: arug_
+map-prefix: aru_gld
+episode: 11.3
+# Chapter 3 - Nameless Island and the Cursed Abbey
+map-prefix: nameless_
+map-prefix: abbey
+
+episode: 12.1
+# Episode 12 - Satan Morroc (Oct 2007): Chapter 1 Moscovia; Chapter 2 the first memorial dungeons (Dec 2007)
+map-prefix: moscovia
+map-prefix: mosk_
+episode: 12.2
+map-prefix: [0-9]@
+
+episode: 13.1
+# Episode 13 - the New World (2008-2009): Chapter 1 Ash Vacuum (Manuk, Splendide); Chapter 2 Nidhoggur's Nest, Gefenia,
+# Bossnia and the battlegrounds; Chapter 3 Brasilis and El Dicastes
+map-prefix: manuk
+map-prefix: man_
+map-prefix: splendide
+map-prefix: spl_
+map-prefix: mid_camp
+episode: 13.2
+map-prefix: nyd_
+map-prefix: gefenia
+map-prefix: bossnia
+map-prefix: turbo_
+map-prefix: bat_
+episode: 13.3
+map-prefix: brasilis
+map-prefix: bra_
+map-prefix: dicastes
+map-prefix: dic_
+
+# Renewal-era lands. Most are not in a pre-renewal world at all; they are listed so a renewal world with this file stays true too.
+# Classes of the renewal era (Salem, 2026-12-28: third and fourth classes "released during their appropriate chapters and episodes"):
+# the third classes (Rune Knight, Warlock ... Sura, Wanderer) and the expanded classes (Kagerou, Oboro, Rebellion, Super Novice
+# Expanded) with Chapter 5, Episode 1, where renewal begins; the Doram (Summoner) with Chapter 5, Episode 4; the fourth classes with
+# Chapter 6, Episode 1 (umiRO's own Fourth Class Mentor, npc/umiro_fourth_trial.txt, opens there). npc/umiro_athena.txt's
+# F_UmiJobStep keeps characters of a class out of an earlier episode the same way.
+episode: 14.1
+job-script: 3-1/
+job-script: 3-2/
+job-script: 2e/
+job-script: novice/supernovice_ex
+map-prefix: mora
+map-prefix: bif_
+map-prefix: dewata
+map-prefix: dew_
+map-prefix: job3_
+episode: 14.2
+map-prefix: eclage
+map-prefix: ecl_
+map-prefix: malaya
+map-prefix: ma_
+map-prefix: malangdo
+map-prefix: mal_
+episode: 15.1
+map-prefix: te_
+map-prefix: teg_
+episode: 16.2
+job-script: doram/
+map-prefix: verus
+map-prefix: lasagna
+map-prefix: lasa_
+map-prefix: rockrdg
+map-prefix: rockmi
+episode: 17.2
+map-prefix: harboro
+map-prefix: har_
+episode: 18
+map-prefix: oz_
+map-prefix: wolfvill
+episode: 19
+map-prefix: icecastle
+map-prefix: icas_
+map-prefix: jor_
+episode: 20
+map-prefix: herosria
+map-prefix: hero_

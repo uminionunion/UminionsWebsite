@@ -1,0 +1,81 @@
+//===== umiRO Salem: Union Guide (Union Town) and Guild Registrar (Union Hall) ==
+//= Union Guide: tells a new member what to do next for their level, what tokens buy, and when the next War of Emperium is.
+//= Guild Registrar: an Emperium for 30 Union Tokens, so new guilds can form for the daily War of Emperium
+//= (type /guild "Name" in the chat box with the Emperium in your inventory).
+//= Items by number (rAthena scripts need the number, not the name): 714 Emperium, 1500001 Union Token.
+//==================================================================
+
+umi_town,136,140,4	script	Union Guide#umi	4_F_KAFRA2,{
+	mes "[Union Guide]";
+	mes "Hi " + strcharinfo(0) + "! I help new members find their way around Salem.";
+	next;
+	switch (select("What should I do next?:What do Union Tokens buy?:When is the next War of Emperium?:What happens each day?:More things to do:Goodbye")) {
+	case 1:
+		mes "[Union Guide]";
+		if (BaseLevel < 20) {
+			mes "1. Get your starter kit from the Union Founder (north of here).";
+			mes "2. Collect the Union Daily Gift every day; it grows when you come back day after day.";
+			mes "3. Ask the Union Gatekeeper for the Union Fields: Umi the Guide and the Union Ranger have work for you.";
+		} else if (BaseLevel < 40) {
+			mes "1. The Union Orchard: the Orchard Keeper pays to chase off Apple Thieves, every day.";
+			mes "2. The Union Caverns: the Cavern Warden's daily patrol, and Sentry Badges for the Union Smith.";
+			mes "3. The Union Shore: the Shore Warden's daily cleanup, and Union Trivia in the Event Hall.";
+		} else {
+			mes "1. The Founder's Story: the Union Historian in the Union Hall.";
+			mes "2. The Deep Union Caverns and their Sentry Captain. Bring friends.";
+			mes "3. Join or found a guild and take a castle: War of Emperium runs every day at 5:30 PM Eastern.";
+		}
+		close;
+	case 2:
+		mes "[Union Guide]";
+		mes "Union Tokens come from Union monsters, quests, the daily gift, trivia, arena fights and town defense.";
+		mes "Spend them with the Union Exchange (supplies), the Quartermaster in the Union Hall (scrolls, gift boxes, the Union Crown),";
+		mes "the Union Smith (Union Badge Cape), the Union Tailor (costumes) and the Guild Registrar (Emperium).";
+		close;
+	case 3:
+		mes "[Union Guide]";
+		.@now = gettime(DT_HOUR) * 60 + gettime(DT_MINUTE);
+		if (agitcheck() || agitcheck2()) mes "^FF0000It's on right now^000000, until 7:30 PM Eastern. The WoE Herald in the Union Hall sends you to the castles.";
+		else {
+			.@wait = (17 * 60 + 30) - .@now;
+			if (.@wait < 0) .@wait += 24 * 60;
+			mes "Every day at 5:30 PM Eastern: that's in " + (.@wait / 60) + " hour(s) and " + (.@wait % 60) + " minute(s).";
+		}
+		close;
+	case 4:
+		mes "[Union Guide]";
+		mes "Every hour on the hour: Treasure Porings in the Union Fields, for 15 minutes.";
+		mes "Noon, 3 PM and 9 PM: Apple Thieves raid Union Town. Clear them and everyone in town is paid.";
+		mes "5:30 to 7:30 PM: War of Emperium in every castle; the results are announced at the end.";
+		mes "Sundays at 8 PM: the Union Arena's weekly champions get their prizes by mail.";
+		mes "Midnight: the daily gift, daily quests, trivia and the post start over. (All times Eastern.)";
+		close;
+	case 5:
+		mes "[Union Guide]";
+		mes "- The Passport Clerk here stamps your Union Passport for every Salem place you visit.";
+		mes "- The Union Cartographer gives a treasure map each week; dig with a Union Shovel.";
+		mes "- The Union Race on the Union Fields keeps the best times.";
+		mes "- The Vault Keeper in the Union Hall has a lever puzzle with daily treasure.";
+		mes "- The Hunter's Codex in the Union Hall pays for Salem's own monsters.";
+		mes "- Every house and store can be bought: the Property Registrar is right here in town.";
+		mes "- 3,000 quest givers wait on the fields and in dungeons; each quest is a point on the Quest Ranking board in Payon.";
+		close;
+	}
+	close;
+}
+
+umi_hall,90,52,4	script	Guild Registrar#umi	1_M_LIBRARYMASTER,{
+	mes "[Guild Registrar]";
+	mes "A guild needs an Emperium to be founded. Salem, outside the Payon weapon shop, sells them for 30 Union Tokens.";
+	mes "With the Emperium in your bag, type ^0000FF/guild \"Your Guild Name\"^000000 in the chat box.";
+	next;
+	if (select("Where do I get one?:Not now") == 2) close;
+	mes "[Guild Registrar]";
+	mes "Everything bought with Union Tokens comes from ^0000FFSalem^000000 now, outside the Payon weapon shop. The Emperium (30 tokens) is there."; close; // round 153
+	if (countitem(1500001) < 30) { mes "That's 30 Union Tokens. You have " + countitem(1500001) + "."; close; }
+	if (!checkweight(714, 1)) { mes "You can't carry it. Make some room."; close; }
+	delitem 1500001, 30;
+	getitem 714, 1;
+	mes "Here's your Emperium. Good luck in the castles!";
+	close;
+}

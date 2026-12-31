@@ -7,6 +7,8 @@
 //   Problems: store steps that failed (they are tried again every hour; payments are never retried).
 //   Million-Pixel switch and Chatroom 3 password (user id 1).
 //   v3.6.01 (README 22.021–22.023, user id 1): "Send the rest to WooCommerce" on the SKU report, and the WooCommerce items editor tab.
+//   22.082 (V4.01.10 MiiiiniPatch, user id 1 only): unionTokens: the uminionUnionTokenWallet (every unionToken spent in umiRO ends up here)
+//     and the log of every try: bought, spent, refused, failed, not enough, with why and where.
 import React, { useCallback, useEffect, useState } from 'react';
 import { X, RefreshCw } from 'lucide-react';
 import { Button } from '../../components/ui/button';
@@ -26,7 +28,7 @@ const api = async (path: string, init: RequestInit = {}) => {
 };
 const money = (cents: number) => `$${(Number(cents || 0) / 100).toFixed(2)}`;
 
-type Tab = 'skus' | 'payouts' | 'withdrawals' | 'problems' | 'switches' | 'woo'; // 22.047: + withdrawals
+type Tab = 'skus' | 'payouts' | 'withdrawals' | 'problems' | 'switches' | 'woo' | 'tokens'; // 22.047: + withdrawals; 22.082: + tokens
 
 export default function StoreAdminPanel({ onClose }: { onClose: () => void }) {
   const { user } = useAuth();
@@ -48,6 +50,7 @@ export default function StoreAdminPanel({ onClose }: { onClose: () => void }) {
       if (tab === 'problems') setData(await api('/api/store/admin/actions?problems=1'));
       if (tab === 'switches') setData({ pixel: isOne ? await api('/api/million-pixel/admin/open') : null });
       if (tab === 'woo') setData({}); // the editor loads its own list
+      if (tab === 'tokens') setData(isOne ? await api('/api/uniontokens/admin/wallet') : null); // 22.082
     } catch (error) { setNote((error as Error).message); setData(null); }
     finally { setBusy(false); }
   }, [tab, isOne]);
@@ -75,7 +78,7 @@ export default function StoreAdminPanel({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <div className="mb-2 flex flex-wrap gap-1" role="tablist">
-          {([['payouts', 'Seller payouts'], ['withdrawals', 'Withdrawals'], ['skus', 'SKU report'], ...(isOne ? [['woo', 'WooCommerce items']] as const : []), ['problems', 'Problems'], ['switches', 'Switches']] as const).map(([key, label]) => (
+          {([['payouts', 'Seller payouts'], ['withdrawals', 'Withdrawals'], ['skus', 'SKU report'], ...(isOne ? [['woo', 'WooCommerce items'], ['tokens', 'unionTokens']] as const : []), ['problems', 'Problems'], ['switches', 'Switches']] as const).map(([key, label]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
               className={`rounded px-3 py-1 text-xs font-semibold ${tab === key ? 'uhub-orange-shine bg-orange-600 text-black' : 'border border-gray-700'}`}>{label}</button>
           ))}
@@ -98,6 +101,7 @@ export default function StoreAdminPanel({ onClose }: { onClose: () => void }) {
                   </tr>))}
               </tbody></table>))}
           {tab === 'switches' && <Switches isOne={isOne} pixel={data?.pixel} act={act} />}
+          {tab === 'tokens' && isOne && data && <UnionTokenWallet report={data} />}
         </div>
       </div>
     </div>
@@ -332,6 +336,41 @@ function Switches({ isOne, pixel, act }: { isOne: boolean; pixel: any; act: (lab
           }))}>Give</Button>
         </div>
       </div>
+    </div>
+  );
+}
+
+// 22.082 (Salem 2026-12-30): "all people who buy anything with unionTokens; end up going to the uminionUnionTokenWallet that only user id 1 can
+// see from the admin hub when logged in. There is also logs for how many people tried to purchase, purchased, if it went through and or if it
+// failed and where or why." (GET /api/uniontokens/admin/wallet, uhub-api/server/union-tokens.ts)
+const RESULT_WORDS: Record<string, string> = { paid: 'went through', refused: 'refused', failed: 'failed', short: 'not enough tokens', refunded: 'refunded' };
+const SOURCE_WORDS: Record<string, string> = { woocommerce: 'Bought in the store', 'umiro-website': 'Spent in umiRO (website tokens)', 'umiro-game': 'Spent in umiRO (in-game tokens)', 'umiro-short': 'Tried in umiRO', 'umiro-website-failed': 'Spent in umiRO' };
+function UnionTokenWallet({ report }: { report: any }) {
+  const wallet = report.wallet || { tokens: 0, purchases: 0, bySource: [] };
+  return (
+    <div data-union-token-wallet className="space-y-3">
+      <div className="rounded border border-amber-500/60 p-2">
+        <p className="text-sm font-bold text-amber-300">{report.name}: {Number(wallet.tokens).toLocaleString()} unionTokens</p>
+        <p className="text-gray-300">From {Number(wallet.purchases).toLocaleString()} umiRO purchase{wallet.purchases === 1 ? '' : 's'}.{(wallet.bySource || []).map((s: any) => ` ${SOURCE_WORDS[s.source] || s.source}: ${s.tokens}.`).join('')}</p>
+        <p className="text-gray-400">Bought in UnionArena#{report.store}: {Number(report.bought?.tokens || 0).toLocaleString()} tokens by {report.bought?.people || 0} member{report.bought?.people === 1 ? '' : 's'}. Members hold {Number(report.heldByMembers || 0).toLocaleString()} now. {report.triedPeople || 0} member{report.triedPeople === 1 ? '' : 's'} tried a umiRO purchase.</p>
+      </div>
+      <table className="w-full"><thead><tr className="text-left text-gray-400"><th className="pr-2">What</th><th className="pr-2">Result</th><th className="pr-2">Times</th><th>People</th></tr></thead><tbody>
+        {(report.counts || []).map((c: any) => (
+          <tr key={`${c.source}-${c.result}`} className="border-b border-gray-800"><td className="pr-2">{SOURCE_WORDS[c.source] || c.source}</td><td className={`pr-2 ${c.result === 'paid' ? 'text-green-400' : c.result === 'failed' ? 'text-red-400' : 'text-amber-300'}`}>{RESULT_WORDS[c.result] || c.result}</td><td className="pr-2">{c.count}</td><td>{c.people}</td></tr>
+        ))}
+      </tbody></table>
+      {(report.log || []).length === 0 ? <p className="text-gray-400">No unionToken purchases yet.</p> : (
+        <table className="w-full"><tbody>
+          {report.log.map((l: any) => (
+            <tr key={l.id} className="border-b border-gray-800 align-top">
+              <td className="py-1 pr-2 text-gray-400">{String(l.created_at).slice(0, 16).replace('T', ' ')}</td>
+              <td className="pr-2">{l.username || (l.user_id ? `user ${l.user_id}` : 'guest')}</td>
+              <td className="pr-2">{l.what}{l.world ? ` (${l.world})` : ''}</td>
+              <td className="pr-2">{l.tokens}</td>
+              <td className={`pr-2 ${l.result === 'paid' ? 'text-green-400' : l.result === 'failed' ? 'text-red-400' : 'text-amber-300'}`}>{RESULT_WORDS[l.result] || l.result}</td>
+              <td className="text-gray-300">{l.reason || ''}</td>
+            </tr>))}
+        </tbody></table>)}
     </div>
   );
 }
