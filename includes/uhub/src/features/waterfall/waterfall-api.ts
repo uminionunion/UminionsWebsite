@@ -5,7 +5,7 @@ export type Job = {
   url: string | null; picture: string | null; pictureOriginal: string | null; title: string | null; company: string | null; location: string | null;
   companyWebsite: string | null; description: string | null; pay: string; postedByAi: boolean; underReview: boolean; createdAt: string;
   example: boolean; exampleNote: string | null; featured: boolean; applied: boolean; mine: boolean; applyInside: boolean; knownSite: boolean;
-  business: { name: string; location: string; website: string; logo_url: string | null; background_url: string | null; verified: boolean; tier: string; tierName: string; example: boolean } | null;
+  business: { name: string; location: string; website: string; logo_url: string | null; background_url: string | null; verified: boolean; tier: string; tierName: string; example: boolean; paid?: boolean } | null;
 };
 export type Experience = { role: string; years: number; where: string; notes: string };
 export type ContributorTier = 'base' | 'blue10' | 'purple25' | 'gold100';
@@ -20,7 +20,7 @@ export type SavedRole = { id: number; position: number; role: string; months: nu
   mainLanguage: string; multilingual: boolean; languages: string; hasResume: boolean; resumeKind: string | null; min: string; multipliers: string[] };
 export type Me = {
   profile: { id: number; code: string; isAi: boolean; looking: boolean; lookingUntil: string | null; listed: boolean; streakKeepsListed: boolean } | null;
-  roles: SavedRole[]; maxRoles: number; lookingDays: number; minBase: { hourlyCents: number; yearlyCents: number }; access: boolean; resumeTier: string; aiMailTokens: number; unionTokens: number;
+  roles: SavedRole[]; maxRoles: number; lookingDays: number; minBase: { hourlyCents: number; yearlyCents: number }; access: boolean; aiAccess: boolean; resumeTier: string; aiMailTokens: number; unionTokens: number;
   contributionsThisWeek: number; tier: ContributorTier; tierName: string; postsLeft: number; appliesLeft: number;
   business: null | { name: string; location: string; website: string; logo_url: string | null; background_url: string | null; verified: boolean; tier: string; tierName: string;
     status: 'waiting' | 'verified' | 'refused'; tierUntil: string | null; allowance: { tier: string; allowed: number; per: string; used: number; left: number } };

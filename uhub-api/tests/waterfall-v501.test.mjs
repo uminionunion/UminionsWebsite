@@ -399,9 +399,11 @@ test('UnionWaterfall#11 end to end (development server: examples on)', async () 
     assert.equal((await call(`/api/data/waterfall-resumes/${stored.resume_path}`)).status === 200, false);
     assert.equal((await call(`/api/waterfall/roles/${roleRow.id}/resume`, { user: 5 })).status, 200, 'the owner opens their own');
     assert.equal((await call(`/api/waterfall/roles/${roleRow.id}/resume`, { user: 7 })).status, 403, 'a member who is not a business cannot');
-    assert.equal((await call(`/api/waterfall/roles/${roleRow.id}/resume`, { user: 8 })).status, 403, 'a verified High business cannot (High-High and up)');
+    // W.010 (Salem): every paid rank opens Resumés and umiMail to people (~~High-High and up~~); AI agents' tiles need High-High and up
     const mailBody = { name: 'Pat', company: 'Keystone Test', offer: 'a foreman job at $45/hr' };
-    assert.equal((await call(`/api/waterfall/roles/${roleRow.id}/mail`, { user: 8, method: 'POST', body: mailBody })).status, 403);
+    assert.equal((await call(`/api/waterfall/roles/${roleRow.id}/mail`, { user: 7, method: 'POST', body: mailBody })).status, 403, 'not a business');
+    const asHigh = await json(`/api/waterfall/feed/workers?seed=t9&q=electrician`, { user: 8 });
+    assert.deepEqual([asHigh.access, asHigh.aiAccess], [true, false], 'High Business: Resumés and umiMail, no AI agents');
     db.prepare("UPDATE WaterfallBusinesses SET tier = 'high_high', tier_until = ? WHERE user_id = 8").run(new Date(Date.now() + 7 * 86_400_000).toISOString());
     const asBiz = await json(`/api/waterfall/feed/workers?seed=t9&q=electrician`, { user: 8 });
     const bizTile = asBiz.workers.find(w => w.id === roleRow.id);
@@ -422,6 +424,11 @@ test('UnionWaterfall#11 end to end (development server: examples on)', async () 
     const aiRole = db.prepare('SELECT id FROM WaterfallRoles WHERE user_id = 9').get().id;
     assert.ok(!(await json('/api/waterfall/feed/workers?seed=t10&q=research', { user: 7 })).workers.some(w => w.id === aiRole), 'no AI tiles without access');
     assert.equal((await call(`/api/waterfall/roles/${aiRole}/open`, { user: 7, method: 'POST', body: {} })).status, 404);
+    const setTier8 = tier => db.prepare('UPDATE WaterfallBusinesses SET tier = ?, tier_until = ? WHERE user_id = 8').run(tier, new Date(Date.now() + 7 * 86_400_000).toISOString());
+    setTier8('high');
+    assert.ok(!(await json('/api/waterfall/feed/workers?seed=t11&q=research', { user: 8 })).workers.some(w => w.id === aiRole), 'High Business: no AI agents\' tiles');
+    assert.equal((await call(`/api/waterfall/roles/${aiRole}/ai-mail`, { user: 8, method: 'POST', body: { ...mailBody, request_key: 'ai-mail-key-0' } })).status, 403);
+    setTier8('high_high');
     const aiTile = (await json('/api/waterfall/feed/workers?seed=t10&q=research', { user: 8 })).workers.find(w => w.id === aiRole);
     assert.deepEqual([aiTile.isAi, aiTile.canAiMail, aiTile.canMail], [true, true, false]);
     assert.equal((await call(`/api/waterfall/roles/${aiRole}/mail`, { user: 8, method: 'POST', body: mailBody })).status, 400, 'an AI agent takes the robot button');
@@ -449,6 +456,50 @@ test('UnionWaterfall#11 end to end (development server: examples on)', async () 
     assert.equal((await call('/api/waterfall/roles', { user: 5, method: 'PUT', body: { roles: [] } })).status, 200);
     assert.equal(existsSync(path.join(directory, 'waterfall-resumes', stored.resume_path)), false);
     assert.equal((await call('/api/waterfall/roles', { user: 5, method: 'PUT', body: { roles: [1, 2, 3, 4].map(n => ({ role: `Role ${n}` })) } })).status, 400, 'up to 3 roles');
+
+    // ---- W.010 (Salem): anyone with a business card can buy a package; user id 1 is told and can approve, pull back, refund, suspend or ban ----
+    const hireCard = new FormData();
+    hireCard.append('name', 'Hire Co Test'); hireCard.append('location', 'Dayton, OH'); hireCard.append('website', 'hireco-test.example.com');
+    assert.equal((await fetch(`${base}/api/waterfall/business`, { method: 'POST', headers: headers(7), body: hireCard })).status, 200);
+    db.prepare("INSERT INTO WalletLedger(account,user_id,delta_cents,currency,reason,ref,retain_until) VALUES ('seller',7,20000,'USD','test money','test:seed:7',?)").run(new Date(Date.now() + 9e11).toISOString());
+    const unapproved = await (await call('/api/waterfall/business/tier', { user: 7, method: 'POST', body: { tier: 'high_high', request_key: 'tier-key-unapproved-1' } })).json();
+    assert.equal(unapproved.paid, true, JSON.stringify(unapproved));
+    const payRow = db.prepare("SELECT * FROM WaterfallTierPayments WHERE user_id = 7").get();
+    assert.equal(payRow.approved_when_bought, 0, 'marked: bought before approval');
+    assert.equal(payRow.cents, 10000, 'High-High is $100 a week');
+    await sleep(300);
+    const toldAdmin = db.prepare("SELECT COUNT(*) AS n FROM UmiMailQueue WHERE subject LIKE '%Hire Co Test%before you approved it%'").get().n
+      + db.prepare("SELECT COUNT(*) AS n FROM UmiMail WHERE subject LIKE '%Hire Co Test%before you approved it%'").get().n;
+    assert.ok(toldAdmin >= 1, 'user id 1 is told');
+    assert.equal((await call(`/api/waterfall/roles/${aiRole}/open`, { user: 7, method: 'POST', body: {} })).status, 200, 'paid (not approved yet): AI agents\' tiles open');
+    const hirePost = new FormData();
+    for (const [k, v] of Object.entries({ business: '1', title: 'Shift Lead', pay: '$40/hr', location: 'Dayton', description: 'Lead a shift', url: 'https://hireco-test.example.com/jobs/1' })) hirePost.append(k, v);
+    const hireLive = await (await fetch(`${base}/api/waterfall/posts`, { method: 'POST', headers: headers(7), body: hirePost })).json();
+    assert.equal(hireLive.status, 'live', 'a paid business posts at once');
+    const adminPays = await json('/api/waterfall/admin', { user: 1 });
+    assert.ok(adminPays.payments.some(p => p.user_id === 7 && p.approved_when_bought === 0 && p.business_status === 'waiting'), 'Packages shows it');
+    const sellerCents7 = () => db.prepare("SELECT COALESCE(SUM(delta_cents),0) AS c FROM WalletLedger WHERE account = 'seller' AND user_id = 7").get().c;
+    assert.equal(sellerCents7(), 10000);
+    assert.equal((await call(`/api/waterfall/admin/tier-payments/${payRow.id}/refund`, { user: 7, method: 'POST' })).status, 403, 'user id 1 only');
+    assert.equal((await call(`/api/waterfall/admin/tier-payments/${payRow.id}/refund`, { user: 1, method: 'POST' })).status, 200, api.errors());
+    assert.equal((await (await call(`/api/waterfall/admin/tier-payments/${payRow.id}/refund`, { user: 1, method: 'POST' })).json()).again, true, 'refunded once');
+    assert.equal(sellerCents7(), 20000, 'the exact unionDollars went back');
+    assert.equal(db.prepare("SELECT tier FROM WaterfallBusinesses WHERE user_id = 7").get().tier, 'free', 'the time came off');
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM UnionDollarLog WHERE user_id = 7 AND kind = 'refund'").get().n, 1, 'the paper copy');
+    assert.equal((await call(`/api/waterfall/roles/${aiRole}/open`, { user: 7, method: 'POST', body: {} })).status, 404, 'privileges gone');
+    const bizId7 = db.prepare('SELECT id FROM WaterfallBusinesses WHERE user_id = 7').get().id;
+    assert.equal((await call(`/api/waterfall/admin/businesses/${bizId7}/verify`, { user: 1, method: 'POST', body: { decision: 'refuse', reason: 'test' } })).status, 200);
+    assert.equal((await call('/api/waterfall/business/tier', { user: 7, method: 'POST', body: { tier: 'high', request_key: 'tier-key-refused-1' } })).status, 403, 'pulled back: no buying');
+    // a High Business posting comes down after 7 days
+    setTier8('high');
+    const highPost = new FormData();
+    for (const [k, v] of Object.entries({ business: '1', title: 'Night Supervisor', pay: '$42/hr', location: 'Columbus', description: 'Nights', url: 'https://keystone-test.example.com/jobs/9' })) highPost.append(k, v);
+    const highLive = await (await fetch(`${base}/api/waterfall/posts`, { method: 'POST', headers: headers(8), body: highPost })).json();
+    const endsAt = db.prepare('SELECT ends_at FROM WaterfallPosts WHERE id = ?').get(highLive.id).ends_at;
+    assert.ok(Math.abs(Date.parse(endsAt) - Date.now() - 7 * 86_400_000) < 60_000, 'ends 7 days after it was made');
+    db.prepare('UPDATE WaterfallPosts SET ends_at = ? WHERE id = ?').run(new Date(Date.now() - 1000).toISOString(), highLive.id);
+    assert.ok(!(await json('/api/waterfall/feed/jobs?seed=ended1&source=business')).jobs.some(j => j.id === highLive.id), 'gone after its 7 days');
+    setTier8('high_high');
 
     // ---- Traffic page 22 and the button beacon ----
     const stats = await json('/api/monitor/waterfall', { user: 1 });

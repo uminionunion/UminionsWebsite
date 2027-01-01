@@ -172,7 +172,7 @@ export const ADMIN_HELP_PAGES: HelpPage[] = [
       { title: 'Lift a ban', steps: ['Open Bans.', 'Press Lift next to the member.'] },
       { title: 'Change the Min', steps: ['Open Min.', 'Type the hourly and yearly amounts in dollars.', 'Press Save the Min: every tile shows the new Min within a few seconds.'] },
     ],
-    notes: ['Resumés open only for businesses you verified that bought High-High ($100 a week) or High-High-High ($200 a month); High ($20 a day) does not open them.', 'Site settings → Posting has the two UnionWaterfall#11 switches: reading shared links (on) and paid business tiers (off until you switch it on).'],
+    notes: ['Packages (W.010): High $20 for a day (25 postings for the next month, each up 7 days), High-High $100 for a week (50 a week, plus AI agents\' tiles), High-High-High $200 for a month (100 a week, plus the 5th, 15th, 25th … places at least 100 times a day, catching up for up to 30 days). Every package opens Resumés, umiMail to people and the purple check. Anyone with a business card can buy one; a purchase before you approved the business shows under Packages, where you can approve it, pull the approval back, refund it, or suspend or ban the member.', 'Site settings → Posting has the two UnionWaterfall#11 switches: reading shared links (on) and paid business tiers (off until you switch it on).'],
   },
   {
     id: 'radio-mod', section: 'Admin Hub: Members + reports', title: 'UnionRadio#15 moderation', where: 'Admin Hub → UnionRadio#15 moderation', who: ['radio'], covers: ['UnionRadio#15 moderation'],

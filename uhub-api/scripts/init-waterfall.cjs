@@ -95,6 +95,11 @@ module.exports = function initWaterfall(db) {
 
     // v5.01.09 SOOOSMALLPATCH (Salem, 2027-01-01): the "Looking for Work?" switch (off to begin with; on = the member's tiles show for 30 days,
     // longer while a sharing streak lasts) and each member's roles (up to 3), each its own tile.
+    // W.010 (Salem, 2027-01-01 01:42 UTC): a High Business posting comes down after 7 days; each rank payment remembers whether the business
+    // was approved when it paid (anyone with a business card can buy; user id 1 is told) and whether user id 1 refunded it.
+    addColumn('WaterfallPosts', 'ends_at', 'TEXT');
+    addColumn('WaterfallTierPayments', 'approved_when_bought', 'INTEGER NOT NULL DEFAULT 1');
+    addColumn('WaterfallTierPayments', 'refunded_at', 'TEXT');
     addColumn('WaterfallProfiles', 'looking', 'INTEGER NOT NULL DEFAULT 0');
     addColumn('WaterfallProfiles', 'looking_until', 'TEXT');
     addColumn('WaterfallProfiles', 'roles_migrated', 'INTEGER NOT NULL DEFAULT 0');

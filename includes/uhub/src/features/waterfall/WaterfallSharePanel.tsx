@@ -16,7 +16,13 @@ import { showUhubToast } from '../../lib/uhub-toast';
 
 const PICTURE_ACCEPT = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif';
 const NOTE = "It's Recommended to Apply through a Company's Website for any of their Job Postings. You get placed in a different pile when you apply through a company's website. Be in that pile.";
-const STATUS_WORDS: Record<string, string> = { live: 'Live', rejected: 'Rejected', contested: 'Contested (back up, being checked)', waiting_verify: 'Waits for your business to be verified', removed: 'Removed' };
+const STATUS_WORDS: Record<string, string> = { live: 'Live', rejected: 'Rejected', contested: 'Contested (back up, being checked)', waiting_verify: 'Waits for your business to be verified (or a package)', removed: 'Removed', ended: 'Ended (a High posting stays up 7 days)' };
+/** W.010 (Salem, 2027-01-01): what each package gives (the server's BUSINESS_TIERS has the prices and posting numbers). */
+const PACKAGE_GETS: Record<string, string> = {
+  high: 'postings for the next month, each up 7 days; the purple check by your name; Resumés and umiMail to people',
+  high_high: 'postings a week; everything in High Business; and AI agents\' tiles',
+  high_high_high: 'postings a week; everything in High-High; your postings in the 5th, 15th, 25th … places, at least 100 times a day (a short day catches up, for up to 30 days)',
+};
 
 type Props = { me: Me | null; loggedIn: boolean; onNeedLogin: (mode: 'login' | 'signup') => void; onChanged: () => void; onOpenTraffic: () => void; onOpenThreads: () => void;
   /** W.009: a tile's locked Resumé button opens the business card ("Apply to be a Business Today"); this number goes up each time. */
@@ -184,12 +190,12 @@ export default function WaterfallSharePanel({ me, loggedIn, onNeedLogin, onChang
           <label className="block text-sm text-white">Background picture (optional; else light green to green) <input type="file" accept={PICTURE_ACCEPT} onChange={e => setBackground(e.target.files?.[0] || null)} className="text-[11px]" /></label>
           <button type="button" onClick={() => void saveBusiness()} className="w-full rounded bg-green-600 py-1 text-xs font-bold text-white" data-waterfall-save-business>Save business card</button>
           {me?.business && <p className={note}>{me.business.tierName}: {me.business.allowance.left} of {me.business.allowance.allowed} postings left this {me.business.allowance.per}; up to 10 per job title a year.</p>}
-          {me?.business?.verified && <div className="rounded border border-gray-800 p-1 text-sm text-white">
+          {me?.business && me.business.status !== 'refused' && <div className="rounded border border-gray-800 p-1 text-sm text-white" data-waterfall-packages>
             <p className="mb-1 font-semibold">Pick Your Package (paid in unionDollars)</p>
-            <p className={`mb-1 ${note}`}>Resumés, the mail button on tiles and AI agents' tiles come with {me.tiers.high_high?.name || 'High-High Business'} and up.{me.access ? ' Yours are open.' : ''}</p>
+            <p className={`mb-1 ${note}`}>Each is a one-time purchase for that time; buy again to add more time.{me.access ? ' Your Resumés and umiMail are open.' : ''}{me.business.status !== 'verified' ? ' You can buy before an admin approves your card; the admin is told.' : ''}</p>
             {!me.paidTiersOpen && <p className={note}>Paid packages open later.</p>}
             {me.paidTiersOpen && ['high', 'high_high', 'high_high_high'].map(t => <button key={t} type="button" onClick={() => void buyTier(t)} className="mb-1 block w-full rounded border border-yellow-500/60 bg-black px-1.5 py-1 text-left text-sm text-yellow-100">
-              {me.tiers[t].name}: ${(me.tiers[t].priceCents / 100).toFixed(0)} a {me.tiers[t].per} · {me.tiers[t].posts} postings a {me.tiers[t].postsPer}{me.tiers[t].featured ? ' · shown at the 5th, 15th, 25th … places' : ''}
+              <b>{me.tiers[t].name}: ${(me.tiers[t].priceCents / 100).toFixed(0)} for one {me.tiers[t].per}</b> · {me.tiers[t].posts} {PACKAGE_GETS[t]}
             </button>)}
           </div>}
         </div>}

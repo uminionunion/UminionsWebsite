@@ -59,9 +59,32 @@ test('rules: notes, roles, "Looking for Work?", Resumés and the ranks', async (
   const t = rules.BUSINESS_TIERS;
   assert.deepEqual([t.high.priceCents, t.high.per, t.high_high.priceCents, t.high_high.per, t.high_high_high.priceCents, t.high_high_high.per],
     [2000, 'day', 10000, 'week', 20000, 'month'], 'Salem (2027-01-01): $20 a day, $100 a week, $200 a month');
-  assert.equal(rules.tierAtLeast('high'), false, 'High does not open Resumés');
-  assert.equal(rules.tierAtLeast('high_high'), true);
-  assert.equal(rules.tierAtLeast('high_high_high'), true);
+  // W.010 (Salem, 01:42 UTC): 25 a month (each up 7 days), 50 a week, 100 a week; every paid rank opens Resumés; AI agents from High-High
+  assert.deepEqual([t.high.posts, t.high.postsPer, t.high_high.posts, t.high_high.postsPer, t.high_high_high.posts, t.high_high_high.postsPer], [25, 'month', 50, 'week', 100, 'week']);
+  assert.equal(rules.HIGH_POST_DAYS, 7);
+  assert.equal(rules.tierAtLeast('free'), false);
+  assert.equal(rules.tierAtLeast('high'), true, 'High opens Resumés and umiMail');
+  assert.equal(rules.tierAtLeast('high', rules.AI_TILES_MIN_TIER), false, 'but not AI agents');
+  assert.equal(rules.tierAtLeast('high_high', rules.AI_TILES_MIN_TIER), true);
+});
+
+test('rules (W.010): High-High-High shows 100 times a day, and a short day catches up for up to 30 days per payment', async () => {
+  const { featuredOwed, FEATURED_SHOWINGS_PER_DAY, FEATURED_OVERFLOW_DAYS } = await import('../dist/server/waterfall-rules.js');
+  const DAY = 86_400_000;
+  const start = Date.UTC(2027, 0, 1, 12);
+  const pay = [{ startsAt: new Date(start).toISOString(), endsAt: new Date(start + 30 * DAY).toISOString() }];
+  assert.equal(FEATURED_SHOWINGS_PER_DAY, 100);
+  assert.deepEqual(featuredOwed(pay, 0, start + 1000), { owed: 100, featured: true }, 'day 1 owes 100');
+  assert.deepEqual(featuredOwed(pay, 60, start + DAY + 1000), { owed: 140, featured: true }, 'day 1 showed 60: day 2 owes 100 + 40');
+  assert.equal(featuredOwed(pay, 3000, start + 29 * DAY).owed, 0, 'caught up');
+  assert.deepEqual(featuredOwed(pay, 2500, start + 35 * DAY), { owed: 500, featured: true }, 'after the month: still catching up');
+  assert.deepEqual(featuredOwed(pay, 3000, start + 35 * DAY), { owed: 0, featured: false }, 'nothing owed after the month: no more places');
+  assert.deepEqual(featuredOwed(pay, 0, start + (30 + FEATURED_OVERFLOW_DAYS) * DAY + 1000), { owed: 0, featured: false }, 'no catch-up after 30 days of it');
+  assert.deepEqual(featuredOwed([], 0, start), { owed: 0, featured: false });
+  const { orderJobs } = await import('../dist/server/waterfall-rules.js');
+  const cards = [...Array.from({ length: 12 }, (_, i) => ({ id: i + 1, isAi: false, featured: false, createdAt: `2027-01-${String(10 + i).padStart(2, '0')}`, featuredToday: 0 })),
+    { id: 80, isAi: false, featured: true, createdAt: '2027-01-01', featuredToday: 0, owed: 10 }, { id: 90, isAi: false, featured: true, createdAt: '2027-01-01', featuredToday: 0, owed: 400 }];
+  assert.equal(orderJobs(cards, 10)[4], 90, 'the business owed the most showings goes first');
 });
 
 test('the window: umiRO-style header, switch left of a plain X, share left, unionSpot right, readable boxes', async () => {
@@ -83,6 +106,10 @@ test('the window: umiRO-style header, switch left of a plain X, share left, unio
     assert.ok(tiles.includes(piece), piece);
   const share = await src('features/waterfall/WaterfallSharePanel.tsx');
   assert.ok(share.includes('Share work you found') && share.includes('data-waterfall-business-card') && share.includes('Pick Your Package'));
+  assert.ok(share.includes("me.business.status !== 'refused' && <div"), 'W.010: packages show before approval');
+  assert.ok(tiles.includes('data-waterfall-purple-check') && tiles.includes('text-purple-300'), 'W.010: the purple check by the name');
+  const adminPanel = await src('features/waterfall/WaterfallAdminPanel.tsx');
+  for (const piece of ["['packages', 'Packages']", 'Bought BEFORE you approved the business', '/api/waterfall/admin/tier-payments/', 'Pull back approval']) assert.ok(adminPanel.includes(piece), piece);
   const css = await src('index.css');
   assert.match(css, /\[data-waterfall-window\] input:not\(\[type="checkbox"\]\)[\s\S]*?background-color: #000 !important/, 'no white boxes');
   assert.match(css, /\[data-waterfall-window\] button:not\(\[class\*="bg-"\]\):not\(\[class\*="uhub-"\]\)/, 'no white buttons');

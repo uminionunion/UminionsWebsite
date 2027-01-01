@@ -1315,6 +1315,7 @@ export interface WaterfallPosts {
   posted_by_ai: Generated<number>; is_example: Generated<number>; example_look: string | null; views: Generated<number>; clicks: Generated<number>;
   applies: Generated<number>; contested_at: string | null; contest_note: string | null; decided_at: string | null; decided_by: number | null;
   created_at: Generated<string>; updated_at: string | null;
+  ends_at: string | null; // W.010: a High Business posting comes down 7 days after it was made
 }
 export interface WaterfallApplications { id: Generated<number>; post_id: number; user_id: number; method: string; thread_id: number | null; created_at: Generated<string>; }
 export interface WaterfallProfiles {
@@ -1327,7 +1328,8 @@ export interface WaterfallBusinesses {
   status: Generated<string>; verified_at: string | null; verified_by: number | null; refused_reason: string | null; tier: Generated<string>; tier_until: string | null;
   is_example: Generated<number>; created_at: Generated<string>; updated_at: string | null;
 }
-export interface WaterfallTierPayments { id: Generated<number>; user_id: number; tier: string; cents: number; starts_at: string; ends_at: string; request_key: string; created_at: Generated<string>; }
+export interface WaterfallTierPayments { id: Generated<number>; user_id: number; tier: string; cents: number; starts_at: string; ends_at: string; request_key: string; created_at: Generated<string>;
+  approved_when_bought: Generated<number>; refunded_at: string | null; } // W.010: bought before user id 1 approved the business? refunded by user id 1?
 export interface WaterfallSeen { day: string; viewer: string; target_kind: string; target_id: number; action: Generated<string>; }
 export interface WaterfallDaily { day: string; target_kind: string; target_id: number; views: Generated<number>; clicks: Generated<number>; contributions: Generated<number>; top3: Generated<number>; featured: Generated<number>; }
 export interface WaterfallThreads { id: Generated<number>; business_user_id: number; worker_user_id: number; profile_id: number | null; post_id: number | null; revealed: Generated<number>; created_at: Generated<string>; last_at: Generated<string>; }

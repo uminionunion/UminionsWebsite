@@ -124,7 +124,7 @@ export default function WaterfallUnionSpot({ me, onChanged }: Props) {
       form.append('resume', file, file.name);
       await call(`/api/waterfall/roles/${id}/resume`, { method: 'POST', body: form });
       trackWaterfall('resume added');
-      showUhubToast('Resumé saved. Only verified businesses with a High-High package (or higher) can open it, and user id 1 sees who did.');
+      showUhubToast('Resumé saved. Only businesses with a package can open it, and user id 1 sees who did.');
       onChanged();
     } catch (problem) { showUhubToast((problem as Error).message, { tone: 'orange' }); }
     finally { setUploading(null); if (resumeInput.current) resumeInput.current.value = ''; }

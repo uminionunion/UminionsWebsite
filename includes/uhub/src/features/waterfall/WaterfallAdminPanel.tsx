@@ -18,9 +18,12 @@ type Data = { contested: PostRow[]; rejected: PostRow[]; businesses: BusinessRow
   log: { id: number; action: string; post_id: number | null; target_user_id: number | null; detail: string | null; created_at: string }[];
   readLinks: boolean; paidTiers: boolean; environment: string; examples: number;
   resumeLog: { id: number; action: string; created_at: string; role_id: number | null; business_username: string | null; business_name: string | null; worker_username: string | null; role: string | null }[];
-  aiTokens: number; minBase: { hourlyCents: number; yearlyCents: number }; minBaseDefault: { hourlyCents: number; yearlyCents: number } };
-type Tab = 'contested' | 'businesses' | 'reports' | 'bans' | 'rejected' | 'log' | 'resumes' | 'min';
-const TABS: [Tab, string][] = [['contested', 'Contested'], ['businesses', 'Businesses'], ['reports', 'Reports'], ['bans', 'Bans'], ['rejected', 'Recently rejected'], ['log', 'Log'], ['resumes', 'Resumés'], ['min', 'Min']];
+  aiTokens: number;
+  payments: { id: number; user_id: number; username: string | null; business_name: string | null; business_status: string | null; business_id: number | null; tier: string; cents: number;
+    starts_at: string; ends_at: string; approved_when_bought: number; refunded_at: string | null; created_at: string }[];
+  minBase: { hourlyCents: number; yearlyCents: number }; minBaseDefault: { hourlyCents: number; yearlyCents: number } };
+type Tab = 'contested' | 'businesses' | 'packages' | 'reports' | 'bans' | 'rejected' | 'log' | 'resumes' | 'min';
+const TABS: [Tab, string][] = [['contested', 'Contested'], ['businesses', 'Businesses'], ['packages', 'Packages'], ['reports', 'Reports'], ['bans', 'Bans'], ['rejected', 'Recently rejected'], ['log', 'Log'], ['resumes', 'Resumés'], ['min', 'Min']];
 const ACTION_WORDS: Record<string, string> = { resume: 'opened the Resumé of', mail: 'umiMailed', 'ai-mail': 'umiMailed the AI agent (100 unionTokens)' };
 const when = (at: string | null) => (at ? new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 const small = 'inline-flex items-center gap-1 rounded border border-gray-700 bg-transparent px-2 py-1 text-xs text-gray-100 hover:bg-gray-800 disabled:opacity-50';
@@ -72,7 +75,7 @@ export default function WaterfallAdminPanel({ onClose }: { onClose: () => void }
         {data && <p className="mb-2 text-xs text-gray-400">Reads shared links: {data.readLinks ? 'on' : 'off'} · Paid business tiers: {data.paidTiers ? 'on' : 'off'} (both in Site settings) · Server: {data.environment}</p>}
         <div className="mb-2 flex flex-wrap gap-1" role="tablist">{TABS.map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`rounded px-2 py-1 text-xs font-semibold ${tab === key ? 'uhub-waterfall-apply text-black' : 'border border-gray-700'}`} data-waterfall-admin-tab={key}>
-            {label}{key === 'contested' && data?.contested.length ? ` (${data.contested.length})` : ''}{key === 'businesses' && data ? ` (${data.businesses.filter(b => b.status === 'waiting').length} waiting)` : ''}
+            {label}{key === 'contested' && data?.contested.length ? ` (${data.contested.length})` : ''}{key === 'businesses' && data ? ` (${data.businesses.filter(b => b.status === 'waiting').length} waiting)` : ''}{key === 'packages' && data ? ` (${data.payments.filter(p => !p.approved_when_bought && !p.refunded_at && p.business_status !== 'verified').length} unapproved)` : ''}
           </button>))}</div>
         {notice && <p className="mb-2 rounded bg-gray-900 p-2 text-xs">{notice}</p>}
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -108,6 +111,17 @@ export default function WaterfallAdminPanel({ onClose }: { onClose: () => void }
           </div>) : <p className="text-sm text-gray-400">Nobody is banned.</p>)}
           {tab === 'rejected' && (data?.rejected.length ? data.rejected.map(p => <div key={p.id} className="mb-1 rounded border border-gray-800 p-2"><PostCard p={p} /><div className="mt-1 flex flex-wrap gap-1">{banButtons(p.user_id)}</div></div>) : <p className="text-sm text-gray-400">Nothing rejected lately.</p>)}
           {tab === 'log' && (data?.log.length ? data.log.map(l => <div key={l.id} className="border-b border-gray-900 py-1 text-xs">{when(l.created_at)} · <b>{l.action}</b>{l.post_id ? ` · posting #${l.post_id}` : ''}{l.target_user_id ? ` · user ${l.target_user_id}` : ''}{l.detail ? ` · ${l.detail}` : ''}</div>) : <p className="text-sm text-gray-400">No actions yet.</p>)}
+          {/* W.010 (Salem): anyone with a business card can buy; one bought before approval is marked, with approve / pull back / refund / suspend / ban */}
+          {tab === 'packages' && (data?.payments.length ? data.payments.map(p => <div key={p.id} className={`mb-2 rounded border p-2 text-xs ${!p.approved_when_bought && !p.refunded_at ? 'border-amber-600' : 'border-gray-800'}`} data-waterfall-payment={p.id}>
+            <div className="font-bold">{p.business_name || '?'} ({p.username || `user ${p.user_id}`}) · {p.tier} · ${(p.cents / 100).toFixed(2)} · {when(p.starts_at)} to {when(p.ends_at)}</div>
+            <div className="text-gray-300">{p.refunded_at ? `Refunded ${when(p.refunded_at)}` : p.approved_when_bought ? 'Bought after approval' : 'Bought BEFORE you approved the business'} · business now: {p.business_status || '?'}</div>
+            {!p.refunded_at && <div className="mt-1 flex flex-wrap gap-1">
+              {p.business_id && p.business_status !== 'verified' && <button type="button" disabled={busy} className={`${small} border-green-700 text-green-300`} onClick={() => void act(`/api/waterfall/admin/businesses/${p.business_id}/verify`, { decision: 'verify' }, 'Approved.')}>Approve it</button>}
+              {p.business_id && p.business_status !== 'refused' && <button type="button" disabled={busy} className={`${small} border-red-700 text-red-300`} onClick={() => { const reason = window.prompt('Why? (they are told)') || ''; void act(`/api/waterfall/admin/businesses/${p.business_id}/verify`, { decision: 'refuse', reason }, 'Approval pulled back: its privileges stop.'); }}>Pull back approval</button>}
+              <button type="button" disabled={busy} className={`${small} border-amber-600 text-amber-200`} onClick={() => { if (window.confirm(`Refund $${(p.cents / 100).toFixed(2)} unionDollars and take this package's time off?`)) void act(`/api/waterfall/admin/tier-payments/${p.id}/refund`, {}, 'Refunded.'); }}>Refund</button>
+              {banButtons(p.user_id)}
+            </div>}
+          </div>) : <p className="text-sm text-gray-400">No packages bought yet.</p>)}
           {tab === 'resumes' && <div data-waterfall-admin-resumes>
             <p className="mb-2 text-xs text-gray-300">AI agents' umiMails paid <b className="text-white">{data?.aiTokens ?? 0} unionTokens</b> into the uminionUnionTokenWallet (every token: Admin Hub → Store → unionTokens).</p>
             {data?.resumeLog.length ? data.resumeLog.map(l => <div key={l.id} className="border-b border-gray-900 py-1 text-xs">{when(l.created_at)} · <b>{l.business_name || l.business_username || '?'}</b>{l.business_username ? ` (${l.business_username})` : ''} {ACTION_WORDS[l.action] || l.action} <b>{l.worker_username || '?'}</b>{l.role ? ` · tile "${l.role}"` : ''}</div>)

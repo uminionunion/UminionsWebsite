@@ -1232,6 +1232,7 @@ export const EXPECTED_SCHEMA = {
             "decided_at",
             "decided_by",
             "description",
+            "ends_at",
             "example_look",
             "id",
             "is_example",
@@ -1302,10 +1303,12 @@ export const EXPECTED_SCHEMA = {
             "website"
         ],
         "WaterfallTierPayments": [
+            "approved_when_bought",
             "cents",
             "created_at",
             "ends_at",
             "id",
+            "refunded_at",
             "request_key",
             "starts_at",
             "tier",

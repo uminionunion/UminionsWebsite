@@ -48,7 +48,7 @@ import {
   TOP3_SHOWINGS_PER_DAY, VIEWS_SHOWN_FROM, CLICKS_SHOWN_FROM, SOURCE_LOOK, KNOWN_JOB_SITES, TIER_USER_COLUMN, TIER_NAME,
   parsePay, payMeetsFloor, payLabel, sanitizeJobLink, cleanCompanyWebsite, contributorTier, jobTitleKey, orderWorkers, orderJobs, cleanText, scrubTileText,
   type Pay, type JobSource, type BusinessTier, type ContributorTier, type WorkerCard, type JobCard,
-  ROLES_PER_MEMBER, LOOKING_DAYS, RESUME_MAX_BYTES, AI_MAIL_TOKENS, MIN_BASE_DEFAULT, RESUME_MIN_TIER, STREAK_KEEPS_LISTED_FROM, cleanRole, roleMinimum, multiplierLines, listedNow,
+  ROLES_PER_MEMBER, LOOKING_DAYS, RESUME_MAX_BYTES, AI_MAIL_TOKENS, MIN_BASE_DEFAULT, RESUME_MIN_TIER, AI_TILES_MIN_TIER, HIGH_POST_DAYS, FEATURED_SHOWINGS_PER_DAY, featuredOwed, STREAK_KEEPS_LISTED_FROM, cleanRole, roleMinimum, multiplierLines, listedNow,
   resumeKind, tierAtLeast, showMonths, type MinBase, type RoleInput,
 } from './waterfall-rules.js';
 
@@ -123,7 +123,8 @@ async function syncBusinessSwitches(userId: number) {
 function businessCard(b: BusinessRow | undefined | null) {
   if (!b) return null;
   return { name: b.name, location: b.location, website: b.website, logo_url: b.logo_url, background_url: b.background_url ? pictureAssetUrl(b.background_url) || b.background_url : null,
-    verified: b.status === 'verified', tier: tierNow(b), tierName: BUSINESS_TIERS[tierNow(b)].name, example: !!b.is_example };
+    verified: b.status === 'verified', tier: tierNow(b), tierName: BUSINESS_TIERS[tierNow(b)].name, example: !!b.is_example,
+    paid: tierNow(b) !== 'free' && b.status !== 'refused' }; // W.010: the purple check by the name
 }
 /** How many business postings are left now, and for this job title this year. */
 export async function businessAllowance(userId: number, titleKey: string) {
@@ -166,25 +167,48 @@ export const forgetFeeds = () => feedCache.clear();
 const words = (q: unknown) => cleanText(q, 80).toLowerCase().split(/\s+/).filter(w => w.length >= 2).slice(0, 6);
 const likeAll = (columns: string[], terms: string[]) => terms.map(term => sql`(${sql.join(columns.map(c => sql`lower(coalesce(${sql.ref(c)}, '')) LIKE ${`%${term.replace(/[%_]/g, '')}%`}`), sql` OR `)})`);
 
+/**
+ * W.010 (Salem): High-High-High businesses whose postings take the 5th, 15th, 25th … places now, with how many showings each is still owed
+ * (100 a paid day; a day that fell short carries over, up to 30 days after the payment ends). A business user id 1 refused gets none.
+ */
+async function featuredBusinesses(nowMs = Date.now()) {
+  const since = new Date(nowMs - (31 + 30) * 86_400_000).toISOString();
+  const payments = await db.selectFrom('WaterfallTierPayments as t').innerJoin('WaterfallBusinesses as b', 'b.user_id', 't.user_id')
+    .select(['t.user_id', 't.starts_at', 't.ends_at']).where('t.tier', '=', 'high_high_high').where('t.refunded_at', 'is', null).where('t.ends_at', '>', since)
+    .where('b.status', '!=', 'refused').where('b.is_example', '=', 0).execute();
+  const byUser = new Map<number, { startsAt: string; endsAt: string }[]>();
+  for (const p of payments) byUser.set(Number(p.user_id), [...(byUser.get(Number(p.user_id)) || []), { startsAt: p.starts_at, endsAt: p.ends_at }]);
+  const out = new Map<number, number>();
+  for (const [userId, list] of byUser) {
+    const first = list.map(p => p.startsAt).sort()[0];
+    const shown = Number((await sql<{ n: number }>`SELECT COALESCE(SUM(d.featured), 0) AS n FROM WaterfallDaily d JOIN WaterfallPosts p ON p.id = d.target_id
+      WHERE d.target_kind = 'post' AND p.user_id = ${userId} AND d.day >= ${first.slice(0, 10)}`.execute(db)).rows[0]?.n || 0);
+    const { owed, featured } = featuredOwed(list, shown, nowMs);
+    if (featured) out.set(userId, owed);
+  }
+  return out;
+}
 async function jobsFeed(seed: string, q: unknown, source: unknown) {
   const terms = words(q);
   const src = typeof source === 'string' && source in SOURCE_LOOK ? source : '';
   const key = `jobs|${seed}|${terms.join(' ')}|${src}`;
   const hit = cacheGet(key);
   if (hit) return hit;
-  let query = db.selectFrom('WaterfallPosts').select(['id', 'user_id', 'kind', 'posted_by_ai', 'created_at']).where('status', 'in', ['live', 'contested']);
+  let query = db.selectFrom('WaterfallPosts').select(['id', 'user_id', 'kind', 'posted_by_ai', 'created_at']).where('status', 'in', ['live', 'contested'])
+    .where(eb => eb.or([eb('ends_at', 'is', null), eb('ends_at', '>', now())])); // W.010: a High posting's 7 days
   if (!showExamples()) query = query.where('is_example', '=', 0);
   if (src) query = query.where('source', '=', src);
   for (const clause of likeAll(['title', 'company', 'location', 'description', 'source'], terms)) query = query.where(clause as any);
   const rows = await query.orderBy('id', 'desc').limit(5000).execute();
-  const featuredUsers = new Set((await db.selectFrom('WaterfallBusinesses').select('user_id').where('status', '=', 'verified').where('tier', '=', 'high_high_high')
-    .where('tier_until', '>', now()).execute()).map(r => Number(r.user_id)));
+  // ~~featuredUsers = verified businesses with High-High-High running~~ (W.010: paid businesses not refused, with catch-up; featuredBusinesses)
+  const featuring = await featuredBusinesses();
   const exampleFeatured = showExamples() ? new Set((await db.selectFrom('WaterfallPosts').select(['id', 'example_look']).where('is_example', '=', 1).execute())
     .filter(r => safeJson(r.example_look)?.featured).map(r => Number(r.id))) : new Set<number>();
   const today = new Map((await db.selectFrom('WaterfallDaily').select(['target_id', 'featured']).where('day', '=', dayOf()).where('target_kind', '=', 'post').execute())
     .map(r => [Number(r.target_id), Number(r.featured)]));
   const cards: JobCard[] = rows.map(r => ({ id: Number(r.id), isAi: !!r.posted_by_ai, createdAt: r.created_at,
-    featured: (r.kind === 'business' && featuredUsers.has(Number(r.user_id))) || exampleFeatured.has(Number(r.id)), featuredToday: today.get(Number(r.id)) || 0 }));
+    featured: (r.kind === 'business' && featuring.has(Number(r.user_id))) || exampleFeatured.has(Number(r.id)), featuredToday: today.get(Number(r.id)) || 0,
+    owed: r.kind === 'business' ? featuring.get(Number(r.user_id)) || 0 : 0 }));
   const ids = orderJobs(cards, 3000);
   const featured = new Set(cards.filter(c => c.featured).map(c => c.id));
   const value = { ids, top3: new Set<number>(), gold: new Set<number>(), featured };
@@ -206,13 +230,18 @@ export function roleOf(r: any): RoleInput & { id: number; position: number; hasR
     degrees: jsonList(r.degrees_json), mainLanguage: r.main_language, multilingual: !!r.multilingual, languages: r.languages || '' });
   return { ...role, role: String(r.role || role.role), id: Number(r.id), position: Number(r.position) || 0, hasResume: !!r.resume_path, resumeKind: r.resume_kind || null };
 }
-/** A business sees Resumés, the mail button and AI agents' tiles when user id 1 verified it and a High-High (or higher) tier is running. */
+/**
+ * W.010 (Salem): any paid rank (High and up) opens Resumés and umiMail to people; High-High and up also AI agents' tiles. Paying is enough
+ * (user id 1 is told when a business paid before being approved); a business user id 1 refused (pulled back) loses them.
+ * ~~A business sees Resumés … when user id 1 verified it and a High-High (or higher) tier is running.~~
+ */
 export async function resumeAccess(userId: number) {
-  if (!userId) return { ok: false, verified: false, tier: 'free' as BusinessTier };
-  if (userId === WATERFALL_ADMIN_ID) return { ok: true, verified: true, tier: 'high_high_high' as BusinessTier };
+  if (!userId) return { ok: false, ai: false, verified: false, tier: 'free' as BusinessTier };
+  if (userId === WATERFALL_ADMIN_ID) return { ok: true, ai: true, verified: true, tier: 'high_high_high' as BusinessTier };
   const b = await businessOf(userId);
   const tier = tierNow(b);
-  return { ok: !!b && b.status === 'verified' && tierAtLeast(tier), verified: b?.status === 'verified', tier };
+  const open = !!b && b.status !== 'refused';
+  return { ok: open && tierAtLeast(tier, RESUME_MIN_TIER), ai: open && tierAtLeast(tier, AI_TILES_MIN_TIER), verified: b?.status === 'verified', tier };
 }
 async function weekCountsOf(userIds: number[]) {
   const counts = new Map<number, number>();
@@ -262,7 +291,7 @@ async function workersFeed(seed: string, q: unknown, seeAi: boolean) {
 }
 
 /** The tiles: Role (top left), Notes under it, the Min and the wage multipliers on the right, the Resumé / mail / robot buttons top right. */
-async function workerCards(ids: number[], viewerId: number, access: { ok: boolean }) {
+async function workerCards(ids: number[], viewerId: number, access: { ok: boolean; ai: boolean }) {
   if (!ids.length) return [];
   const rows = await db.selectFrom('WaterfallRoles as r').innerJoin('WaterfallProfiles as p', 'p.id', 'r.profile_id')
     .select(['r.id', 'r.profile_id', 'r.user_id', 'r.position', 'r.role', 'r.months', 'r.notes_json', 'r.trades_json', 'r.degrees_json', 'r.main_language', 'r.multilingual', 'r.languages',
@@ -277,7 +306,7 @@ async function workerCards(ids: number[], viewerId: number, access: { ok: boolea
     const real = !r!.is_example && !!r!.user_id;
     return { id: role.id, profileId: Number(r!.profile_id), code: r!.code, role: role.role, months: role.months, monthsText: showMonths(role.months), notes: role.notes,
       min: roleMinimum(role, base).text, multipliers: multiplierLines(role), tier, tierName: TIER_NAME[tier], isAi: !!r!.is_ai, example: !!r!.is_example, mine,
-      hasResume: role.hasResume, canResume: role.hasResume && (mine || access.ok), canMail: access.ok && real && !mine && !r!.is_ai, canAiMail: access.ok && real && !mine && !!r!.is_ai };
+      hasResume: role.hasResume, canResume: role.hasResume && (mine || access.ok), canMail: access.ok && real && !mine && !r!.is_ai, canAiMail: access.ai && real && !mine && !!r!.is_ai };
   });
 }
 
@@ -346,7 +375,7 @@ router.get('/api/waterfall/feed/workers', authenticateOptional, async (req: Requ
     const userId = Number(req.user?.userId) || 0;
     const offset = Math.max(0, Math.min(3000, Number(req.query.offset) || 0));
     const access = await resumeAccess(userId);
-    const feed = await workersFeed(seedOf(req.query.seed), req.query.q, access.ok);
+    const feed = await workersFeed(seedOf(req.query.seed), req.query.q, access.ai);
     const ids = feed.ids.slice(offset, offset + PAGE);
     const cards = await workerCards([...new Set(ids)], userId, access);
     const byId = new Map(cards.map(c => [c.id, c]));
@@ -357,7 +386,7 @@ router.get('/api/waterfall/feed/workers', authenticateOptional, async (req: Requ
       if (feed.gold.has(offset + i)) void bumpDaily('role', id, 'featured');
     });
     if (!offset) noteWaterfall('feed_workers');
-    res.set('Cache-Control', 'no-store, private').json({ workers, more: offset + PAGE < feed.ids.length, next: offset + PAGE, total: feed.ids.length, access: access.ok, aiMailTokens: AI_MAIL_TOKENS });
+    res.set('Cache-Control', 'no-store, private').json({ workers, more: offset + PAGE < feed.ids.length, next: offset + PAGE, total: feed.ids.length, access: access.ok, aiAccess: access.ai, aiMailTokens: AI_MAIL_TOKENS });
   } catch (error) { traceError(error, req, 'workers feed'); fail(res, 500, 'Could not load the people looking for work.'); }
 });
 
@@ -442,7 +471,7 @@ router.post('/api/waterfall/roles/:id/open', authenticateOptional, async (req: R
     const viewerId = Number(req.user?.userId) || 0;
     const access = await resumeAccess(viewerId);
     const mine = !!viewerId && Number(row?.user_id) === viewerId;
-    if (!row || !row.visible || (row.is_example && !showExamples()) || (row.is_ai && !access.ok && !mine)) return fail(res, 404, 'That tile is gone.');
+    if (!row || !row.visible || (row.is_example && !showExamples()) || (row.is_ai && !access.ai && !mine)) return fail(res, 404, 'That tile is gone.');
     const viewer = viewerKey(req);
     if (viewer && !mine) {
       const result = await db.insertInto('WaterfallSeen').values({ day: dayOf(), viewer, target_kind: 'role', target_id: id!, action: 'click' }).onConflict(oc => oc.doNothing()).executeTakeFirst();
@@ -597,6 +626,7 @@ async function mailTarget(req: Request, res: Response, wantAi: boolean) {
   const userId = Number(req.user?.userId) || 0;
   const access = await resumeAccess(userId);
   if (!access.ok) { fail(res, 403, 'Only for Businesses. Apply to be a Business Today.', { locked: true }); return null; }
+  if (wantAi && !access.ai) { fail(res, 403, "AI agents' tiles come with High-High Business ($100 a week) or High-High-High ($200 a month).", { locked: true }); return null; }
   const ban = await activeBan(userId);
   if (ban) { fail(res, 403, banText(ban), { banned: true }); return null; }
   const id = asId(req.params.id);
@@ -685,7 +715,7 @@ router.get('/api/waterfall/me', requireAuth, async (req: Request, res: Response)
       profile: profile ? { id: Number(profile.id), code: profile.code, isAi: !!profile.is_ai, looking: !!profile.looking, lookingUntil: profile.looking_until || null,
         listed: listedNow(profile, week), streakKeepsListed: week >= STREAK_KEEPS_LISTED_FROM } : null,
       roles: roles.map(r => ({ ...roleOf(r), min: roleMinimum(roleOf(r), base).text, multipliers: multiplierLines(roleOf(r)) })), maxRoles: ROLES_PER_MEMBER, lookingDays: LOOKING_DAYS,
-      minBase: base, access: access.ok, resumeTier: RESUME_MIN_TIER, aiMailTokens: AI_MAIL_TOKENS, unionTokens: await unionTokenBalance(userId),
+      minBase: base, access: access.ok, aiAccess: access.ai, resumeTier: RESUME_MIN_TIER, aiMailTokens: AI_MAIL_TOKENS, unionTokens: await unionTokenBalance(userId),
       contributionsThisWeek: week, tier, tierName: TIER_NAME[tier], postsLeft: Math.max(0, POSTS_PER_WINDOW - postsUsed), appliesLeft: Math.max(0, APPLIES_PER_WINDOW - appliesUsed),
       business: business ? { ...businessCard(business), status: business.status, tierUntil: tierNow(business) === 'free' ? null : business.tier_until,
         allowance: await businessAllowance(userId, '') } : null,
@@ -797,7 +827,10 @@ router.post('/api/waterfall/posts', requireAuth, async (req: Request, res: Respo
     let reason: string | null = null;
     if (!found.pay) reason = `No pay was found. UnionWaterfall#11 only shares work that pays ${PAY_FLOOR_TEXT}.${link && found.linkNote ? ` (We could not read the link: ${found.linkNote}.)` : ''}`;
     else if (!meets) reason = `The pay we found (${found.pay.text}) is under ${PAY_FLOOR_TEXT}.`;
-    if (meets && business && biz!.status !== 'verified') status = 'waiting_verify';
+    // W.010 (Salem): a business that paid for a rank gets its privileges at once, approved or not (user id 1 is told and can pull it back).
+    const bizTier = business ? tierNow(biz) : 'free';
+    if (meets && business && biz!.status !== 'verified' && bizTier === 'free') status = 'waiting_verify';
+    const endsAt = business && bizTier === 'high' ? new Date(Date.now() + HIGH_POST_DAYS * 86_400_000).toISOString() : null; // High: 7 days at most
     const source: JobSource = business ? 'business' : link ? link.source : 'picture';
     const pay = found.pay;
     const inserted = await db.insertInto('WaterfallPosts').values({
@@ -806,7 +839,7 @@ router.post('/api/waterfall/posts', requireAuth, async (req: Request, res: Respo
       pay_low_cents: pay?.lowCents ?? null, pay_high_cents: pay?.highCents ?? null, pay_unit: pay?.unit ?? null, pay_hourly_cents: pay?.hourlyCents ?? null,
       pay_yearly_cents: pay?.yearlyCents ?? null, pay_text: pay?.text ?? (payText || null), pay_found_in: found.foundIn, status, reason,
       job_title_key: finalTitle ? jobTitleKey(finalTitle) : null, posted_by_ai: postedByAi ? 1 : 0, example_look: null, contested_at: null, contest_note: null,
-      decided_at: null, decided_by: null, updated_at: null,
+      decided_at: null, decided_by: null, updated_at: null, ends_at: endsAt,
     }).returning('id').executeTakeFirstOrThrow();
     const postId = Number(inserted.id);
     forgetFeeds();
@@ -972,7 +1005,11 @@ router.post('/api/waterfall/business/tier', requireAuth, async (req: Request, re
     if (!(tier in BUSINESS_TIERS) || tier === 'free') return fail(res, 400, 'Pick a business tier.');
     if (!/^[A-Za-z0-9-]{8,64}$/.test(key)) return fail(res, 400, 'Missing request key.');
     const b = await businessOf(userId);
-    if (!b || b.status !== 'verified') return fail(res, 403, 'Your business must be verified before it can buy a tier.');
+    // W.010 (Salem): "technically i cant stop people from buying"; a business card is enough (~~must be verified first~~). User id 1 is told,
+    // and can pull the approval back, refund, suspend or ban from the Admin Hub. A business user id 1 refused cannot buy.
+    if (!b) return fail(res, 400, 'Fill out your business card first (name, location and website), then pick a package.');
+    if (b.status === 'refused') return fail(res, 403, 'Your business was not verified, so packages are closed. Please Contact an Admin if you think this is Wrong or a Mistake.');
+    const approved = b.status === 'verified';
     const plan = BUSINESS_TIERS[tier];
     const again = await db.selectFrom('WaterfallTierPayments').select(['id', 'ends_at']).where('request_key', '=', key).executeTakeFirst();
     if (again) return res.json({ paid: true, again: true, until: again.ends_at });
@@ -988,10 +1025,19 @@ router.post('/api/waterfall/business/tier', requireAuth, async (req: Request, re
       const ref = `wf-tier:${userId}:${key}`;
       await ledgerRow(trx as any, 'seller', userId, -plan.priceCents, `UnionWaterfall#11 ${plan.name} (one ${plan.per})`, `${ref}:seller`, { kind: 'spent', detail: { for: 'waterfall-tier', tier } });
       await ledgerRow(trx as any, 'union', null, plan.priceCents, `UnionWaterfall#11 ${plan.name} bought by user ${userId}`, `${ref}:union`);
-      await trx.insertInto('WaterfallTierPayments').values({ user_id: userId, tier, cents: plan.priceCents, starts_at: start, ends_at: until, request_key: key, created_at: now() }).execute();
+      await trx.insertInto('WaterfallTierPayments').values({ user_id: userId, tier, cents: plan.priceCents, starts_at: start, ends_at: until, request_key: key, created_at: now(),
+        approved_when_bought: approved ? 1 : 0 } as any).execute();
       await trx.updateTable('WaterfallBusinesses').set({ tier, tier_until: until, updated_at: now() }).where('id', '=', b.id).execute();
+      // the privileges start at once: postings waiting for approval go live (a High posting still comes down after 7 days)
+      await trx.updateTable('WaterfallPosts').set({ status: 'live', updated_at: now(), ...(tier === 'high' ? { ends_at: new Date(Date.now() + HIGH_POST_DAYS * 86_400_000).toISOString() } : {}) } as any)
+        .where('user_id', '=', userId).where('status', '=', 'waiting_verify').execute();
     });
     if (problem) return fail(res, 409, problem);
+    if (!approved) {
+      noteWaterfall('tier_bought_unapproved');
+      void sendSystemNotice([WATERFALL_ADMIN_ID], `UnionWaterfall#11: "${b.name}" bought ${plan.name} before you approved it`,
+        `${b.name} (${b.location}, ${b.website}) paid $${(plan.priceCents / 100).toFixed(2)} unionDollars for ${plan.name} (one ${plan.per}) and has its privileges now. Admin Hub → U$ UnionWaterfall#11 → Packages: approve it, pull the approval back, refund it, or suspend or ban the member.`, null, true, true);
+    }
     await syncBusinessSwitches(userId);
     forgetFeeds();
     noteWaterfall('tier_bought');
@@ -1092,11 +1138,16 @@ router.post('/api/waterfall/threads/:id/reveal', requireAuth, async (req: Reques
 
 /** The packages a newly approved business can pick (the paid tiers, in unionDollars). */
 export function packageText() {
+  const gets: Record<string, string> = {
+    high: `${BUSINESS_TIERS.high.posts} postings for the next month (each stays up ${HIGH_POST_DAYS} days), the purple check by your name, Resumés and umiMail to people`,
+    high_high: `${BUSINESS_TIERS.high_high.posts} postings a week, everything in High Business, and AI agents' tiles`,
+    high_high_high: `${BUSINESS_TIERS.high_high_high.posts} postings a week, everything in High-High, and your postings in the 5th, 15th, 25th … places at least ${FEATURED_SHOWINGS_PER_DAY} times a day (a day that falls short catches up for up to 30 days)`,
+  };
   const lines = (['high', 'high_high', 'high_high_high'] as BusinessTier[]).map(t => {
     const plan = BUSINESS_TIERS[t];
-    return `• ${plan.name}: $${(plan.priceCents / 100).toFixed(2)} unionDollars a ${plan.per}${tierAtLeast(t) ? ' (opens Resumés, the mail button on tiles, and AI agents\' tiles)' : ''}`;
+    return `• ${plan.name}: $${(plan.priceCents / 100).toFixed(2)} unionDollars for one ${plan.per}: ${gets[t]}`;
   });
-  return `${lines.join('\n')}\n\nOpen TheWaterfallButton → your business card to pick one. A package stays on until its time runs out. Paid packages open when user id 1 switches them on.`;
+  return `${lines.join('\n')}\n\nOpen TheWaterfallButton → your business card to pick one. Each is a one-time purchase for that time; buy again to add more time.`;
 }
 
 // ---------------------------------------------------------------- user id 1 (Admin Hub → UnionWaterfall#11)
@@ -1131,9 +1182,13 @@ router.get('/api/waterfall/admin', requireAuth, adminOnly, async (_req: Request,
       .select(['l.id', 'l.action', 'l.created_at', 'l.role_id', 'bu.username as business_username', 'b.name as business_name', 'wu.username as worker_username', 'r.role'])
       .orderBy('l.id', 'desc').limit(200).execute();
     const aiTokens = Number((await db.selectFrom('WaterfallAiMails').select(db.fn.sum<number>('tokens').as('n')).executeTakeFirst())?.n || 0);
+    // W.010: every package bought (newest first), marked when the business was not approved yet, and refunds
+    const payments = await db.selectFrom('WaterfallTierPayments as t').leftJoin('WaterfallBusinesses as b', 'b.user_id', 't.user_id').leftJoin('users as u', 'u.id', 't.user_id')
+      .select(['t.id', 't.user_id', 'u.username', 'b.name as business_name', 'b.status as business_status', 'b.id as business_id', 't.tier', 't.cents', 't.starts_at', 't.ends_at', 't.approved_when_bought', 't.refunded_at', 't.created_at'])
+      .orderBy('t.id', 'desc').limit(100).execute();
     res.set('Cache-Control', 'no-store, private').json({ contested, rejected, businesses: businesses.map(b => ({ ...b, waitingPosts: Number(waitingPosts.find(w => Number(w.user_id) === Number(b.user_id))?.n || 0) })),
       reports, bans, log, readLinks: settings.waterfallReadLinks !== false, paidTiers: settings.waterfallBusinessPaidTiers === true,
-      environment: isProduction() ? 'production' : (process.env.UMINION_ENVIRONMENT || 'preview'), examples, resumeLog, aiTokens, minBase: await minBase(), minBaseDefault: MIN_BASE_DEFAULT });
+      environment: isProduction() ? 'production' : (process.env.UMINION_ENVIRONMENT || 'preview'), examples, resumeLog, aiTokens, payments, minBase: await minBase(), minBaseDefault: MIN_BASE_DEFAULT });
   } catch (error) { console.error('[WATERFALL] admin list failed:', error); fail(res, 500, 'Could not load the admin list.'); }
 });
 /** Contested posting: keep it up (live) or take it down (removed). */
@@ -1226,6 +1281,38 @@ router.post('/api/waterfall/admin/reports/:id/handled', requireAuth, adminOnly, 
   await logAdmin('report-handled', { detail: { reportId: id } });
   res.json({ handled: true });
 });
+/**
+ * W.010: user id 1 refunds a package: the exact unionDollars go back (the Union's account down, the member's unionDollars up, both in the
+ * ledger + UnionDollarLog), once, and the rank's time is taken off (it ends now when nothing is left). Approval, suspending and banning stay
+ * their own buttons.
+ */
+router.post('/api/waterfall/admin/tier-payments/:id/refund', requireAuth, adminOnly, async (req: Request, res: Response) => {
+  try {
+    const id = asId(req.params.id);
+    const pay = id ? await db.selectFrom('WaterfallTierPayments').selectAll().where('id', '=', id).executeTakeFirst() : undefined;
+    if (!pay) return fail(res, 404, 'No such payment.');
+    if (pay.refunded_at) return res.json({ refunded: true, again: true });
+    const period = Date.parse(pay.ends_at) - Date.parse(pay.starts_at);
+    await db.transaction().execute(async trx => {
+      const ref = `wf-tier-refund:${pay.id}`;
+      await ledgerRow(trx as any, 'union', null, -Number(pay.cents), `UnionWaterfall#11 refund of payment ${pay.id} to user ${pay.user_id}`, `${ref}:union`);
+      await ledgerRow(trx as any, 'seller', Number(pay.user_id), Number(pay.cents), `UnionWaterfall#11 refund: ${BUSINESS_TIERS[pay.tier as BusinessTier]?.name || pay.tier}`, `${ref}:seller`,
+        { kind: 'refund', detail: { for: 'waterfall-tier', payment: pay.id } });
+      await trx.updateTable('WaterfallTierPayments').set({ refunded_at: now() } as any).where('id', '=', pay.id).execute();
+      const b = await trx.selectFrom('WaterfallBusinesses').select(['id', 'tier', 'tier_until']).where('user_id', '=', Number(pay.user_id)).executeTakeFirst();
+      if (b && b.tier === pay.tier && b.tier_until) {
+        const left = new Date(Math.max(Date.now(), Date.parse(b.tier_until) - period)).toISOString();
+        await trx.updateTable('WaterfallBusinesses').set(left <= now() ? { tier: 'free', tier_until: null, updated_at: now() } : { tier_until: left, updated_at: now() }).where('id', '=', b.id).execute();
+      }
+    });
+    await syncBusinessSwitches(Number(pay.user_id));
+    await logAdmin('refund-package', { targetUserId: Number(pay.user_id), detail: { payment: pay.id, cents: pay.cents, tier: pay.tier } });
+    void sendSystemNotice([Number(pay.user_id)], 'UnionWaterfall#11: your package was refunded', `$${(Number(pay.cents) / 100).toFixed(2)} unionDollars went back to you for ${BUSINESS_TIERS[pay.tier as BusinessTier]?.name || pay.tier}.`, null, true, true);
+    forgetFeeds();
+    res.json({ refunded: true });
+  } catch (error) { console.error('[WATERFALL] refund failed:', error); fail(res, 500, 'Nothing was refunded: it could not be done just now.'); }
+});
+
 /** v5.01.09: the Min's base ($30.22/hr and $62,500/yr) that every tile's multipliers start from. User id 1 can change both. */
 router.post('/api/waterfall/admin/min-base', requireAuth, adminOnly, async (req: Request, res: Response) => {
   try {
@@ -1265,6 +1352,8 @@ export function startWaterfallHousekeeping() {
     try {
       await db.deleteFrom('WaterfallSeen').where('day', '<', dayOf(Date.now() - 7 * 86_400_000)).execute();
       await db.deleteFrom('WaterfallDaily').where('day', '<', dayOf(Date.now() - 400 * 86_400_000)).execute();
+      // W.010: a High Business posting comes down after its 7 days (the feed already hides it; this marks it ended)
+      if (Number((await db.updateTable('WaterfallPosts').set({ status: 'ended', updated_at: now() } as any).where('status', 'in', ['live', 'contested']).where('ends_at', 'is not', null).where('ends_at', '<=', now()).executeTakeFirst()).numUpdatedRows || 0)) forgetFeeds();
       const ended = await db.selectFrom('WaterfallBusinesses').select('user_id').where('tier', '!=', 'free').where('tier_until', '<=', now()).execute();
       for (const b of ended) if (b.user_id) { await db.updateTable('WaterfallBusinesses').set({ tier: 'free', updated_at: now() }).where('user_id', '=', Number(b.user_id)).execute(); await syncBusinessSwitches(Number(b.user_id)); }
       if (!isProduction()) { const { addExamples } = await import('./waterfall-examples.js'); if (await addExamples(false)) forgetFeeds(); }

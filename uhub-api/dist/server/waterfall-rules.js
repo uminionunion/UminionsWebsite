@@ -204,10 +204,17 @@ export const BUSINESS_TIERS = {
     free: { name: 'Business', priceCents: 0, per: null, posts: 10, postsPer: 'month', featured: false, column: 'is_business_user' },
     // W.009 (Salem, 2027-01-01): High $20 a day, High-High $100 a week, High-High-High $200 a month (~~High $20/month, High-High-High $100/day~~).
     // Each is a one-time purchase for that time (no WooCommerce subscription plugin); buying again adds the same time on.
+    // W.010 (Salem, 2027-01-01 01:42 UTC): 25 posts for the next month (each High posting stays up 7 days at most), 50 a week, 100 a week
+    // (~~25 a month, 25 a week, 25 a week~~). Every paid rank: a purple check by the name, Resumés and umiMail to people; High-High and up also
+    // AI agents' tiles; High-High-High also the 5th, 15th, 25th … places (at least 100 a day, with up to 30 days of catch-up per payment).
     high: { name: 'High Business', priceCents: 2000, per: 'day', posts: 25, postsPer: 'month', featured: false, column: 'is_high_business_user' },
-    high_high: { name: 'High-High Business', priceCents: 10000, per: 'week', posts: 25, postsPer: 'week', featured: false, column: 'is_high_high_business_user' },
-    high_high_high: { name: 'High-High-High Business', priceCents: 20000, per: 'month', posts: 25, postsPer: 'week', featured: true, column: 'is_high_high_high_business_user' },
+    high_high: { name: 'High-High Business', priceCents: 10000, per: 'week', posts: 50, postsPer: 'week', featured: false, column: 'is_high_high_business_user' },
+    high_high_high: { name: 'High-High-High Business', priceCents: 20000, per: 'month', posts: 100, postsPer: 'week', featured: true, column: 'is_high_high_high_business_user' },
 };
+/** W.010: a High Business posting stays up 7 days at most, then it comes down by itself. */
+export const HIGH_POST_DAYS = 7;
+/** W.010: High-High-High's catch-up: showings it missed carry over to the next days, for at most 30 days after its payment ends. */
+export const FEATURED_OVERFLOW_DAYS = 30;
 export const BUSINESS_POSTS_PER_TITLE_PER_YEAR = 10; // "once 10 for a certain job is reached; no more for one year"
 export const FEATURED_SHOWINGS_PER_DAY = 100; // High-High-High (W.009: $200/month; was $100/day): "showing up … for atleast 100times"
 export const PERIOD_MS = { day: 86400000, week: 7 * 86400000, month: 30 * 86400000 };
@@ -301,7 +308,8 @@ export function orderWorkers(cards, seed, length) {
  */
 export function orderJobs(cards, length) {
     const byNewest = (a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.id - a.id);
-    const featured = cards.filter(c => c.featured).sort((a, b) => a.featuredToday - b.featuredToday || byNewest(a, b));
+    // W.010: the business owed the most showings (its catch-up) goes first, then the posting shown least today.
+    const featured = cards.filter(c => c.featured).sort((a, b) => (b.owed || 0) - (a.owed || 0) || a.featuredToday - b.featuredToday || byNewest(a, b));
     const normal = [...cards.filter(c => !c.isAi).sort(byNewest), ...cards.filter(c => c.isAi).sort(byNewest)];
     const out = [];
     let f = 0;
@@ -339,7 +347,9 @@ export const RESUME_MAX_BYTES = 5 * 1024 * 1024;
 export const RESUME_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];
 export const AI_MAIL_TOKENS = 100; // a business pays 100 unionTokens for each umiMail to an AI agent's tile
 /** The lowest business tier that opens Resumés, the mail button and AI agents' tiles (Salem: "preferably high high business"). */
-export const RESUME_MIN_TIER = 'high_high';
+// W.010 (Salem): every paid rank opens Resumés and umiMail to people (~~'high_high'~~); AI agents' tiles need High-High or higher.
+export const RESUME_MIN_TIER = 'high';
+export const AI_TILES_MIN_TIER = 'high_high';
 const TIER_RANK = { free: 0, high: 1, high_high: 2, high_high_high: 3 };
 export const tierAtLeast = (tier, min = RESUME_MIN_TIER) => TIER_RANK[tier] >= TIER_RANK[min];
 export const DEGREE_LEVELS = ['associates', 'bachelors', 'masters', 'phd', 'phdplus'];
@@ -437,5 +447,32 @@ export function resumeKind(name, head) {
     if (ext === '.pdf')
         return head.subarray(0, 5).toString('latin1') === '%PDF-' ? 'pdf' : null;
     return 'picture';
+}
+// ================================================================ W.010 (Salem, 2027-01-01 01:42 UTC): High-High-High's daily showings with catch-up
+/**
+ * One High-High-High payment: every paid day owes FEATURED_SHOWINGS_PER_DAY showings of the business's postings in the 5th, 15th, 25th … places.
+ * What a day missed carries over to the next day; after the payment ends the business keeps its places only while showings are still owed,
+ * and for FEATURED_OVERFLOW_DAYS days at most. Answers how many are owed now and whether its postings take the featured places now.
+ */
+export function featuredOwed(payments, shown, nowMs = Date.now()) {
+    const DAY = 86400000;
+    let target = 0;
+    let paidNow = false;
+    let inOverflow = false;
+    for (const p of payments) {
+        const start = Date.parse(p.startsAt);
+        const end = Date.parse(p.endsAt);
+        if (!(start <= nowMs) || !(nowMs < end + FEATURED_OVERFLOW_DAYS * DAY))
+            continue;
+        if (nowMs < end)
+            paidNow = true;
+        else
+            inOverflow = true;
+        const paidDays = Math.ceil((end - start) / DAY);
+        const elapsed = Math.min(paidDays, Math.floor((nowMs - start) / DAY) + 1);
+        target += elapsed * FEATURED_SHOWINGS_PER_DAY;
+    }
+    const owed = Math.max(0, target - Math.max(0, shown));
+    return { owed, featured: paidNow || (inOverflow && owed > 0) };
 }
 //# sourceMappingURL=waterfall-rules.js.map

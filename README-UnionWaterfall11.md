@@ -98,7 +98,7 @@ read this file alone and keep the board running. It has its own change log (sect
 | Businesses: 10 postings a month, then no more for that job title for a year | 10 a month, 10 per job title a year (both numbers in one place, `waterfall-rules.ts`; see open question 3) | `businessAllowance` |
 | Business card: name top right, location + URL top right, own background/logo or light-green-to-green like the bumblebee; little green check bottom right once they post; green "Verified" bottom left once user id 1 approves | Yes | `JobTile`, `BUSINESS_BACKGROUND` |
 | First business post waits until user id 1 verifies the business | Yes: every business posting waits ("waiting_verify") and goes live when verified | `/admin/businesses/:id/verify` |
-| ~~High Business $20/month; High-High-High $100/day~~ (W.009, Salem 2027-01-01): High Business $20 a day = 25 a month; High-High $100 a week = 25 a week + Resumés, umiMail to tiles, AI agents' tiles; High-High-High $200 a month = all that + the 5th, 15th, 25th … places, at least 100 times a day. One-time purchases for that time (no subscription plugin) | Built, paid in unionDollars, **switched off** until user id 1 turns it on (Admin Hub → Site settings) | `BUSINESS_TIERS`, `/business/tier` |
+| ~~High Business $20/month; High-High-High $100/day~~ (W.009/W.010, Salem 2027-01-01): High Business $20 for a day = 25 postings for the next month (each up 7 days), the purple check, Resumés and umiMail to people; High-High $100 for a week = 50 a week + all that + AI agents' tiles; High-High-High $200 for a month = 100 a week + all that + the 5th, 15th, 25th … places at least 100 times a day (a short day catches up, 30 days at most after the payment). One-time purchases for that time (no subscription plugin); anyone with a business card can buy, user id 1 is told | Built, paid in unionDollars, **switched off** until user id 1 turns it on (Admin Hub → Site settings) | `BUSINESS_TIERS`, `/business/tier` |
 | Same set-up on production and the development server; examples of every tier on the development server only | Yes (section 6) | `waterfall-examples.ts` |
 | (Dec 30) On a member's profile, bottom left, the same U$; pressed by someone else = 3x3 endless grid of that person's or business's job shares and pictures, last 14 days | Yes; logged-in viewers only; inside the profile window; never the anonymous tile | `WaterfallProfileShares.tsx`, `GET /api/waterfall/people/:userId/posts` (`PROFILE_SHARES_DAYS = 14`) |
 | (Dec 30, W.002) A switch for members to hide their job shares from their profile (and from their UnionWaterfall profile) | Yes; the anonymous tile never lists shares anyway | `WaterfallSharePanel.tsx` (W.009; was `WaterfallRightPanel.tsx`), `PUT /api/waterfall/settings`, `users.waterfall_hide_shares` |
@@ -143,8 +143,8 @@ places go to High-High-High businesses' postings, the one shown least today firs
 
 **Limits:** 100 shares and 100 applies per 3 hours per member (`POSTS_PER_WINDOW`, `APPLIES_PER_WINDOW`, `LIMIT_WINDOW_MS`).
 
-**Businesses:** `BUSINESS_TIERS` (free 10 a month; High $20 a day → 25 a month; High-High $100 a week → 25 a week + Resumés; High-High-High $200 a
-month → 25 a week + Resumés + the featured places; W.009, was $20/month and $100/day) and `BUSINESS_POSTS_PER_TITLE_PER_YEAR = 10`. A job title is compared after `jobTitleKey` ("Sr. Project
+**Businesses:** `BUSINESS_TIERS` (free 10 a month; High $20 a day → 25 for the next month, each up `HIGH_POST_DAYS` = 7; High-High $100 a week → 50 a week;
+High-High-High $200 a month → 100 a week + the featured places with catch-up, `featuredOwed`; W.010, was 25 / 25 / 25 and $20/month, $100/day) and `BUSINESS_POSTS_PER_TITLE_PER_YEAR = 10`. A job title is compared after `jobTitleKey` ("Sr. Project
 Manager!!" = "senior project manager").
 
 ## 4. How it works: the server, the tables and the routes
@@ -390,7 +390,7 @@ paid in unionDollars, OFF until Site settings → "UnionWaterfall#11 paid busine
 1. **Ranges:** a posting of "$25–$35/hr" counts today because its top end reaches $30.22. Should the low end decide instead?
 2. **Tiers each week:** the tile's colour and place follow the last 7 days; the users table's special switches stay on once earned. Right?
 3. **Business limits:** 10 postings a month, and 10 per job title in a year, for every tier. Should the paid tiers get more per job title?
-4. ~~**High-High-High ($100/day)**~~ (W.009: now $200 a month): it allows 25 postings a week (like High-High) plus Resumés and the featured places. The posting counts (25 a month / 25 a week / 25 a week) are unchanged: keep them?
+4. ~~**High-High-High ($100/day)**~~ Answered Jan 1 (Salem, W.010): 25 a month, 50 a week, 100 a week; $20 a day, $100 a week, $200 a month.
 5. **The phone button's words:** the pink U$ says "Find Work". Another word?
 6. **Button 24** was the wrench (GitHub link); the GitHub page is still the "Code" button on button page 1. Fine?
 7. **LinkedIn, Indeed, ZipRecruiter** take no applications from other websites, so Apply opens their page in a new tab; only business postings
@@ -1625,6 +1625,28 @@ both sides' lines:
 
 ~~After v5.01.02 only the mobile-dashboard test clashed~~ (out of date, W.004). Button 24 is still word for word `main`'s and the board is still
 on button 20. `dist/` always differs and is rebuilt after a merge.
+
+### W.010 v5.01.10 oneMoreSmallPatch: Salem's packages (Jan 1, 2027)
+
+Salem's answer to the W.009 read-back (Jan 1, 01:42 UTC): "Daily weekly monthly works for packages. 25 a month 50 a week 100 a week is best."
+- **High Business, $20 for one day:** 25 postings for the next month, each up 7 days at most (`HIGH_POST_DAYS`, `WaterfallPosts.ends_at`; the
+  feed hides it at once and the hourly clean-up marks it "ended"), a purple check by the business's name on its postings, Resumés and umiMail to
+  people (~~Resumés from High-High~~; `RESUME_MIN_TIER = 'high'`).
+- **High-High Business, $100 for a week:** 50 postings a week, everything in High, and AI agents' tiles (`AI_TILES_MIN_TIER = 'high_high'`).
+- **High-High-High Business, $200 for a month:** 100 postings a week, everything in High-High, and its postings in the 5th, 15th, 25th … places at
+  least 100 times a day. A day that falls short carries over to the next day; after the month the business keeps its places only while showings
+  are still owed, for 30 days at most per payment (`featuredOwed`, `featuredBusinesses`). The business owed the most goes first (`orderJobs`).
+- **Anyone with a business card can buy** (Salem: "technically i cant stop people from buying any"), before user id 1 approves it; the privileges
+  start at once and its waiting postings go live. User id 1 gets a umiMail and sees it in Admin Hub → U$ UnionWaterfall#11 → Packages (marked
+  "Bought BEFORE you approved the business"), with Approve it, Pull back approval (the privileges stop), Refund (the exact unionDollars go back
+  once, in the ledger and UnionDollarLog, and the package's time comes off; `POST /api/waterfall/admin/tier-payments/:id/refund`), Suspend and
+  Ban. A business user id 1 refused cannot buy. New columns: `WaterfallTierPayments.approved_when_bought`, `refunded_at`. Paid packages still open
+  only when user id 1 switches them on (Site settings).
+- **The approval umiMail** lists the three packages with what each gives. **The business card** shows them the same way, before approval too.
+- **Tests:** `waterfall-v509.test.mjs` (the numbers, `featuredOwed`, catch-up order, the window pieces) and `waterfall-v501.test.mjs` (High
+  opens Resumés but not AI agents, buying before approval, user id 1 told, Packages list, refund once, pulled back = no buying, a High posting ends
+  after 7 days).
+- **How to undo:** revert the commit and rebuild `includes/uhub` (`dist/`). The three new columns can stay.
 
 ### W.009 v5.01.09 SOOOSMALLPATCH: roles as tiles, the Min, Resumés, umiMail to tiles, AI agents' tiles, a readable window (Jan 1, 2027)
 

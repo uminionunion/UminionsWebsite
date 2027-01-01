@@ -179,7 +179,7 @@ export default function WaterfallModal({ onClose, onOpenAuthModal }: { onClose: 
   const needBusiness = () => {
     if (!user) { onOpenAuthModal('login'); return; }
     setFull(null); setPhoneView('share'); setBusinessSignal(n => n + 1);
-    showUhubToast('Only for Businesses: fill in your business card. Once an admin approves it, pick a High-High package (or higher) for Resumés and umiMail.', { ms: 7000 });
+    showUhubToast('Only for Businesses: fill in your business card and pick a package (High Business and up open Resumés and umiMail; High-High and up AI agents\' tiles).', { ms: 7000 });
   };
   const workerActions: WorkerActions = {
     onOpen: w => void openTile(w),

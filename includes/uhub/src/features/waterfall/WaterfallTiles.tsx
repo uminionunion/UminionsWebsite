@@ -23,7 +23,7 @@ export function JobTile({ job, loggedIn, onApply, onOpenPicture }: { job: Job; l
       <div className="flex items-start justify-between gap-1">
         <span className={`${corner} text-pink-100`} title="Pay" data-waterfall-pay>{job.pay || '—'}</span>
         <div className="flex min-w-0 max-w-[60%] flex-col items-end gap-0.5 text-right">
-          {(biz?.name || job.company) && <span className={corner} data-waterfall-company>{biz?.name || job.company}</span>}
+          {(biz?.name || job.company) && <span className={`${corner} inline-flex items-center gap-0.5`} data-waterfall-company>{biz?.paid && <BadgeCheck className="h-3 w-3 shrink-0 text-purple-300" aria-label="Business with a package" data-waterfall-purple-check />}{biz?.name || job.company}</span>}
           {(biz?.location || job.location) && <span className={`${corner} font-normal`}>{biz?.location || job.location}</span>}
           {(biz?.website || job.companyWebsite) && <a href={biz?.website || job.companyWebsite || '#'} target="_blank" rel="noopener noreferrer nofollow"
             className={`${corner} font-normal text-sky-200 underline`} onClick={event => event.stopPropagation()} data-waterfall-website>{(biz?.website || job.companyWebsite || '').replace(/^https:\/\//, '')}</a>}
