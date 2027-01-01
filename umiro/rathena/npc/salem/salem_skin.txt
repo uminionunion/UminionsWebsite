@@ -30,7 +30,7 @@ umi_town,138,142,4	script	Union Mirror#umi	4_F_TELEPORTER,{
 	if ((eaclass() & EAJ_BASEMASK) == EAJ_SUMMONER) { mes "A Doram has its own fur and no race. A Doram can still pick a team."; close; }
 	if (umi_skin) mes "Your race is ^0000FF" + $@umi_skin$[umi_skin - 1] + "^000000. Pick another any time.";
 	else mes "Choose your character's race. Each race has its own strengths (the creation screen shows them when you rest the pointer on a race).";
-	mes "A race change here costs ^0000FF100 Union Tokens^000000.";
+	mes "A race change here costs ^0000FF100 Union Tokens^000000. A race bought here keeps its race powers in every class; a new race replaces the old one, powers and all.";
 	// Salem (2026-12-31, MiniPatchesAgain): "Ghost is also 100 to change into" (~~Ghost costs 1 Union Token again~~): Ghost is on the list below.
 	next;
 	// The races on offer: the ones the creation screen shows, Ghost included (100 tokens like the others, MiniPatchesAgain).
@@ -49,7 +49,7 @@ umi_town,138,142,4	script	Union Mirror#umi	4_F_TELEPORTER,{
 	if (select("Change to " + $@umi_skin$[.@race] + " for 100 Union Tokens:Not now") == 2) close;
 	if (!callfunc("F_UmiPayTokens", 100, "Race change to " + $@umi_skin$[.@race] + " at the Union Mirror", "Union Mirror")) close;
 	mes "[Union Mirror]";
-	callfunc "F_UmiRaceSet", .@race;
+	callfunc "F_UmiRaceSet", .@race, 1; // bought for 100: its race skills stay in every class (Salem, 2027-01-01)
 	mes "There you are: " + $@umi_skin$[.@race] + ". It shows on the character screen too.";
 	close;
 

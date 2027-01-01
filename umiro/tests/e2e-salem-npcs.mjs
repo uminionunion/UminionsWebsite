@@ -1,6 +1,6 @@
 // umiRO Salem NPC check (umiro/README.md "Testing"): a new member walks Salem's custom content the way the browser client
 // does, through the website's front door, and talks to the Union NPCs:
-//   Union Guide (what to do next, next WoE), Union Postman (two letters, delivered on the way), Union Founder (starter kit), Union Daily Gift, Union Exchange (tokens -> Fly Wings), Union Gatekeeper -> Union Caverns,
+//   Union Guide (what to do next, next WoE), Union Postman (two letters, delivered on the way), Union Founder (starter kit), Union Daily Gift, Union Exchange (~~tokens -> Fly Wings~~ no token sales, CHANGEEEPATCH), Union Gatekeeper -> Union Caverns,
 //   Cavern Warden (starts Cavern Patrol, back to town), Union Tailor, Union Smith, Gatekeeper -> Union Orchard, Orchard Keeper, Orchard Gate,
 //   Union Postman (paid), Gatekeeper -> Union Shore, Shore Warden, Shore Gate, Gatekeeper -> Union Event Hall, Union Trivia (three questions), Union Event Master.
 // Each step waits for the NPC's own words or the map change, so a broken script or map shows up as a failure.
@@ -224,7 +224,7 @@ async function main() {
 
     // Round 153: everything bought with Union Tokens comes from Salem outside the Payon weapon shop (the deep test's tokens part buys there).
     r = await talk(mc, 'Union Exchange', []);
-    heard(r.said, 'comes from Salem now, outside the Payon weapon shop');
+    heard(r.said, "I don't sell supplies for Union Tokens any more. What Union Tokens buy is at Salem, outside the Payon weapon shop."); // CHANGEEEPATCH
     log('Union Exchange:', r.said.at(-1));
 
     r = await talk(mc, 'Union Gatekeeper', [3]);
@@ -243,8 +243,8 @@ async function main() {
     heard(r.said, 'Everything bought with Union Tokens comes from Salem now, outside the Payon weapon shop.'); // every sign points to Salem (V4.01.17)
     log('Union Tailor:', r.said.at(-1));
 
-    r = await talk(mc, 'Union Smith', [1]);
-    heard(r.said, 'comes from Salem now');
+    r = await talk(mc, 'Union Smith', []);
+    heard(r.said, "I don't make capes from them for Union Tokens any more."); // CHANGEEEPATCH (~~'comes from Salem now'~~)
     log('Union Smith:', r.said.at(-1));
 
     r = await talk(mc, 'Union Gatekeeper', [6]);
@@ -570,7 +570,7 @@ async function gmFishing(gm) {
     log(`GM: fishing: bought a Union Fishing Rod, cast at a Fishing Spot (${catchLine}), and sold the catch`);
     // The Union Peak: the Peak Hermit's daily patrol, Boss Hour from the Event Master, the Peak Warden on the map, the way down.
     assert.equal(await gmWarp(mc, gm.charName, 'umi_peak', 199, 199), 'umi_peak');
-    r = await talk(mc, 'Peak Hermit', [2]);
+    r = await talk(mc, 'Peak Hermit', ['Peak Patrol']); // ~~[2]~~: CHANGEEEPATCH hid the Union Wings option
     assert.ok(r.said.some((t) => /quest log|Not yet|enough for today/.test(t)), JSON.stringify(r.said));
     // The real Boss Hour (9 PM Eastern) may have left a Peak Warden on the map, and then no new one lands: clear the Peak first.
     chat(mc, gm.charName, '@killmonster umi_peak');
@@ -1501,13 +1501,12 @@ async function gmFishing(gm) {
     r = await talk(mc, 'Union Artisan', ['Union Travel Scroll']);
     heard(r.said, 'Done: one Union Travel Scroll.');
     made.push(...r.said);
-    r = await talk(mc, 'Union Artisan', ['Union Masterwork Ring']);
-    heard(r.said, 'comes from Salem now'); // round 153: the ring takes Union Tokens, so Salem in Payon makes it
+    // ~~The Masterwork Ring sent to Salem~~: CHANGEEEPATCH took it out of the menu (it took Union Tokens, and Salem doesn't sell it either).
     r = await talk(mc, 'Union Artisan', ['Union Cocoa']);
     heard(r.said, 'Done: one Union Cocoa.');
     made.push(...r.said);
     heard(made, "you're a Workshop Apprentice now"); // on the third thing made, whichever talk that is (an earlier part may have made one)
-    log('GM: the Union Artisan made a Union Elixir, a Union Travel Scroll and a Union Cocoa, sent the Masterwork Ring to Salem, and paid the Workshop Apprentice prize');
+    log('GM: the Union Artisan made a Union Elixir, a Union Travel Scroll and a Union Cocoa (no Masterwork Ring for tokens any more), and paid the Workshop Apprentice prize');
     // Read the Travel Scroll: its menu (from the hidden salem_travel NPC) goes to the Union Isle.
     await new Promise((res) => setTimeout(res, 500));
     let tfrom = mc.buf.length;

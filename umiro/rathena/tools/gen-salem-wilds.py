@@ -262,23 +262,25 @@ for L in lands:
                       desc=f"{skills[0]} deals {pct}% more damage. {STAT_NAME[stat]} +{plus}. Made for {cls}s."))
     boss['card'] = cards[-1]
 
+# CHANGEEEPATCH (Salem, 2027-01-01): no Union Token drops (~~('Umi_Union_Token', 3000 / 10000 / 200)~~): "i shouldnt be giving away
+# unionTokens anywhere; those are things people pay to get" (Salem, 2026-12-31).
 for m in mobs:
     L, i, j = m['land'], m['land']['n'] - 1, m['j']
     t = L['tier']
     if m.get('elite'):
         w = weapons[((i * 5) % len(CLASSES)) * 5 + t]
         m['drops'] = [(w['aegis'], 300), (gear[(i * 3) % len(gear)]['aegis'], 200), (L['mobs'][3]['card']['aegis'], 30),
-                      ('Elunium', 1000), ('Oridecon', 1000), ('Umi_Union_Token', 3000), ('Old_Blue_Box', 500)]
+                      ('Elunium', 1000), ('Oridecon', 1000), ('Old_Blue_Box', 500)]
     elif m['boss']:
         w1, w2 = weapons[((i * 2) % len(CLASSES)) * 5 + t], weapons[((i * 2 + 1) % len(CLASSES)) * 5 + t]
         g = gear[i % len(gear)]
         m['drops'] = [(m['mat']['aegis'], 10000), (w1['aegis'], 1000), (w2['aegis'], 1000), (g['aegis'], 800),
-                      ('Umi_Union_Token', 10000), ('Umi_Union_Gift_Box', 3000), ('Old_Violet_Box', 500), ('Old_Card_Album', 300),
+                      ('Umi_Union_Gift_Box', 3000), ('Old_Violet_Box', 500), ('Old_Card_Album', 300),
                       (m['card']['aegis'], 100)]
     else:
         w = weapons[((i * 3 + j) % len(CLASSES)) * 5 + t]
         m['drops'] = [(m['mat']['aegis'], 5000), ('Elunium', 100 + 50 * t), ('Oridecon', 100 + 50 * t), (w['aegis'], 25),
-                      ('Umi_Union_Token', 200), ('Old_Blue_Box', 20)]
+                      ('Old_Blue_Box', 20)]
 
 # ---------------------------------------------------------------- quest givers
 SYLA = ['Bel', 'Cor', 'Dun', 'Fen', 'Gor', 'Hal', 'Ith', 'Kor', 'Lys', 'Mor', 'Nym', 'Orl', 'Pyr', 'Quel']

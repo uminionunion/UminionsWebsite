@@ -1,0 +1,40 @@
+//===== umiRO Salem: the Fallen WoE Wanderers (CHANGEEEPATCH, Salem, 2027-01-01) ===================================================
+//= Salem: "id like us to create this special wandere with 1 million health, to appear outside of WoE Castles (not inside of WoE Maps.
+//= but outside of WoE Maps; where guilds; enter; WoE maps. outside of WoE maps; there typically is no monsters. i just want each one of
+//= Salem's Server (only) outside these WoE maps to have just one of these wanderers walking around with 1million health; and have this
+//= wanderer be called: "Fallen WoE Wanderer" so that way, even we, would know its a special monster."
+//= One on each of the six guild maps that lead into the War of Emperium castles (Prontera, Payon, Geffen, Al De Baran, Arunafeltz,
+//= Schwarzwald), none inside a castle. Monster 31601 (worlds/salem/db/mob_db.yml): 1,000,000 health on this server, wanders, fights
+//= back only when hit. Salem (2027-01-01 01:34 UTC): "the WoE Wanderer should drop 1,000 orange potions in sets of 25 when beaten":
+//= 40 stacks of 25 Orange Potions (F_UmiDropPotions, npc/salem/salem_payon_salem.txt), and nothing else (its mob_db entry has no drops).
+//= It comes back 1 hour after it is beaten: a check every minute spawns it again once its map has been without it for an hour.
+//= Loaded only by worlds/salem/scripts.conf (not Loki, Athena, aRO or ScholahRO).
+//==================================================================================================================
+
+-	script	FallenWoE	-1,{
+OnInit:
+	setarray .map$[0], "prt_gld", "pay_gld", "gef_fild13", "alde_gld", "aru_gld", "sch_gld";
+	for (.@i = 0; .@i < getarraysize(.map$); .@i++) {
+		.gone[.@i] = 0;
+		if (mobcount(.map$[.@i], strnpcinfo(3) + "::OnKill") < 1) monster .map$[.@i], 0, 0, "Fallen WoE Wanderer", 31601, 1, strnpcinfo(3) + "::OnKill";
+	}
+	initnpctimer;
+	end;
+
+OnKill:
+	// 1,000 Orange Potions in stacks of 25 where it fell (the player who beat it, or the first who hit it, is attached).
+	if (playerattached()) callfunc "F_UmiDropPotions", 1000;
+	end;
+
+OnTimer60000:
+	// Every minute: a map without its wanderer gets it back an hour after it was first seen gone.
+	for (.@i = 0; .@i < getarraysize(.map$); .@i++) {
+		if (mobcount(.map$[.@i], strnpcinfo(3) + "::OnKill") > 0) { .gone[.@i] = 0; continue; }
+		if (!.gone[.@i]) { .gone[.@i] = gettimetick(2); continue; }
+		if (gettimetick(2) - .gone[.@i] < ($umiro_fallen_wait ? $umiro_fallen_wait : 3600)) continue; // $umiro_fallen_wait: seconds, for tests (0 = an hour)
+		monster .map$[.@i], 0, 0, "Fallen WoE Wanderer", 31601, 1, strnpcinfo(3) + "::OnKill";
+		.gone[.@i] = 0;
+	}
+	initnpctimer;
+	end;
+}

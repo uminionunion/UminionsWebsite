@@ -1,5 +1,7 @@
 # umiRO Salem: custom monsters (ids 31001 and up, rAthena's free range). Their looks come from mob_avail.yml;
 # their names come from the server, so the browser shows them without new client files.
+# CHANGEEEPATCH (Salem, 2027-01-01, and 2026-12-31: "i shouldnt be giving away unionTokens anywhere; those are things people pay to
+# get"): no monster drops Union Tokens (Umi_Union_Token) any more; 558 drops were taken out (~~Rate 200 to 10000~~).
 Header:
   Type: MOB_DB
   Version: 5
@@ -34,8 +36,6 @@ Body:
     DamageMotion: 480
     Ai: 02
     Drops:
-      - Item: Umi_Union_Token
-        Rate: 1500
       - Item: Jellopy
         Rate: 7000
       - Item: Apple
@@ -69,10 +69,6 @@ Body:
     DamageMotion: 480
     Ai: 01
     Drops:
-      - Item: Umi_Union_Token
-        Rate: 10000
-      - Item: Umi_Union_Token
-        Rate: 5000
       - Item: Umi_Union_Gift_Box
         Rate: 1000
   - Id: 31003
@@ -112,8 +108,6 @@ Body:
       - Item: Umi_Union_Gift_Box
         Rate: 10000
     Drops:
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Crown
         Rate: 300
       - Item: Umi_Union_Spirit_Scroll
@@ -150,8 +144,6 @@ Body:
     Drops:
       - Item: Umi_Union_Sentry_Badge
         Rate: 3500
-      - Item: Umi_Union_Token
-        Rate: 1200
       - Item: White_Potion
         Rate: 800
       - Item: Iron_Ore
@@ -199,8 +191,6 @@ Body:
         Rate: 10000
       - Item: Umi_Union_Sentry_Badge
         Rate: 5000
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Return_Charm
         Rate: 5000
       - Item: Umi_Union_Crown
@@ -236,8 +226,6 @@ Body:
     Drops:
       - Item: Apple
         Rate: 5000
-      - Item: Umi_Union_Token
-        Rate: 1000
       - Item: Banana
         Rate: 1500
   - Id: 31007
@@ -272,8 +260,6 @@ Body:
     Drops:
       - Item: Clam_Shell
         Rate: 4000
-      - Item: Umi_Union_Token
-        Rate: 1000
       - Item: Blue_Potion
         Rate: 300
   - Id: 31008
@@ -336,8 +322,6 @@ Body:
     Drops:
       - Item: Umi_Peak_Feather
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 1000
       - Item: Blue_Potion
         Rate: 300
   - Id: 31010
@@ -372,8 +356,6 @@ Body:
     Drops:
       - Item: Umi_Peak_Feather
         Rate: 300
-      - Item: Umi_Union_Token
-        Rate: 800
       - Item: Meat
         Rate: 2000
   - Id: 31011
@@ -421,8 +403,6 @@ Body:
         Rate: 10000
       - Item: Umi_Peak_Feather
         Rate: 5000
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Wings
         Rate: 300
   - Id: 31012
@@ -457,8 +437,6 @@ Body:
     Drops:
       - Item: Wooden_Block
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 800
       - Item: Red_Potion
         Rate: 1500
   - Id: 31013
@@ -494,8 +472,6 @@ Body:
     Drops:
       - Item: Umi_Grove_Elder_Card
         Rate: 100
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Elder_Wilow_Card
@@ -532,8 +508,6 @@ Body:
     Drops:
       - Item: Umi_Union_Pearl
         Rate: 1500
-      - Item: Umi_Union_Token
-        Rate: 600
       - Item: Crap_Shell
         Rate: 3000
   - Id: 31015
@@ -567,8 +541,6 @@ Body:
     Ai: 04
     Drops:
       - Item: Umi_Union_Pearl
-        Rate: 800
-      - Item: Umi_Union_Token
         Rate: 800
       - Item: White_Potion
         Rate: 600
@@ -605,8 +577,6 @@ Body:
     Drops:
       - Item: Umi_Tide_Captain_Card
         Rate: 100
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Umi_Union_Pearl
@@ -645,8 +615,6 @@ Body:
     Drops:
       - Item: Umi_Ledger_Page
         Rate: 1500
-      - Item: Umi_Union_Token
-        Rate: 600
       - Item: Rotten_Bandage
         Rate: 3000
   - Id: 31018
@@ -681,8 +649,6 @@ Body:
     Drops:
       - Item: Umi_Ledger_Page
         Rate: 2000
-      - Item: Umi_Union_Token
-        Rate: 800
       - Item: White_Potion
         Rate: 600
   - Id: 31019
@@ -718,8 +684,6 @@ Body:
     Drops:
       - Item: Umi_Crypt_Archivist_Card
         Rate: 100
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Umi_Ledger_Page
@@ -758,8 +722,6 @@ Body:
     Drops:
       - Item: Umi_Union_Snowflake
         Rate: 1500
-      - Item: Umi_Union_Token
-        Rate: 600
       - Item: Mistic_Frozen
         Rate: 300
   - Id: 31021
@@ -794,8 +756,6 @@ Body:
     Drops:
       - Item: Umi_Union_Snowflake
         Rate: 2000
-      - Item: Umi_Union_Token
-        Rate: 800
       - Item: White_Potion
         Rate: 600
   - Id: 31022
@@ -831,8 +791,6 @@ Body:
     Drops:
       - Item: Umi_Frost_Titan_Card
         Rate: 100
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Umi_Union_Snowflake
@@ -871,8 +829,6 @@ Body:
     Drops:
       - Item: Umi_Sun_Shard
         Rate: 1500
-      - Item: Umi_Union_Token
-        Rate: 600
       - Item: Scorpion's_Tail
         Rate: 3000
   - Id: 31024
@@ -907,8 +863,6 @@ Body:
     Drops:
       - Item: Umi_Sun_Shard
         Rate: 2000
-      - Item: Umi_Union_Token
-        Rate: 800
       - Item: White_Potion
         Rate: 600
   - Id: 31025
@@ -944,8 +898,6 @@ Body:
     Drops:
       - Item: Umi_Sun_King_Card
         Rate: 100
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Umi_Sun_Shard
@@ -984,8 +936,6 @@ Body:
     Drops:
       - Item: Umi_Union_Ember
         Rate: 1500
-      - Item: Umi_Union_Token
-        Rate: 600
       - Item: Burning_Heart
         Rate: 2000
   - Id: 31027
@@ -1020,8 +970,6 @@ Body:
     Drops:
       - Item: Umi_Union_Ember
         Rate: 2000
-      - Item: Umi_Union_Token
-        Rate: 800
       - Item: White_Potion
         Rate: 600
   - Id: 31028
@@ -1057,8 +1005,6 @@ Body:
     Drops:
       - Item: Umi_Forge_Wyrm_Card
         Rate: 100
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Umi_Union_Ember
@@ -1097,8 +1043,6 @@ Body:
     Drops:
       - Item: Umi_Marsh_Lily
         Rate: 1500
-      - Item: Umi_Union_Token
-        Rate: 600
       - Item: Spawn
         Rate: 2000
   - Id: 31030
@@ -1133,8 +1077,6 @@ Body:
     Drops:
       - Item: Umi_Marsh_Lily
         Rate: 2000
-      - Item: Umi_Union_Token
-        Rate: 800
       - Item: White_Potion
         Rate: 600
   - Id: 31031
@@ -1170,8 +1112,6 @@ Body:
     Drops:
       - Item: Umi_Marsh_King_Card
         Rate: 100
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Umi_Marsh_Lily
@@ -1210,8 +1150,6 @@ Body:
     Drops:
       - Item: Umi_Canyon_Quartz
         Rate: 1500
-      - Item: Umi_Union_Token
-        Rate: 600
       - Item: Insect_Feeler
         Rate: 2000
   - Id: 31033
@@ -1246,8 +1184,6 @@ Body:
     Drops:
       - Item: Umi_Canyon_Quartz
         Rate: 2000
-      - Item: Umi_Union_Token
-        Rate: 800
       - Item: Powder_Of_Butterfly
         Rate: 1500
   - Id: 31034
@@ -1283,8 +1219,6 @@ Body:
     Drops:
       - Item: Umi_Canyon_Firebrand_Card
         Rate: 100
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Umi_Canyon_Quartz
@@ -1323,8 +1257,6 @@ Body:
     Drops:
       - Item: Umi_Tomb_Scarab
         Rate: 1500
-      - Item: Umi_Union_Token
-        Rate: 600
       - Item: Rotten_Bandage
         Rate: 2500
   - Id: 31036
@@ -1359,8 +1291,6 @@ Body:
     Drops:
       - Item: Umi_Tomb_Scarab
         Rate: 2000
-      - Item: Umi_Union_Token
-        Rate: 800
       - Item: Scarlet_Jewel
         Rate: 300
   - Id: 31037
@@ -1396,8 +1326,6 @@ Body:
     Drops:
       - Item: Umi_Tomb_Pharaoh_Card
         Rate: 100
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Umi_Tomb_Scarab
@@ -1436,8 +1364,6 @@ Body:
     Drops:
       - Item: Umi_Highland_Wool
         Rate: 1500
-      - Item: Umi_Union_Token
-        Rate: 600
       - Item: Fluff
         Rate: 2500
   - Id: 31039
@@ -1472,8 +1398,6 @@ Body:
     Drops:
       - Item: Umi_Highland_Wool
         Rate: 2000
-      - Item: Umi_Union_Token
-        Rate: 800
       - Item: Animal's_Skin
         Rate: 2000
   - Id: 31040
@@ -1509,8 +1433,6 @@ Body:
     Drops:
       - Item: Umi_Highland_Giant_Card
         Rate: 100
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Umi_Highland_Wool
@@ -1549,8 +1471,6 @@ Body:
     Drops:
       - Item: Umi_Brass_Gear
         Rate: 1500
-      - Item: Umi_Union_Token
-        Rate: 600
       - Item: Steel
         Rate: 300
   - Id: 31042
@@ -1585,8 +1505,6 @@ Body:
     Drops:
       - Item: Umi_Brass_Gear
         Rate: 2000
-      - Item: Umi_Union_Token
-        Rate: 800
       - Item: Needle_Of_Alarm
         Rate: 2000
   - Id: 31043
@@ -1622,8 +1540,6 @@ Body:
     Drops:
       - Item: Umi_Clockmaster_Card
         Rate: 100
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Umi_Brass_Gear
@@ -1662,8 +1578,6 @@ Body:
     Drops:
       - Item: Umi_Abyss_Scale
         Rate: 1500
-      - Item: Umi_Union_Token
-        Rate: 600
       - Item: Dragon_Scale
         Rate: 1500
   - Id: 31045
@@ -1698,8 +1612,6 @@ Body:
     Drops:
       - Item: Umi_Abyss_Scale
         Rate: 2000
-      - Item: Umi_Union_Token
-        Rate: 800
       - Item: Dragon_Canine
         Rate: 1500
   - Id: 31046
@@ -1735,8 +1647,6 @@ Body:
     Drops:
       - Item: Umi_Abyss_Dragon_Card
         Rate: 100
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Umi_Abyss_Scale
@@ -1775,8 +1685,6 @@ Body:
     Drops:
       - Item: Umi_Ruin_Core
         Rate: 1500
-      - Item: Umi_Union_Token
-        Rate: 600
       - Item: Iron
         Rate: 1500
   - Id: 31048
@@ -1811,8 +1719,6 @@ Body:
     Drops:
       - Item: Umi_Ruin_Core
         Rate: 2000
-      - Item: Umi_Union_Token
-        Rate: 800
       - Item: Elunium_Stone
         Rate: 100
   - Id: 31049
@@ -1848,8 +1754,6 @@ Body:
     Drops:
       - Item: Umi_Ruin_Colossus_Card
         Rate: 100
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Umi_Ruin_Core
@@ -1888,8 +1792,6 @@ Body:
     Drops:
       - Item: Umi_Glacier_Shard
         Rate: 1500
-      - Item: Umi_Union_Token
-        Rate: 600
       - Item: Ice_Piece
         Rate: 2000
   - Id: 31051
@@ -1924,8 +1826,6 @@ Body:
     Drops:
       - Item: Umi_Glacier_Shard
         Rate: 2000
-      - Item: Umi_Union_Token
-        Rate: 800
       - Item: Crystal_Of_Snow
         Rate: 1500
   - Id: 31052
@@ -1961,8 +1861,6 @@ Body:
     Drops:
       - Item: Umi_Glacier_Beast_Card
         Rate: 100
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Umi_Glacier_Shard
@@ -2001,8 +1899,6 @@ Body:
     Drops:
       - Item: Umi_Rose_Petal
         Rate: 1500
-      - Item: Umi_Union_Token
-        Rate: 600
       - Item: Stem
         Rate: 2500
   - Id: 31054
@@ -2037,8 +1933,6 @@ Body:
     Drops:
       - Item: Umi_Rose_Petal
         Rate: 2000
-      - Item: Umi_Union_Token
-        Rate: 800
       - Item: Shoot
         Rate: 2000
   - Id: 31055
@@ -2074,8 +1968,6 @@ Body:
     Drops:
       - Item: Umi_Garden_Queen_Card
         Rate: 100
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Umi_Rose_Petal
@@ -2114,8 +2006,6 @@ Body:
     Drops:
       - Item: Umi_Keep_Seal
         Rate: 1500
-      - Item: Umi_Union_Token
-        Rate: 600
       - Item: Brigan
         Rate: 2000
   - Id: 31057
@@ -2150,8 +2040,6 @@ Body:
     Drops:
       - Item: Umi_Keep_Seal
         Rate: 2000
-      - Item: Umi_Union_Token
-        Rate: 800
       - Item: Elunium_Stone
         Rate: 100
   - Id: 31058
@@ -2187,8 +2075,6 @@ Body:
     Drops:
       - Item: Umi_Keep_Lord_Card
         Rate: 100
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Umi_Keep_Seal
@@ -2234,8 +2120,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W011
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31102
@@ -2276,8 +2160,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W021
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31103
@@ -2318,8 +2200,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W031
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31104
@@ -2360,8 +2240,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G011
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -2408,8 +2286,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W041
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31106
@@ -2450,8 +2326,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W051
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31107
@@ -2492,8 +2366,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W061
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31108
@@ -2534,8 +2406,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G012
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -2582,8 +2452,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W071
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31110
@@ -2624,8 +2492,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W081
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31111
@@ -2666,8 +2532,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W091
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31112
@@ -2708,8 +2572,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G013
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -2756,8 +2618,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W101
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31114
@@ -2798,8 +2658,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W111
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31115
@@ -2840,8 +2698,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W121
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31116
@@ -2879,8 +2735,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G014
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -2927,8 +2781,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W131
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31118
@@ -2969,8 +2821,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W141
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31119
@@ -3011,8 +2861,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W151
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31120
@@ -3050,8 +2898,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G015
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -3098,8 +2944,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W161
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31122
@@ -3140,8 +2984,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W171
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31123
@@ -3182,8 +3024,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W181
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31124
@@ -3221,8 +3061,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G021
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -3269,8 +3107,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W191
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31126
@@ -3311,8 +3147,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W011
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31127
@@ -3353,8 +3187,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W021
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31128
@@ -3391,8 +3223,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G022
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -3439,8 +3269,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W031
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31130
@@ -3481,8 +3309,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W041
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31131
@@ -3523,8 +3349,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W051
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31132
@@ -3566,8 +3390,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G023
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -3614,8 +3436,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W061
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31134
@@ -3656,8 +3476,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W071
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31135
@@ -3698,8 +3516,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W081
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31136
@@ -3741,8 +3557,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G024
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -3789,8 +3603,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W091
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31138
@@ -3831,8 +3643,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W101
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31139
@@ -3873,8 +3683,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W111
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31140
@@ -3916,8 +3724,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G025
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -3964,8 +3770,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W121
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31142
@@ -4006,8 +3810,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W131
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31143
@@ -4048,8 +3850,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W141
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31144
@@ -4091,8 +3891,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G031
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -4139,8 +3937,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W151
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31146
@@ -4181,8 +3977,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W161
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31147
@@ -4223,8 +4017,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W171
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31148
@@ -4266,8 +4058,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G032
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -4314,8 +4104,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W181
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31150
@@ -4356,8 +4144,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W191
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31151
@@ -4398,8 +4184,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W011
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31152
@@ -4441,8 +4225,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G033
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -4489,8 +4271,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W021
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31154
@@ -4531,8 +4311,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W031
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31155
@@ -4573,8 +4351,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W041
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31156
@@ -4616,8 +4392,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G034
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -4664,8 +4438,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W051
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31158
@@ -4706,8 +4478,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W061
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31159
@@ -4748,8 +4518,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W071
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31160
@@ -4791,8 +4559,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G035
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -4839,8 +4605,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W081
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31162
@@ -4881,8 +4645,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W091
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31163
@@ -4923,8 +4685,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W101
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31164
@@ -4966,8 +4726,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G041
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -5014,8 +4772,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W111
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31166
@@ -5056,8 +4812,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W121
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31167
@@ -5098,8 +4852,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W131
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31168
@@ -5141,8 +4893,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G042
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -5189,8 +4939,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W141
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31170
@@ -5231,8 +4979,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W151
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31171
@@ -5273,8 +5019,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W161
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31172
@@ -5316,8 +5060,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G043
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -5364,8 +5106,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W171
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31174
@@ -5406,8 +5146,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W181
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31175
@@ -5448,8 +5186,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W191
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31176
@@ -5491,8 +5227,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G044
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -5539,8 +5273,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W011
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31178
@@ -5581,8 +5313,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W021
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31179
@@ -5623,8 +5353,6 @@ Body:
         Rate: 100
       - Item: Umi_Wild_W031
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31180
@@ -5666,8 +5394,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G045
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -5714,8 +5440,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W042
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31182
@@ -5756,8 +5480,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W052
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31183
@@ -5798,8 +5520,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W062
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31184
@@ -5841,8 +5561,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G051
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -5889,8 +5607,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W072
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31186
@@ -5931,8 +5647,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W082
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31187
@@ -5973,8 +5687,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W092
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31188
@@ -6016,8 +5728,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G052
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -6064,8 +5774,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W102
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31190
@@ -6106,8 +5814,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W112
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31191
@@ -6148,8 +5854,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W122
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31192
@@ -6191,8 +5895,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G053
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -6239,8 +5941,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W132
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31194
@@ -6281,8 +5981,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W142
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31195
@@ -6323,8 +6021,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W152
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31196
@@ -6366,8 +6062,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G054
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -6414,8 +6108,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W162
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31198
@@ -6456,8 +6148,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W172
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31199
@@ -6498,8 +6188,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W182
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31200
@@ -6541,8 +6229,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G055
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -6589,8 +6275,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W192
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31202
@@ -6631,8 +6315,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W012
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31203
@@ -6673,8 +6355,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W022
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31204
@@ -6716,8 +6396,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G061
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -6764,8 +6442,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W032
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31206
@@ -6806,8 +6482,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W042
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31207
@@ -6848,8 +6522,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W052
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31208
@@ -6891,8 +6563,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G062
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -6939,8 +6609,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W062
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31210
@@ -6981,8 +6649,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W072
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31211
@@ -7023,8 +6689,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W082
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31212
@@ -7066,8 +6730,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G063
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -7114,8 +6776,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W092
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31214
@@ -7156,8 +6816,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W102
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31215
@@ -7198,8 +6856,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W112
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31216
@@ -7241,8 +6897,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G064
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -7289,8 +6943,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W122
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31218
@@ -7331,8 +6983,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W132
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31219
@@ -7373,8 +7023,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W142
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31220
@@ -7416,8 +7064,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G065
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -7464,8 +7110,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W152
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31222
@@ -7506,8 +7150,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W162
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31223
@@ -7548,8 +7190,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W172
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31224
@@ -7591,8 +7231,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G071
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -7639,8 +7277,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W182
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31226
@@ -7681,8 +7317,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W192
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31227
@@ -7723,8 +7357,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W012
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31228
@@ -7766,8 +7398,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G072
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -7814,8 +7444,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W022
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31230
@@ -7856,8 +7484,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W032
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31231
@@ -7898,8 +7524,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W042
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31232
@@ -7941,8 +7565,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G073
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -7989,8 +7611,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W052
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31234
@@ -8031,8 +7651,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W062
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31235
@@ -8073,8 +7691,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W072
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31236
@@ -8116,8 +7732,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G074
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -8164,8 +7778,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W082
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31238
@@ -8206,8 +7818,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W092
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31239
@@ -8248,8 +7858,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W102
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31240
@@ -8291,8 +7899,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G075
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -8339,8 +7945,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W112
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31242
@@ -8381,8 +7985,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W122
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31243
@@ -8423,8 +8025,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W132
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31244
@@ -8466,8 +8066,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G081
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -8514,8 +8112,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W142
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31246
@@ -8556,8 +8152,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W152
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31247
@@ -8598,8 +8192,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W162
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31248
@@ -8641,8 +8233,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G082
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -8689,8 +8279,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W172
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31250
@@ -8731,8 +8319,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W182
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31251
@@ -8773,8 +8359,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W192
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31252
@@ -8816,8 +8400,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G083
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -8864,8 +8446,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W012
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31254
@@ -8906,8 +8486,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W022
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31255
@@ -8948,8 +8526,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W032
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31256
@@ -8991,8 +8567,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G084
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -9039,8 +8613,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W042
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31258
@@ -9081,8 +8653,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W052
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31259
@@ -9123,8 +8693,6 @@ Body:
         Rate: 150
       - Item: Umi_Wild_W062
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31260
@@ -9166,8 +8734,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G085
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -9214,8 +8780,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W073
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31262
@@ -9256,8 +8820,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W083
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31263
@@ -9298,8 +8860,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W093
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31264
@@ -9341,8 +8901,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G091
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -9389,8 +8947,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W103
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31266
@@ -9431,8 +8987,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W113
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31267
@@ -9473,8 +9027,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W123
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31268
@@ -9516,8 +9068,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G092
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -9564,8 +9114,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W133
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31270
@@ -9606,8 +9154,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W143
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31271
@@ -9648,8 +9194,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W153
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31272
@@ -9691,8 +9235,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G093
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -9739,8 +9281,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W163
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31274
@@ -9781,8 +9321,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W173
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31275
@@ -9823,8 +9361,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W183
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31276
@@ -9866,8 +9402,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G094
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -9914,8 +9448,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W193
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31278
@@ -9955,8 +9487,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W013
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31279
@@ -9997,8 +9527,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W023
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31280
@@ -10040,8 +9568,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G095
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -10087,8 +9613,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W033
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31282
@@ -10128,8 +9652,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W043
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31283
@@ -10170,8 +9692,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W053
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31284
@@ -10213,8 +9733,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G101
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -10261,8 +9779,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W063
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31286
@@ -10302,8 +9818,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W073
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31287
@@ -10344,8 +9858,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W083
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31288
@@ -10387,8 +9899,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G102
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -10435,8 +9945,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W093
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31290
@@ -10477,8 +9985,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W103
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31291
@@ -10519,8 +10025,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W113
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31292
@@ -10562,8 +10066,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G103
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -10610,8 +10112,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W123
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31294
@@ -10652,8 +10152,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W133
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31295
@@ -10694,8 +10192,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W143
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31296
@@ -10737,8 +10233,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G104
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -10785,8 +10279,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W153
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31298
@@ -10827,8 +10319,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W163
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31299
@@ -10869,8 +10359,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W173
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31300
@@ -10912,8 +10400,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G105
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -10960,8 +10446,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W183
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31302
@@ -11002,8 +10486,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W193
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31303
@@ -11044,8 +10526,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W013
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31304
@@ -11087,8 +10567,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G111
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -11135,8 +10613,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W023
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31306
@@ -11177,8 +10653,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W033
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31307
@@ -11219,8 +10693,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W043
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31308
@@ -11262,8 +10734,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G112
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -11310,8 +10780,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W053
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31310
@@ -11352,8 +10820,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W063
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31311
@@ -11394,8 +10860,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W073
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31312
@@ -11437,8 +10901,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G113
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -11485,8 +10947,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W083
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31314
@@ -11527,8 +10987,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W093
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31315
@@ -11569,8 +11027,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W103
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31316
@@ -11611,8 +11067,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G114
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -11659,8 +11113,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W113
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31318
@@ -11701,8 +11153,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W123
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31319
@@ -11738,8 +11188,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W133
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31320
@@ -11780,8 +11228,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G115
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -11823,8 +11269,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W143
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31322
@@ -11865,8 +11309,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W153
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31323
@@ -11907,8 +11349,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W163
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31324
@@ -11950,8 +11390,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G121
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -11993,8 +11431,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W173
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31326
@@ -12035,8 +11471,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W183
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31327
@@ -12077,8 +11511,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W193
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31328
@@ -12120,8 +11552,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G122
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -12163,8 +11593,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W013
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31330
@@ -12205,8 +11633,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W023
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31331
@@ -12247,8 +11673,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W033
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31332
@@ -12290,8 +11714,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G123
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -12333,8 +11755,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W043
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31334
@@ -12375,8 +11795,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W053
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31335
@@ -12417,8 +11835,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W063
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31336
@@ -12460,8 +11876,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G124
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -12503,8 +11917,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W073
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31338
@@ -12545,8 +11957,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W083
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31339
@@ -12587,8 +11997,6 @@ Body:
         Rate: 200
       - Item: Umi_Wild_W093
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31340
@@ -12630,8 +12038,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G125
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -12673,8 +12079,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W104
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31342
@@ -12715,8 +12119,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W114
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31343
@@ -12757,8 +12159,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W124
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31344
@@ -12800,8 +12200,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G131
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -12843,8 +12241,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W134
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31346
@@ -12885,8 +12281,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W144
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31347
@@ -12927,8 +12321,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W154
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31348
@@ -12970,8 +12362,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G132
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -13013,8 +12403,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W164
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31350
@@ -13055,8 +12443,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W174
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31351
@@ -13097,8 +12483,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W184
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31352
@@ -13140,8 +12524,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G133
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -13183,8 +12565,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W194
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31354
@@ -13225,8 +12605,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W014
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31355
@@ -13267,8 +12645,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W024
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31356
@@ -13310,8 +12686,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G134
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -13353,8 +12727,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W034
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31358
@@ -13395,8 +12767,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W044
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31359
@@ -13437,8 +12807,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W054
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31360
@@ -13480,8 +12848,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G135
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -13523,8 +12889,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W064
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31362
@@ -13565,8 +12929,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W074
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31363
@@ -13607,8 +12969,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W084
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31364
@@ -13650,8 +13010,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G141
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -13698,8 +13056,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W094
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31366
@@ -13735,8 +13091,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W104
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31367
@@ -13777,8 +13131,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W114
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31368
@@ -13820,8 +13172,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G142
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -13868,8 +13218,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W124
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31370
@@ -13910,8 +13258,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W134
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31371
@@ -13952,8 +13298,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W144
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31372
@@ -13995,8 +13339,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G143
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -14043,8 +13385,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W154
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31374
@@ -14085,8 +13425,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W164
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31375
@@ -14127,8 +13465,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W174
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31376
@@ -14170,8 +13506,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G144
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -14218,8 +13552,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W184
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31378
@@ -14260,8 +13592,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W194
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31379
@@ -14302,8 +13632,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W014
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31380
@@ -14345,8 +13673,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G145
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -14393,8 +13719,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W024
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31382
@@ -14435,8 +13759,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W034
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31383
@@ -14477,8 +13799,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W044
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31384
@@ -14520,8 +13840,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G151
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -14568,8 +13886,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W054
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31386
@@ -14610,8 +13926,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W064
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31387
@@ -14652,8 +13966,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W074
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31388
@@ -14695,8 +14007,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G152
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -14743,8 +14053,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W084
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31390
@@ -14785,8 +14093,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W094
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31391
@@ -14827,8 +14133,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W104
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31392
@@ -14870,8 +14174,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G153
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -14918,8 +14220,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W114
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31394
@@ -14960,8 +14260,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W124
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31395
@@ -15002,8 +14300,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W134
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31396
@@ -15045,8 +14341,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G154
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -15093,8 +14387,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W144
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31398
@@ -15135,8 +14427,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W154
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31399
@@ -15177,8 +14467,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W164
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31400
@@ -15220,8 +14508,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G155
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -15268,8 +14554,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W174
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31402
@@ -15310,8 +14594,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W184
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31403
@@ -15352,8 +14634,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W194
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31404
@@ -15395,8 +14675,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G161
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -15443,8 +14721,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W014
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31406
@@ -15485,8 +14761,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W024
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31407
@@ -15527,8 +14801,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W034
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31408
@@ -15570,8 +14842,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G162
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -15618,8 +14888,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W044
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31410
@@ -15660,8 +14928,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W054
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31411
@@ -15702,8 +14968,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W064
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31412
@@ -15745,8 +15009,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G163
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -15793,8 +15055,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W074
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31414
@@ -15835,8 +15095,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W084
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31415
@@ -15877,8 +15135,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W094
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31416
@@ -15920,8 +15176,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G164
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -15968,8 +15222,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W104
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31418
@@ -16010,8 +15262,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W114
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31419
@@ -16052,8 +15302,6 @@ Body:
         Rate: 250
       - Item: Umi_Wild_W124
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31420
@@ -16095,8 +15343,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G165
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -16143,8 +15389,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W135
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31422
@@ -16185,8 +15429,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W145
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31423
@@ -16227,8 +15469,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W155
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31424
@@ -16270,8 +15510,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G171
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -16318,8 +15556,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W165
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31426
@@ -16360,8 +15596,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W175
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31427
@@ -16402,8 +15636,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W185
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31428
@@ -16445,8 +15677,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G172
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -16493,8 +15723,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W195
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31430
@@ -16535,8 +15763,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W015
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31431
@@ -16577,8 +15803,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W025
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31432
@@ -16620,8 +15844,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G173
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -16668,8 +15890,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W035
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31434
@@ -16710,8 +15930,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W045
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31435
@@ -16752,8 +15970,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W055
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31436
@@ -16795,8 +16011,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G174
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -16843,8 +16057,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W065
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31438
@@ -16885,8 +16097,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W075
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31439
@@ -16927,8 +16137,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W085
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31440
@@ -16970,8 +16178,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G175
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -17018,8 +16224,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W095
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31442
@@ -17060,8 +16264,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W105
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31443
@@ -17102,8 +16304,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W115
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31444
@@ -17145,8 +16345,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G181
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -17193,8 +16391,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W125
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31446
@@ -17235,8 +16431,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W135
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31447
@@ -17277,8 +16471,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W145
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31448
@@ -17320,8 +16512,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G182
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -17368,8 +16558,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W155
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31450
@@ -17410,8 +16598,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W165
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31451
@@ -17452,8 +16638,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W175
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31452
@@ -17495,8 +16679,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G183
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -17543,8 +16725,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W185
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31454
@@ -17585,8 +16765,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W195
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31455
@@ -17627,8 +16805,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W015
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31456
@@ -17670,8 +16846,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G184
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -17718,8 +16892,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W025
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31458
@@ -17760,8 +16932,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W035
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31459
@@ -17802,8 +16972,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W045
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31460
@@ -17845,8 +17013,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G185
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -17893,8 +17059,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W055
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31462
@@ -17935,8 +17099,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W065
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31463
@@ -17977,8 +17139,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W075
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31464
@@ -18020,8 +17180,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G191
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -18068,8 +17226,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W085
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31466
@@ -18110,8 +17266,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W095
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31467
@@ -18152,8 +17306,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W105
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31468
@@ -18195,8 +17347,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G192
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -18243,8 +17393,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W115
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31470
@@ -18285,8 +17433,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W125
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31471
@@ -18327,8 +17473,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W135
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31472
@@ -18370,8 +17514,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G193
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -18418,8 +17560,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W145
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31474
@@ -18460,8 +17600,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W155
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31475
@@ -18502,8 +17640,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W165
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31476
@@ -18545,8 +17681,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G194
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -18593,8 +17727,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W175
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31478
@@ -18635,8 +17767,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W185
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31479
@@ -18677,8 +17807,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W195
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31480
@@ -18720,8 +17848,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G195
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -18768,8 +17894,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W015
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31482
@@ -18810,8 +17934,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W025
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31483
@@ -18852,8 +17974,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W035
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31484
@@ -18895,8 +18015,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G011
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -18943,8 +18061,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W045
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31486
@@ -18985,8 +18101,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W055
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31487
@@ -19027,8 +18141,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W065
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31488
@@ -19070,8 +18182,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G012
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -19118,8 +18228,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W075
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31490
@@ -19160,8 +18268,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W085
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31491
@@ -19202,8 +18308,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W095
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31492
@@ -19245,8 +18349,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G013
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -19293,8 +18395,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W105
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31494
@@ -19335,8 +18435,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W115
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31495
@@ -19377,8 +18475,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W125
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31496
@@ -19420,8 +18516,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G014
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -19468,8 +18562,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W135
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31498
@@ -19510,8 +18602,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W145
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31499
@@ -19552,8 +18642,6 @@ Body:
         Rate: 300
       - Item: Umi_Wild_W155
         Rate: 25
-      - Item: Umi_Union_Token
-        Rate: 200
       - Item: Old_Blue_Box
         Rate: 20
   - Id: 31500
@@ -19595,8 +18683,6 @@ Body:
         Rate: 1000
       - Item: Umi_Wild_G015
         Rate: 800
-      - Item: Umi_Union_Token
-        Rate: 10000
       - Item: Umi_Union_Gift_Box
         Rate: 3000
       - Item: Old_Violet_Box
@@ -19645,8 +18731,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31502
@@ -19689,8 +18773,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31503
@@ -19733,8 +18815,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31504
@@ -19777,8 +18857,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31505
@@ -19821,8 +18899,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31506
@@ -19865,8 +18941,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31507
@@ -19909,8 +18983,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31508
@@ -19953,8 +19025,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31509
@@ -19997,8 +19067,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31510
@@ -20041,8 +19109,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31511
@@ -20085,8 +19151,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31512
@@ -20129,8 +19193,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31513
@@ -20173,8 +19235,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31514
@@ -20217,8 +19277,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31515
@@ -20261,8 +19319,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31516
@@ -20305,8 +19361,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31517
@@ -20349,8 +19403,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31518
@@ -20393,8 +19445,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31519
@@ -20437,8 +19487,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31520
@@ -20481,8 +19529,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31521
@@ -20525,8 +19571,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31522
@@ -20569,8 +19613,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31523
@@ -20613,8 +19655,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31524
@@ -20657,8 +19697,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31525
@@ -20701,8 +19739,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31526
@@ -20745,8 +19781,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31527
@@ -20789,8 +19823,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31528
@@ -20833,8 +19865,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31529
@@ -20877,8 +19907,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31530
@@ -20921,8 +19949,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31531
@@ -20965,8 +19991,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31532
@@ -21009,8 +20033,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31533
@@ -21053,8 +20075,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31534
@@ -21097,8 +20117,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31535
@@ -21141,8 +20159,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31536
@@ -21185,8 +20201,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31537
@@ -21229,8 +20243,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31538
@@ -21273,8 +20285,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31539
@@ -21317,8 +20327,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31540
@@ -21361,8 +20369,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31541
@@ -21405,8 +20411,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31542
@@ -21449,8 +20453,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31543
@@ -21493,8 +20495,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31544
@@ -21537,8 +20537,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31545
@@ -21580,8 +20578,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31546
@@ -21624,8 +20620,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31547
@@ -21667,8 +20661,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31548
@@ -21711,8 +20703,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31549
@@ -21755,8 +20745,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31550
@@ -21799,8 +20787,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31551
@@ -21843,8 +20829,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31552
@@ -21887,8 +20871,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31553
@@ -21931,8 +20913,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31554
@@ -21975,8 +20955,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31555
@@ -22019,8 +20997,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31556
@@ -22063,8 +21039,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31557
@@ -22107,8 +21081,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31558
@@ -22151,8 +21123,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31559
@@ -22195,8 +21165,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31560
@@ -22239,8 +21207,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31561
@@ -22283,8 +21249,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31562
@@ -22327,8 +21291,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31563
@@ -22371,8 +21333,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31564
@@ -22415,8 +21375,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31565
@@ -22459,8 +21417,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31566
@@ -22503,8 +21459,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31567
@@ -22547,8 +21501,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31568
@@ -22591,8 +21543,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31569
@@ -22635,8 +21585,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31570
@@ -22679,8 +21627,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31571
@@ -22721,8 +21667,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31572
@@ -22765,8 +21709,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31573
@@ -22809,8 +21751,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31574
@@ -22853,8 +21793,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31575
@@ -22897,8 +21835,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31576
@@ -22941,8 +21877,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31577
@@ -22985,8 +21919,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31578
@@ -23029,8 +21961,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31579
@@ -23073,8 +22003,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31580
@@ -23117,8 +22045,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31581
@@ -23161,8 +22087,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31582
@@ -23205,8 +22129,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31583
@@ -23249,8 +22171,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31584
@@ -23293,8 +22213,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31585
@@ -23337,8 +22255,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31586
@@ -23381,8 +22297,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31587
@@ -23425,8 +22339,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31588
@@ -23469,8 +22381,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31589
@@ -23513,8 +22423,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31590
@@ -23557,8 +22465,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31591
@@ -23601,8 +22507,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31592
@@ -23645,8 +22549,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31593
@@ -23689,8 +22591,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31594
@@ -23733,8 +22633,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31595
@@ -23777,8 +22675,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31596
@@ -23821,8 +22717,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31597
@@ -23865,8 +22759,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31598
@@ -23909,8 +22801,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31599
@@ -23953,8 +22843,6 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
   - Id: 31600
@@ -23997,7 +22885,39 @@ Body:
         Rate: 1000
       - Item: Oridecon
         Rate: 1000
-      - Item: Umi_Union_Token
-        Rate: 3000
       - Item: Old_Blue_Box
         Rate: 500
+  # CHANGEEEPATCH (Salem, 2027-01-01): "this special wandere with 1 million health, to appear outside of WoE Castles ... have this
+  # wanderer be called: "Fallen WoE Wanderer"". Hp 100,000 here: Salem's Server makes every monster above level 10 ten times harder
+  # (UMIRO_MOB_HARDER=10, tools/umiro_races.hpp), so it walks with 1,000,000 health (and ten times this attack). It wanders and
+  # fights back only when hit (Ai 01). No drops here: npc/salem/salem_fallen_wanderers.txt spawns it and drops 1,000 Orange Potions
+  # in stacks of 25 when it is beaten (Salem, 2027-01-01 01:34 UTC); no tokens.
+  - Id: 31601
+    AegisName: FALLEN_WOE_WANDERER
+    Name: Fallen WoE Wanderer
+    Level: 99
+    Hp: 100000
+    BaseExp: 30000
+    JobExp: 20000
+    Attack: 300
+    Attack2: 150
+    Defense: 60
+    MagicDefense: 30
+    Str: 90
+    Agi: 80
+    Vit: 60
+    Int: 15
+    Dex: 120
+    Luk: 30
+    AttackRange: 2
+    SkillRange: 10
+    ChaseRange: 12
+    Size: Medium
+    Race: Demon
+    Element: Wind
+    ElementLevel: 1
+    WalkSpeed: 200
+    AttackDelay: 672
+    AttackMotion: 500
+    DamageMotion: 192
+    Ai: 01

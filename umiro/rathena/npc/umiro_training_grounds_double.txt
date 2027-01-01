@@ -1,4 +1,6 @@
 //===== umiRO: twice the monsters on Loki's and Salem's Training Grounds (Salem, 2026-12-31, MiniChangeAgain) ====================
+//= CHANGEEEPATCH (Salem, 2027-01-01): "seems like too much. lets remove the double." No world loads this file any more; put its npc line
+//= back in worlds/loki/scripts.conf and worlds/salem/scripts.conf to double them again.
 //= Salem: "Double all the monsters in Loki and Salem's training grounds". Loaded only by worlds/loki/scripts.conf and
 //= worlds/salem/scripts.conf (not Athena's renewal server, not aRO or ScholahRO). Each line below is a second copy of a spawn that
 //= rAthena's renewal scripts (npc/re/jobs/novice/novice.txt, npc/re/jobs/novice/academy.txt, npc/re/mobs/championmobs.txt)

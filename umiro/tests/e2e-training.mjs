@@ -276,24 +276,24 @@ async function trainingOn(key) {
   await sleep(1500);
   // Back to Brade: log in again as a Game Master (for the job levels later), then step over to Brade.
   assert.equal(await makeGameMaster(t), `new_${n}-3`, 'logged in again on the Combat Training Field');
-  // Salem (2026-12-31, MiniChangeAgain): "Double all the monsters in Loki and Salem's training grounds". A Game Master counts every
-  // kind on all five Combat Training Fields with @mobsearch (one line per monster alive).
-  if (DOUBLED.includes(key)) {
+  // A Game Master counts every kind on all five Combat Training Fields with @mobsearch (one line per monster alive): rAthena's count
+  // once (CHANGEEEPATCH took the MiniChangeAgain double out again).
+  if (COUNTED.includes(key)) {
     const counts = [];
     for (const [map, kinds] of Object.entries(FIELD_MOBS)) {
       assert.equal(await gmWarp(t.mc, t.charName, map, 100, 100).catch(() => gmWarp(t.mc, t.charName, map, 96, 27)), map);
       for (const [id, name, base] of kinds) {
-        const want = base * 2;
+        const want = base; // ~~base * 2~~ (CHANGEEEPATCH)
         const f = t.mc.buf.length;
         chat(t.mc, t.charName, `@mobsearch ${id}`);
         await sleep(1500);
         const got = (t.mc.buf.toString('latin1', f).match(/\d+\[ *\d+: *\d+\] /g) || []).length;
         counts.push(`${map} ${name} ${got}/${want}`);
         // a monster or two can be between death and respawn (the novice itself fights on its own field)
-        assert.ok(got >= want - 2 && got <= want, `${map}: ${got} ${name} alive, expected ${want} (twice rAthena's ${base})`);
+        assert.ok(got >= want - 2 && got <= want, `${map}: ${got} ${name} alive, expected ${want} (rAthena's count, not doubled)`);
       }
     }
-    say(`every Training Grounds monster is doubled: ${counts.join(', ')}`);
+    say(`every Training Grounds monster is there once, not doubled: ${counts.join(', ')}`);
   }
   assert.equal(await gmWarp(t.mc, t.charName, `new_${n}-3`, 96, 27), `new_${n}-3`);
   t.pos = [96, 27];
@@ -346,7 +346,9 @@ const FIELD_MOBS = {
   'new_4-3': [[1049, 'Picky', 15], [1010, 'Willow', 15], [1002, 'Poring', 10], [1184, 'Fabre', 5], [1004, 'Hornet', 5]],
   'new_5-3': [[1049, 'Picky', 15], [1010, 'Willow', 15], [1002, 'Poring', 10], [1184, 'Fabre', 5], [1004, 'Hornet', 5]],
 };
-const DOUBLED = ['salem', 'loki']; // npc/umiro_training_grounds_double.txt, loaded by these two worlds' scripts.conf
+// CHANGEEEPATCH (Salem, 2027-01-01): "lets remove the double": Loki's and Salem's Training Grounds have one set of monsters again
+// (~~npc/umiro_training_grounds_double.txt, loaded by these two worlds' scripts.conf~~). The count below checks each kind once.
+const COUNTED = ['salem', 'loki'];
 
 // A second novice on each renewal server skips the training: Sprakki's "Start the game right away." and a town of its choice.
 const TOWNS = { salem: ['Payon', 'payon', 70, 100], loki: ['Geffen', 'geffen', 120, 100], odinre: ['Izlude', 'izlude', 128, 98] };

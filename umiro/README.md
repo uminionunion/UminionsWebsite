@@ -674,6 +674,26 @@ then `$C up -d`.
   Mirror, every other tester female with its own hairstyle, a class change, a skill and a quest each), part `creation`;
   `tests/e2e-athena-races.mjs` (Athena's three races, Chapter 7, Episode 1, guilds); `portal/tests` (`racesForWorld`).
 
+## Round 18, V4.01.18 CHANGEEEPATCH (Salem 2027-01-01, 01:17, 01:27 and 01:34 UTC)
+
+| Salem asked | What changed |
+|---|---|
+| V4.01.16 (MiniPatchesAgain) took the Union goods and costumes out of Salem's "Buy with Union Tokens" menu but left one empty option too many, so every choice after Supplies opened the next item: Emperium (3 tokens) opened the Badge Cape, a character slot opened the Ghost race (its own "Become Ghost?" question still came before anything was taken), and the Ghost race closed the talk. | `npc/salem/salem_payon_salem.txt`: the menu has its two hidden options again, so Emperium is choice 4 ... a character slot 10, the Ghost race 11, as the case numbers say. `tests/e2e-salem-deep.mjs` (part `tokens`) now opens every choice in that menu and checks each opens its own item (it failed on V4.01.16 and V4.01.17 with "Emperium opened the Badge Cape"). Found by the race check's Ghost purchase. |
+| "Ghost should only cost 1 token in character creation or else its 100 tokens." | `npc/umiro_races.txt` F_UmiBuyGhost: 100 Union Tokens (Salem in Payon, and the Union Token Exchanger on Loki's and Athena's). Character creation still charges 1 unionToken (`portal/server.mjs`, GHOST_TOKENS). |
+| "if they paid the 100 unionToken version like through union mirror and/or Salem's Shop? then even if they transcend and or second class and or third class and or fourth class and or rebirth; they get and keep thsoe skills." | F_UmiRaceSet takes a second argument: 1 when the race was bought for 100. It sets the character variable `umi_race_paid` (race + 1). In F_UmiRaceBonus every "first classes only" check is now `(umi_race_paid == umi_race || first class)`, and the server's Ghost double damage (`tools/umiro_races.hpp`, umiro_race_kept) reads the same mark. A race from the creation screen has no mark and keeps the first-class rule. |
+| "if they change from one race to another; even after paying 100 tokens? then they lose whatever race they had with their stats and skills" | F_UmiRaceSet clears every race bonus and moves the mark to the new race only (it already cleared the bonuses). |
+| "be sure all these charges are getting logged and user id 1 admin can see them cause theyre logged that these people paid before they got their items" | Every token charge now goes through F_UmiPayTokens (which writes `umiro_token_spend` before the item is given; the portal sends it to uminion.com's wallet log, Admin Hub -> Store -> unionTokens, user id 1 only): the Emperium (was taken from the bag with no log), the team change at StorytellingSalem (same), and Athena's revive (the portal now writes the row in the same database transaction as the revive). |
+| "nope. only what we've covered so far." (potions, wings and crafted gear) | Salem's menu is Emperium (3), a character slot (1) and the Ghost race (100). Supplies and the five crafted pieces are gone; the Union Smith, Orchard Keeper, Peak Hermit, Shore Warden, Union Artisan, Union Exchange and Union Guide no longer offer or point to them. |
+| (found while checking "this is money") | 558 of Salem's Server's own monsters still dropped Union Tokens (item 1500001): the 500 Union Wilds monsters (2%, elites 30%, bosses 100%) and 58 others (Union Poring 15%, the zone monsters 6 to 12%, every zone boss 100%). All 558 drops are taken out of `worlds/salem/db/mob_db.yml` and `tools/gen-salem-wilds.py`. aRO's and ScholahRO's copies still have them (Salem: only Loki, Salem and Athena for now; `WhatWasDone.md`). |
+| "this special wandere with 1 million health, to appear outside of WoE Castles ... called: "Fallen WoE Wanderer"" and "the WoE Wanderer should drop 1,000 orange potions in sets of 25 when beaten" | Monster 31601 (`worlds/salem/db/mob_db.yml`, looks like rAthena's Wanderer, 100,000 health x 10 on Salem's Server = 1,000,000), one on each castle guild map (prt_gld, pay_gld, gef_fild13, alde_gld, aru_gld, sch_gld), never inside a castle: `npc/salem/salem_fallen_wanderers.txt`, Salem's Server only. It wanders and fights back only when hit, drops 40 stacks of 25 Orange Potions, and comes back an hour after it is beaten. |
+| "seems like too much. lets remove the double." (Training Grounds) | The `umiro_training_grounds_double.txt` line is out of Loki's and Salem's scripts.conf (the file stays, with how to turn it back on): 272 monsters again. |
+| "Allow (only) user id 1 and user id 3 to "fast forward" a character's countdown to deletion; if they click and hold the sitting down about to be deleted character" | Character screen (client part 16): for ids 1 and 3 (`portal/lib.mjs` FAST_DELETE_IDS), a press held 0.6 seconds runs the countdown down to 0 in about 2.5 seconds, the portal ends it (`POST /umiro/api/characters/fast-delete`), and the game's own final delete goes to the character server. Letting go first stops it; a short click still cancels the deletion. |
+| (found while testing the hold in a real browser) | The MiniPatchesAgain click that cancels a deletion never worked in the game: on this character screen the client keeps the seconds that were left (not a date), so the check "now is before the deletion date" was never true. The screen now reads the time left from the card's own countdown (`umiroDeleteLeft`), so a click cancels for everyone, and a hold fast forwards for ids 1 and 3. Checked in a real browser: a click as id 3 cancelled (delete_date 0), a hold as id 3 ran the clock from 23:59:47 to 00:00:00 and the character was gone, and a hold as anyone else only cancelled. |
+| "deleted characters allows people to claim such names again; except gameMaster names" | Already so: a deleted character's row goes, so its name is free; the Game Master names (StorytellingSalem, Salem, uSalem, Admin, uAdmin, GameMaster, uGameMaster) stay kept by the database trigger in `rathena/entrypoint.sh`. Now checked by the deep test. |
+| The race check's swings in PvP now and then never started (AlienFolk), and once the Earthlings' double damage measured close. | The swing is tried up to three times, the last with both testers put next to each other again; a close Earthlings result is measured once more. |
+
+Tests: `tests/e2e-salem-deep.mjs` parts `tokens` (the menu's four options, every choice, the Emperium logged), `races` (Ghost for 100, logged), `raceclasses` (bought races keep their skills in every class, creation races don't, a new race replaces the old), `fallen` (one per map, 1,000,000 health, 40 stacks of 25, back after its wait) and `fastdelete` (ids 1 and 3 only, refused before the countdown ends, deleted after, the name taken again, GameMaster refused); `tests/e2e-training.mjs` counts rAthena's monsters once.
+
 ## Round 17, V4.01.17 MiniChangeAgain (Salem 2026-12-31, 21:02 and 21:30 UTC): 1 unionDollar = 1 Union Token, the wanderer bounty, twice the Training Grounds monsters
 
 | Salem asked | What changed |
@@ -1859,6 +1879,7 @@ the monster, all at once, from the death event of:
 | Today's wanted wanderer | `salem_wanderers.txt` | 50 (2 stacks), once per character a day |
 | A Wilds bounty boss, first beaten today | `salem_wilds_explore.txt` | 100 (4 stacks) |
 | The kill that finishes the daily bounty | `salem_bounty.txt` | 100 (4 stacks), once a day |
+| A Fallen WoE Wanderer (one on each castle guild map, Salem's Server; CHANGEEEPATCH) | `salem_fallen_wanderers.txt` | 1,000 (40 stacks), each time one is beaten |
 
 Every other free reward (quests, riddles, chests, the starter kit, castle pay, the arena, the Town Defender, field hunters, the Lost Union
 Kitten ...) goes through `F_UmiOwe` and gives nothing; their words no longer promise tokens. The 15 "Trade 5 ... for a token" options, the
@@ -1873,26 +1894,26 @@ The switch `$umiro_free_tokens` (it starts at 0 and stays there through restarts
 
 ### Where Union Tokens still appear (Salem: "this is money ... i want where")
 
-Every line left is a price, a bought token, or a sign that points to Salem. Line numbers are as of V4.01.15.
+Every line left is a price, a bought token, or a sign that points to Salem. Line numbers are as of V4.01.15; CHANGEEEPATCH (V4.01.18) changes are in the rows. No monster drops Union Tokens any more (558 drops taken out of `worlds/salem/db/mob_db.yml` in CHANGEEEPATCH).
 
 | NPC (map x,y) | Script: lines | What it says |
 |---|---|---|
-| Salem (payon 141,158) | `npc/salem/salem_payon_salem.txt`: 75, 79, 103-134, 172-301, 325 | Tokens Salem keeps for you and collecting them; the token shop: 10 White Potions 5, 5 Blue Potions 6, 10 Fly Wings 2, 5 Butterfly Wings 3, 3 Union Return Charms 4, 3 Yggdrasil Berries 20, Emperium 3 (~~Union Spirit Scroll 10, Union Gift Box 25, Uminion Union Crown 300, costumes 60 each, Emperium 30~~ removed, MiniPatchesAgain), Union Badge Cape 20 badges + 30, Union Apple Hat 100 apples + 20, Union Shell Charm 50 shells + 15, Union Wings 10 feathers + 50, Masterwork Ring Shell Ring + Lantern + 30, character slots, Ghost race 1; the unionDollar exchange (1 unionDollar = 10 tokens, on, any number of dollars) |
-| Union Token Exchanger (prontera 162,190) | `npc/umiro_token_exchange.txt`: 10-83 | unionDollar exchange (1 dollar = 1 token, up to 30,000 dollars at a time), character slots 1 token each, Ghost race; Loki and Athena |
-| StorytellingSalem (prontera 146,180) | `npc/salem/salem_lottery.txt`: 69, 76, 87, 89 | team change for 24 tokens (tokens are on since MiniPatchesAgain; 100 ranking points also work) |
+| Salem (payon 141,158) | `npc/salem/salem_payon_salem.txt` | Tokens Salem keeps for you and collecting them; the token shop (CHANGEEEPATCH): Emperium 3, a character slot 1, the Ghost race 100 (~~supplies, the crafted Union gear~~); the unionDollar exchange (1 to 1) |
+| Union Token Exchanger (prontera 162,190) | `npc/umiro_token_exchange.txt`: 10-83 | unionDollar exchange (1 dollar = 1 token, up to 30,000 dollars at a time), character slots 1 token each, Ghost race 100 (CHANGEEEPATCH; ~~1~~); Loki and Athena |
+| StorytellingSalem (prontera 146,180) | `npc/salem/salem_lottery.txt`: 69, 76, 87, 89 | team change for 24 tokens (tokens are on since MiniPatchesAgain; 100 ranking points also work); paid through F_UmiPayTokens and logged since CHANGEEEPATCH |
 | ~~Union Skill Trainer (umi_hall 104,64)~~ | `npc/salem/salem_skills.txt` | switched off (MiniPatchesAgain; README Quest 204, for a future server) |
 | Union Mirror (umi_town 138,142) | `npc/salem/salem_skin.txt`: 33-50 | race change 100, Ghost included (~~Ghost 1~~, MiniPatchesAgain) |
 | Union Tailor (umi_town 146,150) | `npc/salem/salem_tailor.txt`: 11 | says the costumes aren't sold any more and points to Salem (MiniPatchesAgain, V4.01.17) |
 | Quartermaster (umi_hall 108,52) | `npc/salem/salem_hall.txt`: 39, 41, 73 | says the scroll, gift box and crown aren't sold any more (MiniPatchesAgain) |
 | Union Guide / Guild Registrar (umi_town 136,140; umi_hall 90,52) | `npc/salem/salem_guide.txt`: 12, 31, 69, 74, 75 | "What do Union Tokens buy?"; Emperium 3 (sold by Salem) |
-| Union Exchange (umi_town 148,134) | `npc/salem/salem_rewards.txt`: 12, 13, 29 | points to Salem |
-| Union Smith (umi_town 130,144) | `npc/salem/salem_deep.txt`: 25, 30 | Badge Cape 20 badges + 30 (sold by Salem) |
-| Orchard Keeper (umi_fild2 206,206) | `npc/salem/salem_orchard.txt`: 25, 54, 55 | Apple Hat 100 apples + 20 (sold by Salem) |
-| Peak Hermit (umi_peak 204,199) | `npc/salem/salem_peak.txt`: 21, 26, 27 | Union Wings 10 feathers + 50 (sold by Salem) |
-| Shore Warden (umi_shore 205,204) | `npc/salem/salem_shore.txt`: 24, 28, 29 | Shell Charm 50 shells + 15 (sold by Salem) |
-| Union Artisan (umi_town 126,146) | `npc/salem/salem_workshop.txt`: 70 | Masterwork Ring (sold by Salem) |
-| Athena's Server, last episode | `npc/umiro_athena.txt`: 111-113, 169-170 | revive 100 tokens, +10 each time |
-| Every world | `npc/umiro_char_slots.txt`: 59, 64, 76, 79; `npc/umiro_races.txt`: 136, 140, 147; `npc/umiro_tokens.txt`: 75, 92, 93, 104, 122 | slot prices, Ghost 1, paying from the bag or from uminion.com |
+| Union Exchange (umi_town 148,134) | `npc/salem/salem_rewards.txt`: 12, 13, 29 | says it sells no supplies for tokens and points to Salem (CHANGEEEPATCH) |
+| Union Smith (umi_town 130,144) | `npc/salem/salem_deep.txt`: 25, 30 | Badge Cape 20 badges + 30 (~~sold by Salem~~: not sold for tokens any more, CHANGEEEPATCH) |
+| Orchard Keeper (umi_fild2 206,206) | `npc/salem/salem_orchard.txt`: 25, 54, 55 | Apple Hat 100 apples + 20 (~~sold by Salem~~: not sold for tokens any more, CHANGEEEPATCH) |
+| Peak Hermit (umi_peak 204,199) | `npc/salem/salem_peak.txt`: 21, 26, 27 | Union Wings 10 feathers + 50 (~~sold by Salem~~: not sold for tokens any more, CHANGEEEPATCH) |
+| Shore Warden (umi_shore 205,204) | `npc/salem/salem_shore.txt`: 24, 28, 29 | Shell Charm 50 shells + 15 (~~sold by Salem~~: not sold for tokens any more, CHANGEEEPATCH) |
+| Union Artisan (umi_town 126,146) | `npc/salem/salem_workshop.txt`: 70 | Masterwork Ring (~~sold by Salem~~: not sold for tokens any more, CHANGEEEPATCH) |
+| Athena's Server, last episode | `npc/umiro_athena.txt`: 111-113, 169-170 | revive 100 tokens, +10 each time; logged in umiro_token_spend with the revive (portal, CHANGEEEPATCH) |
+| Every world | `npc/umiro_char_slots.txt`: 59, 64, 76, 79; `npc/umiro_races.txt`: 136, 140, 147; `npc/umiro_tokens.txt`: 75, 92, 93, 104, 122 | slot prices, Ghost 100 (~~1~~; 1 only at character creation), paying from the bag or from uminion.com |
 
 Only comments remain in `salem_wanderers.txt` 136 and `salem_town.txt` 46 (those rewards go through `F_UmiOwe`, which pays nothing), and
 `salem_riddle.txt` 135 is a riddle's answer word ("union tokens").
@@ -3485,7 +3506,7 @@ UMIRO_BASE=https://www.uminion.com UMIRO_COOKIE='token=<your Uminion login cooki
 
 <!-- BEGIN generated inventory (tools/gen-code-guide.py) -->
 
-This part is generated from the 93 script files in `rathena/npc/salem/`. Do not edit it by hand: rerun the tool.
+This part is generated from the 94 script files in `rathena/npc/salem/`. Do not edit it by hand: rerun the tool.
 
 ### `npc/salem/salem_abyss.txt`
 
@@ -3655,7 +3676,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_deep.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 43 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 41 lines.
 - **What it says it does:** umiRO Salem: Deep Union Caverns (umi_dun02) Past the far end of the Union Caverns; ground copied from the Orc Dungeon (art from orcsdun01 until umiRO's own is drawn). Union Sentries and orcs, and the Sentry Captain (custom MVP boss, High Orc look) every 30 to 40 minutes, who holds the Union's lost charter in the Founder's Story quests (Union Historian, salem_hall.txt). Union Smith (Union Town): 20 Union Sentry Badges and 30 Union Tokens make a Union Badge Cape.
 - **NPCs you can see:** Union Smith (umi_town 130,144, look 4_M_JOB_BLACKSMITH)
 - **Monster spawns:** Union Sentry ×30 (umi_dun02, monster 31004); Orc Warrior ×30 (umi_dun02, monster 1023); Orc Zombie ×25 (umi_dun02, monster 1153); Orc Skeleton ×25 (umi_dun02, monster 1152); Sentry Captain ×1 (umi_dun02, monster 31005)
@@ -3691,6 +3712,14 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 - **NPCs you can see:** Guild Expedition (umi_hall 112,64, look 2_BULLETIN_BOARD)
 - **Server-wide saved values (`$` variables, kept across restarts):** `$umi_gx_`, `$umi_gx_week`
 - **Union items used:** 1500001 Union Token
+
+### `npc/salem/salem_fallen_wanderers.txt`
+
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 40 lines.
+- **What it says it does:** umiRO Salem: the Fallen WoE Wanderers (CHANGEEEPATCH, Salem, 2027-01-01) Salem: "id like us to create this special wandere with 1 million health, to appear outside of WoE Castles (not inside of WoE Maps. but outside of WoE Maps; where guilds; enter; WoE maps. outside of WoE maps; there typically is no monsters. i just want each one of Salem's Server (only) outside these WoE maps to have just one of these wanderers walking around with 1million health; and have this wanderer be called: "Fallen WoE Wanderer" so that way, even we, would know its a special monster." One on each of the six guild maps that lead into the War of Emperium castles (Prontera, Payon, Geffen, Al De Baran, Arunafeltz, Schwarzwald), none inside a castle. Monster 31601 (worlds/salem/db/mob_db.yml): 1,000,000 health on this server, wanders, fights back only when hit. Salem (2027-01-01 01:34 UTC): "the WoE Wanderer should drop 1,000 orange potions in sets of 25 when beaten": 40 stacks of 25 Orange Potions (F_UmiDropPotions, npc/salem/salem_payon_salem.txt), and nothing else (its mob_db entry has no drops). It comes back 1 hour after it is beaten: a check every minute spawns it again once its map has been without it for an hour. Loaded only by worlds/salem/scripts.conf (not Loki, Athena, aRO or ScholahRO).
+- **Hidden NPCs (no spot on a map; timers, templates or shops):** `FallenWoE`
+- **Server-wide saved values (`$` variables, kept across restarts):** `$umiro_fallen_wait`
+- **Timers and triggers:** `OnInit`, `OnTimer60000`
 
 ### `npc/salem/salem_fame.txt`
 
@@ -3796,7 +3825,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_guide.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 80 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 81 lines.
 - **What it says it does:** umiRO Salem: Union Guide (Union Town) and Guild Registrar (Union Hall) Union Guide: tells a new member what to do next for their level, what tokens buy, and when the next War of Emperium is. Guild Registrar: points to Salem in Payon, who sells the Emperium for 3 Union Tokens (MiniPatchesAgain; ~~30~~), so new guilds can form for the daily War of Emperium (type /guild "Name" in the chat box with the Emperium in your inventory).
 - **NPCs you can see:** Union Guide (umi_town 136,140, look 4_F_KAFRA2); Guild Registrar (umi_hall 90,52, look 1_M_LIBRARYMASTER)
 - **Union items used:** 1500001 Union Token
@@ -3872,7 +3901,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_lottery.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 136 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 137 lines.
 - **What it says it does:** umiRO Salem: the Union Lottery (Prontera) Salem's rule (December 23, 2026): every zeny paid for a house or store goes into this pot, never to the old owner. The pot keeps growing until someone wins. The chance is tiny: 1 in 100,000,000 per ticket. Each account can buy one ticket a day, for 10,000z (Salem's rule), and that zeny goes into the pot too. No free tickets. The winner must claim the prize here within 24 hours, or it goes back into the pot. Zeny only (the game's own money). Kept in the server's own variables ($umiro_lotto_*), so it survives restarts.
 - **NPCs you can see:** StorytellingSalem (prontera 146,180, look 4_F_KAFRA9)
 - **Functions other scripts can call (`callfunc`):** `F_UmiLottoExpire`, `F_UmiLottoHist`
@@ -3918,7 +3947,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_orchard.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 74 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 73 lines.
 - **What it says it does:** umiRO Salem: Union Orchard (umi_fild2) The Union's orchard, its ground copied from Prontera field 05 (art from prt_fild05 until umiRO's own is drawn). Apple Thieves (custom, Yoyo look) raid it; the Orchard Keeper pays to keep them off. 70011 Orchard Harvest (Orchard Keeper): hunt 20 Apple Thieves and bring 10 Apples, once a day. After the day's harvest the Orchard Keeper makes a Union Apple Hat from 100 Apples and 20 Union Tokens.
 - **NPCs you can see:** Orchard Keeper (umi_fild2 206,206, look 1_M_PAY_ELDER); Orchard Gate (umi_fild2 199,195, look 4_M_EDEN_GUARDER)
 - **Monster spawns:** Apple Thief ×60 (umi_fild2, monster 31006); Poring ×30 (umi_fild2, monster 1002); Fabre ×20 (umi_fild2, monster 1007); Pupa ×15 (umi_fild2, monster 1008); Rocker ×20 (umi_fild2, monster 1052)
@@ -3948,18 +3977,18 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_payon_salem.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 325 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 266 lines.
 - **What it says it does:** umiRO Salem: Salem, outside the Payon weapon shop (round 153) Salem (2026-12-26): "make it that one can only receive unionTokens rewards or items from a character named "Salem" outside the payon weapon shop. Lets also allow this character, "Salem", be able to exchange 1 unionDollar for 10 unionTokens. This way if a user has any unionDollars, the option to convert unionDollars to unionTokens is doable" 1. Union Tokens earned anywhere (quests, bounties, the riddle, bosses, events, prizes by mail, the Union Gift Box) are no longer put in the bag. F_UmiOwe adds them to what Salem keeps for that character (table umiro_token_owed, one row per character: tokens are never shared between characters or accounts). The player collects them here. 2. Everything bought with Union Tokens is bought here: the Union Exchange's supplies, the Guild Registrar's Emperium (3 tokens), the Union Smith's cape, the Orchard Keeper's hat, the Shore Warden's charm, the Peak Hermit's wings and the Union Artisan's ring. Those NPCs now send players here. MiniPatchesAgain (Salem, 2026-12-31): ~~the Quartermaster's goods, the Union Tailor's costumes~~ removed ("it should only be Emperium for 3. the others we can remove"); ~~the Skill Trainer~~ switched off. 3. unionDollars -> Union Tokens: 1 unionDollar  1 Union Token (Salem, 2026-12-31: "it should be 1 union token equals 1 unionDollar"; ~~1 unionDollar  10 Union Tokens~~ from round 153), one way, any number of whole dollars (Salem, 2026-12-31: "however many unionDollars they have"). Salem shows the amount and asks the player to confirm, then writes a row in umiro_ud_exchange. The umiRO portal (umiro/portal/server.mjs, processExchanges) asks the website to take the dollars from the member's own unionDollars with the member's own login, and writes the answer back ('paid' or 'refused'). Salem hands the tokens over once the row says 'paid' (credited  1 marks them handed over). Nothing is ever paid by the Union. Full story: umiro/README.md Part 1, "unionDollars to Union Tokens". 4. On/off switch for 3 (Salem, 2026-12-27: "Switch off until i say switch on"): the saved server variable $umiro_ud_swap. OneeeMorePatchhh (Salem, 2026-12-28): the exchange is on whenever Union Tokens are on (F_UmiTokensOn, npc/umiro_tokens.txt: by itself when Athena's Server opens the third classes, or earlier by the Admin Hub switch); $umiro_ud_swap still turns it on early. 0 or unset  off (the start): Salem offers no exchange. 1  on. A Game Master switches it at Salem ("(GM) unionDollar exchange is ..."). Tokens earned in the game, collecting them and buying with them work the same either way, and an exchange the website already finished is still handed over. Steps: umiro/README.md, "Switching the unionDollar exchange on or off".
 - **NPCs you can see:** Salem (payon 141,158, look 4_M_KNIGHT_GOLD)
 - **Functions other scripts can call (`callfunc`):** `F_UmiDropPotions`, `F_UmiOwe`, `F_UmiOweAid`, `F_UmiOwed`
 - **Database tables (in `umiro_salem`, made by the script with CREATE TABLE IF NOT EXISTS):** `umiro_token_owed`, `umiro_ud_exchange`
 - **Server-wide saved values (`$` variables, kept across restarts):** `$umiro_free_tokens`, `$umiro_ud_swap`
-- **Union items used:** 1500001 Union Token, 1500006 Union Sentry Badge, 1500007 Union Return Charm, 1500009 Union Badge Cape, 1500010 Union Apple Hat, 1500011 Union Shell Charm, 1500020 Union Peak Feather, 1500021 Union Wings, 1500026 Union Shell Ring, 1500028 Union Lantern, 1500031 Union Masterwork Ring
+- **Union items used:** 1500001 Union Token
 - **Timers and triggers:** `OnInit`
 
 ### `npc/salem/salem_peak.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 114 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 116 lines.
 - **What it says it does:** umiRO Salem: the Union Peak A mountain map (umi_peak, a copy of Mt. Mjolnir's ground) reached from the Union Gatekeeper. Peak Harpies and Peak Wolves live here; both drop Union Peak Feathers. The Peak Hermit makes Union Wings (a garment) from 10 feathers and 50 Union Tokens, and gives the daily Peak Patrol (quest 70023): 30 Peak Harpies for 3 tokens. Boss Hour: every evening at 9:00 PM Eastern the Peak Warden (MVP) appears on the Union Peak, with a reminder at 8:50. The Peak's Secret (quests 70024 -> 70025 -> 70026), from the Peak Hermit: bring 5 feathers, hunt 10 Peak Wolves, then be on the Union Peak when the Peak Warden falls at Boss Hour (everyone there on that step gets credit). Reward: Union Wings and 20 Union Tokens, once.
 - **NPCs you can see:** Peak Hermit (umi_peak 204,199, look 4_M_SAGE_A); Peak Gate (umi_peak 195,199, look 4_M_EDEN_GUARDER)
 - **Hidden NPCs (no spot on a map; timers, templates or shops):** `salem_peak`
@@ -4056,7 +4085,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_rewards.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 148 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 150 lines.
 - **What it says it does:** umiRO Salem: Union Exchange, Castle Steward, Union Trivia Union Exchange (Union Town): Union Tokens -> everyday supplies. Castle Steward (Union Hall): once a day, the master of a guild that holds castles collects 20 Union Tokens per castle. Union Trivia (Union Event Hall): three questions a day about the Union and the game; 1 token per right answer. Trivia questions: add a line to .@q$ and its answers to .@a$ at the same place (right answer first, no colons).
 - **NPCs you can see:** Union Exchange (umi_town 148,134, look 1_M_MERCHANT); Castle Steward (umi_hall 110,60, look 1_M_KNIGHTMASTER); Union Trivia (umi_event 114,98, look 1_F_LIBRARYGIRL)
 - **Warps:** umi_event 114,91 → umi_town 140,145
@@ -4326,7 +4355,7 @@ This part is generated from the 93 script files in `rathena/npc/salem/`. Do not 
 
 ### `npc/salem/salem_workshop.txt`
 
-- **Loaded:** yes, by `worlds/salem/scripts.conf`; 103 lines.
+- **Loaded:** yes, by `worlds/salem/scripts.conf`; 104 lines.
 - **What it says it does:** umiRO Salem: the Union Workshop The Union Artisan in Union Town (126,146) makes things from what Salem's maps drop. Zeny and tokens only. Union Elixir (1500029): 3 Union Pearls (1500025) + 1 Union Ledger Page (1500027) + 500z. Restores 30% HP and SP. Union Travel Scroll (1500030): 2 Union Peak Feathers (1500020) + 2 Union Ledger Pages + 1,000z. Read it to go straight to one of Salem's own places (F_UmiTravel, run by the hidden salem_travel NPC). Union Masterwork Ring (1500031): a Union Shell Ring (1500026) + a Union Lantern (1500028) + 30 Union Tokens (1500001). One ring with both rings' strengths. Union Cocoa (1500034): 3 Union Snowflakes (1500032) + 300z. Restores 10% HP and SP, AGI +5 for 10 minutes. Workshop Apprentice (quest 70038, once per character): make 3 things here, for 10 Union Tokens.
 - **NPCs you can see:** Union Artisan (umi_town 126,146, look 4_M_REPAIR)
 - **Hidden NPCs (no spot on a map; timers, templates or shops):** `salem_travel`

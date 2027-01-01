@@ -16,7 +16,7 @@ prontera,162,190,4	script	Union Token Exchanger#umi	4_M_05,{
 		mes "The unionDollar exchange isn't open yet. It opens on every world when Athena's Server reaches the third classes.";
 		mes "Character slots are here already: 1 Union Token each, up to " + callfunc("F_UmiSlotMax") + " on this world. " + callfunc("F_UmiTokensText");
 		next;
-		.@p = select("Buy a character slot:Not now", (umi_races_live ? "Become the Ghost race (1 token)" : ""));
+		.@p = select("Buy a character slot:Not now", (umi_races_live ? "Become the Ghost race (100 tokens)" : ""));
 		if (.@p == 1) callfunc "F_UmiBuySlot", "Union Token Exchanger";
 		if (.@p == 3) callfunc "F_UmiBuyGhost", "Union Token Exchanger";
 		close;
@@ -30,7 +30,7 @@ prontera,162,190,4	script	Union Token Exchanger#umi	4_M_05,{
 	mes "Union Tokens also buy character slots here: 1 Union Token each, up to " + callfunc("F_UmiSlotMax") + " on this world.";
 	next;
 	// The Ghost race shows only where the races' powers count (Loki's Server; Athena's at Chapter 7, Episode 1; npc/umiro_races.txt).
-	.@pick = select("Exchange unionDollars:Buy a character slot:Not now", (umi_races_live ? "Become the Ghost race (1 token)" : ""));
+	.@pick = select("Exchange unionDollars:Buy a character slot:Not now", (umi_races_live ? "Become the Ghost race (100 tokens)" : ""));
 	if (.@pick == 2) callfunc "F_UmiBuySlot", "Union Token Exchanger";
 	if (.@pick == 3) close;
 	if (.@pick == 4) callfunc "F_UmiBuyGhost", "Union Token Exchanger";

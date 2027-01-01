@@ -856,8 +856,9 @@ test('umiRO character slots for Union Tokens (Salem, 2026-12-28): 100 then doubl
   assert.ok(docker.includes('sd->char_slots = umiro_char_slots(sd->account_id, sd->char_slots);'));
   for (const w of ['odin', 'loki', 'salem'])
     assert.match(await read(`umiro/rathena/worlds/${w}/scripts.conf`), /npc: npc\/custom\/umiro\/umiro_char_slots\.txt/, w);
-  assert.match(await read('umiro/rathena/npc/umiro_token_exchange.txt'), /select\("Exchange unionDollars:Buy a character slot:Not now", \(umi_races_live \? "Become the Ghost race \(1 token\)" : ""\)\)/);
-  assert.match(await read('umiro/rathena/npc/salem/salem_payon_salem.txt'), /A character slot \(1 token\):The Ghost race \(1 token\):Nothing/);
+  // CHANGEEEPATCH (Salem, 2027-01-01): "Ghost should only cost 1 token in character creation or else its 100 tokens."
+  assert.match(await read('umiro/rathena/npc/umiro_token_exchange.txt'), /select\("Exchange unionDollars:Buy a character slot:Not now", \(umi_races_live \? "Become the Ghost race \(100 tokens\)" : ""\)\)/);
+  assert.match(await read('umiro/rathena/npc/salem/salem_payon_salem.txt'), /select\("Emperium \(3 tokens\):A character slot \(1 token\):The Ghost race \(100 tokens\):Nothing"\)/);
   const ui = await read('umiro/client/robrowser/patch-umiro-ui.mjs');
   assert.match(ui, /export const UMIRO_MAX_SLOTS = 6;/);
   assert.ok(ui.includes('window.__umiroServerSlots = pkt.dummy1_beginbilling | 0;'));

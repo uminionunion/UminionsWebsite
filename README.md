@@ -6242,6 +6242,18 @@ permission").
   neither this computer nor the VPS.
 - **Undo:** `git revert` this commit.
 
+### 22.090 (V4.01.18 CHANGEEEPATCH): umiRO round 18 (2027-01-01)
+
+- Salem's "Buy with Union Tokens" menu (V4.01.16) had one empty option too many; now it is Emperium 3, a character slot 1 and the Ghost
+  race 100 only (no supplies or crafted gear). Ghost costs 100 everywhere but character creation (1).
+- A race bought for 100 Union Tokens keeps its skills in every class (`umi_race_paid`); a new race replaces the old one.
+- Every token charge is logged before the item: Emperium, team change and Athena's revive now too.
+- 558 Salem's Server monsters no longer drop Union Tokens.
+- The Fallen WoE Wanderer: one on each castle guild map on Salem's Server, 1,000,000 health, 1,000 Orange Potions in stacks of 25.
+- Loki's and Salem's Training Grounds: one set of monsters again.
+- User ids 1 and 3: hold a character waiting to be deleted to fast forward and finish its deletion (`/umiro/api/characters/fast-delete`).
+  Details: `umiro/README.md` round 18.
+
 ### 22.089 (V4.01.17 MiniChangeAgain): umiRO round 17: 1 unionDollar = 1 Union Token, the wanderer bounty, twice the Training Grounds monsters (2026-12-31)
 
 - Salem: "it should be 1 union token equals 1 unionDollar." `UMIRO_TOKENS_PER_DOLLAR` 1 (`uhub-api/server/store/union-dollars.ts`, dist

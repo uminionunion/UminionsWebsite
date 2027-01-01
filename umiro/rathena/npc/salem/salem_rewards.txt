@@ -9,7 +9,9 @@
 umi_town,148,134,4	script	Union Exchange#umi	1_M_MERCHANT,{
 	mes "[Union Exchange]";
 	// Round 153 (Salem, 2026-12-26): Union Token goods come only from Salem outside the Payon weapon shop (salem_payon_salem.txt).
-	mes "My supplies moved: everything bought with Union Tokens comes from ^0000FFSalem^000000 now, outside the Payon weapon shop.";
+	// CHANGEEEPATCH (Salem, 2027-01-01): "nope. only what we've covered so far." (~~"My supplies moved: everything bought with Union
+	// Tokens comes from Salem now"~~: Salem doesn't sell supplies for tokens either.)
+	mes "I don't sell supplies for Union Tokens any more. What Union Tokens buy is at ^0000FFSalem^000000, outside the Payon weapon shop.";
 	mes "Salem also keeps any Union Tokens waiting for you until you collect them.";
 	close;
 	switch (select("10 White Potions (5 tokens):5 Blue Potions (6 tokens):10 Fly Wings (2 tokens):5 Butterfly Wings (3 tokens):3 Union Return Charms (4 tokens):3 Yggdrasil Berries (20 tokens):Nothing")) {

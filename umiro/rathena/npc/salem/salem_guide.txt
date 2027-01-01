@@ -29,7 +29,8 @@ umi_town,136,140,4	script	Union Guide#umi	4_F_KAFRA2,{
 	case 2:
 		mes "[Union Guide]";
 		mes "Union Tokens are bought on uminion.com. Bosses and bounties drop Orange Potions.";
-		mes "Salem, outside the Payon weapon shop, sells everything bought with them: supplies, the Emperium, the crafted Union gear, character slots and races.";
+		// CHANGEEEPATCH (Salem, 2027-01-01): "only what we've covered so far" (~~supplies, the crafted Union gear~~).
+		mes "Salem, outside the Payon weapon shop, sells the Emperium (3), character slots and the Ghost race (100). The Union Mirror changes your race (100), StorytellingSalem in Prontera changes your team (24), and Salem turns unionDollars into tokens, 1 for 1.";
 		close;
 	case 3:
 		mes "[Union Guide]";

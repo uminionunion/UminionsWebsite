@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
-const { api, playWorld, waitFor, log, PASSWORD, ORIGIN } = await import('./e2e-play.mjs');
+const { api, playWorld, waitFor, log, PASSWORD, ORIGIN, open, str } = await import('./e2e-play.mjs');
 const { talk, chat, gmWarp, findMapMove } = await import('./e2e-salem-npcs.mjs');
 
 // UMIRO_DEEP_WORLD=aro or scholah runs these same checks on aRO or ScholahRO, the copies of Salem's Server (2026-12-31) that only
@@ -42,6 +42,9 @@ const note = (part, line) => { results.push(`${part}: ${line}`); log(`${part}: $
 
 // ---------------------------------------------------------------- testers
 /** Makes a new member with a game account, makes it a Game Master in the local test database, and logs a new character in. */
+// The Salem's Server database, read straight (the spend log, characters).
+const sqlSalem = (q, base = SALEM_DB) => execFileSync('docker', ['exec', '-e', `MYSQL_PWD=${process.env.UMIRO_DB_ROOT_PASSWORD}`, process.env.UMIRO_DEEP_DB_CONTAINER, 'mariadb', '-uroot', '-N', base, '-e', q]).toString().trim();
+
 async function tester(tag, job, { gm = true, sex = 'M', inTown = false } = {}) {
   const id = 100000 + Math.floor(Math.random() * 800000);
   const cookie = `token=tok-${id}-uDp${tag}${id.toString(36)}`;
@@ -1399,9 +1402,9 @@ async function tokensPart() {
   assert.ok(kept > 0, `Salem keeps the Daily Gift's tokens (kept ${kept}; the Gift said ${JSON.stringify(r.said.slice(-1))})`);
   assert.ok(told, 'the player is told that Salem keeps them');
   assert.equal(tokensIn(from), 0, 'no token landed in the bag');
-  // 2. The old token shop sends buyers to Salem.
+  // 2. The old token shop sells nothing for tokens and points to Salem (CHANGEEEPATCH: ~~"comes from Salem now"~~, Salem sells no supplies either).
   r = await talk(t.mc, 'Union Exchange', []);
-  assert.ok(r.said.some((x) => x.includes('comes from Salem now')), JSON.stringify(r.said));
+  assert.ok(r.said.some((x) => x.includes("I don't sell supplies for Union Tokens any more")), JSON.stringify(r.said));
   // 3. Salem, outside the Payon weapon shop, next to the Quest Ranking board: collect.
   assert.equal(await gmWarp(t.mc, t.charName, 'payon', 140, 156), 'payon');
   from = t.mc.buf.length;
@@ -1409,11 +1412,31 @@ async function tokensPart() {
   assert.ok(r.said.some((x) => x.startsWith(`Here are ${kept} Union Token`)), JSON.stringify(r.said));
   await waitItem(t, 1500001, from);
   assert.equal(owed(), 0, 'collected: Salem keeps nothing more');
-  // 4. Buy with tokens: 10 Fly Wings for 2 tokens.
+  // MiniChangeAgain: every choice in Salem's goods menu opens its own item (V4.01.16 had one hidden option too many, so Emperium
+  // opened the Badge Cape and a character slot opened the Ghost race). CHANGEEEPATCH (Salem, 2027-01-01: "nope. only what we've
+  // covered so far"): the menu is the Emperium, a character slot and the Ghost race (100 tokens), nothing else. Each follow-up menu is
+  // answered with its last choice (Not now / Nothing), so nothing is bought here.
+  const last = (o) => o.length - 1;
+  let goods = [];
+  await talk(t.mc, 'Salem', ['Buy with Union Tokens', (o) => { goods = o; return o.length - 1; }], { timeout: 20000 });
+  assert.deepEqual(goods, ['Emperium (3 tokens)', 'A character slot (1 token)', 'The Ghost race (100 tokens)', 'Nothing'], `Salem sells only the Emperium, slots and Ghost: ${JSON.stringify(goods)}`);
+  for (const [choice, first] of [
+    ['Emperium (3 tokens)', 'A guild needs an Emperium to be founded.'],
+    ['A character slot (1 token)', 'character slot'],
+    ['The Ghost race (100 tokens)', 'The Ghost race costs 100 Union Tokens'],
+  ]) {
+    const opened = await talk(t.mc, 'Salem', ['Buy with Union Tokens', choice, last, last, last], { timeout: 20000 });
+    assert.ok(opened.said.some((x) => x.includes(first)), `"${choice}" opens its own item: ${JSON.stringify(opened.said.slice(-4))}`);
+  }
+  // 4. Buy with tokens: an Emperium for 3 tokens, logged in the spend log before it is given (Salem, 2027-01-01: "be sure all these
+  //    charges are getting logged and user id 1 admin can see them"). ~~10 Fly Wings for 2 tokens~~ (Supplies removed).
+  await t.cmd('@item 1500001 3', 700); // the 3 tokens, in the bag
+  const spendsBefore = +sqlSalem(`SELECT COUNT(*) FROM umiro_token_spend WHERE char_id = ${t.cid} AND what = 'Emperium' AND tokens = 3`);
   from = t.mc.buf.length;
-  r = await talk(t.mc, 'Salem', ['Buy with Union Tokens', 'Supplies', '10 Fly Wings']);
-  assert.ok(r.said.some((x) => x.startsWith('Here you go: 10 Fly Wing')), JSON.stringify(r.said));
-  await waitItem(t, 601, from);
+  r = await talk(t.mc, 'Salem', ['Buy with Union Tokens', 'Emperium (3 tokens)', 'Buy an Emperium (3 tokens)'], { timeout: 20000 });
+  assert.ok(r.said.some((x) => x.startsWith('Here you go: an Emperium')), JSON.stringify(r.said));
+  await waitItem(t, 714, from);
+  assert.equal(+sqlSalem(`SELECT COUNT(*) FROM umiro_token_spend WHERE char_id = ${t.cid} AND what = 'Emperium' AND tokens = 3`), spendsBefore + 1, 'the Emperium purchase is in the spend log');
   // 5a. The switch (Salem, 2026-12-27): while off, Salem offers no exchange and turns away anyone who reaches it; a Game Master
   //     switches it on.
   await setUdSwap(t, false);
@@ -1708,12 +1731,26 @@ async function racesPart() {
   assert.equal(await gmWarp(a.mc, a.charName, 'prt_fild08', 170, 370), 'prt_fild08');
   assert.equal(await gmWarp(b.mc, b.charName, 'prt_fild08', 171, 370), 'prt_fild08');
   await a.cmd('@pvpon', 1500);
-  const swing = async (ms = 3500) => { const from = a.mc.buf.length; attack(a, b.aid, true); await sleep(ms); stopAttack(a); await sleep(300); return hitDamage(a.mc.buf, a.aid, b.aid, from); };
+  const swingOnce = async (ms) => { const from = a.mc.buf.length; attack(a, b.aid, true); await sleep(ms); stopAttack(a); await sleep(300); return hitDamage(a.mc.buf, a.aid, b.aid, from); };
+  // A swing right after a race change or a heal can fail to start (no attack at all, not even a miss): it is tried again, up to
+  // three times, and the last time with the target brought back next to the attacker (MiniChangeAgain: on Salem's Server and
+  // ScholahRO the AlienFolk swing now and then never started).
+  const swing = async (ms = 3500) => {
+    let h = await swingOnce(ms);
+    for (let i = 0; i < 2 && !h.hits; i++) {
+      if (i === 1) { await gmWarp(a.mc, a.charName, 'prt_fild08', 170, 370); await gmWarp(b.mc, b.charName, 'prt_fild08', 171, 370); await sleep(800); }
+      h = await swingOnce(ms);
+    }
+    return h;
+  };
   await pick(a, 'LeaveMeAlone'); await gmWarp(a.mc, a.charName, 'prt_fild08', 170, 370);
   await swing(2000); // the first swing after PvP starts never lands
   // The damage rules read the race from the character variable umi_race (race + 1), so it is set straight here, without a walk to the
   // Mirror (a tester who comes back to the field isn't hit by the next swing).
   await b.cmd('@set umi_race 14', 600); // AlienFolk
+  // As for the checks below: the target is brought back and healed first (a swing at it sometimes didn't start without this, on
+  // Salem's Server and ScholahRO alike, twice in a row; with it the swings land).
+  await b.cmd('@alive', 600); await b.cmd('@heal 99999 0', 600);
   let h = await swing();
   check(`AlienFolk hit by a person in PvP: ${h.hits} hits for ${h.total} (should be 0)`, h.hits > 0 && h.total === 0);
   // BigPatch (Salem, 2026-12-31, E.6, E.15): Minotaurs and Ghosts can't hurt each other outside the War of Emperium.
@@ -1735,9 +1772,12 @@ async function racesPart() {
     for (let i = 0; i < 5; i++) { await fresh(); const x = await swing(1500); sum.total += x.total; sum.hits += x.hits; }
     return sum;
   };
-  const plain = await measured(10); // Minotaurs
-  const earth = await measured(16); // Earthlings
+  let plain = await measured(10); // Minotaurs
+  let earth = await measured(16); // Earthlings
   const per = (x) => (x.hits ? x.total / x.hits : 0);
+  // Damage varies from hit to hit; once in four runs the two averages came out close (90.6 and 108.6), so a close result is measured
+  // once more, both races again, before it counts.
+  if (!(per(earth) >= per(plain) * 1.4)) { plain = await measured(10); earth = await measured(16); }
   check(`Earthlings take double: ${per(plain).toFixed(1)} a hit as a Minotaur, ${per(earth).toFixed(1)} as an Earthling`, per(plain) > 0 && per(earth) >= per(plain) * 1.4); // 2x expected; hits vary
   await a.cmd('@pvpoff', 900);
 
@@ -1769,12 +1809,23 @@ async function racesPart() {
   back.mc.ws.close(); await sleep(2500);
   check(`a new Earthling is born carrying an Emperium (${db(`SELECT IFNULL(SUM(amount), 0) FROM inventory WHERE char_id = ${c.cid} AND nameid = 714`)} in the bag)`, db(`SELECT IFNULL(SUM(amount), 0) FROM inventory WHERE char_id = ${c.cid} AND nameid = 714`) === '1');
 
-  // 6. Ghost for 1 Union Token at Salem outside the Payon weapon shop: a level 10 Cloak.
-  await b.cmd('@item 1500001 1', 900);
+  // 6. Ghost at Salem outside the Payon weapon shop: a level 10 Cloak. CHANGEEEPATCH (Salem, 2027-01-01): "Ghost should only cost 1
+  //    token in character creation or else its 100 tokens" (~~1 Union Token~~); the charge is in the spend log before the race is given.
+  await b.cmd('@item 1500001 100', 900);
   assert.equal(await gmWarp(b.mc, b.charName, 'payon', 141, 155), 'payon');
-  const g = await talk(b.mc, 'Salem', ['Buy with Union Tokens', 'The Ghost race (1 token)', 'Become Ghost for 1 Union Token'], { timeout: 20000 });
+  const ghostLogged = () => +db(`SELECT COUNT(*) FROM umiro_token_spend WHERE char_id = ${b.cid} AND what = 'The Ghost race' AND tokens = 100`);
+  const g0 = ghostLogged();
+  // After the PvP rounds the tester can come to Payon fallen or before the town is drawn (Salem not in view, twice in ten runs): it is
+  // brought back, and the warp and talk are tried once more.
+  const buyGhost = () => talk(b.mc, 'Salem', ['Buy with Union Tokens', 'The Ghost race (100 tokens)', 'Become Ghost for 100 Union Tokens'], { timeout: 20000 });
+  let g;
+  try { g = await buyGhost(); } catch {
+    await b.cmd('@alive', 600); await b.cmd('@pvpoff', 600);
+    assert.equal(await gmWarp(b.mc, b.charName, 'payon', 141, 156), 'payon'); await sleep(1500);
+    g = await buyGhost();
+  }
   await sleep(1200);
-  check(`Ghost bought for 1 Union Token: "${g.said.slice(-1)}", Cloak level ${skillLevelOf(b.mc.buf, 135)}`, g.said.some((x) => x.startsWith('Done: you are Ghost')) && skillLevelOf(b.mc.buf, 135) === 10);
+  check(`Ghost bought for 100 Union Tokens: "${g.said.slice(-1)}", Cloak level ${skillLevelOf(b.mc.buf, 135)}, spend log ${g0} -> ${ghostLogged()}`, g.said.some((x) => x.startsWith('Done: you are Ghost')) && skillLevelOf(b.mc.buf, 135) === 10 && ghostLogged() === g0 + 1);
 
   // 7. Monsters above level 10 are 10x harder on Salem's and Loki's Servers (not on Athena's).
   const mobHp = (id) => Number(execFileSync('docker', ['exec', `umiro-umiro-${DEEP_WORLD}-1`, 'sh', '-c', `awk '/^  - Id: ${id}$/{f=1} f&&/^    Hp: /{print $2; exit}' db/re/mob_db.yml`]).toString().trim());
@@ -1821,9 +1872,21 @@ async function raceClassesPart() {
   // The races whose skills stay with first classes, and one stat bonus each that every class keeps (ZC_COUPLESTATUS type, at least).
   const races = [['ChocolateBears', [288]], ['OnyxShadows', [271]], ['Dragons', [125], [13, 222]], ['Minotaurs', [5], [16, 123]],
     ['Dryads', [405], [17, 123]], ['GlacialFolk', [89]], ['The-FreshWater-RiverAquaPpl', [15]]];
+  // CHANGEEEPATCH (Salem, 2027-01-01): "if they paid the 100 unionToken version like through union mirror and/or Salem's Shop? then even
+  // if they transcend and or second class and or third class and or fourth class and or rebirth; they get and keep thsoe skills." A race
+  // bought at the Mirror keeps its skills in every class; a race from the creation screen (no 100-token mark: umi_race_paid 0, set
+  // straight here) keeps the first-class rule below.
+  const KEPT = [[9, 'Wizard'], [4010, 'High Wizard'], [4055, 'Warlock'], [4252, 'Dragon Knight'], [4001, 'High Novice']];
   for (const [name, skills, stat] of races) {
     await asJob(2); // a Mage picks the race
     check(`${name} picked`, await pick(t, name));
+    for (const [job, jobName] of KEPT) {
+      const lv = [];
+      for (const sk of skills) lv.push(await levelAs(job, sk));
+      check(`${name} bought for 100, as ${jobName}: ${skills.map((sk, i) => `skill ${sk} level ${lv[i]}`).join(', ')} (kept)`, lv.every((x) => x > 0));
+    }
+    await asJob(2);
+    await t.cmd('@set umi_race_paid 0', 700); // as if picked on the creation screen
     for (const [job, jobName] of [...FIRST, ...LATER]) {
       const from = t.mc.buf.length;
       const lv = [];
@@ -1839,17 +1902,32 @@ async function raceClassesPart() {
       check(line, good);
     }
   }
-  // Ghost: the Cloak only for first classes.
-  await asJob(2); await t.cmd('@item 1500001 1', 900); // Ghost from Salem outside the Payon weapon shop (the Mirror doesn't sell it)
+  // Ghost from Salem outside the Payon weapon shop, for 100 tokens (CHANGEEEPATCH): the Cloak in every class; without the 100-token
+  // mark (Ghost from the creation screen, 1 token), only for first classes.
+  await asJob(2); await t.cmd('@item 1500001 100', 900);
   assert.equal(await gmWarp(t.mc, t.charName, 'payon', 141, 155), 'payon');
-  const g = await talk(t.mc, 'Salem', ['Buy with Union Tokens', 'The Ghost race (1 token)', 'Become Ghost for 1 Union Token'], { timeout: 20000 });
+  const g = await talk(t.mc, 'Salem', ['Buy with Union Tokens', 'The Ghost race (100 tokens)', 'Become Ghost for 100 Union Tokens'], { timeout: 20000 });
   await sleep(1200);
   check(`Ghost bought (${g.said.slice(-1)})`, g.said.some((x) => x.startsWith('Done: you are Ghost')));
   for (const [job, jobName] of [[4025, 'Baby Mage'], [9, 'Wizard'], [2, 'Mage'], [4013, 'Assassin Cross']]) { // never the job it already has (no new skill list)
     const lv = await levelAs(job, 135);
-    const first = job === 2 || job === 4025;
-    check(`Ghost as ${jobName}: Cloak level ${lv} (${first ? 'has it' : 'lost'})`, first ? lv === 10 : !lv);
+    check(`Ghost bought for 100, as ${jobName}: Cloak level ${lv} (kept)`, lv === 10);
   }
+  await t.cmd('@set umi_race_paid 0', 700); // as if Ghost came from the creation screen
+  for (const [job, jobName] of [[4025, 'Baby Mage'], [9, 'Wizard'], [2, 'Mage'], [4013, 'Assassin Cross']]) {
+    const lv = await levelAs(job, 135);
+    const first = job === 2 || job === 4025;
+    check(`Ghost from the creation screen, as ${jobName}: Cloak level ${lv} (${first ? 'has it' : 'lost'})`, first ? lv === 10 : !lv);
+  }
+  // Salem (2027-01-01): "if they change from one race to another; even after paying 100 tokens? then they lose whatever race they had
+  // with their stats and skills": a Wizard who bought ChocolateBears (Land Protector) and then Minotaurs has Bash and no Land Protector.
+  await asJob(9);
+  check('ChocolateBears bought as a Wizard', await pick(t, 'ChocolateBears'));
+  const lpBefore = skillInLastList(t.mc.buf, 288);
+  check('Minotaurs bought next', await pick(t, 'Minotaurs'));
+  const lpFrom = t.mc.buf.length; await asJob(4010); await sleep(400);
+  const lp = skillInLastList(t.mc.buf, 288, lpFrom), bash = skillInLastList(t.mc.buf, 5, lpFrom);
+  check(`a new race replaces the old: Land Protector ${lpBefore} -> ${lp}, Bash ${bash} (as a High Wizard)`, lpBefore > 0 && !lp && bash > 0);
   // MerFolk keep Water Ball and the Deluge around them in every class.
   await asJob(2);
   check('MerFolk picked', await pick(t, 'MerFolk'));
@@ -1878,12 +1956,16 @@ async function raceClassesPart() {
     const ep = skillInLastList(t.mc.buf, 138);
     check(`The Kind HolyUndeadFolk as ${jobName}: Heal level ${heal}, Enchant Poison level ${ep} (kept in every class)`, heal === 3 && ep === 5);
   }
-  // The walls: Fire Wall behind a first-class FireHorse only.
+  // The walls: Fire Wall behind a FireHorse bought for 100 in every class (CHANGEEEPATCH); from the creation screen, first classes only.
   await asJob(2);
   check('FireHorses picked', await pick(t, 'The-Ppl-Of-The-NineTailed-FireHorses-huRRAHHH!!'));
+  const firePaid = await lays(9);
+  check(`FireHorses bought for 100, walking as a Wizard: ${firePaid} Fire Walls (kept)`, firePaid > 0);
+  await asJob(2);
+  await t.cmd('@set umi_race_paid 0', 700); // as if picked on the creation screen
   const fireMage = await lays(2);
   const fireWiz = await lays(9);
-  check(`FireHorses walking as a Mage: ${fireMage} Fire Walls; as a Wizard: ${fireWiz} (should be 0)`, fireMage > 0 && fireWiz === 0);
+  check(`FireHorses from the creation screen, walking as a Mage: ${fireMage} Fire Walls; as a Wizard: ${fireWiz} (should be 0)`, fireMage > 0 && fireWiz === 0);
   await asJob(2);
   t.mc.ws.close();
   return ok;
@@ -1934,7 +2016,133 @@ async function dropsPart() {
   return true;
 }
 
-const parts = { drops: dropsPart, start: startPart, tokens: tokensPart, tokens2: tokens2Part, quests: questPart, wilds: wildsPart, jobs: jobsPart, mounts: mountsPart, hidden: hiddenPart, woe: woePart, weather: weatherPart, classes: classesPart, skins: skinsPart, wanderers: wanderersPart, festival: festivalPart, treasure: treasurePart, today: todayPart, name: namePart, creation: creationPart, weapons: weaponsPart, teams: teamsPart, races: racesPart, raceclasses: raceClassesPart };
+// ---------------------------------------------------------------- the Fallen WoE Wanderers (CHANGEEEPATCH, Salem, 2027-01-01)
+// "this special wandere with 1 million health, to appear outside of WoE Castles ... just one of these wanderers walking around ...
+// called: "Fallen WoE Wanderer"", and (01:34 UTC) "the WoE Wanderer should drop 1,000 orange potions in sets of 25 when beaten".
+// Salem's Server only: one on each of the six castle guild maps, 1,000,000 health, 40 stacks of 25 Orange Potions, back after an hour
+// (the test shortens the hour with $umiro_fallen_wait).
+async function fallenPart() {
+  if (DEEP_WORLD !== 'salem') { note('Fallen WoE Wanderers', `not on ${DEEP_WORLD} (Salem's Server only)`); return true; }
+  const t = await tester('Fwa', 0);
+  await t.cmd('@blvl 254', 900); await t.cmd('@allstats 99', 900);
+  const MAPS = ['prt_gld', 'pay_gld', 'gef_fild13', 'alde_gld', 'aru_gld', 'sch_gld'];
+  const seen = async () => { const f = t.mc.buf.length; await t.cmd('@mobsearch 31601', 1500); return t.mc.buf.toString('latin1', f).match(/\d+\[ *\d+: *\d+\] /g) || []; };
+  const counts = [];
+  for (const map of MAPS) {
+    assert.equal(await gmWarp(t.mc, t.charName, map, 0, 0), map);
+    counts.push(`${map} ${(await seen()).length}`);
+  }
+  note('Fallen WoE Wanderers', `one on each castle guild map: ${counts.join(', ')}`);
+  assert.ok(counts.every((c) => c.endsWith(' 1')), `one Fallen WoE Wanderer per map: ${counts.join(', ')}`);
+  const f = t.mc.buf.length; await t.cmd('@mobinfo 31601', 1200);
+  const info = t.mc.buf.toString('latin1', f);
+  const hp = Number((info.match(/HP:\s*([\d,]+)/) || [])[1]?.replace(/,/g, ''));
+  assert.ok(info.includes('Fallen WoE Wanderer') && hp === 1000000, `named "Fallen WoE Wanderer" with 1,000,000 health: ${hp}`);
+  // Beaten on prt_gld: the tester hits it (so the game knows who beat it), a Game Master's @killmonster2 ends it, and it drops 40 stacks.
+  chat(t.mc, t.charName, '@set $umiro_fallen_wait 60'); await sleep(500);
+  assert.equal(await gmWarp(t.mc, t.charName, 'prt_gld', 0, 0), 'prt_gld');
+  const at = (await seen())[0].match(/\[ *(\d+): *(\d+)\]/);
+  assert.equal(await gmWarp(t.mc, t.charName, 'prt_gld', Number(at[1]), Number(at[2])), 'prt_gld');
+  await sleep(1200);
+  let gid = findMob(t.mc.buf, 'Fallen WoE Wanderer');
+  for (let i = 0; i < 10 && !gid; i++) { await sleep(500); gid = findMob(t.mc.buf, 'Fallen WoE Wanderer'); }
+  assert.ok(gid, 'the Fallen WoE Wanderer is in view');
+  let hit = { hits: 0 };
+  for (let i = 0; i < 4 && !hit.hits; i++) { const from = t.mc.buf.length; attack(t, gid, true); await sleep(2500); stopAttack(t); await sleep(300); hit = hitDamage(t.mc.buf, t.aid, gid, from); }
+  assert.ok(hit.hits > 0, 'the tester hit it');
+  const dropFrom = t.mc.buf.length;
+  await t.cmd('@killmonster2', 3000);
+  const stacks = [];
+  for (let j = dropFrom; j + 21 <= t.mc.buf.length; j++) if (t.mc.buf.readUInt16LE(j) === 0x0add && t.mc.buf.readUInt32LE(j + 6) === 502) stacks.push(t.mc.buf.readUInt16LE(j + 19));
+  note('Fallen WoE Wanderers', `beaten: ${stacks.length} stacks of Orange Potions (${[...new Set(stacks)].join(', ')} each), ${stacks.reduce((a, b) => a + b, 0)} potions`);
+  assert.equal(stacks.length, 40, 'it drops 40 stacks');
+  assert.ok(stacks.every((n) => n === 25), 'every stack is 25 Orange Potions');
+  // It comes back (an hour on the live server; a minute here): the every-minute check sees the map without it, then spawns it again.
+  let back = 0;
+  for (let i = 0; i < 20 && !back; i++) { await sleep(10000); back = (await seen()).length; }
+  chat(t.mc, t.charName, '@set $umiro_fallen_wait 0'); await sleep(500);
+  note('Fallen WoE Wanderers', `back on prt_gld after its wait: ${back}`);
+  assert.equal(back, 1, 'the Fallen WoE Wanderer comes back');
+  t.mc.ws.close();
+  return true;
+}
+
+// ---------------------------------------------------------------- fast forwarded deletion (CHANGEEEPATCH, Salem, 2027-01-01)
+// "Allow (only) user id 1 and user id 3 to "fast forward" a character's countdown to deletion ... deleted characters allows people to
+// claim such names again; except gameMaster names." The game page does this on the character screen (client part 16): it asks the
+// portal to end the countdown, then sends the game's own final delete. This part does the same over the character server.
+async function charSession(cookie) {
+  const typed = /tok-\d+-([A-Za-z0-9_]+)/.exec(cookie)[1];
+  // Right after the last log-out the login server can still count the account as online (0x0081, code 8): wait and try again.
+  let lc, accept;
+  for (let i = 0; i < 8 && !accept; i++) {
+    lc = await open(`salem:${SALEM.login}`, { cookie });
+    lc.ws.send(Buffer.concat([Buffer.from([0x64, 0x00]), Buffer.from([55, 0, 0, 0]), str(typed, 24), str(PASSWORD, 24), Buffer.from([1])]));
+    const answer = await waitFor(lc, (b) => (b.length >= 3 && b.readUInt16LE(0) === 0x0081 ? b : (b.length >= 4 && b.readUInt16LE(0) === 0x0ac4 && b.length >= b.readUInt16LE(2) ? b : undefined)), 15000, 'login');
+    if (answer.readUInt16LE(0) === 0x0ac4) accept = answer; else { lc.ws.close(); await sleep(3000); }
+  }
+  assert.ok(accept, 'logged in again for the character screen');
+  const aid = accept.readUInt32LE(8), id1 = accept.readUInt32LE(4), id2 = accept.readUInt32LE(12), sex = accept.readUInt8(46);
+  lc.ws.close();
+  const cc = await open(`salem:${SALEM.char}`, { cookie });
+  const enter = Buffer.alloc(17); enter.writeUInt16LE(0x65, 0); enter.writeUInt32LE(aid, 2); enter.writeUInt32LE(id1, 6); enter.writeUInt32LE(id2, 10); enter.writeUInt8(sex, 16);
+  cc.ws.send(enter);
+  await waitFor(cc, (b) => b.length >= 4 && b.readUInt32LE(0) === aid, 15000, 'account id echo');
+  await sleep(1500);
+  return { cc, aid };
+}
+const packetAfter = (conn, op, from, len) => { for (let i = from; i + len <= conn.buf.length; i++) if (conn.buf.readUInt16LE(i) === op) return conn.buf.subarray(i, i + len); return undefined; };
+async function fastDeletePart() {
+  if (DEEP_WORLD !== 'salem') { note('Fast forwarded deletion', `checked on Salem's Server (the portal route is the same for every world)`); return true; }
+  const post = (cookie, body) => api('/umiro/api/characters/fast-delete', { method: 'POST', body, origin: ORIGIN, cookie });
+  // Someone else: refused, and the game page is told no.
+  const other = `token=tok-${100000 + Math.floor(Math.random() * 800000)}-uFdOther`;
+  await api('/umiro/api/account', { method: 'POST', body: { sex: 'F' }, origin: ORIGIN, cookie: other });
+  assert.equal((await post(other, { world: 'salem', charId: 1 })).status, 403, 'only user ids 1 and 3');
+  assert.equal((await api('/umiro/api/account', { cookie: other })).json.fastDelete, false, 'the game page offers it to no one else');
+  // User id 3: a character, its deletion reserved over the character server as the Delete button does, fast forwarded, deleted.
+  const three = 'token=tok-3-uSalem3';
+  const made = await api('/umiro/api/account', { method: 'POST', body: { sex: 'F' }, origin: ORIGIN, cookie: three });
+  assert.ok([200, 201].includes(made.status), `id 3's account: ${made.status}`);
+  assert.equal((await api('/umiro/api/account', { cookie: three })).json.fastDelete, true, 'the game page offers it to user id 3');
+  const aid3 = +sqlSalem(`SELECT account_id FROM login WHERE userid = '${made.json.username.replace(/'/g, '')}'`, 'umiro_login');
+  sqlSalem(`DELETE FROM \`char\` WHERE account_id = ${aid3} AND name LIKE 'DpFd%'`); // a run that stopped halfway (test database only)
+  const name = `DpFd${Date.now().toString(36).slice(-6)}`;
+  const first = await playWorld(SALEM, made.json.username, name, { slot: null, cookie: three });
+  const { cc } = await charSession(three);
+  let from = cc.buf.length;
+  const reserve = Buffer.alloc(6); reserve.writeUInt16LE(0x0827, 0); reserve.writeUInt32LE(first.cid, 2); cc.ws.send(reserve); // CH_DELETE_CHAR3_RESERVED
+  const reserved = await waitFor(cc, () => packetAfter(cc, 0x0828, from, 14), 15000, 'deletion reserved');
+  assert.equal(reserved.readUInt32LE(6), 1, 'the countdown started');
+  const waiting = +sqlSalem(`SELECT CAST(delete_date AS SIGNED) - UNIX_TIMESTAMP() FROM \`char\` WHERE char_id = ${first.cid}`);
+  assert.ok(waiting > 86000, `a 24-hour countdown (${waiting} s left)`);
+  // Before the countdown is ended, the final delete is refused (the character server's own rule).
+  from = cc.buf.length;
+  const del = Buffer.alloc(12); del.writeUInt16LE(0x0829, 0); del.writeUInt32LE(first.cid, 2); cc.ws.send(del); // CH_DELETE_CHAR3, empty birthdate
+  const early = await waitFor(cc, () => packetAfter(cc, 0x082a, from, 10), 15000, 'early delete answer');
+  assert.notEqual(early.readUInt32LE(6), 1, 'not deleted while the countdown runs');
+  const r = await post(three, { world: 'salem', charId: first.cid });
+  assert.equal(r.status, 200, `fast forwarded: ${JSON.stringify(r.json)}`);
+  assert.ok(+sqlSalem(`SELECT CAST(delete_date AS SIGNED) - UNIX_TIMESTAMP() FROM \`char\` WHERE char_id = ${first.cid}`) < 0, 'the countdown is over');
+  from = cc.buf.length;
+  cc.ws.send(del);
+  const gone = await waitFor(cc, () => packetAfter(cc, 0x082a, from, 10), 15000, 'delete answer');
+  assert.equal(gone.readUInt32LE(6), 1, 'deleted');
+  assert.equal(+sqlSalem(`SELECT COUNT(*) FROM \`char\` WHERE char_id = ${first.cid}`), 0, 'the character is gone');
+  cc.ws.close();
+  // Its name is free again.
+  const again = await playWorld(SALEM, made.json.username, name, { slot: null, cookie: three });
+  assert.ok(again.cid && again.cid !== first.cid, 'the same name was taken again');
+  sqlSalem(`DELETE FROM \`char\` WHERE char_id = ${again.cid}`); // tidy the test database
+  // A Game Master name stays kept for everyone else.
+  let refused = '';
+  try { await playWorld(SALEM, (await api('/umiro/api/account', { cookie: other })).json.gameUsername, 'GameMaster', { slot: null, cookie: other }); } catch (e) { refused = String(e.message).slice(0, 80); }
+  assert.match(refused, /refused/, 'a Game Master name is not free to take');
+  note('Fast forwarded deletion', `user id 3: countdown ${waiting} s, refused early, fast forwarded and deleted; the name "${name}" taken again; "GameMaster" refused (${refused}); anyone else refused (403)`);
+  return true;
+}
+
+const parts = { fallen: fallenPart, fastdelete: fastDeletePart, drops: dropsPart, start: startPart, tokens: tokensPart, tokens2: tokens2Part, quests: questPart, wilds: wildsPart, jobs: jobsPart, mounts: mountsPart, hidden: hiddenPart, woe: woePart, weather: weatherPart, classes: classesPart, skins: skinsPart, wanderers: wanderersPart, festival: festivalPart, treasure: treasurePart, today: todayPart, name: namePart, creation: creationPart, weapons: weaponsPart, teams: teamsPart, races: racesPart, raceclasses: raceClassesPart };
 let allOk = true;
 for (const name of ONLY) {
   const started = Date.now();

@@ -83,9 +83,10 @@ S_Team:
 		.@pay$ = "100 ranking points";
 	} else if (.@how == 2 && .@tokens >= 0) {
 		// Union Tokens (Salem, 2026-12-28): they count as donations, as the terms of use and privacy policy will say
-		// (README Quest 196). Only the tokens in the bag count; tokens Salem in Payon keeps for you must be collected first.
-		if (countitem(1500001) < 24) { mes "You carry " + countitem(1500001) + " Union Tokens; it takes 24. Collect any Salem in Payon keeps for you first."; return; }
-		delitem 1500001, 24;
+		// (README Quest 196). CHANGEEEPATCH (Salem, 2027-01-01: "be sure all these charges are getting logged and user id 1 admin can
+		// see them"): paid through F_UmiPayTokens (npc/umiro_tokens.txt), which logs the charge before the team changes; the bag's
+		// tokens first, the rest from uminion.com. (~~only the tokens in the bag count~~, ~~delitem 1500001, 24;~~)
+		if (!callfunc("F_UmiPayTokens", 24, "Team change", "StorytellingSalem, Lottery Salesman")) return;
 		.@pay$ = "24 Union Tokens";
 	} else return;
 	callfunc "F_UmiTeamSet", .@pick;
