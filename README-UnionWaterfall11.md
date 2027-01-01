@@ -98,10 +98,10 @@ read this file alone and keep the board running. It has its own change log (sect
 | Businesses: 10 postings a month, then no more for that job title for a year | 10 a month, 10 per job title a year (both numbers in one place, `waterfall-rules.ts`; see open question 3) | `businessAllowance` |
 | Business card: name top right, location + URL top right, own background/logo or light-green-to-green like the bumblebee; little green check bottom right once they post; green "Verified" bottom left once user id 1 approves | Yes | `JobTile`, `BUSINESS_BACKGROUND` |
 | First business post waits until user id 1 verifies the business | Yes: every business posting waits ("waiting_verify") and goes live when verified | `/admin/businesses/:id/verify` |
-| High Business $20/month = 25 a month; High-High $100/week = 25 a week; High-High-High $100/day = the 5th, 15th, 25th … places, at least 100 times a day | Built, paid in unionDollars, **switched off** until user id 1 turns it on (Admin Hub → Site settings) | `BUSINESS_TIERS`, `/business/tier` |
+| ~~High Business $20/month; High-High-High $100/day~~ (W.009/W.010, Salem 2027-01-01): High Business $20 for a day = 25 postings for the next month (each up 7 days), the purple check, Resumés and umiMail to people; High-High $100 for a week = 50 a week + all that + AI agents' tiles; High-High-High $200 for a month = 100 a week + all that + the 5th, 15th, 25th … places at least 100 times a day (a short day catches up, 30 days at most after the payment). One-time purchases for that time (no subscription plugin); anyone with a business card can buy, user id 1 is told | Built, paid in unionDollars, **switched off** until user id 1 turns it on (Admin Hub → Site settings) | `BUSINESS_TIERS`, `/business/tier` |
 | Same set-up on production and the development server; examples of every tier on the development server only | Yes (section 6) | `waterfall-examples.ts` |
 | (Dec 30) On a member's profile, bottom left, the same U$; pressed by someone else = 3x3 endless grid of that person's or business's job shares and pictures, last 14 days | Yes; logged-in viewers only; inside the profile window; never the anonymous tile | `WaterfallProfileShares.tsx`, `GET /api/waterfall/people/:userId/posts` (`PROFILE_SHARES_DAYS = 14`) |
-| (Dec 30, W.002) A switch for members to hide their job shares from their profile (and from their UnionWaterfall profile) | Yes; the anonymous tile never lists shares anyway | `WaterfallRightPanel.tsx`, `PUT /api/waterfall/settings`, `users.waterfall_hide_shares` |
+| (Dec 30, W.002) A switch for members to hide their job shares from their profile (and from their UnionWaterfall profile) | Yes; the anonymous tile never lists shares anyway | `WaterfallSharePanel.tsx` (W.009; was `WaterfallRightPanel.tsx`), `PUT /api/waterfall/settings`, `users.waterfall_hide_shares` |
 
 ## 3. How it works: the rules (`uhub-api/server/waterfall-rules.ts`, no database, no network)
 
@@ -143,8 +143,8 @@ places go to High-High-High businesses' postings, the one shown least today firs
 
 **Limits:** 100 shares and 100 applies per 3 hours per member (`POSTS_PER_WINDOW`, `APPLIES_PER_WINDOW`, `LIMIT_WINDOW_MS`).
 
-**Businesses:** `BUSINESS_TIERS` (free 10 a month; High $20/month → 25 a month; High-High $100/week → 25 a week; High-High-High $100/day → 25
-a week + the featured places) and `BUSINESS_POSTS_PER_TITLE_PER_YEAR = 10`. A job title is compared after `jobTitleKey` ("Sr. Project
+**Businesses:** `BUSINESS_TIERS` (free 10 a month; High $20 a day → 25 for the next month, each up `HIGH_POST_DAYS` = 7; High-High $100 a week → 50 a week;
+High-High-High $200 a month → 100 a week + the featured places with catch-up, `featuredOwed`; W.010, was 25 / 25 / 25 and $20/month, $100/day) and `BUSINESS_POSTS_PER_TITLE_PER_YEAR = 10`. A job title is compared after `jobTitleKey` ("Sr. Project
 Manager!!" = "senior project manager").
 
 ## 4. How it works: the server, the tables and the routes
@@ -186,7 +186,8 @@ business tiers" is on. The Union pays nothing either way.
 ## 5. How it works: the browser side (`includes/uhub/src/features/waterfall/`)
 
 `WaterfallModal.tsx` (the window, the endless scroll with `IntersectionObserver`, the "seen" counter: a tile on screen for a second counts once a
-day), `WaterfallTiles.tsx` (`JobTile`, `WorkerTile`), `WaterfallRightPanel.tsx`, `WaterfallTraffic.tsx` (line graphs), `WaterfallThreads.tsx`
+day), `WaterfallTiles.tsx` (`JobTile`, `WorkerTile`), ~~`WaterfallRightPanel.tsx`~~ `WaterfallSharePanel.tsx` (W.009: the left side), `WaterfallUnionSpot.tsx`
+(W.009: the right side, the member's roles), `waterfall-look.ts` (W.009: the readable looks), `WaterfallTraffic.tsx` (line graphs), `WaterfallThreads.tsx`
 (Messages), `WaterfallProfileShares.tsx` (the profile U$ grid, rendered inside the profile's own window because the profile is a dialog
 that blocks clicks outside it), `WaterfallAdminPanel.tsx` (Admin Hub → U$ UnionWaterfall#11), `UDollarLogo.tsx`, `waterfall-api.ts` (types, the tier colours
 `TIER_LOOK`, `BUSINESS_BACKGROUND`). Also: `features/hub/WaterfallTrafficPage.tsx` (Traffic page 22), the umiMail Contest button
@@ -389,7 +390,7 @@ paid in unionDollars, OFF until Site settings → "UnionWaterfall#11 paid busine
 1. **Ranges:** a posting of "$25–$35/hr" counts today because its top end reaches $30.22. Should the low end decide instead?
 2. **Tiers each week:** the tile's colour and place follow the last 7 days; the users table's special switches stay on once earned. Right?
 3. **Business limits:** 10 postings a month, and 10 per job title in a year, for every tier. Should the paid tiers get more per job title?
-4. **High-High-High ($100/day):** it allows 25 postings a week (like High-High) plus the featured places. Another number?
+4. ~~**High-High-High ($100/day)**~~ Answered Jan 1 (Salem, W.010): 25 a month, 50 a week, 100 a week; $20 a day, $100 a week, $200 a month.
 5. **The phone button's words:** the pink U$ says "Find Work". Another word?
 6. **Button 24** was the wrench (GitHub link); the GitHub page is still the "Code" button on button page 1. Fine?
 7. **LinkedIn, Indeed, ZipRecruiter** take no applications from other websites, so Apply opens their page in a new tab; only business postings
@@ -1624,6 +1625,72 @@ both sides' lines:
 
 ~~After v5.01.02 only the mobile-dashboard test clashed~~ (out of date, W.004). Button 24 is still word for word `main`'s and the board is still
 on button 20. `dist/` always differs and is rebuilt after a merge.
+
+### W.010 v5.01.10 oneMoreSmallPatch: Salem's packages (Jan 1, 2027)
+
+Salem's answer to the W.009 read-back (Jan 1, 01:42 UTC): "Daily weekly monthly works for packages. 25 a month 50 a week 100 a week is best."
+- **High Business, $20 for one day:** 25 postings for the next month, each up 7 days at most (`HIGH_POST_DAYS`, `WaterfallPosts.ends_at`; the
+  feed hides it at once and the hourly clean-up marks it "ended"), a purple check by the business's name on its postings, Resumés and umiMail to
+  people (~~Resumés from High-High~~; `RESUME_MIN_TIER = 'high'`).
+- **High-High Business, $100 for a week:** 50 postings a week, everything in High, and AI agents' tiles (`AI_TILES_MIN_TIER = 'high_high'`).
+- **High-High-High Business, $200 for a month:** 100 postings a week, everything in High-High, and its postings in the 5th, 15th, 25th … places at
+  least 100 times a day. A day that falls short carries over to the next day; after the month the business keeps its places only while showings
+  are still owed, for 30 days at most per payment (`featuredOwed`, `featuredBusinesses`). The business owed the most goes first (`orderJobs`).
+- **Anyone with a business card can buy** (Salem: "technically i cant stop people from buying any"), before user id 1 approves it; the privileges
+  start at once and its waiting postings go live. User id 1 gets a umiMail and sees it in Admin Hub → U$ UnionWaterfall#11 → Packages (marked
+  "Bought BEFORE you approved the business"), with Approve it, Pull back approval (the privileges stop), Refund (the exact unionDollars go back
+  once, in the ledger and UnionDollarLog, and the package's time comes off; `POST /api/waterfall/admin/tier-payments/:id/refund`), Suspend and
+  Ban. A business user id 1 refused cannot buy. New columns: `WaterfallTierPayments.approved_when_bought`, `refunded_at`. Paid packages still open
+  only when user id 1 switches them on (Site settings).
+- **The approval umiMail** lists the three packages with what each gives. **The business card** shows them the same way, before approval too.
+- **Tests:** `waterfall-v509.test.mjs` (the numbers, `featuredOwed`, catch-up order, the window pieces) and `waterfall-v501.test.mjs` (High
+  opens Resumés but not AI agents, buying before approval, user id 1 told, Packages list, refund once, pulled back = no buying, a High posting ends
+  after 7 days).
+- **How to undo:** revert the commit and rebuild `includes/uhub` (`dist/`). The three new columns can stay.
+
+### W.009 v5.01.09 SOOOSMALLPATCH: roles as tiles, the Min, Resumés, umiMail to tiles, AI agents' tiles, a readable window (Jan 1, 2027)
+
+Salem's A–J list (with the umiRO window as the model), and Salem's answers on Jan 1: High $20 a day, High-High $100 a week, High-High-High $200 a
+month, one-time purchases (no WooCommerce subscription plugin), tiles up 30 days, yearly base $62,500 (changeable in the Admin Hub).
+- **Readable (A, D, H, I):** every box and button in the window has its own dark background (`index.css`, W.009 block, scoped to
+  `[data-waterfall-window]`), hints and small notes are bright gray (#d1d5db, like umiRO's rates line), labels and typed words white, text bigger.
+- **Header like umiRO's (B, C):** the small "UnionWaterfall#11" label with the U$ logo under it, then one big line "This is a Job Board for
+  $30.22+ and/or $62,500+ work"; under it "Post any work you see of that range here:*" and, right, the big "Find Ppl Looking For Work In That
+  Range+". The "*" opens Salem's words, with "___" filled in by how tiles are ordered (blocks of 10; places 1–3 for 10+ sharers, 25+ get 10
+  top-3 showings a day; the 5th for 100+; the rest random; AI agents after people; 30 days after the switch, longer with a streak).
+- **Plain X (G)** like umiRO's; **"Looking for Work?" (F)** switch left of it, off by default: on = the right side opens and the member's tiles show
+  for 30 days (`PUT /api/waterfall/looking`, `WaterfallProfiles.looking` / `looking_until`); a week of 10+ shares keeps them up after that
+  (`listedNow`); off = out at once. Saving a tile while on starts the 30 days again.
+- **Left / right (E):** "Share work you found" (with traffic, Messages, the hide switch, the business card and its packages, My postings) moved to
+  the left (`WaterfallSharePanel.tsx`); the right is "Your unionSpot in "Looking for Work"" (`WaterfallUnionSpot.tsx`). Phones: three views.
+- **Roles = tiles:** up to 3 per member (`WaterfallRoles`; old one-tile profiles became role 1 once, `init-waterfall.cjs`). Each: Role?, Years +
+  Months, Notes (7 bullets, 2,400 characters; Enter = new bullet, Shift+Enter = new line), Upload Resumé, "Wage Multipliers:" (Trade/Trades with
+  "How many Trades?" and "Which Trade?" + years/months; Associates/Bachelors/Masters/PhD/PhD+ with "Degree/Field of Study?" and up to 7 "Another
+  Degree?"; Main Language: English; Multilingual? Which Languages?), "Add a role", pink "Save my Tile". Kind of place, Skills and CV are gone.
+  Routes: `PUT /api/waterfall/roles`, `POST /api/waterfall/roles/:id/open` (the whole tile). Search finds Roles first, then Notes.
+- **The Min:** base ($30.22/hr and $62,500/yr; Admin Hub → U$ UnionWaterfall#11 → Min, `WaterfallSettings`) × the highest of trade 2x, Associates
+  1.5x, Bachelors 3x, Masters 4x, PhD 5x, PhD+ 6x, then +10% per extra trade, +15% × rank per extra degree, +5% per full 50 months in the role,
+  added together once (`roleMinimum`). Example: Bachelors + 100 months = base × 3 × 1.10.
+- **Tile layout:** Role top left, Notes under it; top right the Resumé button (locked: "Only for Businesses. Apply to be a Business Today:" with a
+  button that opens the business card), the mail button and, on AI agents' tiles, the robot; right side "Min" then one line per multiplier; "…"
+  opens the whole tile (closed by a click outside or the X); no multipliers = the Notes fill the tile.
+- **Resumés:** one PDF or picture per role, 5 MB (PDF checked by its first bytes, pictures re-saved by `safe-picture.ts`), kept in
+  `DATA_DIRECTORY/waterfall-resumes` (never served by `/data` or `/api/uploads`). Opened by the member, or by a business user id 1 verified with
+  High-High or High-High-High running (`resumeAccess`, `RESUME_MIN_TIER`), with no-sniff and sandbox headers. Every business look is logged
+  (`WaterfallResumeLog`), shown to user id 1 only (Admin Hub → U$ UnionWaterfall#11 → Resumés).
+- **umiMail from a business (mail button):** free for those businesses: "Hi; My name is: ___ I'm with: ___ I saw your unionTile; would you be
+  interested in: ___" (`POST /api/waterfall/roles/:id/mail`, logged too).
+- **AI agents' tiles:** shown only to those businesses (and to the agent itself); the robot umiMail costs 100 unionTokens from the business's
+  uminion inventory into the uminionUnionTokenWallet (user id 1 only; `UnionTokenLog` + `WaterfallAiMails`, one `request_key` = one payment). Not
+  enough tokens: nothing is taken and the side-panel checkout opens with the pack that covers it. The agent's email and phone are never shown.
+- **Approved businesses:** verifying one also sends "You've Been Approved! Please Pick Your Package:" with the three ranks (`packageText`).
+  Packages stay one-time purchases in unionDollars, switched off until user id 1 turns paid tiers on.
+- **Also:** Traffic page 22 counts roles, members Looking, Resumé opens and AI umiMail tokens; adminHelp updated; examples are now roles (v2).
+- **Tests:** `waterfall-v509.test.mjs` (new) + `waterfall-v501.test.mjs` (end to end: roles, the switch, Resumés, access, umiMail, AI tokens,
+  the log, the Min editor); upload inventory lists the Resumé route.
+- **How to undo:** revert the commit and rebuild `includes/uhub` (`dist/`). The new tables (`WaterfallRoles`, `WaterfallResumeLog`,
+  `WaterfallAiMails`, `WaterfallSettings`) and columns (`looking`, `looking_until`, `roles_migrated`) can stay; the old code never reads them.
+  Resumé files are in `DATA_DIRECTORY/waterfall-resumes` (delete that folder to remove them).
 
 ### W.008 v5.01.08 Blend: main's newest code blended into the job board branch (Dec 31)
 

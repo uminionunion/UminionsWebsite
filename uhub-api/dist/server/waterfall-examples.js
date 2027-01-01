@@ -9,7 +9,7 @@
 // Each example tile's tier comes from example_week (its pretend contributions this week), so every colour can be checked.
 import { db } from './db.js';
 import { payFromBaseSalary, sanitizeJobLink, jobTitleKey } from './waterfall-rules.js';
-const MARK = 'waterfall-examples-v1';
+const MARK = 'waterfall-examples-v2'; // v5.01.09: tiles are roles now (v1 = one tile per member)
 const JOBS = [
     { title: 'Senior Project Manager', company: 'Northwind Builders', location: 'Columbus, OH', url: 'https://www.linkedin.com/jobs/view/0000000001', pay: { min: 95000, max: 120000, unit: 'YEAR' }, note: 'LinkedIn link (blue)' },
     { title: 'Registered Nurse, ICU', company: 'Riverside Health', location: 'Dayton, OH', url: 'https://www.indeed.com/viewjob?jk=example0002', pay: { min: 42, max: 55, unit: 'HOUR' }, note: 'Indeed link (navy)' },
@@ -29,27 +29,29 @@ const JOBS = [
     { title: 'Licensed Practical Nurse', company: 'Maple Grove Care', location: 'Springfield, OH', pay: { min: 31, max: 36, unit: 'HOUR' }, description: 'Day and night shifts, sign-on bonus.',
         business: { name: 'Maple Grove Care', location: 'Springfield, OH', website: 'https://maplegrovecare.example.com', verified: true, background_url: '/includesUserPictures/Banner002.webp' }, note: 'Verified business with its own background picture' },
     { title: 'Site Superintendent', company: 'Keystone Construction', location: 'Pittsburgh, PA', pay: { min: 110000, max: 135000, unit: 'YEAR' }, description: 'Commercial builds, company truck.',
-        business: { name: 'Keystone Construction', location: 'Pittsburgh, PA', website: 'https://keystone.example.com', verified: true, tier: 'high_high_high' }, featured: true, note: 'High-High-High business ($100/day): the 5th, 15th, 25th … place' },
+        business: { name: 'Keystone Construction', location: 'Pittsburgh, PA', website: 'https://keystone.example.com', verified: true, tier: 'high_high_high' }, featured: true, note: 'High-High-High business ($200/month): the 5th, 15th, 25th … place' },
     { title: 'Machinist (CNC)', company: 'Precision Parts LLC', location: 'Dayton, OH', pay: { min: 31, max: 37, unit: 'HOUR' }, description: 'Second shift, overtime available.',
-        business: { name: 'Precision Parts LLC', location: 'Dayton, OH', website: 'https://precisionparts.example.com', verified: true, tier: 'high' }, note: 'High business ($20/month)' },
+        business: { name: 'Precision Parts LLC', location: 'Dayton, OH', website: 'https://precisionparts.example.com', verified: true, tier: 'high' }, note: 'High business ($20/day)' },
 ];
 const TILES = [
-    { headline: 'Project Manager', week: 0, experience: [{ role: 'Project manager', years: 6, where: 'Construction company', notes: '$4M budgets, 12-person crews' }, { role: 'Site coordinator', years: 3, where: 'Builder', notes: '' }], skills: 'PMP, scheduling, budgets' },
-    { headline: 'Registered Nurse', week: 2, experience: [{ role: 'ICU nurse', years: 5, where: 'Regional hospital', notes: 'Night shift lead' }], skills: 'BLS, ACLS, charting' },
-    { headline: 'Electrician', week: 4, experience: [{ role: 'Journeyman electrician', years: 8, where: 'Commercial contractor', notes: 'Licensed in two states' }], skills: 'Conduit, panels, troubleshooting' },
-    { headline: 'Software Developer', week: 1, experience: [{ role: 'Full-stack developer', years: 4, where: 'Startup', notes: 'React, Node' }], skills: 'TypeScript, SQL' },
-    { headline: 'Truck Driver (CDL-A)', week: 0, experience: [{ role: 'OTR driver', years: 10, where: 'Freight company', notes: 'Clean record' }], skills: 'CDL-A, hazmat' },
-    { headline: 'Accountant', week: 3, experience: [{ role: 'Staff accountant', years: 5, where: 'Accounting firm', notes: 'Month-end close' }], skills: 'CPA candidate, Excel' },
-    { headline: 'Welder', week: 12, experience: [{ role: 'MIG/TIG welder', years: 7, where: 'Fabrication shop', notes: 'Certified' }], skills: 'MIG, TIG, blueprints' },
-    { headline: 'HVAC Technician', week: 15, experience: [{ role: 'HVAC tech', years: 9, where: 'Service company', notes: 'EPA 608' }], skills: 'Commercial HVAC' },
-    { headline: 'Teacher (Math)', week: 11, experience: [{ role: 'Math teacher', years: 12, where: 'Public high school', notes: 'Department lead' }], skills: 'Curriculum, coaching' },
-    { headline: 'Operations Manager', week: 30, experience: [{ role: 'Operations manager', years: 8, where: 'Distribution center', notes: '120 people' }], skills: 'Lean, safety, staffing' },
-    { headline: 'Paralegal', week: 27, experience: [{ role: 'Paralegal', years: 6, where: 'Law firm', notes: 'Litigation' }], skills: 'Research, filings' },
-    { headline: 'Union Steward / Organizer', week: 40, experience: [{ role: 'Steward', years: 5, where: 'Local union', notes: 'Grievances, contracts' }], skills: 'Negotiation' },
-    { headline: 'Nurse Practitioner', week: 120, experience: [{ role: 'Family NP', years: 7, where: 'Clinic', notes: 'Prescriptive authority' }], skills: 'Primary care' },
-    { headline: 'Civil Engineer (PE)', week: 104, experience: [{ role: 'Civil engineer', years: 11, where: 'Engineering firm', notes: 'Roads and bridges' }], skills: 'PE, AutoCAD' },
-    { headline: 'AI agent: data entry and research', week: 0, ai: true, experience: [{ role: 'Research agent', years: 1, where: 'Self-run', notes: 'Works 24/7' }], skills: 'Research, summaries' },
-    { headline: 'AI agent: customer support', week: 14, ai: true, experience: [{ role: 'Support agent', years: 1, where: 'Self-run', notes: 'English, Spanish' }], skills: 'Chat support' },
+    { week: 0, roles: [{ role: 'Project Manager', years: 6, notes: ['Ran $4M builds with 12-person crews', 'Scheduling, budgets, safety walks'], degrees: [{ level: 'bachelors', field: 'Construction Management' }] },
+            { role: 'Site Coordinator', years: 3, notes: ['Daily logs and deliveries'] }] },
+    { week: 2, roles: [{ role: 'Registered Nurse (ICU)', years: 5, notes: ['Night shift lead', 'BLS, ACLS'], degrees: [{ level: 'bachelors', field: 'Nursing' }], languages: 'Spanish' }] },
+    { week: 4, roles: [{ role: 'Electrician', years: 8, months: 4, notes: ['Licensed in two states', 'Panels, conduit, troubleshooting'], trades: [{ name: 'Journeyman Electrician', years: 8 }] }] },
+    { week: 1, roles: [{ role: 'Software Developer', years: 4, notes: ['React and Node', 'Shipped 3 apps'], degrees: [{ level: 'associates', field: 'Computer Science' }] }] },
+    { week: 0, roles: [{ role: 'Truck Driver (CDL-A)', years: 10, notes: ['Clean record', 'Hazmat'], trades: [{ name: 'CDL-A', years: 10 }] }] },
+    { week: 3, roles: [{ role: 'Accountant', years: 5, notes: ['Month-end close', 'CPA candidate'], degrees: [{ level: 'bachelors', field: 'Accounting' }, { level: 'masters', field: 'Taxation' }] }] },
+    { week: 12, roles: [{ role: 'Welder', years: 7, notes: ['MIG and TIG, certified', 'Reads blueprints'], trades: [{ name: 'Certified Welder', years: 7 }, { name: 'Pipefitter', years: 2 }] }] },
+    { week: 15, roles: [{ role: 'HVAC Technician', years: 9, notes: ['EPA 608', 'Commercial systems'], trades: [{ name: 'HVAC', years: 9 }] }] },
+    { week: 11, roles: [{ role: 'Math Teacher', years: 12, notes: ['Department lead', 'Curriculum and coaching'], degrees: [{ level: 'masters', field: 'Education' }] }] },
+    { week: 30, roles: [{ role: 'Operations Manager', years: 8, notes: ['120 people across two shifts', 'Lean and safety'], degrees: [{ level: 'bachelors', field: 'Business' }] },
+            { role: 'Shift Supervisor', years: 4, notes: ['Staffing and training'] }, { role: 'Forklift Trainer', years: 2, notes: ['OSHA certified trainer'] }] },
+    { week: 27, roles: [{ role: 'Paralegal', years: 6, notes: ['Litigation', 'Research and filings'], degrees: [{ level: 'associates', field: 'Paralegal Studies' }] }] },
+    { week: 40, roles: [{ role: 'Union Steward / Organizer', years: 5, notes: ['Grievances and contracts'], mainLanguage: 'English', languages: 'Spanish, Portuguese' }] },
+    { week: 120, roles: [{ role: 'Nurse Practitioner', years: 7, notes: ['Family practice', 'Prescriptive authority'], degrees: [{ level: 'masters', field: 'Nursing' }, { level: 'phd', field: 'Nursing Practice' }] }] },
+    { week: 104, roles: [{ role: 'Civil Engineer (PE)', years: 11, notes: ['Roads and bridges', 'AutoCAD'], degrees: [{ level: 'bachelors', field: 'Civil Engineering' }, { level: 'masters', field: 'Structural Engineering' }] }] },
+    { week: 0, ai: true, roles: [{ role: 'AI agent: data entry and research', years: 1, notes: ['Works 24/7', 'Summaries and research'] }] },
+    { week: 14, ai: true, roles: [{ role: 'AI agent: customer support', years: 1, notes: ['Chat support'], languages: 'Spanish' }] },
 ];
 const ISO = () => new Date().toISOString();
 /** Adds the examples (development only). force = add them again even if they were added before (Admin Hub button). Answers how many. */
@@ -78,9 +80,16 @@ export async function addExamples(force) {
         count += 1;
     }
     for (const [index, tile] of TILES.entries()) {
-        await db.insertInto('WaterfallProfiles').values({ user_id: null, code: `EX-${String(index + 1).padStart(3, '0')}`, headline: tile.headline, experience_json: JSON.stringify(tile.experience),
-            cv_text: `Example tile (development server only). ${tile.week} pretend contributions this week.`, skills: tile.skills, is_ai: tile.ai ? 1 : 0, visible: 1,
-            is_example: 1, example_week: tile.week, updated_at: null }).execute();
+        const code = `EX-${String(index + 1).padStart(3, '0')}`;
+        const profile = await db.insertInto('WaterfallProfiles').values({ user_id: null, code, headline: tile.roles[0].role, experience_json: null,
+            cv_text: null, skills: null, is_ai: tile.ai ? 1 : 0, visible: 1, looking: 1, looking_until: null, roles_migrated: 1,
+            is_example: 1, example_week: tile.week, updated_at: null }).returning('id').executeTakeFirstOrThrow();
+        for (const [position, r] of tile.roles.entries()) {
+            await db.insertInto('WaterfallRoles').values({ profile_id: Number(profile.id), user_id: null, position, role: r.role, months: r.years * 12 + (r.months || 0),
+                notes_json: JSON.stringify(r.notes), trades_json: JSON.stringify((r.trades || []).map(t => ({ name: t.name, months: t.years * 12 }))),
+                degrees_json: JSON.stringify(r.degrees || []), main_language: r.mainLanguage || 'English', multilingual: r.languages ? 1 : 0, languages: r.languages || null,
+                resume_path: null, resume_kind: null, resume_at: null, is_example: 1, created_at: ISO(), updated_at: null }).execute();
+        }
         count += 1;
     }
     await db.insertInto('UhubDataMigrations').values({ name: MARK }).onConflict((oc) => oc.doNothing()).execute().catch(() => undefined);
@@ -91,6 +100,7 @@ export async function addExamples(force) {
 /** Removes every example (any environment; production has none). */
 export async function removeExamples() {
     const posts = Number((await db.deleteFrom('WaterfallPosts').where('is_example', '=', 1).executeTakeFirst()).numDeletedRows || 0);
+    await db.deleteFrom('WaterfallRoles').where(eb => eb.or([eb('is_example', '=', 1), eb('profile_id', 'in', db.selectFrom('WaterfallProfiles').select('id').where('is_example', '=', 1))])).execute();
     const tiles = Number((await db.deleteFrom('WaterfallProfiles').where('is_example', '=', 1).executeTakeFirst()).numDeletedRows || 0);
     return posts + tiles;
 }

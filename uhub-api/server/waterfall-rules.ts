@@ -194,12 +194,21 @@ export type BusinessTier = 'free' | 'high' | 'high_high' | 'high_high_high';
 /** Salem's business tiers. Prices are in unionDollars (cents). These numbers can change later; change them here only. */
 export const BUSINESS_TIERS: Record<BusinessTier, { name: string; priceCents: number; per: 'month' | 'week' | 'day' | null; posts: number; postsPer: 'month' | 'week'; featured: boolean; column: string | null }> = {
   free: { name: 'Business', priceCents: 0, per: null, posts: 10, postsPer: 'month', featured: false, column: 'is_business_user' },
-  high: { name: 'High Business', priceCents: 2000, per: 'month', posts: 25, postsPer: 'month', featured: false, column: 'is_high_business_user' },
-  high_high: { name: 'High-High Business', priceCents: 10000, per: 'week', posts: 25, postsPer: 'week', featured: false, column: 'is_high_high_business_user' },
-  high_high_high: { name: 'High-High-High Business', priceCents: 10000, per: 'day', posts: 25, postsPer: 'week', featured: true, column: 'is_high_high_high_business_user' },
+  // W.009 (Salem, 2027-01-01): High $20 a day, High-High $100 a week, High-High-High $200 a month (~~High $20/month, High-High-High $100/day~~).
+  // Each is a one-time purchase for that time (no WooCommerce subscription plugin); buying again adds the same time on.
+  // W.010 (Salem, 2027-01-01 01:42 UTC): 25 posts for the next month (each High posting stays up 7 days at most), 50 a week, 100 a week
+  // (~~25 a month, 25 a week, 25 a week~~). Every paid rank: a purple check by the name, Resumés and umiMail to people; High-High and up also
+  // AI agents' tiles; High-High-High also the 5th, 15th, 25th … places (at least 100 a day, with up to 30 days of catch-up per payment).
+  high: { name: 'High Business', priceCents: 2000, per: 'day', posts: 25, postsPer: 'month', featured: false, column: 'is_high_business_user' },
+  high_high: { name: 'High-High Business', priceCents: 10000, per: 'week', posts: 50, postsPer: 'week', featured: false, column: 'is_high_high_business_user' },
+  high_high_high: { name: 'High-High-High Business', priceCents: 20000, per: 'month', posts: 100, postsPer: 'week', featured: true, column: 'is_high_high_high_business_user' },
 };
+/** W.010: a High Business posting stays up 7 days at most, then it comes down by itself. */
+export const HIGH_POST_DAYS = 7;
+/** W.010: High-High-High's catch-up: showings it missed carry over to the next days, for at most 30 days after its payment ends. */
+export const FEATURED_OVERFLOW_DAYS = 30;
 export const BUSINESS_POSTS_PER_TITLE_PER_YEAR = 10; // "once 10 for a certain job is reached; no more for one year"
-export const FEATURED_SHOWINGS_PER_DAY = 100;        // $100/day: "showing up … for atleast 100times"
+export const FEATURED_SHOWINGS_PER_DAY = 100;        // High-High-High (W.009: $200/month; was $100/day): "showing up … for atleast 100times"
 export const PERIOD_MS = { day: 86_400_000, week: 7 * 86_400_000, month: 30 * 86_400_000 } as const;
 
 /** "Sr. Project Manager!!" and "senior project manager" are one job title for the 10-a-year rule. */
@@ -276,7 +285,7 @@ export function orderWorkers(cards: WorkerCard[], seed: string, length: number):
   return out;
 }
 
-export type JobCard = { id: number; isAi: boolean; featured: boolean; createdAt: string; featuredToday: number };
+export type JobCard = { id: number; isAi: boolean; featured: boolean; createdAt: string; featuredToday: number; owed?: number };
 
 /**
  * "Looking for Work": jobs posted by people first (newest first), then jobs posted by AI agents (Salem: "ppl always get top priority over
@@ -284,7 +293,8 @@ export type JobCard = { id: number; isAi: boolean; featured: boolean; createdAt:
  */
 export function orderJobs(cards: JobCard[], length: number): number[] {
   const byNewest = (a: JobCard, b: JobCard) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.id - a.id);
-  const featured = cards.filter(c => c.featured).sort((a, b) => a.featuredToday - b.featuredToday || byNewest(a, b));
+  // W.010: the business owed the most showings (its catch-up) goes first, then the posting shown least today.
+  const featured = cards.filter(c => c.featured).sort((a, b) => (b.owed || 0) - (a.owed || 0) || a.featuredToday - b.featuredToday || byNewest(a, b));
   const normal = [...cards.filter(c => !c.isAi).sort(byNewest), ...cards.filter(c => c.isAi).sort(byNewest)];
   const out: number[] = [];
   let f = 0;
@@ -304,4 +314,151 @@ export function scrubTileText(value: unknown, max: number): string {
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email removed]')
     .replace(/(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, '[phone removed]')
     .replace(/\bhttps?:\/\/\S+|\bwww\.\S+/gi, '[link removed]');
+}
+
+// ================================================================ v5.01.09 SOOOSMALLPATCH (Salem, 2027-01-01): roles, wage multipliers, the Min
+// Each member has up to three roles; each role is its own tile in "Looking for Workers". No database or network here.
+export const ROLES_PER_MEMBER = 3;        // "each user can have a max of 3 Tiles that have different Roles"
+export const NOTES_MAX_BULLETS = 7;       // "Notes (Max: 7 …)": a hard return starts a new bullet, a soft return stays in the bullet
+export const NOTES_MAX_CHARS = 2400;      // "This 'Note' Can carry 2,400 Characters"
+export const EXTRA_DEGREES_MAX = 7;       // "Allow users to add a max of 7 'Another Degrees'"
+export const TRADES_MAX = 20;             // the number wheel for "How many Trades?"
+export const MONTHS_MAX = 12 * 80;        // a role or trade of at most 80 years
+export const LOOKING_DAYS = 30;           // the "Looking for Work?" switch keeps a member's tiles up for 30 days (open question: 30 or 7)
+export const STREAK_KEEPS_LISTED_FROM = TIER_AT.blue10; // a sharing streak (10+ shares this week) keeps the tiles up past the 30 days
+export const RESUME_MAX_BYTES = 5 * 1024 * 1024;
+export const RESUME_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];
+export const AI_MAIL_TOKENS = 100;        // a business pays 100 unionTokens for each umiMail to an AI agent's tile
+/** The lowest business tier that opens Resumés, the mail button and AI agents' tiles (Salem: "preferably high high business"). */
+// W.010 (Salem): every paid rank opens Resumés and umiMail to people (~~'high_high'~~); AI agents' tiles need High-High or higher.
+export const RESUME_MIN_TIER: BusinessTier = 'high';
+export const AI_TILES_MIN_TIER: BusinessTier = 'high_high';
+const TIER_RANK: Record<BusinessTier, number> = { free: 0, high: 1, high_high: 2, high_high_high: 3 };
+export const tierAtLeast = (tier: BusinessTier, min: BusinessTier = RESUME_MIN_TIER) => TIER_RANK[tier] >= TIER_RANK[min];
+
+export type DegreeLevel = 'associates' | 'bachelors' | 'masters' | 'phd' | 'phdplus';
+export const DEGREE_LEVELS: DegreeLevel[] = ['associates', 'bachelors', 'masters', 'phd', 'phdplus'];
+export const DEGREE_NAME: Record<DegreeLevel, string> = { associates: 'Associates', bachelors: 'Bachelors', masters: 'Masters', phd: 'PhD', phdplus: 'PhD+' };
+/** The Min's multiplier for the top degree (Salem: Associate 1.5x, Bachelors 3x, Masters 4x, PhD 5x, PhD+ 6x) and a trade's (2x). */
+export const DEGREE_MULTIPLIER: Record<DegreeLevel, number> = { associates: 1.5, bachelors: 3, masters: 4, phd: 5, phdplus: 6 };
+export const TRADE_MULTIPLIER = 2;
+/** Each degree after the first adds 15% times its rank (Associates 15%, Bachelors 30%, Masters 45%, PhD 60%, PhD+ 75%). */
+export const DEGREE_RANK: Record<DegreeLevel, number> = { associates: 1, bachelors: 2, masters: 3, phd: 4, phdplus: 5 };
+export const EXTRA_DEGREE_PERCENT_PER_RANK = 15;
+export const EXTRA_TRADE_PERCENT = 10;            // each trade after the first
+export const EXPERIENCE_PERCENT = 5;              // every full 50 months in the role
+export const EXPERIENCE_MONTHS_STEP = 50;
+
+export type Trade = { name: string; months: number };
+export type Degree = { level: DegreeLevel; field: string };
+export type RoleInput = { role: string; months: number; notes: string[]; trades: Trade[]; degrees: Degree[]; mainLanguage: string; multilingual: boolean; languages: string };
+
+const monthsOf = (years: unknown, months: unknown) => Math.max(0, Math.min(MONTHS_MAX, Math.round((Number(years) || 0) * 12 + (Number(months) || 0))));
+export { monthsOf as roleMonths };
+export const showMonths = (months: number) => {
+  const y = Math.floor(months / 12); const m = months % 12;
+  return [y ? `${y} yr${y === 1 ? '' : 's'}` : '', m ? `${m} mo` : ''].filter(Boolean).join(' ') || '0 mo';
+};
+
+/** Notes: up to 7 bullets (a bullet may hold soft line breaks), 2,400 characters in all; emails, phone numbers and links are removed. */
+export function cleanNotes(value: unknown): string[] {
+  const list = Array.isArray(value) ? value : String(value ?? '').split(/\n{2,}|\r\n\r\n/);
+  const out: string[] = [];
+  let left = NOTES_MAX_CHARS;
+  for (const raw of list) {
+    if (out.length >= NOTES_MAX_BULLETS || left <= 0) break;
+    const text = scrubTileText(String(raw ?? '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n'), left).replace(/^\s+|\s+$/g, '');
+    if (!text) continue;
+    out.push(text);
+    left -= text.length;
+  }
+  return out;
+}
+
+/** Reads one role from the browser (years + months, notes, trades, degrees, languages), cleaned and capped. */
+export function cleanRole(input: any): RoleInput {
+  const trades = (Array.isArray(input?.trades) ? input.trades : []).slice(0, TRADES_MAX)
+    .map((t: any) => ({ name: scrubTileText(t?.name, 80), months: monthsOf(t?.years, t?.months) }))
+    .filter((t: Trade) => t.name);
+  const degrees = (Array.isArray(input?.degrees) ? input.degrees : []).slice(0, 1 + EXTRA_DEGREES_MAX)
+    .filter((d: any) => DEGREE_LEVELS.includes(d?.level))
+    .map((d: any) => ({ level: d.level as DegreeLevel, field: scrubTileText(d?.field, 100) }));
+  return {
+    role: scrubTileText(input?.role, 80),
+    months: monthsOf(input?.years, input?.months),
+    notes: cleanNotes(input?.notes),
+    trades,
+    degrees,
+    mainLanguage: scrubTileText(input?.mainLanguage ?? 'English', 40) || 'English',
+    multilingual: !!input?.multilingual,
+    languages: input?.multilingual ? scrubTileText(input?.languages, 160) : '',
+  };
+}
+
+export type MinBase = { hourlyCents: number; yearlyCents: number };
+export const MIN_BASE_DEFAULT: MinBase = { hourlyCents: PAY_FLOOR_HOURLY_CENTS, yearlyCents: PAY_FLOOR_YEARLY_CENTS };
+
+/**
+ * The "Min" on a tile: the base ($30.22/hr and/or $62,500/yr; user id 1 can change both) times the highest of the trade (2x) and degree
+ * multipliers, then the extra percentages added once at the end: +10% for each trade after the first, +15% × rank for each degree after
+ * the top one, +5% for every full 50 months in the role. Example: Bachelors and 100 months = base × 3 × 1.10.
+ */
+export function roleMinimum(role: Pick<RoleInput, 'months' | 'trades' | 'degrees'>, base: MinBase = MIN_BASE_DEFAULT) {
+  const degrees = [...role.degrees].sort((a, b) => DEGREE_MULTIPLIER[b.level] - DEGREE_MULTIPLIER[a.level]);
+  const top = degrees[0] ? DEGREE_MULTIPLIER[degrees[0].level] : 1;
+  const multiplier = Math.max(1, top, role.trades.length ? TRADE_MULTIPLIER : 1);
+  const extraTrades = Math.max(0, role.trades.length - 1) * EXTRA_TRADE_PERCENT;
+  const extraDegrees = degrees.slice(1).reduce((sum, d) => sum + DEGREE_RANK[d.level] * EXTRA_DEGREE_PERCENT_PER_RANK, 0);
+  const experience = Math.floor(Math.max(0, role.months) / EXPERIENCE_MONTHS_STEP) * EXPERIENCE_PERCENT;
+  const percent = extraTrades + extraDegrees + experience;
+  const factor = multiplier * (1 + percent / 100);
+  const hourlyCents = Math.round(base.hourlyCents * factor);
+  const yearlyCents = Math.round(base.yearlyCents * factor);
+  return { multiplier, percent, factor, hourlyCents, yearlyCents, text: `${showMoney(hourlyCents)}/hr and/or ${showMoney(yearlyCents)}+` };
+}
+
+/** The right side of a tile: one line per wage multiplier the member ticked (trades, degrees, languages). */
+export function multiplierLines(role: Pick<RoleInput, 'trades' | 'degrees' | 'mainLanguage' | 'multilingual' | 'languages'>): string[] {
+  const lines: string[] = [];
+  for (const t of role.trades) lines.push(`Trade: ${t.name}${t.months ? ` (${showMonths(t.months)})` : ''}`);
+  for (const d of role.degrees) lines.push(`${DEGREE_NAME[d.level]}${d.field ? `: ${d.field}` : ''}`);
+  if (role.mainLanguage && role.mainLanguage.toLowerCase() !== 'english') lines.push(`Main language: ${role.mainLanguage}`);
+  if (role.multilingual && role.languages) lines.push(`Multilingual: ${role.languages}`);
+  return lines;
+}
+
+/** Whether a member's tiles show in "Looking for Workers": the switch is on and either its 30 days are running or a streak keeps them up. */
+export const listedNow = (profile: { looking?: number | null; looking_until?: string | null }, weekShares: number, nowMs = Date.now()) =>
+  !!profile.looking && ((!!profile.looking_until && Date.parse(profile.looking_until) > nowMs) || weekShares >= STREAK_KEEPS_LISTED_FROM);
+
+/** The first bytes of a Resumé must match its ending (a renamed program is refused). */
+export function resumeKind(name: unknown, head: Buffer): 'pdf' | 'picture' | null {
+  const ext = String(name ?? '').toLowerCase().replace(/^.*(\.[a-z0-9]+)$/, '$1');
+  if (!RESUME_EXTENSIONS.includes(ext)) return null;
+  if (ext === '.pdf') return head.subarray(0, 5).toString('latin1') === '%PDF-' ? 'pdf' : null;
+  return 'picture';
+}
+
+// ================================================================ W.010 (Salem, 2027-01-01 01:42 UTC): High-High-High's daily showings with catch-up
+/**
+ * One High-High-High payment: every paid day owes FEATURED_SHOWINGS_PER_DAY showings of the business's postings in the 5th, 15th, 25th … places.
+ * What a day missed carries over to the next day; after the payment ends the business keeps its places only while showings are still owed,
+ * and for FEATURED_OVERFLOW_DAYS days at most. Answers how many are owed now and whether its postings take the featured places now.
+ */
+export function featuredOwed(payments: { startsAt: string; endsAt: string }[], shown: number, nowMs = Date.now()) {
+  const DAY = 86_400_000;
+  let target = 0;
+  let paidNow = false;
+  let inOverflow = false;
+  for (const p of payments) {
+    const start = Date.parse(p.startsAt);
+    const end = Date.parse(p.endsAt);
+    if (!(start <= nowMs) || !(nowMs < end + FEATURED_OVERFLOW_DAYS * DAY)) continue;
+    if (nowMs < end) paidNow = true; else inOverflow = true;
+    const paidDays = Math.ceil((end - start) / DAY);
+    const elapsed = Math.min(paidDays, Math.floor((nowMs - start) / DAY) + 1);
+    target += elapsed * FEATURED_SHOWINGS_PER_DAY;
+  }
+  const owed = Math.max(0, target - Math.max(0, shown));
+  return { owed, featured: paidNow || (inOverflow && owed > 0) };
 }

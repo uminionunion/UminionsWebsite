@@ -1125,6 +1125,10 @@ export interface DB {
   WaterfallBans: WaterfallBans;
   WaterfallReports: WaterfallReports;
   WaterfallAdminLog: WaterfallAdminLog;
+  WaterfallRoles: WaterfallRoles; // v5.01.09 SOOOSMALLPATCH (README-UnionWaterfall11.md W.009)
+  WaterfallResumeLog: WaterfallResumeLog;
+  WaterfallAiMails: WaterfallAiMails;
+  WaterfallSettings: WaterfallSettings;
   GardenBuxMedia: GardenBuxMedia; // 22.041
   GardenBuxVotes: GardenBuxVotes; // 22.041
   GardenBuxRewards: GardenBuxRewards; // 22.041
@@ -1311,18 +1315,21 @@ export interface WaterfallPosts {
   posted_by_ai: Generated<number>; is_example: Generated<number>; example_look: string | null; views: Generated<number>; clicks: Generated<number>;
   applies: Generated<number>; contested_at: string | null; contest_note: string | null; decided_at: string | null; decided_by: number | null;
   created_at: Generated<string>; updated_at: string | null;
+  ends_at: string | null; // W.010: a High Business posting comes down 7 days after it was made
 }
 export interface WaterfallApplications { id: Generated<number>; post_id: number; user_id: number; method: string; thread_id: number | null; created_at: Generated<string>; }
 export interface WaterfallProfiles {
   id: Generated<number>; user_id: number | null; code: string; headline: string; experience_json: string | null; cv_text: string | null; skills: string | null;
   is_ai: Generated<number>; visible: Generated<number>; is_example: Generated<number>; example_week: Generated<number>; created_at: Generated<string>; updated_at: string | null;
+  looking: Generated<number>; looking_until: string | null; roles_migrated: Generated<number>; // v5.01.09
 }
 export interface WaterfallBusinesses {
   id: Generated<number>; user_id: number | null; name: string; location: string; website: string; logo_url: string | null; background_url: string | null;
   status: Generated<string>; verified_at: string | null; verified_by: number | null; refused_reason: string | null; tier: Generated<string>; tier_until: string | null;
   is_example: Generated<number>; created_at: Generated<string>; updated_at: string | null;
 }
-export interface WaterfallTierPayments { id: Generated<number>; user_id: number; tier: string; cents: number; starts_at: string; ends_at: string; request_key: string; created_at: Generated<string>; }
+export interface WaterfallTierPayments { id: Generated<number>; user_id: number; tier: string; cents: number; starts_at: string; ends_at: string; request_key: string; created_at: Generated<string>;
+  approved_when_bought: Generated<number>; refunded_at: string | null; } // W.010: bought before user id 1 approved the business? refunded by user id 1?
 export interface WaterfallSeen { day: string; viewer: string; target_kind: string; target_id: number; action: Generated<string>; }
 export interface WaterfallDaily { day: string; target_kind: string; target_id: number; views: Generated<number>; clicks: Generated<number>; contributions: Generated<number>; top3: Generated<number>; featured: Generated<number>; }
 export interface WaterfallThreads { id: Generated<number>; business_user_id: number; worker_user_id: number; profile_id: number | null; post_id: number | null; revealed: Generated<number>; created_at: Generated<string>; last_at: Generated<string>; }
@@ -1330,3 +1337,13 @@ export interface WaterfallMessages { id: Generated<number>; thread_id: number; f
 export interface WaterfallBans { id: Generated<number>; user_id: number; kind: string; until: string | null; reason: string | null; banned_by: number | null; created_at: Generated<string>; lifted_at: string | null; lifted_by: number | null; }
 export interface WaterfallReports { id: Generated<number>; post_id: number | null; profile_id: number | null; reporter_id: number; reason: string | null; status: Generated<string>; created_at: Generated<string>; handled_at: string | null; }
 export interface WaterfallAdminLog { id: Generated<number>; admin_id: number | null; action: string; post_id: number | null; target_user_id: number | null; detail: string | null; created_at: Generated<string>; }
+
+// ---- v5.01.09 SOOOSMALLPATCH (README-UnionWaterfall11.md W.009): roles (each its own tile), the Resumé log, paid AI mails, settings ----
+export interface WaterfallRoles {
+  id: Generated<number>; profile_id: number; user_id: number | null; position: Generated<number>; role: string; months: Generated<number>; notes_json: string | null;
+  trades_json: string | null; degrees_json: string | null; main_language: Generated<string>; multilingual: Generated<number>; languages: string | null;
+  resume_path: string | null; resume_kind: string | null; resume_at: string | null; is_example: Generated<number>; created_at: Generated<string>; updated_at: string | null;
+}
+export interface WaterfallResumeLog { id: Generated<number>; business_user_id: number; role_id: number | null; worker_user_id: number | null; action: string; detail: string | null; created_at: Generated<string>; }
+export interface WaterfallAiMails { id: Generated<number>; business_user_id: number; role_id: number; worker_user_id: number | null; tokens: number; ref: string; created_at: Generated<string>; }
+export interface WaterfallSettings { key: string; value: string; updated_at: Generated<string>; }

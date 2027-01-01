@@ -51,9 +51,13 @@ export async function waterfallPage() {
   }
   const bySource = (await sql<{ source: string; n: number }>`SELECT source, COUNT(*) AS n FROM WaterfallPosts WHERE is_example = 0 AND status IN ('live','contested') GROUP BY source ORDER BY n DESC`.execute(db)).rows
     .map(r => ({ source: r.source, n: num(r.n) }));
-  const totals = (await sql<{ profiles: number; aiProfiles: number; businesses: number; verified: number; waiting: number; contested: number; bans: number; reports: number; threads: number }>`
+  const totals = (await sql<{ profiles: number; aiProfiles: number; roles: number; looking: number; resumeOpens: number; aiMailTokens: number; businesses: number; verified: number; waiting: number; contested: number; bans: number; reports: number; threads: number }>`
     SELECT (SELECT COUNT(*) FROM WaterfallProfiles WHERE is_example = 0) AS profiles,
       (SELECT COUNT(*) FROM WaterfallProfiles WHERE is_example = 0 AND is_ai = 1) AS aiProfiles,
+      (SELECT COUNT(*) FROM WaterfallRoles WHERE is_example = 0) AS roles,
+      (SELECT COUNT(*) FROM WaterfallProfiles WHERE is_example = 0 AND looking = 1) AS looking,
+      (SELECT COUNT(*) FROM WaterfallResumeLog WHERE action = 'resume') AS resumeOpens,
+      (SELECT COALESCE(SUM(tokens), 0) FROM WaterfallAiMails) AS aiMailTokens,
       (SELECT COUNT(*) FROM WaterfallBusinesses WHERE is_example = 0) AS businesses,
       (SELECT COUNT(*) FROM WaterfallBusinesses WHERE is_example = 0 AND status = 'verified') AS verified,
       (SELECT COUNT(*) FROM WaterfallBusinesses WHERE is_example = 0 AND status = 'waiting') AS waiting,
@@ -72,7 +76,7 @@ export async function waterfallPage() {
     target_user_id FROM WaterfallAdminLog ORDER BY id DESC LIMIT 30`.execute(db)).rows;
   return {
     periods, bySource, rejectReasons, topContributors, adminLog,
-    totals: { profiles: num(totals?.profiles), aiProfiles: num(totals?.aiProfiles), businesses: num(totals?.businesses), verified: num(totals?.verified),
+    totals: { profiles: num(totals?.profiles), aiProfiles: num(totals?.aiProfiles), roles: num(totals?.roles), looking: num(totals?.looking), resumeOpens: num(totals?.resumeOpens), aiMailTokens: num(totals?.aiMailTokens), businesses: num(totals?.businesses), verified: num(totals?.verified),
       waiting: num(totals?.waiting), contested: num(totals?.contested), bans: num(totals?.bans), reports: num(totals?.reports), threads: num(totals?.threads) },
     tiers: tiers.map(t => ({ tier: t.tier, n: num(t.n) })), tierPayments: { cents: num(paid?.cents), n: num(paid?.n) },
   };

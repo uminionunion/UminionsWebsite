@@ -555,7 +555,10 @@ test('chatrooms batch 3 against a running API', { timeout: 300000 }, async () =>
 
     // ---------- 5. Traffic → Chat (counts only) and 10. the passed-motions wall ----------
     const traffic = await (await call('/api/monitor/chat', { user: 1 })).json();
-    assert.ok(traffic.days.at(-1).messages >= 5, 'messages counted');
+    // W.009 (Jan 1, 2027, 01:39 UTC): each room counts on its own day (room clocks, chat-days.ts: ET/CT/MT/PT), while the list's days are
+    // UTC dates, so between UTC midnight and the room's midnight today's messages sit on the day before the last. Count the last two days.
+    // ~~assert.ok(traffic.days.at(-1).messages >= 5, 'messages counted');~~ (failed every evening in the US)
+    assert.ok(traffic.days.slice(-2).reduce((sum, d) => sum + d.messages, 0) >= 5, 'messages counted');
     assert.equal(traffic.totalRooms, 210);
     assert.ok(traffic.quietCount >= 205, 'quiet rooms listed');
     assert.ok(traffic.days.some(day => day.firstMessagesMs !== null), 'time until the first messages show');

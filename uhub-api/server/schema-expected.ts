@@ -1232,6 +1232,7 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "decided_at",
       "decided_by",
       "description",
+      "ends_at",
       "example_look",
       "id",
       "is_example",
@@ -1275,6 +1276,9 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "id",
       "is_ai",
       "is_example",
+      "looking",
+      "looking_until",
+      "roles_migrated",
       "skills",
       "updated_at",
       "user_id",
@@ -1299,10 +1303,12 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "website"
     ],
     "WaterfallTierPayments": [
+      "approved_when_bought",
       "cents",
       "created_at",
       "ends_at",
       "id",
+      "refunded_at",
       "request_key",
       "starts_at",
       "tier",
@@ -1371,6 +1377,49 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "id",
       "post_id",
       "target_user_id"
+    ],
+    "WaterfallRoles": [
+      "created_at",
+      "degrees_json",
+      "id",
+      "is_example",
+      "languages",
+      "main_language",
+      "months",
+      "multilingual",
+      "notes_json",
+      "position",
+      "profile_id",
+      "resume_at",
+      "resume_kind",
+      "resume_path",
+      "role",
+      "trades_json",
+      "updated_at",
+      "user_id"
+    ],
+    "WaterfallResumeLog": [
+      "action",
+      "business_user_id",
+      "created_at",
+      "detail",
+      "id",
+      "role_id",
+      "worker_user_id"
+    ],
+    "WaterfallAiMails": [
+      "business_user_id",
+      "created_at",
+      "id",
+      "ref",
+      "role_id",
+      "tokens",
+      "worker_user_id"
+    ],
+    "WaterfallSettings": [
+      "key",
+      "updated_at",
+      "value"
     ],
     "GardenBuxMedia": [
       "display_order",
