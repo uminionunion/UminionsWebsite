@@ -44,7 +44,7 @@ test('every orange button on the list Salem picked from carries the shine', () =
     'features/profile/MainUhubFeatureV001ForUserProfileModal.tsx': 1, // 15
     'features/profile/ProfilePhotoEditor.tsx': 1, // 16 Save (+ the file button below)
     'features/profile/UserPhotoLibrary.tsx': 1, // 17
-    'features/waterfall/WaterfallRightPanel.tsx': 1, // 18
+    'features/waterfall/WaterfallSharePanel.tsx': 1, // 18 (W.009: was WaterfallRightPanel.tsx)
     'features/unionradio/UnionRadioView.tsx': 5, // 19, 20, 22, 23, 24
     'features/unionradio/radio-ui.tsx': 1, // 21
     'features/uminion/MainUhubFeatureV001ForChatModal.tsx': 3, // 28

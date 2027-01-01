@@ -2013,3 +2013,22 @@ img.uhub-skeleton { font-size: 0; }
   .uhub-root .uhub-radio-pause-button:active::after, .uhub-root button.uhub-cart-checkout:not(:disabled)::after { animation: none; display: none; }
   .uhub-root .uhub-orange-shine-file::file-selector-button { animation: none; }
 }
+
+/* README-UnionWaterfall11.md W.009 (v5.01.09 SOOOSMALLPATCH, Salem A/D/H/I): every box and button in TheWaterfallButton's window gets its own
+   dark background, so the site's (and the browser's) white button and input backgrounds can never hide the words again. Placeholders and
+   small notes are bright gray (#d1d5db, umiRO's rates line); typed words and labels are white. */
+.uhub-root [data-waterfall-window] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+.uhub-root [data-waterfall-window] textarea,
+.uhub-root [data-waterfall-window] select {
+  background-color: #000 !important;
+  color: #fff !important;
+  border-color: #4b5563;
+}
+.uhub-root [data-waterfall-window] input::placeholder,
+.uhub-root [data-waterfall-window] textarea::placeholder { color: #d1d5db !important; opacity: 1; }
+.uhub-root [data-waterfall-window] select option { background-color: #000; color: #fff; }
+.uhub-root [data-waterfall-window] button:not([class*="bg-"]):not([class*="uhub-"]),
+.uhub-root [data-waterfall-window] button:not([class*="bg-"]):not([class*="uhub-"]):hover { background-color: transparent !important; }
+.uhub-root [data-waterfall-window] input[type="file"] { color: #fff; background: transparent; }
+.uhub-root [data-waterfall-window] input[type="checkbox"] { accent-color: #ec4899; }
+.uhub-root .uhub-waterfall-note { color: #d1d5db; }

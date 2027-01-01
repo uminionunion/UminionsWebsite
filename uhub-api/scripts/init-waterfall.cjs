@@ -92,5 +92,47 @@ module.exports = function initWaterfall(db) {
     db.exec(`CREATE TABLE IF NOT EXISTS WaterfallAdminLog (
       id INTEGER PRIMARY KEY AUTOINCREMENT, admin_id INTEGER, action TEXT NOT NULL, post_id INTEGER, target_user_id INTEGER, detail TEXT,
       created_at TEXT NOT NULL DEFAULT ${ISO_NOW})`);
+
+    // v5.01.09 SOOOSMALLPATCH (Salem, 2027-01-01): the "Looking for Work?" switch (off to begin with; on = the member's tiles show for 30 days,
+    // longer while a sharing streak lasts) and each member's roles (up to 3), each its own tile.
+    addColumn('WaterfallProfiles', 'looking', 'INTEGER NOT NULL DEFAULT 0');
+    addColumn('WaterfallProfiles', 'looking_until', 'TEXT');
+    addColumn('WaterfallProfiles', 'roles_migrated', 'INTEGER NOT NULL DEFAULT 0');
+    db.exec(`CREATE TABLE IF NOT EXISTS WaterfallRoles (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, profile_id INTEGER NOT NULL, user_id INTEGER, position INTEGER NOT NULL DEFAULT 0, role TEXT NOT NULL,
+      months INTEGER NOT NULL DEFAULT 0, notes_json TEXT, trades_json TEXT, degrees_json TEXT, main_language TEXT NOT NULL DEFAULT 'English',
+      multilingual INTEGER NOT NULL DEFAULT 0, languages TEXT, resume_path TEXT, resume_kind TEXT, resume_at TEXT, is_example INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT ${ISO_NOW}, updated_at TEXT)`);
+    db.exec('CREATE INDEX IF NOT EXISTS WaterfallRoles_profile ON WaterfallRoles(profile_id, position)');
+    // Who opened whose Resumé, mailed whom, or paid to mail an AI agent (only user id 1 reads this, in Admin Hub → UnionWaterfall#11).
+    db.exec(`CREATE TABLE IF NOT EXISTS WaterfallResumeLog (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, business_user_id INTEGER NOT NULL, role_id INTEGER, worker_user_id INTEGER, action TEXT NOT NULL,
+      detail TEXT, created_at TEXT NOT NULL DEFAULT ${ISO_NOW})`);
+    db.exec('CREATE INDEX IF NOT EXISTS WaterfallResumeLog_business ON WaterfallResumeLog(business_user_id, created_at)');
+    // Each paid umiMail to an AI agent's tile (100 unionTokens): one request key = one payment, never twice.
+    db.exec(`CREATE TABLE IF NOT EXISTS WaterfallAiMails (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, business_user_id INTEGER NOT NULL, role_id INTEGER NOT NULL, worker_user_id INTEGER, tokens INTEGER NOT NULL,
+      ref TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT ${ISO_NOW})`);
+    // Numbers user id 1 can change in Admin Hub → UnionWaterfall#11 (for now: the Min's base, $30.22/hr and $62,500/yr).
+    db.exec(`CREATE TABLE IF NOT EXISTS WaterfallSettings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT ${ISO_NOW})`);
+    // Tiles saved before v5.01.09 (one headline + roles) become roles once, so nothing a member wrote is lost.
+    if (columnsOf('WaterfallProfiles').includes('experience_json')) {
+      const old = db.prepare('SELECT id, user_id, headline, experience_json, cv_text, is_example FROM WaterfallProfiles WHERE roles_migrated = 0').all();
+      const insert = db.prepare(`INSERT INTO WaterfallRoles (profile_id, user_id, position, role, months, notes_json, is_example) VALUES (?, ?, ?, ?, ?, ?, ?)`);
+      for (const p of old) {
+        const has = db.prepare('SELECT COUNT(*) AS n FROM WaterfallRoles WHERE profile_id = ?').get(p.id).n;
+        if (!has) {
+          let list = [];
+          try { list = JSON.parse(p.experience_json || '[]'); } catch (_) { list = []; }
+          const first = Array.isArray(list) ? list.find(e => e && e.role) : null;
+          const notes = [];
+          if (Array.isArray(list)) for (const e of list) if (e && e.role && notes.length < 6) notes.push(`${e.role}${e.years ? ` (${e.years} yrs)` : ''}${e.where ? `, ${e.where}` : ''}${e.notes ? `: ${e.notes}` : ''}`.slice(0, 340));
+          if (p.cv_text) notes.push(String(p.cv_text).slice(0, 1200));
+          const role = String(p.headline || (first && first.role) || '').slice(0, 80);
+          if (role) insert.run(p.id, p.user_id, 0, role, Math.round((Number(first && first.years) || 0) * 12), JSON.stringify(notes.slice(0, 7)), p.is_example ? 1 : 0);
+        }
+        db.prepare('UPDATE WaterfallProfiles SET roles_migrated = 1 WHERE id = ?').run(p.id);
+      }
+    }
   })();
 };

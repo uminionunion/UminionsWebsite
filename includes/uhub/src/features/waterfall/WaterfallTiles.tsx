@@ -3,10 +3,10 @@
 //               bottom-left the eye (opens a screenshot, like the eye in UnionSAM#20's rows) and the green "Verified" check of a verified
 //               business; bottom-right the business posting's small green check and the Apply button. Colour = the job site (one per site),
 //               the screenshot itself, or the business's own background picture (else light green to green, like the bumblebee).
-//   WorkerTile: an anonymous person: tile code (W-XXXX), what they do, a few lines of experience. Never a name, gender, picture or location.
+//   WorkerTile: an anonymous role (W.009: each of a member's up to 3 roles is its own tile). Never a name, gender, picture or location.
 //               Colours by contributions this week: black/white/gray + gold, 10+ light blue and white, 25+ purple, 100+ light gold.
 import React from 'react';
-import { Eye, CheckCircle2, BadgeCheck, Bot, Send } from 'lucide-react';
+import { Eye, CheckCircle2, BadgeCheck, Bot, Send, Mail, Lock, FileText } from 'lucide-react';
 import type { Job, Worker } from './waterfall-api';
 import { TIER_LOOK, BUSINESS_BACKGROUND } from './waterfall-api';
 
@@ -55,25 +55,65 @@ export function JobTile({ job, loggedIn, onApply, onOpenPicture }: { job: Job; l
   );
 }
 
-export function WorkerTile({ worker, onOpen }: { worker: Worker; onOpen: (worker: Worker) => void }) {
+/**
+ * W.009 (v5.01.09, Salem): a tile is one role. Role top left, its Notes (bullets) under it; top right the Resumé button (locked for everyone but
+ * businesses with a High-High package or higher), the mail button (a umiMail from the business) and, on an AI agent's tile, the robot (100
+ * unionTokens a umiMail). Right side: "Min" then one line per wage multiplier; "…" opens the whole tile. No right side: the Notes fill it.
+ */
+export type WorkerActions = { onOpen: (w: Worker) => void; onResume: (w: Worker) => void; onMail: (w: Worker) => void; onAiMail: (w: Worker) => void; onNeedBusiness: () => void };
+const SHOW_NOTES = 3;
+const SHOW_LINES = 3;
+export function WorkerTile({ worker, actions }: { worker: Worker; actions: WorkerActions }) {
   const look = TIER_LOOK[worker.tier] || TIER_LOOK.base;
+  const [locked, setLocked] = React.useState(false);
+  const stop = (event: React.SyntheticEvent) => event.stopPropagation();
+  const more = worker.notes.length > SHOW_NOTES || worker.multipliers.length > SHOW_LINES || worker.notes.some(n => n.length > 90);
+  const iconButton = 'flex h-6 w-6 shrink-0 items-center justify-center rounded border bg-black/70 text-white sm:h-7 sm:w-7';
+  const resume = (event: React.MouseEvent) => {
+    stop(event);
+    if (worker.canResume) actions.onResume(worker);
+    else if (worker.mine || !worker.hasResume) { setLocked(false); actions.onOpen(worker); }
+    else setLocked(v => !v);
+  };
   return (
     <article className="relative flex aspect-[3/4] min-w-0 cursor-pointer flex-col overflow-hidden rounded-lg border-2 p-1.5 shadow sm:p-2" style={{ background: look.background, borderColor: look.border, color: look.text }}
-      onClick={() => onOpen(worker)} role="button" tabIndex={0} onKeyDown={event => { if (event.key === 'Enter') onOpen(worker); }} data-waterfall-worker={worker.id} data-tier={worker.tier}>
-      <div className="flex items-start justify-between gap-1 text-[9px] font-bold sm:text-[11px]">
-        <span style={{ color: look.accent }}>{worker.code}</span>
+      onClick={() => actions.onOpen(worker)} role="button" tabIndex={0} onKeyDown={event => { if (event.key === 'Enter') actions.onOpen(worker); }} data-waterfall-worker={worker.id} data-tier={worker.tier}>
+      <div className="flex items-start justify-between gap-1">
+        <h4 className="line-clamp-2 min-w-0 text-[11px] font-extrabold leading-tight sm:text-sm" data-waterfall-tile-role>{worker.role}</h4>
+        <div className="flex shrink-0 items-center gap-0.5" onClick={stop}>
+          {worker.isAi && <button type="button" onClick={e => { stop(e); if (worker.canAiMail) actions.onAiMail(worker); else actions.onNeedBusiness(); }} title="umiMail this AI agent (100 unionTokens)"
+            aria-label="umiMail this AI agent" className={`${iconButton} border-sky-400`} data-waterfall-ai-mail><Bot className="h-3.5 w-3.5" /></button>}
+          {!worker.isAi && !worker.mine && <button type="button" onClick={e => { stop(e); if (worker.canMail) actions.onMail(worker); else setLocked(v => !v); }} title={worker.canMail ? 'umiMail this person' : 'Only for Businesses'}
+            aria-label="umiMail this person" className={`${iconButton} border-pink-300`} data-waterfall-mail><Mail className="h-3.5 w-3.5" /></button>}
+          <button type="button" onClick={resume} onMouseEnter={() => !worker.canResume && worker.hasResume && !worker.mine && setLocked(true)}
+            title={worker.canResume ? 'Open the Resumé' : worker.hasResume ? 'Only for Businesses' : 'No Resumé yet'} aria-label="Resumé"
+            className={`inline-flex h-6 shrink-0 items-center gap-0.5 rounded border bg-black/70 px-1 text-[9px] font-bold text-white sm:h-7 sm:text-[11px] ${worker.hasResume ? 'border-amber-300' : 'border-gray-500 opacity-70'}`} data-waterfall-resume>
+            {worker.canResume ? <FileText className="h-3 w-3" /> : <Lock className="h-3 w-3" />}Resumé</button>
+        </div>
+      </div>
+      {locked && <div className="absolute right-1 top-8 z-10 w-[85%] rounded border border-amber-300 bg-black p-1.5 text-[10px] leading-snug text-white shadow-lg sm:top-10 sm:text-xs" onClick={stop} onMouseLeave={() => setLocked(false)} data-waterfall-locked>
+        Only for Businesses. Apply to be a Business Today:
+        <button type="button" onClick={() => { setLocked(false); actions.onNeedBusiness(); }} className="mt-1 block w-full rounded bg-green-600 px-1 py-0.5 font-bold text-white">Apply as a Business</button>
+      </div>}
+      <div className={`mt-1 grid min-h-0 flex-1 gap-1 ${worker.multipliers.length ? 'grid-cols-[1fr_auto]' : 'grid-cols-1'}`}>
+        <ul className="min-w-0 space-y-0.5 overflow-hidden text-[9px] leading-tight sm:text-[11px]" data-waterfall-tile-notes>
+          {!worker.multipliers.length && <li className="font-bold" style={{ color: look.accent }}>Min: {worker.min}</li>}
+          {worker.notes.slice(0, SHOW_NOTES).map((n, i) => <li key={i} className="line-clamp-2 whitespace-pre-line">• {n}</li>)}
+        </ul>
+        {!!worker.multipliers.length && <div className="max-w-[48%] min-w-0 text-right text-[9px] leading-tight sm:text-[11px]" data-waterfall-tile-min>
+          <p className="font-bold" style={{ color: look.accent }}>Min</p>
+          <p className="font-bold">{worker.min}</p>
+          <ul className="mt-0.5 space-y-0.5">{worker.multipliers.slice(0, SHOW_LINES).map((m, i) => <li key={i} className="truncate">• {m}</li>)}</ul>
+        </div>}
+      </div>
+      {more && <button type="button" onClick={e => { stop(e); actions.onOpen(worker); }} className="self-start bg-transparent px-0.5 text-xs font-black leading-none" aria-label="Open the whole tile" data-waterfall-more>…</button>}
+      <div className="mt-0.5 flex items-end justify-between gap-1 text-[9px] font-bold sm:text-[11px]">
+        <span style={{ color: look.accent }}>{worker.code}{worker.monthsText ? ` · ${worker.monthsText}` : ''}</span>
         <span className="flex items-center gap-1">
-          {worker.isAi && <span className="inline-flex items-center gap-0.5 rounded bg-black/50 px-1 text-white"><Bot className="h-3 w-3" />AI</span>}
+          {worker.example && <span className="rounded bg-black/60 px-1 text-white">Example</span>}
+          {worker.isAi && <span className="rounded bg-black/50 px-1 text-white">AI</span>}
           {look.label && <span className="rounded px-1" style={{ border: `1px solid ${look.accent}`, color: look.accent }}>{look.label}</span>}
         </span>
-      </div>
-      <h4 className="mt-1 line-clamp-2 text-center text-[11px] font-extrabold leading-tight sm:text-sm">{worker.headline}</h4>
-      <ul className="mt-1 min-w-0 flex-1 space-y-0.5 overflow-hidden text-[9px] leading-tight sm:text-[11px]">
-        {worker.experience.map((e, i) => <li key={i} className="truncate">• {e.role}{e.years ? ` · ${e.years} yr${e.years === 1 ? '' : 's'}` : ''}{e.where ? ` · ${e.where}` : ''}</li>)}
-      </ul>
-      {worker.example && <span className="mb-0.5 self-center rounded bg-black/60 px-1 text-[9px] text-white">Example ({worker.tierName})</span>}
-      <div className="flex items-end justify-end">
-        <span className="rounded px-1.5 py-0.5 text-[10px] font-bold sm:text-xs" style={{ background: look.accent, color: worker.tier === 'base' ? '#000' : '#fff' }}>Open CV</span>
       </div>
     </article>
   );

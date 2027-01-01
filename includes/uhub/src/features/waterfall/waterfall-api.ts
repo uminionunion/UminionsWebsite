@@ -9,9 +9,18 @@ export type Job = {
 };
 export type Experience = { role: string; years: number; where: string; notes: string };
 export type ContributorTier = 'base' | 'blue10' | 'purple25' | 'gold100';
-export type Worker = { id: number; code: string; headline: string; experience: Experience[]; skills: string; tier: ContributorTier; tierName: string; isAi: boolean; example: boolean; mine: boolean };
+// v5.01.09 (SOOOSMALLPATCH): a tile is one role (a member has up to 3). Role top left, Notes under it, the Min and the wage multipliers on the right.
+export type Worker = { id: number; profileId: number; code: string; role: string; months: number; monthsText: string; notes: string[]; min: string; multipliers: string[];
+  tier: ContributorTier; tierName: string; isAi: boolean; example: boolean; mine: boolean; hasResume: boolean; canResume: boolean; canMail: boolean; canAiMail: boolean };
+export type DegreeLevel = 'associates' | 'bachelors' | 'masters' | 'phd' | 'phdplus';
+export const DEGREES: [DegreeLevel, string][] = [['associates', 'Associates'], ['bachelors', 'Bachelors'], ['masters', 'Masters'], ['phd', 'PhD'], ['phdplus', 'PhD+']];
+export type RoleForm = { id?: number; role: string; years: number; months: number; notes: string[]; trades: { name: string; years: number; months: number }[];
+  degrees: { level: DegreeLevel; field: string }[]; mainLanguage: string; multilingual: boolean; languages: string; hasResume?: boolean; resumeKind?: string | null; min?: string };
+export type SavedRole = { id: number; position: number; role: string; months: number; notes: string[]; trades: { name: string; months: number }[]; degrees: { level: DegreeLevel; field: string }[];
+  mainLanguage: string; multilingual: boolean; languages: string; hasResume: boolean; resumeKind: string | null; min: string; multipliers: string[] };
 export type Me = {
-  profile: { id: number; code: string; headline: string; experience: Experience[]; cv: string; skills: string; isAi: boolean; visible: boolean } | null;
+  profile: { id: number; code: string; isAi: boolean; looking: boolean; lookingUntil: string | null; listed: boolean; streakKeepsListed: boolean } | null;
+  roles: SavedRole[]; maxRoles: number; lookingDays: number; minBase: { hourlyCents: number; yearlyCents: number }; access: boolean; resumeTier: string; aiMailTokens: number; unionTokens: number;
   contributionsThisWeek: number; tier: ContributorTier; tierName: string; postsLeft: number; appliesLeft: number;
   business: null | { name: string; location: string; website: string; logo_url: string | null; background_url: string | null; verified: boolean; tier: string; tierName: string;
     status: 'waiting' | 'verified' | 'refused'; tierUntil: string | null; allowance: { tier: string; allowed: number; per: string; used: number; left: number } };

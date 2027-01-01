@@ -202,12 +202,14 @@ export const TIER_NAME = { base: 'Member', blue10: 'Special (10+ this week)', pu
 /** Salem's business tiers. Prices are in unionDollars (cents). These numbers can change later; change them here only. */
 export const BUSINESS_TIERS = {
     free: { name: 'Business', priceCents: 0, per: null, posts: 10, postsPer: 'month', featured: false, column: 'is_business_user' },
-    high: { name: 'High Business', priceCents: 2000, per: 'month', posts: 25, postsPer: 'month', featured: false, column: 'is_high_business_user' },
+    // W.009 (Salem, 2027-01-01): High $20 a day, High-High $100 a week, High-High-High $200 a month (~~High $20/month, High-High-High $100/day~~).
+    // Each is a one-time purchase for that time (no WooCommerce subscription plugin); buying again adds the same time on.
+    high: { name: 'High Business', priceCents: 2000, per: 'day', posts: 25, postsPer: 'month', featured: false, column: 'is_high_business_user' },
     high_high: { name: 'High-High Business', priceCents: 10000, per: 'week', posts: 25, postsPer: 'week', featured: false, column: 'is_high_high_business_user' },
-    high_high_high: { name: 'High-High-High Business', priceCents: 10000, per: 'day', posts: 25, postsPer: 'week', featured: true, column: 'is_high_high_high_business_user' },
+    high_high_high: { name: 'High-High-High Business', priceCents: 20000, per: 'month', posts: 25, postsPer: 'week', featured: true, column: 'is_high_high_high_business_user' },
 };
 export const BUSINESS_POSTS_PER_TITLE_PER_YEAR = 10; // "once 10 for a certain job is reached; no more for one year"
-export const FEATURED_SHOWINGS_PER_DAY = 100; // $100/day: "showing up … for atleast 100times"
+export const FEATURED_SHOWINGS_PER_DAY = 100; // High-High-High (W.009: $200/month; was $100/day): "showing up … for atleast 100times"
 export const PERIOD_MS = { day: 86400000, week: 7 * 86400000, month: 30 * 86400000 };
 /** "Sr. Project Manager!!" and "senior project manager" are one job title for the 10-a-year rule. */
 export function jobTitleKey(title) {
@@ -322,5 +324,118 @@ export function scrubTileText(value, max) {
         .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email removed]')
         .replace(/(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, '[phone removed]')
         .replace(/\bhttps?:\/\/\S+|\bwww\.\S+/gi, '[link removed]');
+}
+// ================================================================ v5.01.09 SOOOSMALLPATCH (Salem, 2027-01-01): roles, wage multipliers, the Min
+// Each member has up to three roles; each role is its own tile in "Looking for Workers". No database or network here.
+export const ROLES_PER_MEMBER = 3; // "each user can have a max of 3 Tiles that have different Roles"
+export const NOTES_MAX_BULLETS = 7; // "Notes (Max: 7 …)": a hard return starts a new bullet, a soft return stays in the bullet
+export const NOTES_MAX_CHARS = 2400; // "This 'Note' Can carry 2,400 Characters"
+export const EXTRA_DEGREES_MAX = 7; // "Allow users to add a max of 7 'Another Degrees'"
+export const TRADES_MAX = 20; // the number wheel for "How many Trades?"
+export const MONTHS_MAX = 12 * 80; // a role or trade of at most 80 years
+export const LOOKING_DAYS = 30; // the "Looking for Work?" switch keeps a member's tiles up for 30 days (open question: 30 or 7)
+export const STREAK_KEEPS_LISTED_FROM = TIER_AT.blue10; // a sharing streak (10+ shares this week) keeps the tiles up past the 30 days
+export const RESUME_MAX_BYTES = 5 * 1024 * 1024;
+export const RESUME_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];
+export const AI_MAIL_TOKENS = 100; // a business pays 100 unionTokens for each umiMail to an AI agent's tile
+/** The lowest business tier that opens Resumés, the mail button and AI agents' tiles (Salem: "preferably high high business"). */
+export const RESUME_MIN_TIER = 'high_high';
+const TIER_RANK = { free: 0, high: 1, high_high: 2, high_high_high: 3 };
+export const tierAtLeast = (tier, min = RESUME_MIN_TIER) => TIER_RANK[tier] >= TIER_RANK[min];
+export const DEGREE_LEVELS = ['associates', 'bachelors', 'masters', 'phd', 'phdplus'];
+export const DEGREE_NAME = { associates: 'Associates', bachelors: 'Bachelors', masters: 'Masters', phd: 'PhD', phdplus: 'PhD+' };
+/** The Min's multiplier for the top degree (Salem: Associate 1.5x, Bachelors 3x, Masters 4x, PhD 5x, PhD+ 6x) and a trade's (2x). */
+export const DEGREE_MULTIPLIER = { associates: 1.5, bachelors: 3, masters: 4, phd: 5, phdplus: 6 };
+export const TRADE_MULTIPLIER = 2;
+/** Each degree after the first adds 15% times its rank (Associates 15%, Bachelors 30%, Masters 45%, PhD 60%, PhD+ 75%). */
+export const DEGREE_RANK = { associates: 1, bachelors: 2, masters: 3, phd: 4, phdplus: 5 };
+export const EXTRA_DEGREE_PERCENT_PER_RANK = 15;
+export const EXTRA_TRADE_PERCENT = 10; // each trade after the first
+export const EXPERIENCE_PERCENT = 5; // every full 50 months in the role
+export const EXPERIENCE_MONTHS_STEP = 50;
+const monthsOf = (years, months) => Math.max(0, Math.min(MONTHS_MAX, Math.round((Number(years) || 0) * 12 + (Number(months) || 0))));
+export { monthsOf as roleMonths };
+export const showMonths = (months) => {
+    const y = Math.floor(months / 12);
+    const m = months % 12;
+    return [y ? `${y} yr${y === 1 ? '' : 's'}` : '', m ? `${m} mo` : ''].filter(Boolean).join(' ') || '0 mo';
+};
+/** Notes: up to 7 bullets (a bullet may hold soft line breaks), 2,400 characters in all; emails, phone numbers and links are removed. */
+export function cleanNotes(value) {
+    const list = Array.isArray(value) ? value : String(value ?? '').split(/\n{2,}|\r\n\r\n/);
+    const out = [];
+    let left = NOTES_MAX_CHARS;
+    for (const raw of list) {
+        if (out.length >= NOTES_MAX_BULLETS || left <= 0)
+            break;
+        const text = scrubTileText(String(raw ?? '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n'), left).replace(/^\s+|\s+$/g, '');
+        if (!text)
+            continue;
+        out.push(text);
+        left -= text.length;
+    }
+    return out;
+}
+/** Reads one role from the browser (years + months, notes, trades, degrees, languages), cleaned and capped. */
+export function cleanRole(input) {
+    const trades = (Array.isArray(input?.trades) ? input.trades : []).slice(0, TRADES_MAX)
+        .map((t) => ({ name: scrubTileText(t?.name, 80), months: monthsOf(t?.years, t?.months) }))
+        .filter((t) => t.name);
+    const degrees = (Array.isArray(input?.degrees) ? input.degrees : []).slice(0, 1 + EXTRA_DEGREES_MAX)
+        .filter((d) => DEGREE_LEVELS.includes(d?.level))
+        .map((d) => ({ level: d.level, field: scrubTileText(d?.field, 100) }));
+    return {
+        role: scrubTileText(input?.role, 80),
+        months: monthsOf(input?.years, input?.months),
+        notes: cleanNotes(input?.notes),
+        trades,
+        degrees,
+        mainLanguage: scrubTileText(input?.mainLanguage ?? 'English', 40) || 'English',
+        multilingual: !!input?.multilingual,
+        languages: input?.multilingual ? scrubTileText(input?.languages, 160) : '',
+    };
+}
+export const MIN_BASE_DEFAULT = { hourlyCents: PAY_FLOOR_HOURLY_CENTS, yearlyCents: PAY_FLOOR_YEARLY_CENTS };
+/**
+ * The "Min" on a tile: the base ($30.22/hr and/or $62,500/yr; user id 1 can change both) times the highest of the trade (2x) and degree
+ * multipliers, then the extra percentages added once at the end: +10% for each trade after the first, +15% × rank for each degree after
+ * the top one, +5% for every full 50 months in the role. Example: Bachelors and 100 months = base × 3 × 1.10.
+ */
+export function roleMinimum(role, base = MIN_BASE_DEFAULT) {
+    const degrees = [...role.degrees].sort((a, b) => DEGREE_MULTIPLIER[b.level] - DEGREE_MULTIPLIER[a.level]);
+    const top = degrees[0] ? DEGREE_MULTIPLIER[degrees[0].level] : 1;
+    const multiplier = Math.max(1, top, role.trades.length ? TRADE_MULTIPLIER : 1);
+    const extraTrades = Math.max(0, role.trades.length - 1) * EXTRA_TRADE_PERCENT;
+    const extraDegrees = degrees.slice(1).reduce((sum, d) => sum + DEGREE_RANK[d.level] * EXTRA_DEGREE_PERCENT_PER_RANK, 0);
+    const experience = Math.floor(Math.max(0, role.months) / EXPERIENCE_MONTHS_STEP) * EXPERIENCE_PERCENT;
+    const percent = extraTrades + extraDegrees + experience;
+    const factor = multiplier * (1 + percent / 100);
+    const hourlyCents = Math.round(base.hourlyCents * factor);
+    const yearlyCents = Math.round(base.yearlyCents * factor);
+    return { multiplier, percent, factor, hourlyCents, yearlyCents, text: `${showMoney(hourlyCents)}/hr and/or ${showMoney(yearlyCents)}+` };
+}
+/** The right side of a tile: one line per wage multiplier the member ticked (trades, degrees, languages). */
+export function multiplierLines(role) {
+    const lines = [];
+    for (const t of role.trades)
+        lines.push(`Trade: ${t.name}${t.months ? ` (${showMonths(t.months)})` : ''}`);
+    for (const d of role.degrees)
+        lines.push(`${DEGREE_NAME[d.level]}${d.field ? `: ${d.field}` : ''}`);
+    if (role.mainLanguage && role.mainLanguage.toLowerCase() !== 'english')
+        lines.push(`Main language: ${role.mainLanguage}`);
+    if (role.multilingual && role.languages)
+        lines.push(`Multilingual: ${role.languages}`);
+    return lines;
+}
+/** Whether a member's tiles show in "Looking for Workers": the switch is on and either its 30 days are running or a streak keeps them up. */
+export const listedNow = (profile, weekShares, nowMs = Date.now()) => !!profile.looking && ((!!profile.looking_until && Date.parse(profile.looking_until) > nowMs) || weekShares >= STREAK_KEEPS_LISTED_FROM);
+/** The first bytes of a Resumé must match its ending (a renamed program is refused). */
+export function resumeKind(name, head) {
+    const ext = String(name ?? '').toLowerCase().replace(/^.*(\.[a-z0-9]+)$/, '$1');
+    if (!RESUME_EXTENSIONS.includes(ext))
+        return null;
+    if (ext === '.pdf')
+        return head.subarray(0, 5).toString('latin1') === '%PDF-' ? 'pdf' : null;
+    return 'picture';
 }
 //# sourceMappingURL=waterfall-rules.js.map
