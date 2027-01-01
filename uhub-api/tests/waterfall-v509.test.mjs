@@ -153,3 +153,14 @@ test('W.011 (v5.01.11 MinatureeeePatch, Salem A–O): the window pieces and the 
   assert.ok(hub.includes('setCustomizableButtonPage: customButtonPager.goTo') && hub.includes('onActivate={slot => activateCustomButton(slot, page)') && hub.includes('customButtonPager.step(1)'));
   assert.ok((await src('features/auth/AuthModal.tsx')).includes('UNIONWATERFALL#11:> Job pictures and screenshots'), 'B: in the terms');
 });
+
+test('W.012 (v5.01.12 OneMorePatch, Salem): the Picture / screenshot button takes up to 10 pictures, each its own 7-day tile', async () => {
+  const share = await src('features/waterfall/WaterfallSharePanel.tsx');
+  for (const piece of ['const PHOTO_DUMP_MAX = 10;', 'const PHOTO_DUMP_DAYS = 7;', 'multiple className="hidden"', 'files.slice(0, PHOTO_DUMP_MAX)', "form.append('photoDump', '1')",
+    'const photoDump = pictures.length > 1;', '{!photoDump && <>', 'data-waterfall-photo-dump', 'Picture / screenshot (up to ${PHOTO_DUMP_MAX})'])
+    assert.ok(share.includes(piece), piece);
+  const dump = share.slice(share.indexOf('const shareDump'), share.indexOf('const saveBusiness'));
+  assert.ok(dump.includes('for (const file of pictures)') && !dump.includes("form.append('title'") && !dump.includes("form.append('url'"), 'one request per picture, nothing typed with it');
+  const rules = await readFile(path.join(root, 'server/waterfall-rules.ts'), 'utf8');
+  assert.ok(rules.includes('export const PHOTO_DUMP_MAX = 10;') && rules.includes('export const PHOTO_DUMP_DAYS = 7;'), 'the browser numbers match the server');
+});

@@ -1247,6 +1247,7 @@ export const EXPECTED_SCHEMA = {
             "pay_text",
             "pay_unit",
             "pay_yearly_cents",
+            "photo_dump",
             "picture_url",
             "posted_by_ai",
             "reason",

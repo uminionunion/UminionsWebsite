@@ -98,6 +98,7 @@ module.exports = function initWaterfall(db) {
     // W.010 (Salem, 2027-01-01 01:42 UTC): a High Business posting comes down after 7 days; each rank payment remembers whether the business
     // was approved when it paid (anyone with a business card can buy; user id 1 is told) and whether user id 1 refunded it.
     addColumn('WaterfallPosts', 'ends_at', 'TEXT');
+    addColumn('WaterfallPosts', 'photo_dump', 'INTEGER NOT NULL DEFAULT 0'); // W.012: one picture of a photo dump
     // W.011 (Salem, 2027-01-01 02:47 UTC): per role, where the member wants to work and how; messages read or not (the green tick on
     // Messages); job shares on the profile hidden until the member shows them (Settings; ~~waterfall_hide_shares, 0 = shown~~).
     addColumn('WaterfallThreads', 'business_read_at', 'TEXT');

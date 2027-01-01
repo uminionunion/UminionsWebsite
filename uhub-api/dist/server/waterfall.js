@@ -43,7 +43,7 @@ import { unionDollarsOf } from './store/union-dollars.js';
 import { recordTrace } from './error-trace.js';
 import { readJobLink } from './waterfall-links.js';
 import { noteWaterfall } from './waterfall-stats.js';
-import { PAY_FLOOR_TEXT, POSTS_PER_WINDOW, APPLIES_PER_WINDOW, LIMIT_WINDOW_MS, BUSINESS_TIERS, BUSINESS_POSTS_PER_TITLE_PER_YEAR, PERIOD_MS, TOP3_SHOWINGS_PER_DAY, VIEWS_SHOWN_FROM, CLICKS_SHOWN_FROM, SOURCE_LOOK, KNOWN_JOB_SITES, TIER_USER_COLUMN, TIER_NAME, parsePay, payMeetsFloor, payLabel, sanitizeJobLink, cleanCompanyWebsite, contributorTier, jobTitleKey, orderWorkers, orderJobs, cleanText, ROLES_PER_MEMBER, LOOKING_DAYS, RESUME_MAX_BYTES, AI_MAIL_TOKENS, MIN_BASE_DEFAULT, RESUME_MIN_TIER, AI_TILES_MIN_TIER, HIGH_POST_DAYS, FEATURED_SHOWINGS_PER_DAY, featuredOwed, STREAK_KEEPS_LISTED_FROM, cleanRole, roleMinimum, multiplierLines, listedNow, resumeKind, tierAtLeast, showMonths, } from './waterfall-rules.js';
+import { PAY_FLOOR_TEXT, POSTS_PER_WINDOW, APPLIES_PER_WINDOW, LIMIT_WINDOW_MS, BUSINESS_TIERS, BUSINESS_POSTS_PER_TITLE_PER_YEAR, PERIOD_MS, TOP3_SHOWINGS_PER_DAY, VIEWS_SHOWN_FROM, CLICKS_SHOWN_FROM, SOURCE_LOOK, KNOWN_JOB_SITES, TIER_USER_COLUMN, TIER_NAME, parsePay, payMeetsFloor, payLabel, sanitizeJobLink, cleanCompanyWebsite, contributorTier, jobTitleKey, orderWorkers, orderJobs, cleanText, ROLES_PER_MEMBER, LOOKING_DAYS, RESUME_MAX_BYTES, AI_MAIL_TOKENS, MIN_BASE_DEFAULT, RESUME_MIN_TIER, AI_TILES_MIN_TIER, HIGH_POST_DAYS, PHOTO_DUMP_DAYS, PHOTO_DUMP_MAX, FEATURED_SHOWINGS_PER_DAY, featuredOwed, STREAK_KEEPS_LISTED_FROM, cleanRole, roleMinimum, multiplierLines, listedNow, resumeKind, tierAtLeast, showMonths, } from './waterfall-rules.js';
 export const WATERFALL_TITLE = 'UnionWaterfall#11';
 export const WATERFALL_INTRO = 'This is a Job Board For $30.22+ and/or $62,500+ work. Post any work you see of that range here; and: "Find People Looking For Work" only in that Range+ here, in: "UnionWaterfall#11".';
 export const WATERFALL_GOAL = 'No board today promises that a job is real, that an applicant is real, or that anyone will answer. A board that fixes those three, and puts full-time jobs and same-day shifts in one app, beats everything out there.';
@@ -967,6 +967,28 @@ router.post('/api/waterfall/posts', requireAuth, async (req, res) => {
         const postedByAi = String(req.body?.postedByAi || '') === '1' || req.body?.postedByAi === true;
         if (!rawUrl && !files?.picture)
             return fail(res, 400, 'Add a link or a picture of the job (one of them is needed).');
+        // W.012 (Salem, Jan 1 2027): a photo dump. The browser sends each picture (up to 10 at a time) as its own request, so each is its own
+        // tile: only the picture (nothing typed goes with it), no pay check (the pay is in the picture), up 7 days, counted like any share.
+        if (String(req.body?.photoDump || '') === '1') {
+            if (!files?.picture || rawUrl)
+                return fail(res, 400, 'A photo dump shares pictures only.');
+            const saved = await savePicture(files.picture);
+            if ('error' in saved)
+                return fail(res, 400, saved.error);
+            const dumped = await db.insertInto('WaterfallPosts').values({
+                user_id: userId, kind: 'picture', source: 'picture', url: null, url_host: null, picture_url: saved.url, title: null, company: null, location: null,
+                company_website: null, description: null, pay_low_cents: null, pay_high_cents: null, pay_unit: null, pay_hourly_cents: null, pay_yearly_cents: null,
+                pay_text: null, pay_found_in: null, status: 'live', reason: null, job_title_key: null, posted_by_ai: postedByAi ? 1 : 0, example_look: null,
+                contested_at: null, contest_note: null, decided_at: null, decided_by: null, updated_at: null,
+                ends_at: new Date(Date.now() + PHOTO_DUMP_DAYS * 86400000).toISOString(), photo_dump: 1,
+            }).returning('id').executeTakeFirstOrThrow();
+            forgetFeeds();
+            noteWaterfall('post_photo_dump');
+            noteWaterfall('contribution');
+            await bumpDaily('user', userId, 'contributions');
+            await raiseSpecialSwitches(userId, contributorTier(await weekContributions(userId)));
+            return res.status(201).json({ id: Number(dumped.id), status: 'live', reason: null, pay: null, foundIn: null, photoDump: true, days: PHOTO_DUMP_DAYS, most: PHOTO_DUMP_MAX });
+        }
         let link = null;
         if (rawUrl) {
             const clean = sanitizeJobLink(rawUrl);

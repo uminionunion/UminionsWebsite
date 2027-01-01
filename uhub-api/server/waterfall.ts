@@ -48,7 +48,7 @@ import {
   TOP3_SHOWINGS_PER_DAY, VIEWS_SHOWN_FROM, CLICKS_SHOWN_FROM, SOURCE_LOOK, KNOWN_JOB_SITES, TIER_USER_COLUMN, TIER_NAME,
   parsePay, payMeetsFloor, payLabel, sanitizeJobLink, cleanCompanyWebsite, contributorTier, jobTitleKey, orderWorkers, orderJobs, cleanText, scrubTileText,
   type Pay, type JobSource, type BusinessTier, type ContributorTier, type WorkerCard, type JobCard,
-  ROLES_PER_MEMBER, LOOKING_DAYS, RESUME_MAX_BYTES, AI_MAIL_TOKENS, MIN_BASE_DEFAULT, RESUME_MIN_TIER, AI_TILES_MIN_TIER, HIGH_POST_DAYS, FEATURED_SHOWINGS_PER_DAY, featuredOwed, STREAK_KEEPS_LISTED_FROM, cleanRole, roleMinimum, multiplierLines, listedNow,
+  ROLES_PER_MEMBER, LOOKING_DAYS, RESUME_MAX_BYTES, AI_MAIL_TOKENS, MIN_BASE_DEFAULT, RESUME_MIN_TIER, AI_TILES_MIN_TIER, HIGH_POST_DAYS, PHOTO_DUMP_DAYS, PHOTO_DUMP_MAX, FEATURED_SHOWINGS_PER_DAY, featuredOwed, STREAK_KEEPS_LISTED_FROM, cleanRole, roleMinimum, multiplierLines, listedNow,
   resumeKind, tierAtLeast, showMonths, type MinBase, type RoleInput,
 } from './waterfall-rules.js';
 
@@ -801,6 +801,25 @@ router.post('/api/waterfall/posts', requireAuth, async (req: Request, res: Respo
     const websiteRaw = cleanText(req.body?.companyWebsite, 300);
     const postedByAi = String(req.body?.postedByAi || '') === '1' || req.body?.postedByAi === true;
     if (!rawUrl && !files?.picture) return fail(res, 400, 'Add a link or a picture of the job (one of them is needed).');
+    // W.012 (Salem, Jan 1 2027): a photo dump. The browser sends each picture (up to 10 at a time) as its own request, so each is its own
+    // tile: only the picture (nothing typed goes with it), no pay check (the pay is in the picture), up 7 days, counted like any share.
+    if (String(req.body?.photoDump || '') === '1') {
+      if (!files?.picture || rawUrl) return fail(res, 400, 'A photo dump shares pictures only.');
+      const saved = await savePicture(files.picture);
+      if ('error' in saved) return fail(res, 400, saved.error);
+      const dumped = await db.insertInto('WaterfallPosts').values({
+        user_id: userId, kind: 'picture', source: 'picture', url: null, url_host: null, picture_url: saved.url, title: null, company: null, location: null,
+        company_website: null, description: null, pay_low_cents: null, pay_high_cents: null, pay_unit: null, pay_hourly_cents: null, pay_yearly_cents: null,
+        pay_text: null, pay_found_in: null, status: 'live', reason: null, job_title_key: null, posted_by_ai: postedByAi ? 1 : 0, example_look: null,
+        contested_at: null, contest_note: null, decided_at: null, decided_by: null, updated_at: null,
+        ends_at: new Date(Date.now() + PHOTO_DUMP_DAYS * 86_400_000).toISOString(), photo_dump: 1,
+      } as any).returning('id').executeTakeFirstOrThrow();
+      forgetFeeds();
+      noteWaterfall('post_photo_dump'); noteWaterfall('contribution');
+      await bumpDaily('user', userId, 'contributions');
+      await raiseSpecialSwitches(userId, contributorTier(await weekContributions(userId)));
+      return res.status(201).json({ id: Number(dumped.id), status: 'live', reason: null, pay: null, foundIn: null, photoDump: true, days: PHOTO_DUMP_DAYS, most: PHOTO_DUMP_MAX });
+    }
     let link: { url: string; host: string; source: JobSource } | null = null;
     if (rawUrl) {
       const clean = sanitizeJobLink(rawUrl);

@@ -1628,6 +1628,22 @@ both sides' lines:
 ~~After v5.01.02 only the mobile-dashboard test clashed~~ (out of date, W.004). Button 24 is still word for word `main`'s and the board is still
 on button 20. `dist/` always differs and is rebuilt after a merge.
 
+### W.012 v5.01.12 OneMorePatch: photo dumps from the Picture / screenshot button (Jan 1, 2027)
+
+- **Salem:** "allow logged in users to upload up to 10 pictures at a time; each picture when shared like this; goes up as individual postings
+  without adding optional company location or anything like that cause its a photo dump … only staying up 7 days at a time."
+- The Picture / screenshot button (and the camera) now takes up to 10 pictures (`PHOTO_DUMP_MAX`; more are cut to the first 10 with a note).
+  One picture works as before (typed fields, pay check). Two or more = a photo dump: the typed fields and the business tick hide, and
+  "Share N pictures" sends each picture as its OWN request to `POST /api/waterfall/posts` with `photoDump=1`, so each is its own tile and no
+  upload is ever bigger than one picture (Apache's 64 MB limit stays as it is).
+- The server stores only the picture (cleaned by `safe-picture.ts`; anything typed is ignored), goes live without the pay check (the pay is in
+  the picture), sets `ends_at` 7 days out (`PHOTO_DUMP_DAYS`; the same hourly sweep as W.010 takes it down) and marks `WaterfallPosts.photo_dump = 1`.
+  Each picture counts as one share (the 100 per 3 hours limit and the weekly contributor tiers). A link with `photoDump` is refused.
+- **Tests:** `waterfall-v501.test.mjs` (three dump pictures = three live postings with nothing typed, 7 days, refusals, gone after 7 days) and
+  `waterfall-v509.test.mjs` (the window pieces; the browser's 10 and 7 match the server's).
+- **How to undo:** revert the commit and rebuild `includes/uhub` (`dist/`). The `photo_dump` column can stay. To send dump pictures through the
+  pay check instead, delete the `photoDump` block in the posts route.
+
 ### W.011 v5.01.11 MinatureeeePatch: Salem's A–O list on the v5.01.10 window (Jan 1, 2027)
 
 - **A:** "Post any work you see of that range here:*" and "Find Ppl Looking For Work In That Range+" sit right of the logo, under the title.

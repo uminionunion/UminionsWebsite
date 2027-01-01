@@ -1317,6 +1317,7 @@ export interface WaterfallPosts {
   applies: Generated<number>; contested_at: string | null; contest_note: string | null; decided_at: string | null; decided_by: number | null;
   created_at: Generated<string>; updated_at: string | null;
   ends_at: string | null; // W.010: a High Business posting comes down 7 days after it was made
+  photo_dump: Generated<number>; // W.012: 1 = one picture of a photo dump (no other fields, up 7 days)
 }
 export interface WaterfallApplications { id: Generated<number>; post_id: number; user_id: number; method: string; thread_id: number | null; created_at: Generated<string>; }
 export interface WaterfallProfiles {

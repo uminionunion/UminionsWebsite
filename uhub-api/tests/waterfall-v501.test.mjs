@@ -512,6 +512,30 @@ test('UnionWaterfall#11 end to end (development server: examples on)', async () 
     assert.ok(!(await json('/api/waterfall/feed/jobs?seed=ended1&source=business')).jobs.some(j => j.id === highLive.id), 'gone after its 7 days');
     setTier8('high_high');
 
+    // ---- W.012 (Salem, Jan 1 2027): a photo dump = up to 10 pictures at a time, each its own tile, nothing typed with it, up 7 days ----
+    const dumpIds = [];
+    for (let i = 0; i < 3; i += 1) {
+      const answer = await post(7, { photoDump: 1, title: 'ignored', pay: '$1/hr' }, { data: png, name: `dump${i}.png` });
+      assert.equal(answer.status, 201, `dump picture ${i}`);
+      const body = await answer.json();
+      assert.equal(body.status, 'live', 'no pay check: the pay is in the picture');
+      assert.equal(body.most, 10);
+      dumpIds.push(body.id);
+    }
+    const dumpRows = db.prepare(`SELECT kind, photo_dump, title, pay_text, company, location, ends_at, picture_url FROM WaterfallPosts WHERE id IN (${dumpIds.join(',')})`).all();
+    assert.equal(dumpRows.length, 3, 'three separate postings');
+    for (const row of dumpRows) {
+      assert.equal(row.kind, 'picture'); assert.equal(row.photo_dump, 1);
+      assert.equal(row.title, null, 'nothing typed goes with it'); assert.equal(row.pay_text, null); assert.equal(row.company, null); assert.equal(row.location, null);
+      assert.ok(Math.abs(Date.parse(row.ends_at) - Date.now() - 7 * 86_400_000) < 60_000, 'up 7 days');
+      assert.match(row.picture_url, /^\/api\/uploads\/waterfall\/[a-f0-9-]+\.png$/);
+    }
+    assert.equal((await post(7, { photoDump: 1, url: 'https://x.example.com/job' }, { data: png, name: 'd.png' })).status, 400, 'pictures only');
+    assert.equal((await post(7, { photoDump: 1 })).status, 400, 'a picture is needed');
+    assert.equal((await post(7, { photoDump: 1 }, { data: Buffer.from('<script>no</script>'), name: 'x.png' })).status, 400, 'a fake picture is refused');
+    db.prepare(`UPDATE WaterfallPosts SET ends_at = ? WHERE id = ?`).run(new Date(Date.now() - 1000).toISOString(), dumpIds[0]);
+    assert.ok(!(await json('/api/waterfall/feed/jobs?seed=dump1&source=picture')).jobs.some(j => j.id === dumpIds[0]), 'gone after its 7 days');
+
     // ---- Traffic page 22 and the button beacon ----
     const stats = await json('/api/monitor/waterfall', { user: 1 });
     assert.ok(stats.periods.length === 5 && stats.totals.verified === 1, JSON.stringify(stats.totals));

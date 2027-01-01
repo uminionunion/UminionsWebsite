@@ -213,6 +213,9 @@ export const BUSINESS_TIERS = {
 };
 /** W.010: a High Business posting stays up 7 days at most, then it comes down by itself. */
 export const HIGH_POST_DAYS = 7;
+/** W.012 (Salem, Jan 1 2027): a photo dump = up to 10 pictures shared at once; each is its own tile with no other fields, up 7 days. */
+export const PHOTO_DUMP_MAX = 10;
+export const PHOTO_DUMP_DAYS = 7;
 /** W.010: High-High-High's catch-up: showings it missed carry over to the next days, for at most 30 days after its payment ends. */
 export const FEATURED_OVERFLOW_DAYS = 30;
 export const BUSINESS_POSTS_PER_TITLE_PER_YEAR = 10; // "once 10 for a certain job is reached; no more for one year"
