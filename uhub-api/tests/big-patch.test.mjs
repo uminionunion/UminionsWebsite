@@ -11,7 +11,9 @@ import { fileURLToPath } from 'node:url';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => readFile(path.join(repo, p), 'utf8');
-const FIRST = 'if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { ';
+// CHANGEEEPATCH (Salem, 2027-01-01): a race bought for 100 Union Tokens (umi_race_paid matches umi_race) keeps its skills in every class.
+// ~~const FIRST = 'if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { ';~~
+const FIRST = 'if ((umi_race_paid == umi_race || !(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH)))) { ';
 
 test('A: race skills are for first classes, except MerFolk and The Kind HolyUndeadFolk', async () => {
   const npc = await read('umiro/rathena/npc/umiro_races.txt');
@@ -22,14 +24,16 @@ test('A: race skills are for first classes, except MerFolk and The Kind HolyUnde
   assert.equal(bonus(11), '{ skill 86,1; }', 'MerFolk keep Water Ball in every class');
   assert.ok(bonus(16).includes('skill 28,3; skill 138,5; }') && !bonus(16).includes('eaclass'), 'The Kind HolyUndeadFolk keep Heal and Enchant Poison in every class');
   // the walls: Fire Wall and Ice Wall only for first classes; MerFolk's Deluge for everyone
-  assert.match(npc, /\.@first = !\(eaclass\(\) & \(EAJL_2\|EAJL_UPPER\|EAJL_THIRD\|EAJL_FOURTH\)\);/);
+  assert.match(npc, /\.@first = \(umi_race_paid == umi_race \|\| !\(eaclass\(\) & \(EAJL_2\|EAJL_UPPER\|EAJL_THIRD\|EAJL_FOURTH\)\)\);/); // CHANGEEEPATCH: bought races keep their walls
   assert.match(npc, /if \(\.@first && \.@moved && !\.@town && Sp >= 20 && !umiro_nearwarp\(20\)\) \{/);
   assert.match(npc, /if \(\.@first && \.@moved && !\.@town && !\.@woe && Sp >= 10 && !umiro_nearwarp\(20\)\) \{/);
   const merfolk = npc.slice(npc.indexOf('case 11: // MerFolk'), npc.indexOf('case 12: // the Red race'));
   assert.ok(merfolk.includes('umiro_groundskill 286, 2') && !merfolk.includes('.@first'), 'the Deluge in every class');
   const hpp = await read('umiro/rathena/tools/umiro_races.hpp');
   assert.match(hpp, /return sd != nullptr && \(sd->class_ & \(JOBL_2 \| JOBL_UPPER \| JOBL_THIRD \| JOBL_FOURTH\)\) == 0;/);
-  assert.match(hpp, /if \(ra == UR_GHOST && a != nullptr && umiro_race_first_class\(a\) && umiro_race_cloaked\(a, true\)\) m \*= 2\.0;/);
+  // CHANGEEEPATCH: umiro_race_kept = a first class, or the race bought for 100 (umi_race_paid)
+  assert.match(hpp, /if \(ra == UR_GHOST && a != nullptr && umiro_race_kept\(a\) && umiro_race_cloaked\(a, true\)\) m \*= 2\.0;/);
+  assert.match(hpp, /inline bool umiro_race_kept\(const map_session_data\* sd\) \{[\s\S]*?if \(umiro_race_first_class\(sd\)\) return true;[\s\S]*?pc_readglobalreg\(sd, uid\) - 1 == r;/);
 });
 
 test('B, E.5, E.6: Storm Gust is cast, Dragons recover only sitting, Minotaurs and Ghosts are allies', async () => {

@@ -21,9 +21,9 @@ umi_shore,205,204,4	script	Shore Warden#umi	4_M_JOB_HUNTER,{
 	mes "[Shore Warden]";
 	if (.@s == -1 && #UMIRO_SHORE_DAY == gettime(DT_YYYYMMDD)) {
 		mes "The beach is clear for today. Thanks!";
-		mes "Want a Union Shell Charm? 50 Clam Shells and 15 Union Tokens (AGI +1, Flee +5).";
-		next;
-		if (select("Make the charm:Not now") == 2) close;
+		// CHANGEEEPATCH (Salem, 2027-01-01): "nope. only what we've covered so far." The crafted Union gear isn't sold for Union Tokens any more (~~"Want a Union Shell Charm? 50 Clam Shells and 15 Union Tokens"~~).
+		mes "Come back tomorrow.";
+		close;
 		mes "[Shore Warden]";
 		mes "Everything bought with Union Tokens comes from ^0000FFSalem^000000 now, outside the Payon weapon shop. The Union Shell Charm (50 Clam Shells and 15 tokens) is there."; close; // round 153
 		if (countitem(965) < 50 || countitem(1500001) < 15) { mes "That's 50 Clam Shells and 15 Union Tokens. You have " + countitem(965) + " shells and " + countitem(1500001) + " tokens."; close; }

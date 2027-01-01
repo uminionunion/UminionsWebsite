@@ -98,11 +98,12 @@ try {
 
   // ---------------- Loki's Server: the Ghost race at the Union Token Exchanger, and the creation screen
   const l = await tester('loki', 'L');
-  await fakeTokens(l.id, 1);
-  await waitSync('loki', l.aid, 1);
+  // CHANGEEEPATCH (Salem, 2027-01-01): "Ghost should only cost 1 token in character creation or else its 100 tokens."
+  await fakeTokens(l.id, 100);
+  await waitSync('loki', l.aid, 100);
   assert.equal(await gmWarp(l.mc, l.charName, 'prontera', 156, 187), 'prontera');
-  r = await talk(l.mc, 'Union Token Exchanger', ['Become the Ghost race', 'Become Ghost for 1 Union Token'], { timeout: 60000 });
-  ok = check(`loki: Ghost for 1 uminion token at the exchanger (${r.said.slice(-1)})`, r.said.some((x) => x.startsWith('Done: you are Ghost now'))) && ok;
+  r = await talk(l.mc, 'Union Token Exchanger', ['Become the Ghost race', 'Become Ghost for 100 Union Tokens'], { timeout: 60000 });
+  ok = check(`loki: Ghost for 100 uminion tokens at the exchanger (${r.said.slice(-1)})`, r.said.some((x) => x.startsWith('Done: you are Ghost now'))) && ok;
   site = await fakeTokens(l.id);
   ok = check(`loki: the website took it (${site.balance} left)`, site.balance === 0 && site.spends.some((x) => x.result === 'paid' && x.what === 'The Ghost race')) && ok;
   l.mc.ws.close();

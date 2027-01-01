@@ -64,28 +64,32 @@ function	script	F_UmiRaceOfLook	{
 // stay and keep growing. The exceptions, in every class: MerFolk ("merfolk are the only ones who dont lose their deluge and waterball")
 // and The Kind HolyUndeadFolk (05:24 UTC: "i meant merfolk and the holykind undead folk"): Heal and Enchant Poison.
 // The bonus script below is worked out again at every job change, so a race skill comes and goes with the class.
+// Salem (2027-01-01): "if they paid the 100 unionToken version like through union mirror and/or Salem's Shop? then even if they
+// transcend and or second class and or third class and or fourth class and or rebirth; they get and keep thsoe skills." A race bought
+// for 100 Union Tokens is marked in umi_race_paid (race + 1, set by F_UmiRaceSet); while it matches umi_race, the race skills count in
+// every class. A race from the creation screen (Ghost there costs 1 token) has no mark and keeps the first-class rule above.
 // Each race's stat bonuses and skills (a bonus script, worked out again whenever the character's stats are: BaseLevel is the level
 // at that moment). Skills by number: 5 Bash, 15 Frost Diver, 28 Heal, 86 Water Ball, 125 Talkie Box, 135 Cloak, 138 Enchant Poison,
 // 271 Guillotine Fist, 288 Land Protector, 405 Spider Web, 16 Stone Curse.
 function	script	F_UmiRaceBonus	{
 	switch (getarg(0)) {
-	case 1: return "{ if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { skill 135,10; } }";
+	case 1: return "{ if ((umi_race_paid == umi_race || !(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH)))) { skill 135,10; } }";
 	case 3: return "{ bonus bAspdRate,BaseLevel/100; bonus bSpeedRate,25; .@m$ = strcharinfo(3); if (!getmapflag(.@m$,mf_gvg) && !getmapflag(.@m$,mf_gvg_castle) && !(getmapflag(.@m$,mf_town) && getmapflag(.@m$,mf_pvp))) bonus5 bAutoSpellWhenHit,16,4,50,BF_WEAPON,1; }";
 	case 4: return "{ bonus bAgi,BaseLevel*125/100; bonus bLuk,BaseLevel*125/100; }";
-	case 6: return "{ bonus bMaxHPrate,BaseLevel; bonus2 bResEff,Eff_Poison,10000; bonus2 bResEff,Eff_Stun,10000; bonus2 bResEff,Eff_Freeze,10000; bonus2 bResEff,Eff_Stone,10000; if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { skill 288,1; } }";
-	case 7: return "{ bonus bVit,readparam(bVit)*BaseLevel/100; bonus bMaxSPrate,BaseLevel; bonus bDefRate,BaseLevel*125/100; bonus bMdefRate,BaseLevel*125/100; if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { skill 271,1; } }";
+	case 6: return "{ bonus bMaxHPrate,BaseLevel; bonus2 bResEff,Eff_Poison,10000; bonus2 bResEff,Eff_Stun,10000; bonus2 bResEff,Eff_Freeze,10000; bonus2 bResEff,Eff_Stone,10000; if ((umi_race_paid == umi_race || !(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH)))) { skill 288,1; } }";
+	case 7: return "{ bonus bVit,readparam(bVit)*BaseLevel/100; bonus bMaxSPrate,BaseLevel; bonus bDefRate,BaseLevel*125/100; bonus bMdefRate,BaseLevel*125/100; if ((umi_race_paid == umi_race || !(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH)))) { skill 271,1; } }";
 	// BigPatch (Salem, 2026-12-31, E.5): Dragons "unable to heal HP and SP if not sitting": no natural recovery (bNoRegen 1 = HP,
 	// 2 = SP); the 3-second tick below gives +15 HP and SP per level while they sit.
-	case 8: return "{ bonus bStr,BaseLevel*225/100; bonus bInt,BaseLevel*225/100; bonus bNoRegen,1; bonus bNoRegen,2; if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { skill 125,1; } }";
-	case 9: return "{ bonus bInt,BaseLevel*125/100; bonus bMatkRate,BaseLevel*125/100; if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { skill 5,7; } }";
-	case 10: return "{ bonus bDex,BaseLevel*125/100; bonus bLongAtkRate,BaseLevel; if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { skill 405,1; } }";
+	case 8: return "{ bonus bStr,BaseLevel*225/100; bonus bInt,BaseLevel*225/100; bonus bNoRegen,1; bonus bNoRegen,2; if ((umi_race_paid == umi_race || !(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH)))) { skill 125,1; } }";
+	case 9: return "{ bonus bInt,BaseLevel*125/100; bonus bMatkRate,BaseLevel*125/100; if ((umi_race_paid == umi_race || !(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH)))) { skill 5,7; } }";
+	case 10: return "{ bonus bDex,BaseLevel*125/100; bonus bLongAtkRate,BaseLevel; if ((umi_race_paid == umi_race || !(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH)))) { skill 405,1; } }";
 	case 11: return "{ skill 86,1; }";
 	case 12: return "{ bonus bStr,BaseLevel*125/100; }";
 	// BigPatch (Salem, 2026-12-31, B and E.11): "Able to cast a lvl 2 Storm Gust" (skill 89) (~~a Storm Gust around them by itself~~).
-	case 14: return "{ bonus bMatkRate,BaseLevel/4; bonus bMdefRate,BaseLevel/4; if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { skill 89,2; } }";
+	case 14: return "{ bonus bMatkRate,BaseLevel/4; bonus bMdefRate,BaseLevel/4; if ((umi_race_paid == umi_race || !(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH)))) { skill 89,2; } }";
 	case 15: return "{ bonus bAspdRate,-(BaseLevel/100); bonus bLuk,BaseLevel*325/100; bonus bCritAtkRate,BaseLevel*125/100; }";
 	case 16: return "{ bonus2 bResEff,Eff_Poison,10000; bonus2 bResEff,Eff_Stone,10000; bonus2 bResEff,Eff_Sleep,10000; skill 28,3; skill 138,5; }"; // kept in every class (Salem, 2026-12-31 05:24 UTC)
-	case 17: return "{ bonus2 bResEff,Eff_Freeze,10000; bonus bAspdRate,BaseLevel/10; if (!(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))) { skill 15,2; } }";
+	case 17: return "{ bonus2 bResEff,Eff_Freeze,10000; bonus bAspdRate,BaseLevel/10; if ((umi_race_paid == umi_race || !(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH)))) { skill 15,2; } }";
 	}
 	return "";
 }
@@ -100,8 +104,12 @@ function	script	F_UmiRaceApply	{
 }
 
 // Changes the attached player's race to getarg(0) (0 to 17): the look keeps its team, the old race's bonuses go, the new ones come.
+// getarg(1) = 1 when the race was bought for 100 Union Tokens (the Union Mirror, or Ghost from Salem in Payon or the Exchanger): its race
+// skills then stay in every class. Salem (2027-01-01): "if they change from one race to another; even after paying 100 tokens? then
+// they lose whatever race they had with their stats and skills": the old race's mark goes with it, and only the new race is marked.
 function	script	F_UmiRaceSet	{
 	.@r = getarg(0);
+	umi_race_paid = getarg(1, 0) ? .@r + 1 : 0;
 	.@look = getlook(LOOK_CLOTHES_COLOR);
 	.@team = (.@look >= 100 && .@look <= 251) ? (.@look - 100) / 19 : 0;
 	setlook LOOK_CLOTHES_COLOR, 100 + .@team * 19 + .@r;
@@ -133,18 +141,19 @@ function	script	F_UmiBuyGhost	{
 	if (!$umi_race_rule || !umi_races_live) { mes "The races' powers open on Athena's Server at Chapter 7, Episode 1."; close; }
 	if ((eaclass() & EAJ_BASEMASK) == EAJ_SUMMONER) { mes "A Doram has its own fur and no race."; close; }
 	if (umi_race == 2) { mes "You are Ghost already."; close; }
-	mes "The Ghost race costs ^0000FF1 Union Token^000000. Ghosts can cast a level 10 Cloak, take double magic damage while cloaked, and deal double damage attacking out of Cloak.";
+	// Salem (2027-01-01): "Ghost should only cost 1 token in character creation or else its 100 tokens." (~~1 Union Token~~)
+	mes "The Ghost race costs ^0000FF100 Union Tokens^000000. Ghosts can cast a level 10 Cloak, take double magic damage while cloaked, and deal double damage attacking out of Cloak. Bought here, its powers stay with you in every class.";
 	if (umi_race > 0) mes "You'll stop being " + $@umi_race$[umi_race - 1] + ".";
 	mes callfunc("F_UmiTokensText");
 	next;
-	if (select("Become Ghost for 1 Union Token:Not now") == 2) close;
+	if (select("Become Ghost for 100 Union Tokens:Not now") == 2) close;
 	// MiiiiniPatch (Salem, 2026-12-30): the bag's token or a unionToken from uminion.com (F_UmiPayTokens, npc/umiro_tokens.txt).
 	// ~~if (countitem(1500001) < 1) { mes "The Ghost race takes 1 Union Token, and you have none with you. Nothing was taken."; close; }~~
 	// ~~delitem 1500001, 1;~~
-	if (!callfunc("F_UmiPayTokens", 1, "The Ghost race", getarg(0))) close;
+	if (!callfunc("F_UmiPayTokens", 100, "The Ghost race", getarg(0))) close;
 	mes .@who$;
-	callfunc "F_UmiRaceSet", 1;
-	logmes "umiRO race: " + strcharinfo(0) + " became Ghost for 1 Union Token";
+	callfunc "F_UmiRaceSet", 1, 1;
+	logmes "umiRO race: " + strcharinfo(0) + " became Ghost for 100 Union Tokens";
 	mes "Done: you are Ghost now. It shows on the character screen too.";
 	close;
 }
@@ -198,7 +207,7 @@ OnRaceTick:
 	.@moved = (.@x != @umi_rx || .@y != @umi_ry);
 	.@town = getmapflag(.@map$, mf_town);
 	.@woe = getmapflag(.@map$, mf_gvg) || getmapflag(.@map$, mf_gvg_castle);
-	.@first = !(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH)); // BigPatch: the race's walls are first-class skills
+	.@first = (umi_race_paid == umi_race || !(eaclass() & (EAJL_2|EAJL_UPPER|EAJL_THIRD|EAJL_FOURTH))); // BigPatch: the race's walls are first-class skills; CHANGEEEPATCH: in every class when the race was bought for 100
 	switch (.@r) {
 	case 8: // Dragons: +15 HP and SP recovery per level while sitting
 		if (umiro_issit() && @umi_rtick % 2 == 0) heal BaseLevel * 15, BaseLevel * 15;

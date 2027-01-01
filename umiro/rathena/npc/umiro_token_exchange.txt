@@ -1,6 +1,6 @@
 //===== umiRO: the Union Token Exchanger on Loki's and Athena's Servers (Salem, 2026-12-28, OneeeMorePatchhh) ===================
 //= Salem's Server has its own exchange (Salem outside Payon's weapon shop, npc/salem/salem_payon_salem.txt). This NPC does the same on
-//= Loki's and Athena's: 1 unionDollar = 10 Union Tokens, one way, whole dollars 1 to 100, only while Union Tokens are on (F_UmiTokensOn,
+//= Loki's and Athena's: 1 unionDollar = 1 Union Token (Salem, 2026-12-31: "it should be 1 union token equals 1 unionDollar"; ~~1 unionDollar = 10 Union Tokens~~ from round 153), one way, any number of whole dollars, only while Union Tokens are on (F_UmiTokensOn,
 //= npc/umiro_tokens.txt). The player confirms, one row goes into this world's umiro_ud_exchange, the umiRO portal asks uminion.com to take
 //= the dollars with the member's own login, and the tokens are handed over only once the website says the dollars were taken ('paid').
 //= Every step is logged for the admin (Admin Hub → umiRO → Union Tokens). Tokens that don't fit in the bag wait here to be collected.
@@ -16,13 +16,13 @@ prontera,162,190,4	script	Union Token Exchanger#umi	4_M_05,{
 		mes "The unionDollar exchange isn't open yet. It opens on every world when Athena's Server reaches the third classes.";
 		mes "Character slots are here already: 1 Union Token each, up to " + callfunc("F_UmiSlotMax") + " on this world. " + callfunc("F_UmiTokensText");
 		next;
-		.@p = select("Buy a character slot:Not now", (umi_races_live ? "Become the Ghost race (1 token)" : ""));
+		.@p = select("Buy a character slot:Not now", (umi_races_live ? "Become the Ghost race (100 tokens)" : ""));
 		if (.@p == 1) callfunc "F_UmiBuySlot", "Union Token Exchanger";
 		if (.@p == 3) callfunc "F_UmiBuyGhost", "Union Token Exchanger";
 		close;
 	}
-	mes "A member with unionDollars on uminion.com can turn them into Union Tokens here: ^0000FF1 unionDollar = 10 Union Tokens^000000.";
-	mes "It goes one way only: tokens can't be turned back into unionDollars. Whole dollars, 1 to 100 at a time. These tokens stay on this world.";
+	mes "A member with unionDollars on uminion.com can turn them into Union Tokens here: ^0000FF1 unionDollar = 1 Union Token^000000.";
+	mes "It goes one way only: tokens can't be turned back into unionDollars. Any number of whole dollars you have, up to 30,000 at a time (a bag holds 30,000 tokens). These tokens stay on this world.";
 	.@w = 0;
 	query_sql "SELECT COUNT(*) FROM `umiro_ud_exchange` WHERE `char_id` = " + getcharid(0) + " AND `state` IN ('asked','sending','unsure')", .@w;
 	if (.@w) { mes "Your last exchange is still waiting for the website. Ask me again in a minute."; close; }
@@ -30,22 +30,22 @@ prontera,162,190,4	script	Union Token Exchanger#umi	4_M_05,{
 	mes "Union Tokens also buy character slots here: 1 Union Token each, up to " + callfunc("F_UmiSlotMax") + " on this world.";
 	next;
 	// The Ghost race shows only where the races' powers count (Loki's Server; Athena's at Chapter 7, Episode 1; npc/umiro_races.txt).
-	.@pick = select("Exchange unionDollars:Buy a character slot:Not now", (umi_races_live ? "Become the Ghost race (1 token)" : ""));
+	.@pick = select("Exchange unionDollars:Buy a character slot:Not now", (umi_races_live ? "Become the Ghost race (100 tokens)" : ""));
 	if (.@pick == 2) callfunc "F_UmiBuySlot", "Union Token Exchanger";
 	if (.@pick == 3) close;
 	if (.@pick == 4) callfunc "F_UmiBuyGhost", "Union Token Exchanger";
 	mes "[Union Token Exchanger]";
-	mes "How many unionDollars? (1 to 100)";
+	mes "How many unionDollars? (up to 30,000 at a time)";
 	.@d = 0;
 	input .@d;
-	if (.@d < 1 || .@d > 100) { mes "Whole dollars from 1 to 100, please."; close; }
+	if (.@d < 1 || .@d > 30000) { mes "Whole dollars from 1 to 30,000 at a time, please (a bag holds 30,000 tokens). You can exchange again after."; close; } // Salem (2026-12-31): "however many unionDollars they have"
 	next;
 	mes "[Union Token Exchanger]";
-	mes "Exchange ^0000FF" + .@d + " unionDollar" + (.@d == 1 ? "" : "s") + "^000000 for ^0000FF" + (.@d * 10) + " Union Tokens^000000?";
+	mes "Exchange ^0000FF" + .@d + " unionDollar" + (.@d == 1 ? "" : "s") + "^000000 for ^0000FF" + .@d + " Union Token" + (.@d == 1 ? "" : "s") + "^000000?";
 	mes "This takes $" + .@d + ".00 from your unionDollars on uminion.com. It can't be undone.";
 	next;
-	if (select("Yes, exchange $" + .@d + ".00 for " + (.@d * 10) + " Union Tokens:No") == 2) { mes "[Union Token Exchanger]"; mes "Nothing was taken."; close; }
-	query_sql "INSERT INTO `umiro_ud_exchange` (`char_id`, `account_id`, `char_name`, `dollars`, `tokens`) VALUES (" + getcharid(0) + ", " + getcharid(3) + ", '" + escape_sql(strcharinfo(0)) + "', " + .@d + ", " + (.@d * 10) + ")";
+	if (select("Yes, exchange $" + .@d + ".00 for " + .@d + " Union Token" + (.@d == 1 ? "" : "s") + ":No") == 2) { mes "[Union Token Exchanger]"; mes "Nothing was taken."; close; }
+	query_sql "INSERT INTO `umiro_ud_exchange` (`char_id`, `account_id`, `char_name`, `dollars`, `tokens`) VALUES (" + getcharid(0) + ", " + getcharid(3) + ", '" + escape_sql(strcharinfo(0)) + "', " + .@d + ", " + .@d + ")"; // tokens = dollars, 1 to 1 (Salem, 2026-12-31)
 	.@id = 0;
 	query_sql "SELECT LAST_INSERT_ID()", .@id;
 	mes "[Union Token Exchanger]";
@@ -59,7 +59,7 @@ prontera,162,190,4	script	Union Token Exchanger#umi	4_M_05,{
 	mes "[Union Token Exchanger]";
 	if (.@state$ == "paid") {
 		.@got = callsub(S_Credit);
-		mes "Done: $" + .@d + ".00 for " + (.@d * 10) + " Union Tokens. " + .@msg$;
+		mes "Done: $" + .@d + ".00 for " + .@d + " Union Token" + (.@d == 1 ? "" : "s") + ". " + .@msg$;
 		if (!.@got) mes "Your bag is too full for them, so I'm keeping them for you: make some room and talk to me again.";
 		mes "The website sent you an umiMail receipt.";
 		close;

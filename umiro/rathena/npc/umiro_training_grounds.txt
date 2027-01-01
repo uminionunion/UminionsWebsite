@@ -1,0 +1,26 @@
+//===== umiRO: the Novice Training Grounds on renewal worlds (Salem, 2026-12-31, MiniPatchesAgain) ===========================
+//= Loaded on Loki's, Salem's and Athena's renewal servers, after rAthena's renewal copy of the classic Training Grounds
+//= (npc/re/jobs/novice/novice.txt, entrypoint.sh). Salem saw two NPCs standing on each other at the start (new_1-1 53,114):
+//=   - Sprakki (novice.txt), the first step of the Training Grounds, and
+//=   - "Training Instructor" (rAthena's renewal npc/re/jobs/novice/academy.txt, part "Old Novice Training Grounds"), who tells the
+//=     player "The training grounds have been revised" and sends them to the Izlude Academy dorm (iz_int).
+//= The Training Instructor and its 35 copies (on new_1-1 to new_5-4, beside Sprakki, Brade, the Instructor, Hanson ...) belong to the
+//= Academy start that umiRO no longer uses, so this takes them all away once every script has loaded. rAthena's own file is not changed.
+//= Also taken away: the renewal warp on the Combat Training Field (new_1-3 96,176, "#to_ac01-2") into the Izlude Academy.
+//= The Training Grounds' doors (courtyard to castle, the castle's rooms) are rAthena's own (npc/warps/other/jobquests.txt), loaded on
+//= renewal servers too.
+//= Added: ten Porings on the Combat Training Fields of grounds 4 and 5 (below).
+//==================================================================================================================
+
+-	script	umiro_training_grounds	-1,{
+OnInit:
+	unloadnpc "Training Instructor#1a"; // and all its duplicates
+	unloadnpc "#to_ac01-2";
+	end;
+}
+
+// Brade's first hunt (quest 7122) asks for one Poring, but rAthena puts no Porings on the Combat Training Fields of grounds 4 and 5
+// (npc/re/jobs/novice/novice.txt: Hornets, Willows, Fabres and Pickys there). A new character starts on any of the five grounds, so
+// these give grounds 4 and 5 ten Porings each (found by umiro/tests/e2e-training.mjs, MiniPatchesAgain).
+new_4-3,0,0	monster	Poring	1002,10
+new_5-3,0,0	monster	Poring	1002,10

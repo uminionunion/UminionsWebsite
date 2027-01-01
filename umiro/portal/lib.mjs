@@ -26,6 +26,12 @@ export function salemLike(worldId) {
   return Boolean(w) && (w.id === 'salem' || w.like === 'salem');
 }
 /** May this Uminion member see and play the world? (aRO and ScholahRO: user ids 1 and 3 only.) */
+// CHANGEEEPATCH (Salem, 2027-01-01): "Allow (only) user id 1 and user id 3 to "fast forward" a character's countdown to deletion; if
+// they click and hold the sitting down about to be deleted character ... this way i can keep recreating characters as user id 1 and user
+// id 3 to test out characters." Add an id here to let someone else do it too.
+export const FAST_DELETE_IDS = Object.freeze([1, 3]);
+export const canFastDelete = (memberId) => FAST_DELETE_IDS.includes(Number(memberId));
+
 export function worldOpenTo(worldId, memberId) {
   const w = WORLDS.find(x => x.id === worldId);
   if (!w) return false;

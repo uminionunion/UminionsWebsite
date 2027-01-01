@@ -22,11 +22,9 @@ umi_dun02,32,172,0	warp	umi_dun02_up	2,1,umi_dun01,179,33
 
 umi_town,130,144,4	script	Union Smith#umi	4_M_JOB_BLACKSMITH,{
 	mes "[Union Smith]";
-	mes "Union Sentry Badges are good metal. 20 badges and 30 Union Tokens, and I'll make you a Union Badge Cape:";
-	mes "DEF 3, MDEF 3, max HP +3%, for level 30 and up.";
-	mes "You have " + countitem(1500006) + " badges and " + countitem(1500001) + " tokens.";
-	next;
-	if (select("Make the cape:Not now") == 2) close;
+	// CHANGEEEPATCH (Salem, 2027-01-01): "nope. only what we've covered so far." The crafted Union gear isn't sold for Union Tokens any more (~~"20 badges and 30 Union Tokens, and I'll make you a Union Badge Cape"~~).
+	mes "Union Sentry Badges are good metal. I don't make capes from them for Union Tokens any more.";
+	close;
 	mes "[Union Smith]"; mes "Everything bought with Union Tokens comes from ^0000FFSalem^000000 now, outside the Payon weapon shop. The cape (20 badges and 30 tokens) is there."; close; // round 153
 	if (countitem(1500006) < 20 || countitem(1500001) < 30) {
 		mes "[Union Smith]";

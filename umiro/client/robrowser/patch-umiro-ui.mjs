@@ -30,6 +30,17 @@
 //      Enter, or a click on "...", still switches between the two.
 //  14. (2026-12-31) The tip box ("TIPBOX") no longer opens by itself when a character enters the game: its tips come from the Korean
 //      client and are mostly Korean. It still opens from the menu. ~~showAtStartup: true~~ (the saved setting is reset once, version 1.1).
+//  15. (2026-12-31, MiniPatchesAgain) Character screen: the name under Game Start is raised to the middle of its bar and written in the
+//      Delete button's font (the client font, normal weight, black: Salem's "bubbled black font"); a click on a character sitting out its
+//      deletion countdown cancels the deletion like "Cancel Deletion" (Delete starts the countdown again). Once the countdown has run
+//      out, a click only picks the character, so its final Delete can be pressed. (The CSS is in part 12, the click in part 1.)
+//  16. (2027-01-01, CHANGEEEPATCH) Character screen, user ids 1 and 3 only (window.umiroBridge.canFastDelete, from the portal): a press
+//      held on a character sitting out its deletion countdown fast forwards the countdown to 0 in about two and a half seconds, then the
+//      portal ends the countdown (POST /umiro/api/characters/fast-delete) and the game's own final delete goes to the character server,
+//      which deletes it there and then (Salem: "it fast forwards the clock very rapidly till it hits 0 and deletes the character in front
+//      of me"). Letting go before 0 stops it and puts the countdown back; a short click still cancels the deletion (part 15). Everyone
+//      else: unchanged. Part 15's click now reads the time left from the card's countdown (umiroDeleteLeft): DeleteDate on this screen is
+//      the seconds left when the list came, so part 15's old date check never passed and the click did nothing (fixed in CHANGEEEPATCH).
 // The umiRO window side of 3, 4 and 5 is window.umiroBridge in play/umiro.html.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -86,6 +97,17 @@ function umiroCharSlots() {
 				if (!_slots[value]) {
 					create();
 				}
+				// umiRO (Salem, 2026-12-31, MiniPatchesAgain): a click on a character sitting out its deletion countdown cancels the deletion,
+				// as the Cancel Deletion button does; Delete starts the countdown again. Once the countdown has run out, a click only picks
+				// the character, so its final Delete can still be pressed.
+				// CHANGEEEPATCH: on this screen DeleteDate holds the seconds that were left when the list came (not a date), so the time left
+				// is read from the countdown itself (umiroDeleteLeft). ~~Math.floor(Date.now() / 1000) < _slots[value].DeleteDate~~ was never
+				// true here, so the click to cancel (MiniPatchesAgain) did nothing in the real game.
+				else if (deleteReservation && umiroDeleteLeft(value) > 0) {
+					// CHANGEEEPATCH (part 16): user ids 1 and 3 can hold the press to fast forward the deletion; a short click cancels it.
+					if (window.umiroBridge && window.umiroBridge.canFastDelete) umiroHoldToDelete(value);
+					else removedelete();
+				}
 			} else {`],
   [`	function cancel() {
 		if (_disable_UI === false) {`, `	function cancel() {
@@ -116,6 +138,81 @@ function umiroCharSlots() {
   [`	function moveCursorToGrid(index) {
 `, `	function moveCursorToGrid(index) {
 		if (index >= umiroCharSlots()) index = umiroCharSlots() - 1; // umiRO: only the slots players have
+`],
+  [`	function removedelete() {
+`, `	// umiRO (CHANGEEEPATCH, Salem, 2027-01-01): user ids 1 and 3 hold the press on a character sitting out its deletion countdown: after
+	// 0.6 seconds the countdown runs down to 0 in about 2.5 seconds, the portal ends the countdown, and the final delete is sent (the
+	// character server deletes it; deleteAnswer clears the slot). Letting go first stops it; a short click cancels the deletion.
+	// The seconds left on a character's deletion countdown (0 when none, or when it has run out): the countdown shown on its card counts
+	// down every second; DeleteDate itself is the seconds left when the list came, or a date on older screens.
+	function umiroDeleteLeft(value) {
+		const slot = _slots[value];
+		if (!slot || !slot.DeleteDate) return 0;
+		const shown = Component.getRoot().querySelector('.timedelete.slot' + value);
+		if (shown && shown.dataset.duration !== undefined && shown.dataset.duration !== '') return Number(shown.dataset.duration) || 0;
+		const d = slot.DeleteDate | 0;
+		return d > 1000000000 ? d - Math.floor(Date.now() / 1000) : d;
+	}
+
+	function umiroHoldToDelete(value) {
+		const slot = _slots[value];
+		if (!slot) return;
+		const countdown = Component.getRoot().querySelector('.timedelete.slot' + value);
+		const started = Date.now();
+		const left0 = umiroDeleteLeft(value);
+		let released = false, running = false, raf = 0;
+		const show = seconds => {
+			if (!countdown) return;
+			countdown.dataset.duration = String(seconds);
+			countdown.textContent = formatDuration(seconds);
+			countdown.style.color = seconds > 0 ? 'red' : 'blue';
+		};
+		const restore = () => show(Math.max(0, left0 - Math.floor((Date.now() - started) / 1000)));
+		const ends = ['mouseup', 'touchend', 'touchcancel', 'pointerup'];
+		const up = () => {
+			if (released) return;
+			released = true;
+			ends.forEach(e => window.removeEventListener(e, up, true));
+			if (!running) { if (Date.now() - started < 600) removedelete(); return; }
+			if (raf) { cancelAnimationFrame(raf); raf = 0; running = false; restore(); }
+		};
+		ends.forEach(e => window.addEventListener(e, up, true));
+		setTimeout(() => {
+			if (released || _slots[value] !== slot) return;
+			running = true;
+			const total = Math.max(1, left0);
+			const t0 = performance.now();
+			const step = now => {
+				const p = Math.min(1, (now - t0) / 2500);
+				show(Math.round(total * (1 - p)));
+				if (p < 1) { raf = requestAnimationFrame(step); return; }
+				raf = 0;
+				window.umiroBridge.endDeleteCountdown(slot.GID).then(ok => {
+					if (!ok || _slots[value] !== slot) { running = false; restore(); if (!ok) UIManager.showMessageBox('The deletion could not be fast forwarded. Try again.', 'ok'); return; }
+					show(0);
+					moveCursorTo(value);
+					if (Component.onUmiroDeleteNow) Component.onUmiroDeleteNow(slot.GID);
+				});
+			};
+			raf = requestAnimationFrame(step);
+		}, 600);
+	}
+
+	function removedelete() {
+`],
+]);
+
+// CHANGEEEPATCH (part 16): the final delete with no prompt, for user ids 1 and 3 once the portal has ended the countdown. The
+// character server checks the countdown and the account's birthdate (umiRO accounts have none, so an empty one matches) and answers
+// like after the usual prompt (onDeleteAnswer -> CharSelect.deleteAnswer).
+patch('src/Engine/CharEngine.js', [
+  ['\tCharSelect.onDeleteRequest = onDeleteRequest;\n', `\tCharSelect.onDeleteRequest = onDeleteRequest;
+\tCharSelect.onUmiroDeleteNow = function onUmiroDeleteNow(charID) {
+\t\tconst pkt = new PACKET.CH.DELETE_CHAR3();
+\t\tpkt.GID = charID;
+\t\tpkt.Birth = '';
+\t\tNetwork.sendPacket(pkt);
+\t};
 `],
 ]);
 append('src/UI/Components/CharSelect/CharSelectV4/CharSelectV4.css', `/* umiRO (Salem, 2026-12-27): Salem's Server has two character slots; Athena's and Loki's one (CharSelectCommon hides the second). */
@@ -310,7 +407,9 @@ patch('src/UI/Components/CharSelect/CharSelectV4/CharSelectV4.html', [
   ['			<div class="luk"></div>\n', '			<div class="luk"></div>\n			<div class="umiro-name"></div><!-- umiRO: the picked character\'s name, in the panel\'s name bar -->\n'],
 ]);
 append('src/UI/Components/CharSelect/CharSelectV4/CharSelectV4.css', `/* umiRO (Salem, 2026-12-31): the name bar under Game Start shows the picked character's name. */
-#CharSelectV4 .charinfo .umiro-name { left: 12px; top: 541px; width: 152px; height: 30px; line-height: 30px; text-align: center; font-weight: bold; color: #1f2937; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }`);
+/* MiniPatchesAgain (Salem, 2026-12-31): "raise it a few pixels so it sits in the middle" (~~top: 541px~~) and "using the same bubbled black font" as Delete: the
+   game buttons' own text (the client font, normal weight, black) ~~font-weight: bold; color: #1f2937~~. */
+#CharSelectV4 .charinfo .umiro-name { left: 12px; top: 537px; width: 152px; height: 30px; line-height: 30px; text-align: center; font-weight: normal; font-size: 12px; color: #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }`);
 patch('src/UI/Components/CharSelect/CharSelectCommon.js', [
   [`		root.querySelector('.ok').style.display = 'block';
 

@@ -82,7 +82,7 @@ async function makeBot(i) {
       else if (op === 0x008d) bot.seen.chats++; // someone talking nearby
       else if ((op === 0x09ff || op === 0x09fe || op === 0x09fd) && at + 9 <= data.length && data[at + 4] === 5) bot.mobs.set(data.readUInt32LE(at + 5), Date.now()); // a monster in sight
       else if (op === 0x0080 && at + 7 <= data.length) bot.mobs.delete(data.readUInt32LE(at + 2)); // gone
-      else if (op === 0x0091 && at + 22 <= data.length && /^[a-z0-9_]+\.gat$/.test(data.toString('latin1', at + 2, at + 18).replace(/\0.*$/, ''))) {
+      else if (op === 0x0091 && at + 22 <= data.length && /^[a-z0-9_-]+\.gat$/.test(data.toString('latin1', at + 2, at + 18).replace(/\0.*$/, ''))) {
         setTimeout(() => { if (mc.ws.readyState === 1) mc.ws.send(u16(0x007d)); }, 300); // map loaded
       }
     }

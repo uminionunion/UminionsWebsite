@@ -60,6 +60,14 @@ inline bool umiro_race_class_knows(const map_session_data* sd, uint16 skill_id) 
 inline bool umiro_race_first_class(const map_session_data* sd) {
 	return sd != nullptr && (sd->class_ & (JOBL_2 | JOBL_UPPER | JOBL_THIRD | JOBL_FOURTH)) == 0;
 }
+// Salem (2027-01-01): a race bought for 100 Union Tokens keeps its race skills in every class. npc/umiro_races.txt marks it in
+// umi_race_paid (race + 1); the Ghost's double damage below counts while that mark matches the character's race.
+inline bool umiro_race_kept(const map_session_data* sd) {
+	static int64 uid = reference_uid(add_str("umi_race_paid"), 0);
+	if (umiro_race_first_class(sd)) return true;
+	const int32 r = umiro_race_of(sd);
+	return r != UR_NONE && pc_readglobalreg(sd, uid) - 1 == r;
+}
 inline bool umiro_race_town(int16 m) { return map_getmapflag(m, MF_TOWN) != 0; }
 inline bool umiro_race_woe(int16 m) { const map_data* md = map_getmapdata(m); return md != nullptr && mapdata_flag_gvg(md); }
 inline bool umiro_race_pvp(int16 m) { return map_getmapflag(m, MF_PVP) != 0; }
@@ -94,8 +102,8 @@ inline int64 umiro_race_damage(block_list* src, block_list* bl, int32 flag, int6
 	if (a != nullptr && bl != nullptr && !umiro_race_woe(bl->m) && ((ra == UR_MINOTAUR && rb == UR_GHOST) || (ra == UR_GHOST && rb == UR_MINOTAUR))) return 0;
 	// Ghost: double magic damage taken while cloaked; double damage dealt attacking out of Cloak.
 	// BigPatch: the Cloak is a first-class race skill, so both Cloak rules go with it (an Assassin's own Cloaking gets neither).
-	if (rb == UR_GHOST && magic && umiro_race_first_class(reinterpret_cast<map_session_data*>(bl)) && umiro_race_cloaked(bl, false)) m *= 2.0;
-	if (ra == UR_GHOST && a != nullptr && umiro_race_first_class(a) && umiro_race_cloaked(a, true)) m *= 2.0;
+	if (rb == UR_GHOST && magic && umiro_race_kept(reinterpret_cast<map_session_data*>(bl)) && umiro_race_cloaked(bl, false)) m *= 2.0;
+	if (ra == UR_GHOST && a != nullptr && umiro_race_kept(a) && umiro_race_cloaked(a, true)) m *= 2.0;
 	// Earthlings: everything hurts twice as much.
 	if (rb == UR_EARTHLING) m *= 2.0;
 	// AquaFolk: a Frost Diver of a class that knows it does twice the damage.

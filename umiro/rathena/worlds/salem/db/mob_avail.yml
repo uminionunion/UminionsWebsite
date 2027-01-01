@@ -1121,3 +1121,5 @@ Body:
     Sprite: BANSHEE
   - Mob: UMI_WILD_E100
     Sprite: RAWREL
+  - Mob: FALLEN_WOE_WANDERER # CHANGEEEPATCH: looks like rAthena's Wanderer
+    Sprite: WANDER_MAN

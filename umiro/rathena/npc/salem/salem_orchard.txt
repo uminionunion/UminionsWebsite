@@ -22,10 +22,9 @@ umi_fild2,206,206,4	script	Orchard Keeper#umi	1_M_PAY_ELDER,{
 	mes "[Orchard Keeper]";
 	if (.@s == -1 && #UMIRO_ORCHARD_DAY == gettime(DT_YYYYMMDD)) {
 		mes "The orchard's safe for today, thanks to you.";
-		mes "Want a Union Apple Hat? 100 Apples and 20 Union Tokens (DEX +2, LUK +2, +5% damage to brutes).";
-		next;
-		if (select("Make the hat:Not now") == 2) close;
-		callsub S_Hat;
+		// CHANGEEEPATCH (Salem, 2027-01-01): "nope. only what we've covered so far." The crafted Union gear isn't sold for Union Tokens any more (~~"Want a Union Apple Hat? 100 Apples and 20 Union Tokens"~~, ~~callsub S_Hat~~).
+		mes "Come back tomorrow.";
+		close;
 	}
 	if (.@s == -1) {
 		if (#UMIRO_ORCHARD_DAY == gettime(DT_YYYYMMDD)) { mes "The orchard's safe for today, thanks to you. Come back tomorrow."; close; }

@@ -50,7 +50,13 @@ test('aRO and ScholahRO: game servers, ports 2650s and 2660s, own databases, Sal
   const docker = await read('umiro/rathena/Dockerfile');
   assert.match(docker, /sed -i 's\/\^#define MAX_SERVERS 5 \/#define MAX_SERVERS 30 \/' src\/login\/login\.hpp/);
   for (const world of ['aro', 'scholah']) {
-    assert.equal(await read(`umiro/rathena/worlds/${world}/scripts.conf`), await read('umiro/rathena/worlds/salem/scripts.conf'), `${world} runs Salem's scripts`);
+    // MiniPatchesAgain (Salem, 2026-12-31): Salem's Server switched the Union Skill Trainer off; aRO and ScholahRO keep it until Salem moves that change.
+    const salemConf = (await read('umiro/rathena/worlds/salem/scripts.conf')).replace(/\/\/ Salem \(2026-12-31, MiniPatchesAgain\): "turn off entirely[^\n]*\n\/\/(npc: npc\/custom\/umiro\/salem\/salem_skills\.txt\n)/, '$1');
+    // ~~MiniChangeAgain: Salem's doubled Training Grounds monsters are Salem's (and Loki's) alone~~: CHANGEEEPATCH took the double out
+    // again, so Salem's scripts.conf no longer has that line.
+    // CHANGEEEPATCH: the Fallen WoE Wanderers are Salem's Server's alone (Salem: "each one of Salem's Server (only)").
+    const salemConf2 = salemConf.replace(/\/\/ The Fallen WoE Wanderers[^\n]*\nnpc: npc\/custom\/umiro\/salem\/salem_fallen_wanderers\.txt\n/, '');
+    assert.equal(await read(`umiro/rathena/worlds/${world}/scripts.conf`), salemConf2, `${world} runs Salem's scripts`);
   }
 });
 

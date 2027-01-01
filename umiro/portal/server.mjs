@@ -7,6 +7,7 @@
 //   POST /umiro/api/session-login -> the member already signed in to Uminion logs in to the game without typing it again (Salem, 2026-12-27)
 //   POST /umiro/api/athena/episode -> play an earlier episode of Athena's Server  { step }  (0 = the newest; Salem, 2026-12-27)
 //   POST /umiro/api/athena/revive  -> bring back a character that died on Athena's last episode, for 100 Union Tokens  { charId }
+//   POST /umiro/api/characters/fast-delete -> user ids 1 and 3 only: end a character's deletion countdown now  { world, charId }
 //   GET  /umiro/api/races?world=odin -> the races that world's creation screen offers, and whether their powers count (public)
 //   GET  /umiro/api/skulls?world=salem -> names of players on Salem's Server with a red skull now (the game page draws it) (public)
 //   WS   /umiro/ws/<world>:<port>  -> WebSocket <-> TCP bridge for the browser game client (roBrowser), allow-listed
@@ -27,7 +28,7 @@ import {
   WORLDS, WORLD_IDS, salemLike, worldOpenTo, buildTargetMap, wsTargetFromPath, gameUsernameFor, checkGamePassword, readTokenCookie, woeStatus, woeScheduleFor, parseIdList, episodeFromMapreg, episodeStepName,
   pvpStatus, athenaUnlocks, athenaStepName, ATHENA_STEPS, athenaWorldOf, athenaNewestOpen, athenaJobStep, ATHENA_UNLOCKS, ATHENA_READY_STEPS, ATHENA_LAST_STEP, ATHENA_RENEWAL_STEP, ANON_PREFIX, rewriteMakeCharName, UMIRO_RACES_PICKABLE, racesForWorld, UMIRO_GHOST, GHOST_TOKENS,
   LOGIN_PORTS, LOGIN_CLIENT_PACKETS, readLoginPacket, rewriteLoginPacket, refuseLoginPacket, newGameKey, UMIRO_TEAMS, creationLook,
-  TOKENS_AUTO_STEP, tokensOn, TOKEN_LOG_DAYS, TOKEN_ERROR_LOG_DAYS,
+  TOKENS_AUTO_STEP, tokensOn, TOKEN_LOG_DAYS, TOKEN_ERROR_LOG_DAYS, canFastDelete,
 } from './lib.mjs';
 
 const env = process.env;
@@ -836,6 +837,12 @@ export async function reviveAthena(accountId, charId) {
       else await conn.query(`UPDATE ${T(r.src)} SET amount = amount - ? WHERE id = ?`, [take, r.id]);
       need -= take;
     }
+    // CHANGEEEPATCH (Salem, 2027-01-01): "be sure all these charges are getting logged and user id 1 admin can see them cause theyre
+    // logged that these people paid before they got their items". The charge is written to the world's umiro_token_spend in this same
+    // transaction, before the character comes back; processTokenSpends sends it to uminion.com like the NPCs' purchases (the wallet log
+    // in Admin Hub -> Store -> unionTokens, user id 1 only).
+    await conn.query(`INSERT INTO ${T('umiro_token_spend')} (account_id, char_id, char_name, tokens, have, what, source) VALUES (?, ?, ?, ?, ?, ?, 'game')`,
+      [accountId, charId, String(dead.name).slice(0, 30), price, have, `Revive of ${dead.name} on Athena's Server`.slice(0, 120)]);
     await conn.query(`UPDATE ${T('umiro_athena_dead')} SET revived_at = UTC_TIMESTAMP() WHERE char_id = ?`, [charId]);
     await conn.query(`INSERT INTO ${T('umiro_athena_revives')} (account_id, revives, last_at) VALUES (?, 1, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE revives = revives + 1, last_at = UTC_TIMESTAMP()`, [accountId]);
     await conn.query(`UPDATE ${T('char')} SET hp = max_hp, sp = max_sp WHERE char_id = ?`, [charId]);
@@ -926,7 +933,7 @@ export async function handle(req, res) {
       if (req.method === 'GET') {
         const account = await findAccount(who.member.id);
         // login: 'uminion' = the game takes the Uminion username and password (round 152); the window says so.
-        return send(res, 200, { member: who.member.username, hasAccount: Boolean(account), gameUsername: account?.userid ?? gameUsernameFor(who.member.username), locked: account ? Number(account.state) !== 0 : false, login: 'uminion', athena: await athenaForMember(account?.account_id) });
+        return send(res, 200, { fastDelete: canFastDelete(who.member.id), member: who.member.username, hasAccount: Boolean(account), gameUsername: account?.userid ?? gameUsernameFor(who.member.username), locked: account ? Number(account.state) !== 0 : false, login: 'uminion', athena: await athenaForMember(account?.account_id) });
       }
       if (rateLimited(who.member.id)) return send(res, 429, { error: 'Too many tries. Wait a minute and try again.' });
       let body;
@@ -1046,6 +1053,30 @@ export async function handle(req, res) {
       await logEvent('warn', null, `Account ${who.member.id} ${banned ? 'banned' : 'unbanned'} game account ${accountId}.`);
       return send(res, 200, { ok: true, accountId, banned });
     }
+    if (url.pathname === '/umiro/api/characters/fast-delete') {
+      // CHANGEEEPATCH (Salem, 2027-01-01): user ids 1 and 3 hold a character that sits out its deletion countdown on the character
+      // screen; the game page asks here to end the countdown now, then sends the game's own final delete (the character server does the
+      // deleting, as after a full countdown). Only a countdown already started, only for their own character, only while it is not in
+      // the game.
+      if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
+      if (!sameOrigin(req)) return send(res, 403, { error: 'Not allowed from this page.' });
+      const who = await memberFromRequest(req);
+      if (who.status !== 200) return send(res, who.status === 503 ? 503 : 401, { error: 'Log in to Uminion first.' });
+      if (!canFastDelete(who.member.id)) return send(res, 403, { error: 'Only user ids 1 and 3 can fast forward a deletion.' });
+      if (rateLimited(`fastdel:${who.member.id}`, 30)) return send(res, 429, { error: 'Too many tries. Wait a minute and try again.' });
+      let body;
+      try { body = await readJson(req); } catch { return send(res, 400, { error: 'Bad request.' }); }
+      const world = String(body?.world || '');
+      const charId = Number(body?.charId);
+      if (!config.worldDb[world] || !Number.isInteger(charId) || charId < 1) return send(res, 400, { error: 'Bad request.' });
+      const account = await findAccount(who.member.id);
+      if (!account) return send(res, 404, { error: 'No game account.' });
+      const [done] = await db().query(`UPDATE ${worldTable(world, 'char')} SET delete_date = UNIX_TIMESTAMP() - 1 WHERE char_id = ? AND account_id = ? AND delete_date > 0 AND online = 0`,
+        [charId, account.account_id]);
+      if (!done.affectedRows) return send(res, 409, { error: 'That character is not waiting to be deleted.' });
+      await logEvent('info', world, `User id ${who.member.id} fast forwarded the deletion of character ${charId} (game account ${account.account_id}).`);
+      return send(res, 200, { ok: true });
+    }
     if (url.pathname === '/umiro/api/athena/episode' || url.pathname === '/umiro/api/athena/revive') {
       // Athena's Server, for the signed-in member (Salem, 2026-12-27): the earlier episode they play, and the 100-token revive.
       if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
@@ -1150,8 +1181,10 @@ const plain = (text, max = 200) => String(text || '').replace(/[^\x20-\x7e]/g, '
 let lastAthenaStep = 0;
 let lastTokensOn = null;
 async function tokenSettings() {
-  let adminOn = false;
-  try { const [[r]] = await db().query(`SELECT v FROM ${loginTable('umiro_settings')} WHERE k = 'tokens_on'`); adminOn = r?.v === '1'; } catch { /* not made yet */ }
+  // Salem (2026-12-31, MiniPatchesAgain): "we are able to turn it on now". The switch starts on: until the admin switches it off in the
+  // Admin Hub (which writes '0'), Union Tokens and the unionDollar exchange are on, on every world.
+  let adminOn = true;
+  try { const [[r]] = await db().query(`SELECT v FROM ${loginTable('umiro_settings')} WHERE k = 'tokens_on'`); adminOn = r ? r.v === '1' : true; } catch { /* not made yet: on */ }
   if (!lastAthenaStep) {
     try {
       const [rows] = await db().query(`SELECT varname, value FROM \`${config.worldDb.odin.replace(/`/g, '')}\`.mapreg WHERE varname IN ('$umi_episode', '$umi_chapter') AND \`index\` = 0`);
@@ -1178,7 +1211,7 @@ export async function setTokensAdmin(on, who) {
 async function logToken(world, row, step, level, message, memberId = null) {
   try {
     await db().query(`INSERT INTO ${loginTable('umiro_token_log')} (at, world, exchange_id, member_id, account_id, char_name, dollars, tokens, step, level, message) VALUES (UTC_TIMESTAMP(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [world, Number(row.id), memberId, Number(row.account_id || 0) || null, plain(row.char_name, 30), Number(row.dollars || 0), Number(row.tokens || row.dollars * 10 || 0), step, level, plain(message, 300)]);
+      [world, Number(row.id), memberId, Number(row.account_id || 0) || null, plain(row.char_name, 30), Number(row.dollars || 0), Number(row.tokens || row.dollars || 0), step, level, plain(message, 300)]);
   } catch { /* the purchase itself goes on; its row in the world's table keeps its state */ }
 }
 /** Notes each paid purchase whose tokens the game has handed over (credited), once. */

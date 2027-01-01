@@ -73,7 +73,7 @@ async function player(tag, gm) {
   mc.ws.once('close', () => clearInterval(tick));
   mc.ws.on('message', (data) => {
     for (let i = 0; i + 18 <= data.length; i++)
-      if (data.readUInt16LE(i) === 0x0091 && /^[a-z0-9_]+\.gat$/.test(data.toString('latin1', i + 2, i + 18).replace(/\0.*$/, '')))
+      if (data.readUInt16LE(i) === 0x0091 && /^[a-z0-9_-]+\.gat$/.test(data.toString('latin1', i + 2, i + 18).replace(/\0.*$/, '')))
         setTimeout(() => { if (mc.ws.readyState === 1) mc.ws.send(u16(0x007d)); }, 400);
   });
   return { tag, aid, mc, charName, cookie, cmd: async (text, ms = 900) => { chat(mc, charName, text); await sleep(ms); } };

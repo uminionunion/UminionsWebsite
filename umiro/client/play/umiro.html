@@ -71,6 +71,13 @@
 					var n = Math.floor(Number(missing));
 					return n > 0 && n <= 10000 ? this.send({ type: 'umiro:buy-tokens', tokens: n }) : false;
 				},
+				// CHANGEEEPATCH (Salem, 2027-01-01): user ids 1 and 3 may hold a character that sits out its deletion countdown to fast
+				// forward it (robrowser/patch-umiro-ui.mjs, part 16). canFastDelete is set below from the portal's answer for this member.
+				canFastDelete: false,
+				endDeleteCountdown: function (charId) {
+					return fetch('/umiro/api/characters/fast-delete', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ world: id, charId: Number(charId) }) }).then(function (r) { return r.ok; }).catch(function () { return false; });
+				},
 				world: function (next) {
 					if (!window.UMIRO_WORLDS[next] || next === id || (next === 'odin' && id === 'odinre')) return false;
 					if (this.send({ type: 'umiro:world', world: next })) return true;
@@ -78,6 +85,8 @@
 					return true;
 				}
 			};
+			fetch('/umiro/api/account', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; })
+				.then(function (a) { window.umiroBridge.canFastDelete = Boolean(a && a.fastDelete); }).catch(function () {});
 			window.UMIRO_NO_USERCONFIG = true; // umiRO keeps hotkeys in the browser (no /userconfig/load on the website)
 			// Phones (round 152): a phone screen has 2 to 3 device pixels per CSS pixel. Drawing the 3D world at all of them is slow
 			// and drains the battery, so on a touch screen the world is drawn at 1.5 device pixels per CSS pixel at most (roBrowser's

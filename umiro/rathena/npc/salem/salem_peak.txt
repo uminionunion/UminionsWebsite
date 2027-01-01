@@ -18,9 +18,11 @@ umi_peak,0,0	monster	Peak Wolf	31010,35,5000,0,0
 umi_peak,204,199,4	script	Peak Hermit#umi	4_M_SAGE_A,{
 	.@today = gettime(DT_YYYYMMDD);
 	mes "[Peak Hermit]";
-	mes "Few climb this high. The harpies and wolves shed fine feathers; bring me 10 and 50 Union Tokens, and I'll make you Union Wings.";
+	// CHANGEEEPATCH (Salem, 2027-01-01): "nope. only what we've covered so far." The crafted Union gear isn't sold for Union Tokens any more (~~"bring me 10 and 50 Union Tokens, and I'll make you Union Wings"~~; the
+	// empty first option keeps the case numbers below).
+	mes "Few climb this high. The harpies and wolves shed fine feathers.";
 	next;
-	switch (select("Make Union Wings (10 feathers, 50 tokens):Peak Patrol (daily):Tell me about the Peak Warden:The Peak's Secret:Goodbye")) {
+	switch (select(":Peak Patrol (daily):Tell me about the Peak Warden:The Peak's Secret:Goodbye")) {
 	case 1:
 		mes "[Peak Hermit]";
 		mes "Everything bought with Union Tokens comes from ^0000FFSalem^000000 now, outside the Payon weapon shop. Union Wings (10 feathers and 50 tokens) is there."; close; // round 153
