@@ -63,7 +63,21 @@ export function useCustomButtonPager({ page, setPage, isMobile, mobileSection }:
       setPage(scrollPage);
     }, 200);
   };
-  return { scrollRef, store, renderRef, pageHeight, onScroll, isMobile };
+  /**
+   * W.011 (Salem, 2027-01-01: "when i click right page to next page for 10,000buttons; it doesnt always change"): the page buttons now start
+   * from the page on screen (the store) and always scroll there themselves. Before, they started from the hub's page, which catches up
+   * 200 ms after scrolling stops, so a press soon after scrolling asked for the page already shown and nothing moved.
+   */
+  const goTo = (target: number) => {
+    const next = Math.max(1, Math.min(CUSTOM_BUTTON_PAGE_COUNT, Math.round(target)));
+    if (commitRef.current) { window.clearTimeout(commitRef.current); commitRef.current = null; }
+    store.set(next);
+    scrollRef.current?.scrollTo({ top: (next - 1) * pageHeight, behavior: isMobile ? 'auto' : 'smooth' });
+    if (isMobile) scrollDrivenRef.current = next !== page;
+    setPage(next);
+  };
+  const step = (delta: number) => goTo(store.get() + delta);
+  return { scrollRef, store, renderRef, pageHeight, onScroll, isMobile, goTo, step };
 }
 
 // README 13.055 (Salem, question I, a TRIAL): the "book" look. The scrollbar sits in the MIDDLE of the four columns (two

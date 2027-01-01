@@ -97,9 +97,9 @@ test('the window: umiRO-style header, switch left of a plain X, share left, unio
   assert.doesNotMatch(modal, /rounded-full bg-black text-white ring-1 ring-white\/20 hover:bg-gray-800" data-waterfall-close/, 'no circle behind the X');
   assert.match(await src('features/waterfall/waterfall-look.ts'), /rounded-full border-0 bg-transparent shadow-none/, "the X like umiRO's");
   const spot = await src('features/waterfall/WaterfallUnionSpot.tsx');
-  for (const piece of ['Your unionSpot in "Looking for Work"', 'placeholder="Role?"', 'Years', 'Months', 'Notes (Max: {MAX_NOTES}; to get a Hirer to look at your Resumé)', 'Upload Resumé',
+  for (const piece of ['Your unionSpot in:<br />Looking for Work', 'placeholder="Role?"', 'Years', 'Months', 'Notes (Max: ${MAX_NOTES}; to get a Hirer to look at your Resumé). Pro-Tip: Shift+Enter = a new line. Enter = New Note.', 'Upload Resumé',
     'Wage Multipliers:', 'Add a role', 'How many Trades?', 'Which Trade?', 'Degree/Field of Study?', 'Another Degree?', 'Main Language:', 'Multilingual?', 'Which Languages?', 'Save my Tile',
-    "I'm an AI agent looking for work", "event.key === 'Enter' && !event.shiftKey"]) assert.ok(spot.includes(piece), piece);
+    "I'm an AI agent looking for work", 'if (event.shiftKey)', 'Desired Location To Work:', 'placeholder="Town/City/State"', 'Looking For:', "['onscene', 'On-Scene']"]) assert.ok(spot.includes(piece), piece);
   for (const gone of ['Kind of place', 'Skills, licences, certificates', 'Your CV in a few lines']) assert.ok(!spot.includes(gone) && !modal.includes(gone), `removed: ${gone}`);
   const tiles = await src('features/waterfall/WaterfallTiles.tsx');
   for (const piece of ['data-waterfall-resume', 'data-waterfall-mail', 'data-waterfall-ai-mail', 'Only for Businesses. Apply to be a Business Today:', 'data-waterfall-tile-min', 'data-waterfall-more'])
@@ -116,4 +116,40 @@ test('the window: umiRO-style header, switch left of a plain X, share left, unio
   assert.match(css, /::placeholder \{ color: #d1d5db !important/, 'readable hints');
   const admin = await src('features/waterfall/WaterfallAdminPanel.tsx');
   assert.ok(admin.includes("['resumes', 'Resumés'], ['min', 'Min']") && admin.includes('/api/waterfall/admin/min-base'));
+});
+
+test('W.011 (v5.01.11 MinatureeeePatch, Salem A–O): the window pieces and the 10,000-button page arrows', async () => {
+  const modal = await src('features/waterfall/WaterfallModal.tsx');
+  const header = modal.slice(modal.indexOf('data-waterfall-header'), modal.indexOf('data-waterfall-info'));
+  assert.ok(header.indexOf('data-waterfall-title') < header.indexOf('data-waterfall-intro') && header.indexOf('<div className="min-w-0">') < header.indexOf('data-waterfall-intro'), 'A: beside the logo, under the title');
+  assert.ok(modal.indexOf('data-waterfall-close') < modal.indexOf('data-waterfall-messages') && modal.includes('data-waterfall-unread'), 'F: Messages under the X with its tick');
+  const share = await src('features/waterfall/WaterfallSharePanel.tsx');
+  assert.ok(!share.includes('<p className={`mb-1 ${note}`}>Pictures are cleaned'), 'B: the pictures note is gone');
+  assert.ok(share.includes("const need = business ? '(Required:)' : '(Optional:)'") && share.includes('placeholder={`${need} Company website`}'), 'C');
+  assert.ok(share.includes('(me.postsLeft < 10 || me.appliesLeft < 10)'), 'D');
+  assert.ok(share.includes('text-sm text-pink-300" onClick'), 'E: the ticker in the label pink');
+  assert.ok(!share.includes('data-waterfall-messages') && !share.includes('data-waterfall-hide-shares'), 'F, G: moved out');
+  assert.ok(share.includes('Hiring? Your Business Card:') && share.includes('mt-auto flex flex-col-reverse'), 'H: bottom left, opening upward');
+  assert.ok(share.indexOf('5. my postings') < share.indexOf('data-waterfall-business-card'), 'H: after My postings, at the bottom');
+  const setting = await src('features/waterfall/WaterfallSharesSetting.tsx');
+  assert.ok(setting.includes('checked={hide ?? true}') && (await src('features/profile/MainUhubFeatureV001ForSettingsView.tsx')).includes('<WaterfallSharesSetting />'), 'G: in Settings, on by default');
+  const spot = await src('features/waterfall/WaterfallUnionSpot.tsx');
+  assert.ok(spot.includes('No picture, name, or gender; just what you do and have done.') && !spot.includes('me.profile.code'), 'J');
+  assert.ok(spot.includes("notesOf(role).length >= MAX_NOTES - 1 || notesLeft(role) <= 200"), 'L');
+  assert.ok(spot.indexOf('data-waterfall-months') < spot.indexOf('data-waterfall-upload-resume') && spot.indexOf('data-waterfall-upload-resume') < spot.indexOf('data-waterfall-notes'), 'M: Resumé beside Months');
+  assert.ok(spot.includes('className={tabLike} data-waterfall-multipliers-button') && spot.includes('className={tabLike} data-waterfall-add-role'), 'N');
+  assert.ok(!spot.includes("each umiMail to you costs them"), 'O');
+  // the notes box: bullets inside it
+  const { notesToText, textToNotes } = await import('data:text/javascript,' + encodeURIComponent(
+    spot.slice(spot.indexOf("const BULLET = '"), spot.indexOf('const WORK_MODES')).replace(/export /g, '').replace(/: string\[\]/g, '').replace(/\(text: string\)/, '(text)').replace(/\(notes\)/, '(notes)')
+    + '\nexport { notesToText, textToNotes };'));
+  assert.equal(notesToText(['one', 'two\nmore']), '• one\n• two\n  more');
+  assert.deepEqual(textToNotes('• one\n• two\n  more\n• '), ['one', 'two\nmore']);
+  assert.deepEqual(textToNotes('typed without a bullet'), ['typed without a bullet']);
+  // the 10,000-button page arrows start from the page on screen and always scroll there
+  const grid = await src('features/custom-buttons/CustomButtonGrid.tsx');
+  assert.ok(grid.includes('const goTo = (target: number)') && grid.includes('const step = (delta: number) => goTo(store.get() + delta);'));
+  const hub = await src('features/profile/MainUhubFeatureV001ForMyProfileModal.tsx');
+  assert.ok(hub.includes('setCustomizableButtonPage: customButtonPager.goTo') && hub.includes('onActivate={slot => activateCustomButton(slot, page)') && hub.includes('customButtonPager.step(1)'));
+  assert.ok((await src('features/auth/AuthModal.tsx')).includes('UNIONWATERFALL#11:> Job pictures and screenshots'), 'B: in the terms');
 });

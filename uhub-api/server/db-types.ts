@@ -305,7 +305,8 @@ export interface Users {
   is_high_business_user?: Generated<number>; // 1 = High Business ($20 a month in unionDollars) running now
   is_high_high_business_user?: Generated<number>; // 1 = High-High Business ($100 a week) running now
   is_high_high_high_business_user?: Generated<number>; // 1 = High-High-High Business ($100 a day) running now
-  waterfall_hide_shares?: Generated<number>; // W.002: 1 = job shares hidden from the profile U$ grid (README-UnionWaterfall11.md)
+  waterfall_hide_shares?: Generated<number>; // W.002: ~~1 = job shares hidden from the profile U$ grid~~ (W.011: no longer read; see waterfall_show_shares)
+  waterfall_show_shares?: Generated<number>; // W.011 (Salem G): 1 = job shares shown on the profile U$ grid; 0 (the default) = hidden
   signed_up_at?: string | null; // 13.045: sign-up time (UTC) for "came back after 1/7/30 days"; NULL for older accounts
 }
 
@@ -1332,7 +1333,8 @@ export interface WaterfallTierPayments { id: Generated<number>; user_id: number;
   approved_when_bought: Generated<number>; refunded_at: string | null; } // W.010: bought before user id 1 approved the business? refunded by user id 1?
 export interface WaterfallSeen { day: string; viewer: string; target_kind: string; target_id: number; action: Generated<string>; }
 export interface WaterfallDaily { day: string; target_kind: string; target_id: number; views: Generated<number>; clicks: Generated<number>; contributions: Generated<number>; top3: Generated<number>; featured: Generated<number>; }
-export interface WaterfallThreads { id: Generated<number>; business_user_id: number; worker_user_id: number; profile_id: number | null; post_id: number | null; revealed: Generated<number>; created_at: Generated<string>; last_at: Generated<string>; }
+export interface WaterfallThreads { id: Generated<number>; business_user_id: number; worker_user_id: number; profile_id: number | null; post_id: number | null; revealed: Generated<number>; created_at: Generated<string>; last_at: Generated<string>;
+  business_read_at: string | null; worker_read_at: string | null; } // W.011: when each side last read it
 export interface WaterfallMessages { id: Generated<number>; thread_id: number; from_user_id: number; body: string; created_at: Generated<string>; }
 export interface WaterfallBans { id: Generated<number>; user_id: number; kind: string; until: string | null; reason: string | null; banned_by: number | null; created_at: Generated<string>; lifted_at: string | null; lifted_by: number | null; }
 export interface WaterfallReports { id: Generated<number>; post_id: number | null; profile_id: number | null; reporter_id: number; reason: string | null; status: Generated<string>; created_at: Generated<string>; handled_at: string | null; }
@@ -1343,6 +1345,7 @@ export interface WaterfallRoles {
   id: Generated<number>; profile_id: number; user_id: number | null; position: Generated<number>; role: string; months: Generated<number>; notes_json: string | null;
   trades_json: string | null; degrees_json: string | null; main_language: Generated<string>; multilingual: Generated<number>; languages: string | null;
   resume_path: string | null; resume_kind: string | null; resume_at: string | null; is_example: Generated<number>; created_at: Generated<string>; updated_at: string | null;
+  desired_location: string | null; work_modes: string | null; // W.011 (Salem J)
 }
 export interface WaterfallResumeLog { id: Generated<number>; business_user_id: number; role_id: number | null; worker_user_id: number | null; action: string; detail: string | null; created_at: Generated<string>; }
 export interface WaterfallAiMails { id: Generated<number>; business_user_id: number; role_id: number; worker_user_id: number | null; tokens: number; ref: string; created_at: Generated<string>; }

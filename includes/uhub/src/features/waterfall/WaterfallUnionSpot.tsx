@@ -31,7 +31,26 @@ export function previewMin(role: RoleForm, base: { hourlyCents: number; yearlyCe
   const factor = multiplier * (1 + percent / 100);
   return `${money(Math.round(base.hourlyCents * factor))}/hr and/or ${money(Math.round(base.yearlyCents * factor))}+`;
 }
-const emptyRole = (): RoleForm => ({ role: '', years: 0, months: 0, notes: [''], trades: [], degrees: [], mainLanguage: 'English', multilingual: false, languages: '' });
+const emptyRole = (): RoleForm => ({ role: '', years: 0, months: 0, notes: [''], notesText: '', trades: [], degrees: [], mainLanguage: 'English', multilingual: false, languages: '',
+  desiredLocation: '', workModes: [] });
+/**
+ * W.011 (Salem K): the notes are one big box with the bullets inside it. Each note starts with "• " on its own line; Shift+Enter adds a line
+ * inside the note (it starts with two spaces, no bullet); Enter starts the next note (7 at most).
+ */
+const BULLET = '• ';
+const SOFT = '  ';
+export const notesToText = (notes: string[]) => notes.filter(n => n.trim()).map(n => BULLET + n.split('\n').join('\n' + SOFT)).join('\n');
+export function textToNotes(text: string): string[] {
+  const notes: string[] = [];
+  for (const line of text.replace(/\r/g, '').split('\n')) {
+    if (line.startsWith('•') || !notes.length) notes.push(line.replace(/^•\s?/, ''));
+    else notes[notes.length - 1] += '\n' + line.replace(/^ {1,2}/, '');
+  }
+  return notes.map(n => n.replace(/\s+$/, '')).filter(n => n.trim());
+}
+const WORK_MODES: [RoleForm['workModes'][number], string][] = [['remote', 'Remote'], ['hybrid', 'Hybrid'], ['onscene', 'On-Scene']];
+// W.011 (Salem N): "Wage Multipliers:" and "Add a role" look like the "Looking for Workers" tab when it is not picked (~~light yellow / light green~~)
+const tabLike = 'inline-flex items-center gap-1 rounded border border-gray-600 bg-transparent px-2 py-1 text-xs font-bold text-white hover:border-pink-300 sm:text-sm';
 
 type Props = { me: Me | null; onChanged: () => void };
 
@@ -52,31 +71,33 @@ export default function WaterfallUnionSpot({ me, onChanged }: Props) {
     if (!me) return;
     setIsAi(!!me.profile?.isAi);
     setRoles(me.roles?.length ? me.roles.map(r => ({ id: r.id, role: r.role, years: Math.floor(r.months / 12), months: r.months % 12, notes: r.notes.length ? r.notes : [''],
+      notesText: notesToText(r.notes), desiredLocation: r.desiredLocation || '', workModes: r.workModes || [],
       trades: r.trades.map(t => ({ name: t.name, years: Math.floor(t.months / 12), months: t.months % 12 })), degrees: r.degrees, mainLanguage: r.mainLanguage || 'English',
       multilingual: r.multilingual, languages: r.languages || '', hasResume: r.hasResume, resumeKind: r.resumeKind, min: r.min })) : [emptyRole()]);
   }, [me]);
 
   const change = (index: number, patch: Partial<RoleForm>) => setRoles(list => list.map((r, i) => (i === index ? { ...r, ...patch } : r)));
-  const notesLeft = (role: RoleForm) => NOTES_CHARS - role.notes.reduce((s, n) => s + n.length, 0);
-  const setNote = (index: number, n: number, text: string) => {
-    const role = roles[index];
-    const room = notesLeft(role) + role.notes[n].length;
-    change(index, { notes: role.notes.map((x, j) => (j === n ? text.slice(0, room) : x)) });
+  const notesOf = (role: RoleForm) => textToNotes(role.notesText);
+  const notesLeft = (role: RoleForm) => NOTES_CHARS - notesOf(role).reduce((s, n) => s + n.length, 0);
+  const setNotesText = (index: number, value: string) => {
+    let text = value;
+    if (text && !text.startsWith('•')) text = BULLET + text; // the first note gets its bullet as soon as anything is typed
+    if (textToNotes(text).reduce((s, n) => s + n.length, 0) > NOTES_CHARS) return showUhubToast(`Notes can hold ${NOTES_CHARS.toLocaleString('en-US')} characters.`, { tone: 'orange' });
+    change(index, { notesText: text });
+  };
+  const insertAtCaret = (index: number, event: React.KeyboardEvent<HTMLTextAreaElement>, piece: string) => {
+    const box = event.currentTarget;
+    const { selectionStart: a, selectionEnd: b, value } = box;
+    setNotesText(index, value.slice(0, a) + piece + value.slice(b));
+    window.setTimeout(() => { box.selectionStart = box.selectionEnd = a + piece.length; }, 0);
   };
   // Salem: "hard return = a new bullet (max 7), soft return = a line break inside the bullet"
-  const noteKey = (index: number, n: number, event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    const role = roles[index];
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      if (role.notes.length >= MAX_NOTES) { showUhubToast(`Up to ${MAX_NOTES} notes (Shift+Enter starts a new line inside this one).`, { tone: 'orange' }); return; }
-      const notes = [...role.notes.slice(0, n + 1), '', ...role.notes.slice(n + 1)];
-      change(index, { notes });
-      window.setTimeout(() => noteRefs.current[`${index}:${n + 1}`]?.focus(), 0);
-    } else if (event.key === 'Backspace' && !role.notes[n] && role.notes.length > 1) {
-      event.preventDefault();
-      change(index, { notes: role.notes.filter((_, j) => j !== n) });
-      window.setTimeout(() => noteRefs.current[`${index}:${Math.max(0, n - 1)}`]?.focus(), 0);
-    }
+  const noteKey = (index: number, event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    if (event.shiftKey) { insertAtCaret(index, event, '\n' + SOFT); return; }
+    if (notesOf(roles[index]).length >= MAX_NOTES) { showUhubToast(`Up to ${MAX_NOTES} notes (Shift+Enter starts a new line inside this one).`, { tone: 'orange' }); return; }
+    insertAtCaret(index, event, event.currentTarget.value ? '\n' + BULLET : BULLET);
   };
   const setTradeCount = (index: number, count: number) => {
     const role = roles[index];
@@ -96,7 +117,8 @@ export default function WaterfallUnionSpot({ me, onChanged }: Props) {
     setSaving(true);
     try {
       const answer = await putJson<{ saved: boolean; ids: number[]; looking: boolean }>('/api/waterfall/roles', {
-        isAi, roles: roles.map(r => ({ id: r.id, role: r.role, years: r.years, months: r.months, notes: r.notes.filter(n => n.trim()), trades: r.trades.filter(t => t.name.trim()),
+        isAi, roles: roles.map(r => ({ id: r.id, role: r.role, years: r.years, months: r.months, notes: textToNotes(r.notesText), trades: r.trades.filter(t => t.name.trim()),
+          desiredLocation: r.desiredLocation, workModes: r.workModes,
           degrees: r.degrees, mainLanguage: r.mainLanguage, multilingual: r.multilingual, languages: r.languages })),
       });
       setRoles(list => list.map((r, i) => ({ ...r, id: answer.ids[i] ?? r.id })));
@@ -140,11 +162,11 @@ export default function WaterfallUnionSpot({ me, onChanged }: Props) {
   const until = me?.profile?.lookingUntil ? new Date(me.profile.lookingUntil).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
   return (
     <aside className="flex min-h-0 flex-col gap-2 overflow-y-auto p-2 text-white" data-waterfall-unionspot>
-      <h3 className="text-base font-extrabold text-white sm:text-lg">Your unionSpot in "Looking for Work"</h3>
+      {/* W.011 (Salem I, J): "Your unionSpot in:" then "Looking for Work" on its own line; the note without the tile code and tier */}
+      <h3 className="text-base font-extrabold leading-tight text-white sm:text-lg" data-waterfall-unionspot-title>Your unionSpot in:<br />Looking for Work</h3>
       <p className={note}>
-        No picture, name, gender or location: just what you do and have done. Each role is its own tile (up to {maxRoles}).
+        No picture, name, or gender; just what you do and have done. Each role is its own tile (up to {maxRoles}).
         {me?.profile?.looking ? (me.profile.streakKeepsListed ? ' Your sharing streak keeps your tiles up.' : until ? ` Your tiles show until ${until}, or longer with a sharing streak (10+ shares a week).` : '') : ''}
-        {me?.profile ? ` · ${me.profile.code}` : ''} · {me?.tierName}
       </p>
       <input ref={resumeInput} type="file" accept={RESUME_ACCEPT} className="hidden" onChange={e => void uploadResume(e.target.files?.[0])} data-waterfall-resume-input />
       {roles.map((role, index) => (
@@ -154,40 +176,39 @@ export default function WaterfallUnionSpot({ me, onChanged }: Props) {
             <span className="text-xs text-amber-200 sm:text-sm" title="The least this role should pay">Min: {previewMin(role, base)}</span>
           </div>
           <input value={role.role} onChange={e => change(index, { role: e.target.value.slice(0, 80) })} placeholder="Role?" className={smallField} data-waterfall-role-name />
-          <div className="mt-1 grid grid-cols-2 gap-1">
+          <div className="mt-1 grid grid-cols-[1fr_1fr_auto] items-center gap-1">
             <label className="flex items-center gap-1 text-xs text-white sm:text-sm">Years
               <input type="number" min={0} max={80} value={role.years || ''} onChange={e => change(index, { years: Math.max(0, Math.min(80, Math.floor(Number(e.target.value) || 0))) })} className={smallField} data-waterfall-years /></label>
             <label className="flex items-center gap-1 text-xs text-white sm:text-sm">Months
               <input type="number" min={0} max={11} value={role.months || ''} onChange={e => change(index, { months: Math.max(0, Math.min(11, Math.floor(Number(e.target.value) || 0))) })} className={smallField} data-waterfall-months /></label>
+            {/* W.011 (Salem M): this tile's Resumé, right of Months (~~under the notes~~) */}
+            <button type="button" disabled={uploading !== null} onClick={() => void pickResume(index)} className="inline-flex items-center gap-1 rounded border border-sky-400/70 bg-black px-2 py-1 text-xs text-sky-100 disabled:opacity-50 sm:text-sm" data-waterfall-upload-resume>
+              <Upload className="h-3.5 w-3.5" />{uploading && uploading === role.id ? 'Saving…' : role.hasResume ? 'Replace Resumé' : 'Upload Resumé'}</button>
           </div>
-          <div className="mt-1.5 rounded border border-gray-700 p-1.5" data-waterfall-notes>
-            <p className="mb-1 text-xs font-semibold text-white sm:text-sm">Notes (Max: {MAX_NOTES}; to get a Hirer to look at your Resumé)</p>
-            <ul className="space-y-1">
-              {role.notes.map((text, n) => (
-                <li key={n} className="flex items-start gap-1"><span className="mt-1 text-amber-300">•</span>
-                  <textarea ref={el => { noteRefs.current[`${index}:${n}`] = el; }} value={text} rows={Math.min(4, Math.max(1, text.split('\n').length))}
-                    onChange={e => setNote(index, n, e.target.value)} onKeyDown={e => noteKey(index, n, e)} placeholder={n === 0 ? 'What you did (Enter = a new note, Shift+Enter = a new line)' : 'Another note'}
-                    className={`${smallField} resize-none`} data-waterfall-note={n} />
-                </li>
-              ))}
-            </ul>
-            <div className="mt-1 flex flex-wrap items-center justify-between gap-1">
-              <span className={note}>{role.notes.length}/{MAX_NOTES} notes · {notesLeft(role)} characters left</span>
-              <span className="flex items-center gap-1">
-                {role.hasResume && role.id && <>
-                  <a href={`/api/waterfall/roles/${role.id}/resume`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-xs text-sky-200 underline"><FileText className="h-3.5 w-3.5" /> Resumé</a>
-                  <button type="button" onClick={() => void removeResume(role.id!)} aria-label="Remove the Resumé" className="bg-transparent text-gray-300"><X className="h-3.5 w-3.5" /></button>
-                </>}
-                <button type="button" disabled={uploading !== null} onClick={() => void pickResume(index)} className="inline-flex items-center gap-1 rounded border border-sky-400/70 bg-black px-2 py-0.5 text-xs text-sky-100 disabled:opacity-50 sm:text-sm" data-waterfall-upload-resume>
-                  <Upload className="h-3.5 w-3.5" />{uploading && uploading === role.id ? 'Saving…' : role.hasResume ? 'Replace Resumé' : 'Upload Resumé'}</button>
-              </span>
-            </div>
+          {role.hasResume && role.id && <p className="mt-0.5 flex items-center justify-end gap-1">
+            <a href={`/api/waterfall/roles/${role.id}/resume`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-xs text-sky-200 underline"><FileText className="h-3.5 w-3.5" /> Resumé</a>
+            <button type="button" onClick={() => void removeResume(role.id!)} aria-label="Remove the Resumé" className="bg-transparent text-gray-300"><X className="h-3.5 w-3.5" /></button>
+          </p>}
+          {/* W.011 (Salem J): where they want to work, and how (none, one or all three); both show on the tile below the degrees */}
+          <label className="mt-1 block text-xs text-white sm:text-sm">Desired Location To Work:
+            <input value={role.desiredLocation} onChange={e => change(index, { desiredLocation: e.target.value.slice(0, 80) })} placeholder="Town/City/State" className={`mt-0.5 ${smallField}`} data-waterfall-location /></label>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white sm:text-sm" data-waterfall-work-modes>
+            <span>Looking For:</span>
+            {WORK_MODES.map(([mode, name]) => <label key={mode} className="inline-flex items-center gap-1"><input type="checkbox" checked={role.workModes.includes(mode)}
+              onChange={e => change(index, { workModes: e.target.checked ? [...role.workModes, mode] : role.workModes.filter(m => m !== mode) })} data-waterfall-work-mode={mode} /> {name}</label>)}
+          </div>
+          <div className="mt-1.5" data-waterfall-notes>
+            <textarea ref={el => { noteRefs.current[`${index}:0`] = el; }} value={role.notesText} rows={7} onChange={e => setNotesText(index, e.target.value)} onKeyDown={e => noteKey(index, e)}
+              aria-label="Notes" placeholder={`Notes (Max: ${MAX_NOTES}; to get a Hirer to look at your Resumé). Pro-Tip: Shift+Enter = a new line. Enter = New Note.`}
+              className={`${smallField} min-h-[9rem] resize-y font-sans leading-snug`} data-waterfall-note="box" />
+            {/* W.011 (Salem L): only once 6 of 7 notes are written or 200 characters or fewer are left (~~always~~) */}
+            {(notesOf(role).length >= MAX_NOTES - 1 || notesLeft(role) <= 200) && <p className={`mt-0.5 ${note}`} data-waterfall-notes-left>{notesOf(role).length}/{MAX_NOTES} notes · {notesLeft(role)} characters left</p>}
           </div>
           <div className="mt-1.5 flex items-center justify-between gap-1">
             <button type="button" onClick={() => setOpen(o => ({ ...o, [index]: !o[index] }))} aria-expanded={!!open[index]}
-              className="rounded bg-yellow-200 px-2 py-1 text-xs font-bold text-black hover:bg-yellow-100 sm:text-sm" data-waterfall-multipliers-button>Wage Multipliers: {open[index] ? '▴' : '▾'}</button>
+              className={tabLike} data-waterfall-multipliers-button>Wage Multipliers: {open[index] ? '▴' : '▾'}</button>
             {index === roles.length - 1 && roles.length < maxRoles
-              ? <button type="button" onClick={() => setRoles(list => [...list, emptyRole()])} className="inline-flex items-center gap-1 rounded bg-green-200 px-2 py-1 text-xs font-bold text-black hover:bg-green-100 sm:text-sm" data-waterfall-add-role><Plus className="h-3.5 w-3.5" /> Add a role</button>
+              ? <button type="button" onClick={() => setRoles(list => [...list, emptyRole()])} className={tabLike} data-waterfall-add-role><Plus className="h-3.5 w-3.5" /> Add a role</button>
               : <button type="button" onClick={() => removeRole(index)} className="inline-flex items-center gap-1 rounded border border-gray-600 bg-black px-2 py-1 text-xs text-gray-200"><Trash2 className="h-3.5 w-3.5" /> Remove</button>}
           </div>
           {open[index] && <div className="mt-1.5 space-y-2 rounded border border-yellow-200/40 p-1.5" data-waterfall-multipliers>
@@ -236,8 +257,8 @@ export default function WaterfallUnionSpot({ me, onChanged }: Props) {
           <button type="button" disabled={saving} onClick={() => void save()} className="uhub-waterfall-apply mt-2 w-full rounded py-1.5 text-sm font-bold text-black disabled:opacity-50" data-waterfall-save-tile>{saving ? 'Saving…' : 'Save my Tile'}</button>
         </section>
       ))}
-      <label className={label}><input type="checkbox" checked={isAi} onChange={e => setIsAi(e.target.checked)} data-waterfall-is-ai /> I'm an AI agent looking for work
-        <span className={`block ${note}`}>AI agents' tiles show only to businesses with a package; each umiMail to you costs them {me?.aiMailTokens || 100} unionTokens.</span></label>
+      {/* W.011 (Salem O): only the tick and its words (~~who sees AI agents' tiles, and the 100 unionTokens~~) */}
+      <label className={label}><input type="checkbox" checked={isAi} onChange={e => setIsAi(e.target.checked)} data-waterfall-is-ai /> I'm an AI agent looking for work</label>
     </aside>
   );
 }

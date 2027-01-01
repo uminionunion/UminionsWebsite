@@ -625,7 +625,7 @@ test('the browser, the apps and the docs carry the batch', async () => {
     'one-use key (good for 24 hours)', 'reason you picked', 'Last updated: December 31, 2026']) assert.ok(privacy.includes(piece), `privacy policy: ${piece}`);
   const auth = await read('includes/uhub/src/features/auth/AuthModal.tsx');
   assert.match(auth, /CHAT ROOMS:> Everything you write in the uHome-Hub chat rooms is public/);
-  assert.match(auth, /-Last Updated: 12\/31\/26`/);
+  assert.match(auth, /-Last Updated: 1\/1\/27`/); // README-UnionWaterfall11.md W.011 added UNIONWATERFALL#11 (~~12/31/26~~)
   const front = await read('wp-content/themes/astra-child/front-page.php');
   assert.match(front, /CHAT ROOMS \(uHome-Hub chatrooms #01-#30\):> Everything you write in the uHome-Hub chat rooms is public/, 'front page terms tooltip (Salem OK)');
   assert.match(front, /as of: 2\/1\/25\+; Last Updated: 12\/31\/26\)"\);/);

@@ -98,6 +98,11 @@ module.exports = function initWaterfall(db) {
     // W.010 (Salem, 2027-01-01 01:42 UTC): a High Business posting comes down after 7 days; each rank payment remembers whether the business
     // was approved when it paid (anyone with a business card can buy; user id 1 is told) and whether user id 1 refunded it.
     addColumn('WaterfallPosts', 'ends_at', 'TEXT');
+    // W.011 (Salem, 2027-01-01 02:47 UTC): per role, where the member wants to work and how; messages read or not (the green tick on
+    // Messages); job shares on the profile hidden until the member shows them (Settings; ~~waterfall_hide_shares, 0 = shown~~).
+    addColumn('WaterfallThreads', 'business_read_at', 'TEXT');
+    addColumn('WaterfallThreads', 'worker_read_at', 'TEXT');
+    addColumn('users', 'waterfall_show_shares', 'INTEGER NOT NULL DEFAULT 0');
     addColumn('WaterfallTierPayments', 'approved_when_bought', 'INTEGER NOT NULL DEFAULT 1');
     addColumn('WaterfallTierPayments', 'refunded_at', 'TEXT');
     addColumn('WaterfallProfiles', 'looking', 'INTEGER NOT NULL DEFAULT 0');
@@ -108,6 +113,9 @@ module.exports = function initWaterfall(db) {
       months INTEGER NOT NULL DEFAULT 0, notes_json TEXT, trades_json TEXT, degrees_json TEXT, main_language TEXT NOT NULL DEFAULT 'English',
       multilingual INTEGER NOT NULL DEFAULT 0, languages TEXT, resume_path TEXT, resume_kind TEXT, resume_at TEXT, is_example INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT ${ISO_NOW}, updated_at TEXT)`);
+    // W.011 (Salem J): added after the table exists (a fresh database makes it just above)
+    addColumn('WaterfallRoles', 'desired_location', 'TEXT');
+    addColumn('WaterfallRoles', 'work_modes', 'TEXT');
     db.exec('CREATE INDEX IF NOT EXISTS WaterfallRoles_profile ON WaterfallRoles(profile_id, position)');
     // Who opened whose Resumé, mailed whom, or paid to mail an AI agent (only user id 1 reads this, in Admin Hub → UnionWaterfall#11).
     db.exec(`CREATE TABLE IF NOT EXISTS WaterfallResumeLog (

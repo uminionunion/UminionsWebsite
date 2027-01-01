@@ -9,7 +9,7 @@
 //   parts are three views.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Search, Briefcase, Users, Flag, Send, Bot, Mail, FileText, Lock } from 'lucide-react';
+import { X, Search, Briefcase, Users, Flag, Send, Bot, Mail, FileText, Lock, MessageSquare, Check } from 'lucide-react';
 import { uhubPortalRoot } from '../../lib/uhub-portal';
 import { useAuth } from '../../hooks/useAuth';
 import { showUhubToast } from '../../lib/uhub-toast';
@@ -222,7 +222,8 @@ export default function WaterfallModal({ onClose, onOpenAuthModal }: { onClose: 
     <div className={`fixed inset-0 ${behindCheckout ? 'z-[2147482000]' : 'z-[2147483000]'} flex items-center justify-center bg-black/80 p-1 sm:p-3`} data-waterfall-window>
       <div role="dialog" aria-modal="true" aria-label="UnionWaterfall#11" className="relative flex h-[96vh] w-full max-w-[1800px] flex-col overflow-hidden rounded-2xl border border-pink-400/40 bg-[#0b0b0f] text-white shadow-2xl shadow-pink-500/20">
         {/* F + G: "Looking for Work?" left of the X; the X has no circle behind it (like umiRO's) */}
-        <div className="absolute right-2 top-2 z-10 flex items-center gap-2">
+        <div className="absolute right-2 top-2 z-10 flex flex-col items-end gap-1">
+        <div className="flex items-center gap-2">
           <span className="text-xs font-bold text-white sm:text-sm">Looking for Work?</span>
           <button type="button" role="switch" aria-checked={looking} aria-label="Looking for Work?" disabled={lookingBusy} onClick={() => void toggleLooking()}
             className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-60 ${looking ? 'bg-pink-500' : 'bg-gray-600'}`} data-waterfall-looking>
@@ -230,19 +231,27 @@ export default function WaterfallModal({ onClose, onOpenAuthModal }: { onClose: 
           </button>
           <button type="button" onClick={close} aria-label="Close UnionWaterfall#11" className={`flex h-8 w-8 items-center justify-center ${plain}`} data-waterfall-close><X className="h-6 w-6" /></button>
         </div>
+        {/* W.011 (Salem F): Messages under the X (~~in the left panel~~); a green tick while a message waits unread, gone once it is read */}
+        {user && <button type="button" onClick={() => { trackWaterfall('open messages'); setThreadsOpen({ id: null }); }}
+          className="inline-flex items-center gap-1 rounded border border-gray-600 bg-transparent px-2 py-1 text-xs font-bold text-white sm:text-sm" data-waterfall-messages>
+          <MessageSquare className="h-3.5 w-3.5" /> Messages{me?.threadsWithNews ? <Check className="h-4 w-4 text-green-400" aria-label="unread messages" data-waterfall-unread /> : null}</button>}
+        </div>
         {/* C: built like umiRO's header: the small label, the logo under it, the one big line beside them */}
-        <header className="border-b border-gray-800 p-2 pr-2 pt-10 sm:p-3 sm:pt-3 lg:pr-64" data-waterfall-header>
+        {/* W.011 (Salem A): the post line and the big button sit right of the logo, under the title (~~a row under the logo~~) */}
+        <header className="border-b border-gray-800 p-2 pr-2 pt-16 sm:p-3 sm:pt-3 lg:pr-64" data-waterfall-header>
           <div className="grid items-center gap-x-3" style={{ gridTemplateColumns: 'auto minmax(0,1fr)' }}>
-            <div className="flex flex-col items-center">
+            <div className="flex flex-col items-center self-start">
               <p className="text-[11px] uppercase tracking-[0.12em] text-pink-300 sm:text-xs">UnionWaterfall#11</p>
               <UDollarLogo size={44} className="shrink-0" />
             </div>
-            <h2 className="relative -top-[0.09em] text-center font-black leading-tight text-white lg:whitespace-nowrap" style={{ fontSize: 'clamp(16px, 2.4vw, 40px)' }} data-waterfall-title>{TITLE}</h2>
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm tracking-[0.12em] text-pink-200 sm:text-base" data-waterfall-intro>{POST_LINE}
-              <button type="button" onClick={() => setInfoOpen(v => !v)} aria-expanded={infoOpen} aria-label="How sharing work shows your tile more" className={`ml-0.5 px-1 text-lg font-black leading-none text-amber-300 ${plain}`} data-waterfall-star>*</button></p>
-            <button type="button" onClick={() => { setTab('workers'); setPhoneView('board'); trackWaterfall('find people'); }} className="uhub-waterfall-apply rounded-lg px-3 py-2 text-sm font-black text-black sm:text-base" data-waterfall-find>{FIND_BUTTON}</button>
+            <div className="min-w-0">
+              <h2 className="relative -top-[0.09em] text-center font-black leading-tight text-white lg:whitespace-nowrap" style={{ fontSize: 'clamp(16px, 2.4vw, 40px)' }} data-waterfall-title>{TITLE}</h2>
+              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm tracking-[0.12em] text-pink-200 sm:text-base" data-waterfall-intro>{POST_LINE}
+                  <button type="button" onClick={() => setInfoOpen(v => !v)} aria-expanded={infoOpen} aria-label="How sharing work shows your tile more" className={`ml-0.5 px-1 text-lg font-black leading-none text-amber-300 ${plain}`} data-waterfall-star>*</button></p>
+                <button type="button" onClick={() => { setTab('workers'); setPhoneView('board'); trackWaterfall('find people'); }} className="uhub-waterfall-apply rounded-lg px-3 py-2 text-sm font-black text-black sm:text-base" data-waterfall-find>{FIND_BUTTON}</button>
+              </div>
+            </div>
           </div>
           {infoOpen && <div className="mt-1.5 rounded border p-2 text-sm leading-snug" style={{ background: '#1f2937', color: '#fcd34d', borderColor: '#fcd34d' }} data-waterfall-info>
             <p>{INFO_START}</p>
@@ -272,7 +281,7 @@ export default function WaterfallModal({ onClose, onOpenAuthModal }: { onClose: 
           {/* E: "Share work you found" on the left */}
           <div className={`w-full shrink-0 border-r border-gray-800 md:w-[320px] xl:w-[360px] ${phoneView === 'share' ? 'block' : 'hidden md:block'} min-h-0 overflow-y-auto`} data-waterfall-left>
             <WaterfallSharePanel me={me} loggedIn={!!user} onNeedLogin={onOpenAuthModal} onChanged={() => { loadMe(); setSeed(newSeed()); }} businessSignal={businessSignal}
-              onOpenTraffic={() => setTrafficOpen(true)} onOpenThreads={() => setThreadsOpen({ id: null })} />
+              onOpenTraffic={() => setTrafficOpen(true)} />
           </div>
           <div ref={scroller} className={`min-h-0 flex-1 overflow-y-auto p-1.5 sm:p-3 ${phoneView === 'board' ? '' : 'hidden md:block'}`} data-waterfall-grid={tab}>
             {tab === 'workers' && <p className={`mb-2 ${note}`}>No names, genders or pictures here, on purpose. Businesses read what people do and have done; a person shows their name only if they choose to.</p>}

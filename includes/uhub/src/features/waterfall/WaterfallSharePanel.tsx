@@ -7,9 +7,9 @@
 //   4. Hiring? The business card (name top right, location + website under it, optional logo / background) and, once open, paid tiers.
 //   5. My postings: each one's state, with Contest on a rejected one.
 import React, { useEffect, useRef, useState } from 'react';
-import { BarChart3, Link2, ImagePlus, Trash2, MessageSquare, ShieldAlert } from 'lucide-react';
+import { BarChart3, Link2, ImagePlus, Trash2, ShieldAlert } from 'lucide-react';
 import CameraButtons from '../../components/CameraButtons';
-import { call, putJson, postJson, type Me } from './waterfall-api';
+import { call, postJson, type Me } from './waterfall-api';
 import { field, note, label, section, heading, requestKey } from './waterfall-look';
 import { trackWaterfall } from '../../lib/site-monitor';
 import { showUhubToast } from '../../lib/uhub-toast';
@@ -24,11 +24,11 @@ const PACKAGE_GETS: Record<string, string> = {
   high_high_high: 'postings a week; everything in High-High; your postings in the 5th, 15th, 25th … places, at least 100 times a day (a short day catches up, for up to 30 days)',
 };
 
-type Props = { me: Me | null; loggedIn: boolean; onNeedLogin: (mode: 'login' | 'signup') => void; onChanged: () => void; onOpenTraffic: () => void; onOpenThreads: () => void;
+type Props = { me: Me | null; loggedIn: boolean; onNeedLogin: (mode: 'login' | 'signup') => void; onChanged: () => void; onOpenTraffic: () => void; onOpenThreads?: () => void; // W.011: Messages moved under the X (WaterfallModal.tsx)
   /** W.009: a tile's locked Resumé button opens the business card ("Apply to be a Business Today"); this number goes up each time. */
   businessSignal?: number };
 
-export default function WaterfallSharePanel({ me, loggedIn, onNeedLogin, onChanged, onOpenTraffic, onOpenThreads, businessSignal = 0 }: Props) {
+export default function WaterfallSharePanel({ me, loggedIn, onNeedLogin, onChanged, onOpenTraffic, businessSignal = 0 }: Props) {
   // 1. share work
   const [url, setUrl] = useState('');
   const [picture, setPicture] = useState<File | null>(null);
@@ -43,18 +43,6 @@ export default function WaterfallSharePanel({ me, loggedIn, onNeedLogin, onChang
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
   const pictureInput = useRef<HTMLInputElement>(null);
-  const [savingHide, setSavingHide] = useState(false);
-  const toggleHide = async () => {
-    if (!me) return;
-    setSavingHide(true);
-    try {
-      const answer = await putJson<{ hideShares: boolean }>('/api/waterfall/settings', { hideShares: !me.hideShares });
-      trackWaterfall('hide shares');
-      showUhubToast(answer.hideShares ? 'Your job shares are hidden from your profile.' : 'Your job shares show on your profile again (last 14 days).');
-      onChanged();
-    } catch (problem) { showUhubToast((problem as Error).message, { tone: 'orange' }); }
-    finally { setSavingHide(false); }
-  };
   // 4. business card
   const [bizName, setBizName] = useState('');
   const [bizLocation, setBizLocation] = useState('');
@@ -74,6 +62,8 @@ export default function WaterfallSharePanel({ me, loggedIn, onNeedLogin, onChang
     window.setTimeout(() => businessBox.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   }, [businessSignal]);
 
+  // W.011 (Salem C): every hint starts "(Optional:)", and "(Required:)" once "I'm a Business Posting" is ticked
+  const need = business ? '(Required:)' : '(Optional:)';
   const share = async () => {
     if (!loggedIn) { onNeedLogin('login'); return; }
     if (!url.trim() && !picture) { setResult({ tone: 'bad', text: 'Add a link or a picture of the job (one of them is needed).' }); return; }
@@ -125,7 +115,7 @@ export default function WaterfallSharePanel({ me, loggedIn, onNeedLogin, onChang
   };
 
   return (
-    <aside className="flex min-h-0 flex-col gap-2 overflow-y-auto p-2 text-white" data-waterfall-right-panel>
+    <aside className="flex min-h-full flex-col gap-2 p-2 text-white" data-waterfall-right-panel>
       {/* 1. share work */}
       <section className={section} aria-label="Share work you found">
         <h4 className={heading}>Share work you found <span className="font-normal text-pink-200">({me?.floor || '$30.22+/hr and/or $62,500+/yr'})</span></h4>
@@ -138,51 +128,54 @@ export default function WaterfallSharePanel({ me, loggedIn, onNeedLogin, onChang
           <CameraButtons onFiles={files => { setPicture(files[0] || null); trackWaterfall('camera'); }} />
           {picture && <button type="button" onClick={() => { setPicture(null); if (pictureInput.current) pictureInput.current.value = ''; }} className="bg-transparent text-sm text-gray-300 underline">remove</button>}
         </div>
-        <p className={`mb-1 ${note}`}>Pictures are cleaned before anyone sees them (location and camera details removed).</p>
+        {/* ~~Pictures are cleaned before anyone sees them (location and camera details removed).~~ (W.011, Salem B: it is in the terms and the privacy page) */}
         <div className="grid grid-cols-2 gap-1">
-          <input value={pay} onChange={e => setPay(e.target.value)} placeholder={business ? 'Pay (required), e.g. $35/hr' : 'Pay, e.g. $35/hr or $70k/yr'} className={field} data-waterfall-pay-input />
-          <input value={title} onChange={e => setTitle(e.target.value)} placeholder={business ? 'Job title (required)' : 'Job title'} className={field} />
-          <input value={company} onChange={e => setCompany(e.target.value)} placeholder="Company" className={field} />
-          <input value={location} onChange={e => setLocation(e.target.value)} placeholder={business ? 'Location (required)' : 'Location'} className={field} />
-          <input value={website} onChange={e => setWebsite(e.target.value)} placeholder="Company website" className={`${field} col-span-2`} />
+          <input value={pay} onChange={e => setPay(e.target.value)} placeholder={`${need} Pay, e.g. $35/hr or $70k/yr`} className={field} data-waterfall-pay-input />
+          <input value={title} onChange={e => setTitle(e.target.value)} placeholder={`${need} Job title`} className={field} />
+          <input value={company} onChange={e => setCompany(e.target.value)} placeholder={`${need} Company`} className={field} />
+          <input value={location} onChange={e => setLocation(e.target.value)} placeholder={`${need} Location`} className={field} />
+          <input value={website} onChange={e => setWebsite(e.target.value)} placeholder={`${need} Company website`} className={`${field} col-span-2`} />
         </div>
-        {business && <textarea value={description} onChange={e => setDescription(e.target.value.slice(0, 2000))} placeholder="Description (required)" rows={3} className={`${field} mt-1`} />}
+        {business && <textarea value={description} onChange={e => setDescription(e.target.value.slice(0, 2000))} placeholder="(Required:) Description" rows={3} className={`${field} mt-1`} />}
         <label className={`mt-1 ${label}`}><input type="checkbox" checked={business} onChange={e => { setBusiness(e.target.checked); if (e.target.checked) setShowBusiness(true); }} data-waterfall-business-check /> I'm a Business Posting (every field required; candidates apply here and reach you through umiMail)</label>
         <label className={`mt-1 ${label}`}><input type="checkbox" checked={byAi} onChange={e => setByAi(e.target.checked)} /> An AI agent is sharing this</label>
         {result && <p className={`mt-1 rounded p-1 text-xs ${result.tone === 'ok' ? 'bg-green-900/60 text-green-100' : 'bg-red-900/60 text-red-100'}`} data-waterfall-result>{result.text}</p>}
         {loggedIn
           ? <button type="button" disabled={busy || !!me?.ban} onClick={() => void share()} className="uhub-waterfall-apply mt-1 w-full rounded py-1 text-sm font-bold text-black disabled:opacity-50" data-waterfall-share>{busy ? 'Checking…' : 'Share it'}</button>
           : <div className="mt-1 flex gap-1"><button type="button" onClick={() => onNeedLogin('login')} className="uhub-orange-shine flex-1 rounded bg-orange-400 py-1 text-xs font-bold text-black">Log in to share</button><button type="button" onClick={() => onNeedLogin('signup')} className="flex-1 rounded border border-orange-400 bg-black py-1 text-xs text-orange-200">Sign up</button></div>}
-        {me && <p className={`mt-1 ${note}`}>{me.postsLeft} shares and {me.appliesLeft} applies left in these 3 hours.</p>}
+        {/* W.011 (Salem D): only when fewer than 10 are left (~~always~~) */}
+        {me && (me.postsLeft < 10 || me.appliesLeft < 10) && <p className={`mt-1 ${note}`} data-waterfall-left>{[me.postsLeft < 10 ? `${me.postsLeft} share${me.postsLeft === 1 ? '' : 's'}` : '', me.appliesLeft < 10 ? `${me.appliesLeft} appl${me.appliesLeft === 1 ? 'y' : 'ies'}` : ''].filter(Boolean).join(' and ')} left in these 3 hours.</p>}
       </section>
 
       {/* 2. traffic + the stock-ticker note */}
       <div className="flex items-center gap-1" data-waterfall-ticker-row>
         <button type="button" disabled={!loggedIn} onClick={() => { trackWaterfall('open traffic'); onOpenTraffic(); }} title={loggedIn ? 'Your traffic' : 'Log in to see your traffic'}
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-sky-500 bg-black text-sky-300 disabled:opacity-40" data-waterfall-traffic><BarChart3 className="h-4 w-4" /></button>
-        <div className="uhub-waterfall-ticker min-w-0 flex-1 overflow-hidden rounded border border-gray-800 bg-black/80 py-1 text-sm text-amber-200" onClick={() => trackWaterfall('ticker')}>
+        <div className="uhub-waterfall-ticker min-w-0 flex-1 overflow-hidden rounded border border-gray-800 bg-black/80 py-1 text-sm text-pink-300" onClick={() => trackWaterfall('ticker')}>
           <span>{NOTE}</span>
         </div>
       </div>
-      {loggedIn && <button type="button" onClick={onOpenThreads} className="inline-flex items-center justify-center gap-1 rounded border border-pink-400/60 bg-black py-1 text-sm text-pink-100" data-waterfall-messages>
-        <MessageSquare className="h-3.5 w-3.5" /> Messages{me?.threadsWithNews ? ` (${me.threadsWithNews})` : ''}
-      </button>}
-
-      {/* W.002 (Salem, Dec 30): the member's switch that hides their job shares from their profile (the U$ grid and its button go away there).
-          The anonymous tile never lists job shares, so nothing ties the tile to the member either way. */}
-      {loggedIn && me && <div className="flex items-center justify-between gap-2 rounded border border-gray-800 bg-black/60 px-2 py-1.5" data-waterfall-hide-shares-row>
-        <span className="text-sm leading-tight text-white">Hide my job shares from my profile<span className={`block ${note}`}>Your tiles never show them either way.</span></span>
-        <button type="button" role="switch" aria-checked={!!me.hideShares} aria-label="Hide my job shares from my profile" disabled={savingHide}
-          onClick={() => void toggleHide()} data-waterfall-hide-shares
-          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-60 ${me.hideShares ? 'bg-pink-500' : 'bg-gray-600'}`}>
-          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${me.hideShares ? 'left-[1.375rem]' : 'left-0.5'}`} />
-        </button>
-      </div>}
-
-      {/* 4. business card */}
-      {loggedIn && <section ref={businessBox} className={section} aria-label="Your business card" data-waterfall-business-card>
-        <button type="button" onClick={() => setShowBusiness(v => !v)} className="w-full bg-transparent text-left text-sm font-bold text-white sm:text-base">Hiring? Your business card {me?.business ? `· ${me.business.status === 'verified' ? '✓ Verified' : me.business.status === 'waiting' ? 'waiting for an admin' : 'not verified'}` : ''} {showBusiness ? '▴' : '▾'}</button>
-        {showBusiness && <div className="mt-1 space-y-1">
+      {/* ~~Messages~~ (W.011, Salem F: under the X, top right) */}
+      {/* ~~hide my job shares~~ (W.011, Salem G: in Settings now, on by default; WaterfallSharesSetting.tsx) */}
+      {/* 5. my postings */}
+      {loggedIn && !!me?.mine.length && <section className={section} aria-label="My postings">
+        <h4 className={heading}>My postings</h4>
+        {me.mine.map(p => (
+          <div key={p.id} className="mb-1 rounded border border-gray-800 p-1 text-xs text-white sm:text-sm" data-waterfall-mine={p.id}>
+            <div className="flex justify-between gap-1"><b className="truncate">{p.title || p.url_host || 'A picture'}</b><span className="shrink-0 text-gray-300">{p.pay_text || ''}</span></div>
+            <div className="text-gray-300">{STATUS_WORDS[p.status] || p.status} · {p.views} views · {p.applies} applies</div>
+            {p.reason && p.status !== 'live' && <div className="text-red-200">{p.reason}</div>}
+            <div className="mt-0.5 flex gap-2">
+              {p.status === 'rejected' && <button type="button" onClick={() => void contest(p.id)} className="rounded bg-amber-500 px-1.5 text-[11px] font-bold text-black" data-waterfall-contest>Contest</button>}
+              <button type="button" onClick={() => void remove(p.id)} className="inline-flex items-center gap-0.5 bg-transparent text-gray-300"><Trash2 className="h-3 w-3" /> delete</button>
+            </div>
+          </div>
+        ))}
+      </section>}
+      {/* 4. business card (W.011, Salem H: at the bottom left; it opens upward: flex-col-reverse puts the fields above the button) */}
+      {loggedIn && <section ref={businessBox} className={`${section} mt-auto flex flex-col-reverse`} aria-label="Your business card" data-waterfall-business-card>
+        <button type="button" onClick={() => setShowBusiness(v => !v)} className="w-full bg-transparent text-left text-sm font-bold text-white sm:text-base">Hiring? Your Business Card: {me?.business ? `· ${me.business.status === 'verified' ? '✓ Verified' : me.business.status === 'waiting' ? 'waiting for an admin' : 'not verified'}` : ''} {showBusiness ? '▾' : '▴'}</button>
+        {showBusiness && <div className="mb-1 max-h-[60vh] space-y-1 overflow-y-auto">
           <input value={bizName} onChange={e => setBizName(e.target.value)} placeholder="Business name (shown top right)" className={field} />
           <input value={bizLocation} onChange={e => setBizLocation(e.target.value)} placeholder="Location" className={field} />
           <input value={bizWebsite} onChange={e => setBizWebsite(e.target.value)} placeholder="Website (https://…)" className={field} />
@@ -201,21 +194,6 @@ export default function WaterfallSharePanel({ me, loggedIn, onNeedLogin, onChang
         </div>}
       </section>}
 
-      {/* 5. my postings */}
-      {loggedIn && !!me?.mine.length && <section className={section} aria-label="My postings">
-        <h4 className={heading}>My postings</h4>
-        {me.mine.map(p => (
-          <div key={p.id} className="mb-1 rounded border border-gray-800 p-1 text-xs text-white sm:text-sm" data-waterfall-mine={p.id}>
-            <div className="flex justify-between gap-1"><b className="truncate">{p.title || p.url_host || 'A picture'}</b><span className="shrink-0 text-gray-300">{p.pay_text || ''}</span></div>
-            <div className="text-gray-300">{STATUS_WORDS[p.status] || p.status} · {p.views} views · {p.applies} applies</div>
-            {p.reason && p.status !== 'live' && <div className="text-red-200">{p.reason}</div>}
-            <div className="mt-0.5 flex gap-2">
-              {p.status === 'rejected' && <button type="button" onClick={() => void contest(p.id)} className="rounded bg-amber-500 px-1.5 text-[11px] font-bold text-black" data-waterfall-contest>Contest</button>}
-              <button type="button" onClick={() => void remove(p.id)} className="inline-flex items-center gap-0.5 bg-transparent text-gray-300"><Trash2 className="h-3 w-3" /> delete</button>
-            </div>
-          </div>
-        ))}
-      </section>}
     </aside>
   );
 }
