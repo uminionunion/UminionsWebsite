@@ -430,7 +430,8 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "token_version",
       "unionradio_takeover",
       "username",
-      "waterfall_hide_shares"
+      "waterfall_hide_shares",
+      "waterfall_show_shares"
     ],
     "user_stores": [
       "badge_url",
@@ -1246,6 +1247,7 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "pay_text",
       "pay_unit",
       "pay_yearly_cents",
+      "photo_dump",
       "picture_url",
       "posted_by_ai",
       "reason",
@@ -1332,6 +1334,7 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "views"
     ],
     "WaterfallThreads": [
+      "business_read_at",
       "business_user_id",
       "created_at",
       "id",
@@ -1339,6 +1342,7 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "post_id",
       "profile_id",
       "revealed",
+      "worker_read_at",
       "worker_user_id"
     ],
     "WaterfallMessages": [
@@ -1381,6 +1385,7 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
     "WaterfallRoles": [
       "created_at",
       "degrees_json",
+      "desired_location",
       "id",
       "is_example",
       "languages",
@@ -1396,7 +1401,8 @@ export const EXPECTED_SCHEMA: Record<string, Record<string, string[]>> = {
       "role",
       "trades_json",
       "updated_at",
-      "user_id"
+      "user_id",
+      "work_modes"
     ],
     "WaterfallResumeLog": [
       "action",

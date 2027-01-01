@@ -205,6 +205,9 @@ export const BUSINESS_TIERS: Record<BusinessTier, { name: string; priceCents: nu
 };
 /** W.010: a High Business posting stays up 7 days at most, then it comes down by itself. */
 export const HIGH_POST_DAYS = 7;
+/** W.012 (Salem, Jan 1 2027): a photo dump = up to 10 pictures shared at once; each is its own tile with no other fields, up 7 days. */
+export const PHOTO_DUMP_MAX = 10;
+export const PHOTO_DUMP_DAYS = 7;
 /** W.010: High-High-High's catch-up: showings it missed carry over to the next days, for at most 30 days after its payment ends. */
 export const FEATURED_OVERFLOW_DAYS = 30;
 export const BUSINESS_POSTS_PER_TITLE_PER_YEAR = 10; // "once 10 for a certain job is reached; no more for one year"
@@ -351,7 +354,12 @@ export const EXPERIENCE_MONTHS_STEP = 50;
 
 export type Trade = { name: string; months: number };
 export type Degree = { level: DegreeLevel; field: string };
-export type RoleInput = { role: string; months: number; notes: string[]; trades: Trade[]; degrees: Degree[]; mainLanguage: string; multilingual: boolean; languages: string };
+// W.011 (Salem J): each role also says where the member wants to work and how (Remote, Hybrid and/or On-Scene; none, one or all three).
+export type WorkMode = 'remote' | 'hybrid' | 'onscene';
+export const WORK_MODES: WorkMode[] = ['remote', 'hybrid', 'onscene'];
+export const WORK_MODE_NAME: Record<WorkMode, string> = { remote: 'Remote', hybrid: 'Hybrid', onscene: 'On-Scene' };
+export type RoleInput = { role: string; months: number; notes: string[]; trades: Trade[]; degrees: Degree[]; mainLanguage: string; multilingual: boolean; languages: string;
+  desiredLocation: string; workModes: WorkMode[] };
 
 const monthsOf = (years: unknown, months: unknown) => Math.max(0, Math.min(MONTHS_MAX, Math.round((Number(years) || 0) * 12 + (Number(months) || 0))));
 export { monthsOf as roleMonths };
@@ -392,6 +400,8 @@ export function cleanRole(input: any): RoleInput {
     mainLanguage: scrubTileText(input?.mainLanguage ?? 'English', 40) || 'English',
     multilingual: !!input?.multilingual,
     languages: input?.multilingual ? scrubTileText(input?.languages, 160) : '',
+    desiredLocation: scrubTileText(input?.desiredLocation, 80), // "Town/City/State": emails, phones and links removed
+    workModes: WORK_MODES.filter(m => Array.isArray(input?.workModes) && input.workModes.includes(m)),
   };
 }
 
@@ -418,10 +428,13 @@ export function roleMinimum(role: Pick<RoleInput, 'months' | 'trades' | 'degrees
 }
 
 /** The right side of a tile: one line per wage multiplier the member ticked (trades, degrees, languages). */
-export function multiplierLines(role: Pick<RoleInput, 'trades' | 'degrees' | 'mainLanguage' | 'multilingual' | 'languages'>): string[] {
+export function multiplierLines(role: Pick<RoleInput, 'trades' | 'degrees' | 'mainLanguage' | 'multilingual' | 'languages'> & Partial<Pick<RoleInput, 'desiredLocation' | 'workModes'>>): string[] {
   const lines: string[] = [];
   for (const t of role.trades) lines.push(`Trade: ${t.name}${t.months ? ` (${showMonths(t.months)})` : ''}`);
   for (const d of role.degrees) lines.push(`${DEGREE_NAME[d.level]}${d.field ? `: ${d.field}` : ''}`);
+  // W.011 (Salem J): below the degrees, where they want to work, then how ("it shows up below Location")
+  if (role.desiredLocation) lines.push(`Location: ${role.desiredLocation}`);
+  if (role.workModes?.length) lines.push(`Looking for: ${role.workModes.map(m => WORK_MODE_NAME[m]).join(' · ')}`);
   if (role.mainLanguage && role.mainLanguage.toLowerCase() !== 'english') lines.push(`Main language: ${role.mainLanguage}`);
   if (role.multilingual && role.languages) lines.push(`Multilingual: ${role.languages}`);
   return lines;

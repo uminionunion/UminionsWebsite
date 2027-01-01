@@ -187,7 +187,8 @@ business tiers" is on. The Union pays nothing either way.
 
 `WaterfallModal.tsx` (the window, the endless scroll with `IntersectionObserver`, the "seen" counter: a tile on screen for a second counts once a
 day), `WaterfallTiles.tsx` (`JobTile`, `WorkerTile`), ~~`WaterfallRightPanel.tsx`~~ `WaterfallSharePanel.tsx` (W.009: the left side), `WaterfallUnionSpot.tsx`
-(W.009: the right side, the member's roles), `waterfall-look.ts` (W.009: the readable looks), `WaterfallTraffic.tsx` (line graphs), `WaterfallThreads.tsx`
+(W.009: the right side, the member's roles), `waterfall-look.ts` (W.009: the readable looks), `WaterfallSharesSetting.tsx` (W.011: Settings →
+"Hide my job shares from my profile", on by default), `WaterfallTraffic.tsx` (line graphs), `WaterfallThreads.tsx`
 (Messages), `WaterfallProfileShares.tsx` (the profile U$ grid, rendered inside the profile's own window because the profile is a dialog
 that blocks clicks outside it), `WaterfallAdminPanel.tsx` (Admin Hub → U$ UnionWaterfall#11), `UDollarLogo.tsx`, `waterfall-api.ts` (types, the tier colours
 `TIER_LOOK`, `BUSINESS_BACKGROUND`). Also: `features/hub/WaterfallTrafficPage.tsx` (Traffic page 22), the umiMail Contest button
@@ -1611,6 +1612,7 @@ shared files need a few lines each, because the board has to be reachable and ha
 | `CustomButtonGrid.tsx`, `custom-button-actions.ts`, `Button00020.tsx` | button 20 shows the U$ and opens the board (button 24 lines are now word for word `main`'s) | ~10 |
 | `MainUhubFeatureV001ForMyProfileModal.tsx` | the phones' bottom rotation and opening the window | ~30 |
 | `MainUhubFeatureV001ForUserProfileModal.tsx` | the profile U$ button | ~30 |
+| `MainUhubFeatureV001ForSettingsView.tsx`, `CustomButtonGrid.tsx`, `features/auth/AuthModal.tsx` | W.011: the hide-shares setting, the page-arrow fix, the terms' UNIONWATERFALL#11 part | 2 / ~15 / 1 |
 | `AdminHub.tsx`, `TrafficModal.tsx`, `HealthPages.tsx`, `admin-help-pages.ts`, `SiteSettingsPanel.tsx`, `UmiMailPanel.tsx` | Admin Hub panel, Traffic page 22, adminHelp, two Site settings switches, the umiMail Contest button | a few each |
 | `index.css`, `lib/site-monitor.ts`, `lib/site-settings.ts` | the pink button styles, the click counter, the two settings | a few each |
 | `uhub-api/server/index.ts`, `monitor.ts`, `site-settings.ts`, `soft-delete.ts`, `db-types.ts` (+ `schema-expected.ts`, made from it), `scripts/init-data.cjs` | start the board's routes, count its traffic, its settings, removals into DeletedContent, its tables in the schema guard | a few each |
@@ -1625,6 +1627,51 @@ both sides' lines:
 
 ~~After v5.01.02 only the mobile-dashboard test clashed~~ (out of date, W.004). Button 24 is still word for word `main`'s and the board is still
 on button 20. `dist/` always differs and is rebuilt after a merge.
+
+### W.012 v5.01.12 OneMorePatch: photo dumps from the Picture / screenshot button (Jan 1, 2027)
+
+- **Salem:** "allow logged in users to upload up to 10 pictures at a time; each picture when shared like this; goes up as individual postings
+  without adding optional company location or anything like that cause its a photo dump … only staying up 7 days at a time."
+- The Picture / screenshot button (and the camera) now takes up to 10 pictures (`PHOTO_DUMP_MAX`; more are cut to the first 10 with a note).
+  One picture works as before (typed fields, pay check). Two or more = a photo dump: the typed fields and the business tick hide, and
+  "Share N pictures" sends each picture as its OWN request to `POST /api/waterfall/posts` with `photoDump=1`, so each is its own tile and no
+  upload is ever bigger than one picture (Apache's 64 MB limit stays as it is).
+- The server stores only the picture (cleaned by `safe-picture.ts`; anything typed is ignored), goes live without the pay check (the pay is in
+  the picture), sets `ends_at` 7 days out (`PHOTO_DUMP_DAYS`; the same hourly sweep as W.010 takes it down) and marks `WaterfallPosts.photo_dump = 1`.
+  Each picture counts as one share (the 100 per 3 hours limit and the weekly contributor tiers). A link with `photoDump` is refused.
+- **Tests:** `waterfall-v501.test.mjs` (three dump pictures = three live postings with nothing typed, 7 days, refusals, gone after 7 days) and
+  `waterfall-v509.test.mjs` (the window pieces; the browser's 10 and 7 match the server's).
+- **How to undo:** revert the commit and rebuild `includes/uhub` (`dist/`). The `photo_dump` column can stay. To send dump pictures through the
+  pay check instead, delete the `photoDump` block in the posts route.
+
+### W.011 v5.01.11 MinatureeeePatch: Salem's A–O list on the v5.01.10 window (Jan 1, 2027)
+
+- **A:** "Post any work you see of that range here:*" and "Find Ppl Looking For Work In That Range+" sit right of the logo, under the title.
+- **B:** the "Pictures are cleaned…" note is gone from the window; the sign-up terms (`AuthModal.tsx`, new UNIONWATERFALL#11 part, "Last
+  Updated: 1/1/27") and the privacy page say it instead (the privacy page also names the new "where you would like to work"). The front page's terms tooltip (`front-page.php`, protected) does not have it yet.
+- **C:** every hint in the share form starts "(Optional:)", and "(Required:)" once "I'm a Business Posting" is ticked.
+- **D:** "N shares / applies left in these 3 hours" shows only when fewer than 10 are left. **E:** the ticker is the label's pink.
+- **F:** Messages moved under the X (top right), as small as "Add a role", with a green tick while a message waits unread; opening the
+  conversation clears it (`WaterfallThreads.business_read_at` / `worker_read_at`; `threadsWithNews` now counts unread conversations).
+- **G:** "Hide my job shares from my profile" is on by default and lives in Settings (`WaterfallSharesSetting.tsx`; `users.waterfall_show_shares`,
+  0 = hidden; ~~`waterfall_hide_shares`~~ is no longer read; `GET /api/waterfall/settings`). Everyone starts hidden, existing members too.
+- **10,000 buttons:** the page arrows (the ⏮ ⏭ buttons in the grid and the phone arrows) sometimes did nothing: they started from the hub's page,
+  which catches up 200 ms after scrolling stops, so a press soon after scrolling asked for the page already shown. They now start from the page
+  on screen and always scroll there (`useCustomButtonPager` → `goTo` / `step` in `CustomButtonGrid.tsx`; two lines in the hub file).
+- **H:** "Hiring? Your Business Card:" sits at the bottom left, after My postings, and opens upward.
+- **I, J:** "Your unionSpot in:" / "Looking for Work" on two lines; the note reads "No picture, name, or gender; just what you do and have done…"
+  without the tile code and tier. Each role now has "Desired Location To Work:" (Town/City/State, cleaned like every tile word) and "Looking For:"
+  Remote / Hybrid / On-Scene (none, one or all); on the tile both show below the degrees ("Location: …", "Looking for: Remote · On-Scene") and
+  search finds the location (`WaterfallRoles.desired_location`, `work_modes`).
+- **K, L:** Notes are one big box with the bullets inside it: Enter starts the next note ("• "), Shift+Enter a new line inside it; its hint reads
+  "Notes (Max: 7; to get a Hirer to look at your Resumé). Pro-Tip: Shift+Enter = a new line. Enter = New Note." The "n/7 notes · n characters
+  left" line shows only from the 6th note or with 200 characters or fewer left.
+- **M:** Upload Resumé is right of Months in its tile. **N:** "Wage Multipliers:" and "Add a role" look like the "Looking for Workers" tab.
+  **O:** only "I'm an AI agent looking for work" stays by its tick.
+- **Tests:** `waterfall-v509.test.mjs` (a W.011 test: every piece above, the notes box's bullets, the page arrows) and `waterfall-v501.test.mjs`
+  (shares hidden by default, the unread tick, location and work modes on the tile).
+- **How to undo:** revert the commit and rebuild `includes/uhub` (`dist/`). The new columns can stay. To show members' shares by default again,
+  read `waterfall_hide_shares` in `sharesHidden` as before.
 
 ### W.010 v5.01.10 oneMoreSmallPatch: Salem's packages (Jan 1, 2027)
 

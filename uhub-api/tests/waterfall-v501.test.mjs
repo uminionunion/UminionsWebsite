@@ -266,7 +266,8 @@ test('UnionWaterfall#11 end to end (development server: examples on)', async () 
 
     // ---- tiles (v5.01.09: each role is its own tile): scrubbed, anonymous, listed only while "Looking for Work?" is on, seen once a day, opened = a click ----
     const tile = await call('/api/waterfall/roles', { user: 5, method: 'PUT', body: { roles: [{ role: 'Electrician', years: 8, months: 2,
-      notes: ['Panels; email me a@b.com', 'Call 614-555-0100 or see https://me.example.com'], trades: [{ name: 'Journeyman', years: 8 }] }] } });
+      notes: ['Panels; email me a@b.com', 'Call 614-555-0100 or see https://me.example.com'], trades: [{ name: 'Journeyman', years: 8 }],
+      desiredLocation: 'Akron, OH a@b.com', workModes: ['remote', 'onscene', 'teleport'] }] } });
     assert.equal(tile.status, 200, api.errors());
     const profile = db.prepare('SELECT * FROM WaterfallProfiles WHERE user_id = 5').get();
     assert.match(profile.code, /^W-[0-9A-F]{5}$/);
@@ -284,6 +285,8 @@ test('UnionWaterfall#11 end to end (development server: examples on)', async () 
     assert.equal(opened.tile.role, 'Electrician');
     assert.equal(opened.tile.min, '$63.46/hr and/or $131,250+', 'a trade doubles the Min, and 98 months adds 5% (one full 50 months)');
     assert.equal(opened.tile.canMail, false, 'only businesses with access can write');
+    // W.011 (Salem J): the desired location and Remote / Hybrid / On-Scene show below the degrees, cleaned
+    assert.deepEqual(opened.tile.multipliers.slice(-2), ['Location: Akron, OH [email removed]', 'Looking for: Remote · On-Scene']);
     assert.ok(!JSON.stringify(opened).includes('usharer'), 'no username anywhere in the tile');
     const traffic = await json('/api/waterfall/traffic?days=7', { user: 5 });
     assert.equal(traffic.views, null, 'views stay hidden until more than 10');
@@ -319,7 +322,11 @@ test('UnionWaterfall#11 end to end (development server: examples on)', async () 
     assert.ok(inside.threadId);
     await sleep(200);
     assert.ok(mails(8, 'UnionWaterfall#11: a new candidate applied%') >= 0);
+    // W.011 (Salem F): the green tick on Messages stays until the business opens the conversation
+    assert.ok((await json('/api/waterfall/me', { user: 8 })).threadsWithNews >= 1, 'unread: the tick shows');
     const asBusiness = await json(`/api/waterfall/threads/${inside.threadId}`, { user: 8 });
+    assert.equal((await json('/api/waterfall/me', { user: 8 })).threadsWithNews, 0, 'read: the tick goes');
+    assert.equal((await json('/api/waterfall/threads', { user: 8 })).threads.find(t => t.id === inside.threadId).unread, false);
     assert.match(asBusiness.thread.with, /^Candidate W-/);
     assert.ok(!JSON.stringify(asBusiness).includes('usharer'), 'no username before Reveal');
     assert.equal((await call(`/api/waterfall/threads/${inside.threadId}/reveal`, { user: 8, method: 'POST' })).status, 403, 'only the candidate reveals');
@@ -333,6 +340,10 @@ test('UnionWaterfall#11 end to end (development server: examples on)', async () 
     // ---- profile U$ button (Salem, Dec 30): a member's job shares, newest first, only the last 14 days, logged-in viewers only ----
     db.prepare("INSERT INTO WaterfallPosts (user_id, kind, source, url, title, status, created_at) VALUES (5, 'link', 'company', 'https://old.example.com/job', 'Old share', 'live', ?)")
       .run(new Date(Date.now() - 20 * 86_400_000).toISOString());
+    // W.011 (Salem G): job shares are hidden from the profile by default; these members switch them on in Settings first
+    assert.equal((await json('/api/waterfall/people/6/visible', { user: 7 })).visible, false, 'hidden by default');
+    assert.equal((await json('/api/waterfall/settings', { user: 6 })).hideShares, true);
+    for (const member of [5, 8, 9]) assert.equal((await call('/api/waterfall/settings', { user: member, method: 'PUT', body: { hideShares: false } })).status, 200);
     assert.equal((await call('/api/waterfall/people/5/posts')).status, 401, 'logged out: no profile grid');
     assert.equal((await call('/api/waterfall/people/abc/posts', { user: 7 })).status, 400);
     const shares5 = await json('/api/waterfall/people/5/posts', { user: 7 });
@@ -356,11 +367,11 @@ test('UnionWaterfall#11 end to end (development server: examples on)', async () 
     assert.equal(page2.more, false, 'the endless grid ends where the 14 days end');
     // W.002 (Salem, Dec 30): the member's switch hides their job shares from their profile (and the U$ button there)
     assert.equal((await json('/api/waterfall/people/5/visible', { user: 7 })).visible, true);
-    assert.equal((await json('/api/waterfall/me', { user: 5 })).hideShares, false, 'off by default');
+    assert.equal((await json('/api/waterfall/me', { user: 5 })).hideShares, false, 'switched to shown above (W.011: hidden by default)');
     assert.equal((await call('/api/waterfall/settings', { user: 5, method: 'PUT', body: { hideShares: 'yes' } })).status, 400);
     assert.equal((await call('/api/waterfall/settings', { method: 'PUT', body: { hideShares: true } })).status, 401);
     assert.equal((await call('/api/waterfall/settings', { user: 5, method: 'PUT', body: { hideShares: true } })).status, 200);
-    assert.equal(db.prepare('SELECT waterfall_hide_shares AS h FROM users WHERE id = 5').get().h, 1);
+    assert.equal(db.prepare('SELECT waterfall_show_shares AS v FROM users WHERE id = 5').get().v, 0); // W.011: ~~waterfall_hide_shares = 1~~
     assert.equal((await json('/api/waterfall/me', { user: 5 })).hideShares, true);
     assert.equal((await json('/api/waterfall/people/5/visible', { user: 7 })).visible, false, 'no U$ button for others');
     const hiddenGrid = await json('/api/waterfall/people/5/posts', { user: 7 });
@@ -501,6 +512,30 @@ test('UnionWaterfall#11 end to end (development server: examples on)', async () 
     assert.ok(!(await json('/api/waterfall/feed/jobs?seed=ended1&source=business')).jobs.some(j => j.id === highLive.id), 'gone after its 7 days');
     setTier8('high_high');
 
+    // ---- W.012 (Salem, Jan 1 2027): a photo dump = up to 10 pictures at a time, each its own tile, nothing typed with it, up 7 days ----
+    const dumpIds = [];
+    for (let i = 0; i < 3; i += 1) {
+      const answer = await post(7, { photoDump: 1, title: 'ignored', pay: '$1/hr' }, { data: png, name: `dump${i}.png` });
+      assert.equal(answer.status, 201, `dump picture ${i}`);
+      const body = await answer.json();
+      assert.equal(body.status, 'live', 'no pay check: the pay is in the picture');
+      assert.equal(body.most, 10);
+      dumpIds.push(body.id);
+    }
+    const dumpRows = db.prepare(`SELECT kind, photo_dump, title, pay_text, company, location, ends_at, picture_url FROM WaterfallPosts WHERE id IN (${dumpIds.join(',')})`).all();
+    assert.equal(dumpRows.length, 3, 'three separate postings');
+    for (const row of dumpRows) {
+      assert.equal(row.kind, 'picture'); assert.equal(row.photo_dump, 1);
+      assert.equal(row.title, null, 'nothing typed goes with it'); assert.equal(row.pay_text, null); assert.equal(row.company, null); assert.equal(row.location, null);
+      assert.ok(Math.abs(Date.parse(row.ends_at) - Date.now() - 7 * 86_400_000) < 60_000, 'up 7 days');
+      assert.match(row.picture_url, /^\/api\/uploads\/waterfall\/[a-f0-9-]+\.png$/);
+    }
+    assert.equal((await post(7, { photoDump: 1, url: 'https://x.example.com/job' }, { data: png, name: 'd.png' })).status, 400, 'pictures only');
+    assert.equal((await post(7, { photoDump: 1 })).status, 400, 'a picture is needed');
+    assert.equal((await post(7, { photoDump: 1 }, { data: Buffer.from('<script>no</script>'), name: 'x.png' })).status, 400, 'a fake picture is refused');
+    db.prepare(`UPDATE WaterfallPosts SET ends_at = ? WHERE id = ?`).run(new Date(Date.now() - 1000).toISOString(), dumpIds[0]);
+    assert.ok(!(await json('/api/waterfall/feed/jobs?seed=dump1&source=picture')).jobs.some(j => j.id === dumpIds[0]), 'gone after its 7 days');
+
     // ---- Traffic page 22 and the button beacon ----
     const stats = await json('/api/monitor/waterfall', { user: 1 });
     assert.ok(stats.periods.length === 5 && stats.totals.verified === 1, JSON.stringify(stats.totals));
@@ -557,8 +592,9 @@ test('the browser side is wired: phone rotation, button 20, umiMail Contest, Adm
   assert.doesNotMatch(shares, /createPortal/, 'stays inside the profile window');
   assert.match(profileModal, /\/api\/waterfall\/people\/\$\{user\.id\}\/visible/, 'the U$ button waits for the member\'s switch');
   assert.match(profileModal, /waterfallSharesVisible && !waterfallSharesOpen/);
-  const hidePanel = await src('features/waterfall/WaterfallSharePanel.tsx'); // W.009: was WaterfallRightPanel.tsx
-  assert.match(hidePanel, /role="switch" aria-checked=\{!!me\.hideShares\}/, 'the hide switch');
+  // W.011 (Salem G): the hide switch lives in Settings now (~~WaterfallSharePanel.tsx / WaterfallRightPanel.tsx~~), on by default
+  const hidePanel = await src('features/waterfall/WaterfallSharesSetting.tsx');
+  assert.match(hidePanel, /checked=\{hide \?\? true\}/, 'the hide switch');
   assert.match(hidePanel, /\/api\/waterfall\/settings/);
   const actions = await src('features/custom-buttons/custom-button-actions.ts');
   assert.match(actions, /page === 2 && buttonNumber === 20\) \{\s*ctx\.openWaterfall\?\.\(\);/, 'v5.01.02: button 20 opens the board');

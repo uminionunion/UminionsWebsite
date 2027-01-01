@@ -1790,7 +1790,8 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
   // 13.041: what each button does is in ../custom-buttons/custom-button-actions.ts.
   const activateCustomButton = (buttonNumber: number | string, page = customizableButtonPage) => runCustomButton(buttonNumber, page, {
     user, aboutEnabled: aboutPage.page.enabled, termsEnabled: termsPage.page.enabled, areFeatureIconsActive,
-    setCustomizableButtonPage, handleTopLeftButtonClick, setIsButton18Active, setIsSnakeModalOpen, setOpenSitePage,
+    setCustomizableButtonPage: customButtonPager.goTo, // W.011: the page buttons scroll there themselves (~~setCustomizableButtonPage~~)
+    handleTopLeftButtonClick, setIsButton18Active, setIsSnakeModalOpen, setOpenSitePage,
     setAreProfileSurfacesOpaque, setAreFeatureIconsActive, setMobileSection, setCenterView, setBroadcastView, setIsQuadrantsModalOpen,
     openRadio, // 13.059 (Salem B.2.6): button 15
     openWaterfall: () => setIsWaterfallOpen(true), // README-UnionWaterfall11.md (v5.01.02): button 20 on page 2 = TheWaterfallButton
@@ -1845,7 +1846,7 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
     <CustomButtonGrid page={page} user={user} hasFriendRequests={pendingFriendRequests.length > 0} isButton18Active={isButton18Active}
       areFeatureIconsActive={areFeatureIconsActive} areProfileSurfacesOpaque={areProfileSurfacesOpaque}
       aboutEnabled={aboutPage.page.enabled} termsEnabled={termsPage.page.enabled}
-      onTopLeft={handleTopLeftButtonClick} onActivate={slot => activateCustomButton(slot)} />
+      onTopLeft={handleTopLeftButtonClick} onActivate={slot => activateCustomButton(slot, page) /* W.011 (README-UnionWaterfall11.md): the page on screen, ~~the hub's page~~ */} />
   );
 
   return (
@@ -1903,9 +1904,9 @@ const getRandomizedProducts = (products: Product[]): Product[] => {
              <h2 className="text-xl font-bold">Your 10,000 Customizable-Buttons:</h2>
              <a href={broadcasts['UnionNews#14'].website} target="_blank" rel="noopener noreferrer" className="text-sm text-orange-400 underline">Learn how to code (in less than 5min) for Free—over at our GitHub here</a>
              <div className="uhub-mobile-page-controls">
-               <Button type="button" variant="outline" size="icon" aria-label="Previous feature page" disabled={customizableButtonPage === 1} onClick={() => setCustomizableButtonPage(page => Math.max(1, page - 1))}><ChevronLeft className="h-5 w-5" /></Button>
+               <Button type="button" variant="outline" size="icon" aria-label="Previous feature page" disabled={customizableButtonPage === 1} onClick={() => customButtonPager.step(-1)}><ChevronLeft className="h-5 w-5" /></Button>
                <label>Page <input aria-label="Feature page" type="number" inputMode="numeric" min={1} max={715} value={customizableButtonPage} onChange={event => { const page = Number(event.target.value); if (Number.isInteger(page) && page >= 1 && page <= 715) setCustomizableButtonPage(page); }} /> of 715</label>
-               <Button type="button" variant="outline" size="icon" aria-label="Next feature page" disabled={customizableButtonPage === 715} onClick={() => setCustomizableButtonPage(page => Math.min(715, page + 1))}><ChevronRight className="h-5 w-5" /></Button>
+               <Button type="button" variant="outline" size="icon" aria-label="Next feature page" disabled={customizableButtonPage === 715} onClick={() => customButtonPager.step(1)}><ChevronRight className="h-5 w-5" /></Button>
              </div>
            </div>
            <div id="MainUhubFeatureV001ForMyProfileSettingsTopLeftSection" className={`md:w-1/5 grid grid-cols-4 md:grid-cols-2 grid-rows-1 gap-2 md:pr-4 ${canAdminHub ? 'uhub-top-left-admin md:grid-rows-3 md:gap-1' : 'md:grid-rows-2'}`} style={{ backgroundColor: areProfileSurfacesOpaque ? '#000000' : 'transparent' }}>

@@ -15,9 +15,11 @@ export type Worker = { id: number; profileId: number; code: string; role: string
 export type DegreeLevel = 'associates' | 'bachelors' | 'masters' | 'phd' | 'phdplus';
 export const DEGREES: [DegreeLevel, string][] = [['associates', 'Associates'], ['bachelors', 'Bachelors'], ['masters', 'Masters'], ['phd', 'PhD'], ['phdplus', 'PhD+']];
 export type RoleForm = { id?: number; role: string; years: number; months: number; notes: string[]; trades: { name: string; years: number; months: number }[];
-  degrees: { level: DegreeLevel; field: string }[]; mainLanguage: string; multilingual: boolean; languages: string; hasResume?: boolean; resumeKind?: string | null; min?: string };
+  degrees: { level: DegreeLevel; field: string }[]; mainLanguage: string; multilingual: boolean; languages: string; hasResume?: boolean; resumeKind?: string | null; min?: string;
+  notesText: string; desiredLocation: string; workModes: ('remote' | 'hybrid' | 'onscene')[] }; // W.011
 export type SavedRole = { id: number; position: number; role: string; months: number; notes: string[]; trades: { name: string; months: number }[]; degrees: { level: DegreeLevel; field: string }[];
-  mainLanguage: string; multilingual: boolean; languages: string; hasResume: boolean; resumeKind: string | null; min: string; multipliers: string[] };
+  mainLanguage: string; multilingual: boolean; languages: string; hasResume: boolean; resumeKind: string | null; min: string; multipliers: string[];
+  desiredLocation: string; workModes: ('remote' | 'hybrid' | 'onscene')[] }; // W.011
 export type Me = {
   profile: { id: number; code: string; isAi: boolean; looking: boolean; lookingUntil: string | null; listed: boolean; streakKeepsListed: boolean } | null;
   roles: SavedRole[]; maxRoles: number; lookingDays: number; minBase: { hourlyCents: number; yearlyCents: number }; access: boolean; aiAccess: boolean; resumeTier: string; aiMailTokens: number; unionTokens: number;

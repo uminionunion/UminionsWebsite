@@ -79,6 +79,7 @@ test('ads invoke the actual shared button dispatcher independently of the visibl
     setOpenSitePage: value => events.push(['page', value]),
     setAreProfileSurfacesOpaque: value => events.push(['opacity', value]),
     setCustomizableButtonPage: value => events.push(['buttons', value]),
+    customButtonPager: { goTo: value => events.push(['buttons', value]) }, // W.011 (README-UnionWaterfall11.md): the page buttons go through the pager
     handleTopLeftButtonClick: value => events.push(['account', value]),
     setIsButton18Active: update => update(false), setIsSnakeModalOpen: value => events.push(['snake', value]),
     setIsQuadrantsModalOpen: value => events.push(['quadrants', value]),
@@ -152,7 +153,8 @@ test('ads invoke the actual shared button dispatcher independently of the visibl
   for (const invalid of [0, 10001, 1.5, '3']) actions.banner(invalid);
   assert.equal(errors.length, 4);
   // ~~onClick={() => activateCustomButton(buttonNumber)}~~ out of date (13.041): the grid moved to CustomButtonGrid.tsx.
-  assert.ok(source.includes('onActivate={slot => activateCustomButton(slot)}'));
+  // ~~onActivate={slot => activateCustomButton(slot)}~~ out of date (W.011, README-UnionWaterfall11.md): it passes the page on screen.
+  assert.ok(source.includes('onActivate={slot => activateCustomButton(slot, page)'));
   assert.ok(source.includes('onClick={() => p.onActivate(slot)}'));
   assert.equal((source.match(/onButtonClick=\{activateBannerButton\}/g) || []).length, 2, 'Both cover layouts use the same action');
   // Final lag batch (2026-12-12): the bottom promo is its own component and calls the same dispatcher through a ref.
