@@ -363,6 +363,8 @@ export const EXTRA_DEGREE_PERCENT_PER_RANK = 15;
 export const EXTRA_TRADE_PERCENT = 10; // each trade after the first
 export const EXPERIENCE_PERCENT = 5; // every full 50 months in the role
 export const EXPERIENCE_MONTHS_STEP = 50;
+export const WORK_MODES = ['remote', 'hybrid', 'onscene'];
+export const WORK_MODE_NAME = { remote: 'Remote', hybrid: 'Hybrid', onscene: 'On-Scene' };
 const monthsOf = (years, months) => Math.max(0, Math.min(MONTHS_MAX, Math.round((Number(years) || 0) * 12 + (Number(months) || 0))));
 export { monthsOf as roleMonths };
 export const showMonths = (months) => {
@@ -403,6 +405,8 @@ export function cleanRole(input) {
         mainLanguage: scrubTileText(input?.mainLanguage ?? 'English', 40) || 'English',
         multilingual: !!input?.multilingual,
         languages: input?.multilingual ? scrubTileText(input?.languages, 160) : '',
+        desiredLocation: scrubTileText(input?.desiredLocation, 80), // "Town/City/State": emails, phones and links removed
+        workModes: WORK_MODES.filter(m => Array.isArray(input?.workModes) && input.workModes.includes(m)),
     };
 }
 export const MIN_BASE_DEFAULT = { hourlyCents: PAY_FLOOR_HOURLY_CENTS, yearlyCents: PAY_FLOOR_YEARLY_CENTS };
@@ -431,6 +435,11 @@ export function multiplierLines(role) {
         lines.push(`Trade: ${t.name}${t.months ? ` (${showMonths(t.months)})` : ''}`);
     for (const d of role.degrees)
         lines.push(`${DEGREE_NAME[d.level]}${d.field ? `: ${d.field}` : ''}`);
+    // W.011 (Salem J): below the degrees, where they want to work, then how ("it shows up below Location")
+    if (role.desiredLocation)
+        lines.push(`Location: ${role.desiredLocation}`);
+    if (role.workModes?.length)
+        lines.push(`Looking for: ${role.workModes.map(m => WORK_MODE_NAME[m]).join(' · ')}`);
     if (role.mainLanguage && role.mainLanguage.toLowerCase() !== 'english')
         lines.push(`Main language: ${role.mainLanguage}`);
     if (role.multilingual && role.languages)

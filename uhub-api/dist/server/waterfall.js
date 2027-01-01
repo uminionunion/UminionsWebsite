@@ -226,7 +226,8 @@ export async function minBase() {
 const jsonList = (text) => { const v = safeJson(text); return Array.isArray(v) ? v : []; };
 export function roleOf(r) {
     const role = cleanRole({ role: r.role, months: Number(r.months) || 0, notes: jsonList(r.notes_json), trades: jsonList(r.trades_json).map((t) => ({ name: t?.name, months: t?.months })),
-        degrees: jsonList(r.degrees_json), mainLanguage: r.main_language, multilingual: !!r.multilingual, languages: r.languages || '' });
+        degrees: jsonList(r.degrees_json), mainLanguage: r.main_language, multilingual: !!r.multilingual, languages: r.languages || '',
+        desiredLocation: r.desired_location || '', workModes: jsonList(r.work_modes) });
     return { ...role, role: String(r.role || role.role), id: Number(r.id), position: Number(r.position) || 0, hasResume: !!r.resume_path, resumeKind: r.resume_kind || null };
 }
 /**
@@ -264,7 +265,7 @@ async function workersFeed(seed, q, seeAi) {
         query = query.where('p.is_example', '=', 0);
     if (!seeAi)
         query = query.where('p.is_ai', '=', 0);
-    for (const clause of likeAll(['r.role', 'r.notes_json', 'r.trades_json', 'r.degrees_json', 'r.languages'], terms))
+    for (const clause of likeAll(['r.role', 'r.notes_json', 'r.trades_json', 'r.degrees_json', 'r.languages', 'r.desired_location'], terms))
         query = query.where(clause);
     const all = await query.limit(20000).execute();
     const weekCounts = await weekCountsOf([...new Set(all.map(r => Number(r.user_id)).filter(Boolean))]);
@@ -303,6 +304,7 @@ async function workerCards(ids, viewerId, access) {
         return [];
     const rows = await db.selectFrom('WaterfallRoles as r').innerJoin('WaterfallProfiles as p', 'p.id', 'r.profile_id')
         .select(['r.id', 'r.profile_id', 'r.user_id', 'r.position', 'r.role', 'r.months', 'r.notes_json', 'r.trades_json', 'r.degrees_json', 'r.main_language', 'r.multilingual', 'r.languages',
+        'r.desired_location', 'r.work_modes',
         'r.resume_path', 'r.resume_kind', 'p.code', 'p.is_ai', 'p.is_example', 'p.example_week']).where('r.id', 'in', ids).execute();
     const counts = await weekCountsOf([...new Set(rows.map(r => Number(r.user_id)).filter(Boolean))]);
     const base = await minBase();
@@ -426,16 +428,26 @@ router.get('/api/waterfall/feed/workers', authenticateOptional, async (req, res)
 export const PROFILE_SHARES_DAYS = 14;
 // W.002 (Salem, Dec 30): a member can hide their job shares from their profile (the U$ button goes away there too). The anonymous tile never
 // lists shares at all, so nothing ties a tile to a member either way.
+// W.011 (Salem G): hidden by default, switched in the member's Settings (~~waterfall_hide_shares, shown by default~~).
 export async function sharesHidden(userId) {
-    const row = await db.selectFrom('users').select('waterfall_hide_shares').where('id', '=', userId).executeTakeFirst();
-    return Number(row?.waterfall_hide_shares || 0) === 1;
+    const row = await db.selectFrom('users').select('waterfall_show_shares').where('id', '=', userId).executeTakeFirst();
+    return Number(row?.waterfall_show_shares || 0) !== 1;
 }
+router.get('/api/waterfall/settings', requireAuth, async (req, res) => {
+    try {
+        res.set('Cache-Control', 'no-store, private').json({ hideShares: await sharesHidden(Number(req.user?.userId) || 0) });
+    }
+    catch (error) {
+        traceError(error, req, 'settings read');
+        fail(res, 500, 'Could not load that.');
+    }
+});
 router.put('/api/waterfall/settings', requireAuth, async (req, res) => {
     try {
         const userId = Number(req.user?.userId) || 0;
         if (typeof req.body?.hideShares !== 'boolean')
             return fail(res, 400, 'Say whether to hide your job shares.');
-        await db.updateTable('users').set({ waterfall_hide_shares: req.body.hideShares ? 1 : 0 }).where('id', '=', userId).execute();
+        await db.updateTable('users').set({ waterfall_show_shares: req.body.hideShares ? 0 : 1 }).where('id', '=', userId).execute();
         noteWaterfall(req.body.hideShares ? 'shares_hidden' : 'shares_shown');
         res.json({ hideShares: req.body.hideShares });
     }
@@ -597,7 +609,8 @@ router.put('/api/waterfall/roles', requireAuth, async (req, res) => {
                 await trx.deleteFrom('WaterfallRoles').where('id', '=', Number(g.id)).execute();
             for (const [position, r] of roles.entries()) {
                 const values = { position, role: r.role, months: r.months, notes_json: JSON.stringify(r.notes), trades_json: JSON.stringify(r.trades), degrees_json: JSON.stringify(r.degrees),
-                    main_language: r.mainLanguage, multilingual: r.multilingual ? 1 : 0, languages: r.languages || null, updated_at: now() };
+                    main_language: r.mainLanguage, multilingual: r.multilingual ? 1 : 0, languages: r.languages || null,
+                    desired_location: r.desiredLocation || null, work_modes: JSON.stringify(r.workModes), updated_at: now() };
                 if (r.id && saved.some(s => Number(s.id) === r.id))
                     await trx.updateTable('WaterfallRoles').set(values).where('id', '=', r.id).execute();
                 else
@@ -844,8 +857,10 @@ router.get('/api/waterfall/me', requireAuth, async (req, res) => {
         const business = await businessOf(userId);
         const ban = await activeBan(userId);
         const settings = await siteSettings();
+        // W.011 (Salem F): conversations with a message from the other side that the member has not opened since (the green tick on Messages)
         const unread = Number((await sql `SELECT COUNT(*) AS n FROM WaterfallThreads t WHERE (t.business_user_id = ${userId} OR t.worker_user_id = ${userId})
-      AND EXISTS (SELECT 1 FROM WaterfallMessages m WHERE m.thread_id = t.id AND m.from_user_id <> ${userId} AND m.created_at >= ${ago(7 * 86400000)})`.execute(db)).rows[0]?.n || 0);
+      AND EXISTS (SELECT 1 FROM WaterfallMessages m WHERE m.thread_id = t.id AND m.from_user_id <> ${userId}
+        AND m.created_at > COALESCE(CASE WHEN t.business_user_id = ${userId} THEN t.business_read_at ELSE t.worker_read_at END, ''))`.execute(db)).rows[0]?.n || 0);
         const roles = profile ? await db.selectFrom('WaterfallRoles').selectAll().where('profile_id', '=', Number(profile.id)).orderBy('position').execute() : [];
         const base = await minBase();
         const access = await resumeAccess(userId);
@@ -1283,6 +1298,9 @@ async function threadFor(userId, id) {
         return null;
     return t;
 }
+async function markThreadRead(t, userId) {
+    await db.updateTable('WaterfallThreads').set(Number(t.business_user_id) === userId ? { business_read_at: now() } : { worker_read_at: now() }).where('id', '=', Number(t.id)).execute();
+}
 async function threadView(t, userId) {
     const biz = await businessOf(Number(t.business_user_id));
     const profile = t.profile_id ? await db.selectFrom('WaterfallProfiles').select(['code', 'headline']).where('id', '=', Number(t.profile_id)).executeTakeFirst() : undefined;
@@ -1290,7 +1308,9 @@ async function threadView(t, userId) {
     const post = t.post_id ? await db.selectFrom('WaterfallPosts').select(['title']).where('id', '=', Number(t.post_id)).executeTakeFirst() : undefined;
     const iAmBusiness = Number(t.business_user_id) === userId;
     const candidateName = worker?.username ? `${worker.username}` : `Candidate ${profile?.code || '(no tile yet)'}`;
-    return { id: Number(t.id), iAmBusiness, with: iAmBusiness ? candidateName : (biz?.name || 'A business'), candidate: candidateName, headline: profile?.headline || '',
+    const readAt = (iAmBusiness ? t.business_read_at : t.worker_read_at) || '';
+    const unread = !!(await db.selectFrom('WaterfallMessages').select('id').where('thread_id', '=', Number(t.id)).where('from_user_id', '!=', userId).where('created_at', '>', readAt).executeTakeFirst());
+    return { id: Number(t.id), iAmBusiness, unread, with: iAmBusiness ? candidateName : (biz?.name || 'A business'), candidate: candidateName, headline: profile?.headline || '',
         business: biz?.name || '', businessVerified: biz?.status === 'verified', revealed: !!t.revealed, postTitle: post?.title || null, lastAt: t.last_at };
 }
 router.get('/api/waterfall/threads', requireAuth, async (req, res) => {
@@ -1311,6 +1331,7 @@ router.get('/api/waterfall/threads/:id', requireAuth, async (req, res) => {
         if (!t)
             return fail(res, 404, 'That conversation is gone.');
         const messages = await db.selectFrom('WaterfallMessages').select(['id', 'from_user_id', 'body', 'created_at']).where('thread_id', '=', Number(t.id)).orderBy('id', 'asc').limit(500).execute();
+        await markThreadRead(t, userId); // W.011: opening it = read
         res.set('Cache-Control', 'no-store, private').json({ thread: await threadView(t, userId), messages: messages.map(m => ({ id: Number(m.id), mine: Number(m.from_user_id) === userId, body: m.body, at: m.created_at })) });
     }
     catch (error) {
@@ -1372,6 +1393,7 @@ router.post('/api/waterfall/threads/:id/messages', requireAuth, async (req, res)
             return fail(res, 429, 'Too many messages in an hour.');
         await db.insertInto('WaterfallMessages').values({ thread_id: Number(t.id), from_user_id: userId, body, created_at: now() }).execute();
         await db.updateTable('WaterfallThreads').set({ last_at: now() }).where('id', '=', Number(t.id)).execute();
+        await markThreadRead(t, userId);
         const other = Number(t.business_user_id) === userId ? Number(t.worker_user_id) : Number(t.business_user_id);
         noteWaterfall('message');
         void sendSystemNotice([other], 'UnionWaterfall#11: a new message', 'You have a new message in TheWaterfallButton → Messages.', null, false, false);
