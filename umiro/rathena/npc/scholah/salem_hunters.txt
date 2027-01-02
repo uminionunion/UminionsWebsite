@@ -1,0 +1,79 @@
+//===== umiRO Salem: Field Hunters (round 139) =====================
+//= On PvP days (Sunday, Tuesday, Wednesday, Thursday; see salem_wanderers.txt) a player who defeats another player on a field or dungeon
+//= scores a field hunt. Every 5 hunts pay 1 Union Token (up to 3 a day per account, so trading kills between friends pays
+//= little). The Field Watch in Union Town shows the week's top 5; on Saturdays at 8 PM Eastern the top 3 get Union Tokens
+//= by in-game mail (20, 12, 6) and the board starts over. Defeating the same player more than 3 times a day counts no more.
+//= Items by number: 1500001 Union Token.
+//==================================================================
+-	script	Field Hunters	-1,{
+	end;
+
+OnPCKillEvent:
+	.@m$ = strcharinfo(3);
+	if (!getmapflag(.@m$, mf_pvp) || !callfunc("F_UmiPvpDay")) end;
+	callfunc "F_UmiWanderList";
+	if (inarray($@umi_wd_map$, .@m$) < 0) end; // only the PvP-day fields and dungeons (not the arena or PvP rooms)
+	.@victim = killedrid;
+	if (.@victim == getcharid(3)) end;
+	.@d = gettime(DT_YYYYMMDD);
+	if (umi_fh_day != .@d) { umi_fh_day = .@d; deletearray umi_fh_seen[0], getarraysize(umi_fh_seen); }
+	// The same player counts at most 3 times a day.
+	.@times = 0;
+	for (.@i = 0; .@i < getarraysize(umi_fh_seen); .@i++) if (umi_fh_seen[.@i] == .@victim) .@times++;
+	if (.@times >= 3) { dispbottom "[Salem] Field hunt: you've already defeated that player 3 times today; it counts no more today."; end; }
+	umi_fh_seen[getarraysize(umi_fh_seen)] = .@victim;
+	umi_fh_total++;
+	if (umi_fh_week_no != $umi_fh_week) { umi_fh_week_no = $umi_fh_week; umi_fh_week_kills = 0; }
+	umi_fh_week_kills++;
+	callsub S_Board;
+	dispbottom "[Salem] Field hunt: " + umi_fh_week_kills + " this week, " + umi_fh_total + " in all.";
+	if (#UMI_FH_DAY != .@d) { #UMI_FH_DAY = .@d; #UMI_FH_PAID = 0; }
+	if (umi_fh_total % 5 == 0 && #UMI_FH_PAID < 3) {
+		#UMI_FH_PAID++;
+		callfunc "F_UmiOwe", 1;
+		dispbottom "[Salem] Field hunt pay: 1 Union Token (" + #UMI_FH_PAID + " of 3 today).";
+	}
+	if (umi_fh_week_kills % 10 == 0) announce "[Salem] " + strcharinfo(0) + " has " + umi_fh_week_kills + " field hunts this week!", bc_all;
+	end;
+
+// Keeps this week's top 5 in permanent server variables, one line per character.
+S_Board:
+	.@cid = getcharid(0);
+	.@k = umi_fh_week_kills;
+	.@at = -1;
+	for (.@i = 0; .@i < 5; .@i++) if ($umi_fh_top_cid[.@i] == .@cid) { .@at = .@i; break; }
+	if (.@at < 0) {
+		if (.@k <= $umi_fh_top_kills[4]) return;
+		.@at = 4;
+	}
+	$umi_fh_top_cid[.@at] = .@cid;
+	$umi_fh_top_name$[.@at] = strcharinfo(0);
+	$umi_fh_top_kills[.@at] = .@k;
+	while (.@at > 0 && $umi_fh_top_kills[.@at] > $umi_fh_top_kills[.@at - 1]) {
+		.@c = $umi_fh_top_cid[.@at - 1]; .@n$ = $umi_fh_top_name$[.@at - 1]; .@v = $umi_fh_top_kills[.@at - 1];
+		$umi_fh_top_cid[.@at - 1] = $umi_fh_top_cid[.@at]; $umi_fh_top_name$[.@at - 1] = $umi_fh_top_name$[.@at]; $umi_fh_top_kills[.@at - 1] = $umi_fh_top_kills[.@at];
+		$umi_fh_top_cid[.@at] = .@c; $umi_fh_top_name$[.@at] = .@n$; $umi_fh_top_kills[.@at] = .@v;
+		.@at--;
+	}
+	return;
+
+OnAward:
+OnSat2000:
+	if (!$umi_fh_top_kills[0]) end;
+	setarray .@pay[0], 20, 12, 6;
+	.@text$ = "";
+	for (.@i = 0; .@i < 3; .@i++) {
+		if (!$umi_fh_top_kills[.@i]) break;
+		// Round 153: the tokens are kept by Salem outside the Payon weapon shop; the mail says so.
+		callfunc "F_UmiOwe", .@pay[.@i], $umi_fh_top_cid[.@i];
+		mail $umi_fh_top_cid[.@i], "Field Watch", "Field Hunters: weekly champions",
+			"Congratulations! You finished #" + (.@i + 1) + " among Salem's field hunters this week with " + $umi_fh_top_kills[.@i] + " hunts. Salem, outside the Payon weapon shop, is keeping " + .@pay[.@i] + " Union Tokens for you.";
+		.@text$ += (.@i ? ", " : "") + "#" + (.@i + 1) + " " + $umi_fh_top_name$[.@i] + " (" + $umi_fh_top_kills[.@i] + ")";
+	}
+	announce "[Salem] Field hunters this week: " + .@text$ + ". Prizes sent by mail. A new week starts now!", bc_all;
+	deletearray $umi_fh_top_cid[0], 5;
+	deletearray $umi_fh_top_name$[0], 5;
+	deletearray $umi_fh_top_kills[0], 5;
+	$umi_fh_week++;
+	end;
+}

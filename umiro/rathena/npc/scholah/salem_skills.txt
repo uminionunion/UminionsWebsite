@@ -1,0 +1,29 @@
+//===== umiRO Salem: the Union Skill Trainer ====================
+//= In the Union Hall (104,64). Teaches extra skills to any class for Union Tokens, kept for good: the skills are saved with
+//= the character and stay through skill and stat resets and job changes (rAthena's "granted" skills, flag 3).
+//=   Union Teleport (Teleport 1) 20 tokens, Union Heal (Heal 3) 40, Increase AGI 3 30, Blessing 3 30, Endure 3 30,
+//=   Improve Concentration 3 40, Increase SP Recovery 3 30.
+//= Items by number (key: 1500001 Union Token). Skills by number (26 Teleport, 28 Heal, 29 Increase AGI, 34 Blessing, 8 Endure, 45 Improve Concentration,
+//= 9 Increase SP Recovery).
+//==================================================================
+
+umi_hall,104,64,4	script	Union Skill Trainer#umi	4_F_ALCHE_A,{
+	setarray .@id[0], 26, 28, 29, 34, 8, 45, 9;
+	setarray .@lv[0], 1, 3, 3, 3, 3, 3, 3;
+	setarray .@cost[0], 20, 40, 30, 30, 30, 40, 30;
+	setarray .@name$[0], "Union Teleport (Teleport 1)", "Union Heal (Heal 3)", "Increase AGI 3", "Blessing 3", "Endure 3", "Improve Concentration 3", "Increase SP Recovery 3";
+	mes "[Union Skill Trainer]";
+	mes "Any member can learn these, whatever their class. Once learned, they're yours for good, even after a reset or a job change.";
+	next;
+	.@menu$ = "";
+	for (.@i = 0; .@i < 7; .@i++) .@menu$ += .@name$[.@i] + " - " + (getskilllv(.@id[.@i]) >= .@lv[.@i] ? "learned" : .@cost[.@i] + " tokens") + ":";
+	.@i = select(.@menu$ + "Goodbye") - 1;
+	if (.@i >= 7) close;
+	mes "[Union Skill Trainer]";
+	if (getskilllv(.@id[.@i]) >= .@lv[.@i]) { mes "You already know " + .@name$[.@i] + "."; close; }
+	if (countitem(1500001) < .@cost[.@i]) { mes .@name$[.@i] + " costs " + .@cost[.@i] + " Union Tokens. You have " + countitem(1500001) + "."; close; }
+	delitem 1500001, .@cost[.@i];
+	skill .@id[.@i], .@lv[.@i], 3;
+	mes "You learned " + .@name$[.@i] + "! It's in your skill list.";
+	close;
+}

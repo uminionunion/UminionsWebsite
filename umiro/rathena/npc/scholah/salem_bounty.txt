@@ -1,0 +1,41 @@
+//===== umiRO Salem: Union Bounty Board (Union Hall) ===============
+//= A different hunt each day of the week (quests 70014 to 70020, Sunday to Saturday), once a day per account.
+//= Pays 10 Union Tokens. A bounty taken today but not finished can be handed in until the board changes at midnight Eastern.
+//= Items by number (rAthena scripts need the number, not the name): 1500001 Union Token.
+//==================================================================
+
+umi_hall,114,60,4	script	Union Bounty Board#umi	2_BULLETIN_BOARD,{
+	setarray .@quest[0], 70014, 70015, 70016, 70017, 70018, 70019, 70020;
+	setarray .@prey$[0], "Union Porings", "Apple Thieves", "Zombies", "Union Sentries", "Orc Warriors", "Rockers", "Skeletons";
+	setarray .@where$[0], "Union Fields", "Union Orchard", "Union Caverns", "Union Caverns", "Deep Union Caverns", "Union Orchard", "Union Caverns";
+	setarray .@count[0], 40, 40, 40, 30, 30, 40, 40;
+	.@d = gettime(DT_DAYOFWEEK);
+	.@q = .@quest[.@d];
+	// A bounty from an earlier day that wasn't finished is dropped when the board changes.
+	for (.@i = 0; .@i < 7; .@i++)
+		if (.@i != .@d && checkquest(.@quest[.@i]) != -1) erasequest .@quest[.@i];
+	mes "[Union Bounty Board]";
+	mes "Today's bounty: ^0000FF" + .@count[.@d] + " " + .@prey$[.@d] + "^000000 in the " + .@where$[.@d] + ". Pays 10 Union Tokens.";
+	.@s = checkquest(.@q, HUNTING);
+	if (.@s == -1) {
+		if (#UMIRO_BOUNTY_DAY == gettime(DT_YYYYMMDD)) { mes "You've claimed today's bounty. A new one goes up at midnight."; close; }
+		next;
+		if (select("Take the bounty:Not now") == 2) close;
+		setquest .@q;
+		mes "[Union Bounty Board]";
+		mes "Bounty taken. It's in your quest log.";
+		close;
+	}
+	if (.@s != 2) { mes "Your bounty isn't done yet."; close; }
+	completequest .@q;
+	erasequest .@q;
+	#UMIRO_BOUNTY_DAY = gettime(DT_YYYYMMDD);
+	getexp 30000, 20000;
+	callfunc "F_UmiOwe", 10;
+	mes "Bounty claimed: 10 Union Tokens. See you tomorrow!";
+	close;
+
+OnInit:
+	questinfo QTYPE_DAILYQUEST, QMARK_YELLOW, "#UMIRO_BOUNTY_DAY != gettime(DT_YYYYMMDD)";
+	end;
+}

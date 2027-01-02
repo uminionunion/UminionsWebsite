@@ -1,0 +1,69 @@
+//===== umiRO Salem: the Union Card Album ====================
+//= The Union Archivist (umi_town 154,140) keeps an album of monster cards for each account. Turn in cards you haven't
+//= added yet (one of each, from your bag): each new card pays 2 Union Tokens, or 20 for a boss (MVP) card.
+//= Milestones (distinct cards in your album): 10 -> Union Gift Box, 50 -> 3 Union Gift Boxes, 100 -> Uminion Union Crown.
+//= Kept in the database (table umiro_album in umiro_salem).
+//= Items by number (key: 1500001 Union Token, 1500002 Union Crown, 1500005 Union Gift Box).
+//==================================================================
+
+umi_town,154,140,4	script	Union Archivist#umi	4_F_ALCHE_A,{
+	freeloop(1);
+	query_sql("CREATE TABLE IF NOT EXISTS `umiro_album` (`account_id` INT UNSIGNED NOT NULL, `nameid` INT UNSIGNED NOT NULL, `added_at` DATETIME NOT NULL, PRIMARY KEY (`account_id`, `nameid`))");
+	.@aid = getcharid(3);
+	query_sql("SELECT COUNT(*) FROM `umiro_album` WHERE `account_id` = " + .@aid, .@have);
+	mes "[Union Archivist]";
+	mes "The Union keeps an album of every monster card its members find. Yours has ^0000FF" + .@have + "^000000 so far.";
+	mes "New cards pay 2 Union Tokens each, or 20 for a boss card. At 10, 50 and 100 cards there's a gift.";
+	next;
+	if (select("Add my new cards:Goodbye") == 2) close;
+	// The cards in your bag that aren't in your album yet (one of each, never one in use).
+	getinventorylist;
+	.@n = 0;
+	for (.@i = 0; .@i < @inventorylist_count; .@i++) {
+		.@id = @inventorylist_id[.@i];
+		if (getiteminfo(.@id, ITEMINFO_TYPE) != IT_CARD || @inventorylist_equip[.@i]) continue;
+		if (inarray(.@new[0], .@id) != -1) continue;
+		.@in = 0;
+		query_sql("SELECT COUNT(*) FROM `umiro_album` WHERE `account_id` = " + .@aid + " AND `nameid` = " + .@id, .@in);
+		if (.@in) continue;
+		.@new[.@n++] = .@id;
+	}
+	mes "[Union Archivist]";
+	if (!.@n) { mes "You don't have any cards that aren't already in your album."; close; }
+	mes "New for your album (one of each will be kept):";
+	.@pay = 0;
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@boss = callfunc("F_UmiBossCard", .@new[.@i]);
+		.@pay += (.@boss ? 20 : 2);
+		if (.@i < 8) mes "- " + getitemname(.@new[.@i]) + (.@boss ? " (boss)" : "");
+	}
+	if (.@n > 8) mes "...and " + (.@n - 8) + " more.";
+	mes "That's " + .@pay + " Union Tokens.";
+	next;
+	if (select("Add them:Keep my cards") == 2) close;
+	for (.@i = 0; .@i < .@n; .@i++) {
+		if (!countitem(.@new[.@i])) continue;
+		delitem .@new[.@i], 1;
+		query_sql("INSERT IGNORE INTO `umiro_album` (`account_id`, `nameid`, `added_at`) VALUES (" + .@aid + ", " + .@new[.@i] + ", NOW())");
+	}
+	callfunc "F_UmiOwe", .@pay;
+	.@after = 0;
+	query_sql("SELECT COUNT(*) FROM `umiro_album` WHERE `account_id` = " + .@aid, .@after);
+	mes "[Union Archivist]";
+	mes "Added! Your album has " + .@after + " cards. Here are " + .@pay + " Union Tokens.";
+	if (.@have < 10 && .@after >= 10) { getitem 1500005, 1; mes "10 cards: a Union Gift Box for you!"; }
+	if (.@have < 50 && .@after >= 50) { getitem 1500005, 3; mes "50 cards: 3 Union Gift Boxes for you!"; }
+	if (.@have < 100 && .@after >= 100) { getitem 1500002, 1; mes "100 cards: the Uminion Union Crown!"; announce "[Salem] " + strcharinfo(0) + " filled 100 pages of the Union Card Album!", bc_all; }
+	close;
+}
+
+// A boss (MVP) card: the item's script name ends in _Card and a monster with the MVP flag drops it. Kept simple: a short
+// list of well-known MVP card numbers, plus Salem's own bosses' cards if they ever get one.
+function	script	F_UmiBossCard	{
+	setarray .@mvp[0], 4121, 4123, 4128, 4131, 4132, 4134, 4135, 4137, 4142, 4143, 4144, 4145, 4146, 4147, 4148, 4168, 4236, 4263,
+		4276, 4302, 4305, 4318, 4324, 4330, 4342, 4352, 4357, 4359, 4361, 4363, 4365, 4367, 4372, 4374, 4376, 4386, 4399, 4403, 4407, 4419,
+		4425, 4430, 4441, 4451, 4456, 4457,
+		1500043, 1500044, 1500045, 1500046, 1500047, 1500048, 1500049, 1500050,
+		1500061, 1500062, 1500063, 1500064, 1500065, 1500069, 1500072, 1500075, 1500078, 1500081; // Salem's own mini boss cards
+	return (inarray(.@mvp[0], getarg(0)) != -1);
+}

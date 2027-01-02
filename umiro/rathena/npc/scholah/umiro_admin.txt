@@ -1,0 +1,49 @@
+//===== umiRO: Admin Hub requests for this world (Salem, 2026-12-27) ====================================================
+//= The Admin Hub's umiRO page (account 1) can ban a game account. The ban itself is in the login database (state 5, every world
+//= refuses the account's next login); this script takes the account's characters out of the game at once: the umiRO portal leaves a
+//= 'kick' row in this world's umiro_admin_requests table, checked every 5 seconds.
+//=
+//= Mail to Salem (Salem, 2026-12-27): on every world, in-game mail to Salem, uSalem, Admin, uAdmin, GameMaster or uGameMaster goes to
+//= the game admin, Salem (the character StorytellingSalem of Uminion account 1), on that world. Each name is a stand-in character
+//= (rathena/entrypoint.sh makes them); every minute this script moves their mail to StorytellingSalem's mailbox. Each world has its
+//= own mailbox. The welcome message on login says so, with that world's PvP rules.
+//==================================================================================================================
+-	script	umiro_admin	-1,{
+	end;
+
+OnInit:
+	query_sql "CREATE TABLE IF NOT EXISTS `umiro_admin_requests` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, `kind` VARCHAR(16) NOT NULL, `account_id` INT UNSIGNED NOT NULL, `made_at` DATETIME NOT NULL, `done_at` DATETIME NULL) ENGINE=InnoDB";
+	query_sql "SELECT DATABASE()", .world_db$;
+	initnpctimer;
+	end;
+
+OnPCLoginEvent:
+	if (.world_db$ == "umiro_loki")
+		.@pvp$ = "PvP is on every night from 8 PM to 8 AM Eastern, on every map but Prontera and the Clock Tower's first floor in Al De Baran.";
+	else if (.world_db$ == "umiro_salem")
+		.@pvp$ = "PvP is on in the fields and dungeons on Sundays, Tuesdays, Wednesdays and Thursdays; towns never, except for players with a red skull.";
+	else
+		.@pvp$ = "There is no PvP yet: it opens at Chapter 5, Episode 4."; // step 162 (~~Chapter 2, Episode 16~~, Salem 2026-12-28)
+	dispbottom "[umiRO] Welcome! " + .@pvp$, 0x86EFAC;
+	dispbottom "[umiRO] To talk to the admin or report anything, send in-game mail to Salem (Admin and GameMaster reach Salem too).", 0x86EFAC;
+	end;
+
+OnTimer5000:
+	initnpctimer;
+	// Mail to Salem's names goes to StorytellingSalem's mailbox (once a minute is enough).
+	if (.mail_tick++ % 12 == 0) {
+		if (query_sql("SELECT `char_id` FROM `char` WHERE `name` = 'StorytellingSalem' LIMIT 1", .@ss) > 0) {
+			query_sql "UPDATE `mail` SET `dest_id` = " + .@ss[0] + ", `dest_name` = 'StorytellingSalem' WHERE `dest_id` IN (SELECT `char_id` FROM `char` WHERE `name` IN ('Salem', 'uSalem', 'Admin', 'uAdmin', 'GameMaster', 'uGameMaster') AND `account_id` = (SELECT `v` FROM `umiro_world_info` WHERE `k` = 'server_account'))";
+		}
+	}
+	.@n = query_sql("SELECT `id`, `kind`, `account_id` FROM `umiro_admin_requests` WHERE `done_at` IS NULL ORDER BY `id` LIMIT 20", .@id, .@kind$, .@aid);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		query_sql "UPDATE `umiro_admin_requests` SET `done_at` = UTC_TIMESTAMP() WHERE `id` = " + .@id[.@i];
+		if (.@kind$[.@i] == "kick" && isloggedin(.@aid[.@i])) {
+			.@c = query_sql("SELECT `name` FROM `char` WHERE `account_id` = " + .@aid[.@i] + " AND `online` = 1", .@cname$);
+			for (.@j = 0; .@j < .@c; .@j++) atcommand "@kick " + .@cname$[.@j];
+			logmes "umiRO admin: account " + .@aid[.@i] + " banned from the Admin Hub; " + .@c + " character(s) taken out of the game";
+		}
+	}
+	end;
+}

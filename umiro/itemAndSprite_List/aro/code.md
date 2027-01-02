@@ -4,7 +4,7 @@
 
 Every file of code aRO runs, with its line count, in three groups. A file in the first group changes aRO only. A script in the second group that says "shared with Salem's Server" changes Salem's Server too, until it is copied into `umiro/rathena/npc/aro/` and `umiro/rathena/worlds/aro/scripts.conf` points at the copy (README.md in this folder says how). The third group is code every umiRO server runs.
 
-**The short version:** 14 files of its own (85,202 lines, settings and databases in `umiro/rathena/worlds/aro/`); 100 scripts loaded (0 lines of its own, 29,092 shared with Salem's Server, 685 shared by every server); 5,802 lines of code shared by every umiRO server.
+**The short version:** 14 files of its own (85,202 lines, settings and databases in `umiro/rathena/worlds/aro/`); 100 scripts loaded (0 lines of its own, 29,092 shared with Salem's Server, 685 shared by every server); 5,827 lines of code shared by every umiRO server.
 
 Today aRO is an exact copy of Salem's Server: its own folder is a copy of `worlds/salem` (only the server name differs), and it loads Salem's scripts.
 
@@ -162,12 +162,12 @@ A change in one of these files changes every server. To give aRO a different rul
 
 | File | Lines |
 |---|---:|
-| `umiro/client/play/umiro.html` | 155 |
+| `umiro/client/play/umiro.html` | 157 |
 | `umiro/client/play/umiro-worlds.js` | 81 |
 | `umiro/client/robrowser/patch-skin-tone.mjs` | 744 |
 | `umiro/client/robrowser/patch-uminion-login.mjs` | 119 |
 | `umiro/client/robrowser/patch-umiro-ui.mjs` | 298 |
-| `umiro/client/umiro-client.mjs` | 207 |
+| `umiro/client/umiro-client.mjs` | 230 |
 | `umiro/client/map-aliases.txt` | 166 |
 
 ### The umiRO window on uminion.com

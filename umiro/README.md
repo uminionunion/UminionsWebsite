@@ -668,6 +668,22 @@ then `$C up -d`.
   Mirror, every other tester female with its own hairstyle, a class change, a skill and a quest each), part `creation`;
   `tests/e2e-athena-races.mjs` (Athena's three races, Chapter 7, Episode 1, guilds); `portal/tests` (`racesForWorld`).
 
+## Round 15, ScholahROv1.0.00 (branch, in progress; Salem 2026-12-31, 13:21 UTC): ScholahRO's own look and own scripts
+
+Salem: "Create a new branch called: ScholahROv1.0.00 and Aside from art; start doing it for ScholahRO. Upgrade everything so we use
+zero of gracitys code." ScholahRO keeps playing exactly like Salem's Server. The full list of what is changed and what is left is
+`itemAndSprite_List/scholah/README.md`; in short:
+
+- **Its own colours** (`client/scholah-look.mjs`): the game page asks for ScholahRO's game files under `/umiro/play/scholah-look/v1/`
+  (`play/umiro.html`), and the client server (`client/umiro-client.mjs`) recolours every .spr, .bmp, .tga and .pal it sends there: hue
+  turned 150 degrees, greys tinted blue-green, lightness kept. Not recoloured: `data/palette/` (hair and clothes: Teams), players'
+  bodies and heads (`인간족`, `도람족`: race colours), magenta, a sprite's colour 0. Recoloured pictures are kept in memory up to
+  `SCHOLAH_CACHE_MB` (256). Change the look by changing `SCHOLAH_HUE_TURN`, `SCHOLAH_TINT_HUE`, `SCHOLAH_TINT`, and raise
+  `SCHOLAH_LOOK_VERSION` (and `v1` in `umiro.html`) so browsers fetch the new colours.
+- **Its own scripts**: `rathena/npc/scholah/` holds ScholahRO's copy of all 100 scripts it loads; `worlds/scholah/scripts.conf` points
+  there. Its welcome says "Welcome to ScholahRO".
+- **Tests**: `tests/scholah-look.test.mjs`; the deep checks with `UMIRO_DEEP_WORLD=scholah`.
+
 ## Round 14, minatureChange (V4.01.13): aRO and ScholahRO (Salem 2026-12-31): two copies of Salem's Server for user ids 1 and 3
 
 Salem (05:10 UTC, part D): "We are going to create two more servers that work exactly like Salem's Server right now. [These two new

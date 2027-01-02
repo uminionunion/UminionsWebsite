@@ -49,9 +49,11 @@ test('aRO and ScholahRO: game servers, ports 2650s and 2660s, own databases, Sal
   assert.match(await read('umiro/db/01-umiro-databases.sql'), /umiro_aro[\s\S]*umiro_scholah/);
   const docker = await read('umiro/rathena/Dockerfile');
   assert.match(docker, /sed -i 's\/\^#define MAX_SERVERS 5 \/#define MAX_SERVERS 30 \/' src\/login\/login\.hpp/);
-  for (const world of ['aro', 'scholah']) {
-    assert.equal(await read(`umiro/rathena/worlds/${world}/scripts.conf`), await read('umiro/rathena/worlds/salem/scripts.conf'), `${world} runs Salem's scripts`);
-  }
+  const salemConf = await read('umiro/rathena/worlds/salem/scripts.conf');
+  assert.equal(await read('umiro/rathena/worlds/aro/scripts.conf'), salemConf, "aRO runs Salem's scripts");
+  // ScholahROv1.0.00: ScholahRO runs its own copies of the same scripts, in the same order.
+  const names = (c) => [...c.matchAll(/^npc: npc\/custom\/umiro\/(\S+)$/gm)].map((m) => m[1].split('/').pop());
+  assert.deepEqual(names(await read('umiro/rathena/worlds/scholah/scripts.conf')), names(salemConf), "ScholahRO's own copy of each of Salem's scripts");
 });
 
 test("aRO and ScholahRO: the window's buttons, the game page and the client", async () => {
@@ -92,4 +94,22 @@ test("aRO and ScholahRO: each has its own list of sprites and code (Salem, 2026-
   assert.ok(origins.includes('[aro/code.md](aro/code.md)'), 'the main comparison points to their own lists');
   assert.doesNotMatch(origins, /worlds\/aro\//, 'and does not count their files');
   assert.match(await read('umiro/itemAndSprite_List/README.md'), /\[aro\/README\.md\]\(aro\/README\.md\) and \[scholah\/README\.md\]/);
+});
+
+test('ScholahROv1.0.00: its own scripts and its own look', async () => {
+  const conf = await read('umiro/rathena/worlds/scholah/scripts.conf');
+  const lines = [...conf.matchAll(/^npc: npc\/custom\/umiro\/(\S+)$/gm)].map((m) => m[1]);
+  assert.ok(lines.length >= 100, 'every script line');
+  for (const l of lines) {
+    assert.ok(l.startsWith('scholah/'), `ScholahRO loads its own copy: ${l}`);
+    await read(`umiro/rathena/npc/${l}`); // exists
+  }
+  assert.match(await read('umiro/rathena/npc/scholah/salem_events.txt'), /Welcome to ScholahRO, the Uminion Union's own world/);
+  assert.match(await read('umiro/rathena/worlds/salem/scripts.conf'), /^npc: npc\/custom\/umiro\/salem\//m, "Salem's Server keeps its own");
+  const client = await read('umiro/client/umiro-client.mjs');
+  assert.ok(client.includes("await import('./scholah-look.mjs')") && client.includes('scholahLookRequest(req.url)'));
+  assert.match(await read('umiro/client/Dockerfile'), /^COPY [^\n]*scholah-look\.mjs[^\n]* \/app\//m); // ScholahRO's files go into the client image
+  assert.match(await read('umiro/client/play/umiro.html'), /remoteClient: location\.origin \+ base \+ \(id === 'scholah' \? 'scholah-look\/v[0-9]+\/' : ''\)/);
+  const readme = await read('umiro/itemAndSprite_List/scholah/README.md');
+  assert.match(readme, /## The ScholahROv1\.0\.00 upgrade: what is changed, and what is left/);
 });

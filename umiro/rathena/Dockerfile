@@ -2,6 +2,7 @@
 # One image per world: MODE=prere builds Odin (classic, pre-renewal), MODE=renewal builds Loki.
 # rAthena is downloaded from GitHub at a pinned commit; no Gravity game data is in this image.
 ARG BASE_IMAGE=ubuntu:24.04
+ARG NODE_IMAGE=node:22-bookworm-slim
 
 FROM ${BASE_IMAGE} AS build
 ARG RATHENA_REPO=https://github.com/rathena/rathena.git
@@ -96,6 +97,14 @@ RUN gcc -O2 -Wall -o /src/umiro-mapclone /src/umiro-mapclone.c
 RUN rm -rf src 3rdparty/*/src tools/*.cpp obj* .github \
  && find . -name '*.o' -delete
 
+# ScholahRO's own map layouts (scholah-maps.mjs, the same file as umiro/client/scholah-maps.mjs): its map cache is drawn here from
+# worlds/scholah/map-plan.json, so the game server and the browser agree on every cell. Only the ScholahRO world uses it.
+FROM ${NODE_IMAGE} AS scholahmaps
+WORKDIR /maps
+COPY scholah-maps.mjs scholah-map-cache.mjs ./
+COPY worlds/scholah/map-plan.json ./
+RUN node scholah-map-cache.mjs map-plan.json scholah-map-cache.dat
+
 FROM ${BASE_IMAGE}
 ARG MODE=prere
 ARG PACKETVER=20220406
@@ -109,6 +118,9 @@ COPY --from=build /src/umiro-mapclone /usr/local/bin/umiro-mapclone
 COPY worlds /umiro/worlds
 COPY npc /rathena/npc/custom/umiro
 COPY entrypoint.sh /usr/local/bin/umiro-world
+COPY scholah-npc-words.pl /usr/local/bin/umiro-scholah-npc-words
+COPY scholah-npc-sentences.pl /usr/local/bin/umiro-scholah-npc-sentences
+COPY --from=scholahmaps /maps/scholah-map-cache.dat /umiro/scholah-map-cache.dat
 RUN sed -i 's/\r$//' /usr/local/bin/umiro-world && chmod +x /usr/local/bin/umiro-world \
  && mkdir -p /rathena/log && chown -R rathena:rathena /rathena
 ENV UMIRO_MODE=${MODE} UMIRO_PACKETVER=${PACKETVER} TZ=America/New_York

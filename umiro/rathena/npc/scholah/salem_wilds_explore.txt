@@ -1,0 +1,123 @@
+//===== umiRO Salem: the Wilds Explorer and the Wilds Bounty ====================
+//= Wilds Explorer (Union Town 136,136): counts the Wilds lands each character has set foot on (F_UmiWildsSight in
+//= salem_wilds.txt calls F_UmiWildsVisit on arrival) and pays once per character at 10, 25, 50, 75 and 100 lands.
+//= Visits are bits in char vars umi_wx0 to umi_wx3 (25 lands each); paid milestones are bits in umi_wx_ms.
+//= Wilds Bounty (Union Town 134,144): every day three lands are picked by the date; beating one of their bosses (being the one
+//= who lands the last hit) pays 10 Union Tokens and a Union Gift Box at the board, once per land per day.
+//= Char vars: umi_wb_day (the day of the bounties below), umi_wb_done (bits 0-2: bosses beaten today), umi_wb_paid (bits 0-2).
+//= Zeny and tokens only: nothing is sent between characters or accounts.
+//==================================================================
+
+// Marks Wilds land number .@k (0 = umi_w001) as visited by the attached player.
+function	script	F_UmiWildsVisit	{
+	.@k = getarg(0);
+	.@v = .@k / 25;
+	.@bit = 1 << (.@k % 25);
+	if (.@v == 0) umi_wx0 |= .@bit;
+	else if (.@v == 1) umi_wx1 |= .@bit;
+	else if (.@v == 2) umi_wx2 |= .@bit;
+	else umi_wx3 |= .@bit;
+	return;
+}
+
+// How many Wilds lands the attached player has visited.
+function	script	F_UmiWildsVisited	{
+	callfunc "F_UmiWildsCatalog";
+	setarray .@v[0], umi_wx0, umi_wx1, umi_wx2, umi_wx3;
+	.@n = 0;
+	for (.@k = 0; .@k < $@umi_w_n; .@k++) if (.@v[.@k / 25] & (1 << (.@k % 25))) .@n++;
+	return .@n;
+}
+
+umi_town,136,136,4	script	Wilds Explorer#umi	4_M_JOB_ASSASSIN,{
+	callfunc "F_UmiWildsCatalog";
+	setarray .@ms[0], 10, 25, 50, 75, 100;
+	setarray .@tok[0], 10, 25, 50, 80, 150;
+	setarray .@box[0], 1, 1, 2, 3, 5;
+	.@seen = callfunc("F_UmiWildsVisited");
+	.@open = 0;
+	for (.@i = 0; .@i < 5; .@i++) if (.@seen >= .@ms[.@i] && .@ms[.@i] <= $@umi_w_n && !(umi_wx_ms & (1 << .@i))) .@open++;
+	mes "[Wilds Explorer]";
+	mes "You've explored " + .@seen + " of " + $@umi_w_n + " Wilds lands.";
+	if (.@open) mes "^0000FFYou have " + .@open + " explorer prize(s) to claim.^000000";
+	next;
+	switch (select((.@open ? "Claim my explorer prizes" : "") + ":Which lands haven't I seen?:Explorer prizes:" + (getgmlevel() >= 60 ? "(GM) Mark every land explored" : "") + ":Goodbye")) {
+	case 1:
+		.@t = 0; .@b = 0;
+		for (.@i = 0; .@i < 5; .@i++) if (.@seen >= .@ms[.@i] && !(umi_wx_ms & (1 << .@i))) { .@t += .@tok[.@i]; .@b += .@box[.@i]; }
+		if (!checkweight(1500001, .@t, 1500005, .@b)) { mes "[Wilds Explorer]"; mes "Your bag is too heavy."; close; }
+		for (.@i = 0; .@i < 5; .@i++) if (.@seen >= .@ms[.@i]) umi_wx_ms |= (1 << .@i);
+		callfunc "F_UmiOwe", .@t;
+		getitem 1500005, .@b;
+		mes "[Wilds Explorer]";
+		mes "Explorer prizes: " + .@t + " Union Tokens and " + .@b + " Union Gift Box(es). Keep exploring!";
+		close;
+	case 2:
+		mes "[Wilds Explorer]";
+		setarray .@v[0], umi_wx0, umi_wx1, umi_wx2, umi_wx3;
+		.@n = 0;
+		for (.@k = 0; .@k < $@umi_w_n && .@n < 8; .@k++)
+			if (!(.@v[.@k / 25] & (1 << (.@k % 25)))) { mes "- Lv " + $@umi_w_lv[.@k] + " " + $@umi_w_name$[.@k]; .@n++; }
+		if (!.@n) mes "You've seen every land. Well done!";
+		else mes "The Wilds Warden beside the Gatekeeper can take you to any of them.";
+		close;
+	case 3:
+		mes "[Wilds Explorer]";
+		mes "Once per character:";
+		for (.@i = 0; .@i < 5; .@i++) mes "- " + .@ms[.@i] + " lands: " + .@tok[.@i] + " Union Tokens and " + .@box[.@i] + " Gift Box" + (.@box[.@i] > 1 ? "es" : "");
+		close;
+	case 4:
+		for (.@k = 0; .@k < $@umi_w_n; .@k++) callfunc "F_UmiWildsVisit", .@k;
+		mes "[Wilds Explorer]";
+		mes "Every land is marked explored.";
+		close;
+	}
+	close;
+}
+
+// Today's bounty land number getarg(0) (0, 1 or 2): a land number from 0, the same for everyone all day.
+function	script	F_UmiWildsBountyLand	{
+	callfunc "F_UmiWildsCatalog";
+	.@d = gettime(DT_YYYYMMDD) % 100000;
+	return (.@d * 7919 + getarg(0) * 33) % $@umi_w_n;
+}
+
+umi_town,134,144,4	script	Wilds Bounty#umi	4_BOARD3,{
+	callfunc "F_UmiWildsCatalog";
+	for (.@i = 0; .@i < 3; .@i++) .@b[.@i] = callfunc("F_UmiWildsBountyLand", .@i);
+	if (umi_wb_day != gettime(DT_YYYYMMDD)) { umi_wb_day = gettime(DT_YYYYMMDD); umi_wb_done = 0; umi_wb_paid = 0; }
+	mes "[Wilds Bounty]";
+	mes "Today's bounties: beat one of these bosses for 10 Union Tokens and a Gift Box each.";
+	for (.@i = 0; .@i < 3; .@i++)
+		mes "- " + $@umi_w_boss$[.@b[.@i]] + " in " + $@umi_w_name$[.@b[.@i]] + " (Lv " + $@umi_w_lv[.@b[.@i]] + "): " + ((umi_wb_paid & (1 << .@i)) ? "paid" : (umi_wb_done & (1 << .@i)) ? "beaten, claim it!" : "not yet");
+	.@claim = 0;
+	for (.@i = 0; .@i < 3; .@i++) if ((umi_wb_done & (1 << .@i)) && !(umi_wb_paid & (1 << .@i))) .@claim++;
+	next;
+	switch (select((.@claim ? "Claim my bounties" : "") + ":" + (getgmlevel() >= 60 ? "(GM) Count today's first bounty as beaten" : "") + ":Goodbye")) {
+	case 1:
+		if (!checkweight(1500001, .@claim * 10, 1500005, .@claim)) { mes "[Wilds Bounty]"; mes "Your bag is too heavy."; close; }
+		for (.@i = 0; .@i < 3; .@i++) if ((umi_wb_done & (1 << .@i)) && !(umi_wb_paid & (1 << .@i))) umi_wb_paid |= (1 << .@i);
+		callfunc "F_UmiOwe", .@claim * 10;
+		getitem 1500005, .@claim;
+		mes "[Wilds Bounty]";
+		mes "Bounty paid: " + (.@claim * 10) + " Union Tokens and " + .@claim + " Union Gift Box(es).";
+		close;
+	case 2:
+		umi_wb_done |= 1;
+		mes "[Wilds Bounty]";
+		mes "Today's first bounty counts as beaten.";
+		close;
+	}
+	close;
+
+OnNPCKillEvent:
+	if (killedrid < 31101 || killedrid > 31500 || (killedrid - 31100) % 4 != 0) end;
+	for (.@i = 0; .@i < 3; .@i++) .@b[.@i] = callfunc("F_UmiWildsBountyLand", .@i);
+	if (umi_wb_day != gettime(DT_YYYYMMDD)) { umi_wb_day = gettime(DT_YYYYMMDD); umi_wb_done = 0; umi_wb_paid = 0; }
+	.@land = (killedrid - 31100) / 4 - 1;
+	for (.@i = 0; .@i < 3; .@i++) if (.@b[.@i] == .@land && !(umi_wb_done & (1 << .@i))) {
+		umi_wb_done |= (1 << .@i);
+		dispbottom "Wilds Bounty: you beat the " + $@umi_w_boss$[.@land] + ". Claim your prize at the Wilds Bounty board in Union Town.";
+	}
+	end;
+}

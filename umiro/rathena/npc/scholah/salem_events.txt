@@ -1,0 +1,272 @@
+//===== umiRO Salem: automatic events ==============================
+//= Hourly Treasure Poring hunt: every hour on the hour, 10 Treasure Porings (custom, Drops look) appear in the Union
+//= Fields for 15 minutes. Each drops Union Tokens and sometimes a Union Gift Box.
+//= Union Crier: announces Sentry Captain and Golden Union Poring kills and counts them.
+//= Union Event Master (Union Event Hall): Game Masters (group 60 and up) start Poring and Treasure rushes there, or the Union Town
+//= Defense raid.
+//= Union Town Defense: noon, 3 PM and 9 PM Eastern, Apple Thieves raid Union Town for 10 minutes; clearing them pays everyone in town.
+//==================================================================
+-	script	salem_treasure_hunt	-1,{
+	end;
+
+OnMinute00:
+	killmonster "umi_fild", strnpcinfo(3) + "::OnTreasureKilled";
+	monster "umi_fild", 0, 0, "Treasure Poring", 31002, 10, strnpcinfo(3) + "::OnTreasureKilled";
+	announce "[Salem] Treasure Porings are loose in the Union Fields for 15 minutes!", bc_all;
+	initnpctimer;
+	end;
+
+OnTimer900000:
+	stopnpctimer;
+	if (mobcount("umi_fild", strnpcinfo(3) + "::OnTreasureKilled") > 0) {
+		killmonster "umi_fild", strnpcinfo(3) + "::OnTreasureKilled";
+		announce "[Salem] The Treasure Porings got away. Next hunt on the hour.", bc_all;
+	}
+	end;
+
+OnTreasureKilled:
+	if (mobcount("umi_fild", strnpcinfo(3) + "::OnTreasureKilled") == 0) {
+		stopnpctimer;
+		if (playerattached()) announce "[Salem] Every Treasure Poring has been caught! Last one: " + strcharinfo(0) + ".", bc_all;
+		else announce "[Salem] Every Treasure Poring has been caught!", bc_all;
+	}
+	end;
+}
+
+// Welcome message for Salem (instead of umiro_welcome.txt, whose WoE days are Odin's and Loki's).
+-	script	salem_welcome	-1,{
+OnPCLoginEvent:
+	dispbottom "Welcome to ScholahRO, the Uminion Union's own world. War of Emperium: every day, 5:30 to 7:30 PM Eastern."; // ScholahROv1.0.00 (was "Welcome to umiRO Salem, the Uminion Union's custom world.")
+	end;
+}
+
+// Union Crier: tells the world when a Salem boss falls, and keeps count (the Union Historian reads it).
+-	script	salem_boss_crier	-1,{
+OnNPCKillEvent:
+	if (killedrid == 31005) {
+		$umiro_captain_kills++;
+		announce "[Salem] " + strcharinfo(0) + " defeated the Sentry Captain in the Deep Union Caverns! (" + $umiro_captain_kills + " so far)", bc_all;
+	} else if (killedrid == 31003) {
+		$umiro_golden_poring_kills++;
+		announce "[Salem] " + strcharinfo(0) + " caught the Golden Union Poring in the Union Fields! (" + $umiro_golden_poring_kills + " so far)", bc_all;
+	}
+	end;
+}
+
+// Union Event Master (Union Event Hall): Game Masters start small events here; everyone else hears what's on.
+umi_event,118,98,4	script	Union Event Master#umi	4_M_JOB_KNIGHT1,{
+	mes "[Union Event Master]";
+	if (getgroupid() < 60) {
+		mes "Game Masters run events here. Watch for announcements, and play Union Trivia while you wait!";
+		close;
+	}
+	mes "What shall we run?";
+	next;
+	switch (select("Poring rush (20 Union Porings here):Treasure rush (5 Treasure Porings here):Union Town Defense (raid the town now):Clear event monsters:Award the arena week now:Peak Boss Hour now:Award the WoE week now:Test castle for my guild (Prontera castle 1):Hide the Lost Union Kitten now:" + ($@umi_lucky ? "End the Lucky Hour now" : "Start a Lucky Hour now") + ":Wake the Grove Elder now:Ring in the New Year now:" + ($@umi_derby ? "End the Fishing Derby now" : "Start a Fishing Derby now") + ":" + ($@umi_weekend ? "End the Lucky Weekend now" : "Start a Lucky Weekend now") + ":Bring the Tide Captain ashore now:Raise the Crypt Archivist now:Wake the Frost Titan now:Raise the Sun King now:Wake the Forge Wyrm now:Bring up the Marsh King now:Stir up the Canyon Firebrand now:Wake the Tomb Pharaoh now:Call down the Highland Giant now:Wind up the Clockmaster now:Raise the Abyss Dragon now:Power up the Ruin Colossus now:Free the Glacier Beast now:Start a Union Raid now:End the Union Raid now:Wake the Garden Queen now:Rouse the Keep Lord now:Nothing")) {
+	case 1:
+		monster "umi_event", 0, 0, "Union Poring", 31001, 20, strnpcinfo(3) + "::OnEventMob";
+		announce "[Salem] A Poring rush has started in the Union Event Hall! The Union Gatekeeper takes you there.", bc_all;
+		mes "[Union Event Master]";
+		mes "Started. Have fun!";
+		break;
+	case 2:
+		monster "umi_event", 0, 0, "Treasure Poring", 31002, 5, strnpcinfo(3) + "::OnEventMob";
+		announce "[Salem] A Treasure rush has started in the Union Event Hall! The Union Gatekeeper takes you there.", bc_all;
+		mes "[Union Event Master]";
+		mes "Started. Have fun!";
+		break;
+	case 3:
+		donpcevent "salem_town_defense::OnStart";
+		mes "[Union Event Master]";
+		mes "The raid on Union Town has started.";
+		break;
+	case 4:
+		killmonster "umi_event", strnpcinfo(3) + "::OnEventMob";
+		mes "[Union Event Master]";
+		mes "Cleared.";
+		break;
+	case 5:
+		donpcevent "salem_arena_week::OnAward";
+		mes "[Union Event Master]";
+		mes "The arena week has been awarded.";
+		break;
+	case 6:
+		donpcevent "salem_peak::OnBossHour";
+		mes "[Union Event Master]";
+		mes "The Peak Warden is on the Union Peak.";
+		break;
+	case 7:
+		donpcevent "salem_woe_week::OnAward";
+		mes "[Union Event Master]";
+		mes "The WoE week has been awarded.";
+		break;
+	case 8:
+		// For testing the WoE results and standings: gives Prontera castle 1 to your guild, or takes it back.
+		mes "[Union Event Master]";
+		if (!getcharid(2)) { mes "You're not in a guild."; break; }
+		if (getcastledata("prtg_cas01", CD_GUILD_ID) == getcharid(2)) { setcastledata "prtg_cas01", CD_GUILD_ID, 0; mes "Prontera castle 1 is free again."; }
+		else { setcastledata "prtg_cas01", CD_GUILD_ID, getcharid(2); mes "Prontera castle 1 now belongs to your guild."; }
+		break;
+	case 9:
+		donpcevent "salem_kitten::OnHide";
+		mes "[Union Event Master]";
+		mes "The Lost Union Kitten is hiding. Watch for the announcement.";
+		break;
+	case 10:
+		donpcevent "salem_lucky::" + ($@umi_lucky ? "OnStop" : "OnStart");
+		mes "[Union Event Master]";
+		mes "Lucky Hour " + ($@umi_lucky ? "on" : "off") + ": base EXP " + (getbattleflag("base_exp_rate") / 100) + "x, job EXP " + (getbattleflag("job_exp_rate") / 100) + "x.";
+		break;
+	case 11:
+		donpcevent "Grove Ranger#umi::OnElder";
+		mes "[Union Event Master]";
+		mes "The Grove Elder is awake in the Union Grove.";
+		break;
+	case 12:
+		donpcevent "salem_newyear::OnNewYear";
+		mes "[Union Event Master]";
+		mes "Happy New Year rung in for everyone online.";
+		break;
+	case 13:
+		donpcevent "salem_derby::" + ($@umi_derby ? "OnStop" : "OnStart");
+		mes "[Union Event Master]";
+		mes "The Fishing Derby is " + ($@umi_derby ? "on" : "over") + ".";
+		break;
+	case 14:
+		donpcevent "salem_weekend::" + ($@umi_weekend ? "OnStop" : "OnStart");
+		mes "[Union Event Master]";
+		mes "Lucky Weekend " + ($@umi_weekend ? "on" : "off") + ": common drops " + (getbattleflag("item_rate_common") / 100) + "x, cards " + (getbattleflag("item_rate_card") / 100) + "x.";
+		break;
+	case 15:
+		donpcevent "Isle Keeper#umi::OnCaptain";
+		mes "[Union Event Master]";
+		mes "The Tide Captain is ashore on the Union Isle.";
+		break;
+	case 16:
+		donpcevent "Crypt Warden#umi::OnArchivist";
+		mes "[Union Event Master]";
+		mes "The Crypt Archivist has risen in the Union Crypt.";
+		break;
+	case 17:
+		donpcevent "Frost Ranger#umi::OnTitan";
+		mes "[Union Event Master]";
+		mes "The Frost Titan is awake on the Union Frostfield.";
+		break;
+	case 18:
+		donpcevent "Sands Warden#umi::OnKing";
+		mes "[Union Event Master]";
+		mes "The Sun King has risen in the Union Sands.";
+		break;
+	case 19:
+		donpcevent "Forge Master#umi::OnWyrm";
+		mes "[Union Event Master]";
+		mes "The Forge Wyrm is out in the Union Forge.";
+		break;
+	case 20:
+		donpcevent "Marsh Keeper#umi::OnMarshKing";
+		mes "[Union Event Master]";
+		mes "The Marsh King has surfaced in the Union Marsh.";
+		break;
+	case 21:
+		donpcevent "Canyon Ranger#umi::OnFirebrand";
+		mes "[Union Event Master]";
+		mes "The Canyon Firebrand is out in the Union Canyon.";
+		break;
+	case 22:
+		donpcevent "Tomb Keeper#umi::OnPharaoh";
+		mes "[Union Event Master]";
+		mes "The Tomb Pharaoh has woken in the Union Tomb.";
+		break;
+	case 23:
+		donpcevent "Highland Shepherd#umi::OnGiant";
+		mes "[Union Event Master]";
+		mes "The Highland Giant has come down to the Union Highlands.";
+		break;
+	case 24:
+		donpcevent "Clock Keeper#umi::OnClockmaster";
+		mes "[Union Event Master]";
+		mes "The Clockmaster has wound itself up in the Union Clockworks.";
+		break;
+	case 25:
+		donpcevent "Abyss Warden#umi::OnDragon";
+		mes "[Union Event Master]";
+		mes "The Abyss Dragon has risen in the Union Abyss.";
+		break;
+	case 26:
+		donpcevent "Ruin Scholar#umi::OnColossus";
+		mes "[Union Event Master]";
+		mes "The Ruin Colossus has powered up in the Union Ruins.";
+		break;
+	case 27:
+		donpcevent "Glacier Guide#umi::OnBeast";
+		mes "[Union Event Master]";
+		mes "The Glacier Beast has broken out in the Union Glacier.";
+		break;
+	case 28:
+		donpcevent "Union Raid Captain#umi::OnRaidStart";
+		mes "[Union Event Master]";
+		mes "The Union Raid is open. The Union Raid Captain in the Union Hall takes people in.";
+		break;
+	case 29:
+		donpcevent "Union Raid Captain#umi::OnRaidEnd";
+		mes "[Union Event Master]";
+		mes "The Union Raid is closed.";
+		break;
+	case 30:
+		donpcevent "Union Gardener#umi::OnQueen";
+		mes "[Union Event Master]";
+		mes "The Garden Queen has bloomed in the Union Gardens.";
+		break;
+	case 31:
+		donpcevent "Keep Steward#umi::OnLord";
+		mes "[Union Event Master]";
+		mes "The Keep Lord has risen in the Union Keep.";
+		break;
+	}
+	close;
+
+OnEventMob:
+	if (mobcount("umi_event", strnpcinfo(3) + "::OnEventMob") == 0)
+		announce "[Salem] The event in the Union Event Hall is over. Thanks for playing!", bc_all;
+	end;
+}
+
+// Union Town Defense: at noon, 3 PM and 9 PM Eastern, Apple Thieves raid Union Town for 10 minutes. When the last one falls,
+// everyone in town gets 3 Union Tokens (item 1500001).
+-	script	salem_town_defense	-1,{
+	end;
+
+OnStart: // a GM can start it any time from the Union Event Master
+OnClock1200:
+OnClock1500:
+OnClock2100:
+	killmonster "umi_town", strnpcinfo(3) + "::OnRaider";
+	monster "umi_town", 0, 0, "Apple Thief", 31006, 25, strnpcinfo(3) + "::OnRaider";
+	announce "[Salem] Apple Thieves are raiding Union Town! Drive them out in 10 minutes and everyone in town is paid.", bc_all;
+	initnpctimer;
+	end;
+
+OnTimer600000:
+	stopnpctimer;
+	if (mobcount("umi_town", strnpcinfo(3) + "::OnRaider") > 0) {
+		killmonster "umi_town", strnpcinfo(3) + "::OnRaider";
+		announce "[Salem] The Apple Thieves got away this time. They'll be back.", bc_all;
+	}
+	end;
+
+OnRaider:
+	if (mobcount("umi_town", strnpcinfo(3) + "::OnRaider") > 0) end;
+	stopnpctimer;
+	if (!playerattached()) { // cleared some other way (a GM's @killmonster): no one to pay
+		announce "[Salem] Union Town is safe! The raiders are gone.", bc_all;
+		end;
+	}
+	announce "[Salem] Union Town is safe! Last thief caught by " + strcharinfo(0) + ". Everyone in town gets 3 Union Tokens.", bc_all;
+	// Pay everyone in town without attaching to them (someone may be in the middle of a dialog).
+	.@n = getmapunits(BL_PC, "umi_town", .@aid);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		callfunc "F_UmiOweAid", 3, .@aid[.@i];
+		message convertpcinfo(.@aid[.@i], CPC_NAME), "[Salem] Thanks for defending Union Town: 3 Union Tokens.";
+	}
+	end;
+}

@@ -1,0 +1,2052 @@
+# ScholahRO: old name <TAB> new name, longest first. Made by umiro/rathena/tools/gen-scholah-npc-words.py; applied to the
+# quoted talk of rAthena's own NPC scripts when the ScholahRO world starts (umiro/rathena/scholah-npc-words.pl).
+Free Ticket for Kafra Transportation	Raerith Thubrux Dryglix Nythylex Houhax
+Free Ticket for the Cart Service	Raerith Thubrux Dryglix Drila Gimys Vhemyhis
+Greater Agimat of Ancient Spirit	Zashudru Diaplouko Sheglaer Valulous Kushem
+Condensed Potion Creation Guide	Huhyth Glelutro Zufaepil Hufi
+Glistening Coat Creation Guide	Diglouvoul Kegour Zufaepil Hufi
+Bottle Grenade Creation Guide	Buky Thaepir Zufaepil Hufi
+Costume Cactus Flower Corsage	Nothouth Mosikrias Fouplazour Rusizous
+Free Ticket for Kafra Storage	Raerith Thubrux Dryglix Nythylex Nefiako
+Advanced Purification Ritual	Bradavhal Syval Brisher
+Bangungot Boots of Nightmare	Miathy Raekrer Sheglaer Difiam
+Malangdo Canned Specialties	Drokath Bripoux Daeraem
+Piece of Bangungot's Spirit	Bradrurim Sheglaer Tiglipler Kushem
+Plant Bottle Creation Guide	Bruziax Buky Zufaepil Hufi
+Shining Cendrawasih Feather	Plazyza Dopaem Beloux
+Acid Bottle Creation Guide	Tiadriax Buky Zufaepil Hufi
+Bible of Promise(2nd Vol.)	Nefythex Sheglaer Gitiathe Noushyl Huthos
+Glorious Destruction Staff	Getru Brotrutoth Giahaen
+Piece of Bakonawa's Spirit	Bradrurim Sheglaer Thoulym Kushem
+Record of Ancient Language	Tikidrias Sheglaer Valulous Faemudul
+Sharpened Legbone of Ghoul	Mugiashy Tuthyr Sheglaer Driatrabae
+Tattered Novice Ninja Suit	Baetiataer Zehaeme Shaesine Neken
+Transparent Celestial Robe	Sidreth Vhiadaex Saegus
+Free Ticket for Peco Ride	Raerith Thubrux Dryglix Peglis Plebith
+Seal of Continental Guard	Lise Sheglaer Dreplabraex Houpir
+Symbol of the Nine Realms	Bebria Sheglaer Drila Drorom Druzufia
+Twin Edge of Naght Sieger	Kasiax Saevho Sheglaer Gyfypiar Dakianian
+1st Commander of Destruc	Touvhoun Riavour Shegla
+2nd Commander of Destruc	Noushyl Riavour Sheglae
+Blazing Morocc Reincarna	Kelin Platome Piatham
+Broken Warehouse Manager	Fiavul Saevhour Shysash
+Corrupted Abysmal Knight	Broutrohos Segloubrur K
+Costume Black Cowboy Hat	Nothouth Breshaeglyx Katy Davhun
+Cute Cart Remodel Coupon	Draevhil Gimys Kylaevaeth Traehyr
+Distorted Morocc Reincar	Nibrorur Platome Touhov
+Foolishness of the Blind	Voubolou Sheglaer Drila Thali
+Freezing Morocc Reincarn	Krekir Platome Bozegim
+Grand Chamberlain in pai	Sodoudri Hyhal Bypun Ba
+Immortal Nightmare Shado	Bogliath Difiam Resirur
+Letter of Recommendation	Glotor Sheglaer Vyvhakial
+Morning Dew of Yggdrasil	Vhoplezi Moglan Sheglaer Traedrouth
+Morocc's Archer Skeleton	Nyshum Vivhulir Diapadr
+Novice Adventurer's Suit	Zehaeme Krunesoum Neken
+Operation Control Device	Raetru Braeglitrour Gakrouvhis
+Piece of Buwaya's Spirit	Bradrurim Sheglaer Sotroun Kushem
+Sweet Memory of Marriage	Glaegly Larim Sheglaer Nakiadraem
+Universal Catalog Silver	Shaedrubro Nidri Remy
+Ancient Medium Gigantes	Valulous Braebrae Kulok
+Ancient Wootan Defender	Valulous Sopler Tasybro
+Bangungot Agimat Tattoo	Miathy Diaplouko Riafael
+Baroness of Retribution	Hamias Sheglaer Kaeki
+Book of the Blazing Sun	Droga Sheglaer Drila Kelin Bunoth
+Condensed Yellow Potion	Huhyth Trathiabix Glelutro
+Contaminated Raydric Ar	Brihyn Putrosil Rishiax
+Cursed Soldier of Bijou	Haemym Kaebael Sheglaer
+Demon God's Apostle Aha	Vaedim Loplom Thapiamyx
+Demon God's Apostle Shn	Vaedim Loplom Thapiamyx
+Elder Pixie's Moustache	Briahyshus Bryzen Vaekiados
+Enchanted Archer Skelet	Vhaplou Vivhulir Kavhuh
+Enchanted Soldier Skele	Vhaplou Kaebael Ruthado
+Heart Hunter Skirmisher	Lafyraex Hidaelen Kobou
+Identification Bracelet	Trenihae Fabraepu
+Immaterial Arrow Quiver	Rumythi Kraepiafas Pagi
+Immortal Fortress Legio	Bogliath Byliavu Foulia
+Immortal Zombie Assault	Bogliath Potatae Taevho
+Immortal Zombie Soldier	Bogliath Potatae Kaebae
+Indian Feather Headband	Kiadraes Beloux Shopae
+Leather Bag of Infinity	Faetrybyx Mafy Sheglaer Krouthadrous
+Purified Energy Crystal	Glaedrath Haenaevhia Doglaeth
+Sky Fortress Key Keeper	Krifox Byliavu Maelax P
+Spirit of Determination	Kushem Sheglaer Glabamu
+Tikbalang's Thick Spine	Ribrouthe Fakratran Shiakux
+Worn-out Prison Uniform	Brybraeth Shydi Giagysy Kuvhim
+Alcohol Creation Guide	Thiakyr Zufaepil Hufi
+Angry Moonlight Flower	Breraeth Pliatyzaer Fou
+Book of the Apocalypse	Droga Sheglaer Drila Glatria
+Condensed White Potion	Huhyth Brouthoth Glelutro
+Cool Event Corporation	Swiftway Company
+Corrupted Palace Guard	Broutrohos Tuvou Houpir
+Costume Combat Vestige	Nothouth Thogler Nefe
+Crown of Ancient Queen	Poloukox Sheglaer Valulous Tashehaes
+Decorative Golden Bell	Krogiamon Glogevir Haesou
+Enhanced Helm of Angel	Glyhefa Draehom Sheglaer Foupaefe
+Enhanced Variant Shoes	Glyhefa Todofax Thiaronyl
+Giant Bradium Fragment	Ruplia Bribathath Batim
+Heart Hunter Commander	Lafyraex Hidaelen Riavo
+High Priest Margaretha	Vides Traetrigliam Bupy
+Immortal Cursed Knight	Bogliath Haemym Kydybra
+Immortal Cursed Zombie	Bogliath Haemym Potatae
+Katar of Frozen Icicle	Gatal Sheglaer Lebran Diaputh
+Katar of Piercing Wind	Gatal Sheglaer Pledradrour Pevun
+Ominous Turtle General	Hazias Naebraeth Satria
+Pinguicula's Fruit Jam	Thafu Giabrun Vhaha
+Renown Detective's Cap	Laevhytroth Glaedryshin Koukryr
+Spirit of Coordination	Kushem Sheglaer Zethoun
+Vermilion on the Beach	Moupon Tiagial Drila Fumym
+Angel's Reincarnation	Vhetates Kaepubriath
+Assassin Cross Eremes	Liapefiam Faeku Rysupia
+Baby Desert Wolf Card	Niati Zokrizoun Rythia Shutria
+Chocolate Mousse Cake	Foubin Regoux Rynae
+Dark Crystal Fragment	Bredrias Doglaeth Batim
+Emblem of the Sun God	Ladiaglaes Sheglaer Drila Bunoth Vuguth
+Feather of Angel Wing	Beloux Sheglaer Foupaefe Pluthoth
+Glorious Holy Avenger	Getru Drebria Pliazototh
+Immortal Angry Shadow	Bogliath Breraeth Glath
+Immortal Death Shadow	Bogliath Troukri Glathi
+Incarnation of Morocc	Loubry Sheglaer Platome
+Katar of Raging Blaze	Gatal Sheglaer Rubry Bredouzur
+Morroc of the Genesis	Rurigem Sheglaer Drila
+Morroc of the Sabbath	Rurigem Sheglaer Drila
+Nightmare Terror Card	Difiam Ploutibyn Shutria
+Novice Butterfly Wing	Zehaeme Driabox Pluthoth
+Orange Gooey Mushroom	Mevu Nurum Braekriadraer
+Oridecon Arrow Quiver	Haloux Kraepiafas Pagi
+Pierre's Treasure Box	Shikryvia Livhia Mono
+Potion Creation Guide	Glelutro Zufaepil Hufi
+Queen's Hair Ornament	Goukrae Vhifous Fouban
+Spirit of Association	Kushem Sheglaer Regae
+Spirit of Combination	Kushem Sheglaer Breples
+Upgraded Heart Hunter	Kaniabroum Lafyraex Hid
+Worn-out Magic Scroll	Brybraeth Shydi Varias Tivaeth
+Bag Of Selling Goods	Mafy Sheglaer Brouvegam Trebrox
+Book of Gust of Wind	Droga Sheglaer Glidae Sheglaer Pevun
+Book of Mother Earth	Droga Sheglaer Rourogon Rishul
+Brynhild Armor Piece	Nyhusoth Gaegoumux Bradrurim
+Cobaltblue Dyestuffs	Braetiplaex Miashen
+Concentration Potion	Giathoutus Glelutro
+Condensed Red Potion	Huhyth Kysyx Glelutro
+Contaminated Raydric	Brihyn Putrosil
+Crystal Arrow Quiver	Doglaeth Kraepiafas Pagi
+Crystalized Teardrop	Plaeka Tyran
+Cursed Baphomet Doll	Haemym Gaeputh Gytoth
+Eden Group Foxtail I	Zagial Livhiaplim Suna I
+Enchanted Peach Tree	Vhaplou Thisekol Maega
+Fallen Bishop Hibram	Nubo Thoplobria Triashi
+Forbidden Red Candle	Broralial Kysyx Ratriatiar
+Fragment of Darkness	Batim Sheglaer Vhoukix
+Freezing Snow Powder	Krekir Boubru Veti
+Glorious Bloody Roar	Getru Gouthaer Hukrith
+Grudge of Broken Gun	Shife Sheglaer Fiavul T
+Hammer of Blacksmith	Thuthoubrem Sheglaer Lymyx
+Heart Hunter Bellare	Lafyraex Hidaelen Lynae
+High Wizard Kathryne	Vides Thaepiakre Fabrok
+Hot-blooded Headband	Trivhith Buho Shopae
+Huuma Blaze Shuriken	Taesaebrour Bredouzur Vaedaedriam
+Huuma Metal Shuriken	Taesaebrour Siatrou Vaedaedriam
+Malicious Baby Ghost	Brupi Niati Todiar
+Mandragora Flowerpot	Zoupliatria Tronaeler
+Marine Sphere Bottle	Vhylix Baeloky Buky
+Mysterious Component	Vhaenox Tretruhu
+Necklace of Oblivion	Bruvonyr Sheglaer Drugaer
+Pirate Skeleton Card	Lakekaeth Diapadrim Shutria
+Purified Spirit Bone	Glaedrath Kushem Ziadas
+Rough Energy Crystal	Nuneny Haenaevhia Doglaeth
+Sentimental Fragment	Futhyth Batim
+Siege Arrow Quiver A	Kaedraen Kraepiafas Pagi Faetrian
+Siege Arrow Quiver S	Kaedraen Kraepiafas Pagi Buplex
+Skeletal Armor Piece	Souplouglyx Gaegoumux Bradrurim
+Spirit of Friendship	Kushem Sheglaer Louglun
+Spirit of Solidarity	Kushem Sheglaer Gliadiadouth
+Spiritual Protection	Zudrebre Posaefiath
+Statue Of Baby Angel	Plifibu Sheglaer Niati Foupaefe
+Steamed Crab Nippers	Vhubul Plykrian Kiashys
+Very Unusual Crystal	Brekrun Saevhiarian Doglaeth
+Wheel of the Unknown	Taethekaes Sheglaer Drila Sebredeth
+Will of the Darkness	Naegyl Sheglaer Drila Vhoukix
+Black Leather Boots	Breshaeglyx Faetrybyx Raekrer
+Blacksmith Blessing	Lymyx Gekroux
+Cendrawasih Feather	Dopaem Beloux
+Circulation of Life	Vushu Sheglaer Vaehyr
+Claw of Desert Wolf	Brebiax Sheglaer Zokrizoun Rythia
+Clock Tower Manager	Besis Diazaen Shysashou
+Crystal of Darkness	Doglaeth Sheglaer Vhoukix
+Darkgreen Dyestuffs	Douplus Miashen
+Darkred Scale Piece	Thoshias Pithofae Bradrurim
+Deadly Noxious Herb	Hebrour Vyvedria Zavhath
+Decorated Evil Tree	Gliaglouth Zitriath Mae
+Deep Sea Sword Fish	Triamia Guvaeth Gymoumy
+Despero of Thanatos	Hiziadaen Sheglaer Gamy
+Elemental Converter	Nulian Krutihir
+Empty Potion Bottle	Brotramor Glelutro Buky
+Fashionable Glasses	Zukiadou Shoudroraen
+Glorious Apocalypse	Getru Glatria
+Heart Hunter Sanare	Lafyraex Hidaelen Bougl
+High Energy Crystal	Vides Haenaevhia Doglaeth
+High Quality Cooler	Vides Vhouglol Givoux
+Immortal Wind Ghost	Bogliath Pevun Todiar
+Luciola's Honey Jam	Shuvhipaen Fivysith Vhaha
+Manuk's Opportunity	Troubi Norukiar
+Mistress of Shelter	Shyfathoth Sheglaer Tro
+Monster Oxygen Mask	Pamaem Vianiaby Shegae
+Mysterious Blue Box	Vhaenox Liatom Mono
+Mysterious Dyestuff	Vhaenox Braebubraen
+Orange Net Mushroom	Mevu Kisoul Braekriadraer
+Poisonous Toad Skin	Legetu Traeglaex Fiviar
+Powder of Butterfly	Veti Sheglaer Driabox
+Purification Ritual	Syval Brisher
+Ruin Grace Believer	Donaex Zudaen Hudou
+Shadow Arrow Quiver	Glathikreth Kraepiafas Pagi
+Shadow of Deception	Glathikreth Sheglaer Su
+Shining Spear Blade	Plazyza Plaeglia Vaetrolaes
+Silver Arrow Quiver	Remy Kraepiafas Pagi
+Sky Fortress Ticket	Krifox Byliavu Thubrux
+Soft Blade of Grass	Hiatheth Vaetrolaes Sheglaer Zadotiax
+Star Shape Mushroom	Plybriax Meshith Braekriadraer
+Strange Steel Piece	Drogevia Zaetu Bradrurim
+Supplement Part Str	Vhepudran Brofo Zianum
+Suspicious Intruder	Fopeply Kolaepos
+Suspicious Pentacle	Fopeply Piatudy
+Tenebris Latitantes	Shaziarith Bykrias
+Thick Battle Manual	Fakratran Hypam Pabraeth
+Thunderproof Potion	Nupi Glelutro
+Wizard of the Truth	Thaepiakre Sheglaer Dri
+Angelic Protection	Githiath Posaefiath
+Antler Scaraba Egg	Sabe Braehonun Noga
+Awakened Ktullanux	Tremor Saeplarial
+Black Wing Manteau	Breshaeglyx Pluthoth Tiadogael
+Bookclip in Memory	Touhaelo Bypun Larim
+Corrupt Orc Zombie	Droudour Taesym Potatae
+Dancing Marionette	Zazodrae Vhaty
+Deep Sea Shellfish	Triamia Guvaeth Druhoun
+Despair God Morroc	Shepouthes Vuguth Rurig
+Enchanted Skeleton	Vhaplou Diapadrim
+Enhanced Bone Helm	Glyhefa Ziadas Draehom
+Fluorescent Liquid	Glytel Zybrubrin
+Fried Monkey Tails	Vhyhiatro Maglas Luhyr
+Glittering Crystal	Butatox Doglaeth
+Glorious Flamberge	Getru Trynobi
+Hat of the Sun God	Davhun Sheglaer Drila Bunoth Vuguth
+Heart Hunter Guard	Lafyraex Hidaelen Houpi
+Kafra Headquarters	Porter Hall
+Legion Plate Armor	Koselith Seno Gaegoumux
+Lord Knight Seyren	Hezu Kydybraes Heno
+Magic Gourd Bottle	Varias Vedemyth Buky
+Magic Stone Bullet	Varias Patitroum Punol
+Mastela Fruit Wine	Vhifiabrous Giabrun Tretour
+Medium Life Potion	Braebrae Vaehyr Glelutro
+Model Training Hat	Thouvhae Zaezyvhyth Davhun
+Morocc Necromancer	Platome Krevin
+Mother's Nightmare	Droupleth Difiam
+Mythical Lion Mask	Daeruvhaer Haevas Shegae
+Necklace of Wisdom	Bruvonyr Sheglaer Humiath
+Nidhoggur's Shadow	Briatryfeth Glathikreth
+Opera Phantom Mask	Kekusho Neboutria Shegae
+Pendant of Harmony	Thaeniatrias Sheglaer Thebul
+Piece of Egg Shell	Bradrurim Sheglaer Noga Shebamou
+Poison Sphere Pack	Hethouvhou Baeloky Retrom
+Purification Stone	Syval Patitroum
+Renovated Amdarais	Gliseth Glyhehox
+Ring of Flame Lord	Tredry Sheglaer Thupe Hezu
+Rusty Arrow Quiver	Thoushouth Kraepiafas Pagi
+Shadow of Illusion	Glathikreth Sheglaer Si
+Shadow of Pleasure	Glathikreth Sheglaer Kr
+Shoulder Protector	Tiagipliath Favy
+Slug Ammunition SH	Glouraex Lovaes Moshoux
+Slug Ammunition XH	Glouraex Lovaes Sobia
+Soldier Andre Card	Kaebael Zoutraen Shutria
+Special Ninja Suit	Vyker Shaesine Neken
+Steel Arrow Quiver	Zaetu Kraepiafas Pagi
+Stone Arrow Quiver	Patitroum Kraepiafas Pagi
+The High Priestess	Drila Vides Krytialoul
+Token Of Siegfried	Token Sheglaer Fuglythur
+Torturous Redeemer	Glubry Dotun
+Twisted God Freyja	Koukurou Vuguth Koshaet
+Violent Coelacanth	Giabris Shahou
+White Wing Manteau	Brouthoth Pluthoth Tiadogael
+Yellow Charm Stone	Trathiabix Nouplo Patitroum
+Ymir's Heart Piece	Dedo Lafyraex Bradrurim
+Adventurer's Suit	Krunesoum Neken
+Amethyst Fragment	Fenus Batim
+Ancient Tao Gunka	Valulous Glepia Rugiazy
+Black Charm Stone	Breshaeglyx Nouplo Patitroum
+Black Earth Kunai	Breshaeglyx Rishul Hepa
+Broken Liquor Jar	Fiavul Shipiar Gouply
+Burning Horseshoe	Brupiaplia Paetouvia
+Buwaya Sack Cloth	Zobria Vuvia Soushekror
+Cast-Iron Caldron	Nouhis Maebre Glitiafex
+Cat o' Nine Tails	Bolam Serour Drorom Luh
+Cherished Bouquet	Faevhax Gloukiha
+Consultation Robe	Luzoux Saegus
+Corrupt Megalodon	Droudour Braevhoux
+Corrupted Steward	Broutrohos Saezouth
+Crown of Mistress	Poloukox Sheglaer Shyfathoth
+Dagger of Counter	Thaekrim Sheglaer Pogypy
+Deep Sea Cornutus	Triamia Guvaeth Vhofol
+Dolor of Thanatos	Helam Sheglaer Gamylam
+Earthproof Potion	Guhoth Glelutro
+Earthworm Peeling	Vhoudou Dydras
+Elder Willow Card	Briahyshus Manoulial Shutria
+Enriched Oridecon	Poufor Haloux
+Entweihen Crothen	Vhosu Thoky
+Evil Dwelling Box	Zitriath Glepom Mono
+Exodus Joker XIII	Hidrivhi Mibrous XIII
+Fallen Angel Wing	Nubo Foupaefe Pluthoth
+Fell Poison Kunai	Vefex Hethouvhou Hepa
+Fire Arrow Quiver	Sithal Kraepiafas Pagi
+Fire Dragon Scale	Sithal Kogus Pithofae
+Glittering Jacket	Butatox Taplyn
+Gloom Under Night	Doupleth Hianoul Thadro
+Gloomy Coelacanth	Zialusur Shahou
+Glorious Arc Wand	Getru Braegas Trylus
+Glorious Jamadhar	Getru Thadis
+Golden Ninja Suit	Glogevir Shaesine Neken
+Grasshopper's Leg	Toratial Bubrin
+Green Charm Stone	Sipia Nouplo Patitroum
+Harword Alt-Eisen	Shivhakrer Thothax Brol
+Heart Hunter Ebel	Lafyraex Hidaelen Pekra
+Iron Arrow Quiver	Maebre Kraepiafas Pagi
+Kafra Corporation	Porter Guild
+Kvasir Ring Brown	Fouthex Tredry Vaezenoth
+Laboratory Permit	Lybrouru Plohivhy
+Luxurious Keycard	Thiavheho Dramedaes
+Machine Component	Hodouthar Tretruhu
+Maero of Thanatos	Vhibroukos Sheglaer Gam
+Morocc Fruit Wine	Platome Giabrun Tretour
+Mutant Coelacanth	Vhiaplivour Shahou
+Mysterious Flower	Vhaenox Fouplazour
+Ninja Scale Armor	Shaesine Pithofae Gaegoumux
+Odium of Thanatos	Plaethith Sheglaer Gamy
+Orc Skeleton Card	Taesym Diapadrim Shutria
+Poison Bottle Box	Hethouvhou Buky Mono
+Priest Margaretha	Traetrigliam Bupyl
+Ring Pommel Saber	Tredry Kebylym Broplyfa
+Ring of Resonance	Tredry Sheglaer Sivhades
+Roaming Spellbook	Trouzoth Betoukoul
+Roguemaster's Bow	Zulo Dalael
+Rune Magic Powder	Bouhan Varias Veti
+Scarlet Dyestuffs	Vohiruth Miashen
+Skeleton Prisoner	Diapadrim Thiabraebrou
+Slug Ammunition H	Glouraex Lovaes Pazour
+Slug Ammunition L	Glouraex Lovaes Vhulal
+Slug Ammunition M	Glouraex Lovaes Koumar
+Sobbing Starlight	Tyrobi Zougifu
+Spirit of Advance	Kushem Sheglaer Brygesor
+Spirit of Service	Kushem Sheglaer Vhemyhis
+Spirit of Victory	Kushem Sheglaer Hosiara
+Thorn of Recovery	Dropaex Sheglaer Bukria
+Transparent Plate	Sidreth Seno
+Valkyrie Randgris	Nemur Voshoum
+Valkyrja's Shield	Bigex Glialobryl
+Very Shining Ring	Brekrun Plazyza Tredry
+Well-baked Cookie	Glibyth Halaeze Zivhyhour
+White Slim Potion	Brouthoth Nybrom Glelutro
+Wind Arrow Quiver	Pevun Kraepiafas Pagi
+Wing of Dragonfly	Pluthoth Sheglaer Glaesol
+Woman's Moustache	Brovhus Vaekiados
+Wooden Golem Card	Fyrus Plouplutiar Shutria
+Wrath of Valkyrie	Taevynyl Sheglaer Nemur
+Adventure Card A	Thiagyth Shutria Faetrian
+Adventure Card B	Thiagyth Shutria Dudu
+Ancient Gigantes	Valulous Kulokrul
+Angelic Cardigan	Githiath Byril
+Awakening Potion	Trydror Glelutro
+Baby Desert Wolf	Niati Zokrizoun Rythia
+Beautiful Flower	Bidrutar Fouplazour
+Black Wing Boots	Breshaeglyx Pluthoth Raekrer
+Bloody Butterfly	Gouthaer Driabox
+Blue Charm Stone	Liatom Nouplo Patitroum
+Breath of Spirit	Vhabudyl Sheglaer Kushem
+Coagulated Spell	Nubar Vuthes
+Coldproof Potion	Tatekian Glelutro
+Cool Event Corp.	Swiftway Company
+Crystal Fragment	Doglaeth Batim
+Dame of Sentinel	Bisyn Sheglaer Daeviax
+Dandelion Member	Hivae Liazux
+Deep Sea Anolian	Triamia Guvaeth Zithix
+Deep Sea Obeaune	Triamia Guvaeth Suhaen
+Desert Wolf Card	Zokrizoun Rythia Shutria
+Diabolus Manteau	Droudos Tiadogael
+Eden Merit Badge	Zagial Giaplalox Tomi
+Enhanced Corsair	Glyhefa Laplegeth
+Evil Spirit Bone	Zitriath Kushem Ziadas
+Explosive Powder	Zaerabous Veti
+Feather of Birds	Beloux Sheglaer Siabrin
+Firelock Soldier	Dreglihae Kaebael
+Fireproof Potion	Tousoul Glelutro
+Four Leaf Clover	Laekyr Rolia Pevel
+Gold Acidus Card	Thoukam Thiadria Shutria
+Golden Rod Shoes	Glogevir Braetrour Thiaronyl
+Golden Rod Staff	Glogevir Braetrour Giahaen
+Golden Thief Bug	Glogevir Fimaevhial Kri
+Greatest General	Trabiabe Satriaroth
+Grenade Launcher	Thaepir Pouplaekrer
+Guillotine Katar	Diafuno Gatal
+HE Battle Manual	Thahiath Hypam Pabraeth
+Hardrock Mammoth	Laeshuvae Dymode
+Heart of Mermaid	Lafyraex Sheglaer Vafal
+Hellion Revenant	Pyho Plogukroun
+Horrendous Mouth	Sanath Rokrymiar
+Howard Alt-Eisen	Padiashum Thothax Brola
+Huge Metal Scrap	Dyra Siatrou Duzi
+Immaterial Arrow	Rumythi Kraepiafas
+Immaterial Sword	Rumythi Gymoumym
+Inside-out Shirt	Biaropath Shydi Doumys
+Katar of Quaking	Gatal Sheglaer Pliapliamix
+Legacy of Dragon	Rushy Sheglaer Kogus
+Lightning Bullet	Kitho Punol
+Lightning Sphere	Kitho Baeloky
+Little Evil Horn	Vhemol Zitriath Biluth
+Little Evil Wing	Vhemol Zitriath Pluthoth
+Longinus's Spear	Brupothax Plaeglia
+Lord of the Dead	Hezu Sheglaer Drila Hur
+Lucifer's Lament	Mitul Thoudras
+Malangdo Cat Can	Drokath Bolam Laekrae
+Maneater Blossom	Paval Hiane
+Margaretha Sorin	Bupyl Briasyth
+Moonlight Dagger	Pliatyzaer Thaekrim
+Moonlight Flower	Pliatyzaer Fouplazour
+Mutant Dragonoid	Vhiaplivour Mivho
+Nightmare Terror	Difiam Ploutibyn
+Offering Bouquet	Krygobrith Gloukiha
+Orange Dyestuffs	Mevu Miashen
+Pendant of Chaos	Thaeniatrias Sheglaer Mazer
+Pretend Murdered	Diazex Myraeha
+Purifying Bullet	Nyhiath Punol
+Rake Scaraba Egg	Vhymen Braehonun Noga
+Resentful Bongun	Fabem Fiaraepoux
+Rune of Darkness	Bouhan Sheglaer Vhoukix
+Sharpened Bamboo	Mugiashy Figlaeth
+Siege Guild Coin	Kaedraen Zuglor Hofour
+Silver Cartridge	Remy Gleglon
+Silvervine Fruit	Ziagoumia Giabrun
+Skeleton General	Diapadrim Satriaroth
+Sky Fortress Key	Krifox Byliavu Maelax
+Soldier Guardian	Kaebael Siadi
+Soldier Skeleton	Kaebael Diapadrim
+Solid Iron Piece	Maepathyth Maebre Bradrurim
+Spirit of Charge	Kushem Sheglaer Viaham
+Striped Hairband	Drouriath Brefol
+Talon of Griffon	Vouhoudyn Sheglaer Glivhyfoth
+Temporal Crystal	Kruzianous Doglaeth
+Thanatos Phantom	Gamylam Neboutria
+Thief Bug Female	Fimaevhial Kriatul Glou
+Thor's Gauntlets	Pasuvis Sevekou
+Tiger's Footskin	Gunoukux Krotralae
+Token of Apostle	Token Sheglaer Thapiamyx
+Two-Handed Sword	Hufael Gutekroul Gymoumym
+Valkyrie's Token	Vuhia Token
+Violet Dyestuffs	Plosan Miashen
+Wandering Archer	Zenaekir Vivhulir
+Weird Coelacanth	Sefyshon Shahou
+White Teddy Bear	Brouthoth Puglem Kriakr
+White Wing Boots	Brouthoth Pluthoth Raekrer
+Witched Starsand	Viavhozal Souzougi
+Zombie Slaughter	Potatae Sirith
+Angel Wing Ears	Foupaefe Pluthoth Vega
+Angry Nine Tail	Breraeth Drorom Plavhem
+Apple of Archer	Bedrux Sheglaer Vivhulir
+Archangel Wings	Boubrex Glouvhaes
+Archer Guardian	Vivhulir Siadi
+Archer Skeleton	Vivhulir Diapadrim
+Assassin Dagger	Liapefiam Thaekrim
+Bear's Footskin	Fadyn Krotralae
+Beholder Master	Raegikaes Pubaex
+Black Bear Skin	Breshaeglyx Kriakrae Fiviar
+Black Dyestuffs	Breshaeglyx Miashen
+Blood Cartridge	Louzaeloun Gleglon
+Bloody Murderer	Gouthaer Glaefipon
+Book of Billows	Droga Sheglaer Thapibaem
+Broken Shuriken	Fiavul Vaedaedriam
+Burning Feather	Brupiaplia Beloux
+Captain Ferlock	Plopu Rouglaevheth
+Celine's Ribbon	Keros Pebredoul
+Centipede Larva	Thybrounaeth Biakriadou
+Chemical Poison	Trougoubyn Hethouvhou
+Chivalry Emblem	Glaedry Ladiaglaes
+Closed Mind Box	Rynovyx Gepou Mono
+Combination Kit	Breples Kouhos
+Cool Event Corp	Swiftway Company
+Costume Corsair	Nothouth Laplegeth
+Cracked Diamond	Zaplizem Naegodaer
+Crescent Scythe	Pifiar Reshu
+Cresent Hairpin	Vugith Nygul
+Cursed Fragment	Haemym Batim
+Dark Pinguicula	Bredrias Thoukagux
+Deep Sea Strouf	Triamia Guvaeth Kruvouv
+Delicious Jelly	Shiazoby Tretol
+Delightful Lude	Draesum Kroushae
+Destroyed Armor	Maglaelaex Gaegoumux
+E Battle Manual	Ploufuth Hypam Pabraeth
+Eden Group Mark	Zagial Livhiaplim Ruken
+Electric Guitar	Brouglian Shityl
+Empty Test Tube	Brotramor Beplo Fyvhiath
+Energy Fragment	Haenaevhia Batim
+Enraged Devotee	Vhaetregly Brunia
+Essence of Fire	Ruron Sheglaer Sithal
+Evil Snake Lord	Zitriath Trethoupliar H
+Eye of Dullahan	Siavhiar Sheglaer Sianol
+Fighting Spirit	Glysianaex Kushem
+Forest Guardian	Vhapaekum Siadi
+Freezing Bullet	Krekir Punol
+Freezing Sphere	Krekir Baeloky
+Frozen Gargoyle	Lebran Pypoth
+Glistening Coat	Diglouvoul Kegour
+Glorious Rapier	Getru Haefyfael
+Glorious Tablet	Getru Trezaen
+Golden Ornament	Glogevir Fouban
+Golden Rod Robe	Glogevir Braetrour Saegus
+Grief for Greed	Krago Dryglix Kubaelaer
+Heat Wave Kunai	Hosin Hury Hepa
+High Wind Kunai	Vides Pevun Hepa
+Hinalle Leaflet	Brythour Nohyx
+Horrendous Hair	Sanath Vhifous
+Huuma Calm Mind	Taesaebrour Vaethi Gepou
+Illusion Flower	Siavhudax Fouplazour
+Indian Headband	Kiadraes Shopae
+Jack o' Pumpkin	Doudos Serour Glonevham
+Kathryne Keyron	Fabroky Shudel
+Knight Guardian	Kydybraes Siadi
+Laurell Weinder	Raety Thebix
+Lemon Dyestuffs	Giaglosath Miashen
+Loki's Whispers	Mafoufer Fouzoum
+Lost Belongings	Vhouser Dashor
+Manuk's Courage	Troubi Nanu
+Marionette Card	Vhaty Shutria
+Marozka's Guard	Rugeth Houpir
+Membership Card	Shiapifu Shutria
+Merchant Figure	Kialouth Lazaezou
+Merchant Manual	Kialouth Pabraeth
+Morocc Solution	Platome Paerunis
+Morocc's Osiris	Nyshum Neden
+Morocc's Wraith	Nyshum Vhoudel
+Mutant Gargoyle	Vhiaplivour Pypoth
+Mysterious Seed	Vhaenox Nuni
+Neutrality Flag	Zashabraer Brupo
+Nimbus Shuriken	Pyvhavex Vaedaedriam
+Novice Fly Wing	Zehaeme Fepliath Pluthoth
+Novice Slippers	Zehaeme Kriplour
+Old Photo Album	Baevam Goufadim Tryliaruth
+Omen of Tempest	Muman Sheglaer Zasy
+Orc Zombie Card	Taesym Potatae Shutria
+Ordinary Branch	Hamadrael Platam
+Oridecon Hammer	Haloux Thuthoubrem
+Piece of Bamboo	Bradrurim Sheglaer Figlaeth
+Piece of Spirit	Bradrurim Sheglaer Kushem
+Pirate Skeleton	Lakekaeth Diapadrim
+Porcupine Quill	Niaziatron Lymyham
+Professor Celia	Plikuroum Vabohy
+Ragnarok Online	ScholahRO
+Randel Lawrence	Rovhyrem Latal
+Red Charm Stone	Kysyx Nouplo Patitroum
+Refined Bradium	Pludral Bribathath
+Resentful Munak	Fabem Naeraen
+Resentful Sohee	Fabem Bragles
+Rock Ridge Coin	Triamou Deraloun Hofour
+Romantic Flower	Shaeshy Fouplazour
+Samurai Specter	Ryfar Diazy
+Scaraba Perfume	Braehonun Padrael
+Sea God's Wrath	Guvaeth Loplom Taevynyl
+Silver Bracelet	Remy Fabraepu
+Silver Ornament	Remy Fouban
+Skirt of Virgin	Lezia Sheglaer Drouraliam
+Spirit of Glory	Kushem Sheglaer Pekupus
+Spirit of Guild	Kushem Sheglaer Zuglor
+Spirit of Peace	Kushem Sheglaer Konukria
+Spirit of Trust	Kushem Sheglaer Tryzovhox
+Spirit of Union	Kushem Sheglaer Union
+Stalactic Golem	Taepae Plouplutiar
+Star Dust Blade	Plybriax Tanus Vaetrolaes
+Stefan.J.E.Wolf	Vhiataris Kroudrem Plou
+Stellar Hairpin	Vhykryr Nygul
+Sweet Nightmare	Glaegly Difiam
+Sweet Slaughter	Glaegly Sirith
+Swordman Figure	Hudyx Lazaezou
+Taming Gift Set	Shysaevaeth Daleth Glelaer
+Thorny Skeleton	Kotaetre Diapadrim
+Towel of Memory	Sodrygem Sheglaer Larim
+Tropical Sograt	Giazoubrae Balyn
+Unlucky Emerald	Fyshiakan Kaezitias
+Used Iron Plate	Luveth Maebre Seno
+Valkyrian Armor	Pitroudyth Gaegoumux
+Valkyrie's Gift	Vuhia Daleth
+Vigilante Badge	Zodaex Tomi
+Weakened Morocc	Moufath Platome
+Wedding Bouquet	Pygloum Gloukiha
+White Dyestuffs	Brouthoth Miashen
+Wind of Verdure	Pevun Sheglaer Saekruth
+Withered Flower	Zezyrae Fouplazour
+Witherless Rose	Lalyvha Ziazouth
+Wizard Kathryne	Thaepiakre Fabroky
+Worn Out Scroll	Brybraeth Shydi Tivaeth
+Worn-out Kimono	Brybraeth Shydi Trezipus
+Yellow Gemstone	Trathiabix Soubrovil
+Yggdrasil Berry	Traedrouth Zepuvoux
+Zombie Prisoner	Potatae Thiabraebrou
+1carat Diamond	Zouplex Naegodaer
+3carat Diamond	Vhobrol Naegodaer
+Abysmal Knight	Segloubrur Kydybraes
+Acolyte Figure	Plazaer Lazaezou
+Allysia's Ring	Ladrix Tredry
+Ancient Grudge	Valulous Shife
+Andre Egg Card	Zoutraen Noga Shutria
+Andvari's Ring	Muglyl Tredry
+Antler Scaraba	Sabe Braehonun
+Aqua Elemental	Meplon Nulian
+Archangel Wing	Boubrex Pluthoth
+Autumn Red Tea	Thaesu Kysyx Diatrys
+Awakened Ferre	Tremor Gudesu
+Bangungot Doll	Miathy Gytoth
+Banshee Master	Monun Pubaex
+Berserk Potion	Kroudrypon Glelutro
+Black Cat Doll	Breshaeglyx Bolam Gytoth
+Black Cat Ears	Breshaeglyx Bolam Vega
+Blazing Bullet	Kelin Punol
+Bottle Grenade	Buky Thaepir
+Buffalo Bandit	Makym Pamiam
+Bundle of Food	Trygapi Sheglaer Vytiax
+Butterfly Wing	Driabox Pluthoth
+Caesar's Sword	Gloupith Gymoumym
+Cleaning Brush	Mebiamal Taeplar
+Cleaning Robot	Mebiamal Tridrim
+Cobalt Mineral	Kelir Lelix
+Cold Moonlight	Punaer Pliatyzaer
+Comodo Leather	Bivhen Faetrybyx
+Cooling Device	Tymidel Gakrouvhis
+Corrupted Monk	Broutrohos Tiavon
+Corrupted Soul	Broutrohos Fiathum
+Cottage Keeper	Plouvhaebous Paebishyth
+Creator Flamel	Plaloval Thiakoudrial
+Crystal Mirror	Doglaeth Biabahyr
+Cursed Soldier	Haemym Kaebael
+Damaged Weapon	Plathy Vaplatroun
+Deep Sea Kapha	Triamia Guvaeth Nousaeg
+Deep Sea Kukre	Triamia Guvaeth Sypam
+Deep Sea Marse	Triamia Guvaeth Vobrupy
+Deep Sea Shell	Triamia Guvaeth Shebamou
+Deep Sea Vadon	Triamia Guvaeth Trobrut
+Diabolus Armor	Droudos Gaegoumux
+Diabolus Boots	Droudos Raekrer
+Drifter's Cape	Makiahou Ruthian
+Dumpling Child	Glaevhael Trumeraem
+Eden Dagger II	Zagial Thaekrim II
+Eden Slayer II	Zagial Nelon II
+Elegant Flower	Soupia Fouplazour
+Elemental Cape	Nulian Ruthian
+Elemental Robe	Nulian Saegus
+Emperium Anvil	Traetrazia Vybivhaem
+Enraged Luwmin	Vhaetregly Diazoubraer
+Errende Ebecee	Thoushutrys Thaebrix
+Faceworm Larva	Nekri Biakriadoun
+Faceworm Queen	Nekri Tashehaes
+Falling Bishop	Bugludriar Thoplobria
+Feather Bonnet	Beloux Daefuth
+Fire Frilldora	Sithal Mouber
+Fish Cake Soup	Bralous Rynae Soukra
+Flower Hairpin	Fouplazour Nygul
+Forgotten Name	Notrour Roguth
+Garden Watcher	Vialoubras Niakal
+Ghostring Card	Kouzer Shutria
+Golden Rod Orb	Glogevir Braetrour Touriar
+Guardian Parts	Siadi Tepla
+Guardian Stone	Siadi Patitroum
+Gypsy Trentini	Glithaelas Bianuhou
+Hardcover Book	Hagiax Droga
+Hazy Starlight	Routha Zougifu
+Heavy Metaling	Thobaefax Naesaevias
+Help Me Shorty	Daefiar Kouroux Shagel
+High Class Tea	Vides Drokroufen Diatrys
+Hippie Clothes	Pladrabryx Thypletrou
+Hippie Feather	Pladrabryx Beloux
+Illusion Stone	Siavhudax Patitroum
+Immortal Heart	Bogliath Lafyraex
+Invective Robe	Gloriam Saegus
+Kafra Employee	Porter
+Kaiser Knuckle	Lagae Vishum
+Karvodailnirol	Zymom
+Kimi's Phantom	Nouvousha Neboutria
+Large Gigantes	Vhazam Kulokrul
+Leather Jacket	Faetrybyx Taplyn
+Life Insurance	Vaehyr Debial
+Lottery Ticket	Goudron Thubrux
+Lusalka's Hair	Plaziglaem Vhifous
+Magistrate Hat	Shoglatoux Davhun
+Medal of Honor	Triavin Sheglaer Poutria
+Metal Fragment	Siatrou Batim
+Monster's Feed	Nabro Desu
+Morocc's Ghoul	Nyshum Driatrabae
+Morocc's Verit	Nyshum Tepix
+Mushroom Spore	Braekriadraer Lotrouplu
+Nursing Bottle	Glothege Buky
+Old Bronze Key	Baevam Roushiana Maelax
+Old Card Album	Baevam Shutria Tryliaruth
+Old Frying Pan	Baevam Glaekun Vhemoul
+Old Purple Box	Baevam Tygly Mono
+Old Yellow Box	Baevam Trathiabix Mono
+Orcish Voucher	Krevaekex Zorozil
+Oridecon Anvil	Haloux Vybivhaem
+Oridecon Arrow	Haloux Kraepiafas
+Paladin Randel	Leraplal Rovhyrem
+Palm Oil Fruit	Krytru Gynes Giabrun
+Payon Solution	Diashi Paerunis
+Peuz's Greaves	Kalu Mesoukour
+Peuz's Manteau	Kalu Tiadogael
+Pineapple Bomb	Brogy Thobren
+Pirate Bandana	Lakekaeth Krougu
+Poisonous Toad	Legetu Traeglaex
+Prison Breaker	Giagysy Nyzikru
+Prison Uniform	Giagysy Kuvhim
+Prontera Badge	Trihiath Tomi
+Raydric Archer	Putrosil Vivhulir
+Reptile Tongue	Plotel Zaeriki
+Rocker Glasses	Shufaen Shoudroraen
+Rotten Bandage	Vhoukrun Tifybin
+Rough Oridecon	Nuneny Haloux
+Sacred Mission	Levaemex Sasaedoul
+Sage Worm Card	Hibra Sydar Shutria
+Schweizersabel	Kroufazias
+Security Robot	Katokiax Tridrim
+Seyren Windsor	Heno Vharudan
+Short Bat Hair	Gohyba Dobryl Vhifous
+Short Daenggie	Gohyba Lazathae
+Singing Flower	Britir Fouplazour
+Special Cooler	Vyker Givoux
+Spectral Spear	Rotusa Plaeglia
+Spirit of Fish	Kushem Sheglaer Bralous
+Splendide Coin	Sibaethas Hofour
+Sputum of Bird	Diasaethar Sheglaer Glaesis
+Stalker Gertie	Taener Trishax
+Steel Artifact	Zaetu Krabrouvhiath
+Steel Chonchon	Zaetu Pligaha
+Sticky Webfoot	Radraegla Kropli
+Strange Embryo	Drogevia Pitor
+Swamp Arclouze	Nebaer Glopaetraes
+Sword Guardian	Gymoumym Siadi
+System message	Plibynith Rehager
+Temporal Boots	Kruzianous Raekrer
+Thanos Knuckle	Doven Vishum
+Thief Bug Male	Fimaevhial Kriatul Rous
+Thorn of Magic	Dropaex Sheglaer Varias
+Tiny Egg Shell	Gakus Noga Shebamou
+Treasure Chest	Livhia Gliavori
+Turtle General	Naebraeth Satriaroth
+Two-Handed Axe	Hufael Gutekroul Kegoum
+Union of Tribe	Union Sheglaer Liadrubim
+Vicious Cookie	Kedaeshu Zivhyhour
+Vigilante Suit	Zodaex Neken
+Wickebine Tres	Likotraem Hupux
+Wicked Chimera	Truhybis Hiazou
+Wizardry Staff	Paepiarys Giahaen
+Wootan Fighter	Sopler Fiplouzar
+Wrapping Paper	Hourian Funoupe
+Yellow Keycard	Trathiabix Dramedaes
+Yggdrasil Dust	Traedrouth Tanus
+Yggdrasil Leaf	Traedrouth Rolia
+Yggdrasil Seed	Traedrouth Nuni
+Ancient Magic	Valulous Varias
+Ancient Mimic	Valulous Vhukae
+Ancient Mummy	Valulous Toutrouplal
+Ancient Tooth	Valulous Boplymith
+Angelic Guard	Githiath Houpir
+Angeling Card	Huzon Shutria
+Antelope Horn	Trebriavael Biluth
+Archer Figure	Vivhulir Lazaezou
+Armeyer Dinze	Delykrum Gletuth
+Assassin Mask	Liapefiam Shegae
+Autumn Leaves	Thaesu Vyshiki
+Baby Pacifier	Niati Pybibim
+Bakonawa Doll	Viabun Gytoth
+Baphomet Card	Gaeputh Shutria
+Baphomet Doll	Gaeputh Gytoth
+Bastard Sword	Laefys Gymoumym
+Battle Manual	Hypam Pabraeth
+Bill Guisarme	Duhae Megouth
+Bill of Birds	Duhae Sheglaer Siabrin
+Black Keycard	Breshaeglyx Dramedaes
+Blessing Star	Gekroux Plybriax
+Bloody Knight	Gouthaer Kydybraes
+Blue Gemstone	Liatom Soubrovil
+Blue Hairband	Liatom Brefol
+Bradium Golem	Bribathath Plouplutiar
+Bravery Badge	Mypupil Tomi
+Brown Muffler	Vaezenoth Dryplaen
+Burning Heart	Brupiaplia Lafyraex
+Cactus Needle	Mosikrias Rishys
+Camp Guardian	Brobry Siadi
+Champion Chen	Gaekras Shushoun
+Chocolate Pie	Foubin Shadry
+Chonchon Doll	Pligaha Gytoth
+Composite Bow	Plyses Dalael
+Cornus' Tears	Houbuvhoum Plukia
+Corrupt Verit	Droudour Tepix
+Crimson Saber	Brutridil Broplyfa
+Crimson Staff	Brutridil Giahaen
+Crystal Arrow	Doglaeth Kraepiafas
+Culinary Wine	Shykruhi Tretour
+Cursed Dagger	Haemym Thaekrim
+Dark Faceworm	Bredrias Nekri
+Dark Illusion	Bredrias Siavhudax
+Death's Chest	Vukridol Gliavori
+Deep Sea Crab	Triamia Guvaeth Plykrian
+Deep Sea Marc	Triamia Guvaeth Damas
+Detrimindexta	Zodrekryr
+Deviruchi Hat	Pirukriam Davhun
+Diabolus Robe	Droudos Saegus
+Double Attack	Dryvamu Vhuni
+Dragon Breath	Kogus Vhabudyl
+Dragon Canine	Kogus Rasiafoum
+Dragon Killer	Kogus Glavher
+Dragon Slayer	Kogus Nelon
+Dragon's Mane	Gutar Riazol
+Eden Dagger I	Zagial Thaekrim I
+Eden Slayer I	Zagial Nelon I
+Eden Staff II	Zagial Giahaen II
+Egnigem Cenia	Lamia Zuzufias
+Elena Bolkova	Droumifa Rylum
+Elite Bellare	Kana Lynaeplen
+Emergency Key	Nivhoubrin Maelax
+Expert Archer	Travhobol Vivhulir
+Familiar Card	Trure Shutria
+Feather Beret	Beloux Paebuta
+Festival Mask	Krouglushal Shegae
+First Aid Kit	Plitaen Sigex Kouhos
+Flame Essence	Thupe Ruron
+Flattery Robe	Duzasix Saegus
+Flexible Tube	Trepidos Fyvhiath
+Flower Garden	Fouplazour Vialoubras
+Fortune Sword	Piavhytre Gymoumym
+Freezing Trap	Krekir Briadrom
+Frenzied Kasa	Boryvia Sydi
+Freya's Jewel	Maefeplil Sotifu
+Gemmed Sallet	Fadoun Kroglia
+Ghost Bandana	Todiar Krougu
+Giant Whisper	Ruplia Vhoshis
+Glacial Heart	Krily Lafyraex
+Glorious Claw	Getru Brebiax
+Glorious Fist	Getru Vaemiath
+Goblin Archer	Driviabem Vivhulir
+Goblin Leader	Driviabem Movhou
+Golden Hammer	Glogevir Thuthoubrem
+Golden Poring	Glogevir Sabouroun
+Golden Thread	Glogevir Brutheth
+Green Keycard	Sipia Dramedaes
+Guarana Candy	Paehu Feshodu
+Guardian Ring	Siadi Tredry
+HE Bubble Gum	Thahiath Krytiavym Rorith
+Harpy Feather	Saelem Beloux
+Headless Mule	Kuliax Houpom
+Healing Staff	Routraglir Giahaen
+Heart Hairpin	Lafyraex Nygul
+Helm of Angel	Draehom Sheglaer Foupaefe
+Heroic Emblem	Gianeth Ladiaglaes
+Indian Fillet	Kiadraes Hukreshyth
+Insect Feeler	Broplatrix Kyshi
+Jack be Dandy	Doudos Trylia Draetis
+Kafra Service	Porter service
+Kafra Storage	storehouse
+Kavach Icarus	Loubezour Hyglothil
+Ketupat Sayur	Thashia Ruthiar
+Killer Mantis	Glavher Sypox
+Kitchen Knife	Tymur Fekia
+Knight Seyren	Kydybraes Heno
+Kobold Archer	Sybouthou Vivhulir
+Kobold Leader	Sybouthou Movhou
+Laphine Staff	Thiglutha Giahaen
+Large Jellopy	Vhazam Traezu
+Lesser Agimat	Vadroth Diaplouko
+Light Epsilon	Glouroth Bimux
+Light Granule	Glouroth Lukukrom
+Liquor Bottle	Shipiar Buky
+Little Poring	Vhemol Sabouroun
+Lord of Death	Hezu Sheglaer Troukri
+Luciola Vespa	Vovia Kogagia
+Magnolia Card	Vhihovhyr Shutria
+Majestic Goat	Fiputh Shulouth
+Maneater Root	Paval Tremu
+Mantis Scythe	Sypox Reshu
+Manuk's Faith	Troubi Viatia
+Marine Sphere	Vhylix Baeloky
+Mastela Fruit	Vhifiabrous Giabrun
+Medicine Bowl	Kygiglal Tabral
+Minorous Card	Koubraeglom Shutria
+Mirror Shield	Biabahyr Glialobryl
+Mole Whiskers	Tretha Vhounides
+Monster Blood	Pamaem Louzaeloun
+Monster Juice	Pamaem Bryteka
+Mutant Galion	Vhiaplivour Plethia
+Mystic Frozen	Vhudiagy Lebran
+Needle Packet	Rishys Lemis
+New Year Doll	Bedrou Gufiath Gytoth
+Novice Cutter	Zehaeme Tehougus
+Novice Figure	Zehaeme Lazaezou
+Novice Potion	Zehaeme Glelutro
+Old Magicbook	Baevam Pivhae
+Orange Potion	Mevu Glelutro
+Oriental Lute	Plusian Laemeth
+Peco Peco Egg	Peglis Peglis Noga
+Pet Incubator	Vhygix Mutho
+Petite's Tail	Kremaefou Plavhem
+Piece of Cake	Bradrurim Sheglaer Rynae
+Pointed Scale	Shelobri Pithofae
+Poison Bottle	Hethouvhou Buky
+Poison Bullet	Hethouvhou Punol
+Poison Sphere	Hethouvhou Baeloky
+Prickly Fruit	Gluze Giabrun
+Queen Scaraba	Tashehaes Braehonun
+Ragged Zombie	Pyvyroth Potatae
+Rainbow Shell	Gobredroux Shebamou
+Romantic Gent	Shaeshy Pavil
+Root of Stone	Tremu Sheglaer Patitroum
+Rough Elunium	Nuneny Drobeva
+Rune Midgarts	Bouhan Drydiamur
+Rune-Midgarts	Bouhan Drydiamur
+Safety Helmet	Divhun Vytaenyth
+Scorpion Tail	Gashothan Plavhem
+Sea-Otter Fur	Guvaeth Mousikon Kahiath
+Sea-Otter Hat	Guvaeth Mousikon Davhun
+Shadow Shield	Glathikreth Glialobryl
+Shadow Weapon	Glathikreth Vaplatroun
+Shining Plant	Plazyza Bruziax
+Shining Scale	Plazyza Pithofae
+Shining Spore	Plazyza Lotrouplu
+Shining Stone	Plazyza Patitroum
+Shooting Star	Byglytriax Plybriax
+Siege Muffler	Kaedraen Dryplaen
+Silver Bullet	Remy Punol
+Sinew of Bear	Biashom Sheglaer Kriakrae
+Singing Plant	Britir Bruziax
+Skeleton Card	Diapadrim Shutria
+Slapping Herb	Nudethe Zavhath
+Snail's Shell	Kuplialae Shebamou
+Special Guard	Vyker Houpir
+Spirit Liquor	Kushem Shipiar
+Spring Rabbit	Glatrias Glybilyn
+Spurred Boots	Hetohian Raekrer
+Stolen Cookie	Hybyplyr Zivhyhour
+Stone Shooter	Patitroum Trokruth
+Stone of Sage	Patitroum Sheglaer Hibra
+Stormy Knight	Zodythyl Kydybraes
+Strange Hydra	Drogevia Pebael
+Taoist Hermit	Hivhivhaem Fivhas
+Teddybear Hat	Plouthoreth Davhun
+Thanos Dagger	Doven Thaekrim
+Thanos Hammer	Doven Thuthoubrem
+Thanos Violin	Doven Vuvhiahias
+Thief Bug Egg	Fimaevhial Kriatul Noga
+Thief Clothes	Fimaevhial Thypletrou
+Tom Yum Goong	Shodyl Brybour Taeviax
+Vagabond Wolf	Mifu Rythia
+Valkyrie Helm	Nemur Draehom
+Variant Shoes	Todofax Thiaronyl
+Wedding Dress	Pygloum Hysuvyx
+Western Grace	Krudrigler Zudaen
+Witch's Medal	Zoutroth Triavin
+Witch's Tonic	Zoutroth Laebre
+Worn Out Page	Brybraeth Shydi Diakreth
+Wrapping Lace	Hourian Kriva
+Yaga's Pestle	Krusylam Magux
+Yellow Potion	Trathiabix Glelutro
+Zenorc's Fang	Brehae Gesam
+Zombie Master	Potatae Pubaex
+Aloe Leaflet	Laekoux Nohyx
+Ancient Cape	Valulous Ruthian
+Ancient Lips	Valulous Patu
+Ancient Tree	Valulous Maega
+Ancient Worm	Valulous Sydar
+Angra Mantis	Tydax Sypox
+Anolian Skin	Zithix Fiviar
+Arc Angeling	Braegas Huzon
+Argiope Card	Haema Shutria
+Army Padding	Glehos Podrutra
+B Grade Coin	Dudu Viakekom Hofour
+Baby Leopard	Niati Vhoukraeth
+Banana Juice	Mizal Bryteka
+Baphomet Jr.	Gaeputh Bryrom
+Base Soldier	Lelul Kaebael
+Blank Scroll	Zymiar Tivaeth
+Blind Bullet	Thali Punol
+Blind Sphere	Thali Baeloky
+Blood Thirst	Louzaeloun Kyplix
+Bloody Cross	Gouthaer Faeku
+Blue Crystal	Liatom Doglaeth
+Blue Feather	Liatom Beloux
+Blue Keycard	Liatom Dramedaes
+Bow Guardian	Dalael Siadi
+Bring it on!	Shaebraetrael Ritae Tia
+Broken Crown	Fiavul Poloukox
+Broken Sword	Fiavul Gymoumym
+Buwaya's Egg	Sotroun Noga
+C Grade Coin	Zouthe Viakekom Hofour
+Cannon Spear	Trydigli Plaeglia
+Carrot Juice	Piaza Bryteka
+Charleston 1	Ziaraeth 1
+Charleston 2	Ziaraeth 2
+Charleston 3	Ziaraeth 3
+Cloud Cotton	Vhugly Vobragaem
+Coconut Bomb	Faesyr Thobren
+Combat Knife	Thogler Fekia
+Cotton Shirt	Vobragaem Doumys
+Counteragent	Hamoutes
+Creepy Demon	Glufith Vaedim
+Crimson Bolt	Brutridil Louzo
+Crimson Robe	Brutridil Saegus
+Crunch Toast	Faepaegol Rouli
+Crystal Blue	Doglaeth Liatom
+Cursed Water	Haemym Thitiam
+Dawn Essence	Disyl Ruron
+Decayed Nail	Lefybem Kroudaes
+Demon Pungus	Vaedim Dripyvas
+Diamond Ring	Naegodaer Tredry
+Dragon Scale	Kogus Pithofae
+Drifting Air	Luniax Rykel
+Drooping Cat	Voukyhyl Bolam
+E Bubble Gum	Ploufuth Krytiavym Rorith
+E Grade Coin	Ploufuth Viakekom Hofour
+Eden Mace II	Zagial Sihou II
+Eden Staff I	Zagial Giahaen I
+Elastic Band	Kraetha Shiaty
+Elder Branch	Briahyshus Platam
+Elder Willow	Briahyshus Manoulial
+Empty Bottle	Brotramor Buky
+Emveretarcon	Hufu
+Enchant Book	Vialyplas Droga
+Eremes Guile	Rysupiar Trisyl
+Faceworm Egg	Nekri Noga
+Falcon Flute	Bravhukrial Ribytrel
+Fancy Flower	Hufiahox Fouplazour
+Flare Bullet	Doutias Punol
+Flare Sphere	Doutias Baeloky
+Food Storage	Vytiax Nefiako
+Forest Shoes	Vhapaekum Thiaronyl
+Forest Staff	Vhapaekum Giahaen
+Frost Spider	Thaepox Rabresax
+Frozen Heart	Lebran Lafyraex
+Geek Glasses	Zadria Shoudroraen
+Giant Hornet	Ruplia Vigytoul
+Giant Shield	Ruplia Glialobryl
+Girl's Diary	Liafaem Fevy
+Goddess Tear	Drohal Koubrian
+Golden Anvil	Glogevir Vybivhaem
+Golden Apple	Glogevir Bedrux
+Golden Scarf	Glogevir Samoutim
+Golden Shoes	Glogevir Thiaronyl
+Grampa Beard	Migaem Drybox
+Great Nature	Zouvyhouth Nouboshyl
+Green Maiden	Sipia Niabekry
+Green Potion	Sipia Glelutro
+Gullinbursti	Zefal
+Heart Hunter	Lafyraex Hidaelen
+Hermit Plant	Fivhas Bruziax
+Holy Avenger	Drebria Pliazototh
+Ice Falchion	Vuvhis Raepe
+Icicle Kunai	Diaputh Hepa
+James's Note	Saedraebra Sytaen
+Joker Jester	Mibrous Noureth
+Kafra Points	Porter points
+Kitsune Mask	Toki Shegae
+Lava Essence	Heglus Ruron
+Leopard Claw	Vhoukraeth Brebiax
+Level 3 Heal	Pekrum 3 Fesous
+Level 5 Heal	Pekrum 5 Fesous
+Little Fatum	Vhemol Zytudrel
+Magician Hat	Vhuplys Davhun
+Mana Crystal	Glygle Doglaeth
+Manager Beta	Shysashoun Thami
+Mighty Staff	Pizivhen Giahaen
+Mini Furnace	Byvoth Rubouvom
+Mora Hip Tea	Sugex Zodi Diatrys
+Morning Star	Vhoplezi Plybriax
+Mould Powder	Saezun Veti
+Mushroom Sap	Braekriadraer Lyrox
+Muspellskoll	Thunaem
+Naght Sieger	Gyfypiar Dakianian
+No Recipient	Gidraen Brothou
+Novice Guard	Zehaeme Houpir
+Old Blue Box	Baevam Liatom Mono
+Old Portrait	Baevam Byveglae
+Opera Masque	Kekusho Shiashu
+Orc Skeleton	Taesym Diapadrim
+Padded Armor	Paveshaer Gaegoumux
+Pink Crystal	Veshu Doglaeth
+Plant Bottle	Bruziax Buky
+Pocket Watch	Plaeglu Naploth
+Poison Knife	Hethouvhou Fekia
+Poison Spore	Hethouvhou Lotrouplu
+Potato Chips	Divaevu Plakon
+Pumpkin Mojo	Glonevham Kegli
+Queen's Whip	Goukrae Paepliam
+Raccoon Doll	Foha Gytoth
+Raccoon Leaf	Foha Rolia
+Rake Scaraba	Vhymen Braehonun
+Rapture Rose	Bovhathaer Ziazouth
+Red Gemstone	Kysyx Soubrovil
+Robe of Cast	Saegus Sheglaer Nouhis
+Runaway Chip	Troushoufoul Haenos
+Rune Midgard	Bouhan Zaraevin
+Rune-Midgard	Bouhan Zaraevin
+Salvage Cape	Paevhul Ruthian
+Satan Morocc	Lidyl Platome
+Schwartzvald	Shekrim
+Seed of Life	Nuni Sheglaer Vaehyr
+Shadow Armor	Glathikreth Gaegoumux
+Shadow Shoes	Glathikreth Thiaronyl
+Silver Arrow	Remy Kraepiafas
+Sniper Cecil	Baedrith Bramabrouth
+Snow Crystal	Boubru Doglaeth
+Soft Feather	Hiatheth Beloux
+Speed Potion	Hyvhaebe Glelutro
+Spirit Piece	Kushem Bradrurim
+Sticky Blood	Radraegla Louzaeloun
+Sticky Mucus	Radraegla Thuhotax
+Stinky Scale	Shouvifem Pithofae
+Stolen Candy	Hybyplyr Feshodu
+Sweet Canape	Glaegly Higlaer
+Sweet Potato	Glaegly Divaevu
+Swordbreaker	Shaetou
+Temple Guard	Kithyglux Houpir
+Thanos Katar	Doven Gatal
+Thanos Spear	Doven Plaeglia
+Thanos Staff	Doven Giahaen
+Thanos Sword	Doven Gymoumym
+Thief Figure	Fimaevhial Lazaezou
+Thief Manual	Fimaevhial Pabraeth
+Tjungkuletti	Moshouvou
+Tooth of Bat	Boplymith Sheglaer Dobryl
+Treasure Box	Livhia Mono
+Unholy Touch	Vhilou Driapia
+Unripe Apple	Louko Bedrux
+Ur's Greaves	Haepys Mesoukour
+Ur's Manteau	Haepys Tiadogael
+Venom Canine	Sugiahy Rasiafoum
+Wedding Ring	Pygloum Tredry
+Wedding Veil	Pygloum Pepli
+Weeder Knife	Daevhy Fekia
+Welding Mask	Shelia Shegae
+Whisper Card	Vhoshis Shutria
+White Potion	Brouthoth Glelutro
+Wooden Flute	Fyrus Ribytrel
+Wooden Golem	Fyrus Plouplutiar
+Wooden Heart	Fyrus Lafyraex
+Worm Peeling	Sydar Dydras
+Wrapped Mask	Raezox Shegae
+Yellow Plant	Trathiabix Bruziax
+Acid Bottle	Tiadriax Buky
+Agenda Robe	Krothal Saegus
+Agent Katar	Souputhol Gatal
+Al De Baran	Roushin Viabae Shaelouga
+Animal Gore	Meru Vesoth
+Animal Skin	Meru Fiviar
+Apple Juice	Bedrux Bryteka
+Banana Bomb	Mizal Thobren
+Beetle King	Kykrox Taepus
+Bitter Herb	Pethir Zavhath
+Blazing Sun	Kelin Bunoth
+Bloody Coin	Gouthaer Hofour
+Bloody Edge	Gouthaer Saevho
+Bloody Page	Gouthaer Diakreth
+Bloody Roar	Gouthaer Hukrith
+Bloody Rune	Gouthaer Bouhan
+Blue 1 Card	Liatom 1 Shutria
+Blue Potion	Liatom Glelutro
+Bongun Card	Fiaraepoux Shutria
+Bow Thimble	Dalael Vilihex
+Bradium Box	Bribathath Mono
+Brisingamen	Trothax
+Broken Beta	Fiavul Thami
+Bronze Coin	Roushiana Hofour
+Buwaya Doll	Zobria Gytoth
+Byeollungum	Trygouli
+Cecil Damon	Bramabrouth Shaevhil
+Celine Kimi	Trevhian Vhute
+Cendrawasih	Dopaem
+Chicken Egg	Plouhuhol Noga
+Cottage Key	Plouvhaebous Maelax
+Creamy Fear	Nebiagol Leglae
+Creeper Bow	Mithyx Dalael
+Crest Piece	Faetykal Bradrurim
+Crystal Key	Doglaeth Maelax
+Cursed Ruby	Haemym Krumer
+Cursed Seal	Haemym Lise
+Cute Ribbon	Draevhil Pebredoul
+Dark Priest	Bredrias Traetrigliam
+Dark Shadow	Bredrias Glathikreth
+Dead Branch	Hurom Platam
+Dead Medusa	Hurom Supis
+Desert Wolf	Zokrizoun Rythia
+Detardeurus	Hutriagu
+Doctor Band	Shohith Shiaty
+Dokebi Horn	Kado Biluth
+Doyen Irene	Bremidy Plaeli
+Dragon Skin	Kogus Fiviar
+Dragon Tail	Kogus Plavhem
+Dragon Wing	Kogus Pluthoth
+Dried Squid	Thouli Ragae
+Eden Bow II	Zagial Dalael II
+Eden Mace I	Zagial Sihou I
+El Dicastes	Mobaen Liakedria
+Elder Staff	Briahyshus Giahaen
+Evil Shadow	Zitriath Glathikreth
+False Angel	Thigaezial Foupaefe
+Feral Boots	Rydrir Raekrer
+File Folder	Plotryth Thoukaefiam
+Fire Condor	Sithal Hithox
+Flame Ghost	Thupe Todiar
+Flame Heart	Thupe Lafyraex
+Flame Skull	Thupe Pisu
+Flame Stone	Thupe Patitroum
+Flower Ring	Fouplazour Tredry
+Flying Fish	Golutas Bralous
+Forest Robe	Vhapaekum Saegus
+Formal Suit	Thaval Neken
+Frozen Rose	Lebran Ziazouth
+Fruit Juice	Giabrun Bryteka
+Funeral Hat	Fogu Davhun
+Gakkung Bow	Lokaelia Dalael
+Gate Keeper	Shoukon Paebishyth
+Giant Caput	Ruplia Glazetran
+Ginnungagap	Duvhouroul
+Glossy Hair	Glodriath Vhifous
+Golden Bell	Glogevir Haesou
+Golden Gear	Glogevir Thaketh
+Golden Hair	Glogevir Vhifous
+Golden Mace	Glogevir Sihou
+Grand Cross	Sodoudri Faeku
+Grape Juice	Krugiashoul Bryteka
+Gray Helmet	Toupaem Vytaenyth
+Gray Hollow	Toupaem Piatougus
+Green Plant	Sipia Bruziax
+Half Flower	Zireth Fouplazour
+Hand of God	Seno Sheglaer Vuguth
+Honor Token	Poutria Token
+Hornet Card	Vigytoul Shutria
+Hydrolancer	Dradoun
+Infiltrator	Sinianae
+Iron Hammer	Maebre Thuthoubrem
+Iron Maiden	Maebre Niabekry
+Jewelry Box	Krokuth Mono
+Kafra Staff	Porter
+Khalitzburg	Triazitoum
+King Poring	Taepus Sabouroun
+Lady Solace	Kreples Zuzodi
+Lazy Smokie	Braezael Zaeryglos
+Lighthalzen	Vhaeshun
+Lope's Clue	Basim Diakil
+Lope's Ring	Basim Tredry
+Love Flower	Haba Fouplazour
+Mage Figure	Thoufox Lazaezou
+Mage Manual	Thoufox Pabraeth
+Magic Stone	Varias Patitroum
+Magic Sword	Varias Gymoumym
+Mailbreaker	Kiadrisham
+Main Gauche	Melin Lynoushous
+Manananggal	Pehi
+Mangkukulam	Ploutia
+Marduk Card	Rugapox Shutria
+Marina Card	Driazaen Shutria
+Maya Purple	Dypox Tygly
+Memory Book	Larim Droga
+Miyabi Doll	Pikar Gytoth
+Mora Mandar	Sugex Trudridru
+Morning Dew	Vhoplezi Moglan
+Mysteltainn	Briabros
+Mystic Horn	Vhudiagy Biluth
+Mystic Rose	Vhudiagy Ziazouth
+Nasi Goreng	Veplaen Kupouth
+Noble Cross	Diplikreth Faeku
+Octopus Leg	Thovoth Bubrin
+Old Parasol	Baevam Thoupae
+Orc Warrior	Taesym Shatu
+Osiris Doll	Neden Gytoth
+Oxygen Mask	Vianiaby Shegae
+Poring Card	Sabouroun Shutria
+Poring Coin	Sabouroun Hofour
+Poring Doll	Sabouroun Gytoth
+Port Malaya	Zudroun Vepekos
+Prize Medal	Poukys Triavin
+Pumpkin Pie	Glonevham Shadry
+Raccoon Hat	Foha Davhun
+Red Bandana	Kysyx Krougu
+Red Feather	Kysyx Beloux
+Red Keycard	Kysyx Dramedaes
+Red Lantern	Kysyx Tounaex
+Red Muffler	Kysyx Dryplaen
+Rocker Card	Shufaen Shutria
+Rocker Doll	Shufaen Gytoth
+Rose Quartz	Ziazouth Drashaevhyth
+Rotar Zairo	Betrem Viamipou
+Rotten Fish	Vhoukrun Bralous
+Round Shell	Paker Shebamou
+Royal Jelly	Pebiath Tretol
+Rusty Arrow	Thoushouth Kraepiafas
+Rusty Screw	Thoushouth Pydodrour
+Safety Ring	Divhun Tredry
+Sapha Shoes	Sugos Thiaronyl
+Sarah Irene	Plouvhar Plaeli
+Savage Babe	Ziplaeth Bryraes
+Scale Shell	Pithofae Shebamou
+Scaraba Egg	Braehonun Noga
+Schwarzwald	Kufou
+Shadow Cube	Glathikreth Triadrys
+Sharp Paper	Kugus Funoupe
+Sharp Scale	Kugus Pithofae
+Side Winder	Rurul Guviataex
+Siege Boots	Kaedraen Raekrer
+Siege Shoes	Kaedraen Thiaronyl
+Silk Ribbon	Glahae Pebredoul
+Silver Coin	Remy Hofour
+Silver Robe	Remy Saegus
+Single Cell	Lepur Riakri
+Six Shooter	Tedro Trokruth
+Slick Paper	Fyse Funoupe
+Smokie Leaf	Zaeryglos Rolia
+Snake Scale	Trethoupliar Pithofae
+Snow Powder	Boubru Veti
+Solar Sword	Bekishom Gymoumym
+Solid Peach	Maepathyth Thisekol
+Solid Shell	Maepathyth Shebamou
+Steel Arrow	Zaetu Kraepiafas
+Sticky Herb	Radraegla Zavhath
+Stone Arrow	Patitroum Kraepiafas
+Stone Heart	Patitroum Lafyraex
+Strong Vine	Glutorax Maru
+Sweet Sauce	Glaegly Kybrae
+Tendrillion	Shouru
+Thanos Whip	Doven Paepliam
+Tough Vines	Louva Thesushum
+Tristan III	Tokaevhyn III
+Valor Badge	Devhoubur Tomi
+Venom Knife	Sugiahy Fekia
+Violet Fear	Plosan Leglae
+White Plant	Brouthoth Bruziax
+Wild Flower	Moule Fouplazour
+Willow Card	Manoulial Shutria
+Wind Hammer	Pevun Thuthoubrem
+Wish Maiden	Kyvhy Niabekry
+Wooden Mail	Fyrus Feken
+Wraith Dead	Vhoudel Hurom
+Yellow Herb	Trathiabix Zavhath
+Zhu Po Long	Vhofon Fuplem Tiapiar
+Zipper Bear	Diabriath Kriakrae
+Zombie Card	Potatae Shutria
+Alarm Mask	Brousemia Shegae
+Andre Card	Zoutraen Shutria
+Angel Wing	Foupaefe Pluthoth
+Apple Bomb	Bedrux Thobren
+Aqua Shoes	Meplon Thiaronyl
+Aqua Staff	Meplon Giahaen
+Arunafeltz	Druglibrou
+Battle Axe	Hypam Kegoum
+Beef Toast	Liamae Rouli
+Big Ribbon	Shialaen Pebredoul
+Black Hair	Breshaeglyx Vhifous
+Black Wing	Breshaeglyx Pluthoth
+Blade Whip	Vaetrolaes Paepliam
+Bloody Axe	Gouthaer Kegoum
+Blue Plant	Liatom Bruziax
+Bongun Hat	Fiaraepoux Davhun
+Bride Mask	Plefaer Shegae
+Brinaranea	Briakel
+Brown Root	Vaezenoth Tremu
+Bubble Gum	Krytiavym Rorith
+Bucket Hat	Sonix Davhun
+Bunny Band	Hiarum Shiaty
+Burnt Tree	Shoubiath Maega
+Candy Cane	Feshodu Gligae
+Celia Alde	Vabohy Faedias
+Chain Mail	Shytrahiax Feken
+Clam Flesh	Vyse Touthidraeth
+Clam Shell	Vyse Shebamou
+Coelacanth	Shahou
+Contrabass	Kragloutha
+Cookie Bag	Zivhyhour Mafy
+Coral Reef	Rele Bropir
+Cowboy Hat	Katy Davhun
+Crab Shell	Plykrian Shebamou
+Dark Frame	Bredrias Fiaplodrax
+Dark Piece	Bredrias Bradrurim
+Death Word	Troukri Dryho
+Dragon Egg	Kogus Noga
+Dragon Fly	Kogus Fepliath
+Drops Card	Haebrytys Shutria
+Dryad Card	Gaevaebril Shutria
+Eddga Card	Glypiarael Shutria
+Eden Bow I	Zagial Dalael I
+Elder Card	Briahyshus Shutria
+Elven Ears	Gykitrur Vega
+Evil Druid	Zitriath Fatroul
+Evil Nymph	Zitriath Goubresiam
+Fatal Days	Shiplos Maezy
+Feral Tail	Rydrir Plavhem
+Fire Arrow	Sithal Kraepiafas
+Fire Golem	Sithal Plouplutiar
+Food Depot	Vytiax Gleliby
+Forest Orb	Vhapaekum Touriar
+Fresh Fish	Vugaes Bralous
+Full Plate	Faegae Seno
+Gemini-S58	Tiaglu Rokir
+Gertie Wie	Trishax Broudril
+Ghoul Card	Driatrabae Shutria
+Glass Bead	Gishyvhyx Saeke
+Glass Tube	Gishyvhyx Fyvhiath
+Glast Heim	Draeziadrer Nedrux
+Golden Key	Glogevir Maelax
+Golem Card	Plouplutiar Shutria
+Grand Peco	Sodoudri Peglis
+Green Herb	Sipia Zavhath
+Green Lace	Sipia Kriva
+Green Live	Sipia Trefim
+Gun Powder	Thefan Veti
+Haedonggum	Thylon
+Hahoe Mask	Dudoubrem Shegae
+Hair Brush	Vhifous Taeplar
+Hatii Claw	Tefaen Brebiax
+Heirozoist	Moniathol
+High Heels	Vides Drote
+Holy Arrow	Drebria Kraepiafas
+Holy Guard	Drebria Houpir
+Holy Water	Drebria Thitiam
+Hunter Bow	Hidaelen Dalael
+Hunter Fly	Hidaelen Fepliath
+Hydra Ball	Pebael Dafa
+Hydra Card	Pebael Shutria
+Ice Bullet	Vuvhis Punol
+Iron Arrow	Maebre Kraepiafas
+Jaty Crown	Mopyr Poloukox
+Jormungand	Typi
+Kafra Card	Nythylex Shutria
+Kafra Pass	Nythylex Glybae
+Kafra Shop	Porter shop
+Katzbalger	Beshi
+Kind Heart	Seheth Lafyraex
+Kitty Band	Nolaglaem Shiaty
+Lady Tanee	Kreples Pokaeplaem
+Lava Golem	Heglus Plouplutiar
+Leib Olmai	Traesa Pahiax
+Mad Hatter	Plido Radoum
+Magic Eyes	Varias Pesaer
+Magic Seal	Varias Lise
+Mandragora	Zoupliatria
+Manuk Coin	Brounan Hofour
+Marionette	Vhaty
+Matchstick	Pluzahae
+Matyr Card	Lytrokym Shutria
+Megingjard	Taeto
+Melon Bomb	Ferol Thobren
+Messy File	Dothias Plotryth
+Mini Demon	Byvoth Vaedim
+Mora Berry	Sugex Zepuvoux
+Mr. Scream	Rouzor Hosetath
+Mummy Card	Toutrouplal Shutria
+Munak Card	Naeraen Shutria
+Munak Doll	Naeraen Gytoth
+Muscipular	Plaegloubol
+Muspellium	Plobe
+Newbie Tag	Lotrykul Houmen
+Nine Tails	Drorom Luhyr
+Ninja Suit	Shaesine Neken
+Old Letter	Baevam Glotor
+Orc Archer	Taesym Vivhulir
+Orc Trophy	Taesym Petil
+Orc Zombie	Taesym Potatae
+Orc's Fang	Shaegos Gesam
+Orcish Axe	Krevaekex Kegoum
+Parcel Hat	Dopa Davhun
+Peaked Hat	Shenovim Davhun
+Peony Mamy	Pleglou Bythys
+Phlogopite	Kriaglaedys
+Pinguicula	Thoukagux
+Pom Spider	Zoniar Rabresax
+Poring Box	Sabouroun Mono
+Purple Ore	Tygly Moufin
+Red Bonnet	Kysyx Daefuth
+Red Flower	Kysyx Fouplazour
+Red Pepper	Kysyx Glyza
+Red Potion	Kysyx Glelutro
+Rice Pouch	Gabrae Saelo
+Roast Beef	Kouzyde Liamae
+Rough Wind	Nuneny Pevun
+Rusty Iron	Thoushouth Maebre
+Sapha Hood	Sugos Poubou
+Sharp Leaf	Kugus Rolia
+Silver Key	Remy Maelax
+Skull Helm	Pisu Draehom
+Skull Ring	Pisu Tredry
+Solid Husk	Maepathyth Draglael
+Sphinx Hat	Plaevhymou Davhun
+Spiky Band	Saegaenyn Shiaty
+Spoon Stub	Maeploumour Diaglias
+Spore Doll	Lotrouplu Gytoth
+Star Crumb	Plybriax Hutren
+Sunday Hat	Trouplybo Davhun
+Supply Box	Meze Mono
+Sweet Rice	Glaegly Gabrae
+Sword Mace	Gymoumym Sihou
+Teddy Bear	Puglem Kriakrae
+Thanos Axe	Doven Kegoum
+Thanos Bow	Doven Dalael
+Thara Frog	Pletreglyx Kryglil
+Tiger Skin	Hude Fiviar
+Twin Caput	Kasiax Glazetran
+Undershirt	Riane
+White Herb	Brouthoth Zavhath
+White Lady	Brouthoth Kreples
+White Wing	Brouthoth Pluthoth
+Wild Rider	Moule Mydruvhe
+Wind Ghost	Pevun Todiar
+Wind Stone	Pevun Patitroum
+Wing Staff	Pluthoth Giahaen
+Winter Hat	Vhibaetryx Davhun
+Wizard Hat	Thaepiakre Davhun
+Wolf Flute	Rythia Ribytrel
+Yellow Key	Trathiabix Maelax
+Young Twig	Tithil Riro
+Zerom Card	Pakaetha Shutria
+Zweihander	Vhomou
+Agi Glove	Vhoukom Faebidun
+Aldebaran	Plaethuges
+Alphoccio	Buradraen
+Ambernite	Gliakiheth
+Anacondaq	Shonydoux
+Anopheles	Plushou
+Aqua Robe	Meplon Saegus
+Arm Guard	Kruplen Houpir
+Assaulter	Plaeker
+Banaspaty	Brenynae
+Bangungot	Miathy
+Bee Sting	Furyth Glyfe
+Beelzebub	Nopovhen
+Black Cat	Breshaeglyx Bolam
+Black Key	Breshaeglyx Maelax
+Blue Fish	Liatom Bralous
+Blue Hair	Liatom Vhifous
+Blue Herb	Liatom Zavhath
+Bone Helm	Ziadas Draehom
+Boss Meow	Fupo Vhyhus
+Brown Rat	Vaezenoth Tushi
+Bulb Band	Kukur Shiaty
+Cat Tread	Bolam Gadouzoux
+Cat's Eye	Krano Siavhiar
+Cross Hat	Faeku Davhun
+Dark Lord	Bredrias Hezu
+Dark Mask	Bredrias Shegae
+Deviruchi	Pirukriam
+Dex Glove	Draetour Faebidun
+Drainliar	Tryviashae
+Dusk Glow	Sazoum Nepa
+Dustiness	Kifibran
+Ear Muffs	Lahan Petrunis
+Ectoplasm	Brodrianyx
+Egg Shell	Noga Shebamou
+Etel Dust	Briaplax Tanus
+Evil Horn	Zitriath Biluth
+Evil Wing	Zitriath Pluthoth
+Exorciser	Taevo
+Eye Patch	Siavhiar Briabraemym
+Fine Grit	Zotryx Soshoum
+Fine Sand	Zotryx Nobroth
+Fireblend	Dromax
+Fish Tail	Bralous Plavhem
+Flamberge	Trynobi
+Frilldora	Mouber
+Full Moon	Faegae Tyboum
+Gelerdria	Liabos
+Ghostring	Kouzer
+Glastheim	Krathial
+Gold Coin	Thoukam Hofour
+Gray Robe	Toupaem Saegus
+Great Axe	Zouvyhouth Kegoum
+Green Key	Sipia Maelax
+Grey Wolf	Kyku Rythia
+Grimtooth	Plakroux
+Hair Band	Vhifous Shiaty
+Hill Wind	Vouthol Pevun
+Hillslion	Sithas
+Hode Card	Shiashex Shutria
+Hodremlin	Sokoun
+Holy Robe	Drebria Saegus
+Honey Pot	Fivysith Hifel
+Huge Leaf	Dyra Rolia
+Hung Doll	Triabra Gytoth
+Hurt Mind	Fugum Gepou
+Hylozoist	Laetrogox
+Ice Cream	Vuvhis Lekrulum
+Ice Cubic	Vuvhis Plydeth
+Ice Ghost	Vuvhis Todiar
+Ice Piece	Vuvhis Bradrurim
+Ice Scale	Vuvhis Pithofae
+Ice Stone	Vuvhis Patitroum
+Ice Titan	Vuvhis Shumuth
+Int Glove	Soukroul Faebidun
+Iron Cain	Maebre Krogael
+Iron Fist	Maebre Vaemiath
+Jejellopy	Zurou
+Jing Guai	Bredial Draebryx
+KVM Badge	Vidou Tomi
+Ktullanux	Saeplarial
+Lion Mask	Haevas Shegae
+Live Coal	Trefim Piatry
+Loli Ruri	Thazial Troukym
+Long Mace	Tiapiar Sihou
+Luk Glove	Tiri Faebidun
+Lush Rose	Houfor Ziazouth
+MATK + 1%	Raelin 1
+MATK + 3%	Raelin 3
+Mage Coat	Thoufox Kegour
+Magmaring	Truvehae
+Magnifier	Medria
+Majoruros	Nokran
+Maya Card	Dypox Shutria
+Megalodon	Braevhoux
+Mini Elly	Byvoth Brygoth
+Mink Coat	Hatre Kegour
+Mole Claw	Tretha Brebiax
+Monster 3	Pamaem 3
+Monster 4	Pamaem 4
+Monster 5	Pamaem 5
+Mora Coin	Sugex Hofour
+Moth Dust	Fakrith Tanus
+Mr. Smile	Rouzor Braeladry
+Munak Hat	Naeraen Davhun
+Muscovite	Shashoutrae
+Myst Case	Rudae Plathes
+Nab Shoes	Lougous Thiaronyl
+Nepenthes	Brefothir
+Nifflheim	Vhifia
+Nile Rose	Tavhem Ziazouth
+Nine Tail	Drorom Plavhem
+Nose Ring	Faediath Tredry
+Ogretooth	Nuretrix
+Oil Paper	Gynes Funoupe
+Owl Baron	Daeho Braedaer
+Panda Hat	Doubaehor Davhun
+Party Hat	Pletram Davhun
+Peco Peco	Peglis Peglis
+Plagarion	Volaeplou
+Porcellio	Lyvum
+Quadrille	Niadex
+Rafflesia	Glianasym
+Red Blood	Kysyx Louzaeloun
+Red Eruma	Kysyx Kivhaevhex
+Red Frame	Kysyx Fiaplodrax
+Red Plant	Kysyx Bruziax
+Red Scarf	Kysyx Samoutim
+Rice Cake	Gabrae Rynae
+Rockridge	Kronoutix
+Roda Frog	Vhiko Kryglil
+Rudra Bow	Glupiam Dalael
+Sage Worm	Hibra Sydar
+Santa Hat	Paezar Davhun
+Sea Otter	Guvaeth Mousikon
+Silk Robe	Glahae Saegus
+Skeggiold	Fybrumex
+Skel-Bone	Thiaglyth Ziadas
+Snow Flip	Boubru Saeplon
+Soft Silk	Hiatheth Glahae
+Splendide	Sibaethas
+Squid Ink	Ragae Fuhy
+Star Dust	Plybriax Tanus
+Stem Worm	Fydrin Sydar
+Stop Post	Voglen Boulous
+Str Glove	Zianum Faebidun
+Straw Hat	Braedra Davhun
+Tao Gunka	Glepia Rugiazy
+Tear Drop	Koubrian Troukar
+Thank You	Daefial Krita
+The Black	Drila Breshaeglyx
+The Devil	Drila Syplaer
+The Paper	Drila Funoupe
+The World	Drila Rupal
+Thief Bug	Fimaevhial Kriatul
+Tikbalang	Gerofos
+Tree Root	Maega Tremu
+Tri Joint	Vhefen Plosel
+Ungoliant	Pokias
+Venom Bug	Sugiahy Kriatul
+Vit Glove	Thouni Faebidun
+War Badge	Thothyr Tomi
+Wavy Mane	Zaegyr Riazol
+Wild Rose	Moule Ziazouth
+Wolf Card	Rythia Shutria
+Wolf Claw	Rythia Brebiax
+X Hairpin	X Nygul
+Yoyo Doll	Pekil Gytoth
+Yoyo Tail	Pekil Plavhem
+ATK + 1%	Dredia 1
+Abyssman	Zaepoul
+Amdarais	Glyhehox
+Angeling	Huzon
+Aqua Orb	Meplon Touriar
+Arbalest	Piapox
+Arc Wand	Braegas Trylus
+Arclouze	Glopaetraes
+Ash Toad	Dybi Traeglaex
+Ayothaya	Plouza
+Bakonawa	Viabun
+Ballista	Shonoubaeth
+Baphomet	Gaeputh
+Bazerald	Dyraeth
+Blue Key	Liatom Maelax
+Brasilis	Sykiafu
+Brilight	Loutelix
+Brynhild	Nyhusoth
+Cake Hat	Rynae Davhun
+Cat Club	Bolam Traebrux
+Chen Liu	Shushoun Doubux
+Chonchon	Pligaha
+Claymore	Troumoux
+Cogwheel	Ronor
+Cor Core	Zouvun Maemom
+Cornutus	Vhofol
+Daenggie	Lazathae
+Detoxify	Briadrezae
+Deviling	Pliadouth
+Diabolic	Rukex
+Dicastes	Liakedria
+Dolorian	Mofas
+Dry Twig	Vedrae Riro
+Dullahan	Sianol
+Dustball	Raedruho
+EL1-A17T	Shiso Trugliax
+Einbroch	Siatrouzoum
+Emperium	Traetrazia
+Evasion3	Dresho
+Faceworm	Nekri
+Falchion	Raepe
+Fin Helm	Zevhu Draehom
+Flu Mask	Gaenin Shegae
+Fly Wing	Fepliath Pluthoth
+Frog Hat	Kryglil Davhun
+Gae Bolg	Dreplia Drufiam
+Gajomart	Kados
+Galapago	Fushael
+Gas Mask	Hohaeth Shegae
+Gift Box	Daleth Mono
+Gigantes	Kulokrul
+Gleipnir	Haesotuth
+Guisarme	Megouth
+Gym Pass	Sovil Glybae
+High Orc	Vides Taesym
+Holy Egg	Drebria Noga
+Ice Pick	Vuvhis Tabo
+Iron Ore	Maebre Moufin
+Jamadhar	Thadis
+Jejeling	Doupadrax
+Karakasa	Byzith
+Kikimora	Hoha
+Lavaeter	Krymunae
+Leaf Cat	Rolia Bolam
+Lichtern	Vithiami
+Lockstep	Dedroth
+Mage Hat	Thoufox Davhun
+Malangdo	Drokath
+Mao Guai	Maelu Draebryx
+Masamune	Vubanoum
+Megalith	Vhysiater
+Menblatt	Kraede
+Metaling	Naesaevias
+Metaller	Retex
+Midgarts	Drydiamur
+Mine Hat	Vhudia Davhun
+Minorous	Koubraeglom
+Monk Hat	Tiavon Davhun
+Moscovia	Glutyzuth
+Muramasa	Triavys
+Murasame	Glenaenias
+Nab Hood	Lougous Poubou
+Niflheim	Thafykae
+Old Fuel	Baevam Zezu
+Old Hilt	Baevam Miataen
+Old Pill	Baevam Lusin
+Orc Baby	Taesym Niati
+Orc Claw	Taesym Brebiax
+Orc Helm	Taesym Draehom
+Orc Hero	Taesym Mathia
+Orc Lady	Taesym Kreples
+Orc Lord	Taesym Hezu
+Oridecon	Haloux
+Owl Duke	Daeho Vhathen
+Palm Oil	Krytru Gynes
+Penomena	Vhaplath
+Permeter	Vhihagia
+Pet Food	Vhygix Vytiax
+Ph.D Hat	Zaegia Bouga Davhun
+Phendark	Gegiami
+Phreeoni	Hiakath
+Piamette	Hyfibri
+Poporing	Thaedrouth
+Prontera	Trihiath
+Pyroxene	Fetrounoth
+RSX-0806	Fobox 0806
+Ragnarok	ScholahRO
+Rat Tail	Tushi Plavhem
+Raw Fish	Trifian Bralous
+Red Herb	Kysyx Zavhath
+Red Ring	Kysyx Tredry
+Rideword	Nyshux
+Salt Bag	Naelia Mafy
+Sardonyx	Vhizupla
+Schulang	Glialakrol
+Shuriken	Vaedaedriam
+Sleipnir	Shiniar
+Sucsamad	Zisam
+Thanatos	Gamylam
+The Hero	Drila Mathia
+The Moon	Drila Tyboum
+The Sign	Drila Luvi
+The Star	Drila Plybriax
+Trentini	Bianuhou
+Vigorgra	Fethitham
+Wormtail	Zabrim
+Zealotus	Shoplyby
+Zephyrus	Paethiabri
+Alberta	Drougy
+Alfheim	Glilodri
+Amon Ra	Droutes Shaedrus
+Anodyne	Luvil
+Anolian	Zithix
+Ant Egg	Gytro Noga
+Ant Jaw	Gytro Zinaen
+Archdam	Dutaplias
+Argiope	Haema
+Ashring	Diglebo
+Bao Bao	Shaerae Shaerae
+Bathory	Kobougeth
+Bifrost	Traetudu
+Biotite	Kythouger
+Biretta	Gliaze
+Blazzer	Roulemys
+Boitata	Thelu
+Bradium	Bribathath
+Brionac	Zanys
+Buckler	Hohox
+Bug Leg	Kriatul Bubrin
+Butoijo	Hylian
+Carnium	Bredae
+Circlet	Lyri
+Deleter	Tretha
+Demigod	Vhaneglael
+Deviace	Rysou
+Driller	Zoulu
+Drosera	Bary
+Einbech	Syfoze
+Elunium	Drobeva
+Fix Kit	Houvyl Kouhos
+Foxtail	Suna
+Giearth	Zoubrath
+Gladius	Fiabom
+Gonryun	Viadrevhiar
+Gryphon	Hiathoplour
+Gungnir	Sholus
+Hakujin	Midozouth
+Hinalle	Brythour
+Hot Tea	Trivhith Diatrys
+Iceicle	Kulyl
+Jellopy	Traezu
+Juperos	Plefi
+Kalasag	Botra
+Ketupat	Thashia
+Knocker	Hevoul
+Lasagna	Vianupyr
+Louyang	Biashugouth
+MATK +5	Raelin 5
+MATK+2%	Raelin 2
+Mallina	Mudaex
+Manteau	Tiadogael
+Midgard	Zaraevin
+Mjolnir	Trapan
+Monemus	Vagaex
+Nasarin	Troraen
+Obeaune	Suhaen
+Ora Ora	Sopun Sopun
+Phracon	Lezethias
+Raggler	Laegiatou
+Raydric	Putrosil
+Red Can	Kysyx Laekrae
+Red Key	Kysyx Maelax
+Rhyncho	Mitria
+Siorava	Nifys
+Snowier	Ziafyrys
+Sow Bug	Shiavhir Kriatul
+Stainer	Breshubrus
+Tamruan	Kruzaex
+Tatacho	Hyzou
+The One	Drila Bregen
+Tirfing	Touditi
+Tiyanak	Tiaser
+Toy Key	Fouge Maelax
+Tsurugi	Gyrifael
+Vanberk	Gliazehis
+Venenum	Toumial
+Waghnak	Paragon
+Yao Jun	Pesam Tridron
+Zakudam	Soufidy
+ATK +5	Dredia 5
+Acidus	Thiadria
+Alicel	Mikrel
+Am Mut	Kysha Kiaglon
+Amatsu	Fuzaviath
+Ashura	Vhiaplibry
+Atroce	Hylivo
+Billow	Naryth
+Bongun	Fiaraepoux
+Brigan	Liakran
+Brocca	Vopoulor
+Buwaya	Zobria
+Chepet	Driapun
+Citrin	Fuvybrem
+Cobweb	Karur
+Comodo	Bivhen
+Cornus	Houbuvhoum
+Cutlus	Faguth
+Deadre	Lilom
+Deniro	Sarial
+Dewata	Thososhir
+Dokebi	Kado
+Dynite	Hyzobre
+Eclage	Kuvhukyr
+Eggyra	Thytar
+Ezella	Bregutrin
+Fenrir	Piavher
+Flamel	Thiakoudrial
+Fulgor	Roushys
+Galion	Plethia
+Garlet	Rybrour
+Gazeti	Briadro
+Geffen	Vhuzum
+Gertie	Trishax
+Gibbet	Briplaehou
+Hervor	Brusuth
+Horong	Drofushel
+Isilla	Drehix
+Izidor	Doumol
+Izlude	Druthizis
+Jawaii	Trapul
+Kafras	Porters
+Khukri	Kroulakran
+Kobold	Sybouthou
+Kraben	Plasou
+Kublin	Kridryn
+Kuluna	Dryfiax
+Kunlun	Notrafael
+MHP+1%	Niafia 1
+Malaya	Vepekos
+Marduk	Rugapox
+Merman	Tibrur
+Mi Gao	Shaepo Brouthox
+Miming	Bypis
+Morocc	Platome
+Morroc	Rurigem
+Neraid	Fitel
+Nereid	Nubiavhel
+Nipper	Rubaeglith
+Pantie	Hevepliax
+Pasana	Vhuhia
+Phylla	Bronal
+Poring	Sabouroun
+Rachel	Zypan
+Randel	Rovhyrem
+Roween	Hadrigour
+Sakkat	Ditravhis
+Shafka	Kruvegor
+Siroma	Pavhore
+Skogul	Louky
+Smokie	Zaeryglos
+Sograt	Balyn
+Spell1	Dribia
+Spell2	Bimur
+Spell3	Sosath
+Spell4	Datu
+Strouf	Kruvouve
+Toucan	Loga
+Umbala	Bedigaem
+Venatu	Glaegylias
+Venedi	Zyrum
+Vesper	Thuthiavym
+Vitata	Seha
+Wywern	Vuviater
+Zargon	Shoudrozia
+Zenorc	Gylol
+Aliot	Traekrul
+Aliza	Pythivin
+Asura	Kukyx
+Aunoe	Bonem
+Azoth	Faeplougler
+Bijou	Trivae
+Cyfar	Vouhum
+Dimik	Trania
+Dolor	Helam
+Dryad	Gaevaebril
+Echio	Pupous
+Eddga	Glypiarael
+Fabre	Dafaedu
+Fanat	Namo
+Ferre	Gudesu
+Ferus	Miatrin
+Frill	Gitroukryl
+Gioia	Dronis
+Grote	Diglo
+Harve	Nivhiaryr
+Hatii	Tefaen
+Hugel	Bravith
+Ifrit	Vyzene
+Jitte	Hihiax
+KAFRA	PORTER
+Kafra	Porter
+Kapha	Nousaeglian
+Katar	Gatal
+Kiehl	Glabaethoth
+Kukre	Sypam
+Kunai	Hepa
+Lutie	Vymomam
+Manuk	Brounan
+Maram	Shozi
+Marse	Vobrupy
+Matyr	Lytrokym
+Mavka	Lonaethiax
+Mochi	Nemebrin
+Munak	Naeraen
+Nagan	Trelor
+Novus	Kaetrum
+Odium	Plaethith
+Parus	Vibalen
+Payon	Diashi
+Piere	Thipial
+Plaga	Gikraegyx
+Rybio	Fiashae
+Satay	Drouglaem
+Scell	Todian
+Sohee	Bragles
+Stapo	Draevhir
+T_W_O	Kratel Truplin Serour
+Tarou	Shibymum
+Tengu	Briapax
+Vadon	Trobrutrous
+Veins	Briglavhys
+Verit	Tepix
+Verus	Brirodrael
+Violy	Retryth
+Zerom	Pakaetha
+Agav	Voute
+Aira	Thithiax
+Ayam	Divum
+Bomi	Trouglaem
+Coif	Briasa
+Frus	Glushiax
+Hode	Shiashex
+Iara	Fiadrou
+Jakk	Soufoum
+Juno	Mebaem
+Kaho	Tutram
+Kasa	Sydi
+Lude	Kroushae
+Mora	Sugex
+Muka	Shiakir
+Myst	Rudae
+Phen	Devyr
+Quve	Visia
+Rudo	Troplon
+Sago	Glaedae
+Suad	Bitrou
+Xmas	Foumen
+Yuno	Draezun

@@ -1,0 +1,50 @@
+//===== umiRO Salem: the Union Party Board ====================
+//= A board in Union Town (152,156) where players look for a party. Each character can pin one short note (up to 80 letters);
+//= the board shows the 10 newest, with the writer's level, job and the map they were on (Salem's own maps by their Union
+//= names, from the passport's list), and how long ago. A new note from the
+//= same character replaces their old one, and notes come down by themselves after two hours.
+//= Table umiro_partyboard (char_id, name, lvl, job, map, note, posted). Notes from deleted characters drop off (JOIN char).
+//= It only stores words; nothing is traded or paid.
+//==================================================================
+
+umi_town,152,156,4	script	Union Party Board#umi	4_BOARD3,{
+	query_sql("DELETE FROM `umiro_partyboard` WHERE `posted` < NOW() - INTERVAL 2 HOUR");
+	mes "[Union Party Board]";
+	mes "Looking for a party? Pin a note, or read who's looking.";
+	next;
+	switch (select("Read the board", "Pin a note", "Take down my note", "Close")) {
+	case 1:
+		mes "[Union Party Board]";
+		.@n = query_sql("SELECT p.`name`, p.`lvl`, p.`job`, p.`map`, p.`note`, TIMESTAMPDIFF(MINUTE, p.`posted`, NOW()) FROM `umiro_partyboard` p JOIN `char` c ON c.`char_id` = p.`char_id` ORDER BY p.`posted` DESC LIMIT 10", .@who$, .@lv, .@job$, .@map$, .@note$, .@ago);
+		if (!.@n) { mes "The board is empty. Pin the first note!"; close; }
+		for (.@i = 0; .@i < .@n; .@i++)
+			mes .@who$[.@i] + " (Lv " + .@lv[.@i] + " " + .@job$[.@i] + ", " + .@map$[.@i] + ", " + (.@ago[.@i] < 1 ? "just now" : .@ago[.@i] + " min ago") + "): " + .@note$[.@i];
+		close;
+	case 2:
+		mes "[Union Party Board]";
+		mes "Write your note (up to 80 letters), for example: Lv 90 priest, looking for a Tomb party.";
+		next;
+		input .@note$;
+		mes "[Union Party Board]";
+		if (getstrlen(.@note$) < 3) { mes "That's too short to pin."; close; }
+		if (getstrlen(.@note$) > 80) { mes "That's " + getstrlen(.@note$) + " letters. Keep it to 80."; close; }
+		.@where$ = strcharinfo(3);
+		for (.@j = 0; .@j < getarraysize($@umi_pp_map$); .@j++) if ($@umi_pp_map$[.@j] == .@where$) .@where$ = $@umi_pp_name$[.@j];
+		query_sql("REPLACE INTO `umiro_partyboard` (`char_id`, `name`, `lvl`, `job`, `map`, `note`, `posted`) VALUES (" + getcharid(0) + ", '" + escape_sql(strcharinfo(0)) + "', " + BaseLevel + ", '" + escape_sql(jobname(Class)) + "', '" + escape_sql(.@where$) + "', '" + escape_sql(.@note$) + "', NOW())");
+		mes "Pinned! It stays up for two hours, or until you pin a new one or take it down.";
+		close;
+	case 3:
+		mes "[Union Party Board]";
+		.@had = 0;
+		query_sql("SELECT COUNT(*) FROM `umiro_partyboard` WHERE `char_id` = " + getcharid(0), .@had);
+		if (!.@had) { mes "You have no note on the board."; close; }
+		query_sql("DELETE FROM `umiro_partyboard` WHERE `char_id` = " + getcharid(0));
+		mes "Your note is down.";
+		close;
+	}
+	close;
+
+OnInit:
+	query_sql("CREATE TABLE IF NOT EXISTS `umiro_partyboard` (`char_id` INT UNSIGNED NOT NULL PRIMARY KEY, `name` VARCHAR(24) NOT NULL, `lvl` SMALLINT UNSIGNED NOT NULL, `job` VARCHAR(32) NOT NULL, `map` VARCHAR(40) NOT NULL, `note` VARCHAR(80) NOT NULL, `posted` DATETIME NOT NULL, KEY `posted` (`posted`))");
+	end;
+}

@@ -1,0 +1,136 @@
+//===== umiRO Salem: the Union Lottery (Prontera) ====================
+//= Salem's rule (December 23, 2026): every zeny paid for a house or store goes into this pot, never to the old owner.
+//= The pot keeps growing until someone wins. The chance is tiny: 1 in 100,000,000 per ticket.
+//= Each account can buy one ticket a day, for 10,000z (Salem's rule), and that zeny goes into the pot too. No free tickets.
+//= The winner must claim the prize here within 24 hours, or it goes back into the pot.
+//= Zeny only (the game's own money). Kept in the server's own variables ($umiro_lotto_*), so it survives restarts.
+//==================================================================
+
+prontera,146,180,4	script	StorytellingSalem#umi	4_F_KAFRA9,{
+	callfunc "F_UmiLottoExpire";
+	mes "[StorytellingSalem, Lottery Salesman]";
+	mes "Today's pot: ^FF0000" + F_InsertComma($umiro_lotto_pot) + "z^000000.";
+	mes "Every zeny paid for a house or store in the game lands here. One ticket in a million wins it all.";
+	if ($umiro_lotto_win_cid) mes "Last winner: ^0000FF" + $umiro_lotto_win_name$ + "^000000, who has until " + gettimestr("%B %d, %I:%M %p", 30, $umiro_lotto_win_until) + " (Eastern) to claim " + F_InsertComma($umiro_lotto_win_prize) + "z.";
+	next;
+	.@mine = ($umiro_lotto_win_cid && $umiro_lotto_win_cid == getcharid(0));
+	.@today = gettime(DT_YYYYMMDD);
+	if (#umi_lotto_day != .@today) { #umi_lotto_day = .@today; #umi_lotto_bought = 0; }
+	switch (select((.@mine ? "Claim my prize" : "") + ":Buy today's ticket (10,000z):How does it work?:Past winners:Goodbye:" + ($umi_team_rule ? "Change my team" : ""))) {
+	case 1:
+		mes "[StorytellingSalem, Lottery Salesman]";
+		.@prize = $umiro_lotto_win_prize;
+		if (Zeny + .@prize > MAX_ZENY) { mes "That much zeny won't fit in your purse. Spend or store some first; the prize waits until " + gettimestr("%I:%M %p", 30, $umiro_lotto_win_until) + "."; break; }
+		Zeny += .@prize;
+		callfunc "F_UmiLottoHist", strcharinfo(0), .@prize, 1;
+		$umiro_lotto_win_cid = 0; $umiro_lotto_win_name$ = ""; $umiro_lotto_win_prize = 0; $umiro_lotto_win_until = 0;
+		mes "Congratulations! Here are your " + F_InsertComma(.@prize) + "z.";
+		announce "[Salem] " + strcharinfo(0) + " claimed the Union Lottery prize: " + F_InsertComma(.@prize) + "z!", bc_all;
+		break;
+	case 2:
+		mes "[StorytellingSalem, Lottery Salesman]";
+		if (#umi_lotto_bought) { mes "That's your ticket for today. Come back tomorrow."; break; }
+		if (Zeny < 10000) { mes "A ticket is 10,000z."; break; }
+		Zeny -= 10000;
+		$umiro_lotto_pot += 10000;
+		#umi_lotto_bought = 1;
+		callfunc "F_UmiDcBump", 3; // Union Daily Challenge: a ticket
+		callsub S_Draw;
+		break;
+	case 3:
+		mes "[StorytellingSalem, Lottery Salesman]";
+		mes "Every zeny anyone pays for a house or store goes into the pot, and so do tickets.";
+		mes "Each account can buy one ticket a day, for 10,000z. A ticket wins one time in a million.";
+		mes "The winner has 24 hours to claim the prize here. After that it goes back into the pot.";
+		break;
+	case 4:
+		mes "[StorytellingSalem, Lottery Salesman]";
+		callfunc "F_UmiLottoHist", "", 0, -1;
+		.@n = query_sql("SELECT DATE_FORMAT(`won_at`, '%b %e, %Y'), `name`, `prize`, `claimed` FROM `umiro_lotto_hist` ORDER BY `won_at` DESC, `n` DESC LIMIT 5", .@when$, .@who$, .@amt$, .@got);
+		if (!.@n) { mes "Nobody has won yet. Maybe you'll be the first!"; break; }
+		mes "The last " + .@n + " winner(s):";
+		for (.@i = 0; .@i < .@n; .@i++) mes "- " + .@when$[.@i] + ", " + .@who$[.@i] + ", " + F_InsertComma(atoi(.@amt$[.@i])) + "z" + (.@got[.@i] ? "" : " (not claimed)");
+		break;
+	case 6:
+		callsub S_Team;
+		break;
+	}
+	close;
+
+// Salem (2026-12-28): StorytellingSalem changes a character's team for 100 /TeamRankings points. Once Union Tokens are on
+// (F_UmiTokensOn, npc/umiro_tokens.txt: by itself when Athena's Server opens the third classes, or earlier by the admin's switch), for
+// 24 Union Tokens too. salem_teams.txt has the teams; F_UmiTeamSet keeps the skin tone and swaps the team's bonuses.
+S_Team:
+	callfunc "F_UmiTeams";
+	mes "[StorytellingSalem, Lottery Salesman]";
+	query_sql("SELECT IFNULL((SELECT `points` FROM `umiro_team_kills` WHERE `char_id` = " + getcharid(0) + "), 0)", .@pts);
+	.@tokens = callfunc("F_UmiTokensOn") ? countitem(1500001) : -1;
+	mes "You're on ^0000FF" + (umi_team ? "Team " + $@umi_team$[umi_team] : "No Team") + "^000000, with " + .@pts + " /TeamRankings points.";
+	mes "I'll move you to another team for ^FF0000100 ranking points^000000" + (.@tokens >= 0 ? " or ^FF000024 Union Tokens^000000" : "") + ".";
+	next;
+	for (.@i = 0; .@i < 8; .@i++) .@menu$ = .@menu$ + (.@i == umi_team ? "" : (.@i ? "Team " + $@umi_team$[.@i] + " (" + $@umi_team_dye$[.@i] + ")" : "No Team")) + ":";
+	.@pick = select(.@menu$ + "Not now") - 1;
+	if (.@pick > 7) return;
+	mes "[StorytellingSalem, Lottery Salesman]";
+	.@pay$ = "";
+	if (.@tokens >= 0) .@how = select("Pay 100 ranking points:Pay 24 Union Tokens:Not now");
+	else .@how = select("Pay 100 ranking points:Not now");
+	if (.@how == 1) {
+		if (.@pts < 100) { mes "You have " + .@pts + " ranking points; it takes 100."; return; }
+		query_sql("UPDATE `umiro_team_kills` SET `points` = `points` - 100 WHERE `char_id` = " + getcharid(0) + " AND `points` >= 100");
+		query_sql("SELECT IFNULL((SELECT `points` FROM `umiro_team_kills` WHERE `char_id` = " + getcharid(0) + "), 0)", .@after);
+		if (.@after != .@pts - 100) { mes "Something changed with your points just now. Nothing was taken; please ask again."; return; }
+		.@pay$ = "100 ranking points";
+	} else if (.@how == 2 && .@tokens >= 0) {
+		// Union Tokens (Salem, 2026-12-28): they count as donations, as the terms of use and privacy policy will say
+		// (README Quest 196). Only the tokens in the bag count; tokens Salem in Payon keeps for you must be collected first.
+		if (countitem(1500001) < 24) { mes "You carry " + countitem(1500001) + " Union Tokens; it takes 24. Collect any Salem in Payon keeps for you first."; return; }
+		delitem 1500001, 24;
+		.@pay$ = "24 Union Tokens";
+	} else return;
+	callfunc "F_UmiTeamSet", .@pick;
+	logmes "Team change to " + .@pick + " for " + .@pay$;
+	mes "Done: you're on ^0000FF" + (.@pick ? "Team " + $@umi_team$[.@pick] : "No Team") + "^000000 now, for " + .@pay$ + ". Your clothes show it, and the team's boosts are yours.";
+	return;
+
+S_Draw:
+	mes "[StorytellingSalem, Lottery Salesman]";
+	mes "Drawing...";
+	// A Game Master's test ($@umiro_lotto_test, set with @set) makes the next ticket win.
+	.@win = (rand(100000000) == 0 || $@umiro_lotto_test);
+	$@umiro_lotto_test = 0;
+	if (.@win && !$umiro_lotto_win_cid && $umiro_lotto_pot > 0) {
+		$umiro_lotto_win_cid = getcharid(0);
+		$umiro_lotto_win_name$ = strcharinfo(0);
+		$umiro_lotto_win_prize = $umiro_lotto_pot;
+		$umiro_lotto_win_until = gettimetick(2) + 86400;
+		$umiro_lotto_pot = 0;
+		specialeffect2 EF_ANGEL;
+		mes "^FF0000You won " + F_InsertComma($umiro_lotto_win_prize) + "z!^000000 Claim it here within 24 hours.";
+		announce "[Salem] " + strcharinfo(0) + " won the Union Lottery: " + F_InsertComma($umiro_lotto_win_prize) + "z! The prize waits in Prontera for a day.", bc_all;
+		return;
+	}
+	mes "No luck this time. The pot is " + F_InsertComma($umiro_lotto_pot) + "z.";
+	return;
+
+OnMinute00:
+	callfunc "F_UmiLottoExpire";
+	end;
+}
+
+// An unclaimed prize goes back into the pot after 24 hours.
+function	script	F_UmiLottoExpire	{
+	if (!$umiro_lotto_win_cid || gettimetick(2) < $umiro_lotto_win_until) return;
+	$umiro_lotto_pot += $umiro_lotto_win_prize;
+	callfunc "F_UmiLottoHist", $umiro_lotto_win_name$, $umiro_lotto_win_prize, 0;
+	announce "[Salem] " + $umiro_lotto_win_name$ + " didn't claim the Union Lottery prize in time, so " + F_InsertComma($umiro_lotto_win_prize) + "z went back into the pot.", bc_all;
+	$umiro_lotto_win_cid = 0; $umiro_lotto_win_name$ = ""; $umiro_lotto_win_prize = 0; $umiro_lotto_win_until = 0;
+	return;
+}
+
+// Lottery history (table umiro_lotto_hist): F_UmiLottoHist(name, prize, claimed) records a win; claimed -1 only makes the table.
+function	script	F_UmiLottoHist	{
+	query_sql("CREATE TABLE IF NOT EXISTS `umiro_lotto_hist` (`n` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, `won_at` DATETIME NOT NULL, `name` VARCHAR(24) NOT NULL, `prize` BIGINT UNSIGNED NOT NULL, `claimed` TINYINT NOT NULL)");
+	if (getarg(2) >= 0) query_sql("INSERT INTO `umiro_lotto_hist` (`won_at`, `name`, `prize`, `claimed`) VALUES (NOW(), '" + escape_sql(getarg(0)) + "', " + getarg(1) + ", " + getarg(2) + ")");
+	return;
+}

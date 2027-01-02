@@ -145,7 +145,7 @@ export async function playWorld({ name, login, char, map, id: worldId }, usernam
   mc.ws.send(cz);
   await waitFor(mc, b => b.indexOf(Buffer.from([0x18, 0x0a])) >= 0 || b.indexOf(Buffer.from([0xeb, 0x02])) >= 0, 20000, 'map accept');
   mc.ws.send(Buffer.from([0x7d, 0x00]));
-  await waitFor(mc, b => b.includes('Welcome to umiRO'), 20000, 'welcome message');
+  await waitFor(mc, b => b.includes('Welcome to umiRO') || b.includes('Welcome to ScholahRO'), 20000, 'welcome message'); // ScholahRO says its own name
   log(`${name}: entered ${mapName}; the world sent its welcome message`);
   if (EXPECT_TEXT) {
     await waitFor(mc, b => b.includes(EXPECT_TEXT), 20000, `"${EXPECT_TEXT}"`);

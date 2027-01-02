@@ -1,0 +1,175 @@
+//===== umiRO Salem: Uminion Union Hall (umi_hall) =================
+//= The Union's meeting hall: Quest Board, Quartermaster (Union Token exchange), WoE Herald, Union Historian.
+//= Items by number (rAthena scripts need the number, not the name): 909 Jellopy, 938 Sticky Mucus, 1500001 Union Token, 1500002 Union Crown, 1500004 Union Spirit Scroll, 1500005 Union Gift Box.
+//==================================================================
+
+umi_hall,102,30,0	warp	umi_hall_exit	2,2,umi_town,140,145
+
+umi_hall,98,60,4	script	Union Quest Board#umi	2_BULLETIN_BOARD,{
+	mes "[Union Quest Board]";
+	mes "Work for members of the Union:";
+	mes "^0000FF- Poring Trouble^000000 (Umi, Union Fields): " + callfunc("F_SalemQuestState", 70000);
+	mes "^0000FF- Union Dues^000000 (Quartermaster): " + callfunc("F_SalemQuestState", 70001);
+	mes "^0000FF- Field Sweep, daily^000000 (Union Ranger): " + callfunc("F_SalemQuestState", 70002);
+	mes "^0000FF- Hall Errand^000000 (the Union Founder): " + callfunc("F_SalemQuestState", 70004);
+	mes "^0000FF- Treasure Hunter^000000 (Union Ranger, during the hourly hunt): " + callfunc("F_SalemQuestState", 70005);
+	mes "^0000FF- Cavern Patrol, daily^000000 (Cavern Warden, Union Caverns): " + callfunc("F_SalemQuestState", 70006);
+	mes "^0000FF- Sentry Badges^000000 (Cavern Warden): " + callfunc("F_SalemQuestState", 70007);
+	mes "^0000FF- Founder's Story^000000 (Union Historian, level 40+): " + callfunc("F_SalemQuestState", 70010);
+	mes "^0000FF- Union Bounty, daily^000000 (Union Bounty Board, here in the hall): a new hunt every day.";
+	mes "Also: Union Trivia in the Event Hall (daily), castle pay from the Castle Steward, and arena tokens.";
+	close;
+}
+
+function	script	F_SalemQuestState	{
+	switch (checkquest(getarg(0))) {
+	case -1: return "not started";
+	case 2: return "done";
+	}
+	return "in progress";
+}
+
+// Quartermaster: Union Tokens -> rewards. Also part of Union Dues and the Hall Errand.
+umi_hall,108,52,4	script	Quartermaster#umi	4_M_MANAGER,{
+	if (callfunc("F_SalemErrand", 1)) close;
+	mes "[Quartermaster]";
+	mes "You have ^0000FF" + countitem(1500001) + "^000000 Union Tokens. What will it be?";
+	next;
+	switch (select("Union Spirit Scroll (10 tokens):Union Gift Box (25 tokens):Uminion Union Crown (300 tokens):Union Dues quest:Nothing")) {
+	// Round 153: Union Token goods come only from Salem outside the Payon weapon shop (salem_payon_salem.txt).
+	case 1: case 2: case 3: mes "[Quartermaster]"; mes "Everything bought with Union Tokens comes from ^0000FFSalem^000000 now, outside the Payon weapon shop. The Spirit Scroll, Gift Box and Crown is there."; close;
+	//case 1: callsub S_Buy, 1500004, 10;
+	//case 2: callsub S_Buy, 1500005, 25;
+	//case 3: callsub S_Buy, 1500002, 300;
+	case 4:
+		if (checkquest(70001) == -1) {
+			setquest 70001;
+			mes "[Quartermaster]";
+			mes "Union dues are paid in kind: bring me 10 Jellopy and 5 Sticky Mucus.";
+			close;
+		}
+		if (checkquest(70001) == 2) { mes "[Quartermaster]"; mes "Your dues are paid. Thank you."; close; }
+		if (countitem(909) < 10 || countitem(938) < 5) {
+			mes "[Quartermaster]";
+			mes "Still 10 Jellopy and 5 Sticky Mucus, please. Porings carry both.";
+			close;
+		}
+		delitem 909, 10;
+		delitem 938, 5;
+		completequest 70001;
+		callfunc "F_UmiOwe", 10;
+		getexp 1500, 1000;
+		mes "[Quartermaster]";
+		mes "Dues paid! 10 Union Tokens for your trouble.";
+		close;
+	}
+	close;
+
+S_Buy:
+	.@item = getarg(0);
+	.@cost = getarg(1);
+	if (countitem(1500001) < .@cost) {
+		mes "[Quartermaster]";
+		mes "That's " + .@cost + " Union Tokens. Porings in the Union Fields and the daily gift in town give them.";
+		close;
+	}
+	if (checkweight(.@item, 1) == 0) { mes "[Quartermaster]"; mes "You're carrying too much."; close; }
+	delitem 1500001, .@cost;
+	getitem .@item, 1;
+	mes "[Quartermaster]";
+	mes "Pleasure doing business with a member.";
+	close;
+}
+
+// WoE Herald: today's War of Emperium, the castle realms, and the end of the Hall Errand.
+umi_hall,96,52,4	script	WoE Herald#umi	4_M_JOB_KNIGHT1,{
+	if (callfunc("F_SalemErrand", 2)) close;
+	mes "[WoE Herald]";
+	mes "On Salem the War of Emperium runs ^FF0000every day, 5:30 to 7:30 PM Eastern^000000, in every castle.";
+	if (agitcheck() || agitcheck2()) mes "^FF0000It is on right now!^000000";
+	else mes "The castles are quiet right now.";
+	if ($umiro_woe_last_day) {
+		next;
+		mes "[WoE Herald]";
+		mes "Last war (" + $umiro_woe_last_day$ + "): " + $umiro_woe_last$;
+	}
+	next;
+	.@pick = select("Go to a castle realm:This week's guild standings:Who holds the castles now");
+	if (.@pick == 3) {
+		setarray .@realm$[0], "Valkyrie Realm (Prontera)", "Balder Realm (Payon)", "Britoniah Realm (Geffen)", "Luina Realm (Al De Baran)", "Schwarzwald Realm", "Arunafeltz Realm";
+		setarray .@pre$[0], "prtg_cas0", "payg_cas0", "gefg_cas0", "aldeg_cas0", "schg_cas0", "arug_cas0";
+		.@r = select(implode(.@realm$, ":")) - 1;
+		clear;
+		mes "[WoE Herald]";
+		mes .@realm$[.@r] + ", right now:";
+		for (.@c = 1; .@c <= 5; .@c++) {
+			.@map$ = .@pre$[.@r] + .@c;
+			.@gid = getcastledata(.@map$, CD_GUILD_ID);
+			.@who$ = "nobody";
+			if (.@gid) .@who$ = getguildname(.@gid);
+			mes "- " + getcastlename(.@map$) + ": " + .@who$;
+		}
+		close;
+	}
+	if (.@pick == 2) {
+		mes "[WoE Herald]";
+		.@n = callfunc("F_UmiWoeWeek");
+		if (!.@n) mes "No guild has held a castle at the end of a war this week.";
+		else {
+			mes "Castle-days this week (one castle held when a war ends = 1):";
+			for (.@i = 0; .@i < .@n; .@i++) mes (.@i + 1) + ". ^0000FF" + $@umi_woe_name$[.@i] + "^000000: " + $@umi_woe_days[.@i];
+		}
+		if ($umiro_woe_week$ != "") mes "Last Guild of the Week: " + $umiro_woe_week$ + ".";
+		mes "On Sundays after the war, the top guild's master gets a prize by mail.";
+		close;
+	}
+	switch (select("Valkyrie Realm (Prontera):Balder Realm (Payon):Britoniah Realm (Geffen):Luina Realm (Al De Baran):Schwarzwald Realm:Arunafeltz Realm:Stay here")) {
+	case 1: warp "prt_gld", 159, 59; end;
+	case 2: warp "pay_gld", 200, 150; end;
+	case 3: warp "gef_fild13", 126, 158; end;
+	case 4: warp "alde_gld", 150, 150; end;
+	case 5: warp "sch_gld", 147, 146; end;
+	case 6: warp "aru_gld", 150, 150; end;
+	}
+	close;
+}
+
+umi_hall,102,70,4	script	Union Historian#umi	1_F_PRIEST,{
+	// Founder's Story (quests 70008 -> 70009 -> 70010): the Union's lost charter.
+	if (checkquest(70009, HUNTING) == 2) {
+		completequest 70009;
+		setquest 70010;
+		mes "[Union Historian]";
+		mes "The Sentry Captain fell, and you have the charter! Its seal still holds.";
+		mes "Take it to the Union Founder in Union Town. It's been missing since the Union began.";
+		close;
+	}
+	if (checkquest(70008) == 0 || checkquest(70008) == 1) {
+		mes "[Union Historian]";
+		mes "The Cavern Warden in the Union Caverns saw where the charter went. Talk to him first.";
+		close;
+	}
+	if (checkquest(70009) == 0 || checkquest(70009) == 1) {
+		mes "[Union Historian]";
+		mes "The Sentry Captain keeps the charter in the Deep Union Caverns, past the end of the first caverns.";
+		close;
+	}
+	if (checkquest(70008) == -1 && BaseLevel >= 40) {
+		mes "[Union Historian]";
+		mes "There's a story every member should know: the Union's first charter, signed by the Founder, went missing.";
+		next;
+		if (select("I'll find it:Another time") == 1) {
+			setquest 70008;
+			mes "[Union Historian]";
+			mes "Thank you. Start with the Cavern Warden in the Union Caverns; the Gatekeeper takes you there.";
+			close;
+		}
+	}
+	mes "[Union Historian]";
+	mes "The Uminion Union began as members helping members, and this hall is theirs.";
+	mes "Salem the world keeps growing: each new land, quest and creature here was made for the Union.";
+	next;
+	mes "[Union Historian]";
+	mes "If you want to help: hunt in the Union Fields, pay your dues, and fight for a castle at 5:30.";
+	close;
+}

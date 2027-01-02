@@ -98,7 +98,20 @@ function lastStat(buf, type, from = 0) {
   return v;
 }
 /** A unit in view (ZC_NOTIFY_NEWENTRY 0x09fe / ZC_NOTIFY_STANDENTRY 0x09ff / ZC_NOTIFY_MOVEENTRY 0x09fd) with this name. */
+// ScholahRO (ScholahROv1.0.00): its monsters carry Scholan names (tools/gen-scholah-names.py). The checks name monsters by their
+// official names; on ScholahRO the name the server shows is looked up in names-monsters.md.
+const SCHOLAH_MOB_NAMES = (() => {
+  if (DEEP_WORLD !== 'scholah') return null;
+  const map = new Map();
+  for (const m of readFileSync(new URL('../itemAndSprite_List/scholah/names-monsters.md', import.meta.url), 'utf8').matchAll(/^\| \d+ \| ([^|]+) \| ([^|]+) \|$/gm)) {
+    if (!map.has(m[1].trim())) map.set(m[1].trim(), m[2].trim());
+  }
+  return map;
+})();
+/** The name a monster shows on the world under test ("Red Plant" on Salem's Server, its Scholan name on ScholahRO). */
+const shownName = (name) => (SCHOLAH_MOB_NAMES && SCHOLAH_MOB_NAMES.get(name)) || name;
 function findMob(buf, name, from = 0) {
+  name = shownName(name);
   let found;
   for (let at = from; at + 4 <= buf.length; at++) {
     const op = buf.readUInt16LE(at);
@@ -143,11 +156,13 @@ function lastEffect(buf, aid, from = 0) {
 }
 /** Damage our character dealt to `target` (ZC_NOTIFY_ACT3 0x08c8: src, target, ..., damage at 22), from byte `from`. */
 function hitDamage(buf, aid, target, from = 0) {
-  let total = 0, hits = 0;
+  let total = 0, hits = 0, landed = 0; // hits counts misses too; landed only the hits that did damage
   for (let i = from; i + 34 <= buf.length; i++) {
-    if (buf.readUInt16LE(i) === 0x08c8 && buf.readUInt32LE(i + 2) === aid && buf.readUInt32LE(i + 6) === target) { total += buf.readInt32LE(i + 22); hits++; }
+    if (buf.readUInt16LE(i) === 0x08c8 && buf.readUInt32LE(i + 2) === aid && buf.readUInt32LE(i + 6) === target) {
+      const d = buf.readInt32LE(i + 22); total += d; hits++; if (d > 0) landed++;
+    }
   }
-  return { total, hits };
+  return { total, hits, landed };
 }
 /** A skill's hit from our character (ZC_NOTIFY_SKILL2 0x01de: skill, src, target, ..., damage at 24). */
 function skillHit(buf, aid, skill, from = 0) {
@@ -424,7 +439,7 @@ async function hiddenPart() {
       const b = a.mc.buf, op = b.readUInt16LE(at);
       if (op !== 0x09fe && op !== 0x09ff) continue;
       const len = b.readUInt16LE(at + 2);
-      if (len > 40 && len < 200 && at + len <= b.length && b.toString('latin1', at + len - 24, at + len).startsWith('Red Plant')) plants.push(b.readUInt32LE(at + 5));
+      if (len > 40 && len < 200 && at + len <= b.length && b.toString('latin1', at + len - 24, at + len).startsWith(shownName('Red Plant'))) plants.push(b.readUInt32LE(at + 5));
     }
     from = a.mc.buf.length;
     useSkill(a, 135, 10, a.aid);
@@ -873,7 +888,7 @@ async function skinsPart() {
         const b = t.mc.buf, op = b.readUInt16LE(at);
         if (op !== 0x09fe) continue;
         const len = b.readUInt16LE(at + 2);
-        if (len > 40 && len < 200 && at + len <= b.length && b.toString('latin1', at + len - 24, at + len).startsWith('Red Plant')) plants.add(b.readUInt32LE(at + 5));
+        if (len > 40 && len < 200 && at + len <= b.length && b.toString('latin1', at + len - 24, at + len).startsWith(shownName('Red Plant'))) plants.add(b.readUInt32LE(at + 5));
       }
       // The skill fires on a plant (a miss still counts: the skill worked, the swing just missed).
       for (const p of plants) {
@@ -1666,12 +1681,17 @@ async function racesPart() {
   assert.equal(await gmWarp(a.mc, a.charName, 'prt_fild08', 170, 370), 'prt_fild08');
   assert.equal(await gmWarp(b.mc, b.charName, 'prt_fild08', 171, 370), 'prt_fild08');
   await a.cmd('@pvpon', 1500);
-  const swing = async (ms = 3500) => { const from = a.mc.buf.length; attack(a, b.aid, true); await sleep(ms); stopAttack(a); await sleep(300); return hitDamage(a.mc.buf, a.aid, b.aid, from); };
+  const swingOnce = async (ms) => { const from = a.mc.buf.length; attack(a, b.aid, true); await sleep(ms); stopAttack(a); await sleep(300); return hitDamage(a.mc.buf, a.aid, b.aid, from); };
+  // A swing right after a race change or a heal can fail to start (no attack at all); it is tried again, up to three times.
+  const swing = async (ms = 3500) => { let h = await swingOnce(ms); for (let i = 0; i < 2 && !h.hits; i++) h = await swingOnce(ms); return h; };
   await pick(a, 'LeaveMeAlone'); await gmWarp(a.mc, a.charName, 'prt_fild08', 170, 370);
   await swing(2000); // the first swing after PvP starts never lands
   // The damage rules read the race from the character variable umi_race (race + 1), so it is set straight here, without a walk to the
   // Mirror (a tester who comes back to the field isn't hit by the next swing).
   await b.cmd('@set umi_race 14', 600); // AlienFolk
+  // As for the checks below: the target is brought back and healed first (a swing at it sometimes didn't start without this, on
+  // Salem's Server and ScholahRO alike, twice in a row; with it the swings land).
+  await b.cmd('@alive', 600); await b.cmd('@heal 99999 0', 600);
   let h = await swing();
   check(`AlienFolk hit by a person in PvP: ${h.hits} hits for ${h.total} (should be 0)`, h.hits > 0 && h.total === 0);
   // BigPatch (Salem, 2026-12-31, E.6, E.15): Minotaurs and Ghosts can't hurt each other outside the War of Emperium.
@@ -1689,13 +1709,13 @@ async function racesPart() {
   await a.cmd('@luk -98', 600);
   const measured = async (race) => {
     await b.cmd(`@set umi_race ${race}`, 600); await fresh(); await swing(1200);
-    const sum = { total: 0, hits: 0 };
-    for (let i = 0; i < 5; i++) { await fresh(); const x = await swing(1500); sum.total += x.total; sum.hits += x.hits; }
+    const sum = { total: 0, hits: 0, landed: 0 };
+    for (let i = 0; i < 5; i++) { await fresh(); const x = await swing(1500); sum.total += x.total; sum.hits += x.hits; sum.landed += x.landed; }
     return sum;
   };
   const plain = await measured(10); // Minotaurs
   const earth = await measured(16); // Earthlings
-  const per = (x) => (x.hits ? x.total / x.hits : 0);
+  const per = (x) => (x.landed ? x.total / x.landed : 0); // damage a landed hit (misses left out: they made the average swing)
   check(`Earthlings take double: ${per(plain).toFixed(1)} a hit as a Minotaur, ${per(earth).toFixed(1)} as an Earthling`, per(plain) > 0 && per(earth) >= per(plain) * 1.4); // 2x expected; hits vary
   await a.cmd('@pvpoff', 900);
 
@@ -1847,7 +1867,30 @@ async function raceClassesPart() {
   return ok;
 }
 
-const parts = { start: startPart, tokens: tokensPart, tokens2: tokens2Part, quests: questPart, wilds: wildsPart, jobs: jobsPart, mounts: mountsPart, hidden: hiddenPart, woe: woePart, weather: weatherPart, classes: classesPart, skins: skinsPart, wanderers: wanderersPart, festival: festivalPart, treasure: treasurePart, today: todayPart, name: namePart, creation: creationPart, weapons: weaponsPart, teams: teamsPart, races: racesPart, raceclasses: raceClassesPart };
+// ScholahRO (ScholahROv1.0.00, milestone 4): monsters carry ScholahRO's own names (tools/gen-scholah-names.py). A Game Master calls
+// up a Poring (1002), a Lunatic (1063) and ScholahRO's own Union Poring (31001) and reads the names the server sends.
+async function scholahNamesPart() {
+  if (DEEP_WORLD !== 'scholah') { note('ScholahRO names', 'skipped (not ScholahRO)'); return true; }
+  const list = readFileSync(new URL('../itemAndSprite_List/scholah/names-monsters.md', import.meta.url), 'utf8');
+  const nameOf = (id) => (list.match(new RegExp(`^\\| ${id} \\| ([^|]+) \\| ([^|]+) \\|$`, 'm')) || []).slice(1).map((x) => x.trim());
+  const t = await tester('Snm', 4008);
+  assert.equal(await gmWarp(t.mc, t.charName, 'prt_fild08', 170, 370), 'prt_fild08');
+  const seen = [];
+  for (const id of [1002, 1063, 31001]) {
+    const [was, now] = nameOf(id);
+    const from = t.mc.buf.length;
+    await t.cmd(`@monster ${id} 1`, 1500);
+    const gid = findMob(t.mc.buf, now, from);
+    assert.ok(gid, `${was} (${id}) shows as ${now}`);
+    assert.ok(!findMob(t.mc.buf, was, from), `no monster called ${was} appeared`);
+    seen.push(`${was} is ${now}`);
+  }
+  await t.cmd('@killmonster2', 800);
+  note('ScholahRO names', seen.join('; '));
+  t.mc.ws.close();
+  return true;
+}
+const parts = { scholahnames: scholahNamesPart, start: startPart, tokens: tokensPart, tokens2: tokens2Part, quests: questPart, wilds: wildsPart, jobs: jobsPart, mounts: mountsPart, hidden: hiddenPart, woe: woePart, weather: weatherPart, classes: classesPart, skins: skinsPart, wanderers: wanderersPart, festival: festivalPart, treasure: treasurePart, today: todayPart, name: namePart, creation: creationPart, weapons: weaponsPart, teams: teamsPart, races: racesPart, raceclasses: raceClassesPart };
 let allOk = true;
 for (const name of ONLY) {
   const started = Date.now();

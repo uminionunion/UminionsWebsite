@@ -13,10 +13,39 @@ const { default: Client } = await import('./src/controllers/clientController.js'
 const { createApp, resolveCorsOrigins } = await import('./src/app.js');
 const { readAliases, aliasUrl } = await import('./map-aliases.mjs');
 const { overlayKey, withOverlay, luaOverlayKey, withLuaOverlay } = await import('./umiro-text.mjs');
+// ScholahRO's own words (ScholahROv1.0.00): its item names in the browser's item tables.
+const { scholahLuaPass, scholahTablePass } = await import('./scholah-words.mjs');
+const scholahWordsCache = new Map();
 const { HOUSE_MAPS } = await import('./house-maps.mjs');
 // umiRO's own palettes go out as no-cache (Salem, 2026-12-28: a day's caching kept an older version's colours; patch-skin-tone.mjs).
 const { skinRequest, skinPalette, onyxRequest, onyxPalette, headSkinRequest, headSkinPalette, faceColours, faceReference, firstClassBodies, sharedSkinColours, headSkinRow, skinRowHead } = await import('./skin-palettes.mjs');
 const { WILD_HOUSES, ROOM_DOORS } = await import('./house-art-list.mjs');
+// ScholahRO's own look (scholah-look.mjs): its game files come under /scholah-look/ and its pictures go out in ScholahRO's colours.
+const { scholahLookRequest, lookPaths, scholahRecolours, scholahDrawsKind, recolour } = await import('./scholah-look.mjs');
+// ScholahRO's own map layouts (scholah-maps.mjs, Salem 2027-01-01 "New layouts"): its maps' .rsw, .gnd and .gat, minimaps and
+// ground pictures are drawn from scholah-map-plan.json, the same plan the ScholahRO game server's map cache was drawn from.
+const { scholahMapFile, mapRequest } = await import('./scholah-maps.mjs');
+let scholahPlan = null;
+const scholahMapPlan = () => { if (!scholahPlan) { try { scholahPlan = JSON.parse(readFileSync(new URL('./scholah-map-plan.json', import.meta.url), 'utf8')); } catch { scholahPlan = {}; } } return scholahPlan; };
+// ScholahRO's own sounds (scholah-sound.mjs): every data/wav sound effect is made by code from its name, never the game data's recording.
+const { scholahSounds, makeSound } = await import('./scholah-sound.mjs');
+const scholahSoundCache = new Map();
+const scholahCache = new Map(); // recoloured pictures, kept while they fit in SCHOLAH_CACHE_BYTES
+let scholahCacheBytes = 0;
+const SCHOLAH_CACHE_BYTES = Number(process.env.SCHOLAH_CACHE_MB || 256) * 1024 * 1024;
+// ScholahRO's own art (art/scholah/data/..., drawn by art/scholah/make-art.py or made by Salem): sent in place of the game's picture.
+const scholahArt = new Map();
+function indexArt(dir, rel = '') {
+  let names = [];
+  try { names = readdirSync(path.join(dir, rel)); } catch { return; }
+  for (const n of names) {
+    const r = rel ? `${rel}/${n}` : n;
+    const st = statSync(path.join(dir, r));
+    if (st.isDirectory()) indexArt(dir, r);
+    else if (r.startsWith('data/')) scholahArt.set(r.toLowerCase(), path.join(dir, r));
+  }
+}
+indexArt(new URL('./art/scholah/', import.meta.url).pathname);
 const { parseRsw, parseGat, buildingAtDoor, pickFor, withHouseArt } = await import('./house-art.mjs');
 
 // House art (house-art.mjs): a field or dungeon map with wild houses gets each house's borrowed town building added to its map
@@ -130,6 +159,19 @@ for (const [map, [official]] of Object.entries(HOUSE_MAPS)) aliases.set(map, off
     return sharedSkin.get(sex);
   };
   http.createServer(async (req, res) => {
+    // ScholahRO (play/umiro.html asks for its game files under /scholah-look/): the same files, with ScholahRO's colours on its pictures.
+    const scholahUrl = scholahLookRequest(req.url);
+    if (scholahUrl) req.url = scholahUrl;
+    if (scholahUrl && (req.method === 'GET' || req.method === 'HEAD')) {
+      const paths = lookPaths(req.url);
+      if (paths && mapRequest(paths.named)) {
+        const body = scholahMapFile(paths.named, scholahMapPlan());
+        if (body) {
+          res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': body.length, 'cache-control': 'max-age=86400', 'access-control-allow-origin': '*' });
+          return res.end(req.method === 'HEAD' ? undefined : body);
+        }
+      }
+    }
     // Skin tones and Salem's teams (skin-palettes.mjs): body palettes 100 to 203 are made from the class's own sprite colours.
     const skin = (req.method === 'GET' || req.method === 'HEAD') ? skinRequest(req.url) : null;
     if (skin) {
@@ -171,10 +213,45 @@ for (const [map, [official]] of Object.entries(HOUSE_MAPS)) aliases.set(map, off
       }
     }
     req.url = aliasUrl(req.url, aliases);
+    if (scholahUrl && (req.method === 'GET' || req.method === 'HEAD')) {
+      const paths = lookPaths(req.url);
+      if (paths && scholahSounds(paths.named)) {
+        let body = scholahSoundCache.get(paths.named);
+        if (!body) { body = makeSound(paths.named); if (scholahSoundCache.size < 5000) scholahSoundCache.set(paths.named, body); }
+        res.writeHead(200, { 'content-type': 'audio/wav', 'content-length': body.length, 'cache-control': 'max-age=86400', 'access-control-allow-origin': '*' });
+        return res.end(req.method === 'HEAD' ? undefined : body);
+      }
+      const art = paths && scholahArt.get(paths.named.toLowerCase());
+      if (art) {
+        const body = await readFile(art).catch(() => null);
+        if (body) {
+          res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': body.length, 'cache-control': 'max-age=86400', 'access-control-allow-origin': '*' });
+          return res.end(req.method === 'HEAD' ? undefined : body);
+        }
+      }
+      if (paths && (scholahRecolours(paths.named) || scholahDrawsKind(paths.named))) { // drawn new: also weapons in the players' folders
+        let body = scholahCache.get(paths.raw);
+        if (!body) {
+          const original = await gameOrOverride(paths.raw);
+          body = original ? recolour(paths.named, original) : null;
+          if (body && scholahCacheBytes + body.length <= SCHOLAH_CACHE_BYTES) { scholahCache.set(paths.raw, body); scholahCacheBytes += body.length; }
+        }
+        if (body) {
+          res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': body.length, 'cache-control': 'max-age=86400', 'access-control-allow-origin': '*' });
+          return res.end(req.method === 'HEAD' ? undefined : body);
+        }
+      }
+    }
     // The translation's lua files umiRO changes (umiro-text.mjs LUA_OVERLAYS): umiRO's items and quests, and the item-name settings.
     const luaKey = (req.method === 'GET' || req.method === 'HEAD') ? luaOverlayKey(req.url) : null;
     if (luaKey) {
-      const body = withLuaOverlay(luaKey, await gameOrOverride(luaKey));
+      let body = withLuaOverlay(luaKey, await gameOrOverride(luaKey));
+      // ScholahRO: its own item names in the item tables (scholah-words.mjs), made once per file.
+      const wordsPass = scholahUrl ? scholahLuaPass(luaKey) : null;
+      if (body && wordsPass) {
+        if (!scholahWordsCache.has(luaKey)) scholahWordsCache.set(luaKey, wordsPass(body));
+        body = scholahWordsCache.get(luaKey);
+      }
       if (body) {
         res.writeHead(200, { 'content-type': 'text/plain; charset=x-user-defined', 'content-length': body.length, 'cache-control': 'no-cache', 'access-control-allow-origin': '*' });
         return res.end(req.method === 'HEAD' ? undefined : body);
@@ -185,7 +262,14 @@ for (const [map, [official]] of Object.entries(HOUSE_MAPS)) aliases.set(map, off
       // A file of the English translation, in whatever letter case the game asked for it.
       const loose = (req.method === 'GET' || req.method === 'HEAD') ? overrideFor(req.url) : null;
       if (loose) {
-        const body = await readFile(loose).catch(() => null);
+        let body = await readFile(loose).catch(() => null);
+        // ScholahRO: the translation's item names (SystemEN/LuaFiles514/itemInfo.lua) in its own words (scholah-words.mjs).
+        const looseKey = scholahUrl ? decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '').replace(/\\/g, '/').replace(/^data\//i, '').toLowerCase() : '';
+        const loosePass = looseKey ? scholahLuaPass(looseKey) : null;
+        if (body && loosePass) {
+          if (!scholahWordsCache.has(looseKey)) scholahWordsCache.set(looseKey, loosePass(body));
+          body = scholahWordsCache.get(looseKey);
+        }
         if (body) {
           res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': body.length, 'cache-control': 'max-age=3600', 'access-control-allow-origin': '*' });
           return res.end(req.method === 'HEAD' ? undefined : body);
@@ -194,7 +278,12 @@ for (const [map, [official]] of Object.entries(HOUSE_MAPS)) aliases.set(map, off
       return app(req, res);
     }
     try {
-      const body = withOverlay(key, await gameOrOverride(key));
+      let body = withOverlay(key, await gameOrOverride(key));
+      const tablePass = scholahUrl ? scholahTablePass(key) : null;
+      if (tablePass) {
+        if (!scholahWordsCache.has(key)) scholahWordsCache.set(key, tablePass(body));
+        body = scholahWordsCache.get(key);
+      }
       res.writeHead(200, { 'content-type': 'text/plain; charset=x-user-defined', 'content-length': body.length, 'cache-control': 'no-cache', 'access-control-allow-origin': '*' });
       res.end(req.method === 'HEAD' ? undefined : body);
     } catch (err) {

@@ -6242,6 +6242,17 @@ permission").
   neither this computer nor the VPS.
 - **Undo:** `git revert` this commit.
 
+### 22.087 ScholahROv1.0.00 (branch, in progress): ScholahRO's own look and its own scripts (2026-12-31)
+
+Salem (13:21 UTC): a new branch, ScholahROv1.0.00, where ScholahRO is upgraded so nothing is the same as Gravity's or Athena's, still
+playing exactly like Salem's Server; committed as "new chapter" once everything is changed.
+
+- So far: every picture ScholahRO's game gets is recoloured (`umiro/client/scholah-look.mjs`; players' race and Team colours kept);
+  ScholahRO runs its own copy of all 100 scripts (`umiro/rathena/npc/scholah/`); its own welcome words. What is changed and what is
+  left: `umiro/itemAndSprite_List/scholah/README.md`.
+- Tests: `umiro/tests/scholah-look.test.mjs`, `uhub-api/tests/aro-scholah.test.mjs`; `umiro/tests/e2e-salem-deep.mjs` race PvP checks
+  retry a swing that never started and leave misses out of the damage average (they failed on Salem's Server too).
+
 ### 22.086 V4.01.14 ReadmePatchUpdate: umiRO code comparison remade, aRO and ScholahRO get their own lists (2026-12-31)
 
 Salem (12:04 UTC): redo the code comparison, and "count all the stuff in aRO and ScholahRO each in its own readme list of sprites and

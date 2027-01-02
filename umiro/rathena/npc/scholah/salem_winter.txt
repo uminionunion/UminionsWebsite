@@ -1,0 +1,60 @@
+//===== umiRO Salem: the Union Winter Festival ====================
+//= Every year from December 20 to January 6 (Eastern): snow falls in Union Town, and Union Santa (by the arrival point)
+//= gives each account one present a day: a Union Gift Box (1500005) and 3 Union Tokens (1500001), plus a Santa Hat (2236)
+//= the first time for each character. Outside those dates Union Santa isn't there.
+//==================================================================
+
+function	script	F_UmiWinterOn	{
+	.@md = gettime(DT_MONTH) * 100 + gettime(DT_DAYOFMONTH);
+	return (.@md >= 1220 || .@md <= 106);
+}
+
+umi_town,142,152,4	script	Union Santa#umi	4_M_SANTA,{
+	mes "[Union Santa]";
+	if (!callfunc("F_UmiWinterOn")) { mes "Ho ho... I'm resting until December 20."; close; }
+	.@today = gettime(DT_YYYYMMDD);
+	if (#umi_xmas_day == .@today) { mes "Ho ho ho! You've had today's present. Come back tomorrow!"; close; }
+	if (!checkweight(1500005, 1, 1500001, 3, 2236, 1)) { mes "Your bag is too heavy for a present. Make some room!"; close; }
+	#umi_xmas_day = .@today;
+	getitem 1500005, 1;
+	callfunc "F_UmiOwe", 3;
+	.@hat = 0;
+	if (!umi_xmas_hat) { umi_xmas_hat = 1; getitem 2236, 1; .@hat = 1; }
+	mes "Ho ho ho! Happy holidays from the Union! Here's a Union Gift Box and 3 Union Tokens" + (.@hat ? ", and a Santa Hat to wear." : ".");
+	close;
+
+OnInit:
+OnClock0000:
+	if (callfunc("F_UmiWinterOn")) {
+		setmapflag "umi_town", MF_SNOW;
+		hideoffnpc strnpcinfo(0);
+	} else {
+		removemapflag "umi_town", MF_SNOW;
+		hideonnpc strnpcinfo(0);
+	}
+	end;
+}
+
+// New Year's Eve: a countdown on December 31 from 11:50 PM, then at midnight fireworks over Union Town and 5 Union Tokens
+// (1500001) for everyone online on Salem. Game Masters can run it from the Union Event Master (OnNewYear).
+-	script	salem_newyear	-1,{
+OnClock2350:
+OnClock2355:
+OnClock2359:
+	if (gettime(DT_MONTH) != 12 || gettime(DT_DAYOFMONTH) != 31) end;
+	announce "[Salem] " + (60 - gettime(DT_MINUTE)) + " minute(s) to the New Year! Everyone online at midnight gets 5 Union Tokens.", bc_all;
+	end;
+
+OnClock0000:
+	if (gettime(DT_MONTH) != 1 || gettime(DT_DAYOFMONTH) != 1) end;
+OnNewYear:
+	announce "[Salem] Happy New Year from the Uminion Union! 5 Union Tokens for everyone online.", bc_all;
+	for (.@i = 0; .@i < 5; .@i++) specialeffect EF_POKJUK, AREA, "Union Santa#umi";
+	// Give without attaching to each player (someone may be in the middle of a dialog).
+	.@n = getunits(BL_PC, .@aid);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		callfunc "F_UmiOweAid", 5, .@aid[.@i];
+		message convertpcinfo(.@aid[.@i], CPC_NAME), "[Salem] Happy New Year! You got 5 Union Tokens.";
+	}
+	end;
+}

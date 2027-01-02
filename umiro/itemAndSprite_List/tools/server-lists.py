@@ -22,6 +22,8 @@ REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 RATHENA = os.path.join(REPO, 'umiro', 'rathena')
 NAMES = {'aro': 'aRO', 'scholah': 'ScholahRO'}
 LIKE = 'salem'  # both started as copies of Salem's Server
+# Files elsewhere in the repository that belong to one server only.
+OWN_EXTRA = {'scholah': ['umiro/client/scholah-look.mjs', 'umiro/tests/scholah-look.test.mjs', 'umiro/client/art/scholah/make-art.py']}
 
 # Code every umiRO server runs, whichever world it is (a change here changes all of them).
 SHARED = [
@@ -78,6 +80,9 @@ def code_page(world):
             for f in files:
                 rel = os.path.relpath(os.path.join(root, f), REPO)
                 own.append((rel, lines_of(rel) or 0))
+    for rel in OWN_EXTRA.get(world, []):
+        if lines_of(rel) is not None:
+            own.append((rel, lines_of(rel)))
     own.sort()
     scripts = scripts_of(world)
     rows = [(rel, lines_of(rel), whose(rel, world)) for rel in scripts]
@@ -90,8 +95,10 @@ def code_page(world):
           'loaded (%s lines of its own, %s shared with Salem\'s Server, %s shared by every server); %s lines of code shared by every '
           'umiRO server.' % (n(len(own)), n(own_total), world, ' and `umiro/rathena/npc/%s/`' % world if os.path.isdir(own_npc) else '',
                              n(len(rows)), n(own_scripts), n(salem_scripts), n(every_scripts), n(shared_total)), '',
-          'Today %s is an exact copy of Salem\'s Server: its own folder is a copy of `worlds/salem` (only the server name differs), and it '
-          'loads Salem\'s scripts.' % name, '',
+          ('Today %s is an exact copy of Salem\'s Server: its own folder is a copy of `worlds/salem` (only the server name differs), and it '
+           'loads Salem\'s scripts.' % name if not own_scripts else
+           '%s plays like Salem\'s Server, from its own copies of every script it loads (`umiro/rathena/npc/%s/`); README.md in this folder '
+           'lists what is changed.' % (name, world)), '',
           '## 1. Its own files', '', '| File | Lines |', '|---|---:|']
     L += ['| `%s` | %s |' % (r, n(c)) for r, c in own]
     L += ['| **All** | **%s** |' % n(own_total), '', '## 2. The scripts it loads (from its scripts.conf, in order)', '',

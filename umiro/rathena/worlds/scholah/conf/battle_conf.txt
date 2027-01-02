@@ -44,3 +44,6 @@ max_cloth_color: 251
 // Onyx hair on the creation screen (Salem, 2026-12-28): hair palette 100 (client/skin-palettes.mjs ONYX_HAIR). The game keeps a hair
 // colour up to this number when a character logs in (rAthena's default is 8, which would turn Onyx back to colour 8).
 max_hair_color: 100
+// ScholahRO's own monster names (ScholahROv1.0.00, tools/gen-scholah-names.py): rAthena's spawn files write each monster's official
+// name into the spawn line, which would win over the database; this makes every monster show its name from ScholahRO's mob_db.
+override_mob_names: 1

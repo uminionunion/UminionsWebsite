@@ -1,0 +1,75 @@
+//===== umiRO Salem: the Union Market ====================
+//= A town map for players' shops (umi_market, a copy of Izlude's ground), reached from the Union Gatekeeper.
+//= The Market Crier calls out who has a shop open every 15 minutes, on the market map. The Market Gate goes back to town.
+//==================================================================
+
+umi_market	mapflag	town
+umi_market	mapflag	nobranch
+umi_market	mapflag	nomemo
+umi_market	mapflag	nosave	SavePoint
+
+umi_market,124,146,4	script	Market Crier#umi	4_M_HUMAN_02,{
+	callfunc "F_UmiMarketShops";
+	mes "[Market Crier]";
+	mes "Welcome to the Union Market, where members open their shops.";
+	mes ($@umi_market_n ? "Open right now: ^0000FF" + $@umi_market_list$ + "^000000." : "No shops are open right now. Merchants, set up anywhere here!");
+	close;
+
+OnMinute00:
+OnMinute15:
+OnMinute30:
+OnMinute45:
+	callfunc "F_UmiMarketShops";
+	if ($@umi_market_n) mapannounce "umi_market", "[Market Crier] Shops open in the Union Market: " + $@umi_market_list$ + "!", bc_map;
+	end;
+}
+
+// Who has a shop open on the market map ($@umi_market_n and a list of up to 8 names in $@umi_market_list$).
+function	script	F_UmiMarketShops	{
+	$@umi_market_n = 0; $@umi_market_list$ = "";
+	.@n = getmapunits(BL_PC, "umi_market", .@aid);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@name$ = convertpcinfo(.@aid[.@i], CPC_NAME);
+		if (.@name$ == "" || !checkvending(.@name$)) continue;
+		if ($@umi_market_n < 8) $@umi_market_list$ += ($@umi_market_n ? ", " : "") + .@name$;
+		$@umi_market_n++;
+	}
+	if ($@umi_market_n > 8) $@umi_market_list$ += " and " + ($@umi_market_n - 8) + " more";
+	return;
+}
+
+umi_market,132,146,4	script	Market Gate#umi	4_M_EDEN_GUARDER,{
+	mes "[Market Gate]";
+	mes "Back to Uminion Union Town?";
+	next;
+	if (select("Yes:Not yet") == 1) warp "umi_town", 140, 145;
+	close;
+}
+
+// Market Restock (quest 70027, once a week per character): the Market Quartermaster wants 5 Union Sardines (1500017),
+// 1 Peak Feather (1500020) and 10,000z, and pays 20 Union Tokens (1500001) and a Union Gift Box (1500005).
+umi_market,128,150,4	script	Market Quartermaster#umi	4_M_REPAIR,{
+	.@week = gettimetick(2) / 604800;
+	mes "[Market Quartermaster]";
+	if (umiro_restock_week == .@week) { mes "The market's stocked for this week, thanks to you. Come back next week."; close; }
+	if (checkquest(70027) == -1) {
+		mes "The stalls are running low. Bring me 5 Union Sardines, 1 Peak Feather and 10,000z for stock, and I'll pay 20 Union Tokens and a Union Gift Box.";
+		close2;
+		setquest 70027;
+		end;
+	}
+	if (countitem(1500017) < 5 || countitem(1500020) < 1 || Zeny < 10000) {
+		mes "Still need: 5 Union Sardines (you have " + countitem(1500017) + "), 1 Peak Feather (you have " + countitem(1500020) + ") and 10,000z.";
+		close;
+	}
+	delitem 1500017, 5;
+	delitem 1500020, 1;
+	Zeny -= 10000;
+	callfunc "F_UmiOwe", 20;
+	getitem 1500005, 1;
+	umiro_restock_week = .@week;
+	mes "The stalls are full again. Here are 20 Union Tokens and a Union Gift Box.";
+	close2;
+	erasequest 70027;
+	end;
+}

@@ -88,6 +88,13 @@ for f in inter_conf login_conf char_conf map_conf packet_conf battle_conf log_co
   if [ -f "$WORLD_DIR/conf/$f.txt" ]; then cp "$WORLD_DIR/conf/$f.txt" "conf/import/$f.txt"; else : > "conf/import/$f.txt"; fi
 done
 rm -f npc/custom/umiro/generated_episode_gate.txt
+# ScholahRO (ScholahROv1.0.00): its own town, Porter, item and monster names in the talk of every NPC script it loads
+# (scholah-npc-words.pl, list worlds/scholah/npc-words.txt). Once per container: the scripts in the image are rAthena's own.
+# Its own NPC sentences go in first (scholah-npc-sentences.pl, table worlds/scholah/npc-sentences.json), then the names.
+if [ -f "$WORLD_DIR/npc-words.txt" ] && [ ! -f npc/.umiro-npc-words ]; then
+  if [ -f "$WORLD_DIR/npc-sentences.json" ]; then perl /usr/local/bin/umiro-scholah-npc-sentences "$WORLD_DIR/npc-sentences.json" npc; fi
+  perl /usr/local/bin/umiro-scholah-npc-words "$WORLD_DIR/npc-words.txt" npc && touch npc/.umiro-npc-words
+fi
 
 # World-only database additions (custom items, monsters, quests...): rAthena reads db/import/*.yml after its own files.
 # Every file a world brings starts from rAthena's empty template again first, so a removed entry really goes away.
@@ -118,6 +125,13 @@ if [ -f "$WORLD_DIR/custom-maps.txt" ] || [ -f "$WORLD_DIR/house-maps.txt" ]; th
       echo "map: $m" >> conf/import/map_conf.txt
     done
   fi
+fi
+# ScholahRO's own map layouts (Salem, 2027-01-01: "New layouts"): every map's walking cells are ScholahRO's, drawn by
+# scholah-maps.mjs from worlds/scholah/map-plan.json when the image was built (scholah-map-cache.mjs). rAthena reads the import
+# cache first, so these replace the official layouts; the custom maps are in it too, so it takes the copied cache's place.
+if [ -f "$WORLD_DIR/map-plan.json" ] && [ -f /umiro/scholah-map-cache.dat ]; then
+  cp /umiro/scholah-map-cache.dat db/import/map_cache.dat
+  echo "[umiRO] ScholahRO: its own map layouts"
 fi
 # umiRO's script list is read at the END of rAthena's own lists (scripts_custom.conf imports it), so its delnpc lines can
 # switch off rAthena scripts. (npc/delnpc lines in conf/import/map_conf.txt are read before rAthena's lists and can't.)

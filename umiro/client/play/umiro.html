@@ -42,7 +42,9 @@
 			var wsScheme = location.protocol === 'https:' ? 'wss://' : 'ws://';
 			var server = Object.assign({}, world, {
 				socketProxy: wsScheme + location.host + '/umiro/ws/',
-				remoteClient: location.origin + base,
+				// ScholahRO (ScholahROv1.0.00): its game files under scholah-look/, where the client server gives its pictures ScholahRO's
+				// own colours (scholah-look.mjs); the other servers keep the game data as it is.
+				remoteClient: location.origin + base + (id === 'scholah' ? 'scholah-look/v3/' : ''),
 				forceUseAddress: true,
 				adminList: []
 			});
